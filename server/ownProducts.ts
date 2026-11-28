@@ -48,7 +48,7 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
 export function cancelProduct(s:GameState,a:Project){
  const ref=productRef(a.contract);if(!ref)return false;
  const products=s.flagship.vlad.products!,p=products[ref.idea]!;
- if(ref.update){p.invested+=a.spent;if(p.market)delete p.market.pending;}else delete products[ref.idea];
+ if(ref.update){p.invested+=a.spent;if(p.market)delete p.market.pending;}else {const profile=s.flagship.vlad;profile.abandonedProductSpent=(profile.abandonedProductSpent??0)+p.invested+a.spent;delete products[ref.idea];}
  s.flagship.vlad.project=null;return true;
 }
 export function finishProduct(s:GameState,a:Project,quality:number,now:number){

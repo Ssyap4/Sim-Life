@@ -910,3 +910,53 @@ test('Permanent studio partners support own products and updates, with one charg
  s=product(s,{type:'studio_delegate',id:update.id,stage:0,specialist:'frontend'});s=deliver(s,'vlad');assert.equal(s.flagship.vlad.products!['pet-app']!.version,2);assert.equal(s.flagship.vlad.products!['pet-app']!.invested,PRODUCT_IDEAS['pet-app'].cost+1000+900+550);assert.equal(s.flagship.vlad.studio!.spent,studioSpent);
  assert.equal(devStudioHirePayback('frontend'),10);assert.equal(devStudioHirePayback('qa'),10);assert.ok(validFlagship(s.flagship));
 });
+test('Vlad career journey from zero XP to studio partners, owned product and real sales',()=>{
+ let s=fresh();const startMoney=s.money,startAt=gameMinutes(s.clock),report:Record<string,unknown>={},lessons:Record<string,number>={};let stages=0,lessonMinutes=0,workMinutes=0;
+ assert.ok(SKILL_IDS.every(k=>s.education.characters.vlad.xp[k]===0));assert.equal(s.flagship.vlad.completed,0);
+ const recover=()=>Object.assign(s.characters.vlad,{energy:100,hunger:100,hygiene:100,fun:100,comfort:100,bladder:100,social:100});
+ const train=(skill:typeof SKILL_IDS[number],need:number)=>{
+  for(let i=0;skillRank(s.education.characters.vlad.xp[skill]).level<need&&i<80;i++){
+   const p=s.education.characters.vlad,opts=MATERIALS.filter(m=>m.skill===skill&&!m.price&&!m.program&&!m.certificate&&['academy','practice','book','tv'].includes(m.channel)&&!studyDenial(s,'vlad',m,gameMinutes(s.clock))&&educationalXP(m,'vlad',p)>0).sort((a,b)=>educationalXP(b,'vlad',p)/b.minutes-educationalXP(a,'vlad',p)/a.minutes);
+   assert.ok(opts.length,'free study path '+skill+' level '+skillRank(p.xp[skill]).level);
+   const m=opts[0];s.clock=clockAt(gameMinutes(s.clock)+m.minutes);completeStudy(s,'vlad',m,gameMinutes(s.clock));lessons[skill]=(lessons[skill]??0)+1;lessonMinutes+=m.minutes;
+  }assert.ok(skillRank(s.education.characters.vlad.xp[skill]).level>=need,'attained '+skill);
+ };
+ const work=(team=false)=>{while(s.flagship.vlad.project){recover();const a=s.flagship.vlad.project,c=contractById(a.contract)!;
+  if(pendingIncident(a))s=product(s,{type:'flagship_decide',id:a.id,choice:0});
+  if(team){const job=c.stages[a.scores.length].job,id=job==='vibeSite'?'frontend':'qa';s=product(s,{type:'studio_delegate',id:a.id,stage:a.scores.length,specialist:id});}
+  s=start(s,'vlad',1);const shift=s.activeShifts.vlad!;workMinutes+=shift.endsAt-shift.startedAt;s=finish(s,'vlad').state;stages++;
+  assert.ok(validFlagship(s.flagship));assert.ok(s.money>=0);
+ }};
+ const contract=(id:string)=>{const a=applyFlagship(s,'vlad',{type:'flagship_accept',contract:id});assert.ok(a.ok,id+': '+(a.ok?'':a.reason));s=a.state;work();};
+ const mark=(key:string)=>{report[key]={minutes:gameMinutes(s.clock)-startAt,balance:s.money,completed:s.flagship.vlad.completed,lessons:Object.values(lessons).reduce((a,b)=>a+b,0),stages};};
+ contract('coffee-site');contract('pet-bot');contract('portfolio-web');train('logic',1);train('technology',1);train('attention',1);contract('delivery-bot');contract('game-demo');
+ train('technology',4);train('organization',2);s=product(s,{type:'studio_open',name:'Kubor Digital'});mark('opened');
+ train('technology',6);train('logic',4);train('organization',5);train('attention',5);
+ Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));const trip=applyWorld(s,'vlad',{type:'car_travel',place:'dev-studio'});assert.ok(trip.ok);s=trip.state;
+ contract('studio-clinic');s=product(s,{type:'studio_buy',equipment:'qa'});contract('studio-market');s=product(s,{type:'studio_expand'});s=product(s,{type:'studio_hire',specialist:'frontend'});mark('firstPartner');
+ contract('studio-world');s=product(s,{type:'studio_hire',specialist:'qa'});s=product(s,{type:'studio_buy',equipment:'workstation'});mark('twoPartners');
+ s=product(s,{type:'product_create',idea:'cozy-pets',feature:1,price:399});work(true);s=product(s,{type:'product_publish',idea:'cozy-pets'});mark('published');
+ const published=s.flagship.vlad.products!['cozy-pets']!;assert.equal(published.status,'live');assert.ok(published.quality>=80);
+ s.clock=clockAt(gameMinutes(s.clock)+4320);settleProductSales(s);assert.ok(s.flagship.vlad.products!['cozy-pets']!.sales>0);
+ s=product(s,{type:'product_update',idea:'cozy-pets',focus:'ease'});work(true);s.clock=clockAt(gameMinutes(s.clock)+4320);settleProductSales(s);assert.equal(s.flagship.vlad.products!['cozy-pets']!.version,2);
+ const total=devBusinessOverview(s.flagship.vlad);assert.ok(total.net>0);assert.ok(validFlagship(s.flagship));assert.ok(validEducation(s.education));assert.ok(SKILL_IDS.every(k=>s.education.characters.alina.xp[k]===0));assert.equal(s.flagship.alina.completed,0);
+ const dir=mkdtempSync(join(tmpdir(),'sim-vlad-journey-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.deepEqual(back.flagship,s.flagship);assert.equal(back.money,s.money);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('VLAD_JOURNEY',JSON.stringify({startMoney,report,lessons,lessonMinutes,workMinutes,stages,minutes:gameMinutes(s.clock)-startAt,total,balance:s.money,product:s.flagship.vlad.products!['cozy-pets']}));
+});
+test('Abandoned product costs remain in the business after retry without double charge',()=>{
+ let s=qualifiedProductState();const startMoney=s.money;
+ s=product(s,{type:'product_create',idea:'pet-app',feature:0,price:249});
+ s=finish(start(s,'vlad',2),'vlad').state;
+ const a=s.flagship.vlad.project!,before=s.money;
+ assert.equal(before,startMoney-2850);
+ s=product(s,{type:'flagship_cancel',id:a.id});
+ assert.equal(s.money,before);assert.equal(s.flagship.vlad.products!['pet-app'],undefined);
+ assert.equal(s.flagship.vlad.abandonedProductSpent,2850);assert.equal(devBusinessOverview(s.flagship.vlad).productSpent,2850);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_cancel',id:a.id}).ok,false);
+ s=product(s,{type:'product_create',idea:'pet-app',feature:0,price:249});s=deliver(s,'vlad');
+ assert.equal(devBusinessOverview(s.flagship.vlad).productSpent,5250);assert.equal(s.money,startMoney-5250);
+ assert.ok(validFlagship(s.flagship));
+ const invalid=structuredClone(s.flagship);invalid.vlad.abandonedProductSpent=-1;assert.equal(validFlagship(invalid),false);
+ const wrong=structuredClone(s.flagship);wrong.alina.abandonedProductSpent=1;assert.equal(validFlagship(wrong),false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-product-abandoned-'));try{const files=openServerFiles(dir);files.save(s);assert.equal(files.load().flagship.vlad.abandonedProductSpent,2850);}finally{rmSync(dir,{recursive:true,force:true});}
+});

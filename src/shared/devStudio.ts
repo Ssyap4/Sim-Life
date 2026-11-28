@@ -61,8 +61,8 @@ export const devStudioHirePayback=(id:DevStudioSpecialist)=>Math.ceil(DEV_STUDIO
 export function devBusinessOverview(p:Profile){
  const products=Object.values(p.products??{}),active=p.project;
  const clientRevenue=p.studio?.revenue??0,clientSpent=(p.studio?.spent??0)+(active&&isDevStudioContract(active.contract)?active.spent:0);
- const productRevenue=products.reduce((n,x)=>n+x.revenue,0),productSpent=products.reduce((n,x)=>n+x.invested,0)+(active&&productRef(active.contract)?active.spent:0);
- return {clientRevenue,clientSpent,productRevenue,productSpent,live:products.filter(x=>x.status==='live').length,sales:products.reduce((n,x)=>n+x.sales,0),net:clientRevenue+productRevenue-clientSpent-productSpent};
+ const abandonedProductSpent=p.abandonedProductSpent??0,productRevenue=products.reduce((n,x)=>n+x.revenue,0),productSpent=abandonedProductSpent+products.reduce((n,x)=>n+x.invested,0)+(active&&productRef(active.contract)?active.spent:0);
+ return {clientRevenue,clientSpent,productRevenue,productSpent,abandonedProductSpent,live:products.filter(x=>x.status==='live').length,sales:products.reduce((n,x)=>n+x.sales,0),net:clientRevenue+productRevenue-clientSpent-productSpent};
 }
 export const devStudioTaskPrice=(s:GameState,id:DevStudioSpecialist)=>s.flagship.vlad.studio?.team?.[id]?DEV_STUDIO_HIRE[id].taskPrice:DEV_STUDIO_TEAM[id].price;
 export const devStudioExpansionProgress=(s:GameState)=>({completed:s.flagship.vlad.studio?.completed??0,organization:skillRank(s.education.characters.vlad.xp.organization).level,equipment:Object.values(s.flagship.vlad.studio?.equipment??{}).filter(Boolean).length});

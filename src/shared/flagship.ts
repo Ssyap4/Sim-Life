@@ -43,7 +43,7 @@ export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,st
 export type StageMark={id:number;stage:number;approach:Approach};
 export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number;workspace?:DevWorkspace;hair?:HairConsultation;studioHelp?:DevStudioHelp};
 export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean;decision?:number};
-export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>;products?:Products;studio?:DevStudio};
+export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>;products?:Products;abandonedProductSpent?:number;studio?:DevStudio};
 export type FlagshipState=Record<CharacterId,Profile>;
 export const initialFlagship=():FlagshipState=>{
  const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[],clients:{}});return {vlad:p(),alina:p()};
@@ -64,7 +64,8 @@ export function validFlagship(value:unknown):value is FlagshipState{
  const s=value as FlagshipState;
  return (['vlad','alina'] as const).every(r=>{
  const p=s[r];if(!p||!integer(p.nextId,1,1e9)||!integer(p.completed,0,1e9)||!integer(p.reputation,0,100)||!Array.isArray(p.history)||p.history.length>40)return false;
- if(r==='vlad'?(!validProducts(p.products,p.project)||!validDevStudio(p)||!p.studio&&(isDevStudioContract(p.project?.contract)||p.history.some(h=>isDevStudioContract(h?.contract)))):p.studio!==undefined||p.products!==undefined||!!productRef(p.project?.contract))return false;
+ if(r==='vlad'&&p.abandonedProductSpent!==undefined&&!integer(p.abandonedProductSpent,0,1e14)||r==='alina'&&p.abandonedProductSpent!==undefined)return false;
+  if(r==='vlad'?(!validProducts(p.products,p.project)||!validDevStudio(p)||!p.studio&&(isDevStudioContract(p.project?.contract)||p.history.some(h=>isDevStudioContract(h?.contract)))):p.studio!==undefined||p.products!==undefined||!!productRef(p.project?.contract))return false;
  const owner=(id:string)=>!productRef(id)&&contractById(id)?.owner===r;
  if(p.clients!==undefined&&(!p.clients||typeof p.clients!=='object'||Array.isArray(p.clients)||Object.keys(p.clients).length>ALL_CONTRACTS.length||!Object.entries(p.clients).every(([key,v])=>owner(key)&&clientKey(key)===key&&Object.hasOwn(CLIENTS,key)&&v&&integer(v.trust,0,100)&&integer(v.completed,0,1e9)&&integer(v.cancelled,0,1e9)&&integer(v.totalPaid,0,1e14)&&integer(v.lastAt,0,1e12)&&integer(v.lastQuality,0,100)&&typeof v.lastReview==='string'&&v.lastReview.length<=400&&validHairRecord(key,v.hair,v.completed))))return false;
  if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!allIncidents[h.contract]&&integer(h.decision,0,allIncidents[h.contract].choices.length-1))))return false;
