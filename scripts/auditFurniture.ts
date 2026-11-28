@@ -8,6 +8,8 @@ import {applyFurnishing} from '../server/furnishing';
 import {planTask,evaluateTask} from '../server/tasks';
 import {BOOKS,GENRES} from '../src/shared/homeLife';
 import {performance} from 'node:perf_hooks';
+import {renovationLampSpots} from '../src/shared/renovationPlacement';
+import {speakerMountAt,supportOccupied} from '../src/shared/speakerPlacement';
 const spots=[[12.9,-5.5],[13.7,-5.5],[13.5,2.8],[11.9,-5.4],[12.4,-1.8],
  [13.5,-1.85],[11.7,2.85],[11.3,-5.5],[13.4,.6],[7.8,-7.0],
  [-2.36,2.02],[2.39,-2.22],[13.5,-6.2],[11,-6],[-2.8,-5.6],[11,-5.4],
@@ -18,6 +20,8 @@ const storage=new Set<FurnitureShape>(['wardrobe','dresser','nightstand','sidebo
 const deskActs=['deskJournal','deskGames','vladOrder','vladStudy','alinaStudy','alinaConsult'];
 const sofaActs=['sofaRest','sofaMusic','sofaCall','sofaScroll','free_tv','youtube','movie','read_book'];
 function expected(info:FurnitureProduct):string[]{
+ if(info.id==='hobby-workbench')return ['buildCottage','buildCar'];
+ if(info.id==='oasis-pool')return ['poolFloat','poolSwim'];
  if(info.shape==='leisure')return [leisureAction(info.id)!];
  if(info.shape==='bed'||info.shape==='daybed')return [];
  if(info.shape==='sofa'||info.shape==='corner')return sofaActs;
@@ -34,7 +38,10 @@ const start=performance.now();
 const book=Object.keys(BOOKS)[0];
 const genre=Object.keys(GENRES)[0];
 const scope=process.argv.includes("--leisure-only")?PURCHASABLE_FURNITURE.filter(i=>i.category==="leisure"):PURCHASABLE_FURNITURE;
-for(const info of scope){
+const requested=process.argv.filter(a=>a.startsWith('--sku=')).map(a=>a.slice(6));
+if(requested.some(s=>!scope.some(p=>p.id===s)))throw Error('Unknown audit SKU');
+const selected=requested.length?scope.filter(p=>requested.includes(p.id)):scope;
+for(const info of selected){
  let state=initialState();
  state.money=500000;
  state.furnishing.soldFixtures=[...sold];
@@ -52,19 +59,33 @@ for(const info of scope){
    const unbox=applyFurnishing(state,'alina',{type:'furniture_unbox',id:1},115);
    if(!unbox.ok)throw Error('UNBOX '+unbox.reason);
    state=unbox.state;
+   // Mounted lamps require an actual support, not an empty floor tile.
+   const tableLamp=info.id.startsWith('lamp-table-');
+   const support:PlacedFurniture={id:9001,sku:'dresser-nora',finish:'oak',x:14,z:-6,rotation:0};
+   if(tableLamp){
+     if(!checkFurniturePlacement(state,support).valid)throw Error('INVALID SUPPORT FIXTURE');
+     state.furnishing.placed.push(support);state.furnishing.nextId=9002;
+   }
+   const candidates=tableLamp?renovationLampSpots(state,'wing1',info.id).map(p=>[p.x,p.z]):
+     info.id==='oasis-pool'?[[-9.95,13],[-9.95,8.1]]:
+     info.category==='leisure'?[...spots,[10,8.6],[16.5,8.6],[13,8.6]]:spots;
    let placed=false;
-   for(const [x,z] of (info.category==='leisure'?[...spots,[10,8.6],[16.5,8.6],[13,8.6]]:spots)){
+   for(const [x,z] of candidates){
      if(placed)break;
      for(const rotation of [0,1,2,3]as const){
        const sample={id:1,sku:info.id,finish:'sage' as const,x,z,rotation};
-       if(!checkFurniturePlacement(state,sample,[]).valid)continue;
+       if(!checkFurniturePlacement(state,sample).valid)continue;
        const place=applyFurnishing(state,'vlad',{type:'furniture_place',id:1,x,z,rotation},120);
        if(place.ok){state=place.state;placed=true;break;}
      }
    }
    if(!placed)throw Error('CANNOT PLACE');
    validated++;
-   const item=state.furnishing.placed[0];
+   const item=state.furnishing.placed.find(p=>p.id===1)!;
+   if(tableLamp&&(!item.mount||!speakerMountAt(state.furnishing,item)||!supportOccupied(state.furnishing,'item:9001')))
+     throw Error('MOUNT NOT RESERVED');
+   if(tableLamp&&applyFurnishing(state,'alina',{type:'furniture_store',id:9001},121).ok)
+     throw Error('OCCUPIED SUPPORT REMOVED');
    const actual=furnitureActionList(item).slice().sort();
    const wanted=expected(info).slice().sort();
    if(JSON.stringify(actual)!==JSON.stringify(wanted))
@@ -105,7 +126,9 @@ for(const info of scope){
    if(!moved)throw Error('CANNOT MOVE');
    // Re-evaluate all available interactions AFTER moving or rotating.
    for(const role of ['vlad','alina']as const){
-     const movedItem=state.furnishing.placed[0];
+     const movedItem=state.furnishing.placed.find(p=>p.id===1)!;
+     if(tableLamp&&(!movedItem.mount||!speakerMountAt(state.furnishing,movedItem)))
+       throw Error('MOUNT LOST AFTER MOVE');
      if(isSleepBed(movedItem)&&!selectSleepBed(state,role,1).ok)
        throw Error('NO SLEEP AFTER MOVE '+role);
      for(const action of actual){
@@ -116,7 +139,7 @@ for(const info of scope){
    const store=applyFurnishing(state,'vlad',{type:'furniture_store',id:1},125);
    if(!store.ok)throw Error('STORE '+store.reason);
    state=store.state;
-   if(state.furnishing.placed.length||state.furnishing.stored.length!==1)
+   if(state.furnishing.placed.length!==(tableLamp?1:0)||state.furnishing.placed.some(p=>p.id===1)||state.furnishing.stored.length!==1)
      throw Error('STORE DID NOT MOVE ITEM');
    for(const action of actual as FurnitureUseAction[]){
      if(furnitureSource(state,1,action).ok)throw Error('STORED ITEM STILL USEABLE');
@@ -126,17 +149,18 @@ for(const info of scope){
    if(soldResult.state.money!==state.money+Math.floor(info.price*.55))
      throw Error('WRONG SELL PROCEEDS');
    state=soldResult.state;
-   if(state.furnishing.stored.length||state.furnishing.placed.length)throw Error('ITEM REMAINS AFTER SELL');
+   if(state.furnishing.stored.length||state.furnishing.placed.length!==(tableLamp?1:0)||state.furnishing.placed.some(p=>p.id===1))throw Error('ITEM REMAINS AFTER SELL');
+   if(tableLamp&&supportOccupied(state.furnishing,'item:9001'))throw Error('SUPPORT STILL RESERVED');
    if(applyFurnishing(state,'vlad',{type:'furniture_sell',id:1},127).ok)
      throw Error('DUPLICATE SELL');
    rows.push({sku:info.id,shape:info.shape,actions:actual.length,result:'ok'});
  }catch(e){failures.push({sku:info.id,shape:info.shape,message:String(e)});rows.push({sku:info.id,result:'fail'});}
 }
 const passed=rows.filter(x=>x.result==='ok').length;
-if(failures.length||passed!==scope.length){
- console.error('FURNITURE_AUDIT_FAILURE: '+failures.length+' of '+scope.length);
+if(failures.length||passed!==selected.length){
+ console.error('FURNITURE_AUDIT_FAILURE: '+failures.length+' of '+selected.length);
  process.exitCode=1;
 }
-console.log(JSON.stringify({total:scope.length,passed,
+console.log(JSON.stringify({total:selected.length,passed,
  placementValidated:validated,actionsVerified,durationMs:Math.round(performance.now()-start),failures,
  breakdown:Object.fromEntries([...new Set(rows.map(r=>r.shape))].map(shape=>[shape,rows.filter(r=>r.shape===shape).length]))},null,2));
