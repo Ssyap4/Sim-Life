@@ -1,4 +1,4 @@
-import {normalizeSalonStudioName,salonStudioName,salonStudioDenial,SALON_STUDIO_PRICE,SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonServiceDenial,salonDecisionDenial,salonReturnCase,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,isSalonCustomer,isGeneratedSalonId,salonCustomerSpec,salonCustomerIds,salonSlots,salonClientRecord,salonBestResult,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
+import {normalizeSalonStudioName,salonStudioName,salonStudioDenial,SALON_STUDIO_PRICE,SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonServiceDenial,salonDecisionDenial,salonReturnCase,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,isSalonCustomer,isGeneratedSalonId,salonCustomerSpec,salonCustomerIds,salonSlots,salonClientRecord,salonBestResult,salonBefore,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -78,7 +78,7 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
 export function finishSalon(s:GameState,step:SalonStep){
  syncSalonBookings(s);
  const p=s.salon!,b=p.booking!,now=gameMinutes(s.clock),a=b.service;
- if(step==='salonWash'){b.phase=1;b.startedDay=s.clock.day;return 'Подготовка завершена. Переходи к креслу.';}
+ if(step==='salonWash'){if(isGeneratedSalonId(b.client))b.arrivalBefore=salonBefore(s,b.client);b.phase=1;b.startedDay=s.clock.day;return 'Подготовка завершена. Переходи к креслу.';}
  if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-salonRequiredUnits(b,p);if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
  const result=salonOutcome(s,b.client,a);p.completed++;p.revenue+=result.pay;
  const completed={client:b.client,service:a,at:now,...result,...(b.decision===undefined?{}:{decision:b.decision,...(b.returnCase?{returnCase:b.returnCase}:{})})};
