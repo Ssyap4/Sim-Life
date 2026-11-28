@@ -158,7 +158,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
  return done(next,'Приехали вместе в «Добрый доктор»');
 }
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
-export const worldMessages = new Set(['salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
+export const worldMessages = new Set(['salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
   'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
@@ -206,7 +206,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     next.money-=q.total;next.world.sequence[role]++;addLedger(next,role,'expense','furniture',q.total,'Ремонт · '+room.name+' · '+p.name);
     return done(next,'Ремонт завершён: '+room.name);
   }
-  if(typeof command.type==='string'&&['salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision'].includes(command.type)){
+  if(typeof command.type==='string'&&['salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision'].includes(command.type)){
     const chair=command.type==='salon_decision';
     if(place!=='salon'||!at(source,role,stationById('salon',chair?'salon-chair':'salon-reception')))return fail(chair?'Подойди к рабочему креслу':'Подойди к ресепшену студии');
     const result=applySalon(source,role,command);return result.ok?done(result.state,result.message):fail(result.reason);
