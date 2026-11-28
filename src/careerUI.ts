@@ -1,4 +1,5 @@
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
+import {UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
 import {PRODUCT_IDEAS,productNeeds,productRef,type ProductId,type ProductCommand} from './shared/ownProducts';
 import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
 import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
@@ -192,11 +193,12 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   let page: keyof typeof labels = 'job';
   let prior = '', confirmed = '';
   let clientView=false,productView=false;
+  let expandedMarket:ProductId|undefined;
   const productChoices:Partial<Record<ProductId,{feature:0|1;price:number}>>={};
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,clientView,productView,productChoices,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,clientView,productView,expandedMarket,productChoices,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
     if (prior === signature) return;
     prior = signature;
@@ -236,11 +238,20 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           const idea=key as ProductId,p=profile.products?.[idea],card=block(spec.title,spec.kind+' · '+spec.brief);
           if(p){
             card.append(node('p',({building:'В разработке',ready:'Готов к публикации',live:'В продаже',retired:'Снят с продажи'})[p.status]+' · '+(p.version?'Версия '+p.version:'Прототип')),node('small','Цена '+formatRub(p.price)+' · '+(p.feature?spec.feature:'Базовая версия')),node('p','Продано '+p.sales+' · Выручка '+formatRub(p.revenue)),node('small','Вложено '+formatRub(p.invested+(productRef(project?.contract)?.idea===idea?project!.spent:0))+' · Финансовый результат '+formatRub(p.revenue-p.invested-(productRef(project?.contract)?.idea===idea?project!.spent:0))),node('small','Качество '+p.quality+'% · Последние продажи '+p.lastSales),node('p',p.review));
+            const rating=marketRating(p);
+            if(rating.total){card.append(node('p','★ '+rating.average.toFixed(1)+' / 5 · '+rating.total+' оценок'),button(expandedMarket===idea?'Скрыть отзывы':'Отзывы и пожелания',()=>{expandedMarket=expandedMarket===idea?undefined:idea;render(state,role,time);}));
+              card.append(node('small','Запросы аудитории'));
+              for(const f of UPDATE_FOCUSES)card.append(node('small',FOCUS_LABELS[f]+': '+(p.market?.requests[f]??0)+' · '+focusTopic(idea,f)));
+              if(expandedMarket===idea)for(const review of [...(p.market?.reviews??[])].reverse())card.append(node('small',review.author+' · '+'★'.repeat(review.stars)+' · v'+review.version+' · '+review.text+(review.resolved?' ✓ Учтено':'')));
+              if(expandedMarket===idea)for(const u of p.market?.updates??[])card.append(node('small','v'+u.version+' · '+FOCUS_LABELS[u.focus]+' · учтено пожеланий '+u.resolved));
+            }
+            if(p.market?.pending)card.append(node('p','В работе: '+FOCUS_LABELS[p.market.pending]+' · '+focusTopic(idea,p.market.pending)));
             const action=(label:string,type:ProductCommand['type'],disabled=false)=>button(label,()=>send({type,idea} as ProductCommand),!canWork||disabled);
             if(productRef(project?.contract)?.idea===idea)card.append(button('Продолжить разработку',()=>{productView=false;render(state,role,time);root.scrollTop=0;}));
             else if(p.status==='ready')card.append(action('Опубликовать','product_publish'));
             else if(p.status==='live'){
-              card.append(action('Разработать обновление · 800 ₽','product_update',!!project||p.version>=3||now<p.lastUpdateAt+4320||state.money<800),action('Продвижение на 3 дня · 900 ₽','product_promote',p.promotedAt!==0&&p.promotedAt>=p.lastUpdateAt||state.money<900));
+              if(p.version<3)for(const focus of UPDATE_FOCUSES)card.append(button('Обновить: '+FOCUS_LABELS[focus]+' · '+formatRub(FOCUS_COST[focus]),()=>send({type:'product_update',idea,focus}),!canWork||!!project||now<p.lastUpdateAt+4320||state.money<FOCUS_COST[focus]));
+              card.append(action('Продвижение на 3 дня · 900 ₽','product_promote',p.promotedAt!==0&&p.promotedAt>=p.lastUpdateAt||state.money<900));
               card.append(node('small',p.version>=3?'Достигнут предел текущих обновлений':now<p.lastUpdateAt+4320?'Следующее обновление с '+at(p.lastUpdateAt+4320):'Можно разработать обновление'));
               if(p.promoUntil>now)card.append(node('small','Продвижение до '+at(p.promoUntil)));
               if(canWork)card.append(confirm('retire-'+idea,'Снять с продажи',{type:'product_retire',idea}));
@@ -273,6 +284,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const c=contractById(project.contract)!;
         const card=block(c.title,c.client+' · '+c.brief);
         const own=productRef(c.id);
+        const focus=own?.update?profile.products?.[own.idea]?.market?.pending:undefined;if(own&&focus)card.append(node('p','Цель обновления: '+FOCUS_LABELS[focus]+' · '+focusTopic(own.idea,focus)));
         if(!own)card.append(node('p','Приоритет клиента: '+clientSpec(c.id).note));
         const record=own?undefined:clientRecord(profile,c.id);if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
         card.append(node('small',own?'Собственный продукт: доход только после публикации и продаж.':'Итоговая оплата зависит от качества; опоздание −20%. Ресурсы оплачиваются при начале этапа.'));
@@ -472,5 +484,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;
   }
-  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;} };
+  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;expandedMarket=undefined;} };
 }

@@ -469,8 +469,8 @@ import {PRODUCT_IDEAS,PRODUCT_CONTRACTS,productRef,productDemand,productContract
 import {settleProductSales} from '../ownProducts';
 function product(s:GameState,cmd:Record<string,unknown>){const result=applyFlagship(s,'vlad',cmd);assert.ok(result.ok,result.ok?'':result.reason);return result.state;}
 function qualifiedProductState(){const s=fresh();trainAll(s,'vlad');s.flagship.vlad.completed=6;s.flagship.vlad.reputation=100;s.education.characters.vlad.certificates.push('network-dev');return s;}
-test('All four product ideas, eight launch scopes and four updates use actual mapped modules and gated development',()=>{
- assert.equal(PRODUCT_CONTRACTS.length,12);
+test('All four product ideas, eight launch scopes and twelve updates use actual mapped modules and gated development',()=>{
+ assert.equal(PRODUCT_CONTRACTS.length,20);
  for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
   const id=key as ProductId;
   for(const feature of [0,1] as const){
@@ -590,4 +590,58 @@ test('Market balance: pricing trades unit sales against revenue; strong quality 
   });
   assert.ok(rows[0].units>rows[2].units);console.log('PRODUCT_BALANCE',JSON.stringify({id,investment:spec.cost,rows}));
  }
+});
+
+import {UPDATE_FOCUSES,FOCUS_COST,marketRating,focusTopic,completeMarketUpdate,collectReviews} from '../../src/shared/productMarket';
+test('Every product has distinct audience topics and three update pathways; actual work resolves only the chosen requests',()=>{
+ for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
+  const idea=key as ProductId;let baseline=qualifiedProductState();
+  baseline=product(baseline,{type:'product_create',idea,feature:0,price:spec.prices[1]});
+  baseline=deliver(baseline,'vlad',1);baseline=product(baseline,{type:'product_publish',idea});
+  const p=baseline.flagship.vlad.products![idea]!;
+  baseline.clock=clockAt(p.publishedAt+5*1440);settleProductSales(baseline);
+  const rating=marketRating(p);assert.ok(rating.total>0);assert.ok(rating.total<=p.sales);assert.ok(rating.average>=3);
+  assert.equal(p.market!.reviews.length,Math.min(rating.total,6));
+  const history=structuredClone(p.market);assert.equal(settleProductSales(baseline).length,0);assert.deepEqual(p.market,history);
+  assert.equal(new Set(UPDATE_FOCUSES.map(f=>focusTopic(idea,f))).size,3);
+  assert.equal(new Set(UPDATE_FOCUSES.map(f=>devModule(contractById(productContractId(idea,true,0,f))!,0)!.file)).size,3);
+  assert.equal(applyFlagship(baseline,'vlad',{type:'product_update',idea,focus:'fake'}).ok,false);
+  for(const focus of UPDATE_FOCUSES){
+   let s=structuredClone(baseline);
+   const before=s.money,prior=s.flagship.vlad.products![idea]!.market!;
+   const old=structuredClone(prior.requests);
+   s=product(s,{type:'product_update',idea,focus});
+   const active=s.flagship.vlad.project!,c=contractById(active.contract)!;
+   assert.equal(s.money,before-FOCUS_COST[focus]);
+   assert.equal(productRef(active.contract)?.focus,focus);
+   assert.ok(c.brief.includes(focusTopic(idea,focus)));
+   assert.ok(devModule(c,0));assert.ok(devModule(c,1));
+   assert.ok(validFlagship(s.flagship));
+   const wrong=structuredClone(s);wrong.flagship.vlad.products![idea]!.market!.pending=UPDATE_FOCUSES.find(f=>f!==focus)!;assert.equal(validFlagship(wrong.flagship),false);
+   s=deliver(s,'vlad',1);const updated=s.flagship.vlad.products![idea]!,m=updated.market!;
+   assert.equal(updated.version,2);assert.equal(m.pending,undefined);assert.equal(m.requests[focus],0);
+   for(const f of UPDATE_FOCUSES.filter(f=>f!==focus))assert.equal(m.requests[f],old[f]);
+   assert.deepEqual(m.updates.at(-1),{version:2,focus,resolved:old[focus]});
+   assert.deepEqual(m.ratings,prior.ratings);assert.ok(validFlagship(s.flagship));
+   const without={...updated,market:{...m,updates:[]}};
+   assert.ok(productDemand(idea,updated,Math.floor(updated.lastUpdateAt/1440)+1)>=productDemand(idea,without,Math.floor(updated.lastUpdateAt/1440)+1));
+  }
+ }
+});
+test('Audience review log stays bounded, poor updates leave requests open, cancellation and reload preserve the market',()=>{
+ let s=qualifiedProductState();s=product(s,{type:'product_create',idea:'cozy-pets',feature:0,price:399});s=deliver(s,'vlad',1);s=product(s,{type:'product_publish',idea:'cozy-pets'});
+ const p=s.flagship.vlad.products!['cozy-pets']!;s.clock=clockAt(p.publishedAt+7*1440);settleProductSales(s);
+ assert.ok(marketRating(p).total>6);assert.equal(p.market!.reviews.length,6);
+ const saved=structuredClone(p);const focus='content' as const;
+ const fake={...structuredClone(p),version:2};fake.market!.pending=focus;
+ const requested=fake.market!.requests[focus];assert.ok(requested>0);assert.equal(completeMarketUpdate(fake,40).resolved,0);assert.equal(fake.market!.requests[focus],requested);
+ const unchanged=structuredClone(p);collectReviews('cozy-pets',unchanged,p.lastDay+1,0);assert.deepEqual(unchanged,p);
+ s=product(s,{type:'product_update',idea:'cozy-pets',focus});
+ const dir=mkdtempSync(join(tmpdir(),'sim-market-focus-'));try{
+  const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.flagship.vlad.products!['cozy-pets']!.market!.pending,focus);
+  const id=s.flagship.vlad.project!.id,cancelled=applyFlagship(s,'vlad',{type:'flagship_cancel',id});assert.ok(cancelled.ok);
+  const result=cancelled.state.flagship.vlad.products!['cozy-pets']!;
+  assert.deepEqual(result.market,saved.market);assert.equal(result.version,1);assert.equal(result.invested,saved.invested+FOCUS_COST[focus]);
+  const corrupt=structuredClone(cancelled.state);corrupt.flagship.vlad.products!['cozy-pets']!.market!.ratings[0]=1e9;assert.equal(validFlagship(corrupt.flagship),false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
