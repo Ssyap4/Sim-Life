@@ -91,3 +91,5 @@ Static salon pose and cape alignment now update only on station changes. Origina
 
 ### Checkpoint 16 second visual review
 Actual cloud closeups from 21f7e99 show continuous silhouettes and improved chair/wash placement; both service scripts completed. Remaining visible issues: stepped temple seam, angular cheek relief, small before/after contrast. Tuck curtain roots under original scalp, soften cheek relief and pigment only outside eye/lip regions, preserve face morphs and increase visible conditioning response (tip spread, sheen, pigment). No editing of original neighbor assets. All 12 focused tests passed; visual review of new refinements still required.
+
+Victoria cheek clipping correction: sample original face mesh in bind space, enforce small radial clearance for the two curtain layers after score/wash deformation, preserve scalp and other clients. Independent raycast test checks actual cheek surface across four scores and both poses.

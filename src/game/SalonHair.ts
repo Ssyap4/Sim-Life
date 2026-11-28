@@ -64,3 +64,49 @@ export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,lo
  mesh.geometry=geometry;old.dispose();
  return {scalp:offset,curtainVertices:layerSize*2,triangles:triangles.length/3};
 }
+
+// Precompute the actual face surface at the sides of the head, in bind space.
+// A small radial clearance prevents cheek/temple cuts without growing the
+// whole hairstyle. Both layers move coherently; scalp is never modified.
+export function salonCheekClearance(face:THREE.SkinnedMesh,headY:number){
+ const rows=40,cols=48,low=-.212,high=.104,minAngle=.55,maxAngle=1.65,centerZ=-.02;
+ const profile=new Float32Array((rows+1)*(cols+1)*2);
+ const p=face.geometry.getAttribute('position'),index=face.geometry.index;
+ if(!index)throw new Error('Salon cheek requires indexed face');
+ // Slice the face into horizontal contours once, rather than performing
+ // thousands of full triangle-mesh raycasts on the mobile main thread.
+ for(let row=0;row<=rows;row++){
+  const y=headY+THREE.MathUtils.lerp(low,high,row/rows),segments:number[][]=[];
+  for(let i=0;i<index.count;i+=3){
+   const ids=[index.getX(i),index.getX(i+1),index.getX(i+2)],points:number[]=[];
+   for(let j=0;j<3;j++){
+    const a=ids[j],b=ids[(j+1)%3],ya=p.getY(a),yb=p.getY(b);
+    if((ya<=y&&yb>y)||(yb<=y&&ya>y)){
+     const t=(y-ya)/(yb-ya);points.push(THREE.MathUtils.lerp(p.getX(a),p.getX(b),t),THREE.MathUtils.lerp(p.getZ(a),p.getZ(b),t)-centerZ);
+    }
+   }
+   if(points.length===4)segments.push(points);
+  }
+  for(let side=0;side<2;side++)for(let col=0;col<=cols;col++){
+   const angle=THREE.MathUtils.lerp(minAngle,maxAngle,col/cols),dx=Math.sin(angle)*(side?1:-1),dz=Math.cos(angle);
+   let radius=0;
+   for(const [x,z,bx,bz] of segments){
+    const sx=bx-x,sz=bz-z,den=dx*sz-dz*sx;if(Math.abs(den)<1e-10)continue;
+    const t=(x*sz-z*sx)/den,u=(x*dz-z*dx)/den;
+    if(u>=0&&u<=1&&t>radius&&t<.4)radius=t;
+   }
+   profile[(side*(rows+1)+row)*(cols+1)+col]=radius;
+  }
+ }
+ return (x:number,y:number,z:number,outer:boolean)=>{
+  const local=y-headY,angle=Math.atan2(Math.abs(x),z-centerZ);
+  if(local<low||local>high||angle<minAngle||angle>maxAngle)return 0;
+  // Fade where the affected temple section meets the untouched scalp.
+  const blend=THREE.MathUtils.smoothstep(local,low,low+.025)*(1-THREE.MathUtils.smoothstep(local,.067,high));
+  const row=THREE.MathUtils.clamp((local-low)/(high-low)*rows,0,rows-.000001);
+  const col=THREE.MathUtils.clamp((angle-minAngle)/(maxAngle-minAngle)*cols,0,cols-.000001);
+  const r=Math.floor(row),c=Math.floor(col),offset=(x>0?(rows+1)*(cols+1):0)+r*(cols+1)+c;
+  const surface=THREE.MathUtils.lerp(THREE.MathUtils.lerp(profile[offset],profile[offset+1],col-c),THREE.MathUtils.lerp(profile[offset+cols+1],profile[offset+cols+2],col-c),row-r);
+  return Math.max(0,surface+(outer?.020:.010)-Math.hypot(x,z-centerZ))*blend;
+ };
+}

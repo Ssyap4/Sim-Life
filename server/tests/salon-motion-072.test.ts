@@ -106,3 +106,23 @@ test('Actual pilot shoes fit the footrest and clear the open wash pedestal; cera
  const rim=new THREE.Raycaster(new THREE.Vector3(.44,1.4,-.61),new THREE.Vector3(0,-1,0));assert.ok(rim.intersectObject(bowl)[0].point.y>.92);
  assert.ok(root.getObjectByName('Salon footrest'));bowl.geometry.dispose();materials.forEach(m=>m.dispose());
 });
+
+test('Victoria side locks clear the actual cheek surface in dry and conditioned states',async()=>{
+ const bytes=await readFile(new URL('../../src/assets/neighbors/neighbor-05.glb',import.meta.url));
+ const model=createSalonPilot(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''),'care-curly');
+ const mat=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),proxy=new THREE.Mesh(model.face.geometry,mat),ray=new THREE.Raycaster(),origin=new THREE.Vector3(),direction=new THREE.Vector3();
+ const h=model.head.position.y;let checked=0,min=Infinity;
+ for(const wash of [false,true])for(const score of [20,38,80,100]){
+  model.update(0,score,wash,true);const p=model.hair.geometry.attributes.position;
+  for(let i=model.hairDetail.scalp;i<p.count;i+=3){
+   const x=p.getX(i),y=p.getY(i),z=p.getZ(i),angle=Math.atan2(Math.abs(x),z+.02),radius=Math.hypot(x,z+.02);
+   if(y<h-.17||y>h+.045||angle<.62||angle>1.55)continue;
+   origin.set(x/radius*.4,y,-.02+(z+.02)/radius*.4);direction.set(-x/radius,0,-(z+.02)/radius);ray.set(origin,direction);
+   const hit=ray.intersectObject(proxy)[0];if(!hit)continue;
+   const gap=radius-(.4-hit.distance);min=Math.min(gap,min);checked++;
+   assert.ok(gap>=.004,'Cheek clearance '+gap+' score '+score+' wash '+wash);
+  }
+ }
+ console.log('Victoria cheek vertices checked',checked,'minimum bind gap',min);
+ assert.ok(checked>100);model.dispose();mat.dispose();
+});

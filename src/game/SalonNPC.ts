@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {SALON_CLIENTS,type SalonClient} from '../shared/salon';
 import {salonPose} from './SalonMotion';
-import {buildSalonHairGeometry} from './SalonHair';
+import {buildSalonHairGeometry,salonCheekClearance} from './SalonHair';
 
 // Reuse original Blender exports; each salon instance owns its geometry/materials.
 export const SALON_PILOTS={
@@ -49,6 +49,7 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const hairMat=hair.material,positions=hair.geometry.getAttribute('position'),colors=hair.geometry.getAttribute('color');
  if(!colors)throw new Error('Salon NPC missing vertex pigment');
  const base=Float32Array.from(positions.array),headY=head.position.y;
+ const cheekClearance=id==='care-curly'?salonCheekClearance(face,headY):undefined;
  // Uniform seated scale; retain original proportions and a shared hand target.
  const scale=.73/(headY-hip);scene.scale.setScalar(scale);scene.position.y=-hip*scale;root.add(scene);
  const tint=new THREE.Color(SALON_CLIENTS[id].color).lerp(new THREE.Color(id==='ref-friend'?0x805a44:0x5d4537),.22),shade=new THREE.Color();
@@ -127,6 +128,12 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
       wy=THREE.MathUtils.lerp(wy,Math.max(wy,floor+.022),bend);
       const a=(wy-pose.head.y)/scale,b=(wz-pose.head.z)/scale;
       py=headY+a*c+b*s;pz=head.position.z-a*s+b*c;
+    }
+    // Only the side of Victoria's curtain near her real face is corrected.
+    // Evaluate after wash/treatment deformation so every pose is protected.
+    if(cheekClearance){
+     const push=cheekClearance(px,py,pz,i-hairDetail.scalp<hairDetail.curtainVertices/2);
+     if(push>0){const radius=Math.hypot(px,pz+.02);px+=px/radius*push;pz+=(pz+.02)/radius*push;}
     }
     positions.setXYZ(i,px,py,pz);
    }
