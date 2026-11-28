@@ -1,4 +1,5 @@
 import {buildSalonClient,type SalonVisual} from './SalonArt';
+import {salonBasin,salonFootrest,SALON_WASH_SUPPORT} from './SalonFixtures';
 import type {SalonStep} from '../shared/salon';
 import {FURNITURE_BY_ID} from '../shared/furniture';
 import {buildCeilingModel} from './RenovationLights';
@@ -259,8 +260,8 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
   } else if(station.action.kind==='salon'){
     const f=station.action.facility;
     if(f==='reception'){shape(root,[2.1,.94,.85],[0,.47,0],0xc7aa98,softCube);shape(root,[2.16,.09,.91],[0,.97,0],0xf3e7d8);shape(root,[.48,.32,.11],[-.5,1.18,-.12],0x384849);for(let i=0;i<4;i++){shape(root,[.105,.24,.105],[.15+i*.17,1.13,-.1],i%2?0xb7c9b8:0xe9ded2,drum);shape(root,[.07,.05,.07],[.15+i*.17,1.27,-.1],0xb8a080,drum);}}
-    else if(f==='wash'){shape(root,[.85,.56,1.10],[0,.28,.16],0xb7aaa0,softCube);const back=shape(root,[.73,.14,.69],[0,.83,-.30],0x716764,softCube);back.rotation.x=.52;shape(root,[.78,.17,.62],[0,.60,.24],0x716764,softCube);shape(root,[.94,.18,.72],[0,.91,-.61],0xf7f1e7,softCube);shape(root,[.35,.025,.27],[0,1.01,-.61],0xc1d4d0,orb);shape(root,[.27,.065,.13],[0,1.025,-.29],0x665f59,softCube);shape(root,[.075,.23,.075],[.35,1.04,-.65],0xb2b9b6,drum);shape(root,[.16,.06,.06],[.30,1.15,-.58],0xb2b9b6,softCube);}
-    else {shape(root,[.36,.10,.36],[0,.07,.05],0xb8a58d,drum);shape(root,[.095,.47,.095],[0,.30,.05],0xb8a58d,drum);shape(root,[.76,.16,.60],[0,.62,.045],0x968277,softCube);shape(root,[.74,.65,.14],[0,1.00,-.21],0x968277,softCube);for(const x of [-.42,.42]){shape(root,[.13,.09,.55],[x,.90,0],0x968277,softCube);shape(root,[.065,.30,.065],[x,.78,0],0xb8a58d);}}
+    else if(f==='wash'){shape(root,[SALON_WASH_SUPPORT.width,.56,SALON_WASH_SUPPORT.depth],[0,.28,SALON_WASH_SUPPORT.z],0xb7aaa0,softCube);salonFootrest(root,true);const back=shape(root,[.73,.14,.69],[0,.83,-.30],0x716764,softCube);back.rotation.x=.52;shape(root,[.78,.17,.62],[0,.60,.24],0x716764,softCube);salonBasin(root,materials);shape(root,[.075,.23,.075],[.35,1.04,-.65],0xb2b9b6,drum);shape(root,[.16,.06,.06],[.30,1.15,-.58],0xb2b9b6,softCube);}
+    else {salonFootrest(root,false);shape(root,[.36,.10,.36],[0,.07,.05],0xb8a58d,drum);shape(root,[.095,.47,.095],[0,.30,.05],0xb8a58d,drum);shape(root,[.76,.16,.60],[0,.62,.045],0x968277,softCube);shape(root,[.74,.65,.14],[0,1.00,-.21],0x968277,softCube);for(const x of [-.42,.42]){shape(root,[.13,.09,.55],[x,.90,0],0x968277,softCube);shape(root,[.065,.30,.065],[x,.78,0],0xb8a58d);}}
   } else if(station.action.kind==='barber'){
     const f=station.action.facility;if(f==='reception'){shape(root,[2.1,.94,.85],[0,.47,0],0x302d2a,softCube);shape(root,[2.16,.09,.91],[0,.97,0],0xa47c4f);shape(root,[.45,.32,.10],[-.48,1.19,-.12],0x242e35);sign(root,'BRO',1.24,.43,1.4,C.paper,textures,materials);}else{shape(root,[.82,.10,.82],[0,.07,0],0xadb3b4,drum);shape(root,[.20,.49,.20],[0,.30,0],0xadb3b4,drum);shape(root,[.73,.16,.65],[0,.62,0],0x332d29,softCube);shape(root,[.72,.71,.14],[0,1.01,.30],0x332d29,softCube);shape(root,[.38,.19,.16],[0,1.44,.30],0x332d29,softCube);for(const x of [-.42,.42]){shape(root,[.14,.10,.55],[x,.91,0],0x332d29,softCube);shape(root,[.065,.30,.065],[x,.78,0],0xb5bbbd);}shape(root,[.47,.09,.31],[0,.32,-.48],0xaeb5b5);}
   } else if(station.action.kind==='clinic'){

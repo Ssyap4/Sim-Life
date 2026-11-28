@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Actor} from '../../src/game/Actor';
 import {createBlenderCharacter} from '../../src/game/BlenderCharacter';
 import {buildSalonClient} from '../../src/game/SalonArt';
+import {salonBasin,salonFootrest,SALON_FOOTREST,SALON_WASH_SUPPORT} from '../../src/game/SalonFixtures';
 import {createSalonPilot,SALON_PILOTS,type SalonPilot} from '../../src/game/SalonNPC';
 import {salonPose,salonFrame} from '../../src/game/SalonMotion';
 import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../../src/shared/salon';
@@ -77,4 +78,27 @@ test('Two actual Blender NPC exports preserve seated head targets, detailed mesh
   assert.equal(root.userData.salonModelQA.model,'fallback');assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,true);
   art.dispose();
  }
+});
+
+test('Actual pilot shoes fit the footrest and clear the open wash pedestal; ceramic bowl has a recessed center',async()=>{
+ for(const id of Object.keys(SALON_PILOTS) as SalonPilot[]){
+  const bytes=await readFile(new URL('../../src/assets/neighbors/neighbor-'+String(SALON_PILOTS[id].index+1).padStart(2,'0')+'.glb',import.meta.url));
+  const model=createSalonPilot(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''),id);
+  for(const wash of [false,true]){
+   model.update(0,40,wash,true);const pose=salonPose(wash);
+   const clothes=(model.root.getObjectsByProperty('isSkinnedMesh',true) as THREE.SkinnedMesh[]).find(m=>!Array.isArray(m.material)&&m.material.name.startsWith('Neighbor cloth'))!;
+   const shoe=new THREE.Box3(),v=new THREE.Vector3(),p=clothes.geometry.attributes.position;
+   for(let i=0;i<p.count;i++)if(p.getY(i)<.14){clothes.getVertexPosition(i,v);clothes.localToWorld(v);shoe.expandByPoint(v);}
+   const f=SALON_FOOTREST;
+   assert.ok(Math.abs(shoe.min.y-f.top)<.012);
+   assert.ok(shoe.min.x>=pose.x-f.width/2&&shoe.max.x<=pose.x+f.width/2);
+   assert.ok(shoe.min.z>=pose.z+f.z-f.depth/2&&shoe.max.z<=pose.z+f.z+f.depth/2);
+   if(wash)assert.ok(shoe.min.z>pose.z+SALON_WASH_SUPPORT.z+SALON_WASH_SUPPORT.depth/2);
+  }model.dispose();
+ }
+ const root=new THREE.Group(),materials:THREE.Material[]=[],bowl=salonBasin(root,materials);salonFootrest(root,true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(.10,1.4,-.61),new THREE.Vector3(0,-1,0));root.updateMatrixWorld(true);
+ const hits=ray.intersectObject(bowl);assert.ok(hits.length&&hits[0].point.y<.79);
+ const rim=new THREE.Raycaster(new THREE.Vector3(.44,1.4,-.61),new THREE.Vector3(0,-1,0));assert.ok(rim.intersectObject(bowl)[0].point.y>.92);
+ assert.ok(root.getObjectByName('Salon footrest'));bowl.geometry.dispose();materials.forEach(m=>m.dispose());
 });

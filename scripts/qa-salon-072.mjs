@@ -35,6 +35,13 @@ try{
  await page.waitForFunction(()=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.cameraPose||!el.dataset.yardQA)return false;const q=JSON.parse(el.dataset.cameraPose);return q.place==='salon'&&!q.moving&&q.overviewEye?.length===3;},undefined,{timeout:60000});
  await page.waitForFunction(client=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonModelQA??'null');return q?.client===client&&q.model==='blender';},client,{timeout:30000});
  await page.screenshot({path:join(out,'00-overview.png')});
+ async function portrait(view,name){
+  await page.evaluate(v=>{document.querySelector('#game-canvas').dataset.salonPortraitQA=v;const p=document.querySelector('#location-panel');p.style.visibility='hidden';},view);
+  try{
+   await page.waitForFunction(v=>{const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.cameraPose),m=JSON.parse(el.dataset.salonModelQA??'null');const e=v==='wash'?[-2.15,1.90,-2.62]:v==='front'?[2.36,1.52,-.54]:[2.62,1.62,-2.58];return m?.model==='blender'&&q.eye.every((n,i)=>Math.abs(n-e[i])<.025);},view,{timeout:10000});
+   await page.screenshot({path:join(out,name+'.png')});
+  }finally{await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.salonPortraitQA;document.querySelector('#location-panel').style.visibility='';});}
+ }
  const send=cmd=>page.evaluate(c=>window.__qaSocket.send(JSON.stringify(c)),cmd);
  const waitSnapshot=phase=>page.waitForFunction(phase=>window.__qaPackets.some(p=>p.type==='snapshot'&&(phase===3?p.state.salon?.completed===1:p.state.salon?.booking?.phase===phase)),phase,{timeout:120000});
  async function capture(step,tool,name){
@@ -48,6 +55,7 @@ try{
  const decisions=page.locator('#location-panel [data-salon-decision]');
  await decisions.first().waitFor({state:'visible',timeout:30000});
  assert.equal(await decisions.count(),3);
+ await portrait('front','01c-before-face');await portrait('back','01d-before-hair');
  await page.screenshot({path:join(out,'01b-decision.png')});
  await page.locator('#location-panel [data-salon-decision="1"]').tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.booking?.decision===1),undefined,{timeout:15000});
@@ -58,6 +66,7 @@ try{
  await capture('salonFinish','dryer','04-dryer');await capture('salonFinish','brush','05-style');await waitSnapshot(3);
  await page.waitForFunction(client=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonModelQA??'null');return q?.client===client&&q.model==='blender'&&q.phase===3;},client,{timeout:10000});
  await page.screenshot({path:join(out,'06-result.png')});
+ await portrait('front','07-after-face');await portrait('back','08-after-hair');
  const final=files.load();assert.equal(final.salon.stock,client==='care-curly'?0:3);assert.equal(final.salon.materials.color,client==='care-curly'?3:0);assert.equal(final.salon.history[0].decision,1);assert.equal(final.salon.completed,1);assert.equal(final.salon.history[0].service,service);assert.equal(final.salon.history[0].client,client);assert.equal(final.money,100000+final.salon.history[0].pay);assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({samples,result:final.salon.history[0]},null,2));
 } catch(e){if(page){await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});console.error(await page.evaluate(()=>({qa:document.querySelector('#game-canvas')?.dataset.yardQA,packets:window.__qaPackets?.filter(m=>['task_started','task_ended','error'].includes(m.type)).slice(-8)})).catch(()=>null));}throw e;}
