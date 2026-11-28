@@ -81,6 +81,7 @@ import { recoverSleep } from './timeControl';
 import { PausableTimers } from './pausableTimers';
 import type { PetId } from '../src/shared/pets';
 import { beginShift, leaveShiftEarly, settleCompletedShifts, answerHomeQuest, expireHomeQuests } from './jobs';
+import {applyFlagship} from './flagship';
 import { advanceCareers, applyCareer, careerCommands } from './careers';
 import { sampleWalk,planWalk, type WalkRoute } from '../src/game/navigation';
 
@@ -1412,6 +1413,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         lastIntent.set(role, pauseTimers.now());
         return;
       }
+      if(message.type==='flagship_accept'||message.type==='flagship_cancel'){
+        commitLife();const result=applyFlagship(state,role,message);
+        if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить проект'});return;}
+        state=result.state;all({type:'snapshot',state});packet(socket,{type:'world_event',role,message:result.message});return;
+      }
       const careerShift = state.careers.residents[role].shift;
       if (typeof message.type === 'string' && careerCommands.has(message.type)) {
         commitLife();
@@ -1823,7 +1830,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         let last=route?.from,meters=0;
         for(const point of route?.path??[]){meters+=Math.hypot(point.x-last!.x,point.z-last!.z);last=point;}
         const travel=Math.ceil(meters/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND);
-        const result=beginShift(state,role,message.job,device,travel);
+        const result=beginShift(state,role,message.job,device,travel,message.flagship);
         if(result.ok&&home&&last)Object.assign(result.state.characters[role],last,{pose:travel?'idle':'work'});
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if (result.state.world.dogWalker === role) {

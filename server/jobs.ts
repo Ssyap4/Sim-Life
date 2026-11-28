@@ -1,3 +1,5 @@
+import {startProjectStage,settleProjectStage} from './flagship';
+import {validStageMark} from '../src/shared/flagship';
 import {recordEmotion} from '../src/shared/emotions';
 import { electronicsModel } from '../src/shared/electronics';
 import { computerDevice } from "../src/shared/computer";
@@ -17,7 +19,7 @@ import { names, type CharacterId, type GameState } from '../src/shared/protocol'
 export type JobResult = {ok:true;state:GameState;message:string}|{ok:false;reason:string};
 
 /** Starts one persistent shift per paid game day. A whole-shift salary is rolled only once. */
-export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:unknown,travelMinutes=0):JobResult {
+export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:unknown,travelMinutes=0,flagship?:unknown):JobResult {
   const home=isHomeJob(id);
   if(!isHomeJob(id)&&!isOfferedJob(id))return {ok:false,reason:'Неизвестная подработка'};
   if(home && (!computerDevice(device)||HOME_JOBS[id as keyof typeof HOME_JOBS].owner!==role||(role==='vlad'&&device!=='desktop')))return {ok:false,reason:'Заказ недоступен этому персонажу или устройству'};
@@ -30,13 +32,15 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   if(resident.energy<25)return {ok:false,reason:'Для длинной смены нужно хотя бы 25% энергии'};
   if(resident.hunger<20)return {ok:false,reason:'Перед сменой нужно поесть'};
   const spec=JOBS[id];
-  const hours=randomInt(spec.hoursMin,spec.hoursMax+1);
+  if(flagship!==undefined&&(!home||!validStageMark(source.flagship,role,id,flagship)))return {ok:false,reason:'Этап проекта недоступен'};
+  const hours=flagship!==undefined?(flagship as import('../src/shared/flagship').StageMark).approach===1?4:3:randomInt(spec.hoursMin,spec.hoursMax+1);
   const targetPay=randomInt(spec.payMin,spec.payMax+1);
   const state=structuredClone(source);
   const startedAt=totalGameMinutes(state.clock)+(home?Math.max(0,Math.ceil(travelMinutes)):0);
   const homeSpeed=home&&computerDevice(device)?electronicsModel(source,role,device).speed:0;
   const duration=Math.round(hours*60*(100-homeSpeed)/100);
   state.activeShifts[role]={job:id,hours,startedAt,endsAt:startedAt+duration,targetPay,...(home&&computerDevice(device)?{homeDevice:device,homeSpeed}:{})};
+  if(flagship!==undefined){const reason=startProjectStage(state,role,id,flagship);if(reason)return {ok:false,reason};}
   if(isHomeJob(id)){
     const pool=HOME_QUESTS[id], indices=pool.map((_,i)=>i);
     const segment=duration/hours;
@@ -74,7 +78,8 @@ export function answerHomeQuest(source:GameState,role:CharacterId,nonce:unknown,
   const correct=choice===correctQuestChoice(spec,run);
   q.result=choice===-1?'skipped':correct?'correct':'wrong';
   let bonus=0;
-  if(correct){
+  if(correct&&next.flagship){state.characters[role].mood=Math.min(100,state.characters[role].mood+2);}
+  if(correct&&!next.flagship){
     const base=shiftFullPay(next);
     bonus=Math.min(150,JOBS[next.job].payMax-base);
     next.targetPay=base+bonus;
@@ -97,16 +102,17 @@ function payAndClose(source:GameState,role:CharacterId,shift:ShiftAssignment,ear
   const worked=shiftWorkedMinutes(shift,state.clock);
   const duration=shift.endsAt-shift.startedAt;
   const fraction=duration>0 ? worked/duration : 0;
-  const payment=early ? shiftWage(shift,state.clock) : shiftFullPay(shift);
+  const project=shift.flagship?settleProjectStage(state,role,shift,early):undefined;
+  const payment=project?.payment??(early ? shiftWage(shift,state.clock) : shiftFullPay(shift));
   const actor=state.characters[role];
-  state.money+=payment;
+  if(!project)state.money+=payment;
   actor.energy=Math.max(0,actor.energy-Math.round(job.energyCost*fraction));
   actor.hunger=Math.max(0,actor.hunger-Math.round(job.hungerCost*fraction));
   actor.hygiene=Math.max(0,actor.hygiene-Math.round(job.hygieneCost*fraction));
   actor.mood=Math.max(0,Math.min(100,actor.mood+Math.round(3*fraction)));
   if(shift.homeDevice)actor.pose="idle";
   else state.shiftDays[role]=state.clock.day;
-  if(payment>0){
+  if(payment>0&&!project){
     const workedHours=(worked/60).toFixed(1).replace('.',',');
     addLedger(state,role,'income','work',payment,
       job.name+(early?' · досрочный уход':' · полная смена')+' · '+workedHours+' ч.');
@@ -117,7 +123,7 @@ function payAndClose(source:GameState,role:CharacterId,shift:ShiftAssignment,ear
   delete state.activeShifts[role];
   state.revision++;
   const workedHours=(worked/60).toFixed(1).replace('.',',');
-  const message=names[role]+(early?' завершил(а) смену досрочно':' закончил(а) смену')+
+  const message=project?.message??names[role]+(early?' завершил(а) смену досрочно':' закончил(а) смену')+
     ' «'+job.name+'» · '+workedHours+' из '+((duration/60).toFixed(1).replace('.',','))+' ч.: +'+formatRub(payment)+
     (practice&&earned?' · '+SKILLS[practice.skill][1]+' +'+earned+' XP':'');
   protectNeeds(state);

@@ -1,0 +1,62 @@
+import type {CharacterId,GameState} from './protocol';
+import type {HomeJobId} from './jobs';
+export type Stage = {title:string;job:HomeJobId};
+export type Contract = {id:string;owner:CharacterId;client:string;title:string;brief:string;pay:number;days:number;unlock:number;stages:Stage[]};
+const stage=(title:string,job:HomeJobId):Stage=>({title,job});
+export const CONTRACTS:Contract[]=[
+ {id:'coffee-site',owner:'vlad',client:'Кофейня «Зёрна»',title:'Сайт кофейни',brief:'Меню, мобильная версия и форма бронирования. Владелец ценит понятный интерфейс.',pay:6800,days:2,unlock:0,stages:[stage('Прототип и меню','vibeSite'),stage('Форма и проверка телефонов','vibeSite')]},
+ {id:'pet-bot',owner:'vlad',client:'Зоомагазин «Лапки»',title:'Бот для заказов',brief:'Каталог, корзина и уведомления без повторных заказов.',pay:7500,days:2,unlock:0,stages:[stage('Сценарии диалога','vibeBot'),stage('Проверка оформления','vibeBot')]},
+ {id:'game-demo',owner:'vlad',client:'Студия «Пиксель»',title:'Игровой прототип',brief:'Починить сохранения, управление и подготовить демонстрационную сборку.',pay:11200,days:3,unlock:1,stages:[stage('Разбор прототипа','gameFix'),stage('Исправление сохранений','gameFix'),stage('Регрессионная проверка','gameFix')]},
+ {id:'booking-app',owner:'vlad',client:'Салон «Линия»',title:'Приложение записи',brief:'Календарь, напоминания, отмена и защита от двойной записи.',pay:13000,days:3,unlock:2,stages:[stage('Интерфейс календаря','vibeSite'),stage('Уведомления','vibeBot'),stage('Проверка расписания','automation')]},
+ {id:'shop-report',owner:'vlad',client:'Магазин «Склад 24»',title:'Автоматизация магазина',brief:'Собрать отчёты и сверить остатки без потери данных.',pay:15500,days:4,unlock:3,stages:[stage('Схема данных','automation'),stage('Интерфейс отчёта','vibeSite'),stage('Обработка ошибок','automation'),stage('Сдача и документация','automation')]},
+ {id:'cozy-game',owner:'vlad',client:'Инди-команда «Маяк»',title:'Уютная игра — вертикальный срез',brief:'Небольшой игровой мир, сохранение, мобильная стабильность и релизная проверка.',pay:19000,days:4,unlock:4,stages:[stage('План механик','gameFix'),stage('Игровая сборка','gameFix'),stage('Стабильность','automation'),stage('Приёмка демо','gameFix')]},
+ {id:'care-first',owner:'alina',client:'Екатерина',title:'Первичная консультация',brief:'Клиентка хочет понять причины неудовлетворённости внешним видом волос и выбрать реалистичную цель ухода.',pay:6500,days:2,unlock:0,stages:[stage('Анкета и ожидания','hairConsult'),stage('Индивидуальная памятка','hairConsult')]},
+ {id:'care-course',owner:'alina',client:'Ученица Мария',title:'Первый учебный модуль',brief:'Подготовить понятное занятие и обратную связь для начинающего мастера.',pay:7200,days:2,unlock:0,stages:[stage('Программа занятия','hairLesson'),stage('Разбор учебных примеров','hairLesson')]},
+ {id:'care-color',owner:'alina',client:'Ольга',title:'План ухода за окрашенными волосами',brief:'Согласовать ожидания, бюджет и домашний косметический уход без обещаний чудесного восстановления.',pay:10900,days:3,unlock:1,stages:[stage('История ухода','hairConsult'),stage('Подбор игровой программы','hairConsult'),stage('Контрольный разговор','hairConsult')]},
+ {id:'care-team',owner:'alina',client:'Салон «Ирис»',title:'Обучение команды салона',brief:'Создать серию занятий по консультациям, коммуникации и контролю качества.',pay:12800,days:3,unlock:2,stages:[stage('Запрос команды','hairConsult'),stage('Учебный материал','hairLesson'),stage('Обратная связь','hairLesson')]},
+ {id:'care-return',owner:'alina',client:'Анна',title:'Долгосрочное сопровождение',brief:'Несколько встреч, корректировка ожиданий и аккуратное ведение истории клиента.',pay:15000,days:4,unlock:3,stages:[stage('Знакомство','hairConsult'),stage('План ухода','hairConsult'),stage('Разбор наблюдений','hairConsult'),stage('Итоговая памятка','hairConsult')]},
+ {id:'care-master',owner:'alina',client:'Школа «Форма»',title:'Авторский учебный курс',brief:'Разработать программу для мастеров, задания, примеры и итоговый разбор.',pay:18200,days:4,unlock:4,stages:[stage('Структура курса','hairLesson'),stage('Учебные кейсы','hairLesson'),stage('Разбор вопросов','hairConsult'),stage('Финальный модуль','hairLesson')]},
+];
+export const APPROACHES=[
+ {label:'Практичный вариант',cost:0,quality:65},
+ {label:'Тщательная проверка',cost:0,quality:80},
+ {label:'Дополнительные ресурсы',cost:450,quality:88},
+] as const;
+export type Approach=0|1|2;
+export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,string]>>={
+ vibeSite:['Готовые компоненты','Детально проверить адаптивность','Платные компоненты и инструменты'],
+ vibeBot:['Собрать базовый сценарий','Разобрать ветвления и сбои','Подключить тестовый стенд'],
+ gameFix:['Локальная правка','Воспроизвести и перепроверить','Дополнительные средства отладки'],
+ automation:['Типовая автоматизация','Проверить крайние случаи','Платные инструменты проверки'],
+ hairConsult:['Краткий разбор запроса','Подробно уточнить историю и ожидания','Индивидуальные учебные материалы'],
+ hairLesson:['Основная программа','Подробный разбор примеров','Дополнительные материалы занятия'],
+};
+export type StageMark={id:number;stage:number;approach:Approach};
+export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number};
+export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean};
+export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[]};
+export type FlagshipState=Record<CharacterId,Profile>;
+export const initialFlagship=():FlagshipState=>{
+ const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[]});return {vlad:p(),alina:p()};
+};
+export const contractById=(id:unknown)=>CONTRACTS.find(c=>c.id===id);
+export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
+export const availableContracts=(s:GameState,r:CharacterId,now:number)=>CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
+export type FlagshipCommand={type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
+const integer=(v:unknown,min:number,max:number)=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
+export function validFlagship(value:unknown):value is FlagshipState{
+ if(!value||typeof value!=='object')return false;
+ const s=value as FlagshipState;
+ return (['vlad','alina'] as const).every(r=>{
+ const p=s[r];if(!p||!integer(p.nextId,1,1e9)||!integer(p.completed,0,1e9)||!integer(p.reputation,0,100)||!Array.isArray(p.history)||p.history.length>40)return false;
+ const owner=(id:string)=>contractById(id)?.owner===r;
+ if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'))return false;
+ const a=p.project;if(a===null)return true;
+ const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&a.deadline===a.accepted+c.days*1440&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9);
+ });
+}
+export function validStageMark(s:FlagshipState|undefined,r:CharacterId,job:unknown,mark:unknown):mark is StageMark{
+ if(!s||!mark||typeof mark!=='object')return false;
+ const m=mark as StageMark,a=s[r].project,c=contractById(a?.contract);
+ return !!a&&!!c&&m.id===a.id&&m.stage===a.scores.length&&c.stages[m.stage]?.job===job&&integer(m.approach,0,2);
+}

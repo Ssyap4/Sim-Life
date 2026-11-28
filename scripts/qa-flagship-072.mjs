@@ -1,0 +1,46 @@
+import {chromium} from 'playwright';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {startServer} from '../server/server.ts';
+import {initialState} from '../src/shared/protocol.ts';
+import {openServerFiles} from '../server/storage.ts';
+const out='/tmp/simourhome-072-careers';mkdirSync(out,{recursive:true});
+const dir=mkdtempSync(join(tmpdir(),'sim072-'));const initial=initialState();
+initial.money=100000;initial.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(initial);
+const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true});
+const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+const errors=[],reports=[];
+try{
+ for(const [role,width,height,contract,job,device] of [['vlad',390,844,'coffee-site','vibeSite','desktop'],['alina',320,568,'care-first','hairConsult','laptop']]){
+  const page=await browser.newPage({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+  page.on('pageerror',e=>errors.push(e.message));
+  await page.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync')){window.__qaSocket=this;this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}}};});
+  try{
+   await page.goto('http://127.0.0.1:'+server.port+'/',{waitUntil:'domcontentloaded'});
+   await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();
+   await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+   await page.locator('#phone-btn').tap();await page.locator('#phone-overlay [data-phone-app=career]').tap();
+   await page.locator('#phone-overlay [data-career-tab=projects]').tap();
+   const panel=page.locator('#phone-overlay .career-phone');await panel.waitFor({state:'visible'});
+   assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   await page.screenshot({path:join(out,role+'-offers.png')});
+   await panel.getByRole('button',{name:'Принять проект',exact:true}).first().tap();
+   await page.waitForFunction(([r,c])=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.flagship[r].project?.contract===c),[role,contract]);
+   await panel.getByRole('button',{name:'Отказаться от проекта',exact:true}).waitFor();
+   await page.screenshot({path:join(out,role+'-accepted.png')});
+   const id=files.load().flagship[role].project.id;
+   // Actual authenticated socket, same job_start payload as the computer UI.
+   await page.evaluate(command=>window.__qaSocket.send(JSON.stringify(command)),{type:'job_start',job,device,flagship:{id,stage:0,approach:2}});
+   await page.waitForFunction(r=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.activeShifts[r]?.flagship),role);
+   assert.equal(files.load().flagship[role].project.spent,450);
+   await page.screenshot({path:join(out,role+'-working.png')});
+   await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'job_leave_early'})));
+   await page.waitForFunction(r=>window.__qaPackets.some(p=>p.type==='job_event'&&p.role===r&&p.outcome==='left_early'),role);
+   assert.deepEqual(files.load().flagship[role].project.scores,[]);
+   reports.push({role,width,height,accepted:true,started:true,earlyLeavePreserved:true});
+  }finally{await page.close();}
+ }
+ assert.deepEqual(errors,[]);writeFileSync(join(out,'report.json'),JSON.stringify(reports,null,2));console.log(JSON.stringify(reports));
+}finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

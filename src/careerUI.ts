@@ -1,3 +1,4 @@
+import {APPROACHES,CONTRACTS,availableContracts,contractById,reputationNeeded,stageApproaches,type Approach} from './shared/flagship';
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
 import { SKILLS } from "./shared/education";
@@ -108,8 +109,9 @@ function homeQuestCard(state:GameState,role:CharacterId,answer:HomeAnswer){
   const card=block('⚡ '+spec.title,spec.prompt);
   card.classList.add('home-quest-card');
   card.dataset.homeQuest=run.nonce;
-  const bonus=Math.max(0,Math.min(150,3500-shiftFullPay(shift)));
-  card.append(node('small','Осталось '+(run.until-now)+' игровых мин. · '+(bonus?'бонус '+formatRub(bonus):'бонус настроения')));
+  const bonus=shift.flagship?0:Math.max(0,Math.min(150,3500-shiftFullPay(shift)));
+  if(shift.flagship)card.append(node('small','Осталось '+(run.until-now)+' мин. · ответ влияет на качество проекта'));
+  else card.append(node('small','Осталось '+(run.until-now)+' игровых мин. · '+(bonus?'бонус '+formatRub(bonus):'бонус настроения')));
   for(const key of questDrafts.keys())if(key!==run.nonce&&!Object.values(state.activeShifts).some(s=>s?.quests?.some(q=>q.nonce===key&&!q.result&&q.until>now)))questDrafts.delete(key);
   const submit=(choice:number)=>{if(answer(run.nonce,choice)){questDrafts.delete(run.nonce);for(const b of card.querySelectorAll('button'))b.disabled=true;}};
   if(spec.kind==='multi'){
@@ -150,7 +152,7 @@ export function createCareerHUD(root: HTMLElement, send: Submit, open: () => voi
         label.append(node('strong','💻 '+JOBS[remote.job].name),leave);
         const fraction=Math.max(0,Math.min(1,(now-remote.startedAt)/(remote.endsAt-remote.startedAt)));
         const progress=node('progress');progress.max=1;progress.value=fraction;
-        const details=node('small',now<remote.startedAt?'Идёт к компьютеру':stageForJob(remote.job,fraction)+' · '+Math.round(fraction*100)+'% · '+formatRub(shiftFullPay(remote)));
+        const details=node('small',now<remote.startedAt?'Идёт к компьютеру':stageForJob(remote.job,fraction)+' · '+Math.round(fraction*100)+'% · '+(remote.flagship?'Оплата при сдаче проекта':formatRub(shiftFullPay(remote))));
         const scroll=root.scrollTop;
         const counter=node('small','Задания: '+(remote.quests?.filter(q=>q.result==='correct').length??0)+' верно · '+(remote.quests?.filter(q=>q.result).length??0)+'/'+(remote.quests?.length??0)+' завершено');
         const practice=homeJobSkillXP(state.education.characters[role],remote,1);
@@ -180,14 +182,14 @@ export function createCareerHUD(root: HTMLElement, send: Submit, open: () => voi
 
 export function createCareerUI(root: HTMLElement, send: Submit, education: (materialId: string) => void,
   close: () => void, vote: (enabled: boolean) => boolean, device: () => ComputerDevice = () => 'laptop', homeOrders?: {start:(id:JobId)=>boolean;leave:()=>boolean;answer:HomeAnswer}) {
-  const labels = { job:'Работа', vacancies:homeOrders?'Работа из дома':'Вакансии', inbox:'Письма', pay:'Зарплата' };
+  const labels = { job:'Работа', vacancies:homeOrders?'Работа из дома':'Вакансии', inbox:'Письма', pay:'Зарплата', projects:'Свои проекты' };
   let page: keyof typeof labels = 'job';
   let prior = '', confirmed = '';
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
     const signature = JSON.stringify([page,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
-      Object.values(state.careers.residents).map(member=>Boolean(member.shift))]);
+      Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
     if (prior === signature) return;
     prior = signature;
     const scroll = root.scrollTop;
@@ -212,7 +214,40 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         render(state,role,time);
       });
     }
-    if (page === 'inbox' || page === 'pay') {
+    if(page==='projects'){
+      const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role];
+      section.append(block(role==='vlad'?'Студия разработки · старт':'Реконструкция волос · старт',
+        'Сдано проектов: '+profile.completed+' · Репутация: '+profile.reputation+'%'));
+      if(project){
+        const c=contractById(project.contract)!;
+        const card=block(c.title,c.client+' · '+c.brief);
+        card.append(node('small','Итоговая оплата зависит от качества; опоздание −20%. Ресурсы оплачиваются при начале этапа.'));
+        card.append(node('p','Базовая оплата '+formatRub(c.pay)+' · срок '+at(project.deadline)),node('small','Расходы '+formatRub(project.spent)));
+        const bar=node('progress');bar.max=c.stages.length;bar.value=project.scores.length;card.append(bar);
+        for(const [i,s] of c.stages.entries())card.append(node('p',(i<project.scores.length?'✓ '+project.scores[i]+'% · ':i===project.scores.length?'→ ':'○ ')+s.title));
+        if(active?.flagship){
+          card.append(node('p','Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
+          if(homeOrders){const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)card.append(quest);}
+        }else if(homeOrders){
+          for(const [i,a] of APPROACHES.entries()){
+            const job=c.stages[project.scores.length].job;
+            const label=(stageApproaches[job]?.[i]??a.label)+' · '+(i===1?'4':'3')+' ч.'+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
+            card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||state.world.places[role]!=='home'||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
+          }
+        }else card.append(node('small','Продолжить этап можно с домашнего компьютера.'));
+        card.append(confirm('cancel-project-'+project.id,'Отказаться от проекта',{type:'flagship_cancel',id:project.id}));
+        section.append(card);
+      }else{
+        section.append(node('h2','Доступные контракты'));
+        const offers=availableContracts(state,role,now);
+        for(const c of offers){const card=block(c.title,c.client+' · '+c.brief);card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'),button('Принять проект',()=>send({type:'flagship_accept',contract:c.id}),Boolean(active||shift)));section.append(card);}
+        if(!offers.length)section.append(block('Новые заказы появятся после перерыва'));
+        const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));
+        if(locked.length){const next=locked[0];section.append(block('Следующий уровень · '+next.title,'Нужно сдать '+next.unlock+' проекта(ов)'+(reputationNeeded(next)?' · репутация '+reputationNeeded(next)+'%':'')));}
+      }
+      if(profile.history.length)section.append(node('h2','Портфолио'));
+      for(const h of profile.history.slice(-8).reverse())section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
+    } else if (page === 'inbox' || page === 'pay') {
       section.append(node('h2',page==='inbox'?'Рабочая переписка':'Зарплата и премии'));
       const available = CAREER_IDS.filter(key=>person.progress[key]);
       const selected = historyCareer && available.includes(historyCareer) ? historyCareer : id ?? available[0];
@@ -244,7 +279,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const spec=JOBS[active.job],fraction=Math.max(0,Math.min(1,(now-active.startedAt)/(active.endsAt-active.startedAt)));
         const card=block('В работе · '+spec.name,now<active.startedAt?'Персонаж идёт к компьютеру':stageForJob(active.job,fraction));
         const progress=node('progress');progress.max=1;progress.value=fraction;
-        card.append(progress,node('p',Math.round(fraction*100)+'% · осталось '+Math.max(0,active.endsAt-Math.max(now,active.startedAt))+' мин.'),node('small','Оплата: '+formatRub(shiftFullPay(active))),button('Завершить досрочно · '+formatRub(shiftWage(active,state.clock)),()=>homeOrders.leave()));section.append(card);
+        card.append(progress,node('p',Math.round(fraction*100)+'% · осталось '+Math.max(0,active.endsAt-Math.max(now,active.startedAt))+' мин.'),node('small','Оплата: '+(active.flagship?'при сдаче проекта':formatRub(shiftFullPay(active)))),button('Завершить досрочно · '+formatRub(shiftWage(active,state.clock)),()=>homeOrders.leave()));section.append(card);
         const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)section.append(quest);
       }
       if(role==='vlad'&&device()!=='desktop')section.append(block('Заказы Влада доступны на ПК'));

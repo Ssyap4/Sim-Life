@@ -4,6 +4,7 @@ import {initialFamilyLife} from './familyLife';
 import { initialRelationship, type Relationship, type SocialCommand, type SocialIntent, type SocialOffer, type SocialPhase } from './socialLife';
 import { INITIAL_AUTONOMY, type AutonomyMode, type AutonomySettings } from './autonomy';
 import { initialEducation, type EducationCommand, type EducationState } from './education';
+import {initialFlagship,type FlagshipState} from './flagship';
 import { initialCareers, type CareerCommand, type CareersState } from './careers';
 import { initialComputerLibrary, type ComputerLibrary, type ComputerGameId, type VideoClipId } from './computerGames';
 import type { ComputerDevice } from './computer';
@@ -98,6 +99,7 @@ export interface GameState {
   readBooks: Record<CharacterId, BookId[]>;
   education: EducationState;
   careers: CareersState;
+  flagship: FlagshipState;
   computerLibrary: Record<CharacterId, ComputerLibrary>;
   relationship: Relationship;
   autonomy: AutonomySettings;
@@ -310,7 +312,7 @@ export function initialState(): GameState {
     pantry: { ...EMPTY_PANTRY, eggs: 4, bread: 3 }, meals: { ...EMPTY_MEALS },
     takeout: { ...EMPTY_TAKEOUT }, readyFood: [], dirtyDishes: { ...EMPTY_DIRTY_DISHES },
     ledger: [], weekends:{version:0}, familyLife:initialFamilyLife(), savings: initialFamilyBudget(INITIAL_CLOCK), shiftDays: { vlad: 0, alina: 0 }, activeShifts: {},
-    readBooks: { vlad: [], alina: [] }, coffeeDaily: newCoffeeDaily(), education: initialEducation(), careers: initialCareers(),
+    readBooks: { vlad: [], alina: [] }, coffeeDaily: newCoffeeDaily(), education: initialEducation(), careers: initialCareers(), flagship: initialFlagship(),
     computerLibrary: initialComputerLibrary(), relationship: initialRelationship(), autonomy: { ...INITIAL_AUTONOMY }, dailyHistory: {}, personalCollections: {}, foodTastes: {},
     pets: structuredClone(INITIAL_PETS), petFood: { ...INITIAL_PET_FOOD }, petBowls: { ...INITIAL_PET_BOWLS },
     dartsHistory: [], jengaHistory: [], poolHistory: [], hockeyHistory: [], bowlingHistory: [],

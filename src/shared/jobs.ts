@@ -11,6 +11,7 @@ export interface ShiftAssignment {
   servedDrink?:import('./food').RecipeId;
   coffeeServed?: boolean; // one delivered cup per active home order
   homeSpeed?: number; // Percent duration reduction locked when accepting a home order.
+  flagship?: import('./flagship').StageMark;
   quests?: import("./homeJobQuests").HomeQuestRun[];
 }
 
@@ -105,6 +106,7 @@ export function validShiftPay(id:JobId,pay:unknown):boolean{
 /** Compatibility for shifts created before early-leave payments existed.
  * Computes a stable value, so old assignments cannot reroll on reconnect. */
 export function shiftFullPay(shift: ShiftAssignment): number {
+  if(shift.flagship)return 0;
   const spec=JOBS[shift.job];
   if(validShiftPay(shift.job,shift.targetPay))return shift.targetPay!;
   let hash=(shift.startedAt*17+shift.hours*101)>>>0;

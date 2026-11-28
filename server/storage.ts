@@ -51,6 +51,7 @@ import { currentCatPerch } from '../src/shared/CatPerches';
 import {currentPetEquipment,petBeds,isPetBed,isPetScratcher} from '../src/shared/petFurniture';
 import { BOOKS } from '../src/shared/homeLife';
 import { migrateEducation, validEducation } from './education';
+import {initialFlagship,validFlagship,validStageMark} from '../src/shared/flagship';
 import { recoverCareers, validCareers } from './careers';
 import { initialCareers } from '../src/shared/careers';
 import { initialComputerLibrary, validComputerLibrary } from '../src/shared/computerGames';
@@ -133,6 +134,7 @@ const isValidState = (value: unknown): value is GameState => {
   if (state.dailyHistory !== undefined && !validDailyHistory(state.dailyHistory)) return false;
   if (state.autonomy !== undefined && !validAutonomy(state.autonomy)) return false;
   if (state.education !== undefined && !validEducation(state.education)) return false;
+  if(state.flagship!==undefined&&!validFlagship(state.flagship))return false;
   if (state.careers !== undefined && !validCareers(state.careers)) return false;
   if (state.computerLibrary !== undefined && !validComputerLibrary(state.computerLibrary)) return false;
   if (state.furnishing !== undefined && !isValidFurnishing(state.furnishing)) return false;
@@ -199,6 +201,7 @@ const isValidState = (value: unknown): value is GameState => {
       }else if(shift.homeDevice!==undefined||shift.homeSpeed!==undefined)return false;
       if(shift.coffeeServed!==undefined&&(!isHomeJob(shift.job)||typeof shift.coffeeServed!=='boolean'))return false;
       if(shift.servedDrink!==undefined&&(!isHomeJob(shift.job)||shift.homeDevice!=='desktop'||shift.coffeeServed!==true||!isHomeDrink(shift.servedDrink)))return false;
+      if(shift.flagship!==undefined&&(!isHomeJob(shift.job)||!validFlagship(state.flagship)||!validStageMark(state.flagship,role as 'vlad'|'alina',shift.job,shift.flagship)))return false;
       if(!validHomeQuests(shift))return false;
       const hours=shift.hours;
       return Number.isSafeInteger(hours) &&
@@ -462,6 +465,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         readBooks: data.readBooks ?? { vlad: [], alina: [] },
         education: data.education ?? migrateEducation({ readBooks: data.readBooks ?? { vlad: [], alina: [] } }),
         careers: data.careers ?? initialCareers(),
+        flagship: data.flagship ?? initialFlagship(),
         computerLibrary: data.computerLibrary ?? initialComputerLibrary(),
         furnishing: savedFurnishing,
         relationship: data.relationship ?? initialRelationship(),

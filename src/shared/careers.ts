@@ -129,6 +129,7 @@ export function initialCareers(): CareersState {
   return { nextId: 1, residents: { vlad: resident(), alina: resident() } };
 }
 export type CareerCommand =
+  | import('./flagship').FlagshipCommand
   | { type:'career_start'; via?:string }
   | { type: 'career_hire'; career: CareerId }
   | { type: 'career_resign' | 'career_leave' | 'career_overtime' | 'career_promote' }
