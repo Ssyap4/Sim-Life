@@ -1,5 +1,5 @@
 import {marketMultiplier,validLaunchMarket,type LaunchMarket} from './devMarket';
-import {validMarket,UPDATE_FOCUSES,FOCUS_LABELS,focusTopic,type Market,type UpdateFocus} from './productMarket';
+import {validMarket,UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,type Market,type UpdateFocus} from './productMarket';
 import type {Contract,Project} from './flagship';
 import {skillRank,type EducationProfile,type SkillId} from './education';
 export const PRODUCT_IDEAS={
@@ -50,9 +50,17 @@ export function customProductContract(id:unknown):Contract|undefined{
  const s=productSpec(r.idea),modules=productModules(r.idea,r.feature,r.update,r.focus);
  return {id:id as string,owner:'vlad',client:'Собственная разработка',title:s.title+(r.update?' · '+FOCUS_LABELS[r.focus]:''),brief:s.brief,pay:0,days:10,unlock:0,stages:modules.map((m,i)=>({title:r.update?i===0?FOCUS_LABELS[r.focus]:'Проверка обновления':i===0?'Прототип':i===modules.length-1?'Проверка релизной сборки':r.feature&&i===modules.length-2?s.feature:'Реализация · модуль '+i,job:i===modules.length-1?'gameFix':s.kind==='Игра'?'gameFix':m==='layout'?'vibeSite':'automation'}))};
 }
-export type Product={name?:string;launchMarket?:LaunchMarket;feature:0|1;price:number;status:'building'|'ready'|'live'|'retired';quality:number;version:number;invested:number;revenue:number;sales:number;publishedAt:number;lastDay:number;lastUpdateAt:number;lastSales:number;promoUntil:number;promotedAt:number;review:string;market?:Market};
+export const PRODUCT_PLATFORMS={pc:{title:'ПК',extra:0},mobile:{title:'Мобильные устройства',extra:.20},web:{title:'Браузер',extra:.10}} as const;
+export type ProductPlatform=keyof typeof PRODUCT_PLATFORMS;
+export const isProductPlatform=(v:unknown):v is ProductPlatform=>typeof v==='string'&&Object.hasOwn(PRODUCT_PLATFORMS,v);
+export const platformCost=(id:ProductId,platform:ProductPlatform='pc')=>customProductRef(id)?Math.round(productSpec(id).cost*PRODUCT_PLATFORMS[platform].extra):0;
+export const platformDemand=(id:ProductId,platform:ProductPlatform='pc')=>{const c=customProductRef(id);if(!c||platform==='pc')return 1;const app=CUSTOM_GENRES[c.genre].kind==='Приложение';return platform==='mobile'?(app||c.genre==='puzzle'?1.3:1.08):app?1.18:.82;};
+export const productUpdateLimit=(id:ProductId)=>customProductRef(id)?1000000:3;
+export const productUpdateWait=(id:ProductId,p:Product)=>customProductRef(id)&&p.version>=3?10080:4320;
+export function productUpdateCost(id:ProductId,p:Product,focus:UpdateFocus){const c=customProductRef(id);if(!c)return FOCUS_COST[focus];return Math.round(FOCUS_COST[focus]*({small:1,medium:2,large:4}[c.scale])*Math.min(3,1+Math.max(0,p.version-2)*.25)*(p.platform==='mobile'?1.2:p.platform==='web'?1.1:1));}
+export type Product={name?:string;platform?:ProductPlatform;launchMarket?:LaunchMarket;feature:0|1;price:number;status:'building'|'ready'|'live'|'retired';quality:number;version:number;invested:number;revenue:number;sales:number;publishedAt:number;lastDay:number;lastUpdateAt:number;lastSales:number;promoUntil:number;promotedAt:number;review:string;market?:Market};
 export type Products=Partial<Record<ProductId,Product>>;
-export type ProductCommand={type:'product_create';idea:ProductId;feature:0|1;price:number;name?:string}|{type:'product_publish'|'product_promote'|'product_retire';idea:ProductId}|{type:'product_update';idea:ProductId;focus?:UpdateFocus};
+export type ProductCommand={type:'product_create';idea:ProductId;feature:0|1;price:number;name?:string;platform?:ProductPlatform}|{type:'product_publish'|'product_promote'|'product_retire';idea:ProductId}|{type:'product_update';idea:ProductId;focus?:UpdateFocus};
 export const productContractId=(id:ProductId,update=false,feature:0|1=0,focus:UpdateFocus='stability')=>'own:'+id+(update?':update'+(focus==='stability'?'':'-'+focus):feature?':plus':'');
 export function productRef(id:unknown){if(typeof id!=='string')return;const [prefix,idea,suffix,...rest]=id.split(':');if(prefix==='own'&&isProductId(idea)&&!rest.length&&(suffix===undefined||suffix==='update'||suffix==='update-content'||suffix==='update-ease'||suffix==='plus'))return {idea,update:!!suffix&&suffix.startsWith('update'),focus:(suffix==='update-content'?'content':suffix==='update-ease'?'ease':'stability') as UpdateFocus,feature:(suffix==='plus'?1:0) as 0|1};}
 export const PRODUCT_CONTRACTS:Contract[]=Object.entries(PRODUCT_IDEAS).flatMap(([key,s])=>{
@@ -76,7 +84,7 @@ export function productDemand(id:ProductId,p:Product,day:number){
  const priceFactor=p.price===s.prices[0]?1.3:p.price===s.prices[1]?1:.64;
  const custom=customProductRef(id),variation=[.8,1.1,.95,1.2,.9][(day+(custom?.serial??id.length))%5];
  const addressed=p.market?.updates.at(-1);const response=addressed?.version===p.version?1+Math.min(.15,addressed.resolved*.025):1;
- return Math.max(0,Math.floor(s.demand*fade*quality*priceFactor*(p.feature?1.2:1)*(day*1440<=p.promoUntil&&day*1440>p.promotedAt?1.6:1)*variation*response*marketMultiplier(id,p,day)));
+ return Math.max(0,Math.floor(s.demand*fade*quality*priceFactor*(p.feature?1.2:1)*(day*1440<=p.promoUntil&&day*1440>p.promotedAt?1.6:1)*variation*response*marketMultiplier(id,p,day)*platformDemand(id,p.platform)*(custom?Math.max(.12,Math.pow(.75,Math.max(0,p.version-3))):1)));
 }
 export function productReview(p:Product){return p.quality>=90?'Удобно и стабильно, ждём новых возможностей.':p.quality>=75?'Хорошая идея, хотелось бы ещё немного полировки.':p.quality>=60?'Есть полезные функции, но встречаются недочёты.':'Пока сыровато, ждём исправления.';}
 const int=(x:unknown,min:number,max:number)=>Number.isSafeInteger(x)&&Number(x)>=min&&Number(x)<=max;
@@ -86,5 +94,5 @@ export function validProducts(value:unknown,project:Project|null){
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const rows=value as Products;
  if(ref&&(!rows[ref.idea]||rows[ref.idea]!.status!==(ref.update?'live':'building')||!ref.update&&rows[ref.idea]!.feature!==ref.feature))return false;
- return Object.entries(rows).every(([id,p])=>isProductId(id)&&p&&(customProductRef(id)?normalizeProductName(p.name)===p.name&&!!p.name:p.name===undefined)&&(p.launchMarket===undefined||!!customProductRef(id)&&p.version>=1&&validLaunchMarket(p.launchMarket))&&validMarket(p,ref?.idea===id&&ref.update)&&(ref?.idea!==id||!ref.update||ref.focus===(p.market?.pending??'stability'))&&['building','ready','live','retired'].includes(p.status)&&[0,1].includes(p.feature)&&productSpec(id).prices.some(n=>n===p.price)&&int(p.quality,0,100)&&int(p.version,0,3)&&int(p.invested,0,1e9)&&int(p.revenue,0,1e12)&&int(p.sales,0,1e9)&&p.revenue===p.sales*p.price&&int(p.publishedAt,0,1e12)&&int(p.lastDay,0,1e9)&&int(p.lastUpdateAt,0,1e12)&&int(p.lastSales,0,1000)&&int(p.promoUntil,0,1e12)&&int(p.promotedAt,0,1e12)&&typeof p.review==='string'&&p.review.length<=200&&(p.status==='building'?ref?.idea===id&&!ref.update&&p.version===0:p.status==='ready'?p.version===0:p.version>=1)&&((p.version===0)?p.publishedAt===0&&p.sales===0:p.lastUpdateAt>=p.publishedAt&&p.lastDay>=Math.floor(p.publishedAt/1440)&&p.invested>=productSpec(id).cost+(p.feature?productSpec(id).extra:0)));
+ return Object.entries(rows).every(([id,p])=>isProductId(id)&&p&&(customProductRef(id)?normalizeProductName(p.name)===p.name&&!!p.name:p.name===undefined)&&(p.launchMarket===undefined||!!customProductRef(id)&&p.version>=1&&validLaunchMarket(p.launchMarket))&&(p.platform===undefined||!!customProductRef(id)&&isProductPlatform(p.platform))&&validMarket(p,ref?.idea===id&&ref.update)&&(ref?.idea!==id||!ref.update||ref.focus===(p.market?.pending??'stability'))&&['building','ready','live','retired'].includes(p.status)&&[0,1].includes(p.feature)&&productSpec(id).prices.some(n=>n===p.price)&&int(p.quality,0,100)&&int(p.version,0,productUpdateLimit(id))&&int(p.invested,0,1e9)&&int(p.revenue,0,1e12)&&int(p.sales,0,1e9)&&p.revenue===p.sales*p.price&&int(p.publishedAt,0,1e12)&&int(p.lastDay,0,1e9)&&int(p.lastUpdateAt,0,1e12)&&int(p.lastSales,0,1000)&&int(p.promoUntil,0,1e12)&&int(p.promotedAt,0,1e12)&&typeof p.review==='string'&&p.review.length<=200&&(p.status==='building'?ref?.idea===id&&!ref.update&&p.version===0:p.status==='ready'?p.version===0:p.version>=1)&&((p.version===0)?p.publishedAt===0&&p.sales===0:p.lastUpdateAt>=p.publishedAt&&p.lastDay>=Math.floor(p.publishedAt/1440)&&p.invested>=productSpec(id).cost+(p.feature?productSpec(id).extra:0)+platformCost(id,p.platform)));
 }

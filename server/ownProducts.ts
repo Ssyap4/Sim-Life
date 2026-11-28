@@ -1,6 +1,6 @@
 import {launchMarket} from '../src/shared/devMarket';
-import {collectReviews,completeMarketUpdate,initialMarket,isFocus,FOCUS_COST,FOCUS_LABELS} from '../src/shared/productMarket';
-import {productSpec,customProductRef,normalizeProductName,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
+import {collectReviews,completeMarketUpdate,initialMarket,isFocus,FOCUS_LABELS} from '../src/shared/productMarket';
+import {productSpec,customProductRef,isProductPlatform,platformCost,productUpdateLimit,productUpdateWait,productUpdateCost,normalizeProductName,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -23,8 +23,10 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
   if((cmd.feature!==0&&cmd.feature!==1)||!spec.prices.some(n=>n===cmd.price))return deny('Выбери объём и цену');
   const needs=productNeeds(s.education.characters.vlad,p.completed,id,cmd.feature);
   if(needs.length)return deny(needs.join(' · '));
-  const cost=spec.cost+(cmd.feature?spec.extra:0);if(s.money<cost)return deny('Нужно '+formatRub(cost));
-  const product:Product={...(custom?{name}:{}),feature:cmd.feature,price:cmd.price as number,status:'building',quality:0,version:0,invested:0,revenue:0,sales:0,publishedAt:0,lastDay:0,lastUpdateAt:0,lastSales:0,promoUntil:0,promotedAt:0,review:''};
+  if(cmd.platform!==undefined&&(!custom||!isProductPlatform(cmd.platform)))return deny('Выбери доступную платформу');
+  const platform=isProductPlatform(cmd.platform)?cmd.platform:'pc';
+  const cost=spec.cost+(cmd.feature?spec.extra:0)+platformCost(id,platform);if(s.money<cost)return deny('Нужно '+formatRub(cost));
+  const product:Product={...(custom?{name,platform}:{}),feature:cmd.feature,price:cmd.price as number,status:'building',quality:0,version:0,invested:0,revenue:0,sales:0,publishedAt:0,lastDay:0,lastUpdateAt:0,lastSales:0,promoUntil:0,promotedAt:0,review:''};
   products[id]=product;pay(cost,'Разработка',product);begin(false,product.feature);
  }else{
   if(!item)return deny('Продукт не найден');
@@ -34,9 +36,9 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
    if(customProductRef(id))item.launchMarket=launchMarket(products,id,Math.floor(now/1440));
    item.status='live';item.version=1;item.publishedAt=item.lastUpdateAt=now;item.lastDay=Math.floor(now/1440);item.review='Релиз опубликован. Первые отзывы после продаж.';
   }else if(cmd.type==='product_update'){
-   if(p.project||item.status!=='live'||item.version>=3||now<item.lastUpdateAt+4320)return deny('Обновление доступно через три дня, до версии 3');
+   if(p.project||item.status!=='live'||item.version>=productUpdateLimit(id)||now<item.lastUpdateAt+productUpdateWait(id,item))return deny('Обновление пока недоступно');
    const focus=cmd.focus===undefined?'stability':cmd.focus;if(!isFocus(focus))return deny('Выбери направление обновления');
-   const cost=FOCUS_COST[focus];if(s.money<cost)return deny('Для обновления нужно '+formatRub(cost));
+   const cost=productUpdateCost(id,item,focus);if(s.money<cost)return deny('Для обновления нужно '+formatRub(cost));
    (item.market??=initialMarket()).pending=focus;pay(cost,'Обновление · '+FOCUS_LABELS[focus],item);begin(true,0,focus);
   }else if(cmd.type==='product_promote'){
    if(item.status!=='live'||item.promotedAt>=item.lastUpdateAt&&item.promotedAt!==0)return deny('Для этой версии продвижение уже использовано');

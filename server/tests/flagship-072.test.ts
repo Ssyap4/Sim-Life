@@ -1128,3 +1128,27 @@ test('Custom market cycles, audience and competing releases affect demand withou
  const dir=mkdtempSync(join(tmpdir(),'sim-market-'));try{const files=openServerFiles(dir);files.save(batch);assert.deepEqual(files.load().flagship,batch.flagship);}finally{rmSync(dir,{recursive:true,force:true});}
  console.log('MARKET_BALANCE',JSON.stringify({fans,crowding:q.launchMarket!.crowding,weakRevenue:units(weak)*weak.price,strongRevenue:units(strong)*strong.price,investment:q.invested,batchBalance:batch.money}));
 });
+
+import {platformCost,platformDemand,productUpdateCost,productUpdateWait} from '../../src/shared/ownProducts';
+test('Custom platform fees and long support share exact server rules and do not alter starter limits',()=>{
+ let s=qualifiedProductState();
+ const idea=customProductId('utility','small',s.flagship.vlad.nextId),cmd={type:'product_create',idea,name:'Kubor Mobile',feature:0,price:249,platform:'mobile'};
+ assert.equal(applyFlagship(s,'vlad',{...cmd,platform:'unknown'}).ok,false);
+ assert.equal(applyFlagship(s,'vlad',{...cmd,idea:'pet-app'}).ok,false);
+ const initial=s.money;s=product(s,cmd);assert.equal(initial-s.money,4500+platformCost(idea,'mobile'));assert.equal(platformCost(idea,'mobile'),900);
+ s=deliver(s,'vlad');s=product(s,{type:'product_publish',idea});
+ for(let version=1;version<=4;version++){
+  const p=s.flagship.vlad.products![idea]!;assert.equal(p.version,version);assert.equal(p.platform,'mobile');
+  const due=productUpdateWait(idea,p),cost=productUpdateCost(idea,p,'content');
+  s.clock=clockAt(p.lastUpdateAt+due-1);settleProductSales(s);settleFamilyServices(s,true);assert.equal(applyFlagship(s,'vlad',{type:'product_update',idea,focus:'content'}).ok,false);
+  s.clock=clockAt(p.lastUpdateAt+due);settleProductSales(s);settleFamilyServices(s,true);const cash=s.money;
+  s=product(s,{type:'product_update',idea,focus:'content'});assert.equal(cash-s.money,cost);s=deliver(s,'vlad');assert.ok(validFlagship(s.flagship));
+ }
+ const p=s.flagship.vlad.products![idea]!;assert.equal(p.version,5);
+ assert.equal(productUpdateWait(idea,p),10080);assert.ok(productUpdateCost(idea,p,'content')>1200);
+ assert.ok(platformDemand(idea,'mobile')>platformDemand(idea,'pc'));assert.ok(platformDemand(customProductId('racing','small',1),'web')<1);
+ const day=Math.floor(p.lastUpdateAt/1440)+1;assert.ok(productDemand(idea,{...p,version:5},day)<productDemand(idea,{...p,version:3},day));
+ const bad=structuredClone(s.flagship);Object.assign(bad.vlad.products![idea]!,{platform:'unknown'});assert.equal(validFlagship(bad),false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-platform-support-'));try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().flagship,s.flagship);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('PLATFORM_SUPPORT',JSON.stringify({version:p.version,platform:p.platform,invested:p.invested,revenue:p.revenue,sales:p.sales,nextCost:productUpdateCost(idea,p,'content')}));
+});

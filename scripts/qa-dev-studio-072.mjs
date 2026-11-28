@@ -89,6 +89,7 @@ try{
  await pc.getByRole('textbox',{name:'Название продукта'}).fill('Kubor Racing');
  await pc.getByLabel('Жанр',{exact:true}).selectOption('racing');
  await pc.getByLabel('Масштаб',{exact:true}).selectOption('small');
+ await pc.getByLabel('Платформа',{exact:true}).selectOption('mobile');await pc.getByText(/доп. вложения.*900/).waitFor();await pc.getByLabel('Платформа',{exact:true}).selectOption('pc');
  await pc.getByRole('button',{name:'Начать новый проект',exact:true}).waitFor();
  await page.screenshot({path:join(out,'22-custom-product-form.png')});
  const customBefore=files.load().money;
