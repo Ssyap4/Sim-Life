@@ -38,6 +38,10 @@ jobs:
       - run: node --import tsx scripts/qa-flagship-072.mjs
       - run: node --import tsx scripts/qa-salon-072.mjs
         if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+      - run: node --import tsx scripts/qa-salon-072.mjs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
+        env:
+          SALON_QA_CLIENT: care-curly
       - uses: actions/upload-artifact@v4
         if: always()
         with:

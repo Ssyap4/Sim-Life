@@ -2,6 +2,8 @@ import * as THREE from 'three';
 import {orb,softCube,finish,type XYZ} from './ArtKit';
 import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../shared/salon';
 import {salonPose,salonFrame} from './SalonMotion';
+import {createSalonPilot,isSalonPilot,loadSalonPilot,releaseSalonAsset,type SalonPilot} from './SalonNPC';
+import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
 export type SalonVisual={client:SalonClient;score:number;phase?:number};
 const looks:Record<SalonClient,{skin:number;cape:number;eyes:number;width:number;wave:number;part:number}>={
  'care-first':{skin:0xe2b79f,cape:0xb8a89b,eyes:0x688679,width:.98,wave:.04,part:-.025},
@@ -50,12 +52,23 @@ export function buildSalonClient(root:THREE.Group,materials:THREE.Material[]){
  const foam=new THREE.InstancedMesh(orb,finish(0xf9f8ee,'ceramic'),14),dummy=new THREE.Object3D();foam.name='Salon wash foam';foam.visible=false;head.add(foam);
  for(let i=0;i<14;i++){const a=i*2.39996;dummy.position.set(Math.sin(a)*.10,.12+.04*Math.cos(a),-.04+Math.cos(a)*.08);const r=.023+(i%3)*.008;dummy.scale.set(r,r*.8,r);dummy.updateMatrix();foam.setMatrixAt(i,dummy.matrix);}
  let previous='';
+ const fallback:THREE.Mesh[]=[];guest.traverse(o=>{if(o instanceof THREE.Mesh&&o!==foam)fallback.push(o);});
+ const pilots=new Map<SalonPilot,ReturnType<typeof createSalonPilot>>(),pending=new Set<SalonPilot>(),failed=new Set<SalonPilot>();let disposed=false;
+ function mount(id:SalonPilot,asset:GLTF){if(disposed){releaseSalonAsset(asset.scene);return;}try{const model=createSalonPilot(asset,id);pilots.get(id)?.dispose();pilots.set(id,model);model.root.visible=false;root.add(model.root);}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}}
+ function request(id:SalonPilot){if(typeof window==='undefined'||disposed||pilots.has(id)||pending.has(id)||failed.has(id))return;pending.add(id);void loadSalonPilot(id).then(asset=>mount(id,asset)).catch(e=>{failed.add(id);console.warn('Salon pilot could not load',id,e);}).finally(()=>pending.delete(id));}
+ function dispose(){disposed=true;for(const m of pilots.values())m.dispose();pilots.clear();}
  const update=(seconds:number,data?:SalonVisual,action?:{step:SalonStep;elapsed:number})=>{
-  guest.visible=!!data;if(!data){foam.visible=false;previous='';return;}
+  guest.visible=!!data;for(const [id,m] of pilots)m.root.visible=data?.client===id;
+  if(!data){foam.visible=false;previous='';root.userData.salonModelQA=undefined;return;}
+  const pilot=isSalonPilot(data.client)?pilots.get(data.client):undefined;
+  if(isSalonPilot(data.client))request(data.client);
+  for(const m of fallback)m.visible=!pilot;
+  root.userData.salonModelQA={client:data.client,model:pilot?'blender':'fallback',score:data.score,phase:data.phase??3};
+  pilot?.update(seconds,data.score,data.phase===0,!!action);
   const pose=salonPose(data.phase===0);guest.position.set(pose.x,0,pose.z);torso.rotation.x=pose.tilt;
   const spec=SALON_CLIENTS[data.client],look=looks[data.client],smooth=Math.max(0,Math.min(1,data.score/100)),key=data.client+':'+data.score;
   if(key!==previous){previous=key;skin.color.setHex(look.skin);cape.color.setHex(look.cape);iris.color.setHex(look.eyes);hair.color.setHex(spec.color);highlight.color.copy(hair.color).lerp(new THREE.Color(0xeed6aa),.13);hair.roughness=highlight.roughness=.87-.46*smooth;head.scale.x=look.width;cap.scale.x=.137;for(const [i,m] of fringe.entries()){m.rotation.z=(i-2)*.12+look.part*10;m.position.x=(i-2)*.043+look.part;}}
-  head.rotation.y=action?0:.025*Math.sin(seconds*.65);foam.visible=action?.step==='salonWash'&&salonFrame(action.step,action.elapsed).foam>.25;
+  head.rotation.y=action?0:.025*Math.sin(seconds*.65);foam.position.y=pilot?.065:0;foam.visible=action?.step==='salonWash'&&salonFrame(action.step,action.elapsed).foam>.25;
   for(const [i,m] of strands.entries()){
    const a=Math.PI*.10+i/17*Math.PI*1.80,length=spec.length*(.90+.10*Math.sin(i*1.7)),frizz=.05*(1-smooth);
    m.scale.set(.032+frizz*.25,length*.53,.043);m.position.set(Math.cos(a)*(.115+frizz),-length*.44,-Math.abs(Math.sin(a))*.108-.028);
@@ -63,5 +76,5 @@ export function buildSalonClient(root:THREE.Group,materials:THREE.Material[]){
   }
   guest.updateMatrixWorld(true);
  };
- return {guest,head,foam,update};
+ return {guest,head,foam,update,mount,dispose};
 }

@@ -582,6 +582,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
   let parkWater:THREE.ShaderMaterial|undefined;
   let animatePark: ((seconds:number)=>void)|undefined;
   let animateCafe: ((seconds:number)=>void)|undefined;
+  let disposeSalon:(()=>void)|undefined;
   root.add(floor);
   const resources = { textures, materials };
   const animateWork = isCareerPlace(place) ? buildCareerPlace(place,floor,root,resources) : undefined;
@@ -646,7 +647,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     for(const [x,z] of [[5.20,-.35],[-5.25,.25]]){shape(floor,[.20,.40,.20],[x,.20,z],0xbda991,drum);for(let i=0;i<6;i++){const a=i*2.39996;const leaf=shape(floor,[.12,.32,.085],[x+.12*Math.cos(a),.61+(i%3)*.10,z+.12*Math.sin(a)],i%2?0x829e77:0x648366,orb);leaf.rotation.z=.42*Math.cos(a);leaf.rotation.x=.45*Math.sin(a);}}
     shape(floor,[.12,2.15,1.15],[-5.88,1.34,-.92],0xb1bea9,softCube);
     for(const y of [.90,1.45,2.0])shape(floor,[.025,.37,.67],[-5.80,y,-.92],0xe9dfd0,softCube);
-    const client=buildSalonClient(root,materials);
+    const client=buildSalonClient(root,materials);disposeSalon=client.dispose;
     animateCafe=(seconds)=>client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);
   } else if(place==='barber'){
     shape(floor,[12.3,.36,10.3],[0,-.20,0],0x514637,cube);shape(floor,[12,.06,10],[0,-.03,0],0x7e6550,cube);
@@ -852,6 +853,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     animate: animateWork ?? animatePark ?? animateCafe,
     setNight(night: boolean) { resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
     dispose() {
+      disposeSalon?.();
       const geometries = new Set<THREE.BufferGeometry>();
       root.traverse(object => {
         // InstancedMesh owns instanceMatrix/instanceColor GPU buffers in

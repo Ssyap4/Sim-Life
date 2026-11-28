@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Actor} from '../../src/game/Actor';
 import {createBlenderCharacter} from '../../src/game/BlenderCharacter';
 import {buildSalonClient} from '../../src/game/SalonArt';
+import {createSalonPilot,SALON_PILOTS,type SalonPilot} from '../../src/game/SalonNPC';
 import {salonPose,salonFrame} from '../../src/game/SalonMotion';
 import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../../src/shared/salon';
 import {approachFor,stationById,placeObstacles,floorFor} from '../../src/shared/locations';
@@ -51,4 +52,29 @@ test('Decorated salon preserves clear routes between entrance, reception, wash, 
  const ids=['salon-exit','salon-reception','salon-wash','salon-chair','salon-wait'];
  const points=ids.map(id=>approachFor(stationById('salon',id)!,'alina')),blocks=placeObstacles('salon'),floor=floorFor('salon');
  for(const [i,a] of points.entries()){assert.ok(pointIsClear(a,blocks,floor),ids[i]);for(const [j,b] of points.entries())if(i!==j)assert.ok(findRoute(a,b,blocks,floor),ids[i]+' → '+ids[j]);}
+});
+
+test('Two actual Blender NPC exports preserve seated head targets, detailed mesh, hair identity and before/after geometry',async()=>{
+ for(const id of Object.keys(SALON_PILOTS) as SalonPilot[]){
+  const spec=SALON_PILOTS[id],filename='neighbor-'+String(spec.index+1).padStart(2,'0')+'.glb';
+  const bytes=await readFile(new URL('../../src/assets/neighbors/'+filename,import.meta.url));
+  const loader=new GLTFLoader(),model=createSalonPilot(await loader.parseAsync(Uint8Array.from(bytes).buffer,''),id);
+  assert.ok(model.face.geometry.attributes.position.count>2000);assert.ok(model.hair.geometry.attributes.position.count>1000);
+  for(const wash of [false,true]){
+   model.update(0,35,wash,true);const p=salonPose(wash),point=model.head.getWorldPosition(new THREE.Vector3());
+   assert.ok(point.distanceTo(new THREE.Vector3(p.head.x,p.head.y,p.head.z))<.00001);
+   const hair=model.hair.geometry.attributes.position,old=Float32Array.from(hair.array);
+   model.update(0,90,wash,true);assert.ok(old.some((v,i)=>Math.abs(v-hair.array[i])>.0001));
+   assert.ok(Array.from(hair.array).every(Number.isFinite));
+   assert.ok(model.face.morphTargetInfluences!.every(Number.isFinite));
+  }
+  model.dispose();
+  const root=new THREE.Group(),art=buildSalonClient(root,[]);art.mount(id,await loader.parseAsync(Uint8Array.from(bytes).buffer,''));
+  art.update(0,{client:id,score:40,phase:0},{step:'salonWash',elapsed:5});
+  assert.equal(root.userData.salonModelQA.model,'blender');assert.equal(art.foam.visible,true);
+  assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,false);
+  art.update(0,{client:'care-first',score:40,phase:1});
+  assert.equal(root.userData.salonModelQA.model,'fallback');assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,true);
+  art.dispose();
+ }
 });
