@@ -7,6 +7,7 @@ import {startServer} from '../server/server.ts';
 import {initialState} from '../src/shared/protocol.ts';
 import {initialSalon,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_PRICE,SALON_STUDIO_PRICE,SALON_EQUIPMENT,salonRoomProgress} from '../src/shared/salon.ts';
 import {SALON_CASES} from '../src/shared/salonCases.ts';
+import {SALON_STAFF} from '../src/shared/salonStaff.ts';
 import {clientOutcome} from '../src/shared/flagshipClients.ts';
 import {gameMinutes,clockAt} from '../src/shared/life.ts';
 import {levelXP} from '../src/shared/education.ts';
@@ -92,13 +93,29 @@ try{
  await studioFrame('overview',[12,15.5,20.7],'12-expanded-room');
  await studioFrame('brand',[.6,3.55,3.5],'13-expanded-wall');
  await studioFrame('equipment',[5.1,2.95,-.2],'14-expanded-stock');
+ const staffPanel=panel.locator('details[data-salon-section=team]');
+ if(!(await staffPanel.evaluate(el=>el.open)))await staffPanel.locator('summary').tap();
+ for(const id of ['administrator','assistant']){
+  await staffPanel.getByRole('button',{name:'Нанять бесплатно',exact:true}).first().tap();
+  await page.waitForFunction(id=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1).state.salon?.team?.employees?.[id]?.hired===true,id,{timeout:15000});
+  await staffPanel.getByRole('button',{name:new RegExp('Начать смену')}).first().tap();
+  await page.waitForFunction(id=>{const s=window.__qaPackets.filter(p=>p.type==='snapshot').at(-1).state;return s.salon?.team?.employees?.[id]?.shiftDay===s.clock.day;},id,{timeout:15000});
+ }
+ await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonStaffQA??'null');return q?.administrator?.visible&&q?.assistant?.visible&&!q.administrator.failed&&!q.assistant.failed;},undefined,{timeout:30000});
+ await page.screenshot({path:join(out,'15-team-ui.png')});
+ await studioFrame('overview',[12,15.5,20.7],'16-staff-overview');
+ await studioFrame('reception',[-.25,2.9,5.1],'17-staff-reception');
+ await studioFrame('equipment',[5.1,2.95,-.2],'18-staff-preparation');
+ const staffQA=await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.salonStaffQA));
+ assert.ok(staffQA.administrator.contact<.08&&staffQA.assistant.contact<.08);
+
  await panel.getByRole('button',{name:'Записать клиентку',exact:true}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.booking?.client==='care-budget'),undefined,{timeout:15000});
  assert.ok(await calendar.evaluate(el=>el.open));
  await page.screenshot({path:join(out,'05-studio-calendar.png')});
  await page.evaluate(()=>document.querySelector('#location-panel').style.visibility='hidden');
  await page.screenshot({path:join(out,'03-upgraded-room.png')});
- const final=files.load();const cost=SALON_ROOM_PRICE+SALON_STUDIO_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0);assert.equal(final.salon.owned.name,'Линия света');assert.ok(final.salon.owned.studioDay);assert.equal(final.salon.booking?.client,'care-budget');assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
- writeFileSync(join(out,'report.json'),JSON.stringify({money:final.money,owned:final.salon.owned,spent:final.salon.spent},null,2));
+ const final=files.load();const cost=SALON_ROOM_PRICE+SALON_STUDIO_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0)+Object.values(SALON_STAFF).reduce((sum,d)=>sum+d.wage,0);assert.equal(final.salon.owned.name,'Линия света');assert.ok(final.salon.owned.studioDay);assert.equal(final.salon.booking?.client,'care-budget');assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
+ writeFileSync(join(out,'report.json'),JSON.stringify({money:final.money,owned:final.salon.owned,spent:final.salon.spent,staff:staffQA},null,2));
 } catch(e){if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});throw e;}
 finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

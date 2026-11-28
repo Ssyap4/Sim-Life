@@ -1,5 +1,6 @@
 import {buildSalonClient,type SalonVisual} from './SalonArt';
 import {buildSalonStudio} from './SalonStudio';
+import {buildSalonStaff,type SalonDuty} from './SalonStaffNPC';
 import {buildDevStudio,devStudioStation} from './DevStudioArt';
 import {buildDevStudioEmployees} from './DevStudioNPC';
 import {salonBasin,salonFootrest,SALON_WASH_SUPPORT} from './SalonFixtures';
@@ -675,8 +676,19 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
       shape(upgrades.storage,[.18,.27,.15],[5.13,y+.165,-4.50],0xe8dfce,softCube);shape(upgrades.storage,[.13,.061,.014],[5.13,y+.17,-4.418],ink);
     }
     for(const g of Object.values(upgrades))batchRigidParts(g,true);
-    const client=buildSalonClient(root,materials);disposeSalon=client.dispose;
-    animateCafe=(seconds)=>{root.userData.salonStudioQA=studio.sync(root.userData.salonOwned===true,root.userData.salonStudioName??'',root.userData.salonExpanded===true);for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;basicDisplay.visible=!upgrades.storage.visible;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);};
+    // Dedicated staff areas remain outside the stylist's wash/chair approaches.
+    const desk=new THREE.Group();desk.name='Salon staff preparation';studio.expanded.add(desk);
+    shape(desk,[1.12,.07,.50],[4.65,.94,-3.70],0xe9dfcf,softCube);
+    for(const x of [4.17,5.13])shape(desk,[.055,.90,.42],[x,.46,-3.70],0xb8a38b,softCube);
+    shape(desk,[.82,.045,.36],[4.65,.45,-3.70],0xb8a38b);
+    for(let i=0;i<3;i++)shape(desk,[.27,.065,.23],[4.98,1.005+i*.065,-3.78],i%2?0xa9b8a6:0xf1e8dc,softCube);
+    shape(desk,[.28,.035,.23],[4.40,.993,-3.70],0xc7b49a,softCube);
+    const keyboard=new THREE.Group();keyboard.name='Salon reception keyboard';studio.expanded.add(keyboard);
+    shape(keyboard,[.42,.022,.17],[-4.3,1.027,1.76],0x384849,softCube);
+    for(let i=0;i<4;i++)for(let j=0;j<12;j++)shape(keyboard,[.025,.008,.025],[-4.48+j*.032,1.042,1.702+i*.033],0x667572,softCube);
+    batchRigidParts(desk,true);batchRigidParts(keyboard,true);
+    const client=buildSalonClient(root,materials),staff=buildSalonStaff(root);disposeSalon=()=>{client.dispose();staff.dispose();};
+    animateCafe=(seconds)=>{root.userData.salonStudioQA=studio.sync(root.userData.salonOwned===true,root.userData.salonStudioName??'',root.userData.salonExpanded===true);for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;basicDisplay.visible=!upgrades.storage.visible;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);staff.update(seconds,root.userData.salonExpanded===true?root.userData.salonDuty as SalonDuty:undefined,!!root.userData.salonAction);root.userData.salonStaffQA=staff.snapshot();};
   } else if(place==='barber'){
     shape(floor,[12.3,.36,10.3],[0,-.20,0],0x514637,cube);shape(floor,[12,.06,10],[0,-.03,0],0x7e6550,cube);
     for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)shape(floor,[.985,.012,.985],[x,.007,z],(Math.round(x+z)%2)?0x8b6e55:0x9b8065,cube);
