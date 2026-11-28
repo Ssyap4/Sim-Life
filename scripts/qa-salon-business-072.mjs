@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {startServer} from '../server/server.ts';
 import {initialState} from '../src/shared/protocol.ts';
-import {initialSalon,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_PRICE,SALON_EQUIPMENT,salonRoomProgress} from '../src/shared/salon.ts';
+import {initialSalon,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_PRICE,SALON_STUDIO_PRICE,SALON_EQUIPMENT,salonRoomProgress} from '../src/shared/salon.ts';
 import {SALON_CASES} from '../src/shared/salonCases.ts';
 import {clientOutcome} from '../src/shared/flagshipClients.ts';
 import {gameMinutes,clockAt} from '../src/shared/life.ts';
@@ -15,14 +15,14 @@ import {openServerFiles} from '../server/storage.ts';
 
 const out='/tmp/simourhome-072-careers/salon-business';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim072-business-')),files=openServerFiles(dir);
-const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.clock=clockAt(10*1440+600);s.world.places.alina='salon';s.world.carDriver='alina';
+const s=initialState();s.money=200000;s.autonomy={vlad:'off',alina:'off'};s.clock=clockAt(20*1440+600);s.world.places.alina='salon';s.world.carDriver='alina';
 Object.assign(s.characters.alina,approachFor(stationById('salon','salon-wash'),'alina'));
-s.education.characters.alina.xp.practical=levelXP(4);s.education.characters.alina.xp.organization=levelXP(2);
-const ids=['care-first','care-budget','care-curly'];
+s.education.characters.alina.xp.practical=levelXP(5);s.education.characters.alina.xp.organization=levelXP(3);
+const ids=['care-first','care-budget','care-curly','care-repeat'];
 s.salon=initialSalon();
 for(const id of ids){clientOutcome(s,'alina',id,gameMinutes(s.clock),95,5000,0,false,false);s.flagship.alina.clients[id].trust=80;}
-for(let i=0;i<6;i++){const id=ids[i%3],service=SALON_CLIENTS[id].service,pay=SALON_SERVICES[service].price;s.salon.history.push({client:id,service,at:i*1440+600,before:40,after:70,quality:90,pay});s.salon.completed++;s.salon.revenue+=pay;}
-assert.equal(salonRoomProgress(s).loyalClients,3);files.save(s);
+for(let i=0;i<12;i++){const id=ids[i%4],service=SALON_CLIENTS[id].service,pay=SALON_SERVICES[service].price;s.salon.history.push({client:id,service,at:i*1440+600,before:40,after:70,quality:90,pay});s.salon.completed++;s.salon.revenue+=pay;}
+assert.equal(salonRoomProgress(s).loyalClients,4);files.save(s);
 const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.4});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 const errors=[],samples=[];let page;
@@ -41,7 +41,7 @@ try{
   try{await page.waitForFunction(e=>{const c=document.querySelector('#game-canvas'),q=JSON.parse(c.dataset.cameraPose);return q.eye.every((v,i)=>Math.abs(v-e[i])<.025);},eye,{timeout:15000});await page.screenshot({path:join(out,name+'.png')});}
   finally{await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.salonStudioView;document.querySelector('#location-panel').style.visibility='';});}
  }
- await studioFrame('overview',[8.4,10.4,13.8],'00-rented-room');
+ await studioFrame('overview',[12,15.5,20.7],'00-rented-room');
  await studioFrame('brand',[.6,3.55,3.5],'00b-rented-wall');
  const send=cmd=>page.evaluate(c=>window.__qaSocket.send(JSON.stringify(c)),cmd);
  await send({type:'approach',place:'salon',station:'salon-reception'});
@@ -78,18 +78,27 @@ try{
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.owned?.name==='Линия света'),undefined,{timeout:15000});
  assert.equal(await input.inputValue(),'Линия света');assert.equal(await client.inputValue(),'care-budget');assert.equal(await service.inputValue(),SALON_CLIENTS['care-budget'].service);assert.equal(await slot.inputValue(),firstAt);assert.ok(await calendar.evaluate(el=>el.open));
  await page.screenshot({path:join(out,'04-studio-branding.png')});
- await studioFrame('overview',[8.4,10.4,13.8],'06-owned-room');
+ await studioFrame('overview',[12,15.5,20.7],'06-owned-room');
  await studioFrame('brand',[.6,3.55,3.5],'07-owned-wall');
  await studioFrame('reception',[-.25,2.9,5.1],'08-owned-reception');
- await studioFrame('equipment',[5.55,3.55,.65],'09-owned-equipment');
+ await studioFrame('equipment',[5.1,2.95,-.2],'09-owned-equipment');
  await studioFrame('waiting',[5,2.7,4.9],'10-owned-waiting');
+ const expansion=panel.locator('details[data-salon-section=expansion]');if(!(await expansion.evaluate(el=>el.open)))await expansion.locator('summary').tap();
+ await panel.getByRole('button',{name:/Расширить студию/}).tap();
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.salonStudioQA??'null')?.expanded===true,undefined,{timeout:15000});
+ await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.owned?.studioDay),undefined,{timeout:15000});
+ await calendar.locator('summary').filter({hasText:'0/6'}).waitFor({state:'visible',timeout:15000});
+ await page.screenshot({path:join(out,'11-expanded-ui.png')});
+ await studioFrame('overview',[12,15.5,20.7],'12-expanded-room');
+ await studioFrame('brand',[.6,3.55,3.5],'13-expanded-wall');
+ await studioFrame('equipment',[5.1,2.95,-.2],'14-expanded-stock');
  await panel.getByRole('button',{name:'Записать клиентку',exact:true}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.booking?.client==='care-budget'),undefined,{timeout:15000});
  assert.ok(await calendar.evaluate(el=>el.open));
  await page.screenshot({path:join(out,'05-studio-calendar.png')});
  await page.evaluate(()=>document.querySelector('#location-panel').style.visibility='hidden');
  await page.screenshot({path:join(out,'03-upgraded-room.png')});
- const final=files.load();const cost=SALON_ROOM_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0);assert.equal(final.salon.owned.name,'Линия света');assert.equal(final.salon.booking?.client,'care-budget');assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
+ const final=files.load();const cost=SALON_ROOM_PRICE+SALON_STUDIO_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0);assert.equal(final.salon.owned.name,'Линия света');assert.ok(final.salon.owned.studioDay);assert.equal(final.salon.booking?.client,'care-budget');assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({money:final.money,owned:final.salon.owned,spent:final.salon.spent},null,2));
 } catch(e){if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});throw e;}
 finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

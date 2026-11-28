@@ -151,6 +151,9 @@ test('Owned salon shell swaps only on ownership and keeps existing room bounds a
  const before=new THREE.Box3().setFromObject(art.rented),after=new THREE.Box3().setFromObject(art.owned);
  assert.ok(before.min.distanceTo(after.min)<.02);assert.ok(before.max.distanceTo(after.max)<.02);
  assert.equal(art.ownedSign.children.filter(x=>x instanceof THREE.Mesh).length,3);
+ assert.equal(art.expanded.visible,false);const full=art.sync(true,'Линия света',true);assert.equal(full.expanded,true);assert.equal(art.expanded.visible,true);assert.equal(art.sync(true,'Линия света',true),full);
+ const ext=new THREE.Box3().setFromObject(art.expanded);assert.ok(before.containsBox(ext),'studio expansion stays within original shell');
+ assert.equal(art.sync(false,'Мягкий свет',true).expanded,false);assert.equal(art.expanded.visible,false);
  art.sync(false,'Мягкий свет');assert.equal(art.rented.visible,true);assert.equal(art.owned.visible,false);
  for(const material of resources.materials)material.dispose();
 });

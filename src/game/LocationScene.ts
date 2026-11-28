@@ -672,7 +672,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     }
     for(const g of Object.values(upgrades))batchRigidParts(g,true);
     const client=buildSalonClient(root,materials);disposeSalon=client.dispose;
-    animateCafe=(seconds)=>{root.userData.salonStudioQA=studio.sync(root.userData.salonOwned===true,root.userData.salonStudioName??'');for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;basicDisplay.visible=!upgrades.storage.visible;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);};
+    animateCafe=(seconds)=>{root.userData.salonStudioQA=studio.sync(root.userData.salonOwned===true,root.userData.salonStudioName??'',root.userData.salonExpanded===true);for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;basicDisplay.visible=!upgrades.storage.visible;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);};
   } else if(place==='barber'){
     shape(floor,[12.3,.36,10.3],[0,-.20,0],0x514637,cube);shape(floor,[12,.06,10],[0,-.03,0],0x7e6550,cube);
     for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)shape(floor,[.985,.012,.985],[x,.007,z],(Math.round(x+z)%2)?0x8b6e55:0x9b8065,cube);
