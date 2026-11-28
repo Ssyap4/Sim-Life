@@ -68,14 +68,15 @@ test('Two actual Blender NPC exports preserve seated head targets, detailed mesh
    model.update(0,90,wash,true);assert.ok(old.some((v,i)=>Math.abs(v-hair.array[i])>.0001));
    assert.ok(Array.from(hair.array).every(Number.isFinite));
    assert.ok(model.face.morphTargetInfluences!.every(Number.isFinite));
+   if(wash){const v=new THREE.Vector3();for(let i=0;i<hair.count;i++){model.hair.getVertexPosition(i,v);model.hair.localToWorld(v);assert.ok(v.y>.78,'hair below basin');assert.ok(v.z<p.z+.06,'hair outside wash station');}}
   }
   model.dispose();
   const root=new THREE.Group(),art=buildSalonClient(root,[]);art.mount(id,await loader.parseAsync(Uint8Array.from(bytes).buffer,''));
   art.update(0,{client:id,score:40,phase:0},{step:'salonWash',elapsed:5});
-  assert.equal(root.userData.salonModelQA.model,'blender');assert.equal(art.foam.visible,true);
+  assert.equal(root.userData.salonModelQA.model,'blender');assert.equal(art.foam.visible,true);assert.equal(art.foam.parent?.name,'Head');
   assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,false);
   art.update(0,{client:'care-first',score:40,phase:1});
-  assert.equal(root.userData.salonModelQA.model,'fallback');assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,true);
+  assert.equal(root.userData.salonModelQA.model,'fallback');assert.equal(art.foam.parent,art.head);assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,true);
   art.dispose();
  }
 });

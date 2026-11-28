@@ -83,3 +83,4 @@ Owner approved the two deep career concept on 28 November 2026. Worktree D:/Sim-
 ### Checkpoint 16 fit correction
 Lightweight skinned-vertex audit found shoe soles at 0.258–0.260 m, inside the old solid wash pedestal and unsupported in the chair. Added aligned metal footrests, opened the wash support and replaced the solid ceramic slab with a recessed bowl and neck saddle. Added regression checks against actual shoe geometry and basin raycasts. Visual fit still requires screenshots.
 Cloud QA now takes matched front and rear closeups before and after the service in addition to normal gameplay views. QA camera is isolated behind cameraQA.
+Wash hair now bends lower lengths into recessed basin in the real skinned mesh; foam follows the loaded head bone at matching world scale, and hidden fallback hair no longer animates while a pilot is active.

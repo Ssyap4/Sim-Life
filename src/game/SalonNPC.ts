@@ -67,7 +67,21 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
     const x=base[3*i],y=base[3*i+1],z=base[3*i+2],tip=THREE.MathUtils.smoothstep(headY+.075-y,.06,.42);
     // Keep scalp/root and wave identity, refine length, silhouette and sheen.
     const fly=(1-smooth)*tip*(wash?.25:1);
-    positions.setXYZ(i,x*(1+.075*fly)+design.wave*Math.sin(y*31+x*9)*fly,y-design.extraLength*tip,z*(1+.11*fly)+design.wave*Math.cos(y*26)*fly);
+    let px=x*(1+.075*fly)+design.wave*Math.sin(y*31+x*9)*fly,py=y-design.extraLength*tip,pz=z*(1+.11*fly)+design.wave*Math.cos(y*26)*fly;
+    if(wash){
+      // In the reclined pose, untucked long hair otherwise runs towards the
+      // chair back and ceramic front lip. Drape the lower length into the bowl.
+      const bend=THREE.MathUtils.smoothstep(headY-py,.065,.30);
+      const c=Math.cos(pose.tilt),s=Math.sin(pose.tilt),dy=py-headY,dz=pz-head.position.z;
+      let wy=pose.head.y+scale*(dy*c-dz*s),wz=pose.head.z+scale*(dy*s+dz*c);
+      wz=THREE.MathUtils.lerp(wz,pose.z-.61+THREE.MathUtils.clamp(wz-(pose.z-.61),-.23,.16),bend);
+      const radius=Math.hypot(px*scale/.425,(wz-(pose.z-.61))/.32);
+      const floor=.77+.14*THREE.MathUtils.smoothstep(radius,.48,.90);
+      wy=THREE.MathUtils.lerp(wy,Math.max(wy,floor+.022),bend);
+      const a=(wy-pose.head.y)/scale,b=(wz-pose.head.z)/scale;
+      py=headY+a*c+b*s;pz=head.position.z-a*s+b*c;
+    }
+    positions.setXYZ(i,px,py,pz);
    }
    positions.needsUpdate=true;hair!.geometry.computeVertexNormals();hairMat.roughness=wash?.78:.83-.40*smooth;
   }
