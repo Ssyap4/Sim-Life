@@ -12,6 +12,7 @@ import {gameMinutes,clockAt} from '../src/shared/life.ts';
 import {levelXP} from '../src/shared/education.ts';
 import {stationById,approachFor} from '../src/shared/locations.ts';
 import {openServerFiles} from '../server/storage.ts';
+import {finishCare} from '../src/shared/vanity.ts';
 const client=process.env.SALON_QA_CLIENT??'ref-friend';assert.ok(isSalonClient(client),'Unknown QA client');
 const returnCase=client==='care-repeat'?'progress':undefined,priorCount=returnCase?1:0;
 const signature=client==='studio-liza',service=signature?'salonSignatureWave':SALON_CLIENTS[client].service,decision=salonCase(client,returnCase,service).choices[1],material=salonMaterial(service),required=salonRequiredUnits({client,service,at:0,decision:1,returnCase});
@@ -23,6 +24,8 @@ s.education.characters.alina.xp.practical=levelXP(signature?5:4);s.education.cha
 if(!isSalonLead(client))clientOutcome(s,'alina',client,gameMinutes(s.clock),95,8100,0,false,false);
 s.salon={...initialSalon(),...(isSalonLead(client)?{owned:{day:s.clock.day,...(signature?{studioDay:s.clock.day}:{})},leads:{[client]:s.clock.day}}:{}),rentDay:s.clock.day,stock:material==='basic'?required:3,materials:{moisture:3,color:3,repair:3,...(material==='basic'?{}:{[material]:required})},booking:{client,service,at:gameMinutes(s.clock)}};
 if(returnCase){const prior={client,service,at:600,before:SALON_CLIENTS[client].before,after:78,quality:85,pay:SALON_SERVICES[service].price};s.salon.completed=1;s.salon.revenue=prior.pay;s.salon.clients={[client]:{visits:1,revenue:prior.pay,last:prior,best:prior}};}
+const hairMode={'care-first':null,'care-budget':'hairDry','care-color':'hairStraight','care-repeat':'hairCurl','care-return':'bathHairWash','care-bridal':'fancy','studio-nina':'style'}[client];
+if(hairMode)finishCare(s,hairMode);
 files.save(s);
 const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.4});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
@@ -37,6 +40,14 @@ try{
  await page.waitForFunction(()=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.cameraPose||!el.dataset.yardQA)return false;const q=JSON.parse(el.dataset.cameraPose);return q.place==='salon'&&!q.moving&&q.overviewEye?.length===3;},undefined,{timeout:60000});
  await page.waitForFunction(client=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonModelQA??'null');return q?.client===client&&q.model==='blender';},client,{timeout:30000});
  await page.screenshot({path:join(out,'00-overview.png')});
+ if(['care-first','care-budget','care-color','care-repeat','care-return','care-bridal','studio-nina'].includes(client)){
+  for(const view of ['front','side','top','back']){
+   await page.evaluate(v=>{const el=document.querySelector('#game-canvas');delete el.dataset.hairPortraitReady;el.dataset.hairPortraitQA=v;document.querySelector('#location-panel').style.visibility='hidden';},view);
+   await page.waitForFunction(v=>document.querySelector('#game-canvas').dataset.hairPortraitReady===v,view,{timeout:15000});
+   await page.screenshot({path:join(out,'alina-hair-'+view+'.png')});
+  }
+  await page.evaluate(()=>{const el=document.querySelector('#game-canvas');delete el.dataset.hairPortraitQA;delete el.dataset.hairPortraitReady;document.querySelector('#location-panel').style.visibility='';});
+ }
  async function portrait(view,name){
   await page.evaluate(v=>{document.querySelector('#game-canvas').dataset.salonPortraitQA=v;const p=document.querySelector('#location-panel');p.style.visibility='hidden';},view);
   try{

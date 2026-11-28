@@ -69,6 +69,7 @@ try{
  await frame('team',[7,4.2,6.7],'12-team-working');await frame('frontend',[.65,2.45,1.25],'13-mikhail');await frame('qa',[6.1,2.45,1.25],'14-darya');
  await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.devStudioTeamQA??'null')?.employees;return q?.frontend?.mode==='mouse'&&Math.abs(q.frontend.sole-.029)<.004&&Math.abs(q.qa.sole-.029)<.004;},undefined,{timeout:30000});await frame('frontend',[.65,2.45,1.25],'15-mikhail-mouse');
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.devStudioTeamQA??'null')?.employees?.qa?.mode==='mouse',undefined,{timeout:30000});await frame('qa',[6.1,2.45,1.25],'16-darya-mouse');
+ await frame('qaFront',[4.45,1.62,1.72],'17-darya-front');await frame('qaSide',[5.47,1.62,2.69],'18-darya-side');await frame('qaTop',[4.47,2.65,2.38],'19-darya-top');await frame('qaBack',[4.45,1.82,3.75],'20-darya-back');
  await send({type:'approach',place:'dev-studio',station:'studio-exit'});await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='world_path'&&p.place==='dev-studio'&&p.station==='studio-exit'));
  await send({type:'travel',place:'district',via:'studio-exit'});await waitPlace('home');
  const result=files.load();assert.equal(result.world.places.vlad,'home');assert.equal(result.world.carDriver,undefined);assert.equal(result.flagship.vlad.project,null);assert.deepEqual(result.flagship.vlad.studio.team,{frontend:true,qa:true});assert.deepEqual(errors,[]);

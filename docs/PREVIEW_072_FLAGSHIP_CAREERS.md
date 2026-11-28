@@ -181,3 +181,9 @@ Checkpoint 23 portfolio: bounded best real completed result per client, using qu
 ### Checkpoint 36 — cloud visual review and scalp preservation
 - Stage 34 run 46187157427 completed 12/12. Actual studio artifact 15279614875 includes both hired characters, 33500 RUB exact expansion/hiring deduction and physical GLB identities. Reviewed actual screenshots: Darya exposed scalp crown, Mikhail exaggerated bulky curls, monitor obscures face in close-ups. Neither look visually approved yet.
 - Fix hair by separating the indexed Blender mesh into connected components. Original 704-vertex scalp on each rig expanded slightly at crown; 18 male curl components individually reduced to 72% thickness and lowered .016m; seven female bun components reduced to 90%, without compressing scalp or altering face, joints, original skin weights, UVs and vertex pigment. Test samples 97 crown rays per rig, minimum hair-over-face radial margin .04698/.04614m. All prior keyboard/desk/sole checks remain valid. New close-up angles expose more face and hair. Stage 35 pose/desk changes bundled with stage 36. New visual evidence pending, no changes to main.
+
+### Stage 37 - fitted hair roots (visual review pending)
+
+- Fitted a thin head-bound root surface to the authored Darya and Alina face geometry; retained original hairstyle, resident skeleton and care morphs. The same fix covers the legacy Alina fallback.
+- Added real-game front/side/top/back QA camera views and care-state fixtures (base, daily, evening, dry, straight, curl and wash).
+- Targeted geometry and animation tests passed locally. Cloud screenshots and final visual acceptance remain required before career expansion.

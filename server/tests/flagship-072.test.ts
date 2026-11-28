@@ -856,8 +856,31 @@ test('Both physical studio employees reuse Blender skin assets with restyled hai
  for(const id of ['frontend','qa'] as const){const d=DEV_STUDIO_NPC_DESIGNS[id],file='neighbor-'+String(d.index+1).padStart(2,'0')+'.glb',bytes=await readFile(new URL('../../src/assets/neighbors/'+file,import.meta.url)),employee=createDevStudioEmployee(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''),id);
  try{let max=0,minFoot=Infinity,maxFoot=-Infinity;const modes=new Set<string>();let minSkin=Infinity,maxBack=-Infinity;const v=new THREE.Vector3();for(let i=0;i<240;i++){employee.update(i*.10,true);max=Math.max(max,employee.report.contact);minFoot=Math.min(minFoot,employee.report.feet);maxFoot=Math.max(maxFoot,employee.report.feet);modes.add(employee.report.mode);if(i%10===0){employee.root.updateMatrixWorld(true);for(const mesh of employee.root.getObjectsByProperty('isSkinnedMesh',true) as THREE.SkinnedMesh[]){if(!mesh.name.startsWith('Hands_ears')&&!mesh.name.startsWith('Cut_and_sewn'))continue;const skin=mesh.name.startsWith('Hands_ears');for(let j=0;j<mesh.geometry.attributes.position.count;j++){mesh.getVertexPosition(j,v);mesh.localToWorld(v);if(skin&&v.y<1.10)minSkin=Math.min(minSkin,v.y);if(!skin&&v.y>.65&&v.y<1.085)maxBack=Math.max(maxBack,v.z);}}}}console.log('STUDIO_EMPLOYEE_CONTACT',id,max.toFixed(5),minFoot.toFixed(4),maxFoot.toFixed(4),employee.report.shaped,'sole',employee.report.sole.toFixed(5),[...modes]);assert.deepEqual([...modes].sort(),['mouse','reading','typing']);assert.ok(Math.abs(employee.report.sole-.029)<.004,id+' sole '+employee.report.sole);console.log('STUDIO_EMPLOYEE_SKIN',id,minSkin.toFixed(5),maxBack.toFixed(5));assert.ok(minSkin>=.87,id+' hands intersect desktop '+minSkin);assert.ok(maxBack<3.025,id+' torso crosses chair back '+maxBack);assert.equal(employee.report.source,file);assert.ok(employee.report.shaped>100);assert.ok(employee.report.scalpVertices>400);assert.ok(employee.report.lockCount>0);
  const face=employee.root.getObjectsByProperty('isSkinnedMesh',true).find(m=>(m as THREE.SkinnedMesh).morphTargetDictionary?.CloseLids!==undefined) as THREE.SkinnedMesh,hair=employee.root.getObjectsByProperty('isSkinnedMesh',true).find(m=>!Array.isArray((m as THREE.Mesh).material)&&((m as THREE.Mesh).material as THREE.Material).name.startsWith('Neighbor hair')) as THREE.SkinnedMesh,head=employee.root.getObjectByName('Head')!;
+ if(id==='qa'){const roots=head.getObjectByName('Fitted hair roots') as THREE.Mesh;assert.ok(roots?.isMesh);assert.equal(roots.parent,head);assert.equal(roots.geometry.attributes.position.count,1281);assert.equal(roots.material,hair.material);}
  const material=new THREE.MeshBasicMaterial({side:THREE.DoubleSide}),f=new THREE.Mesh(face.geometry,material),h=new THREE.Mesh(hair.geometry,material),ray=new THREE.Raycaster(),center=new THREE.Vector3(0,head.position.y+.025,-.02);let gap=Infinity,samples=0;
  try{for(let ring=0;ring<=4;ring++){const angle=ring*Math.PI/24;for(let i=0;i<(ring?24:1);i++){const az=i*Math.PI/12;ray.set(center,new THREE.Vector3(Math.sin(angle)*Math.sin(az),Math.cos(angle),Math.sin(angle)*Math.cos(az)));const a=ray.intersectObject(f).at(-1)?.distance,b=ray.intersectObject(h).at(-1)?.distance;assert.ok(a!==undefined&&b!==undefined,id+' crown ray '+ring+' '+i);gap=Math.min(gap,b-a);samples++;}}}finally{material.dispose();}
  console.log('STUDIO_CROWN',id,employee.report.scalpVertices,employee.report.lockCount,samples,gap.toFixed(5));assert.ok(gap>=.004,id+' crown clearance '+gap);assert.ok(employee.report.meshes>=5);assert.ok(max<.035,id+' wrist error '+max);assert.ok(minFoot>.02&&maxFoot<.16,id+' ankle height '+minFoot+' '+maxFoot);}finally{employee.dispose();}
+ }
+});
+
+import {createBlenderCharacter} from '../../src/game/BlenderCharacter';
+test('Alina fitted root layer survives authored and fallback hair care variants',async()=>{
+ for(const folder of ['remake/','']){
+  // Remove only image references for headless Node; keep the exact binary
+  // geometry, skeleton, skin weights, and morph channels from the game GLB.
+  const bytes=await readFile(new URL('../../src/assets/characters/'+folder+'alina.glb',import.meta.url));
+  const len=bytes.readUInt32LE(12),doc=JSON.parse(bytes.toString('utf8',20,20+len));
+  for(const m of doc.materials){if(m.pbrMetallicRoughness){delete m.pbrMetallicRoughness.baseColorTexture;delete m.pbrMetallicRoughness.metallicRoughnessTexture;}delete m.normalTexture;delete m.occlusionTexture;delete m.emissiveTexture;}
+  delete doc.images;delete doc.textures;delete doc.samplers;
+  const raw=Buffer.from(JSON.stringify(doc)),pad=Buffer.alloc((raw.length+3)&~3,32);raw.copy(pad);
+  const bin=bytes.subarray(20+len),header=Buffer.alloc(20);header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(20+pad.length+bin.length,8);header.writeUInt32LE(pad.length,12);header.writeUInt32LE(0x4e4f534a,16);
+  const model=await new GLTFLoader().parseAsync(Uint8Array.from(Buffer.concat([header,pad,bin])).buffer,'');
+  const figure=new THREE.Group(),character=createBlenderCharacter(model,'alina')(figure),head=character.rig.head;
+  const roots=head.getObjectByName('Fitted hair roots') as THREE.Mesh;
+  assert.ok(roots?.isMesh,folder+' missing roots');assert.equal(roots.parent,head);assert.equal(roots.geometry.attributes.position.count,1281);
+  const coords=Float32Array.from(roots.geometry.attributes.position.array);assert.ok(coords.every(Number.isFinite));
+  for(const care of ['style','fancy','hairDry','hairStraight','hairCurl','brush'] as const){character.rig.setCareAppearance?.(care,'');assert.deepEqual(Float32Array.from(roots.geometry.attributes.position.array),coords);}
+  head.rotation.x=.24;head.rotation.y=.35;figure.updateMatrixWorld(true);
+  assert.ok(roots.getWorldPosition(new THREE.Vector3()).distanceTo(head.getWorldPosition(new THREE.Vector3()))<1e-6);
  }
 });

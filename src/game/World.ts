@@ -3642,8 +3642,13 @@ export class World {
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
     }
     if(this.cameraQA&&this.place==='dev-studio'&&this.canvas.dataset.devStudioView){
-      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>= {overview:{target:[0,.8,-.4],eye:[12,15.5,20.7]},desk:{target:[-2.95,.85,-2.55],eye:[-.05,3.8,2.1]},brand:{target:[0,2.05,-4.75],eye:[.6,3.55,3.5]},meeting:{target:[2.8,.75,-1.85],eye:[6,3.8,2.3]},rack:{target:[4.72,1.05,-4.13],eye:[4.8,3.0,.6]},rest:{target:[-3.85,.60,2.35],eye:[-.3,3.0,6.4]},team:{target:[3.4,.95,2.18],eye:[7.0,4.2,6.7]},frontend:{target:[2.35,1.25,2.58],eye:[.65,2.45,1.25]},qa:{target:[4.45,1.25,2.58],eye:[6.1,2.45,1.25]}};
+      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>= {overview:{target:[0,.8,-.4],eye:[12,15.5,20.7]},desk:{target:[-2.95,.85,-2.55],eye:[-.05,3.8,2.1]},brand:{target:[0,2.05,-4.75],eye:[.6,3.55,3.5]},meeting:{target:[2.8,.75,-1.85],eye:[6,3.8,2.3]},rack:{target:[4.72,1.05,-4.13],eye:[4.8,3.0,.6]},rest:{target:[-3.85,.60,2.35],eye:[-.3,3.0,6.4]},team:{target:[3.4,.95,2.18],eye:[7.0,4.2,6.7]},frontend:{target:[2.35,1.25,2.58],eye:[.65,2.45,1.25]},qa:{target:[4.45,1.25,2.58],eye:[6.1,2.45,1.25]},qaFront:{target:[4.45,1.57,2.69],eye:[4.45,1.62,1.72]},qaSide:{target:[4.45,1.57,2.69],eye:[5.47,1.62,2.69]},qaTop:{target:[4.45,1.57,2.69],eye:[4.47,2.65,2.38]},qaBack:{target:[4.45,1.57,2.69],eye:[4.45,1.82,3.75]}};
       const view=views[this.canvas.dataset.devStudioView];if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
+    }
+    if(this.cameraQA&&this.canvas.dataset.hairPortraitQA){
+      const head=this.actors.alina.root.getObjectByName('Head');
+      const view=this.canvas.dataset.hairPortraitQA;
+      if(head){head.updateWorldMatrix(true,false);const offsets:Record<string,THREE.Vector3>={front:new THREE.Vector3(0,.08,1.05),side:new THREE.Vector3(1.05,.08,0),top:new THREE.Vector3(.02,1.05,.28),back:new THREE.Vector3(0,.14,-1.05)};const eye=offsets[view];if(eye){const target=head.localToWorld(new THREE.Vector3(0,.045,0));this.controls.target.copy(target);this.camera.position.copy(head.localToWorld(eye));this.camera.lookAt(target);this.canvas.dataset.hairPortraitReady=view;}}
     }
     if(this.cameraQA&&this.place==='salon'&&this.canvas.dataset.salonStudioView){
       const views:Record<string,{eye:[number,number,number];target:[number,number,number]}>={

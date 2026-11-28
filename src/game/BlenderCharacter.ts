@@ -3,6 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { CharacterId } from '../shared/protocol';
 import { fitWardrobe } from './Wardrobe';
+import {fitHairRoots} from './HairRoots';
 import {fetchModelBytes} from '../core/startup';
 import type { CharacterModel } from './CharacterArt';
 
@@ -138,6 +139,7 @@ export function createBlenderCharacter(gltf: GLTF, id: CharacterId, outfit:reado
     // Clone only the hair geometry; the original bind pose is never mutated.
     const hairMesh=parts.find(m=>(m.material as THREE.Material).name==='Hair pigment');
     const faceMesh=parts.find(m=>(m.material as THREE.Material).name==='Complexion');
+    if(id==='alina'&&hairMesh&&faceMesh)fitHairRoots(faceMesh,hairMesh,joints.Head,'alina');
     const makeupLevel={value:0};
     const fm=faceMesh?.material as THREE.MeshStandardMaterial|undefined;
     if(id==='alina'&&fm?.map){fm.onBeforeCompile=shader=>{shader.uniforms.careMakeup=makeupLevel;shader.fragmentShader='uniform float careMakeup;\n'+shader.fragmentShader.replace('#include <map_fragment>',`#include <map_fragment>

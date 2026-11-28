@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import type {DevStudioSpecialist} from '../shared/devStudio';
 import {releaseSalonAsset} from './SalonNPC';
+import {fitHairRoots} from './HairRoots';
 const designs={
  frontend:{name:'Михаил',index:5,url:new URL('../assets/neighbors/neighbor-06.glb',import.meta.url).href,x:2.35,scale:.90,top:0x355d78,bottom:0x363e49,hair:0x392f2a},
  qa:{name:'Дарья',index:6,url:new URL('../assets/neighbors/neighbor-07.glb',import.meta.url).href,x:4.45,scale:.95,top:0xc2aa92,bottom:0x3e4c5a,hair:0x6a4835},
@@ -47,6 +48,7 @@ export function createDevStudioEmployee(asset:GLTF,id:DevStudioSpecialist){
  // A small fixed crown lift protects the original scalp surface, not the
  // cheeks or face. All original skin weights, UVs and vertex pigment remain.
  hp.needsUpdate=true;hair.geometry.computeVertexNormals();hair.geometry.computeBoundingSphere();
+ if(id==='qa')fitHairRoots(face,hair,head,'qa');
  for(const m of skins){m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.8);m.castShadow=false;m.receiveShadow=true;}
  root.name='studio-employee-'+id;root.add(scene);root.position.set(design.x,.625-hip*design.scale,2.15+.54);root.rotation.y=Math.PI;scene.scale.setScalar(design.scale);
  const limbs=['L','R'].map(side=>({arm:joint('Arm'+side),elbow:joint('Elbow'+side),wrist:joint('Wrist'+side),thigh:joint('Thigh'+side),knee:joint('Knee'+side),ankle:joint('Ankle'+side)}));
