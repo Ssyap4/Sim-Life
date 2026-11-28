@@ -4,6 +4,7 @@ import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
 import {practiceXP} from './education';
 import {salonRequestDecision} from '../src/shared/salonInbox';
+import {SALON_CAMPAIGNS,salonCampaignDenial,isSalonCampaign,initialSalonMarketing,creditSalonMarketing} from '../src/shared/salonMarketing';
 import {salonChoice,isSalonChoice} from '../src/shared/salonCases';
 const fail=(reason:string)=>({ok:false as const,reason});
 export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,unknown>){
@@ -12,7 +13,11 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  syncSalonBookings(s);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_program_create'){
+ if(cmd.type==='salon_campaign'){
+  if(cmd.sequence!==s.world.sequence[role])return fail('Предложение уже изменилось');
+  const reason=salonCampaignDenial(s,role,cmd.campaign);if(reason)return fail(reason);if(!isSalonCampaign(cmd.campaign))return fail('Неизвестная кампания');
+  const spec=SALON_CAMPAIGNS[cmd.campaign],m=p.marketing??=initialSalonMarketing();m.campaign={kind:cmd.campaign,day:s.clock.day};m.spent+=spec.price;expense(spec.price,'Студия · '+spec.name);message='Кампания запущена. Обращения с завтрашнего дня.';
+ }else if(cmd.type==='salon_program_create'){
   if(cmd.sequence!==s.world.sequence[role])return fail('Предложение уже изменилось');
   const reason=salonProgramCreateDenial(s,cmd.name,cmd.service,cmd.price,cmd.intensive);if(reason)return fail(reason);
   if(!isSalonAction(cmd.service)||!isSalonSignature(cmd.service))return fail('Неизвестная программа');
@@ -92,7 +97,7 @@ export function finishSalon(s:GameState,step:SalonStep){
  const p=s.salon!,b=p.booking!,now=gameMinutes(s.clock),a=b.service;
  if(step==='salonWash'){if(isGeneratedSalonId(b.client))b.arrivalBefore=salonBefore(s,b.client);b.phase=1;b.startedDay=s.clock.day;return 'Подготовка завершена. Переходи к креслу.';}
  if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-salonRequiredUnits(b,p);if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
- const result=salonOutcome(s,b.client,a),program=salonProgram(p,b.program),spec=salonProgramSpec(p,b);p.completed++;p.revenue+=result.pay;if(program){program.visits++;program.revenue+=result.pay;}
+ const result=salonOutcome(s,b.client,a),program=salonProgram(p,b.program),spec=salonProgramSpec(p,b);creditSalonMarketing(p,b.client,result.pay);p.completed++;p.revenue+=result.pay;if(program){program.visits++;program.revenue+=result.pay;}
  const completed={client:b.client,service:a,at:now,...(b.program?{program:b.program}:{}),...result,...(b.decision===undefined?{}:{decision:b.decision,...(b.returnCase?{returnCase:b.returnCase}:{})})};
  // Keep one persistent record per customer, independent of the short UI journal.
  for(const id of salonCustomerIds(p)){
