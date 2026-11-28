@@ -1,6 +1,6 @@
 import type {CharacterId,GameState} from './protocol';
 import {DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,isDevStudioContract,validDevStudio,validDevStudioHelp,type DevStudioHelp,type DevStudio,type DevStudioCommand} from './devStudio';
-import {PRODUCT_CONTRACTS,productRef,validProducts,type Products,type ProductCommand} from './ownProducts';
+import {customProductContract,PRODUCT_CONTRACTS,productRef,validProducts,type Products,type ProductCommand} from './ownProducts';
 import {validHairConsultation,validHairRecord,type HairConsultation,type HairAction} from './hairConsultation';
 import {validWorkspace,type DevWorkspace,type DevAction} from './devWorkspace';
 import {SPECIALTY_CONTRACTS} from './professionalSpecialties';
@@ -49,7 +49,7 @@ export const initialFlagship=():FlagshipState=>{
  const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[],clients:{}});return {vlad:p(),alina:p()};
 };
 export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract),...SPECIALTY_CONTRACTS,...DEV_STUDIO_CONTRACTS];
-export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id)??PRODUCT_CONTRACTS.find(c=>c.id===id);
+export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id)??PRODUCT_CONTRACTS.find(c=>c.id===id)??customProductContract(id);
 export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
 export const candidateContracts=(s:GameState,r:CharacterId,now:number)=>ALL_CONTRACTS.filter(c=>c.owner===r&&(!isDevStudioContract(c.id)||!!s.flagship.vlad.studio)&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&clientGate(s.flagship[r],c.id,now)&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
 export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidateContracts(s,r,now).filter(c=>missingProjectSkills(s.education.characters[r],c.id).length===0&&missingProjectCertificates(s.education.characters[r],c.id).length===0);

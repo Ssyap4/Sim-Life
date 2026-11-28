@@ -2,7 +2,7 @@ import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_
 import {salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
-import {PRODUCT_IDEAS,productNeeds,productRef,type ProductId,type ProductCommand} from './shared/ownProducts';
+import {PRODUCT_IDEAS,CUSTOM_GENRES,CUSTOM_SCALES,customProductId,customProductRef,productSpec,productModules,normalizeProductName,productNeeds,productRef,type CustomGenre,type CustomScale,type ProductId,type ProductCommand} from './shared/ownProducts';
 import {hairCase,hairAnswer,hairDenial,hairEffects,HAIR_TOPICS,HAIR_TOPIC_LABELS} from './shared/hairConsultation';
 import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
 import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
@@ -197,13 +197,14 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   let prior = '', confirmed = '';
   let clientView=false,productView=false,salonView=false,studioView=false,studioNameDraft:string|undefined;
   let expandedMarket:ProductId|undefined;
+  let customTab=false,customName='',genre:CustomGenre='sim',scale:CustomScale='small',customFeature:0|1=0,customPrice=249,customPage=0;
   const productChoices:Partial<Record<ProductId,{feature:0|1;price:number}>>={};
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,expandedMarket,productChoices,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,expandedMarket,productChoices,customTab,genre,scale,customFeature,customPrice,customPage,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
-    if (prior === signature||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')) return;
+    if (prior === signature||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')||productView&&customTab&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-custom-product-name')) return;
     prior = signature;
     const scroll = root.scrollTop;
     const section = node('section','','career-phone');
@@ -275,8 +276,25 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const canWork=!!homeOrders&&device()==='desktop'&&!active&&!shift&&workplace;
         section.append(block('Собственная разработка','Одна разработка за раз. Продажи один раз за игровой день; спрос постепенно снижается. Обновления необязательны.'));
         if(!canWork)section.append(node('small','Для управления открой свободный ПК Влада.'));
-        for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
-          const idea=key as ProductId,p=profile.products?.[idea],card=block(spec.title,spec.kind+' · '+spec.brief);
+        section.append(button(customTab?'Стартовые идеи':'Новая разработка',()=>{customTab=!customTab;customPage=0;render(state,role,time);root.scrollTop=0;}));
+        if(customTab){
+          const idea=customProductId(genre,scale,profile.nextId),spec=productSpec(idea),draft=block('Новый проект','Своё название, жанр и масштаб. Каждый выпуск сохраняется отдельно.');
+          const name=node('input');name.type='text';name.maxLength=48;name.placeholder='Название игры или приложения';name.setAttribute('aria-label','Название продукта');name.dataset.customProductName='';name.value=customName;
+          const choose=(label:string,options:[string,string][],value:string,change:(v:string)=>void)=>{const select=node('select');select.setAttribute('aria-label',label);for(const [v,title] of options){const o=node('option',title);o.value=v;select.append(o);}select.value=value;select.addEventListener('change',()=>{change(select.value);render(state,role,time);});return select;};
+          draft.append(name,choose('Жанр',Object.entries(CUSTOM_GENRES).map(([v,g])=>[v,g.kind+' · '+g.title]),genre,v=>{genre=v as CustomGenre;}),choose('Масштаб',Object.entries(CUSTOM_SCALES).map(([v,g])=>[v,g.title]),scale,v=>{scale=v as CustomScale;customPrice=CUSTOM_SCALES[scale].prices[1];}),choose('Функционал',[['0','Базовая версия'],['1','Расширенная · '+spec.feature]],String(customFeature),v=>{customFeature=Number(v) as 0|1;}),choose('Цена',spec.prices.map(n=>[String(n),formatRub(n)]),String(customPrice),v=>{customPrice=Number(v);}));
+          const needs=productNeeds(state.education.characters.vlad,profile.completed,idea,customFeature);
+          if(scale==='large'&&profile.studio?.expandedAt===undefined)needs.push('Нужна командная зона студии');
+          const cost=spec.cost+(customFeature?spec.extra:0),blocked=!canWork||!!project||needs.length>0||state.money<cost;
+          draft.append(node('p',spec.brief),node('small','Вложения '+formatRub(cost)+' · '+productModules(idea,customFeature).length+' этапов'));
+          for(const n of needs)draft.append(node('small','🔒 '+n));
+          const create=button('Начать новый проект',()=>{const title=normalizeProductName(name.value);if(!title)return;if(send({type:'product_create',idea,name:title,feature:customFeature,price:customPrice})){customName='';name.blur();create.disabled=true;}},blocked||!normalizeProductName(customName));
+          name.addEventListener('input',()=>{customName=name.value;create.disabled=blocked||!normalizeProductName(customName);});
+          draft.append(create);section.append(draft);
+        }
+        const customKeys=Object.keys(profile.products??{}).filter(k=>!!customProductRef(k)).sort((a,b)=>customProductRef(b)!.serial-customProductRef(a)!.serial) as ProductId[];
+        if(customTab){const pages=Math.max(1,Math.ceil(customKeys.length/8));customPage=Math.min(customPage,pages-1);section.append(node('p','Мои разработки · '+customKeys.length+' · страница '+(customPage+1)+'/'+pages));if(pages>1)section.append(button('← Предыдущие',()=>{customPage--;render(state,role,time);},customPage===0),button('Следующие →',()=>{customPage++;render(state,role,time);},customPage>=pages-1));}
+        for(const idea of (customTab?customKeys.slice(customPage*8,customPage*8+8):Object.keys(PRODUCT_IDEAS) as ProductId[])){
+          const spec=productSpec(idea),p=profile.products?.[idea],card=block(p?.name??spec.title,spec.kind+' · '+spec.brief);
           if(p){
             card.append(node('p',({building:'В разработке',ready:'Готов к публикации',live:'В продаже',retired:'Снят с продажи'})[p.status]+' · '+(p.version?'Версия '+p.version:'Прототип')),node('small','Цена '+formatRub(p.price)+' · '+(p.feature?spec.feature:'Базовая версия')),node('p','Продано '+p.sales+' · Выручка '+formatRub(p.revenue)),node('small','Вложено '+formatRub(p.invested+(productRef(project?.contract)?.idea===idea?project!.spent:0))+' · Финансовый результат '+formatRub(p.revenue-p.invested-(productRef(project?.contract)?.idea===idea?project!.spent:0))),node('small','Качество '+p.quality+'% · Последние продажи '+p.lastSales),node('p',p.review));
             const rating=marketRating(p);
@@ -324,8 +342,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         }
       }else if(project){
         const c=contractById(project.contract)!;
-        const card=block(c.title,c.client+' · '+c.brief);
         const own=productRef(c.id);
+        const card=block(own?profile.products?.[own.idea]?.name??c.title:c.title,c.client+' · '+c.brief);
         const focus=own?.update?profile.products?.[own.idea]?.market?.pending:undefined;if(own&&focus)card.append(node('p','Цель обновления: '+FOCUS_LABELS[focus]+' · '+focusTopic(own.idea,focus)));
         if(!own)card.append(node('p','Приоритет клиента: '+clientSpec(c.id).note));
         const record=own?undefined:clientRecord(profile,c.id);if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));

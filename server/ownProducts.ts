@@ -1,5 +1,5 @@
 import {collectReviews,completeMarketUpdate,initialMarket,isFocus,FOCUS_COST,FOCUS_LABELS} from '../src/shared/productMarket';
-import {PRODUCT_IDEAS,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
+import {productSpec,customProductRef,normalizeProductName,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -12,16 +12,18 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
  if((source.world.places[role]!=='home'&&!(source.world.places[role]==='dev-studio'&&source.flagship.vlad.studio))||source.activeShifts[role]||source.careers.residents[role].shift)return deny('Нужен свободный домашний компьютер');
  const now=nowOf(source);
  if(source.world.places[role]!=='dev-studio'&&!serviceAvailable(source.billing,'internet',now))return deny('Нужен домашний интернет');
- const id=cmd.idea,spec=PRODUCT_IDEAS[id],s=structuredClone(source),p=s.flagship.vlad,products=p.products??={},item=products[id];
- const pay=(amount:number,label:string,product:Product)=>{s.money-=amount;product.invested+=amount;addLedger(s,'vlad','expense','work',amount,label+' · '+spec.title);};
+ const id=cmd.idea,spec=productSpec(id),s=structuredClone(source),p=s.flagship.vlad,products=p.products??={},item=products[id];
+ const pay=(amount:number,label:string,product:Product)=>{s.money-=amount;product.invested+=amount;addLedger(s,'vlad','expense','work',amount,label+' · '+(product.name??spec.title));};
  const begin=(update=false,feature:0|1=0,focus:import('../src/shared/productMarket').UpdateFocus='stability')=>{p.project={id:p.nextId++,contract:productContractId(id,update,feature,focus),accepted:now,deadline:now+14400,scores:[],spent:0};};
  if(cmd.type==='product_create'){
+  const custom=customProductRef(id),name=normalizeProductName(cmd.name);
+  if(custom&&(custom.serial!==p.nextId||!name||custom.scale==='large'&&!p.studio?.expandedAt))return deny('Выбери название и доступный масштаб нового проекта');
   if(item||p.project)return deny('Сначала заверши активный проект; каждую идею можно выпустить только один раз');
   if((cmd.feature!==0&&cmd.feature!==1)||!spec.prices.some(n=>n===cmd.price))return deny('Выбери объём и цену');
   const needs=productNeeds(s.education.characters.vlad,p.completed,id,cmd.feature);
   if(needs.length)return deny(needs.join(' · '));
   const cost=spec.cost+(cmd.feature?spec.extra:0);if(s.money<cost)return deny('Нужно '+formatRub(cost));
-  const product:Product={feature:cmd.feature,price:cmd.price as number,status:'building',quality:0,version:0,invested:0,revenue:0,sales:0,publishedAt:0,lastDay:0,lastUpdateAt:0,lastSales:0,promoUntil:0,promotedAt:0,review:''};
+  const product:Product={...(custom?{name}:{}),feature:cmd.feature,price:cmd.price as number,status:'building',quality:0,version:0,invested:0,revenue:0,sales:0,publishedAt:0,lastDay:0,lastUpdateAt:0,lastSales:0,promoUntil:0,promotedAt:0,review:''};
   products[id]=product;pay(cost,'Разработка',product);begin(false,product.feature);
  }else{
   if(!item)return deny('Продукт не найден');
@@ -43,7 +45,7 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
    item.status='retired';item.lastSales=0;item.review='Снят с продажи. История сохранена.';
   }else return deny('Неизвестная операция');
  }
- s.revision++;return {ok:true as const,state:s,message:spec.title+' · изменения сохранены'};
+ s.revision++;return {ok:true as const,state:s,message:(products[id]?.name??spec.title)+' · изменения сохранены'};
 }
 export function cancelProduct(s:GameState,a:Project){
  const ref=productRef(a.contract);if(!ref)return false;
@@ -58,19 +60,19 @@ export function finishProduct(s:GameState,a:Project,quality:number,now:number){
  if(ref.update){p.quality=Math.min(100,Math.max(p.quality,Math.round((p.quality+quality)/2)+3));p.version++;p.lastUpdateAt=now;p.promoUntil=0;const result=completeMarketUpdate(p,quality);p.review=productReview(p)+' · Учтено пожеланий: '+result.resolved;}
  else {p.quality=quality;p.status='ready';p.review='Сборка готова к публикации.';}
  s.flagship.vlad.project=null;
- return PRODUCT_IDEAS[ref.idea].title+' · '+(ref.update?'обновление выпущено':'сборка готова, опубликуй её в Dev Studio')+' · качество '+p.quality+'%';
+ return (p.name??productSpec(ref.idea).title)+' · '+(ref.update?'обновление выпущено':'сборка готова, опубликуй её в Dev Studio')+' · качество '+p.quality+'%';
 }
 // Daily sales are processed exactly once in the same persisted clock transaction.
 // There is no wall-clock income while the household is offline.
 export function settleProductSales(s:GameState){
  const day=Math.floor(nowOf(s)/1440),messages:string[]=[];
  for(const [id,p] of Object.entries(s.flagship.vlad.products??{})){
-  if(!isProductId(id)||p.status!=='live'||day<=p.lastDay)continue;
+  if(!isProductId(id)||!p||p.status!=='live'||day<=p.lastDay)continue;
   let sold=0;
   const lastDemandDay=Math.floor(p.lastUpdateAt/1440)+19;
   for(let d=Math.max(p.lastDay+1,Math.floor(p.publishedAt/1440)+1);d<=Math.min(day,lastDemandDay);d++){const units=productDemand(id,p,d);sold+=units;collectReviews(id,p,d,units);}
   p.lastDay=day;p.lastSales=sold;
-  if(sold){const income=sold*p.price;p.sales+=sold;p.revenue+=income;s.money+=income;addLedger(s,'vlad','income','work',income,'Продажи · '+PRODUCT_IDEAS[id].title);p.review=productReview(p);messages.push(PRODUCT_IDEAS[id].title+' · '+sold+' продаж · '+formatRub(income));}
+  if(sold){const income=sold*p.price;p.sales+=sold;p.revenue+=income;s.money+=income;addLedger(s,'vlad','income','work',income,'Продажи · '+(p.name??productSpec(id).title));p.review=productReview(p);messages.push((p.name??productSpec(id).title)+' · '+sold+' продаж · '+formatRub(income));}
   else p.review=p.sales?'Новых покупок нет. Спрос постепенно исчерпывается.':'Пока нет покупок. Проверь качество и спрос.';
   s.revision++;
  }

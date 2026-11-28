@@ -1,4 +1,4 @@
-import type {Product,ProductId} from './ownProducts';
+import type {Product,ProductId,StarterProductId} from './ownProducts';
 export const UPDATE_FOCUSES=['stability','content','ease'] as const;
 export type UpdateFocus=typeof UPDATE_FOCUSES[number];
 export const FOCUS_LABELS:Record<UpdateFocus,string>={stability:'Стабильность',content:'Новый функционал',ease:'Удобство'};
@@ -8,13 +8,13 @@ type Review={day:number;version:number;author:string;stars:number;focus:UpdateFo
 export type Market={reviews:Review[];ratings:number[];requests:Record<UpdateFocus,number>;updates:{version:number;focus:UpdateFocus;resolved:number}[];pending?:UpdateFocus};
 export const initialMarket=():Market=>({reviews:[],ratings:[0,0,0,0,0],requests:{stability:0,content:0,ease:0},updates:[]});
 const names=['Настя','Артём','Михаил','Лера','Ирина','Денис','Олег','Юля','Максим','Саша','Кира','Роман','Маша','Павел','Вика','Дима'];
-const topics:Record<ProductId,Record<UpdateFocus,string>>={
+const topics:Record<StarterProductId,Record<UpdateFocus,string>>={
  'pet-app':{stability:'напоминания после перезапуска',content:'график прогулок и история кормлений',ease:'быстрое добавление записи'},
  'budget-tool':{stability:'сохранение и возвраты расходов',content:'семейные цели и экспорт отчётов',ease:'удобный ввод повседневных покупок'},
  'cozy-pets':{stability:'сохранения и плавность на телефоне',content:'новые игры и реакции питомцев',ease:'управление и подсказки для новичка'},
  'cozy-coop':{stability:'переподключение и синхронизация',content:'совместные занятия и общий инвентарь',ease:'приглашение второго игрока и понятное меню'}
 };
-export const focusTopic=(id:ProductId,focus:UpdateFocus)=>topics[id][focus];
+export const focusTopic=(id:ProductId,focus:UpdateFocus)=>topics[id as StarterProductId]?.[focus]??({stability:'стабильность и сохранение прогресса',content:'новые возможности и контент',ease:'интерфейс и обучение новичков'})[focus];
 const count=(n:unknown,max:number)=>Number.isSafeInteger(n)&&Number(n)>=0&&Number(n)<=max;
 export function validMarket(p:Product,updating:boolean){
  const m=p.market;if(m===undefined)return true;

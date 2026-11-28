@@ -1054,3 +1054,33 @@ test('Eleven shared household days: two careers, real meals, recovery, bills and
  const dir=mkdtempSync(join(tmpdir(),'sim-household-careers-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.equal(back.money,s.money);assert.deepEqual(back.flagship,s.flagship);assert.deepEqual(back.billing,s.billing);}finally{rmSync(dir,{recursive:true,force:true});}
  console.log('HOUSEHOLD_JOURNEY',JSON.stringify({days:11,stages,meals,groceries,bills:cost,income,balance:s.money,needs:Object.fromEntries(roles.map(r=>[r,{energy:s.characters[r].energy,hunger:s.characters[r].hunger,bladder:s.characters[r].bladder}]))}));
 });
+
+import {customProductId,customProductRef,productSpec,productModules,CUSTOM_GENRES,CUSTOM_SCALES} from '../../src/shared/ownProducts';
+test('Custom product catalog supports repeated genre releases, distinct modules, sales, updates and persistence',()=>{
+ let s=qualifiedProductState();s.education.characters.vlad.xp.technology=levelXP(7);
+ const make=(genre:'sim'|'racing'|'finance',scale:'small'|'medium',name:string)=>{
+  const idea=customProductId(genre,scale,s.flagship.vlad.nextId),spec=productSpec(idea);
+  const cmd={type:'product_create',idea,name,feature:1,price:spec.prices[1]};
+  assert.equal(applyFlagship(s,'alina',cmd).ok,false);
+  assert.equal(applyFlagship(s,'vlad',{...cmd,name:'<x>'}).ok,false);
+  const balance=s.money;s=product(s,cmd);assert.equal(s.money,balance-spec.cost-spec.extra);
+  assert.equal(applyFlagship(s,'vlad',cmd).ok,false);assert.ok(validFlagship(s.flagship));
+  const c=contractById(s.flagship.vlad.project!.contract)!;
+  assert.equal(c.stages.length,productModules(idea,1).length);
+  for(let i=0;i<c.stages.length;i++)assert.ok(devModule(c,i));
+  s=deliver(s,'vlad');assert.equal(s.flagship.vlad.products![idea]!.name,name);assert.ok(validFlagship(s.flagship));
+  s=product(s,{type:'product_publish',idea});return idea;
+ };
+ const first=make('sim','small','Kubor Simulator'),second=make('sim','small','Kubor Simulator 2'),third=make('racing','medium','Verdell Racing');
+ assert.notEqual(first,second);assert.notEqual(first,third);assert.equal(Object.keys(s.flagship.vlad.products!).length,3);
+ assert.equal(Object.keys(CUSTOM_GENRES).length,10);assert.equal(Object.keys(CUSTOM_SCALES).length,3);
+ assert.ok(customProductRef(third));assert.equal(customProductRef('custom-sim-small-0'),undefined);
+ s.clock=clockAt(gameMinutes(s.clock)+4320);settleProductSales(s);for(const id of [first,second,third])assert.ok(s.flagship.vlad.products![id]!.sales>0);
+ const before=s.money;settleProductSales(s);assert.equal(s.money,before);
+ s=product(s,{type:'product_update',idea:second,focus:'content'});s=deliver(s,'vlad');assert.equal(s.flagship.vlad.products![second]!.version,2);
+ s=product(s,{type:'product_retire',idea:first});assert.equal(s.flagship.vlad.products![first]!.status,'retired');
+ const bad=structuredClone(s.flagship);bad.vlad.products![second]!.name='';assert.equal(validFlagship(bad),false);
+ const invalid=customProductId('sim','large',s.flagship.vlad.nextId);assert.equal(applyFlagship(s,'vlad',{type:'product_create',idea:invalid,name:'Big studio game',feature:0,price:999}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-custom-products-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.deepEqual(back.flagship,s.flagship);assert.equal(back.money,s.money);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('CUSTOM_PRODUCTS',JSON.stringify({first,second,third,products:s.flagship.vlad.products,balance:s.money}));
+});

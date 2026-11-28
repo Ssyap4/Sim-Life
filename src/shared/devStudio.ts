@@ -59,7 +59,7 @@ export function validDevStudioHelp(p:Profile,c:Contract,a:Project){const h=a.stu
 export function devStudioHelpEffects(a:Project|null|undefined){const h=a?.studioHelp;return h&&isDevStudioSpecialist(h.specialist)?{minutes:DEV_STUDIO_TEAM[h.specialist].minutes,quality:DEV_STUDIO_TEAM[h.specialist].quality}:{minutes:0,quality:0};}
 export const devStudioHirePayback=(id:DevStudioSpecialist)=>Math.ceil(DEV_STUDIO_HIRE[id].price/(DEV_STUDIO_TEAM[id].price-DEV_STUDIO_HIRE[id].taskPrice));
 export function devBusinessOverview(p:Profile){
- const products=Object.values(p.products??{}),active=p.project;
+ const products=Object.values(p.products??{}).filter(x=>x!==undefined),active=p.project;
  const clientRevenue=p.studio?.revenue??0,clientSpent=(p.studio?.spent??0)+(active&&isDevStudioContract(active.contract)?active.spent:0);
  const abandonedProductSpent=p.abandonedProductSpent??0,productRevenue=products.reduce((n,x)=>n+x.revenue,0),productSpent=abandonedProductSpent+products.reduce((n,x)=>n+x.invested,0)+(active&&productRef(active.contract)?active.spent:0);
  return {clientRevenue,clientSpent,productRevenue,productSpent,abandonedProductSpent,live:products.filter(x=>x.status==='live').length,sales:products.reduce((n,x)=>n+x.sales,0),net:clientRevenue+productRevenue-clientSpent-productSpent};

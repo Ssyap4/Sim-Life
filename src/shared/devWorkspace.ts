@@ -1,4 +1,4 @@
-import {PRODUCT_IDEAS,productRef} from './ownProducts';
+import {productModules,productRef} from './ownProducts';
 import type {Contract,Project} from './flagship';
 import type {EducationProfile} from './education';
 import {skillRank} from './education';
@@ -30,7 +30,7 @@ const map:Record<string,string[]>={
  'return-coffee':['gallery','form'],'return-pet':['inventory','cancel'],'return-atelier':['gallery','layout'],'return-pixel':['save','pet','perf'],'ref-bakery':['layout','form'],'ref-pet-clinic':['form','notify','order'],'network-platform':['sync','save','order','perf'],
  'studio-clinic':['permissions','form','offline','order'],'studio-market':['layout','migration','cancel','report'],'studio-world':['sync','offline','order','perf','save']
 };
-export const devModule=(c:Contract,stage:number)=>{const ref=productRef(c.id);if(ref){const modules=PRODUCT_IDEAS[ref.idea].modules;return DEV_MODULES[(ref.update?(ref.focus==='ease'?['layout',modules[2]]:ref.focus==='content'?[ref.idea==='pet-app'?'notify':ref.idea==='budget-tool'?'report':ref.idea==='cozy-pets'?'pet':'order',modules[2]]:[ref.idea==='cozy-coop'?'sync':'save',modules[2]]):ref.feature?[modules[0],modules[1],ref.idea==='cozy-coop'?'sync':ref.idea==='cozy-pets'?'pet':ref.idea==='budget-tool'?'report':'notify',modules[2]]:modules)[stage]];}return c.owner==='vlad'?DEV_MODULES[map[c.id]?.[stage]]:undefined;};
+export const devModule=(c:Contract,stage:number)=>{const ref=productRef(c.id);if(ref)return DEV_MODULES[productModules(ref.idea,ref.feature,ref.update,ref.focus)[stage]];return c.owner==='vlad'?DEV_MODULES[map[c.id]?.[stage]]:undefined;};
 export type DevWorkspace={stage:number;implementation:0|1;tested:boolean;fixed:boolean;retested:boolean};
 export type DevAction='fast'|'safe'|'test'|'fix'|'retest';
 export function validWorkspace(c:Contract,a:Project){
