@@ -140,6 +140,9 @@ export function salonCustomerSpec(p:SalonState|undefined,id:SalonCustomer):{name
  const g=GENERATED_GOALS[profile.goal];return {name:profile.first+' '+profile.last,goal:g.label,service:g.service,budget:profile.budget,before:profile.before};
 }
 export function salonCustomerEntries(p:SalonState|undefined){return salonCustomerIds(p).map(id=>[id,salonCustomerSpec(p,id)] as const);}
+export const SALON_LIST_PAGE=20;
+export function salonNameMatches(name:string,query:string){const norm=(v:string)=>v.trim().toLocaleLowerCase('ru').replaceAll('ё','е');const n=norm(name);return norm(query).split(/\s+/).every(word=>n.includes(word));}
+export function salonListPage<T>(items:readonly T[],page:number){const pages=Math.max(1,Math.ceil(items.length/SALON_LIST_PAGE)),index=Math.max(0,Math.min(pages-1,Math.floor(page)||0));return {index,pages,total:items.length,items:items.slice(index*SALON_LIST_PAGE,(index+1)*SALON_LIST_PAGE)};}
 export type SalonVisit={client:SalonCustomer;at:number;service:SalonAction;program?:string;phase?:1|2;startedDay?:number;arrivalBefore?:number;decision?:number;returnCase?:SalonReturnCase};
 export type SalonStep=SalonAction|'salonWash'|'salonFinish';
 export const SALON_STEP_LABELS={salonWash:'Подготовка у мойки',salonFinish:'Укладка и оценка результата'} as const;

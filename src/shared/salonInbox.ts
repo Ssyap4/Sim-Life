@@ -1,6 +1,6 @@
 import type {GameState,CharacterId} from './protocol';
 import {salonCampaignDaily,salonReputation} from './salonMarketing';
-import type {SalonCustomer,SalonState} from './salon';
+import {isSalonCustomer,salonClientRecord,type SalonCustomer,type SalonState} from './salon';
 import {allocateGeneratedSalonClient,initialGeneratedSalonDirectory,generatedSalonClient,type GeneratedSalonDirectory,type GeneratedSalonClient} from './salonGenerated';
 export const SALON_REQUEST_LIFETIME=5;
 export const SALON_REQUEST_SOURCES={walkIn:'Самостоятельное обращение',portfolio:'Портфолио студии',referral:'Рекомендация клиентки',ad:'Рекламная кампания'} as const;
@@ -13,7 +13,7 @@ export function validSalonInbox(inbox:SalonInbox|undefined,directory:GeneratedSa
  if(!inbox||!directory||!int(inbox.lastDay,1,1e9)||!Array.isArray(inbox.pending)||inbox.pending.length>10||!Array.isArray(inbox.accepted))return false;
  const profiles=new Map(directory.profiles.map(p=>[p.id,p])),seen=new Set<string>();
  for(const r of inbox.pending){
-  if(!r||!Object.hasOwn(SALON_REQUEST_SOURCES,r.source)||!int(r.day,1,inbox.lastDay)||r.day<=inbox.lastDay-SALON_REQUEST_LIFETIME||profiles.get(r.id)?.createdDay!==r.day||seen.has(r.id)||(r.referrer!==undefined&&(r.source!=='referral'||typeof r.referrer!=='string'||!state?.clients||!Object.hasOwn(state.clients,r.referrer)))||(r.source==='ad'&&!state?.marketing))return false;
+  if(!r||!Object.hasOwn(SALON_REQUEST_SOURCES,r.source)||!int(r.day,1,inbox.lastDay)||r.day<=inbox.lastDay-SALON_REQUEST_LIFETIME||profiles.get(r.id)?.createdDay!==r.day||seen.has(r.id)||(r.referrer!==undefined&&(r.source!=='referral'||!state||!isSalonCustomer(state,r.referrer)||!salonClientRecord(state,r.referrer)))||(r.source==='ad'&&!state?.marketing))return false;
   seen.add(r.id);
  }
  for(const id of inbox.accepted){if(!profiles.has(id)||seen.has(id))return false;seen.add(id);}
@@ -36,8 +36,9 @@ export function salonRequestList(s:GameState){
 // Called on the authoritative live clock, once per current game day.
 // No offline accumulation, no reservations, no financial effects.
 export function advanceSalonInbox(s:GameState){
- const p=s.salon,rate=salonRequestRate(s),day=s.clock.day;
- if(!p?.owned||!rate||p.inbox&&p.inbox.lastDay>=day)return;
+ const p=s.salon,day=s.clock.day;
+ if(!p?.owned||p.inbox&&p.inbox.lastDay>=day)return;
+ const rate=salonRequestRate(s);if(!rate)return;
  const inbox=p.inbox??={lastDay:day,pending:[],accepted:[]};
  inbox.lastDay=day;
  inbox.pending=inbox.pending.filter(r=>day-r.day<SALON_REQUEST_LIFETIME);

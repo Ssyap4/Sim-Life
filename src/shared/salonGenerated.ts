@@ -89,7 +89,11 @@ export function allocateGeneratedSalonClient(directory:GeneratedSalonDirectory,d
  return undefined;
 }
 export function generatedSalonClient(directory:GeneratedSalonDirectory|undefined,id:string){
- return directory?.profiles.find(p=>p.id===id);
+ if(!directory||!/^salon-gen-[1-9][0-9]{0,9}$/.test(id))return undefined;
+ const serial=Number(id.slice(10)),profiles=directory.profiles;
+ let lo=0,hi=profiles.length-1;
+ while(lo<=hi){const mid=(lo+hi)>>>1,p=profiles[mid];if(p.serial===serial)return p.id===id?p:undefined;if(p.serial<serial)lo=mid+1;else hi=mid-1;}
+ return undefined;
 }
 export function validGeneratedSalonClient(p:unknown):p is GeneratedSalonClient{
  if(!object(p)||p.version!==1||!int(p.serial,1,MAX_SERIAL)||p.id!==`salon-gen-${p.serial}`||!int(p.createdDay,1,1e9)||!member(FIRST,p.first)||!member(LAST,p.last)||!int(p.age,19,63)||!member(GENERATED_HISTORIES,p.history)||!member(GENERATED_PRIORITIES,p.priority)||typeof p.goal!=='string'||!Object.hasOwn(GENERATED_GOALS,p.goal)||!object(p.appearance))return false;
