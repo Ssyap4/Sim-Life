@@ -33,7 +33,8 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const hair=skins.find(m=>m.name.startsWith('Styled_hair')||m.name.startsWith('Styled hair')||(!Array.isArray(m.material)&&m.material.name.startsWith('Neighbor hair')));
  const face=skins.find(m=>m.morphTargetDictionary?.CloseLids!==undefined);
  if(!hair||!face||!(hair.material instanceof THREE.MeshStandardMaterial))throw new Error('Salon NPC hair/face missing');
- const hairDetail=buildSalonHairGeometry(hair,head,design.hair);head.scale.x=design.headWidth;
+ const refineEdge=id!=='ref-friend'&&id!=='care-curly';
+ const hairDetail=buildSalonHairGeometry(hair,head,design.hair,refineEdge);head.scale.x=design.headWidth;
  const facePos=face.geometry.getAttribute('position'),faceColor=face.geometry.getAttribute('color');
  const bell=(v:number)=>Math.exp(-v*v);
  // Reduce the strong baked-in NPC cheek relief only below the eye socket.
@@ -76,9 +77,9 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
   const rings=[
    [headY-.212,.084,.085,.075],
    [headY-.254,.145,.135,.109],
-   [headY-.335,.325,.207,.142],
-   [hip+.33,.332,.244,.125],
-   [hip+.21,.337,wash?.25:.31,.107],
+   [headY-.335,.325+(refineEdge?.026:0),.207+(refineEdge?.016:0),.142+(refineEdge?.012:0)],
+   [hip+.33,.332+(refineEdge?.024:0),.244+(refineEdge?.016:0),.125+(refineEdge?.012:0)],
+   [hip+.21,.337+(refineEdge?.016:0),(wash?.25:.31)+(refineEdge?.012:0),.107],
    [hip+.10,.315,wash?.23:.39,.095],
    [hip+.046,.294,wash?.21:.44,.082],
   ];

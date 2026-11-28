@@ -6,7 +6,7 @@ import * as THREE from 'three';
  * Geometry is authored in the existing skin's bind space, not in world space.
  */
 export type SalonHairStyle={length:number;wave:number;hem:number;volume:number;part:number;frequency:number};
-export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,style:SalonHairStyle){
+export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,style:SalonHairStyle,refineEdge=false){
  const old=mesh.geometry,p=old.getAttribute('position'),index=old.index;
  if(!index)throw new Error('Salon hair requires indexed Blender geometry');
  const parent=Array.from({length:p.count},(_,i)=>i);
@@ -32,18 +32,25 @@ export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,st
  pigment.r-=1;pigment.g-=1;pigment.b-=1;pigment.multiplyScalar(1/remap.size);
  const h=head.position.y;
  for(let layer=0;layer<2;layer++)for(let row=0;row<=m;row++)for(let j=0;j<=n;j++){
-  const t=row/m,u=j/n,opening=.94-.16*THREE.MathUtils.smoothstep(t,.04,.48),a=opening+u*(2*Math.PI-2*opening),side=Math.abs(Math.sin(a)),front=Math.max(0,Math.cos(a));
+  const t=row/m,u=j/n;
+  // Round the temple silhouette: the front edge begins behind the temple,
+  // then gradually sweeps forward, rather than forming a rectangular corner.
+  const opening=refineEdge?1.38-.60*THREE.MathUtils.smoothstep(t,.08,.54):.94-.16*THREE.MathUtils.smoothstep(t,.04,.48);
+  const a=opening+u*(2*Math.PI-2*opening),side=Math.abs(Math.sin(a)),front=Math.max(0,Math.cos(a));
+  const edgeRound=refineEdge?1-THREE.MathUtils.smoothstep(Math.min(u,1-u),0,.085):0;
   const edge=Math.sin(Math.PI*u)**.45;
   const length=style.length-.038*front+style.hem*Math.sin(a*4+.4)+.007*Math.cos(a*11)+style.part*Math.sin(a);
-  const y=h+.129-t*(length+.025)+.017*Math.sin(Math.PI*t)*front;
+  const y=h+.129-t*(length+.025)+.017*Math.sin(Math.PI*t)*front+(refineEdge?.009*edgeRound*Math.pow(t,3):0);
   const wave=style.wave*Math.sin(t*Math.PI*style.frequency+a*2.7)*Math.sin(Math.PI*t*.85);
   const fold=(.003+.003*t)*Math.cos(a*18+t*5+Math.sin(a*4)*.7);
   const taper=THREE.MathUtils.smoothstep(t,.80,1);
   // Start the length under the existing scalp and emerge smoothly, rather
   // than exposing a rectangular top edge at the temple.
   const tuck=1-THREE.MathUtils.smoothstep(t,0,.24);
-  const rx=.157+(.043+style.volume)*Math.sin(t*Math.PI*.72)+wave+fold-.008*taper-.044*tuck-(layer?.012:0);
-  const rz=.158+(.041+style.volume)*Math.sin(t*Math.PI*.73)+wave*.8+fold-.007*taper-.039*tuck-(layer?.012:0);
+  const thickness=refineEdge?.012-.007*edgeRound:.012;
+  const round=edgeRound*.008*Math.sin(Math.PI*t);
+  const rx=.157+(.043+style.volume)*Math.sin(t*Math.PI*.72)+wave+fold-.008*taper-.044*tuck-round-(layer?thickness:0);
+  const rz=.158+(.041+style.volume)*Math.sin(t*Math.PI*.73)+wave*.8+fold-.007*taper-.039*tuck-round-(layer?thickness:0);
   // Side-swept outline with a soft asymmetric hem, no exposed tube ends.
   const x=Math.sin(a)*rx+.008*Math.sin(t*Math.PI)*Math.cos(a*2);
   const z=Math.cos(a)*rz-.025+.014*side*t-.015*front*t;
