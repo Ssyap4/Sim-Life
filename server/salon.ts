@@ -1,4 +1,4 @@
-import {normalizeSalonStudioName,salonStudioName,salonStudioDenial,SALON_STUDIO_PRICE,SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonReturnCase,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonBestResult,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
+import {normalizeSalonStudioName,salonStudioName,salonStudioDenial,SALON_STUDIO_PRICE,SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonServiceDenial,salonDecisionDenial,salonReturnCase,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonBestResult,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -50,9 +50,8 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  }else if(cmd.type==='salon_book'){
   if(!isSalonClient(cmd.client)||!isSalonAction(cmd.service)||typeof cmd.at!=='number'||!salonSlots(now).includes(cmd.at))return fail('Выбери клиентку, услугу и время');
   const need=salonScheduleDenial(s,cmd.client,cmd.at);if(need)return fail(need);
-  const service=SALON_SERVICES[cmd.service],client=SALON_CLIENTS[cmd.client];
-  if(service.price>client.budget)return fail('Услуга выходит за бюджет клиентки');
-  const qualification=salonQualification(s,cmd.service);if(qualification)return fail(qualification);
+  const client=SALON_CLIENTS[cmd.client];
+  const qualification=salonServiceDenial(s,cmd.client,cmd.service);if(qualification)return fail(qualification);
   const entry={client:cmd.client,service:cmd.service,at:cmd.at};
   if(salonBookingActive(s)){(p.queue??=[]).push(entry);p.queue.sort((a,b)=>a.at-b.at);}else p.booking=entry;
   message='Запись сохранена: '+client.name;
@@ -61,7 +60,7 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
   if(cmd.sequence!==s.world.sequence[role]||!b||cmd.client!==b.client||cmd.at!==b.at)return fail('Запись уже изменилась');
   const reason=salonDecisionDenial(s,role,cmd.choice);if(reason)return fail(reason);
   if(!isSalonChoice(cmd.choice))return fail('Неизвестный вариант');
-  const kind=salonReturnCase(p,b);if(kind)b.returnCase=kind;b.decision=cmd.choice;message='Решение согласовано: '+salonChoice(b.client,b.decision,b.returnCase)!.title;
+  const kind=salonReturnCase(p,b);if(kind)b.returnCase=kind;b.decision=cmd.choice;message='Решение согласовано: '+salonChoice(b.client,b.decision,b.returnCase,b.service)!.title;
  }else if(cmd.type==='salon_cancel'){
   if(p.owned){
    if(cmd.sequence!==s.world.sequence[role]||!isSalonClient(cmd.client)||typeof cmd.at!=='number')return fail('Запись уже изменилась');
@@ -83,7 +82,7 @@ export function finishSalon(s:GameState,step:SalonStep){
   const previous=salonClientRecord(p,id);
   if(previous)(p.clients??={})[id]=previous;
  }
- const previous=p.clients?.[b.client],delta=(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision,b.returnCase)?.trust??0),trust=Math.max(0,Math.min(100,salonTrust(s,b.client)+delta));
+ const previous=p.clients?.[b.client],delta=(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision,b.returnCase,b.service)?.trust??0),trust=Math.max(0,Math.min(100,salonTrust(s,b.client)+delta));
  (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed,best:previous?salonBestResult(previous.best??previous.last,completed):completed,...(isSalonLead(b.client)?{trust}:{})};
  p.history.push(completed);p.history=p.history.slice(-20);
  const client=s.flagship.alina.clients?.[b.client];if(client&&!isSalonLead(b.client))client.trust=trust;

@@ -9,8 +9,8 @@ import {stationById,approachFor} from '../../src/shared/locations';
 import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
-import {SALON_CASES,SALON_RETURN_CASES,salonChoice} from '../../src/shared/salonCases';
-import {normalizeSalonStudioName,salonStudioName,salonExpanded,salonScheduleLimit,salonStudioProgress,SALON_STUDIO_PRICE,SALON_DEFAULT_STUDIO_NAME,SALON_RENTED_NAME,SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonReturnCase,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_LEADS,isSalonLead,salonTrust,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBestResult,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {SALON_CASES,SALON_RETURN_CASES,salonCase,salonChoice} from '../../src/shared/salonCases';
+import {normalizeSalonStudioName,salonStudioName,salonBaseService,salonServiceDenial,SALON_SIGNATURE_BASE,salonExpanded,salonScheduleLimit,salonStudioProgress,SALON_STUDIO_PRICE,SALON_DEFAULT_STUDIO_NAME,SALON_RENTED_NAME,SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonReturnCase,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_LEADS,isSalonLead,salonTrust,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBestResult,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -457,4 +457,30 @@ test('Studio expansion requires earned practice, clients and equipment; expands 
  const dir=mkdtempSync(join(tmpdir(),'sim-salon-expansion-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.ok(salonExpanded(s.salon));assert.equal(salonBookings(s).length,6);assert.equal(salonStockCap(s.salon,'basic'),cap+6);
  s=op(s,{type:'salon_cancel',client:ids[4],at:times[4],sequence:s.world.sequence.alina});assert.equal(salonBookings(s).length,5);assert.equal(s.money,balance-SALON_STUDIO_PRICE);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Four signature studio programs are individual, skill gated, and settle all twelve choices exactly once',()=>{
+ const matches=[['care-curly','salonSignatureWave'],['care-repeat','salonSignatureMoisture'],['care-color','salonSignatureColor'],['care-return','salonSignatureRepair']] as const;
+ assert.equal(Object.keys(SALON_SIGNATURE_BASE).length,4);
+ for(const [id,a] of matches)for(const [index,c] of salonCase(id,undefined,a).choices.entries()){
+  let s=studio(fresh());s.clock=clockAt(10*1440+600);s.education.characters.alina.xp.practical=levelXP(5);s.education.characters.alina.xp.attention=levelXP(4);s.education.characters.alina.xp.communication=levelXP(3);
+  for(const other of ['care-curly','care-repeat','care-color','care-return','care-budget'] as const)clientOutcome(s,'alina',other,gameMinutes(s.clock),95,5000,0,false,false);
+  s.salon={rentDay:0,stock:9,materials:{moisture:9,color:9,repair:9},history:[],completed:0,revenue:0,spent:0,owned:{day:1,studioDay:5}};
+  const at=salonSlots(gameMinutes(s.clock))[0],book={type:'salon_book',client:id,service:a,at},d=SALON_SERVICES[a],m=salonMaterial(a),base=salonBaseService(a);
+  assert.equal(salonMaterial(base),m);assert.ok(d.seconds>SALON_SERVICES[base].seconds);assert.equal(salonServiceDenial(s,id,a),undefined);assert.ok(salonServiceDenial(s,'care-budget',a));
+  const ordinary=structuredClone(s);delete ordinary.salon!.owned!.studioDay;ordinary.salon!.stock=6;ordinary.salon!.materials={moisture:6,color:6,repair:6};assert.equal(applyWorld(ordinary,'alina',book).ok,false);
+  const low=structuredClone(s);low.education.characters.alina.xp.attention=0;assert.equal(applyWorld(low,'alina',book).ok,false);
+  assert.equal(applyWorld(s,'alina',{...book,client:'care-budget'}).ok,false);
+  const standard=salonOutcome(s,id,base);assert.ok(salonOutcome(s,id,a).after>=standard.after);
+  s=op(s,book);s=wash(s);s=op(s,{type:'approach',place:'salon',station:'salon-chair'});
+  const choice={type:'salon_decision',client:id,at,choice:index,sequence:s.world.sequence.alina},balance=s.money,stock=salonStock(s.salon,m);
+  if(c.extra){const shortage=structuredClone(s);if(m==='basic')shortage.salon!.stock=d.units;else shortage.salon!.materials![m]=d.units;assert.equal(applyWorld(shortage,'alina',choice).ok,false);}
+  s=op(s,choice);assert.equal(applyWorld(s,'alina',choice).ok,false);assert.equal(salonRequiredUnits(s.salon!.booking!),d.units+c.extra);
+  const expected=salonOutcome(s,id,a),dir=mkdtempSync(join(tmpdir(),'sim-salon-signature-'));
+  try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.salon!.booking!.service,a);
+   s=step(s,a);assert.equal(salonStock(s.salon,m),stock-d.units-c.extra);assert.equal(s.money,balance);s=step(s,'salonFinish');
+   assert.equal(s.money,balance+expected.pay);assert.equal(s.salon!.completed,1);const last=s.salon!.history[0];assert.equal(last.service,a);assert.equal(last.decision,index);assert.equal(last.quality,expected.quality);assert.equal(salonChoice(id,index,last.returnCase,last.service)?.response,c.response);assert.ok(validSalon(s.salon!));
+   files.save(s);assert.equal(files.load().salon!.history[0].service,a);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+ }
 });

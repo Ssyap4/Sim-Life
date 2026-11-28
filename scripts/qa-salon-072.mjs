@@ -14,14 +14,14 @@ import {stationById,approachFor} from '../src/shared/locations.ts';
 import {openServerFiles} from '../server/storage.ts';
 const client=process.env.SALON_QA_CLIENT??'ref-friend';assert.ok(isSalonClient(client),'Unknown QA client');
 const returnCase=client==='care-repeat'?'progress':undefined,priorCount=returnCase?1:0;
-const service=SALON_CLIENTS[client].service,decision=salonCase(client,returnCase).choices[1],material=salonMaterial(service),required=salonRequiredUnits({client,service,at:0,decision:1,returnCase});
+const signature=client==='studio-liza',service=signature?'salonSignatureWave':SALON_CLIENTS[client].service,decision=salonCase(client,returnCase,service).choices[1],material=salonMaterial(service),required=salonRequiredUnits({client,service,at:0,decision:1,returnCase});
 const out='/tmp/simourhome-072-careers/'+(client==='ref-friend'?'salon':client==='care-curly'?'salon-waves':'salon-'+client);mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim072-salon-')),files=openServerFiles(dir);
 const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.clock=clockAt((returnCase?5*1440:0)+10*60);s.world.places.alina='salon';s.world.carDriver='alina';
 Object.assign(s.characters.alina,approachFor(stationById('salon','salon-wash'),'alina'));
-s.education.characters.alina.xp.practical=levelXP(4);s.education.characters.alina.xp.communication=levelXP(3);s.education.characters.alina.xp.attention=levelXP(3);
+s.education.characters.alina.xp.practical=levelXP(signature?5:4);s.education.characters.alina.xp.communication=levelXP(3);s.education.characters.alina.xp.attention=levelXP(signature?4:3);
 if(!isSalonLead(client))clientOutcome(s,'alina',client,gameMinutes(s.clock),95,8100,0,false,false);
-s.salon={...initialSalon(),...(isSalonLead(client)?{owned:{day:s.clock.day},leads:{[client]:s.clock.day}}:{}),rentDay:s.clock.day,stock:material==='basic'?required:3,materials:{moisture:3,color:3,repair:3,...(material==='basic'?{}:{[material]:required})},booking:{client,service,at:gameMinutes(s.clock)}};
+s.salon={...initialSalon(),...(isSalonLead(client)?{owned:{day:s.clock.day,...(signature?{studioDay:s.clock.day}:{})},leads:{[client]:s.clock.day}}:{}),rentDay:s.clock.day,stock:material==='basic'?required:3,materials:{moisture:3,color:3,repair:3,...(material==='basic'?{}:{[material]:required})},booking:{client,service,at:gameMinutes(s.clock)}};
 if(returnCase){const prior={client,service,at:600,before:SALON_CLIENTS[client].before,after:78,quality:85,pay:SALON_SERVICES[service].price};s.salon.completed=1;s.salon.revenue=prior.pay;s.salon.clients={[client]:{visits:1,revenue:prior.pay,last:prior,best:prior}};}
 files.save(s);
 const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.4});

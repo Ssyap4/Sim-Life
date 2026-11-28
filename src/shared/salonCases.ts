@@ -1,4 +1,4 @@
-import type {SalonClient} from './salon';
+import type {SalonClient,SalonAction} from './salon';
 import type {SkillId} from './education';
 
 // Fictional salon decisions, not real chemical treatment instructions.
@@ -68,5 +68,23 @@ export const SALON_RETURN_CASES={
 } satisfies Record<string,SalonCase>;
 export type SalonReturnCase=keyof typeof SALON_RETURN_CASES;
 export const isSalonReturnCase=(x:unknown):x is SalonReturnCase=>typeof x==='string'&&Object.hasOwn(SALON_RETURN_CASES,x);
-export const salonCase=(client:SalonClient,kind?:SalonReturnCase):SalonCase=>kind?SALON_RETURN_CASES[kind]:SALON_CASES[client];
-export const salonChoice=(client:SalonClient,index:number|undefined,kind?:SalonReturnCase)=>isSalonChoice(index)?salonCase(client,kind).choices[index]:undefined;
+export const SALON_SIGNATURE_CASES:Partial<Record<SalonAction,SalonCase>>={
+ salonSignatureWave:{prompt:'Перед авторской программой клиентка уточняет, что для неё важнее: сохранить естественную форму или сделать акцент на объёме.',choices:[
+  choice('Согласовать естественную форму','Внимание к привычной текстуре без дополнительных затрат.','Спасибо, это именно мои волосы, только ухоженнее.',5,4),
+  choice('Обсудить форму и объём по референсу','Индивидуальный разбор, внимательность 4; дополнительный набор.','Вы учли даже мелкие особенности моей укладки.',8,3,1,0,{id:'attention',level:4}),
+  choice('Сохранить согласованный образ','Без дополнительных материалов.','Договорились, оставляем естественный образ.',0,0)]},
+ salonSignatureMoisture:{prompt:'Клиентке важна мягкость, но она не хочет, чтобы волосы выглядели тяжёлыми. Просит согласовать комфортный образ.',choices:[
+  choice('Согласовать мягкость без утяжеления','Без доплат, с учётом её привычек.','Мне нравится, что волосы остаются лёгкими.',5,4),
+  choice('Уточнить привычный ежедневный уход','Общение 3; больше индивидуального внимания.','Спасибо за понятный и удобный подход.',4,6,0,0,{id:'communication',level:3}),
+  choice('Следовать первоначальной программе','Без изменений.','Хорошо, придерживаемся плана.',0,0)]},
+ salonSignatureColor:{prompt:'Клиентка хочет сохранить привычный оттенок и получить ухоженный вид, не меняя цвет волос.',choices:[
+  choice('Согласовать оттенок при нейтральном свете','Реалистичные ожидания, без доплат.','Спасибо, что сохранили мой оттенок.',5,4),
+  choice('Разобрать неоднородность по длине','Внимательность 4; индивидуальная оценка, дополнительный набор.','Приятно, что вы учитываете историю цвета.',8,3,1,0,{id:'attention',level:4}),
+  choice('Оставить исходную цель','Без изменений.','Договорились, никаких неожиданностей.',0,0)]},
+ salonSignatureRepair:{prompt:'Клиентка хочет заметного улучшения, но просит честно объяснить, что достижимо за один визит.',choices:[
+  choice('Согласовать достижимый результат','Обсуждаем ожидания и последовательность встреч.','Ценю, что вы объясняете всё без обещаний чуда.',4,6),
+  choice('Сравнить состояние отдельных участков','Внимательность 4; индивидуальная оценка с дополнительным набором.','Спасибо за внимательный разбор именно моей длины.',8,3,1,0,{id:'attention',level:4}),
+  choice('Сохранить исходную договорённость','Без дополнительных материалов.','Хорошо, посмотрим на сегодняшний результат.',0,0)]},
+};
+export const salonCase=(client:SalonClient,kind?:SalonReturnCase,service?:SalonAction):SalonCase=>kind?SALON_RETURN_CASES[kind]:(service?SALON_SIGNATURE_CASES[service]:undefined)??SALON_CASES[client];
+export const salonChoice=(client:SalonClient,index:number|undefined,kind?:SalonReturnCase,service?:SalonAction)=>isSalonChoice(index)?salonCase(client,kind,service).choices[index]:undefined;

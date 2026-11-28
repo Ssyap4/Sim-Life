@@ -52,22 +52,36 @@ export const SALON_SERVICES={
  salonMoisture:{name:'Увлажняющая программа',price:3500,units:2,level:2,seconds:36},
  salonColor:{name:'Косметический уход за окрашенными волосами',price:4900,units:2,level:3,seconds:46},
  salonRepair:{name:'Холодная реконструкция · косметическая программа',price:6200,units:3,level:4,seconds:57},
+ salonSignatureWave:{name:'Авторская программа · форма и объём',price:4400,units:3,level:5,seconds:62},
+ salonSignatureMoisture:{name:'Авторская программа · мягкость и лёгкость',price:4100,units:3,level:5,seconds:56},
+ salonSignatureColor:{name:'Авторская программа · блеск и сохранение цвета',price:5100,units:2,level:5,seconds:66},
+ salonSignatureRepair:{name:'Авторская программа · индивидуальная реконструкция',price:6800,units:3,level:5,seconds:77},
 } as const;
 export type SalonAction=keyof typeof SALON_SERVICES;
-export const salonMaterial=(a:SalonAction):SalonMaterial=>a==='salonMoisture'?'moisture':a==='salonColor'?'color':a==='salonRepair'?'repair':'basic';
+export const SALON_SIGNATURE_BASE={salonSignatureWave:'salonWave',salonSignatureMoisture:'salonMoisture',salonSignatureColor:'salonColor',salonSignatureRepair:'salonRepair'} as const;
+export const isSalonSignature=(a:SalonAction):a is keyof typeof SALON_SIGNATURE_BASE=>Object.hasOwn(SALON_SIGNATURE_BASE,a);
+export const salonBaseService=(a:SalonAction):SalonAction=>isSalonSignature(a)?SALON_SIGNATURE_BASE[a]:a;
+export const salonMaterial=(a:SalonAction):SalonMaterial=>{const base=salonBaseService(a);return base==='salonMoisture'?'moisture':base==='salonColor'?'color':base==='salonRepair'?'repair':'basic';};
 export function salonQualification(s:GameState,a:SalonAction){
  const p=s.education.characters.alina;
+ if(isSalonSignature(a)){if(!salonExpanded(s.salon))return 'Доступно в расширенной студии';const level=a==='salonSignatureColor'||a==='salonSignatureRepair'?4:3;if(skillRank(p.xp.attention).level<level)return 'Требуется внимательность '+level+' ур.';}
  if(skillRank(p.xp.practical).level<SALON_SERVICES[a].level)return 'Недостаточно практического навыка';
  if(a==='salonColor'&&skillRank(p.xp.attention).level<2)return 'Требуется внимательность 2 ур.';
  if(a==='salonRepair'&&skillRank(p.xp.attention).level<3)return 'Требуется внимательность 3 ур.';
 }
 export function salonFit(id:SalonClient,a:SalonAction){
+ a=salonBaseService(a);
  if(SALON_CLIENTS[id].service===a)return 8;
  if(id==='care-color'&&a==='salonColor')return 8;
  if((id==='care-repeat'||id==='care-bridal')&&a==='salonLight')return 2;
  if(id==='care-return'&&a==='salonWave')return 2;
  if(id==='ref-friend'&&a==='salonLight')return 2;
  return -18;
+}
+export function salonServiceDenial(s:GameState,id:SalonClient,a:SalonAction){
+ if(SALON_SERVICES[a].price>SALON_CLIENTS[id].budget)return 'Услуга выходит за бюджет клиентки';
+ if(isSalonSignature(a)&&salonFit(id,a)!==8)return 'Авторская программа не соответствует пожеланиям клиентки';
+ return salonQualification(s,a);
 }
 export const isSalonAction=(x:unknown):x is SalonAction=>typeof x==='string'&&Object.hasOwn(SALON_SERVICES,x);
 export const isSalonClient=(x:unknown):x is SalonClient=>typeof x==='string'&&Object.hasOwn(SALON_CLIENTS,x);
@@ -200,14 +214,14 @@ export function salonReturnCase(p:SalonState|undefined,b:SalonVisit):SalonReturn
  const last=salonClientRecord(p,b.client)?.last;if(!last)return;
  return last.quality<75?'recovery':last.after<85?'progress':'maintain';
 }
-export function salonRequiredUnits(b:SalonVisit){return SALON_SERVICES[b.service].units+(salonChoice(b.client,b.decision,b.returnCase)?.extra??0);}
+export function salonRequiredUnits(b:SalonVisit){return SALON_SERVICES[b.service].units+(salonChoice(b.client,b.decision,b.returnCase,b.service)?.extra??0);}
 export function salonDecisionDenial(s:GameState,role:CharacterId,index:unknown){
  const b=salonCurrentBooking(s);
  if(!b||b.phase!==1||b.startedDay!==s.clock.day)return 'Решение доступно после подготовки и до ухода';
  if(b.decision!==undefined)return 'Решение уже согласовано';
  if(!isSalonChoice(index))return 'Выбери вариант';
  const reason=salonDenial(s,role,b.service);if(reason)return reason;
- const choice=salonChoice(b.client,index,salonReturnCase(s.salon,b))!;
+ const choice=salonChoice(b.client,index,salonReturnCase(s.salon,b),b.service)!;
  if(choice.skill&&skillRank(s.education.characters.alina.xp[choice.skill.id]).level<choice.skill.level)return 'Недостаточно навыка: '+(choice.skill.id==='attention'?'внимательность':'общение')+' '+choice.skill.level+' ур.';
  if(salonStock(s.salon,salonMaterial(b.service))<SALON_SERVICES[b.service].units+choice.extra)return 'Нужен дополнительный набор материалов';
  return;
@@ -219,7 +233,7 @@ export function salonDenial(s:GameState,role:CharacterId,a:SalonStep){
  if(!b||(!b.phase&&(now<b.at-30||now>b.at+90))||b.phase&&b.startedDay!==s.clock.day)return 'Нужна запись на подходящее время';
  if(salonNextStep(b)!==a)return 'Сначала выполни предыдущий этап';
  if(b.phase!==2&&salonStock(p,salonMaterial(b.service))<salonRequiredUnits(b))return 'Недостаточно материалов: '+SALON_MATERIALS[salonMaterial(b.service)].name;
- const qualification=salonQualification(s,b.service);if(qualification)return qualification;
+ const qualification=salonServiceDenial(s,b.client,b.service);if(qualification)return qualification;
  if(!b.phase&&(s.characters.alina.energy<25||s.characters.alina.hunger<20))return 'Сначала восстанови силы';
 }
 export function salonBookings(s:GameState):SalonVisit[]{
@@ -256,9 +270,10 @@ export function salonOutcome(s:GameState,id:SalonClient,a:SalonAction){
  const c=SALON_CLIENTS[id],d=SALON_SERVICES[a],p=s.education.characters.alina;
  const prior=s.flagship.alina.clients?.[id],match=salonFit(id,a);
  const plan=prior?.hair,fit=plan?hairCase(id)?.plans[plan.lastPlan].fit??0:0;
- const booking=salonCurrentBooking(s),choice=booking?.client===id&&booking.service===a?salonChoice(id,booking.decision,booking.returnCase):undefined;
+ const booking=salonCurrentBooking(s),choice=booking?.client===id&&booking.service===a?salonChoice(id,booking.decision,booking.returnCase,booking.service):undefined;
  const quality=Math.max(0,Math.min(100,68+Math.min(15,skillRank(p.xp.practical).level*3)+Math.min(8,skillRank(p.xp.communication).level*2)+match+fit+(choice?.quality??0)+(salonEquipment(s.salon,'diagnostic')?4:0)));
- const before=salonBefore(s,id),after=Math.min(100,before+Math.max(3,Math.round((quality-40)*(a==='salonRepair'?.72:a==='salonMoisture'?.48:a==='salonColor'?.61:.58))+(salonEquipment(s.salon,'diagnostic')?3:0)));
+ const base=salonBaseService(a),signature=isSalonSignature(a)&&match===8?.10:0;
+ const before=salonBefore(s,id),after=Math.min(100,before+Math.max(3,Math.round((quality-40)*((base==='salonRepair'?.72:base==='salonMoisture'?.48:base==='salonColor'?.61:.58)+signature))+(salonEquipment(s.salon,'diagnostic')?3:0)));
  const pay=Math.max(0,Math.min(c.budget,Math.round(d.price*(quality>=75?1:.8)))-(choice?.discount??0));
  return {before,after,quality,pay};
 }
