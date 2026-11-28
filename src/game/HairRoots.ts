@@ -1,9 +1,29 @@
 ﻿import * as THREE from 'three';
 
+const alinaRoots=new WeakMap<THREE.BufferGeometry,THREE.BufferGeometry>();
+function attachRoots(g:THREE.BufferGeometry,hair:THREE.SkinnedMesh,head:THREE.Bone){
+  const roots=new THREE.Mesh(g,hair.material);roots.name='Fitted hair roots';roots.receiveShadow=true;roots.castShadow=false;head.add(roots);return roots;
+}
+
+// The remake GLB exports its original 24 x 70 front scalp before the eight
+// individual locks and the rear curtain. Only that authored surface has an
+// inverted root gradient (blond tips on the crown). Preserve all long locks.
+export function recolorAlinaScalp(hair:THREE.SkinnedMesh){
+  const g=hair.geometry,uv=g.getAttribute('uv'),p=g.getAttribute('position');
+  if(!hair.morphTargetDictionary?.hasOwnProperty('DailyStyle')||p.count!==11802||uv.count!==11802)return;
+  const count=1680;
+  // Guard the exact exported component layout before touching its UVs.
+  if(Math.abs(uv.getY(0)-.84)>.002||Math.abs(uv.getY(count-1)-.11)>.002)return;
+  for(let i=0;i<count;i++){const t=THREE.MathUtils.clamp((.84-uv.getY(i))/.73,0,1);uv.setY(i,.84+.04*t);}
+  uv.needsUpdate=true;
+}
+
 // A thin root layer fitted to the actual authored head surface. Long locks
 // and their morphs remain untouched. Attach to Head so no animated strand can
 // pull the underlying scalp away during care or movement.
 export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:THREE.Bone,kind:'alina'|'qa'){
+  const cached=kind==='alina'?alinaRoots.get(face.geometry):undefined;
+  if(cached)return attachRoots(cached,hair,head);
   const source=new THREE.Mesh(face.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
   const ray=new THREE.Raycaster(),center=new THREE.Vector3(0,head.position.y+.025,-.02);
   const position:number[]=[],uv:number[]=[],indices:number[]=[],colors:number[]=[];
@@ -29,12 +49,15 @@ export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:
       }
     }
     if(!hit)throw new Error('Missing authored head surface at hair root '+kind+' '+a.toFixed(3)+' '+theta.toFixed(3));
-    p.copy(center).addScaledVector(dir,hit.distance+.0045+.003*(1-t));
+    // Keep the secondary skin-hugging surface under the original curtain.
+    const clearance=kind==='alina'?.0026+.0012*(1-t):.0045+.003*(1-t);
+    p.copy(center).addScaledVector(dir,hit.distance+clearance);
     head.worldToLocal(face.localToWorld(p));position.push(p.x,p.y,p.z);
     // Exported GLB flips the authored atlas V: .8-.9 is the dark root
     // pigment, while .18-.34 is the light tip (visible as a blond patch).
     const sweep=a+.22*Math.sin(t*Math.PI)*Math.sin(a);
-    uv.push((sweep+Math.PI)/(2*Math.PI),.78+.12*t);
+    const v=kind==='alina'? .84-.055*Math.max(0,-Math.cos(a))*t+.04*(1-t):.78+.12*t;
+    uv.push((sweep+Math.PI)/(2*Math.PI),v);
     if(pigment){const shade=.96+.045*Math.cos(a*14+t*9+.7*Math.sin(a*3));colors.push(tint.r*shade,tint.g*shade,tint.b*shade);}
   }
   try{
@@ -50,6 +73,6 @@ export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:
   g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
   if(pigment)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
-  const roots=new THREE.Mesh(g,hair.material);roots.name='Fitted hair roots';roots.receiveShadow=true;roots.castShadow=false;head.add(roots);return roots;
+  if(kind==='alina')alinaRoots.set(face.geometry,g);
+  return attachRoots(g,hair,head);
 }
-

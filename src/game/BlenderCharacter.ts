@@ -3,7 +3,7 @@ import { GLTFLoader, type GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { clone } from 'three/addons/utils/SkeletonUtils.js';
 import type { CharacterId } from '../shared/protocol';
 import { fitWardrobe } from './Wardrobe';
-import {fitHairRoots} from './HairRoots';
+import {fitHairRoots,recolorAlinaScalp} from './HairRoots';
 import {fetchModelBytes} from '../core/startup';
 import type { CharacterModel } from './CharacterArt';
 
@@ -81,6 +81,8 @@ export function createBlenderCharacter(gltf: GLTF, id: CharacterId, outfit:reado
   }
   const faceName = face.name;
   const remake = face.userData.remakePortrait === true;
+  // Prepare the authored scalp once per loaded model, not once per outfit.
+  if(id==='alina'&&remake){const hair=skins.find(m=>(m.material as THREE.Material).name==='Hair pigment');if(hair)recolorAlinaScalp(hair);}
 
   return (figure) => {
     const model = clone(gltf.scene);

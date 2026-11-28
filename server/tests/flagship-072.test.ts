@@ -878,6 +878,7 @@ test('Alina fitted root layer survives authored and fallback hair care variants'
   const figure=new THREE.Group(),character=createBlenderCharacter(model,'alina')(figure),head=character.rig.head;
   const roots=head.getObjectByName('Fitted hair roots') as THREE.Mesh;
   assert.ok(roots?.isMesh,folder+' missing roots');assert.equal(roots.parent,head);assert.equal(roots.geometry.attributes.position.count,1281);
+  if(folder){const hair=figure.getObjectsByProperty('isSkinnedMesh',true).find(m=>(m as THREE.Mesh).material instanceof THREE.Material&&((m as THREE.Mesh).material as THREE.Material).name==='Hair pigment') as THREE.SkinnedMesh;const original=hair.geometry.getAttribute('uv');for(let i=0;i<1680;i++)assert.ok(original.getY(i)>=.839&&original.getY(i)<=.881,'authored crown root pigment '+i);assert.ok(original.getY(2393)<.1,'long lock tip pigment preserved');}
   const coords=Float32Array.from(roots.geometry.attributes.position.array);assert.ok(coords.every(Number.isFinite));
   const uv=roots.geometry.getAttribute('uv');for(let i=0;i<uv.count;i++)assert.ok(uv.getY(i)>.77&&uv.getY(i)<.91,'root atlas must not sample blond tips');
   for(const care of ['style','fancy','hairDry','hairStraight','hairCurl','brush'] as const){character.rig.setCareAppearance?.(care,'');assert.deepEqual(Float32Array.from(roots.geometry.attributes.position.array),coords);}
