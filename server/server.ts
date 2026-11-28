@@ -81,6 +81,7 @@ import { recoverSleep } from './timeControl';
 import { PausableTimers } from './pausableTimers';
 import type { PetId } from '../src/shared/pets';
 import { beginShift, leaveShiftEarly, settleCompletedShifts, answerHomeQuest, expireHomeQuests } from './jobs';
+import {settleProductSales} from './ownProducts';
 import {applyFlagship} from './flagship';
 import { advanceCareers, applyCareer, careerCommands } from './careers';
 import { sampleWalk,planWalk, type WalkRoute } from '../src/game/navigation';
@@ -445,6 +446,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const advanced=advanceLife(state, gameMinutes, online());
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
     expireHomeQuests(advanced);
+    const productSales=settleProductSales(advanced);
     const next = settleCompletedShifts(advanced);
     for(const id of ["vlad","alina"] as const){const job=next.state.activeShifts[id];if(job?.homeDevice&&job.startedAt<=clockMinutes(next.state.clock))next.state.characters[id].pose="work";}
     advanceCareers(next.state, clockMinutes(state.clock), clockMinutes(next.state.clock), online());
@@ -494,6 +496,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     state = next.state;
     all({ type: 'snapshot', state });
     if(newService?.served&&(!oldService?.served||oldService.key!==newService.key))for(const role of newService.remaining)all({type:'world_event',role,message:'Лазурный берег · '+RESORT_MEALS[newService.meal].name+' подан на веранду'});
+    if(productSales.length)all({type:'world_event',role:'vlad',message:productSales.join(' · ')});
     if(newFamilyEvent&&state.familyLife?.event)all({type:'billing_event',messages:['✨ '+LIFE_EVENTS[state.familyLife.event.id].title+' · Телефон → События']});
     if(newHolidays.length)all({type:'billing_event',messages:newHolidays.map(h=>'🎉 Сегодня: '+OCCASIONS[h.id].title+' · Телефон → Праздники')});
     for(const id of alarms){const speaker=state.furnishing.placed.find(p=>p.id===id);if(!speaker)continue;for(const role of online())if(state.world.places[role]==='home'&&Math.hypot(state.characters[role].x-speaker.x,state.characters[role].z-speaker.z)<=8){stopSleep(role);packet(active.get(role)!,{type:'world_event',role,message:'Будильник: пора вставать!'});}}
@@ -1413,9 +1416,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         lastIntent.set(role, pauseTimers.now());
         return;
       }
-      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'){
+      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'||typeof message.type==='string'&&['product_create','product_publish','product_update','product_promote','product_retire'].includes(message.type)){
         commitLife();
-        if(message.type==='flagship_dev'&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||workReserves(otherRole(role),computerResource('desktop'))||homeTasks.reserved(computerResource('desktop')))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
+        if((message.type==='flagship_dev'||message.type.startsWith('product_'))&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||workReserves(otherRole(role),computerResource('desktop'))||homeTasks.reserved(computerResource('desktop')))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
         const result=applyFlagship(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить проект'});return;}

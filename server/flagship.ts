@@ -1,3 +1,5 @@
+import {applyProduct,cancelProduct,finishProduct} from './ownProducts';
+import {productRef} from '../src/shared/ownProducts';
 import {devActionDenial,devEffects} from '../src/shared/devWorkspace';
 import {clientOutcome} from '../src/shared/flagshipClients';
 import {certificateName} from '../src/shared/education';
@@ -10,6 +12,7 @@ import {gameMinutes} from '../src/shared/life';
 const deny=(reason:string)=>({ok:false as const,reason});
 const clamp=(v:number)=>Math.max(0,Math.min(100,Math.round(v)));
 export function applyFlagship(source:GameState,role:CharacterId,command:Record<string,unknown>){
+ if(typeof command.type==='string'&&command.type.startsWith('product_'))return applyProduct(source,role,command);
  const now=gameMinutes(source.clock),p=source.flagship[role];
  if(source.activeShifts[role]||source.careers.residents[role].shift)return deny('Сначала закончи смену');
  const s=structuredClone(source),next=s.flagship[role];
@@ -41,7 +44,7 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
   s.revision++;return {ok:true as const,state:s,message:choice.feedback};
  }
  if(command.type==='flagship_cancel'&&p.project&&command.id===p.project.id){
-  const a=next.project!;next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.decision===undefined?{}:{decision:a.decision})});
+  const a=next.project!;if(cancelProduct(s,a)){s.revision++;return {ok:true as const,state:s,message:'Разработка отменена. Расходы не возвращаются.'};}next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.decision===undefined?{}:{decision:a.decision})});
   clientOutcome(s,role,a.contract,now,0,0,a.spent,false,true);
   next.history=next.history.slice(-40);next.project=null;next.reputation=clamp(next.reputation-3);s.revision++;
   return {ok:true as const,state:s,message:'Проект отменён. Оплата не начислена.'};
@@ -66,8 +69,9 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  const decision=chosenIncident(a);
  const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0)+devEffects(c,a.workspace).quality+(m.stage===1?(decision?.quality??0):0));
  a.scores.push(score);delete a.workspace;
- if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%. Оплата при сдаче.'};
+ if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%.'+(productRef(a.contract)?' Работа над собственным продуктом.':' Оплата при сдаче.')};
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);
+ if(productRef(a.contract))return {payment:0,message:finishProduct(s,a,quality,now)!};
  const late=now>a.deadline, payment=Math.round(c.pay*(1+(decision?.payPercent??0)/100)*(.7+quality*.004)*(late ? .8 : 1));
  p.completed++;p.reputation=clamp(p.reputation+(quality>=80&&!late?5:quality>=65?1:-3));
  p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.decision===undefined?{}:{decision:a.decision})});

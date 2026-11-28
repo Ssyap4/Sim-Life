@@ -1,4 +1,5 @@
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
+import {PRODUCT_IDEAS,productNeeds,productRef,type ProductId,type ProductCommand} from './shared/ownProducts';
 import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
 import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
 import {projectSkillNeeds,missingProjectCertificates,PROJECT_REQUIREMENTS,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
@@ -190,11 +191,12 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   const labels = { job:'Работа', vacancies:homeOrders?'Работа из дома':'Вакансии', inbox:'Письма', pay:'Зарплата', projects:'Свои проекты' };
   let page: keyof typeof labels = 'job';
   let prior = '', confirmed = '';
-  let clientView=false;
+  let clientView=false,productView=false;
+  const productChoices:Partial<Record<ProductId,{feature:0|1;price:number}>>={};
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,clientView,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,clientView,productView,productChoices,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
     if (prior === signature) return;
     prior = signature;
@@ -224,8 +226,35 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role];
       section.append(block(role==='vlad'?'Студия разработки · старт':'Реконструкция волос · старт',
         'Сдано проектов: '+profile.completed+' · Репутация: '+profile.reputation+'%'));
-      section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;render(state,role,time);root.scrollTop=0;}));
-      if(clientView){
+      section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;productView=false;render(state,role,time);root.scrollTop=0;}));
+      if(role==='vlad')section.append(button(productView?'← К заказам':'Мои продукты',()=>{productView=!productView;clientView=false;render(state,role,time);root.scrollTop=0;}));
+      if(productView&&role==='vlad'){
+        const canWork=!!homeOrders&&device()==='desktop'&&!active&&!shift&&state.world.places[role]==='home';
+        section.append(block('Собственная разработка','Одна разработка за раз. Продажи один раз за игровой день; спрос постепенно снижается. Обновления необязательны.'));
+        if(!canWork)section.append(node('small','Для управления открой свободный ПК Влада.'));
+        for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
+          const idea=key as ProductId,p=profile.products?.[idea],card=block(spec.title,spec.kind+' · '+spec.brief);
+          if(p){
+            card.append(node('p',({building:'В разработке',ready:'Готов к публикации',live:'В продаже',retired:'Снят с продажи'})[p.status]+' · '+(p.version?'Версия '+p.version:'Прототип')),node('small','Цена '+formatRub(p.price)+' · '+(p.feature?spec.feature:'Базовая версия')),node('p','Продано '+p.sales+' · Выручка '+formatRub(p.revenue)),node('small','Вложено '+formatRub(p.invested+(productRef(project?.contract)?.idea===idea?project!.spent:0))+' · Финансовый результат '+formatRub(p.revenue-p.invested-(productRef(project?.contract)?.idea===idea?project!.spent:0))),node('small','Качество '+p.quality+'% · Последние продажи '+p.lastSales),node('p',p.review));
+            const action=(label:string,type:ProductCommand['type'],disabled=false)=>button(label,()=>send({type,idea} as ProductCommand),!canWork||disabled);
+            if(productRef(project?.contract)?.idea===idea)card.append(button('Продолжить разработку',()=>{productView=false;render(state,role,time);root.scrollTop=0;}));
+            else if(p.status==='ready')card.append(action('Опубликовать','product_publish'));
+            else if(p.status==='live'){
+              card.append(action('Разработать обновление · 800 ₽','product_update',!!project||p.version>=3||now<p.lastUpdateAt+4320||state.money<800),action('Продвижение на 3 дня · 900 ₽','product_promote',p.promotedAt!==0&&p.promotedAt>=p.lastUpdateAt||state.money<900));
+              card.append(node('small',p.version>=3?'Достигнут предел текущих обновлений':now<p.lastUpdateAt+4320?'Следующее обновление с '+at(p.lastUpdateAt+4320):'Можно разработать обновление'));
+              if(p.promoUntil>now)card.append(node('small','Продвижение до '+at(p.promoUntil)));
+              if(canWork)card.append(confirm('retire-'+idea,'Снять с продажи',{type:'product_retire',idea}));
+            }
+          }else{
+            const choice=productChoices[idea]??{feature:0,price:spec.prices[1]};
+            const feature=node('select');feature.setAttribute('aria-label','Функционал '+spec.title);for(const [i,label] of ['Базовая версия','Расширенная · '+spec.feature].entries()){const o=node('option',label);o.value=String(i);feature.append(o);}feature.value=String(choice.feature);feature.addEventListener('change',()=>{productChoices[idea]={...choice,feature:Number(feature.value) as 0|1};render(state,role,time);});
+            const price=node('select');price.setAttribute('aria-label','Цена '+spec.title);for(const n of spec.prices){const o=node('option',formatRub(n));o.value=String(n);price.append(o);}price.value=String(choice.price);price.addEventListener('change',()=>{productChoices[idea]={...choice,price:Number(price.value)};render(state,role,time);});
+            const cost=spec.cost+(choice.feature?spec.extra:0),needs=productNeeds(state.education.characters.vlad,profile.completed,idea,choice.feature);
+            card.append(feature,price,node('small','Вложения '+formatRub(cost)+' · '+(choice.feature?4:3)+' этапа · разовая покупка продукта'));for(const n of needs)card.append(node('small','🔒 '+n));
+            card.append(button('Начать разработку',()=>send({type:'product_create',idea,...choice}),!canWork||!!project||needs.length>0||state.money<cost));
+          }section.append(card);
+        }
+      }else if(clientView){
         const records=Object.entries(profile.clients??{}).sort((a,b)=>b[1].lastAt-a[1].lastAt);
         section.append(block('Клиентская база','Знакомых клиентов: '+records.length+' · У некоторых клиентов доверие от 65% открывает повторные обращения, от 75% — рекомендации. Учитываются сроки, качество и предпочтения.'));
         if(!records.length)section.append(block('Пока нет клиентов','Выполни первый заказ, чтобы получить отзыв.'));
@@ -243,10 +272,11 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       }else if(project){
         const c=contractById(project.contract)!;
         const card=block(c.title,c.client+' · '+c.brief);
-        card.append(node('p','Приоритет клиента: '+clientSpec(c.id).note));
-        const record=clientRecord(profile,c.id);if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
-        card.append(node('small','Итоговая оплата зависит от качества; опоздание −20%. Ресурсы оплачиваются при начале этапа.'));
-        card.append(node('p','Базовая оплата '+formatRub(c.pay)+' · срок '+at(project.deadline)),node('small','Расходы '+formatRub(project.spent)));
+        const own=productRef(c.id);
+        if(!own)card.append(node('p','Приоритет клиента: '+clientSpec(c.id).note));
+        const record=own?undefined:clientRecord(profile,c.id);if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
+        card.append(node('small',own?'Собственный продукт: доход только после публикации и продаж.':'Итоговая оплата зависит от качества; опоздание −20%. Ресурсы оплачиваются при начале этапа.'));
+        card.append(node('p',own?'Собственная разработка · без оплаты заказчика':'Базовая оплата '+formatRub(c.pay)+' · срок '+at(project.deadline)),node('small','Расходы '+formatRub(project.spent)));
         const bar=node('progress');bar.max=c.stages.length;bar.value=project.scores.length;card.append(bar);
         for(const [i,s] of c.stages.entries())card.append(node('p',(i<project.scores.length?'✓ '+project.scores[i]+'% · ':i===project.scores.length?'→ ':'○ ')+s.title));
         const incident=pendingIncident(project),chosen=chosenIncident(project);
@@ -260,7 +290,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           }
           card.append(discussion);
         }else if(active?.flagship){
-          card.append(node('p','Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
+          card.append(node('p',own?'Этап собственной разработки в работе':'Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
           if(homeOrders){const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)card.append(quest);}
         }else if(homeOrders){
           const module=role==='vlad'?devModule(c,project.scores.length):undefined;
@@ -317,8 +347,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));
         if(locked.length){const next=locked[0];section.append(block('Следующий уровень · '+next.title,'Нужно сдать '+next.unlock+' проекта(ов)'+(reputationNeeded(next)?' · репутация '+reputationNeeded(next)+'%':'')));}
       }
-      if(!clientView&&profile.history.length)section.append(node('h2','Портфолио'));
-      for(const h of (clientView?[]:profile.history.slice(-8).reverse()))section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
+      if(!clientView&&!productView&&profile.history.length)section.append(node('h2','Портфолио'));
+      for(const h of (clientView||productView?[]:profile.history.slice(-8).reverse()))section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
     } else if (page === 'inbox' || page === 'pay') {
       section.append(node('h2',page==='inbox'?'Рабочая переписка':'Зарплата и премии'));
       const available = CAREER_IDS.filter(key=>person.progress[key]);
@@ -442,5 +472,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;
   }
-  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';} };
+  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;} };
 }

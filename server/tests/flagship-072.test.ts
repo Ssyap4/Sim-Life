@@ -464,3 +464,130 @@ test('Developer workspace actions synchronize over the actual socket; stale, for
   const during=next(v,m=>m.type==='error');v.send(JSON.stringify({...command,action:'fix'}));await during;
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {PRODUCT_IDEAS,PRODUCT_CONTRACTS,productRef,productDemand,productContractId,productNeeds,type ProductId} from '../../src/shared/ownProducts';
+import {settleProductSales} from '../ownProducts';
+function product(s:GameState,cmd:Record<string,unknown>){const result=applyFlagship(s,'vlad',cmd);assert.ok(result.ok,result.ok?'':result.reason);return result.state;}
+function qualifiedProductState(){const s=fresh();trainAll(s,'vlad');s.flagship.vlad.completed=6;s.flagship.vlad.reputation=100;s.education.characters.vlad.certificates.push('network-dev');return s;}
+test('All four product ideas, eight launch scopes and four updates use actual mapped modules and gated development',()=>{
+ assert.equal(PRODUCT_CONTRACTS.length,12);
+ for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
+  const id=key as ProductId;
+  for(const feature of [0,1] as const){
+   let s=qualifiedProductState();
+   const cmd={type:'product_create',idea:id,feature,price:spec.prices[1]};
+   assert.equal(applyFlagship(fresh(),'vlad',cmd).ok,false);
+   assert.equal(applyFlagship(s,'alina',cmd).ok,false);
+   assert.equal(applyFlagship(s,'vlad',{...cmd,price:1}).ok,false);
+   assert.equal(applyFlagship(s,'vlad',{...cmd,feature:2}).ok,false);
+   s=product(s,cmd);const a=s.flagship.vlad.project!,c=contractById(a.contract)!;
+   assert.equal(c.stages.length,feature?4:3);assert.equal(productRef(a.contract)?.idea,id);
+   assert.equal(s.money,100000-spec.cost-(feature?spec.extra:0));
+   assert.ok(validFlagship(s.flagship));
+   for(const stage of c.stages.keys())assert.ok(devModule(c,stage));
+   assert.equal(applyFlagship(s,'vlad',{type:'product_publish',idea:id}).ok,false);
+   assert.equal(applyFlagship(s,'vlad',{type:'flagship_accept',contract:'coffee-site'}).ok,false);
+   s=deliver(s,'vlad');const p=s.flagship.vlad.products![id]!;
+   assert.equal(p.status,'ready');assert.ok(p.quality>=75);assert.equal(p.sales,0);
+   assert.equal(s.flagship.vlad.completed,6);assert.equal(s.flagship.vlad.history.length,0);
+   assert.equal(s.ledger.filter(x=>x.kind==='income').length,0);
+   assert.equal(s.money,100000-p.invested);
+   s=product(s,{type:'product_publish',idea:id});assert.ok(validFlagship(s.flagship));
+   assert.equal(s.flagship.vlad.products![id]!.version,1);assert.equal(settleProductSales(s).length,0);
+   assert.equal(applyFlagship(s,'vlad',cmd).ok,false);
+   assert.equal(applyFlagship(s,'vlad',{type:'product_publish',idea:id}).ok,false);
+   assert.ok(!availableContracts(s,'vlad',gameMinutes(s.clock)).some(c=>productRef(c.id)));
+   const update=contractById(productContractId(id,true))!;
+   for(const stage of update.stages.keys())assert.ok(devModule(update,stage));
+  }
+ }
+ const s=qualifiedProductState();s.education.characters.vlad.certificates=[];
+ assert.ok(productNeeds(s.education.characters.vlad,6,'cozy-coop',0).length);
+});
+test('Product sales are deterministic, paid only once per day and stop after demand expires; updates and promotion cost money',()=>{
+ let s=qualifiedProductState();const idea='pet-app',spec=PRODUCT_IDEAS[idea];
+ s=product(s,{type:'product_create',idea,feature:1,price:spec.prices[1]});
+ s=deliver(s,'vlad',2);s=product(s,{type:'product_publish',idea});
+ let p=s.flagship.vlad.products![idea]!,startAt=p.publishedAt,day=Math.floor(startAt/1440)+1;
+ const money=s.money,expected=productDemand(idea,p,day);
+ s.clock=clockAt(day*1440);settleProductSales(s);assert.ok(expected>0);
+ assert.equal(p.sales,expected);assert.equal(s.money,money+expected*p.price);
+ assert.equal(settleProductSales(s).length,0);assert.equal(s.money,money+expected*p.price);
+ assert.equal(applyFlagship(s,'vlad',{type:'product_update',idea}).ok,false);
+ // Time is deliberately fast-forwarded here; isolate paid internet from market balance.
+ s.billing.services.internet.paidUntil=1000000;
+ const dir=mkdtempSync(join(tmpdir(),'sim-product-market-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();p=s.flagship.vlad.products![idea]!;assert.equal(p.sales,expected);assert.equal(settleProductSales(s).length,0);
+ const before=s.money;s=product(s,{type:'product_promote',idea});p=s.flagship.vlad.products![idea]!;
+ assert.equal(s.money,before-900);assert.equal(applyFlagship(s,'vlad',{type:'product_promote',idea}).ok,false);
+ const plain={...p,promoUntil:0};assert.ok(productDemand(idea,p,day+1)>productDemand(idea,plain,day+1));
+ s.clock=clockAt(startAt+4320);settleProductSales(s);
+ const beforeUpdate=s.money;s=product(s,{type:'product_update',idea});assert.equal(s.money,beforeUpdate-800);
+ assert.equal(applyFlagship(s,'vlad',{type:'product_retire',idea}).ok,false);
+ s=deliver(s,'vlad',1);p=s.flagship.vlad.products![idea]!;assert.equal(p.version,2);assert.ok(p.quality>=90);assert.equal(s.money,beforeUpdate-800);
+ assert.equal(p.promoUntil,0);assert.ok(validFlagship(s.flagship));
+ s.clock=clockAt(p.lastUpdateAt+4320);settleProductSales(s);s=product(s,{type:'product_update',idea});s=deliver(s,'vlad',1);p=s.flagship.vlad.products![idea]!;assert.equal(p.version,3);
+ s.clock=clockAt(p.lastUpdateAt+4320);assert.equal(applyFlagship(s,'vlad',{type:'product_update',idea}).ok,false);
+ s.clock=clockAt(p.lastUpdateAt+30*1440);settleProductSales(s);const last=s.money;
+ s.clock=clockAt(gameMinutes(s.clock)+10*1440);assert.equal(settleProductSales(s).length,0);assert.equal(s.money,last);
+ assert.equal(p.revenue,p.sales*p.price);assert.ok(validFlagship(s.flagship));
+ s=product(s,{type:'product_retire',idea});assert.equal(s.flagship.vlad.products![idea]!.status,'retired');
+ s.clock=clockAt(gameMinutes(s.clock)+1440);assert.equal(settleProductSales(s).length,0);assert.equal(s.money,last);
+ const corrupt=structuredClone(s);corrupt.flagship.vlad.products![idea]!.revenue++;assert.equal(validFlagship(corrupt.flagship),false);
+ const wrong=structuredClone(s);wrong.flagship.alina.products=wrong.flagship.vlad.products;assert.equal(validFlagship(wrong.flagship),false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('Product preparation and interruption preserve the one active project, do not pay wages, and reject forged publication',()=>{
+ let s=qualifiedProductState();s=product(s,{type:'product_create',idea:'cozy-pets',feature:0,price:399});
+ s=dev(s,'fast');s=dev(s,'test');s=dev(s,'fix');s=dev(s,'retest');
+ s=start(s,'vlad',2);assert.equal(shiftFullPay(s.activeShifts.vlad!),0);
+ const before=s.money,dir=mkdtempSync(join(tmpdir(),'sim-own-product-stage-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.ok(validFlagship(s.flagship));assert.ok(s.flagship.vlad.project!.workspace?.retested);
+ const left=leaveShiftEarly(s,'vlad');assert.ok(left.ok);assert.equal(left.state.money,before);s=left.state;
+ assert.equal(s.flagship.vlad.project!.scores.length,0);assert.ok(s.flagship.vlad.project!.workspace?.retested);
+ const id=s.flagship.vlad.project!.id,cancelled=applyFlagship(s,'vlad',{type:'flagship_cancel',id});assert.ok(cancelled.ok);
+ assert.equal(cancelled.state.money,before);assert.equal(cancelled.state.flagship.vlad.project,null);
+ assert.equal(cancelled.state.flagship.vlad.products?.['cozy-pets'],undefined);assert.ok(validFlagship(cancelled.state.flagship));
+ assert.equal(applyFlagship(cancelled.state,'vlad',{type:'product_publish',idea:'cozy-pets'}).ok,false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Actual product publication and daily revenue use the authoritative co-op clock and survive reconnect',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-product-net-')),files=openServerFiles(dir);
+ let s=qualifiedProductState();s=product(s,{type:'product_create',idea:'pet-app',feature:0,price:249});s=deliver(s,'vlad',1);
+ s.autonomy={vlad:'off',alina:'off'};s.clock=clockAt((Math.floor(gameMinutes(s.clock)/1440)+1)*1440-1);files.save(s);
+ let now=0;
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>now,tickMs:15}});const sockets:WebSocket[]=[];
+ try{
+  const v=await enter(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);
+  const fail=next(a,m=>m.type==='error');a.send(JSON.stringify({type:'product_publish',idea:'pet-app'}));await fail;
+  const sync=next(a,m=>m.type==='snapshot'&&m.state.flagship.vlad.products?.['pet-app']?.status==='live');
+  v.send(JSON.stringify({type:'product_publish',idea:'pet-app',quality:100,price:999999}));await sync;
+  const published=files.load(),p=published.flagship.vlad.products!['pet-app']!,day=p.lastDay+1;
+  assert.equal(p.price,249);assert.equal(p.quality,s.flagship.vlad.products!['pet-app']!.quality);
+  const revenue=productDemand('pet-app',p,day)*p.price;assert.ok(revenue>0);
+  const sold=next(a,m=>m.type==='snapshot'&&m.state.flagship.vlad.products?.['pet-app']?.revenue===revenue);
+  now+=4000;await sold;
+  const saved=files.load();assert.equal(saved.money,published.money+revenue);assert.equal(saved.flagship.vlad.products!['pet-app']!.lastDay,day);
+  v.terminate();const reconnect=await enter(server.port,'vlad',files.access.vlad);sockets.push(reconnect);
+  const again=next(reconnect,m=>m.type==='error');reconnect.send(JSON.stringify({type:'product_publish',idea:'pet-app'}));await again;
+  assert.equal(files.load().flagship.vlad.products!['pet-app']!.revenue,revenue);
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+test('Market balance: pricing trades unit sales against revenue; strong quality matters, finite demand and no guaranteed profit',()=>{
+ for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
+  const id=key as ProductId;let s=qualifiedProductState();
+  s=product(s,{type:'product_create',idea:id,feature:0,price:spec.prices[1]});s=deliver(s,'vlad',1);s=product(s,{type:'product_publish',idea:id});
+  const p=s.flagship.vlad.products![id]!,first=p.lastDay+1;
+  const rows=spec.prices.map(price=>{
+   const high={...p,quality:90,price},low={...p,quality:55,price};
+   const units=Array.from({length:25},(_,i)=>productDemand(id,high,first+i)).reduce((a,b)=>a+b,0);
+   const weak=Array.from({length:25},(_,i)=>productDemand(id,low,first+i)).reduce((a,b)=>a+b,0);
+   assert.ok(units>weak);assert.ok(weak*price<spec.cost);assert.ok(units*price<40000);
+   assert.equal(productDemand(id,high,first+25),0);
+   return {price,units,revenue:price*units,weakRevenue:weak*price};
+  });
+  assert.ok(rows[0].units>rows[2].units);console.log('PRODUCT_BALANCE',JSON.stringify({id,investment:spec.cost,rows}));
+ }
+});

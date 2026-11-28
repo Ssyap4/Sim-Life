@@ -1,3 +1,4 @@
+import {PRODUCT_IDEAS,productRef} from './ownProducts';
 import type {Contract,Project} from './flagship';
 import type {EducationProfile} from './education';
 import {skillRank} from './education';
@@ -25,7 +26,7 @@ const map:Record<string,string[]>={
  'portfolio-web':['gallery','layout'],'delivery-bot':['order','cancel'],'mobile-audit':['perf','layout','perf'],'budget-app':['layout','report','save'],'pet-game':['pet','pet','save','perf'],'crm-service':['gallery','order','notify','sync'],'coop-game':['sync','order','sync','perf'],'release-support':['perf','save','layout','gallery'],
  'return-coffee':['gallery','form'],'return-pet':['inventory','cancel'],'return-atelier':['gallery','layout'],'return-pixel':['save','pet','perf'],'ref-bakery':['layout','form'],'ref-pet-clinic':['form','notify','order'],'network-platform':['sync','save','order','perf']
 };
-export const devModule=(c:Contract,stage:number)=>c.owner==='vlad'?DEV_MODULES[map[c.id]?.[stage]]:undefined;
+export const devModule=(c:Contract,stage:number)=>{const ref=productRef(c.id);if(ref){const modules=PRODUCT_IDEAS[ref.idea].modules;return DEV_MODULES[(ref.update?[modules[1],modules[2]]:ref.feature?[modules[0],modules[1],ref.idea==='cozy-coop'?'sync':ref.idea==='cozy-pets'?'pet':ref.idea==='budget-tool'?'report':'notify',modules[2]]:modules)[stage]];}return c.owner==='vlad'?DEV_MODULES[map[c.id]?.[stage]]:undefined;};
 export type DevWorkspace={stage:number;implementation:0|1;tested:boolean;fixed:boolean;retested:boolean};
 export type DevAction='fast'|'safe'|'test'|'fix'|'retest';
 export function validWorkspace(c:Contract,a:Project){

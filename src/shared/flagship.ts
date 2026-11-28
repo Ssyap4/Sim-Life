@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {PRODUCT_CONTRACTS,productRef,validProducts,type Products,type ProductCommand} from './ownProducts';
 import {validWorkspace,type DevWorkspace,type DevAction} from './devWorkspace';
 import {SPECIALTY_CONTRACTS} from './professionalSpecialties';
 import {FOLLOWUPS,clientGate,clientKey,CLIENTS,type ClientRecord} from './flagshipClients';
@@ -40,27 +41,28 @@ export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,st
 export type StageMark={id:number;stage:number;approach:Approach};
 export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number;workspace?:DevWorkspace};
 export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean;decision?:number};
-export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>};
+export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>;products?:Products};
 export type FlagshipState=Record<CharacterId,Profile>;
 export const initialFlagship=():FlagshipState=>{
  const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[],clients:{}});return {vlad:p(),alina:p()};
 };
 export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract),...SPECIALTY_CONTRACTS];
-export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id);
+export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id)??PRODUCT_CONTRACTS.find(c=>c.id===id);
 export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
 export const candidateContracts=(s:GameState,r:CharacterId,now:number)=>ALL_CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&clientGate(s.flagship[r],c.id,now)&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
 export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidateContracts(s,r,now).filter(c=>missingProjectSkills(s.education.characters[r],c.id).length===0&&missingProjectCertificates(s.education.characters[r],c.id).length===0);
 export const incidentFor=(a:Project)=>INCIDENTS[a.contract];
 export const chosenIncident=(a:Project)=>a.decision===undefined?undefined:incidentFor(a)?.choices[a.decision];
 export const pendingIncident=(a:Project)=>a.scores.length===1&&a.decision===undefined?incidentFor(a):undefined;
-export type FlagshipCommand={type:'flagship_dev';id:number;stage:number;action:DevAction}|{type:'flagship_decide';id:number;choice:number}|{type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
+export type FlagshipCommand=ProductCommand|{type:'flagship_dev';id:number;stage:number;action:DevAction}|{type:'flagship_decide';id:number;choice:number}|{type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
 const integer=(v:unknown,min:number,max:number)=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 export function validFlagship(value:unknown):value is FlagshipState{
  if(!value||typeof value!=='object')return false;
  const s=value as FlagshipState;
  return (['vlad','alina'] as const).every(r=>{
  const p=s[r];if(!p||!integer(p.nextId,1,1e9)||!integer(p.completed,0,1e9)||!integer(p.reputation,0,100)||!Array.isArray(p.history)||p.history.length>40)return false;
- const owner=(id:string)=>contractById(id)?.owner===r;
+ if(r==='vlad'?!validProducts(p.products,p.project):p.products!==undefined||!!productRef(p.project?.contract))return false;
+ const owner=(id:string)=>!productRef(id)&&contractById(id)?.owner===r;
  if(p.clients!==undefined&&(!p.clients||typeof p.clients!=='object'||Array.isArray(p.clients)||Object.keys(p.clients).length>ALL_CONTRACTS.length||!Object.entries(p.clients).every(([key,v])=>owner(key)&&clientKey(key)===key&&Object.hasOwn(CLIENTS,key)&&v&&integer(v.trust,0,100)&&integer(v.completed,0,1e9)&&integer(v.cancelled,0,1e9)&&integer(v.totalPaid,0,1e14)&&integer(v.lastAt,0,1e12)&&integer(v.lastQuality,0,100)&&typeof v.lastReview==='string'&&v.lastReview.length<=400)))return false;
  if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!INCIDENTS[h.contract]&&integer(h.decision,0,INCIDENTS[h.contract].choices.length-1))))return false;
  const a=p.project;if(a===null)return true;
