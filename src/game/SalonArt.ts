@@ -1,0 +1,63 @@
+import * as THREE from 'three';
+import {orb,softCube,finish,type XYZ} from './ArtKit';
+import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../shared/salon';
+import {salonPose,salonFrame} from './SalonMotion';
+export type SalonVisual={client:SalonClient;score:number;phase?:number};
+const looks:Record<SalonClient,{skin:number;cape:number;eyes:number;width:number;wave:number;part:number}>={
+ 'care-first':{skin:0xe2b79f,cape:0xb8a89b,eyes:0x688679,width:.98,wave:.04,part:-.025},
+ 'care-budget':{skin:0xc99073,cape:0x8caaa3,eyes:0x594638,width:1.04,wave:.065,part:.035},
+ 'care-curly':{skin:0xd9a78b,cape:0xa499ad,eyes:0x59483b,width:1.08,wave:.24,part:0},
+ 'care-color':{skin:0xf0c6ac,cape:0xbda091,eyes:0x6a8490,width:.96,wave:.045,part:.018}
+};
+// A tapered, gently curved lock instead of a stack of sphere primitives.
+function lockGeometry(){const v:number[]=[],ix:number[]=[],rings=12,sides=8;for(let i=0;i<=rings;i++){const t=i/rings,r=Math.max(.035,Math.sin(Math.PI*t)**.52),y=1-2*t,curve=.42*Math.sin(t*Math.PI*1.6);for(let j=0;j<=sides;j++){const a=j/sides*Math.PI*2;v.push(curve+Math.cos(a)*r,y,Math.sin(a)*r);}}for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){const a=i*(sides+1)+j,b=a+sides+1;ix.push(a,a+1,b,b,a+1,b+1);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();return g;}
+export function buildSalonClient(root:THREE.Group,materials:THREE.Material[]){
+ const guest=new THREE.Group(),torso=new THREE.Group(),head=new THREE.Group();
+ guest.name='Salon client';torso.name='Salon reclining torso';head.name='Salon head';guest.visible=false;root.add(guest);guest.add(torso);torso.add(head);head.position.set(0,.73,.04);
+ const skin=new THREE.MeshStandardMaterial({color:0xe2b79f,roughness:.72}),cape=new THREE.MeshStandardMaterial({color:0xb8a89b,roughness:.9}),hair=new THREE.MeshStandardMaterial({color:0x604634,roughness:.85}),highlight=hair.clone(),iris=new THREE.MeshStandardMaterial({color:0x688679,roughness:.55});materials.push(skin,cape,hair,highlight,iris);
+ const part=(parent:THREE.Object3D,size:XYZ,pos:XYZ,mat:THREE.Material,geo:THREE.BufferGeometry=orb)=>{const mesh=new THREE.Mesh(geo,mat);mesh.scale.set(...size);mesh.position.set(...pos);mesh.receiveShadow=true;parent.add(mesh);return mesh;};
+ const pants=finish(0x56545a,'fabric'),shoe=finish(0x776a60,'leather');
+ part(guest,[.36,.15,.37],[0,.66,.05],pants,softCube);
+ for(const side of [-1,1]){
+  const x=side*.105;part(guest,[.15,.15,.39],[x,.64,.20],pants,softCube);
+  part(guest,[.13,.46,.13],[x,.36,.38],pants,softCube);part(guest,[.15,.09,.24],[x,.095,.46],shoe,softCube);
+ }
+ torso.position.y=.70;
+ part(torso,[.19,.25,.115],[0,.25,0],cape);part(torso,[.225,.17,.145],[0,.18,.04],cape);
+ part(torso,[.047,.07,.045],[0,.54,.035],skin);
+ for(const side of [-1,1]){
+  const arm=part(torso,[.065,.16,.065],[side*.192,.26,.02],cape);arm.rotation.z=side*.12;
+  const lower=part(torso,[.052,.125,.055],[side*.20,.09,.13],cape);lower.rotation.x=.8;
+  part(torso,[.043,.034,.06],[side*.17,.025,.23],skin);
+ }
+ part(head,[.124,.164,.123],[0,0,0],skin);
+ part(head,[.035,.037,.036],[0,-.015,.109],skin);
+ for(const side of [-1,1]){
+  part(head,[.022,.036,.018],[side*.12,-.013,.003],skin);
+  part(head,[.025,.012,.013],[side*.048,.028,.113],finish(0xfffaf3,'skin'));
+  part(head,[.012,.011,.005],[side*.048,.028,.126],iris);
+  const brow=part(head,[.025,.004,.006],[side*.048,.051,.116],hair);brow.rotation.z=side*.06;
+ }
+ part(head,[.033,.008,.008],[0,-.065,.112],finish(0xae7777,'skin'));
+ const cap=part(head,[.137,.113,.132],[0,.073,-.015],hair);
+ const fringe=Array.from({length:5},(_,i)=>part(head,[.041,.09,.044],[(i-2)*.043,.092,.075],i%2?highlight:hair));
+ const lock=lockGeometry();
+ const strands=Array.from({length:18},(_,i)=>{const a=Math.PI*.10+i/17*Math.PI*1.80;const mesh=part(head,[.035,.20,.044],[Math.cos(a)*.12,-.13,-Math.abs(Math.sin(a))*.115-.028],i%4===0?highlight:hair,lock);mesh.name='Salon hair lock '+i;return mesh;});
+ const foam=new THREE.InstancedMesh(orb,finish(0xf9f8ee,'ceramic'),14),dummy=new THREE.Object3D();foam.name='Salon wash foam';foam.visible=false;head.add(foam);
+ for(let i=0;i<14;i++){const a=i*2.39996;dummy.position.set(Math.sin(a)*.10,.12+.04*Math.cos(a),-.04+Math.cos(a)*.08);const r=.023+(i%3)*.008;dummy.scale.set(r,r*.8,r);dummy.updateMatrix();foam.setMatrixAt(i,dummy.matrix);}
+ let previous='';
+ const update=(seconds:number,data?:SalonVisual,action?:{step:SalonStep;elapsed:number})=>{
+  guest.visible=!!data;if(!data){foam.visible=false;previous='';return;}
+  const pose=salonPose(data.phase===0);guest.position.set(pose.x,0,pose.z);torso.rotation.x=pose.tilt;
+  const spec=SALON_CLIENTS[data.client],look=looks[data.client],smooth=Math.max(0,Math.min(1,data.score/100)),key=data.client+':'+data.score;
+  if(key!==previous){previous=key;skin.color.setHex(look.skin);cape.color.setHex(look.cape);iris.color.setHex(look.eyes);hair.color.setHex(spec.color);highlight.color.copy(hair.color).lerp(new THREE.Color(0xeed6aa),.13);hair.roughness=highlight.roughness=.87-.46*smooth;head.scale.x=look.width;cap.scale.x=.137;for(const [i,m] of fringe.entries()){m.rotation.z=(i-2)*.12+look.part*10;m.position.x=(i-2)*.043+look.part;}}
+  head.rotation.y=action?0:.025*Math.sin(seconds*.65);foam.visible=action?.step==='salonWash'&&salonFrame(action.step,action.elapsed).foam>.25;
+  for(const [i,m] of strands.entries()){
+   const a=Math.PI*.10+i/17*Math.PI*1.80,length=spec.length*(.90+.10*Math.sin(i*1.7)),frizz=.05*(1-smooth);
+   m.scale.set(.032+frizz*.25,length*.53,.043);m.position.set(Math.cos(a)*(.115+frizz),-length*.44,-Math.abs(Math.sin(a))*.108-.028);
+   m.rotation.z=Math.sin(i*2.7)*look.wave*(1+.35*(1-smooth))+.012*Math.sin(seconds*1.8+i);
+  }
+  guest.updateMatrixWorld(true);
+ };
+ return {guest,head,foam,update};
+}

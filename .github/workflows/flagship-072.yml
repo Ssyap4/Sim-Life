@@ -20,7 +20,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/salon-072.test.ts server/tests/barber-046.test.ts server/tests/flagship-072.test.ts server/tests/home-jobs.test.ts server/tests/jobs-network.test.ts server/tests/storage.test.ts server/tests/careers.test.ts server/tests/careerVariety.test.ts server/tests/educationCurriculum.test.ts server/tests/education.test.ts
+      - run: npx tsx --test server/tests/salon-motion-072.test.ts server/tests/salon-072.test.ts server/tests/barber-046.test.ts server/tests/flagship-072.test.ts server/tests/home-jobs.test.ts server/tests/jobs-network.test.ts server/tests/storage.test.ts server/tests/careers.test.ts server/tests/careerVariety.test.ts server/tests/educationCurriculum.test.ts server/tests/education.test.ts
   mobile:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -33,8 +33,11 @@ jobs:
       - run: npm ci
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: npm run build
+      - id: build
+        run: npm run build
       - run: node --import tsx scripts/qa-flagship-072.mjs
+      - run: node --import tsx scripts/qa-salon-072.mjs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

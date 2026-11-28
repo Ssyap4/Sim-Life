@@ -1,0 +1,48 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {readFile} from 'node:fs/promises';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {Actor} from '../../src/game/Actor';
+import {createBlenderCharacter} from '../../src/game/BlenderCharacter';
+import {buildSalonClient} from '../../src/game/SalonArt';
+import {salonPose,salonFrame} from '../../src/game/SalonMotion';
+import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../../src/shared/salon';
+import {approachFor,stationById,placeObstacles,floorFor} from '../../src/shared/locations';
+import {pointIsClear} from '../../src/game/navigation';
+test('All four salon client looks use correctly seated or reclined head anchors, visible hair changes and bounded foam',()=>{
+ const root=new THREE.Group(),materials:THREE.Material[]=[],art=buildSalonClient(root,materials);
+ for(const id of Object.keys(SALON_CLIENTS) as SalonClient[]){
+  for(const phase of [0,1,2]){
+   art.update(0,{client:id,score:45,phase},phase===0?{step:'salonWash',elapsed:5}:undefined);
+   const p=salonPose(phase===0),actual=art.head.getWorldPosition(new THREE.Vector3());
+   assert.ok(actual.distanceTo(new THREE.Vector3(p.head.x,p.head.y,p.head.z))<1e-6);
+   assert.equal(art.foam.visible,phase===0);
+   const m=art.guest.getObjectByName('Salon hair lock 0') as THREE.Mesh;
+   const before=(m.material as THREE.MeshStandardMaterial).roughness,spread=Math.abs(m.position.x),length=m.scale.y;
+   art.update(0,{client:id,score:90,phase});
+   assert.ok((m.material as THREE.MeshStandardMaterial).roughness<before);assert.ok(Math.abs(m.position.x)<spread);assert.equal(m.scale.y,length);
+  }
+ }
+ art.update(0);assert.equal(art.guest.visible,false);assert.equal(art.foam.visible,false);
+ for(const id of ['salon-wash','salon-chair'])assert.ok(pointIsClear(approachFor(stationById('salon',id)!,'alina'),placeObstacles('salon'),floorFor('salon')),id);
+ for(const m of materials)m.dispose();art.foam.dispose();
+});
+test('Actual approved Alina rig and procedural fallback reach salon contacts, hold tools and clean up when interrupted',async()=>{
+ const bytes=await readFile(new URL('../../src/assets/characters/alina.glb',import.meta.url));
+ const loader=new GLTFLoader().register(()=>({name:'HeadlessTexture',loadTexture:async()=>new THREE.Texture()}));
+ const model=createBlenderCharacter(await loader.parseAsync(Uint8Array.from(bytes).buffer,''),'alina');
+ for(const [name,rig] of [['approved',model],['fallback',undefined]] as const){
+  const actor=new Actor('alina',[1.8,-2.95],rig);
+  for(const step of ['salonWash','salonLight','salonWave','salonCare','salonFinish'] as SalonStep[]){
+   const station=stationById('salon',step==='salonWash'?'salon-wash':'salon-chair')!,p=approachFor(station,'alina');actor.root.position.set(p.x,0,p.z);
+   actor.playSalon(step);let max=0;const tools=new Set<string>();
+   for(let i=0;i<180;i++){actor.syncSalonElapsed(i/20);actor.update(1/20);const q=actor.salonQA();assert.ok(Number.isFinite(q.error));max=Math.max(max,q.error!);tools.add(q.tool!);assert.equal(q.held,q.tool!=='hands');}
+   console.log('SALON_CONTACT',name,step,max.toFixed(4));
+   assert.ok(max<.055,name+' '+step+' '+max);
+   assert.deepEqual([...tools].sort(),step==='salonWash'?['hands']:step==='salonFinish'?['brush','dryer']:['brush','hands']);
+   actor.finishActivity();assert.equal(actor.salonQA().step,undefined);assert.equal(actor.root.getObjectByName('Held salon tools'),undefined);
+  }
+ }
+ const first=salonFrame('salonLight',1),second=salonFrame('salonLight',2);assert.notDeepEqual(first.right,second.right);
+});

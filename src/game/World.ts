@@ -1,4 +1,4 @@
-import {salonBefore,salonBookingActive} from '../shared/salon';
+import {salonBefore,salonBookingActive,isSalonStep,salonOutcome} from '../shared/salon';
 import {buildBathFixture,batchBathFixture,disposeBathMaterials} from './BathroomArt';
 import {fitWardrobe,fitSpaWardrobe,fitLakeWardrobe,outfitChoices} from './Wardrobe';
 import {buildRoomCeilings,ceilingAnchors} from './RenovationLights';
@@ -1247,6 +1247,7 @@ export class World {
   }
 
   activateHomeTask(role: CharacterId,elapsedMs=0): void {
+    const salon=this.remote?.root.userData.salonAction;if(salon?.role===role){salon.clock={elapsed:Math.max(0,elapsedMs/1000),last:performance.now()};salon.elapsed=salon.clock.elapsed;this.actors[role].syncSalonElapsed(salon.elapsed);}
     const groom=this.remote?.root.userData.groomAction;if(groom?.role===role){groom.clock={elapsed:Math.max(0,elapsedMs/1000),last:performance.now()};groom.elapsed=groom.clock.elapsed;}
     const home = this.homeTasks.get(role);
     const arrival=this.sanitaryArrivals.get(role);if(arrival&&arrival.home===home)arrival.activeAt=performance.now()-Math.max(0,elapsedMs);
@@ -1472,6 +1473,7 @@ export class World {
     return true;
   }
 
+  previewSalonResult(result?:{client:import('../shared/salon').SalonClient;score:number}){if(this.place==='salon'&&this.remote){this.remote.root.userData.salonPreview=result;}}
   startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation): boolean {
     if (this.household && this.household.world.places[role] !== this.place) return true;
     this.closeStorage(role);
@@ -1518,7 +1520,7 @@ export class World {
  else if(a==='spaLounge'||a==='spaMassage'){actor.setFurniturePose('idle',new THREE.Vector3(x,a==='spaMassage'?1.06:.71,z+.98),a==='spaMassage'?Math.PI:0);actor.playDomesticActivity(a==='spaMassage'?'spaMassage':'spaRecline');if(a==='spaMassage'&&this.remote)(this.remote.root.userData.spaMassages??={})[role]=station.id;}
  }
         if(station.action.kind==='grooming'&&isGroomAction(command.action)){actor.faceTowards(new THREE.Vector3(station.center.x,0,station.center.z));if(this.remote)this.remote.root.userData.groomAction={action:command.action,role,started:this.visualSeconds,clock:{elapsed:0,last:performance.now()},elapsed:0};}
-        if(station.action.kind==='salon'){const wash=station.action.facility==='wash',target=new THREE.Vector3(station.center.x,wash?1.12:1.43,station.center.z);actor.faceTowards(target);actor.playDomesticActivity(wash?'washHands':'reach',target);}
+        if(station.action.kind==='salon'&&isSalonStep(command.action)){this.previewSalonResult();actor.playSalon(command.action);if(this.remote)this.remote.root.userData.salonAction={step:command.action,role,clock:{elapsed:0,last:performance.now()},elapsed:0};}
         if(station.action.kind==='barber'&&station.action.facility==='chair'){actor.setFurniturePose('sit',new THREE.Vector3(station.center.x,-.15,station.center.z),Math.PI);if(this.remote)this.remote.root.userData.barberAction=command.action;}
         if (command.action === 'rest' || command.action === 'dine' || command.action === 'swing' || command.action === 'picnic') this.sitAt(role, station);
         if(command.action==='badminton'){actor.faceTowards(new THREE.Vector3(station.center.x,0,station.center.z));actor.playDomesticActivity('badminton');}
@@ -1774,6 +1776,7 @@ export class World {
     if(this.place==='spa'){this.actors[role].setPose('idle');if(this.remote?.root.userData.spaMassages)delete this.remote.root.userData.spaMassages[role];if(this.remote?.root.userData.spaShowers)delete this.remote.root.userData.spaShowers[role];if(this.remote?.root.userData.spaWaterUsers)delete this.remote.root.userData.spaWaterUsers[role];}
     if(this.place==='grooming'&&this.remote?.root.userData.groomAction?.role===role){delete this.remote.root.userData.groomAction;delete this.remote.root.userData.groomTarget;for(const id of PET_IDS)this.pets[id].setGroomingHeld(false);}
     if(this.place==='resort'&&this.remote?.root.userData.resortPetOwner===role){delete this.remote.root.userData.resortPetAction;delete this.remote.root.userData.resortPetOwner;}
+    if(this.place==='salon'&&role==='alina'){if(this.remote)delete this.remote.root.userData.salonAction;this.actors[role].setPose('idle');}
     if(this.place==='barber'&&role==='vlad'){if(this.remote)delete this.remote.root.userData.barberAction;this.actors[role].setPose('idle');}
     this.computerScreens.endTask(role);
     this.preparations.delete(role);
@@ -2700,7 +2703,7 @@ export class World {
     // House NPCs share the server clock, without persisting visual-only traffic.
     if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
     if (changed) this.switchPlace(place);
-    if(place==='salon'&&this.remote){const b=state.salon?.booking,last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,score:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,score:last.after}:undefined;}
+    if(place==='salon'&&this.remote){const b=state.salon?.booking,last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
     if(place==='lake'&&this.remote)syncLakeTents(this.remote.stations,state.world.lake,gameMinutes(state.clock));
     this.setTimeOfDay(gameMinutes(state.clock));
@@ -3078,7 +3081,7 @@ export class World {
     if(value)stopUfcHighlight();
     const now=performance.now();
     for(const stage of this.pairStages.values())if(stage.giftClock)advanceActiveVisualClock(stage.giftClock,now,this.paused);
-    const groom=this.remote?.root.userData.groomAction;if(groom?.clock)groom.elapsed=advanceActiveVisualClock(groom.clock,now,this.paused);
+    const groom=this.remote?.root.userData.groomAction;if(groom?.clock)groom.elapsed=advanceActiveVisualClock(groom.clock,now,this.paused);const salon=this.remote?.root.userData.salonAction;if(salon?.clock)salon.elapsed=advanceActiveVisualClock(salon.clock,now,this.paused);
     this.paused = value;
     gameAudio.setPaused(value);
     this.lastFrame = performance.now();
@@ -3660,7 +3663,7 @@ export class World {
       this.yard.landscape.animate(this.visualSeconds,this.yardSnow,this.weather.visualKind==='storm'?2.4:this.weather.visualKind==='rain'?1.5:1);
       this.yard.landscape.detail(this.camera,this.quality==='low');
     }
-    if(this.cameraQA){this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
+    if(this.cameraQA){this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
     if(this.place==='home')this.renovationCeilings?.camera(this.camera.position,this.controls.target,this.renovationPreview);
     if(this.visualSeconds-this.lampStamp>.25||this.place!=='home'){
       this.lampStamp=this.visualSeconds;
@@ -3738,6 +3741,7 @@ export class World {
       this.remote.root.userData.spaGuests=guests;
     }
     if(this.place==='resort'&&this.remote){const data=this.remote.root.userData;data.resortWaterUsers=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible&&this.actors[r].audioMotion().activity==='spaSwim').map(r=>{const actor=this.actors[r],f=resortSwimFrame(actor.audioMotion().activityTime,r,actor.root.position.x>6);return {x:f.x,z:f.z,y:actor.root.position.x>6?.10:.235};});data.resortJacuzzi=Object.keys(data.resortJacuzziRoles??{}).length>0;}
+    const salon=this.remote?.root.userData.salonAction;if(salon?.clock){salon.elapsed=advanceActiveVisualClock(salon.clock,now,this.paused);this.actors[salon.role as CharacterId].syncSalonElapsed(salon.elapsed);}
     this.remote?.animate?.(this.visualSeconds);
     if(this.place==='fitness'&&this.remote){
       const roles=['vlad','alina'] as const;

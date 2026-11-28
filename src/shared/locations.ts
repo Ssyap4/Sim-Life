@@ -245,8 +245,8 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   ],
   salon:[
     site('salon-reception','Ресепшен и материалы',-3.8,2.1,2.1,.85,{kind:'salon',facility:'reception'}),
-    site('salon-chair','Рабочее кресло',1.8,-1.7,1.4,1.4,{kind:'salon',facility:'chair'},{approach:{x:1.8,z:-.35}}),
-    site('salon-wash','Мойка',-3.6,-2.8,1.6,1.65,{kind:'salon',facility:'wash'}),
+    site('salon-chair','Рабочее кресло',1.8,-1.7,1.05,.88,{kind:'salon',facility:'chair'},{approach:{x:1.8,z:-2.47}}),
+    site('salon-wash','Мойка',-3.6,-2.8,1.6,1.65,{kind:'salon',facility:'wash'},{approach:{x:-3.6,z:-4.16}}),
     site('salon-wait','Зона ожидания',3.65,2.6,2.0,.85,{kind:'rest'}),
     door('salon-exit','Выход','district',0,4.6,true),
   ],

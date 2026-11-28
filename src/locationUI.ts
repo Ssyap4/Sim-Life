@@ -82,7 +82,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const showCart = () => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0));
 
   function close() {
-    salonKey='';
+    salonKey='';salonCompare=undefined;getWorld()?.previewSalonResult();
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
@@ -180,6 +180,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let speakerCart:SpeakerSku|undefined;
   let petCart:string|undefined;
   let salonKey='';
+  let salonCompare:'before'|'after'|undefined;
   function draw() {
     if (!state || !current || panel.hidden) return;
     const station = current;
@@ -350,7 +351,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
  else if((a==='spaLocker'||a==='spaShower')&&!station.id.endsWith('-'+role[0]))options.append(element('small','','Выбери свою раздевалку или душ'));
  else options.append(button((a==='spaLocker'?(visit?.changed===false?'Надеть одежду для SPA':'Надеть свою одежду'):SPA_ACTIVITIES[a].name)+(a==='spaMassage'&&visit?.pass!=='package'?' · '+formatRub(SPA_MASSAGE_PRICE):''),()=>{if(send({type:'local_activity',station:station.id,action:a}))close();},!!spaDenial(place,role,a)));
     } else if(station.action.kind==='salon'){
-      const p=place.salon,b=p?.booking,day=place.clock.day;
+      const p=place.salon,b=salonBookingActive(place)?p?.booking:undefined,day=place.clock.day;
       options.append(element('small','','Рабочее место Алины · материалы '+(p?.stock??0)+'/12'));
       if(station.action.facility==='reception'){
         options.append(element('small','','Выручка '+formatRub(p?.revenue??0)+' · расходы '+formatRub(p?.spent??0)),button(p?.rentDay===day?'Аренда оплачена':'Арендовать на день · '+formatRub(SALON_RENT),()=>transaction({type:'salon_rent'}),role!=='alina'||p?.rentDay===day||place.money<SALON_RENT),button('Купить 3 набора · '+formatRub(SALON_PACK),()=>transaction({type:'salon_stock',sequence:place.world.sequence[role]}),role!=='alina'||(p?.stock??0)>9||place.money<SALON_PACK));
@@ -364,7 +365,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         for(const r of [...(p?.history??[])].reverse().slice(0,3))options.append(element('small','',SALON_CLIENTS[r.client].name+' · результат '+r.before+' → '+r.after+' · '+formatRub(r.pay)));
       }else if(b){const c=SALON_CLIENTS[b.client],d=SALON_SERVICES[b.service],step=salonNextStep(b),wash=station.action.facility==='wash';options.append(element('strong','',c.name+' · '+c.goal),element('small','','Этап '+((b.phase??0)+1)+'/3 · '+(b.phase===2?'Материалы использованы':'Материалы: '+d.units)+' · '+formatRub(d.price)));
         if(wash!==(step==='salonWash'))options.append(element('small','',wash?'Подготовка завершена, перейди к креслу':'Начни с подготовки у мойки'));else{const denial=salonDenial(place,role,step);options.append(button(step==='salonWash'||step==='salonFinish'?SALON_STEP_LABELS[step]:d.name,()=>{if(send({type:'local_activity',station:station.id,action:step}))close();},!!denial));if(denial)options.append(element('small','',denial));}
-      }else options.append(element('small','','Сначала запиши клиентку на ресепшене'));
+      }else {options.append(element('small','','Сначала запиши клиентку на ресепшене'));const last=p?.history.at(-1);if(last&&station.action.facility==='chair'){options.append(element('strong','','Последняя работа · '+SALON_CLIENTS[last.client].name),element('small','','Внешний вид '+last.before+' → '+last.after+' · качество '+last.quality+'%'));for(const mode of ['before','after'] as const){const toggle=button(mode==='before'?'Показать до ухода':'Показать после ухода',()=>{salonCompare=mode;getWorld().previewSalonResult({client:last.client,score:last[mode]});draw();});toggle.setAttribute('aria-pressed',String(salonCompare===mode));options.append(toggle);}if(salonCompare)options.append(button('Закрыть сравнение',()=>{salonCompare=undefined;getWorld().previewSalonResult();draw();}));}}
     } else if(station.action.kind==='barber'){
       if(station.action.facility==='reception')options.append(element('small','','BRO · услуги у кресла. Можно без записи.'));
       else for(const [id,d] of Object.entries(BARBER_SERVICES)){const action=id as BarberAction;options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.hours+' ч.',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!!barberDenial(place,role,action)));}

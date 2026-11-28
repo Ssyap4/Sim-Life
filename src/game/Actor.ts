@@ -1,3 +1,5 @@
+import {salonFrame,salonPose} from './SalonMotion';
+import type {SalonStep} from '../shared/salon';
 import {careFrame,usesCareContact} from './CareMotion';
 import {seatTransfer,taskCadence,chewPulse,phoneStroke} from './MotionPolish';
 import {FishingProp,buildLakeFish,disposeLakeFish} from './LakeFishingArt';
@@ -37,7 +39,7 @@ type Pose = 'idle' | 'sit' | 'work' | 'sleep';
 type Arrival = () => void;
 type HandTargets = readonly [left: THREE.Vector3, right: THREE.Vector3, mouse?: THREE.Vector3];
 type Steering = (from: FloorPoint, target: FloorPoint) => FloorPoint;
-export type DomesticMotion = 'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
+export type DomesticMotion = 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
 const COUNTER_ACTIONS: ReadonlySet<DomesticMotion> = new Set([
   'dishes', 'wash', 'washHands', 'grill', 'tidy', 'coffee', 'tea', 'prep',
 ]);
@@ -164,6 +166,27 @@ export class Actor {
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;
   private activeConsoleGame?:ConsoleGameId;
+  private salonStep?:SalonStep;
+  private salonContactError:number|null=null;
+  salonQA(){return {step:this.salonStep,error:this.salonContactError,tool:this.salonStep?salonFrame(this.salonStep,this.activityTime).tool:undefined,held:!!this.vanityProp?.visible};}
+  playSalon(step:SalonStep,elapsed=0){
+    const p=salonPose(step==='salonWash');this.setFurniturePose('idle',new THREE.Vector3(p.stylist.x,p.stylist.y,p.stylist.z),p.yaw);this.snapFurnitureOffset();this.playDomesticActivity('salonWork');this.salonStep=step;this.activityTime=Math.max(0,elapsed);
+    const g=new THREE.Group();g.name='Held salon tools';const tool=(name:string)=>{const a=new THREE.Group();a.name=name;g.add(a);return a;};const brush=tool('brush'),dryer=tool('dryer');
+    const box=(parent:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,color:number)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),finish(color,'wood'));m.position.set(x,y,z);parent.add(m);};
+    box(brush,.022,.085,.023,0,-.025,0,0x765d51);box(brush,.057,.065,.024,0,-.098,0,0xb99885);for(let i=0;i<5;i++)box(brush,.005,.033,.016,(i-2)*.010,-.139,0,0x56504b);
+    box(dryer,.045,.093,.047,0,-.035,0,0xb392a0);box(dryer,.055,.077,.050,0,-.101,0,0x9b758b);box(dryer,.040,.035,.038,0,-.155,0,0x5c505b);box(dryer,.028,.05,.024,.038,-.100,0,0x6d5965);
+    brush.visible=dryer.visible=false;g.visible=false;this.rig.wrists[1].add(g);this.vanityProp=g;
+  }
+  syncSalonElapsed(seconds:number){if(this.salonStep&&Number.isFinite(seconds))this.activityTime=Math.max(0,seconds);}
+  private animateSalon(){
+    if(!this.salonStep)return;const f=salonFrame(this.salonStep,this.activityTime),prop=this.vanityProp;this.salonContactError=0;
+    if(prop){prop.visible=f.tool!=='hands';for(const c of prop.children)c.visible=c.name===f.tool;}
+    for(const hand of [0,1] as const){const p=hand===0?f.left:f.right,offset=hand===0||f.tool==='hands'?.055:f.tool==='brush'?.155:.173;
+      this.careGoal.set(p.x,p.y,p.z);this.toolAxis.set(hand===0?.12:-.12,-.17,1).normalize();this.target.copy(this.careGoal).addScaledVector(this.toolAxis,-offset);
+      this.reach(hand,this.target,1,.62);this.aimHand(hand,this.handDirection.copy(this.toolAxis),1);this.rig.wrists[hand].updateWorldMatrix(true,false);
+      this.salonContactError=Math.max(this.salonContactError,this.rig.wrists[hand].localToWorld(this.toolTip.set(0,-offset,0)).distanceTo(this.careGoal));
+    }
+  }
   private vanityKind?:import('../shared/vanity').CareId;
   private vanityProp?:THREE.Group;
   private hairTreatmentFoam?:THREE.InstancedMesh;
@@ -228,7 +251,7 @@ export class Actor {
     }
     g.visible=leads;g.position.set(0,-.045,.025);this.rig.wrists[this.id==='vlad'?1:0].add(g);this.vanityProp=g;
   }
-  private clearVanity(){if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
+  private clearVanity(){this.salonStep=undefined;this.salonContactError=null;if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
   playConsole(game:ConsoleGameId){this.playDomesticActivity('consolePlay');const sku=CONSOLE_GAMES[game].console;this.gamepads??={};let pad=this.gamepads[sku];if(!pad){pad=buildGamepad(sku);this.figure.add(pad);this.gamepads[sku]=pad;}for(const p of Object.values(this.gamepads))p.visible=p===pad;this.activePad=pad;this.activeConsoleGame=game;}
   private hideGamepad(){if(this.activePad)this.activePad.visible=false;this.activePad=undefined;this.activeConsoleGame=undefined;}
   handheldQA(){
@@ -2450,5 +2473,6 @@ export class Actor {
       }
       this.closingBook = Math.max(0,this.closingBook-dt);
     } else this.props.hideBook();
+    if(this.activity==='salonWork')this.animateSalon();
   }
 }
