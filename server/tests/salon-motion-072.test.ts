@@ -6,6 +6,7 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {Actor} from '../../src/game/Actor';
 import {createBlenderCharacter} from '../../src/game/BlenderCharacter';
 import {buildSalonClient} from '../../src/game/SalonArt';
+import {buildSalonStudio} from '../../src/game/SalonStudio';
 import {salonBasin,salonFootrest,SALON_FOOTREST,SALON_WASH_SUPPORT} from '../../src/game/SalonFixtures';
 import {createSalonPilot,SALON_PILOTS,type SalonPilot} from '../../src/game/SalonNPC';
 import {salonPose,salonFrame} from '../../src/game/SalonMotion';
@@ -139,4 +140,17 @@ test('Salon retains at most two detailed models and preserves the active client 
  art.update(0,{client:'care-first',score:40,phase:1});
  await mount('care-budget');assert.deepEqual(art.loadedClients().sort(),['care-budget','care-first']);
  art.dispose();assert.equal(art.loadedClients().length,0);
+});
+
+test('Owned salon shell swaps only on ownership and keeps existing room bounds and stable identity',()=>{
+ const parent=new THREE.Group(),resources={textures:[] as THREE.Texture[],materials:[] as THREE.Material[]},art=buildSalonStudio(parent,resources);
+ assert.equal(art.rented.visible,true);assert.equal(art.owned.visible,false);
+ const rental=art.sync(false,'Мягкий свет');assert.equal(rental.name,'Мягкий свет');assert.equal(art.sync(false,'Мягкий свет'),rental);
+ const first=art.sync(true,'Студия Алины');assert.equal(art.rented.visible,false);assert.equal(art.owned.visible,true);assert.equal(first.name,'Студия Алины');assert.equal(art.sync(true,'Студия Алины'),first);
+ const next=art.sync(true,'Линия света');assert.equal(next.name,'Линия света');assert.equal(art.sync(true,'Линия света'),next);
+ const before=new THREE.Box3().setFromObject(art.rented),after=new THREE.Box3().setFromObject(art.owned);
+ assert.ok(before.min.distanceTo(after.min)<.02);assert.ok(before.max.distanceTo(after.max)<.02);
+ assert.equal(art.ownedSign.children.filter(x=>x instanceof THREE.Mesh).length,3);
+ art.sync(false,'Мягкий свет');assert.equal(art.rented.visible,true);assert.equal(art.owned.visible,false);
+ for(const material of resources.materials)material.dispose();
 });

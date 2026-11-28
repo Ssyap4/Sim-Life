@@ -119,3 +119,9 @@ Three new salon customers, 11 total and 33 optional decisions. Nina via complete
 Cloud 56595d1 business test failed before purchase: captured expanded offer then collapsed offer during clock redraw. Preserve open named reception sections and still-valid selected client/service/time on redraw, reset on closing. Test uses actual balance after regular household bills, not assumed initial cash. Fresh browser validation pending.
 
 Checkpoint 23 portfolio: bounded best real completed result per client, using quality then appearance improvement as tie-breaker; existing history is fallback. Reception shows completed works, loyal returning customers, actual revenue minus spending, last and best result, and suggested 3/4/6-day follow-up based on latest result. Advice is not a new cooldown, gate, task or payout.
+
+
+### Checkpoint 24 — owned salon identity and interior
+- Separate ownership-driven room appearance, default temporary name, validated free rename (2–32 characters) through reception. Name persists in the existing salon state and updates the actual wall/reception signs, not just UI. No new expenses or changes to career progression.
+- Sage, cream, oak and brass interior, wall panels, padded waiting bench, reception details and a professional supply display that replaces basic stock when the storage upgrade is installed. No relocated stations or altered client rigs. Static geometry batched; sign texture reused and redrawn only on rename.
+- Previous checkpoint 23 cloud run 46177467929 passed focused, mobile and all nine roster scenarios; exact room/equipment charge 59700 RUB. Reviewed Nina, Liza and Irina; some rear hair seams still need visual polish. Checkpoint 24 initial local typecheck and 22 salon tests passed. Expanded browser QA includes name draft, actual rename, calendar selection and booking, matched rented/owned views and detail frames. Visual approval and actual phone FPS remain pending.

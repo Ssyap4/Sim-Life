@@ -35,6 +35,14 @@ try{
  await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await page.waitForFunction(()=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.cameraPose||!el.dataset.yardQA)return false;const q=JSON.parse(el.dataset.cameraPose);return q.place==='salon'&&!q.moving&&q.overviewEye?.length===3;},undefined,{timeout:60000});
 
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.salonStudioQA??'null')?.owned===false,undefined,{timeout:15000});
+ async function studioFrame(view,eye,name){
+  await page.evaluate(v=>{document.querySelector('#game-canvas').dataset.salonStudioView=v;document.querySelector('#location-panel').style.visibility='hidden';},view);
+  try{await page.waitForFunction(e=>{const c=document.querySelector('#game-canvas'),q=JSON.parse(c.dataset.cameraPose);return q.eye.every((v,i)=>Math.abs(v-e[i])<.025);},eye,{timeout:15000});await page.screenshot({path:join(out,name+'.png')});}
+  finally{await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.salonStudioView;document.querySelector('#location-panel').style.visibility='';});}
+ }
+ await studioFrame('overview',[8.4,10.4,13.8],'00-rented-room');
+ await studioFrame('brand',[.6,3.55,3.5],'00b-rented-wall');
  const send=cmd=>page.evaluate(c=>window.__qaSocket.send(JSON.stringify(c)),cmd);
  await send({type:'approach',place:'salon',station:'salon-reception'});
  const panel=page.locator('#location-panel');
@@ -43,6 +51,7 @@ try{
  const balance=await page.evaluate(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1).state.money);
  await panel.getByRole('button',{name:/Выкупить кабинет/}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.owned),undefined,{timeout:15000});
+ await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonStudioQA??'null');return q?.owned&&q.name==='Студия Алины';},undefined,{timeout:15000});
  for(const [id,d] of Object.entries(SALON_EQUIPMENT)){
   const details=panel.locator('details').filter({has:page.locator('summary').filter({hasText:'Оборудование кабинета'})});
   await details.waitFor({state:'visible',timeout:15000});
@@ -54,9 +63,33 @@ try{
  const details=panel.locator('details').filter({has:page.locator('summary').filter({hasText:'Оборудование кабинета'})});
  if(!(await details.evaluate(el=>el.open)))await details.locator('summary').tap();
  await page.screenshot({path:join(out,'02-equipment-installed.png')});
+ const calendar=panel.locator('details[data-salon-section=calendar]');
+ if(!(await calendar.evaluate(el=>el.open)))await calendar.locator('summary').tap();
+ const client=panel.getByLabel('Клиентка',{exact:true}),service=panel.getByLabel('Услуга',{exact:true}),slot=panel.getByLabel('Время записи',{exact:true});
+ await client.selectOption('care-budget');await service.selectOption(SALON_CLIENTS['care-budget'].service);
+ const times=await slot.locator('option').evaluateAll(options=>options.map(o=>o.value));assert.ok(times.length>4);
+ const firstAt=times[3];await slot.selectOption(firstAt);
+ const branding=panel.locator('details[data-salon-section=branding]');if(!(await branding.evaluate(el=>el.open)))await branding.locator('summary').tap();
+ const input=panel.getByRole('textbox',{name:'Название студии'});await input.fill('Линия света');
+ await page.waitForTimeout(2200);
+ assert.equal(await input.inputValue(),'Линия света');assert.ok(await input.evaluate(el=>el===document.activeElement));
+ await panel.getByRole('button',{name:'Сохранить название'}).tap();
+ await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonStudioQA??'null');return q?.owned&&q.name==='Линия света';},undefined,{timeout:15000});
+ await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.owned?.name==='Линия света'),undefined,{timeout:15000});
+ assert.equal(await input.inputValue(),'Линия света');assert.equal(await client.inputValue(),'care-budget');assert.equal(await service.inputValue(),SALON_CLIENTS['care-budget'].service);assert.equal(await slot.inputValue(),firstAt);assert.ok(await calendar.evaluate(el=>el.open));
+ await page.screenshot({path:join(out,'04-studio-branding.png')});
+ await studioFrame('overview',[8.4,10.4,13.8],'06-owned-room');
+ await studioFrame('brand',[.6,3.55,3.5],'07-owned-wall');
+ await studioFrame('reception',[-.25,2.9,5.1],'08-owned-reception');
+ await studioFrame('equipment',[5.55,3.55,.65],'09-owned-equipment');
+ await studioFrame('waiting',[5,2.7,4.9],'10-owned-waiting');
+ await panel.getByRole('button',{name:'Записать клиентку',exact:true}).tap();
+ await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.booking?.client==='care-budget'),undefined,{timeout:15000});
+ assert.ok(await calendar.evaluate(el=>el.open));
+ await page.screenshot({path:join(out,'05-studio-calendar.png')});
  await page.evaluate(()=>document.querySelector('#location-panel').style.visibility='hidden');
  await page.screenshot({path:join(out,'03-upgraded-room.png')});
- const final=files.load();const cost=SALON_ROOM_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0);assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
+ const final=files.load();const cost=SALON_ROOM_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0);assert.equal(final.salon.owned.name,'Линия света');assert.equal(final.salon.booking?.client,'care-budget');assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({money:final.money,owned:final.salon.owned,spent:final.salon.spent},null,2));
 } catch(e){if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});throw e;}
 finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

@@ -1,4 +1,5 @@
 import {buildSalonClient,type SalonVisual} from './SalonArt';
+import {buildSalonStudio} from './SalonStudio';
 import {salonBasin,salonFootrest,SALON_WASH_SUPPORT} from './SalonFixtures';
 import type {SalonStep} from '../shared/salon';
 import {FURNITURE_BY_ID} from '../shared/furniture';
@@ -619,9 +620,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     for(const x of [-7.6,-4.6,-1.6,1.4,4.4,7.4]){shape(floor,[.12,2.72,.13],[x,1.36,-6.79],0xc6ac83,cube);const light=shape(floor,[2.1,.07,.06],[x+.95,2.66,-6.78],0xffe6b3,cube);const mat=(light.material as THREE.MeshStandardMaterial).clone();mat.emissive.setHex(0xffdb94);mat.emissiveIntensity=.75;light.material=mat;materials.push(mat);}
     animateCafe=(seconds)=>{for(const [id,g] of stations)for(const w of g.children){if(w.name==='SPA aquatic fixture')w.userData.animate?.(seconds,Object.values(root.userData.spaWaterUsers??{}).includes(id),root.userData.spaGuests??[]);if(w.name==='spa-drop'){w.visible=Object.values(root.userData.spaShowers??{}).includes(id);w.position.y=1.05+((seconds*1.9+w.position.x*5+w.position.z*2)%1+1)%1*.76;}if(w.name==='spa-wave')w.position.x=Math.sin(seconds*.8+w.position.z)*.085;if(w.name==='spa-therapist'){w.visible=Object.values(root.userData.spaMassages??{}).includes(id);const motion=w.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.x=.23;motion.arms.forEach((arm,i)=>{const press=Math.sin(seconds*2.7+i*Math.PI);arm.rotation.x=-.25+.085*press;arm.rotation.z=(i?-.08:.08)+.035*Math.sin(seconds*1.2+i);});}}};
   } else if(place==='salon'){
-    shape(floor,[12.3,.36,10.3],[0,-.20,0],0x978879,cube);shape(floor,[12,.06,10],[0,-.03,0],0xe8dfd3,cube);
-    for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)shape(floor,[.985,.012,.985],[x,.007,z],(Math.round(x+z)%2)?0xe4d9cd:0xeee7db,cube);
-    shape(floor,[12.15,2.85,.18],[0,1.42,-5.05],0xe4d6c9,cube);shape(floor,[.18,2.85,10.1],[-6.04,1.42,0],0xc6cebf,cube);sign(floor,'МЯГКИЙ СВЕТ',2.52,-4.90,4.2,0xf7f1e7,textures,materials);
+    const studio=buildSalonStudio(floor,resources);
+    const rentedSign=new THREE.Group();studio.rented.add(rentedSign);sign(rentedSign,'МЯГКИЙ СВЕТ',2.52,-4.90,4.2,0xf7f1e7,textures,materials);
     for(const x of [-3.6,1.8]){shape(floor,[1.95,1.54,.085],[x,1.42,-4.89],0xb7a489,softCube);shape(floor,[1.80,1.39,.025],[x,1.42,-4.82],0xc0d3d4,softCube);shape(floor,[2.10,.10,.45],[x,.82,-4.61],0xc9ae99);for(let i=0;i<5;i++){shape(floor,[.105,.20,.10],[x-.65+i*.23,.99,-4.60],i%2?0xb6c5b2:0xf5ebda,drum);}}
     // Fixed perimeter furnishings leave both working approaches clear.
     for(const x of [-3.6,1.8]){
@@ -636,7 +636,9 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
       for(let j=0;j<4;j++)shape(floor,[.29,.10,.26],[-1.43+j*.34,y+.10,-4.32],i<2?0xf0e3d6:i===2?0xc0c8b7:0xd9b7a2,softCube);}
     // Low retail display at the right boundary.
     shape(floor,[1.25,1.66,.47],[4.68,.83,-4.65],0xbba18b,softCube);
-    for(let i=0;i<3;i++){const y=.40+i*.48;shape(floor,[1.20,.06,.47],[4.68,y,-4.59],0xefe3d5);for(let j=0;j<5;j++){const h=.16+(j%3)*.035;shape(floor,[.045,h,.045],[4.24+j*.22,y+h*.5+.035,-4.51],j%2?0x9cae9e:0xe5c5b2,drum);shape(floor,[.032,.04,.032],[4.24+j*.22,y+h+.055,-4.51],0xb49b77,drum);}}
+    const basicDisplay=new THREE.Group();basicDisplay.name='Salon basic supplies';floor.add(basicDisplay);
+    for(let i=0;i<3;i++){const y=.40+i*.48;shape(floor,[1.20,.06,.47],[4.68,y,-4.59],0xefe3d5);for(let j=0;j<5;j++){const h=.16+(j%3)*.035;shape(basicDisplay,[.075,h,.075],[4.24+j*.22,y+h*.5+.035,-4.51],j%2?0x9cae9e:0xe5c5b2,drum);shape(basicDisplay,[.053,.04,.053],[4.24+j*.22,y+h+.055,-4.51],0xb49b77,drum);}}
+    batchRigidParts(basicDisplay,true);
     // Compact rolling trolley next to each station, outside the rear approach.
     for(const [x,z] of [[-.12,-1.7],[-1.95,-2.8]]){
       for(const side of [-1,1])for(const end of [-1,1]){shape(floor,[.027,.69,.027],[x+side*.23,.43,z+end*.20],0xa49686);shape(floor,[.045,.045,.045],[x+side*.23,.065,z+end*.20],0x5d5653,orb);}
@@ -660,9 +662,17 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     const diagnosticStrip=shape(upgrades.diagnostic,[1.61,.043,.045],[1.8,2.23,-4.65],0xfff5df,softCube);
     const diagnosticMat=(diagnosticStrip.material as THREE.MeshStandardMaterial).clone();diagnosticMat.emissive.setHex(0xffefd7);diagnosticMat.emissiveIntensity=.9;diagnosticStrip.material=diagnosticMat;materials.push(diagnosticMat);
     // Storage kit fills the existing retail display, no footprint change.
-    for(let i=0;i<3;i++)for(let j=0;j<3;j++){shape(upgrades.storage,[.21,.17,.19],[4.32+j*.31,.53+i*.48,-4.39],0xc6b69b,softCube);shape(upgrades.storage,[.16,.045,.018],[4.32+j*.31,.55+i*.48,-4.28],0xeee7d9);}
+    // The professional display replaces, rather than intersects, basic stock.
+    // Three shelf rows of distinct jars, pump bottles and boxed reserve kits.
+    for(let i=0;i<3;i++){
+      const y=.40+i*.48,body=[0xc9d5bf,0xe2c6b5,0xc0c8d6][i],ink=[0x65836c,0xa46e59,0x64778d][i];
+      for(let j=0;j<2;j++){const x=4.23+j*.20;shape(upgrades.storage,[.126,.21,.126],[x,y+.135,-4.53],body,drum);shape(upgrades.storage,[.07,.052,.07],[x,y+.262,-4.53],0xb29b74,drum);shape(upgrades.storage,[.11,.07,.012],[x,y+.13,-4.463],0xf5ebda);shape(upgrades.storage,[.074,.016,.013],[x,y+.15,-4.454],ink);}
+      for(let j=0;j<2;j++){const x=4.68+j*.21;shape(upgrades.storage,[.17,.155,.20],[x,y+.108,-4.50],body,softCube);shape(upgrades.storage,[.18,.032,.21],[x,y+.20,-4.50],ink,softCube);shape(upgrades.storage,[.115,.046,.014],[x,y+.115,-4.392],0xf2e5d4);}
+      shape(upgrades.storage,[.18,.27,.15],[5.13,y+.165,-4.50],0xe8dfce,softCube);shape(upgrades.storage,[.13,.061,.014],[5.13,y+.17,-4.418],ink);
+    }
+    for(const g of Object.values(upgrades))batchRigidParts(g,true);
     const client=buildSalonClient(root,materials);disposeSalon=client.dispose;
-    animateCafe=(seconds)=>{for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);};
+    animateCafe=(seconds)=>{root.userData.salonStudioQA=studio.sync(root.userData.salonOwned===true,root.userData.salonStudioName??'');for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;basicDisplay.visible=!upgrades.storage.visible;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);};
   } else if(place==='barber'){
     shape(floor,[12.3,.36,10.3],[0,-.20,0],0x514637,cube);shape(floor,[12,.06,10],[0,-.03,0],0x7e6550,cube);
     for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)shape(floor,[.985,.012,.985],[x,.007,z],(Math.round(x+z)%2)?0x8b6e55:0x9b8065,cube);

@@ -1,4 +1,4 @@
-import {SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonBestResult,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
+import {normalizeSalonStudioName,salonStudioName,SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonBestResult,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -11,7 +11,13 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  syncSalonBookings(s);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_acquire'){
+ if(cmd.type==='salon_rename'){
+  if(cmd.sequence!==s.world.sequence[role])return fail('Название уже изменилось');
+  if(!p.owned||s.world.places[role]!=='salon')return fail('Нужен собственный кабинет Алины');
+  const name=normalizeSalonStudioName(cmd.name);if(!name)return fail('Название: от 2 до 32 букв, цифр, пробелов или знаков . & -');
+  if(name===salonStudioName(p))return fail('Название уже установлено');
+  p.owned.name=name;message='Новое название студии: '+name;
+ }else if(cmd.type==='salon_acquire'){
   if(cmd.sequence!==s.world.sequence[role]||!isSalonLead(cmd.client))return fail('Предложение уже изменилось');
   const id=cmd.client,reason=salonLeadDenial(s,role,id);if(reason)return fail(reason);
   (p.leads??={})[id]=s.clock.day;const offer=SALON_LEADS[id];

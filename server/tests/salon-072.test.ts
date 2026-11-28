@@ -10,7 +10,7 @@ import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
 import {SALON_CASES,salonChoice} from '../../src/shared/salonCases';
-import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_LEADS,isSalonLead,salonTrust,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBestResult,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {normalizeSalonStudioName,salonStudioName,SALON_DEFAULT_STUDIO_NAME,SALON_RENTED_NAME,SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_LEADS,isSalonLead,salonTrust,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBestResult,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -391,4 +391,21 @@ test('Salon portfolio retains best actual work and provides nonbinding return ad
  const bad=structuredClone(s.salon!);bad.clients![id]!.best!.client='care-budget';assert.equal(validSalon(bad),false);
  const dir=mkdtempSync(join(tmpdir(),'sim-salon-portfolio-'));
  try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.deepEqual(salonPortfolio(s)[0],second);assert.ok(validSalon(s.salon!));}finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Owned studio identity is owner-only, validated, free, replay-safe and persisted',()=>{
+ let s=studio(fresh());s=op(s,{type:'salon_rent'});
+ const rename=(name:unknown)=>({type:'salon_rename',name,sequence:s.world.sequence.alina});
+ assert.equal(salonStudioName(s.salon),SALON_RENTED_NAME);
+ assert.equal(applyWorld(s,'alina',rename('Линия света')).ok,false);
+ s.salon!.owned={day:s.clock.day};assert.equal(salonStudioName(s.salon),SALON_DEFAULT_STUDIO_NAME);
+ assert.equal(normalizeSalonStudioName('  Линия   света  '),'Линия света');
+ for(const name of ['', 'a', 'а'.repeat(33), '<script>', 'x\ny', 'abc\u202e', 15, null, {}, ['Studio']])assert.equal(applyWorld(s,'alina',rename(name)).ok,false,String(name));
+ assert.equal(applyWorld(s,'vlad',rename('Luna')).ok,false);
+ const away=op(s,{type:'approach',place:'salon',station:'salon-chair'});assert.equal(applyWorld(away,'alina',{...rename('Luna'),sequence:away.world.sequence.alina}).ok,false);
+ const cash=s.money,spent=s.salon!.spent,sequence=s.world.sequence.alina,cmd=rename('  Линия   света  ');
+ s=op(s,cmd);assert.equal(salonStudioName(s.salon),'Линия света');assert.equal(s.money,cash);assert.equal(s.salon!.spent,spent);assert.equal(s.world.sequence.alina,sequence+1);
+ assert.equal(applyWorld(s,'alina',cmd).ok,false);assert.equal(applyWorld(s,'alina',rename('Линия света')).ok,false);
+ assert.ok(validSalon(s.salon!));for(const badName of ['', ' x ', '<x>', 'а'.repeat(33)]){const bad=structuredClone(s.salon!);bad.owned!.name=badName;assert.equal(validSalon(bad),false);}
+ const dir=mkdtempSync(join(tmpdir(),'sim-salon-name-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(salonStudioName(s.salon),'Линия света');s=op(s,rename('ALINA & CO'));assert.equal(salonStudioName(s.salon),'ALINA & CO');}finally{rmSync(dir,{recursive:true,force:true});}
 });

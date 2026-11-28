@@ -1570,4 +1570,5 @@ h1 { margin: -4px 0 0; color: #415745; font-weight: 900; font-size: 26px; letter
 .salon-case > small { line-height:1.35; font-size:11px; }
 .salon-case .salon-case-hint { color:#687b69; font-weight:600; }
 .salon-case .action-button { display:grid; gap:2px; min-height:44px; padding:7px 9px; background:#fffdf5; }
+.salon-studio-name { width:100%; min-width:0; box-sizing:border-box; min-height:44px; padding:9px 10px; border:1px solid #c5d2c0; border-radius:9px; background:#fffdf5; color:#344e42; font-size:16px; }
 .salon-case .action-button small { font-size:10px; font-weight:600; line-height:1.3; }
