@@ -1001,3 +1001,56 @@ test('Both beginners finish independent work on a shared life clock without arti
  assert.ok(s.characters.vlad.hunger<100&&s.characters.alina.hunger<100);assert.ok(s.characters.vlad.bladder<100&&s.characters.alina.bladder<100);
  assert.ok(validFlagship(s.flagship));console.log('COOP_CLOCK',JSON.stringify({money:s.money,clock:s.clock,vladHunger:s.characters.vlad.hunger,alinaHunger:s.characters.alina.hunger,vladBladder:s.characters.vlad.bladder,alinaBladder:s.characters.alina.bladder}));
 });
+
+import {applyFoodAction} from '../food';
+import {applyAction} from '../logic';
+import {recoverSleep} from '../timeControl';
+import {settleFamilyServices} from '../services';
+import {serviceAvailable} from '../../src/shared/services';
+import {ingredientList} from '../../src/shared/food';
+test('Eleven shared household days: two careers, real meals, recovery, bills and exact cash reconciliation',()=>{
+ let s=fresh();const roles=['vlad','alina'] as const,startMoney=s.money,startAt=gameMinutes(s.clock);
+ let elapsed=0,stages=0,meals=0,groceries=0;
+ const jobs={vlad:['coffee-site','pet-bot','portfolio-web'],alina:['care-first','care-budget','care-course']};
+ const next={vlad:0,alina:0};
+ const tick=(minutes:number,sleep=false)=>{
+  if(minutes<=0)return;const before=s.money;s=advanceLife(s,minutes,roles);elapsed+=minutes;
+  if(sleep)recoverSleep(s,minutes,new Map([['vlad','full'],['alina','full']]));
+  s=settleCompletedShifts(s).state;settleFamilyServices(s,s.money>before);
+ };
+ const action=(role:CharacterId,id:string)=>{const a=applyAction(s,role,id);assert.ok(a.ok,a.ok?'':a.reason);s=a.state;};
+ const meal=()=>{for(const [id,count] of ingredientList('omelette'))while(s.pantry[id]<count){const a=applyFoodAction(s,'alina',{type:'buy',item:id});assert.ok(a.ok,a.ok?'':a.reason);groceries+=s.money-a.state.money;s=a.state;}
+  const cooked=applyFoodAction(s,'alina',{type:'cook',recipe:'omelette'},()=>.9);assert.ok(cooked.ok,cooked.ok?'':cooked.reason);s=cooked.state;
+  for(const role of roles){const ate=applyFoodAction(s,role,{type:'eat',recipe:'omelette'},()=>.9);assert.ok(ate.ok,ate.ok?'':ate.reason);s=ate.state;meals++;}
+  action('vlad','kitchenDishes');
+ };
+ for(let day=0;day<11;day++){
+  const morning=gameMinutes(s.clock);
+  for(const role of roles){action(role,'toiletUse');action(role,'bathShower');}
+  meal();tick(30);
+  for(const role of roles){
+   if(!s.flagship[role].project&&next[role]<jobs[role].length){const id=jobs[role][next[role]++];const accepted=applyFlagship(s,role,{type:'flagship_accept',contract:id});assert.ok(accepted.ok,id+': '+(accepted.ok?'':accepted.reason));s=accepted.state;}
+   const a=s.flagship[role].project;if(!a)continue;
+   if(pendingIncident(a)){const d=applyFlagship(s,role,{type:'flagship_decide',id:a.id,choice:0});assert.ok(d.ok,d.ok?'':d.reason);s=d.state;}
+   s=start(s,role,1);stages++;
+  }
+  const events=roles.flatMap(role=>{const shift=s.activeShifts[role];return shift?[...(shift.quests??[]).map(run=>({at:run.at,role,shift,run})),{at:shift.endsAt,role,shift,run:undefined}]:[];}).sort((a,b)=>a.at-b.at);
+  for(const e of events){tick(e.at-gameMinutes(s.clock));if(e.run){const answer=answerHomeQuest(s,e.role,e.run.nonce,correctQuestChoice(homeQuestContent(e.shift,e.run)!,e.run));assert.ok(answer.ok,answer.ok?'':answer.reason);s=answer.state;}}
+  for(const role of roles)action(role,'toiletUse');
+  meal();tick(30);
+  for(const role of roles){action(role,'sofaRead');action(role,'sofaCall');action(role,'sofaRest');}
+  const evening=morning+16*60;while(gameMinutes(s.clock)<evening){tick(Math.min(120,evening-gameMinutes(s.clock)));for(const role of roles)if(s.characters[role].bladder<45)action(role,'toiletUse');}
+  for(const role of roles){action(role,'toiletUse');s.characters[role].pose='sleep';}
+  tick(8*60,true);
+  for(const role of roles){assert.ok(s.characters[role].energy>=25);assert.ok(s.characters[role].hunger>=20);assert.ok(s.characters[role].bladder>=0);}
+  assert.equal(gameMinutes(s.clock),morning+1440);assert.ok(s.money>=0);
+ }
+ assert.equal(s.flagship.vlad.completed,3);assert.equal(s.flagship.alina.completed,3);
+ const bills=s.billing.bills.filter(b=>b.paidAt!==null);assert.equal(bills.length,3);assert.ok(serviceAvailable(s.billing,'internet',gameMinutes(s.clock)));assert.equal(new Set(bills.map(b=>b.id)).size,3);
+ const income=roles.reduce((n,r)=>n+s.flagship[r].history.reduce((a,h)=>a+h.pay,0),0),cost=bills.reduce((n,b)=>n+b.amount,0);
+ assert.equal(s.money,startMoney+income-groceries-cost);
+ const before=s.money;settleFamilyServices(s,true);assert.equal(s.money,before);
+ assert.equal(elapsed,11*1440);assert.equal(gameMinutes(s.clock)-startAt,elapsed);assert.ok(validFlagship(s.flagship));
+ const dir=mkdtempSync(join(tmpdir(),'sim-household-careers-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.equal(back.money,s.money);assert.deepEqual(back.flagship,s.flagship);assert.deepEqual(back.billing,s.billing);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('HOUSEHOLD_JOURNEY',JSON.stringify({days:11,stages,meals,groceries,bills:cost,income,balance:s.money,needs:Object.fromEntries(roles.map(r=>[r,{energy:s.characters[r].energy,hunger:s.characters[r].hunger,bladder:s.characters[r].bladder}]))}));
+});
