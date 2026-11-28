@@ -1,4 +1,4 @@
-import {devStudioSpeed,devStudioPreparationMinutes} from '../src/shared/devStudio';
+import {devStudioSpeed,devStudioPreparationMinutes,devStudioHelpEffects} from '../src/shared/devStudio';
 import {startProjectStage,settleProjectStage} from './flagship';
 import {projectSkillEffects} from '../src/shared/flagshipSkills';
 import {hairEffects} from '../src/shared/hairConsultation';
@@ -47,7 +47,7 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   const skill=marker&&isHomeJob(id)?projectSkillEffects(source.education.characters[role],id):undefined;
   const project=marker?source.flagship[role].project:undefined;
   const dev=project?devEffects(contractById(project.contract)!,project.workspace):undefined;
-  const duration=Math.round(hours*60*(100-homeSpeed-(skill?.speed??0))/100) +devStudioPreparationMinutes(source,role,project?.workspace,dev?.minutes??0)+(project?hairEffects(contractById(project.contract)!,project).minutes:0);
+  const duration=Math.round(hours*60*(100-homeSpeed-(skill?.speed??0))/100) +devStudioPreparationMinutes(source,role,project?.workspace,dev?.minutes??0)+(project?hairEffects(contractById(project.contract)!,project).minutes:0)-devStudioHelpEffects(project).minutes;
   state.activeShifts[role]={job:id,hours,startedAt,endsAt:startedAt+duration,targetPay,...(home&&computerDevice(device)?{homeDevice:device,homeSpeed}:{})};
   if(flagship!==undefined){if(skill)Object.assign(state.activeShifts[role]!,{flagshipSpeed:skill.speed,flagshipQuality:skill.quality});const reason=startProjectStage(state,role,id,flagship);if(reason)return {ok:false,reason};}
   if(isHomeJob(id)){

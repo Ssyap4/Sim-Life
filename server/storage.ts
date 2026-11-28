@@ -54,7 +54,7 @@ import { BOOKS } from '../src/shared/homeLife';
 import { migrateEducation, validEducation } from './education';
 import {hairEffects} from '../src/shared/hairConsultation';
 import {devEffects} from '../src/shared/devWorkspace';
-import {devStudioPreparationMinutes} from '../src/shared/devStudio';
+import {devStudioPreparationMinutes,devStudioHelpEffects} from '../src/shared/devStudio';
 import {initialFlagship,validFlagship,validStageMark,contractById} from '../src/shared/flagship';
 import { recoverCareers, validCareers } from './careers';
 import { initialCareers } from '../src/shared/careers';
@@ -211,7 +211,7 @@ const isValidState = (value: unknown): value is GameState => {
       if(shift.flagshipQuality!==undefined&&(!shift.flagship||!Number.isInteger(shift.flagshipQuality)||Number(shift.flagshipQuality)<0||Number(shift.flagshipQuality)>10))return false;
       if(!validHomeQuests(shift))return false;
       const project=shift.flagship?(state.flagship as import('../src/shared/flagship').FlagshipState)[role as 'vlad'|'alina'].project:undefined;
-      const devMinutes=project?devStudioPreparationMinutes(state as unknown as import('../src/shared/protocol').GameState,role as 'vlad'|'alina',project.workspace,devEffects(contractById(project.contract)!,project.workspace).minutes)+hairEffects(contractById(project.contract)!,project).minutes:0;
+      const devMinutes=project?devStudioPreparationMinutes(state as unknown as import('../src/shared/protocol').GameState,role as 'vlad'|'alina',project.workspace,devEffects(contractById(project.contract)!,project.workspace).minutes)+hairEffects(contractById(project.contract)!,project).minutes-devStudioHelpEffects(project).minutes:0;
       const hours=shift.hours;
       return Number.isSafeInteger(hours) &&
         Number(hours) >= (isHomeJob(shift.job)?2:JOBS[shift.job].hoursMin) &&

@@ -1,4 +1,4 @@
-import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract,DEV_STUDIO_EQUIPMENT,isDevStudioEquipment,devStudioEquipmentDenial} from '../src/shared/devStudio';
+import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract,DEV_STUDIO_EQUIPMENT,isDevStudioEquipment,devStudioEquipmentDenial,DEV_STUDIO_TEAM,isDevStudioSpecialist,devStudioHelpDenial,devStudioHelpEffects} from '../src/shared/devStudio';
 import {applyProduct,cancelProduct,finishProduct} from './ownProducts';
 import {productRef} from '../src/shared/ownProducts';
 import {serviceAvailable} from '../src/shared/services';
@@ -19,6 +19,11 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  const now=gameMinutes(source.clock),p=source.flagship[role];
  if(source.activeShifts[role]||source.careers.residents[role].shift)return deny('Сначала закончи смену');
  const s=structuredClone(source),next=s.flagship[role];
+ if(command.type==='studio_delegate'){
+  const a=next.project,c=contractById(a?.contract),id=command.specialist,reason=devStudioHelpDenial(source,role,c,id);
+  if(reason||!a||!isDevStudioSpecialist(id)||command.id!==a.id||command.stage!==a.scores.length)return deny(reason??'Этап уже изменился');
+  const q=DEV_STUDIO_TEAM[id];a.studioHelp={stage:a.scores.length,specialist:id};a.spent+=q.price;s.money-=q.price;addLedger(s,'vlad','expense','work',q.price,'Помощь специалиста · '+q.name);s.revision++;return {ok:true as const,state:s,message:q.name+' · помощь оплачена, результат учтён при работе над этапом'};
+ }
  if(command.type==='studio_buy'){
   const id=command.equipment,reason=devStudioEquipmentDenial(source,role,id);if(reason||!isDevStudioEquipment(id))return deny(reason??'Неизвестное оборудование');
   const d=next.studio!,q=DEV_STUDIO_EQUIPMENT[id];(d.equipment??={})[id]=true;d.spent+=q.price;s.money-=q.price;addLedger(s,'vlad','expense','work',q.price,q.name+' · студия');s.revision++;return {ok:true as const,state:s,message:'Установлено: '+q.name};
@@ -89,8 +94,8 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  if(early)return {payment:0,message:'Этап прерван. Прогресс проекта сохранён, этап можно повторить.'};
  const quests=shift.quests??[],accuracy=quests.length?quests.filter(q=>q.result==='correct').length/quests.length:0;
  const decision=chosenIncident(a);
- const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0) +devEffects(c,a.workspace).quality+hairEffects(c,a).quality+(m.stage===1?(decision?.quality??0):0));
- a.scores.push(score);delete a.workspace;
+ const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0) +devEffects(c,a.workspace).quality+hairEffects(c,a).quality+devStudioHelpEffects(a).quality+(m.stage===1?(decision?.quality??0):0));
+ a.scores.push(score);delete a.workspace;delete a.studioHelp;
  if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%.'+(productRef(a.contract)?' Работа над собственным продуктом.':' Оплата при сдаче.')};
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);
  if(productRef(a.contract))return {payment:0,message:finishProduct(s,a,quality,now)!};

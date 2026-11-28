@@ -1,5 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
-import {DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,isDevStudioContract,validDevStudio,type DevStudio,type DevStudioCommand} from './devStudio';
+import {DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,isDevStudioContract,validDevStudio,validDevStudioHelp,type DevStudioHelp,type DevStudio,type DevStudioCommand} from './devStudio';
 import {PRODUCT_CONTRACTS,productRef,validProducts,type Products,type ProductCommand} from './ownProducts';
 import {validHairConsultation,validHairRecord,type HairConsultation,type HairAction} from './hairConsultation';
 import {validWorkspace,type DevWorkspace,type DevAction} from './devWorkspace';
@@ -41,7 +41,7 @@ export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,st
  hairLesson:['Основная программа','Подробный разбор примеров','Дополнительные материалы занятия'],
 };
 export type StageMark={id:number;stage:number;approach:Approach};
-export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number;workspace?:DevWorkspace;hair?:HairConsultation};
+export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number;workspace?:DevWorkspace;hair?:HairConsultation;studioHelp?:DevStudioHelp};
 export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean;decision?:number};
 export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>;products?:Products;studio?:DevStudio};
 export type FlagshipState=Record<CharacterId,Profile>;
@@ -69,7 +69,7 @@ export function validFlagship(value:unknown):value is FlagshipState{
  if(p.clients!==undefined&&(!p.clients||typeof p.clients!=='object'||Array.isArray(p.clients)||Object.keys(p.clients).length>ALL_CONTRACTS.length||!Object.entries(p.clients).every(([key,v])=>owner(key)&&clientKey(key)===key&&Object.hasOwn(CLIENTS,key)&&v&&integer(v.trust,0,100)&&integer(v.completed,0,1e9)&&integer(v.cancelled,0,1e9)&&integer(v.totalPaid,0,1e14)&&integer(v.lastAt,0,1e12)&&integer(v.lastQuality,0,100)&&typeof v.lastReview==='string'&&v.lastReview.length<=400&&validHairRecord(key,v.hair,v.completed))))return false;
  if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!allIncidents[h.contract]&&integer(h.decision,0,allIncidents[h.contract].choices.length-1))))return false;
  const a=p.project;if(a===null)return true;
- const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!allIncidents[a.contract]&&integer(a.decision,0,allIncidents[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!allIncidents[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9)&&validWorkspace(c,a)&&validHairConsultation(c,a);
+ const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!allIncidents[a.contract]&&integer(a.decision,0,allIncidents[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!allIncidents[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9)&&validWorkspace(c,a)&&validHairConsultation(c,a)&&validDevStudioHelp(p,c,a);
  });
 }
 export function validStageMark(s:FlagshipState|undefined,r:CharacterId,job:unknown,mark:unknown):mark is StageMark{

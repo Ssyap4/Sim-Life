@@ -1,5 +1,5 @@
 import type {GameState,CharacterId} from './protocol';
-import type {Contract,Profile} from './flagship';
+import type {Contract,Profile,Project} from './flagship';
 import type {Incident,IncidentChoice} from './flagshipContent';
 import {skillRank} from './education';
 import {gameMinutes} from './life';
@@ -21,7 +21,7 @@ export function devStudioEquipmentDenial(s:GameState,role:CharacterId,id:unknown
  if(skillRank(s.education.characters.vlad.xp.technology).level<q.technology)return 'Технологии '+q.technology+' ур.';
  if(s.money<q.price)return 'Не хватает средств';
 }
-export type DevStudioCommand={type:'studio_open';name:string}|{type:'studio_rename';name:string;expectedName:string}|{type:'studio_buy';equipment:DevStudioEquipment};
+export type DevStudioCommand={type:'studio_open';name:string}|{type:'studio_rename';name:string;expectedName:string}|{type:'studio_buy';equipment:DevStudioEquipment}|{type:'studio_delegate';id:number;stage:number;specialist:DevStudioSpecialist};
 export function normalizeDevStudioName(value:unknown):string|undefined{
  if(typeof value!=='string'||value.length>128||/[\p{C}\r\n]/u.test(value))return;
  const name=value.normalize('NFC').trim().replace(/ +/g,' ');if([...name].length<2||[...name].length>32||! /^(?:[\p{L}\p{N}])[\p{L}\p{M}\p{N} .&’'«»\-]*$/u.test(name))return;return name;
@@ -41,6 +41,23 @@ export function devStudioDenial(s:GameState,role:CharacterId,rename=false){
  if(p.studio)return 'Студия уже открыта';if(p.project)return 'Сначала закончи активный проект';
  const v=devStudioProgress(s),q=DEV_STUDIO_REQUIREMENTS;if(v.completed<q.completed||v.clients<q.clients||v.reputation<q.reputation||v.technology<q.technology||v.organization<q.organization)return 'Не выполнены условия открытия студии';
  if(s.money<DEV_STUDIO_PRICE)return 'Не хватает средств';
+}
+export const DEV_STUDIO_TEAM={frontend:{name:'Михаил',role:'Разработчик интерфейсов',price:950,skill:'organization',level:3,jobs:['vibeSite'],minutes:25,quality:2,detail:'Подготовит компоненты и адаптивную вёрстку.'},qa:{name:'Дарья',role:'QA-инженер',price:800,skill:'organization',level:3,jobs:['automation','gameFix','vibeBot'],minutes:20,quality:4,detail:'Разберёт крайние случаи и подготовит замечания к сборке.'}} as const;
+export type DevStudioSpecialist=keyof typeof DEV_STUDIO_TEAM;
+export type DevStudioHelp={stage:number;specialist:DevStudioSpecialist};
+export const isDevStudioSpecialist=(id:unknown):id is DevStudioSpecialist=>typeof id==='string'&&Object.hasOwn(DEV_STUDIO_TEAM,id);
+export function validDevStudioHelp(p:Profile,c:Contract,a:Project){const h=a.studioHelp;if(h===undefined)return true;return !!p.studio&&isDevStudioContract(c.id)&&!!h&&typeof h==='object'&&h.stage===a.scores.length&&isDevStudioSpecialist(h.specialist)&&(DEV_STUDIO_TEAM[h.specialist].jobs as readonly string[]).includes(c.stages[h.stage]?.job)&&a.spent>=DEV_STUDIO_TEAM[h.specialist].price;}
+export function devStudioHelpEffects(a:Project|null|undefined){const h=a?.studioHelp;return h&&isDevStudioSpecialist(h.specialist)?{minutes:DEV_STUDIO_TEAM[h.specialist].minutes,quality:DEV_STUDIO_TEAM[h.specialist].quality}:{minutes:0,quality:0};}
+export function devStudioHelpDenial(s:GameState,role:CharacterId,c:Contract|undefined,id:unknown){
+ const p=s.flagship.vlad,a=p.project;if(!isDevStudioSpecialist(id))return 'Неизвестный специалист';
+ if(role!=='vlad'||!p.studio||s.world.places.vlad!=='dev-studio')return 'Нужна собственная студия Влада';
+ if(!a||!c||a.contract!==c.id||!isDevStudioContract(c.id))return 'Помощь доступна для крупного клиентского проекта студии';
+ if(s.activeShifts.vlad||s.careers.residents.vlad.shift)return 'Сначала закончи смену';
+ if(a.scores.length===1&&a.decision===undefined)return 'Согласуй условия с клиентом';
+ if(a.studioHelp)return 'Помощь на этот этап уже оплачена';
+ const q=DEV_STUDIO_TEAM[id];if(!(q.jobs as readonly string[]).includes(c.stages[a.scores.length]?.job))return 'Специализация не подходит текущему этапу';
+ if(skillRank(s.education.characters.vlad.xp[q.skill]).level<q.level)return 'Организация '+q.level+' ур.';
+ if(s.money<q.price)return 'Не хватает средств';
 }
 export const DEV_STUDIO_CONTRACTS:Contract[]=[
  {id:'studio-clinic',owner:'vlad',client:'Сеть клиник «Вектор»',title:'Платформа записи для сети клиник',brief:'Единый календарь филиалов, роли персонала, защита от дублей и восстановление после потери связи.',pay:27500,days:5,unlock:5,stages:[{title:'Права и сценарии персонала',job:'automation'},{title:'Общий календарь',job:'vibeSite'},{title:'Очередь запросов после сбоя',job:'vibeBot'},{title:'Приёмка на тестовом стенде',job:'gameFix'}]},

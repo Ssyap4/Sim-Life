@@ -1,4 +1,4 @@
-import {DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment} from './shared/devStudio';
+import {DEV_STUDIO_TEAM,devStudioHelpDenial,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment} from './shared/devStudio';
 import {pendingIncident,chosenIncident,contractById,type FlagshipCommand} from './shared/flagship';
 import {decisionSkillNeed} from './shared/flagshipSkills';
 import {devModule,devTests,devActionDenial,devEffects,type DevAction} from './shared/devWorkspace';
@@ -375,6 +375,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
             if(incident){options.append(element('p','',incident.prompt));for(const [choice,d] of incident.choices.entries()){const need=decisionSkillNeed(profile,c.id,choice);options.append(element('small','',d.label+' · '+(d.cost?formatRub(d.cost):'без расходов')+(d.extraMinutes?' · срок +'+d.extraMinutes/60+' ч.':'')+(d.payPercent?' · оплата '+(d.payPercent>0?'+':'')+d.payPercent+'%':'')+(need?' · '+need.label+' '+need.level+'/'+need.need:'')),button('Согласовать: '+d.label,()=>studioCommand?.({type:'flagship_decide',id:p.id,choice}),blocked||place.money<d.cost||!!need&&need.level<need.need));}}
             else options.append(element('small','',chosen?'Согласовано: '+chosen.feedback:'Пока нет новых вопросов от заказчика.'));
           }
+          if(p&&c){options.append(element('strong','','Команда проекта'));if(p.studioHelp){const q=DEV_STUDIO_TEAM[p.studioHelp.specialist];options.append(element('small','',q.name+' · '+q.role+' · оплачено · экономия '+q.minutes+' мин. · качество +'+q.quality));}else for(const id of Object.keys(DEV_STUDIO_TEAM) as DevStudioSpecialist[]){const q=DEV_STUDIO_TEAM[id],reason=devStudioHelpDenial(place,role,c,id);options.append(element('small','',q.name+' · '+q.role+' · '+q.detail),element('small','','−'+q.minutes+' мин. · качество +'+q.quality+' · '+formatRub(q.price)),button('Поручить: '+q.name,()=>studioCommand?.({type:'studio_delegate',id:p.id,stage:p.scores.length,specialist:id}),blocked||!!reason));if(reason)options.append(element('small','',reason));}}
           options.append(button('Открыть карьеру',()=>{close();openCareer();}));
         }else{
           options.append(element('small','','Тестовый стенд · проверка текущей рабочей ветки'));
