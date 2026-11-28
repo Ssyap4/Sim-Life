@@ -648,8 +648,21 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     for(const [x,z] of [[5.20,-.35],[-5.25,.25]]){shape(floor,[.20,.40,.20],[x,.20,z],0xbda991,drum);for(let i=0;i<6;i++){const a=i*2.39996;const leaf=shape(floor,[.12,.32,.085],[x+.12*Math.cos(a),.61+(i%3)*.10,z+.12*Math.sin(a)],i%2?0x829e77:0x648366,orb);leaf.rotation.z=.42*Math.cos(a);leaf.rotation.x=.45*Math.sin(a);}}
     shape(floor,[.12,2.15,1.15],[-5.88,1.34,-.92],0xb1bea9,softCube);
     for(const y of [.90,1.45,2.0])shape(floor,[.025,.37,.67],[-5.80,y,-.92],0xe9dfd0,softCube);
+    // Optional equipment stays on existing fixtures/wall surfaces; no new
+    // floor obstacles and no modification to the tested stylist contact rig.
+    const upgrades={ergonomic:new THREE.Group(),diagnostic:new THREE.Group(),storage:new THREE.Group()};
+    for(const [id,g] of Object.entries(upgrades)){g.name='Salon upgrade '+id;g.visible=false;floor.add(g);}
+    // The ergonomic kit is an adjustable support and padded anti-fatigue mat.
+    shape(upgrades.ergonomic,[1.12,.025,.74],[1.8,.028,-2.66],0x525b59,softCube);
+    for(const side of [-1,1])shape(upgrades.ergonomic,[.12,.045,.30],[1.8+side*.37,.045,-2.66],0x65706b,softCube);
+    // Diagnostic light mounted on the existing wall mirror.
+    shape(upgrades.diagnostic,[1.76,.10,.10],[1.8,2.24,-4.73],0x6d7774,softCube);
+    const diagnosticStrip=shape(upgrades.diagnostic,[1.61,.043,.045],[1.8,2.23,-4.65],0xfff5df,softCube);
+    const diagnosticMat=(diagnosticStrip.material as THREE.MeshStandardMaterial).clone();diagnosticMat.emissive.setHex(0xffefd7);diagnosticMat.emissiveIntensity=.9;diagnosticStrip.material=diagnosticMat;materials.push(diagnosticMat);
+    // Storage kit fills the existing retail display, no footprint change.
+    for(let i=0;i<3;i++)for(let j=0;j<3;j++){shape(upgrades.storage,[.21,.17,.19],[4.32+j*.31,.53+i*.48,-4.39],0xc6b69b,softCube);shape(upgrades.storage,[.16,.045,.018],[4.32+j*.31,.55+i*.48,-4.28],0xeee7d9);}
     const client=buildSalonClient(root,materials);disposeSalon=client.dispose;
-    animateCafe=(seconds)=>client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);
+    animateCafe=(seconds)=>{for(const [id,g] of Object.entries(upgrades))g.visible=root.userData.salonEquipment?.[id]===true;root.userData.salonEquipmentQA=Object.fromEntries(Object.entries(upgrades).map(([id,g])=>[id,g.visible]));client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);};
   } else if(place==='barber'){
     shape(floor,[12.3,.36,10.3],[0,-.20,0],0x514637,cube);shape(floor,[12,.06,10],[0,-.03,0],0x7e6550,cube);
     for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)shape(floor,[.985,.012,.985],[x,.007,z],(Math.round(x+z)%2)?0x8b6e55:0x9b8065,cube);

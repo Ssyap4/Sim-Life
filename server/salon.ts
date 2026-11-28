@@ -1,4 +1,4 @@
-import {SALON_RENT,SALON_ROOM_PRICE,salonRoomDenial,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonClientRecord,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
+import {SALON_RENT,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonClientRecord,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -10,7 +10,11 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  const s=structuredClone(source),p=s.salon??=initialSalon(),now=gameMinutes(s.clock);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_buy_room'){
+ if(cmd.type==='salon_buy_equipment'){
+  if(cmd.sequence!==s.world.sequence[role]||!isSalonEquipment(cmd.equipment))return fail('Предложение уже изменилось');
+  const id=cmd.equipment,reason=salonEquipmentDenial(s,role,id);if(reason)return fail(reason);
+  (p.owned!.equipment??={})[id]=true;expense(SALON_EQUIPMENT[id].price,'Студия · '+SALON_EQUIPMENT[id].name);message='Установлено: '+SALON_EQUIPMENT[id].name;
+ }else if(cmd.type==='salon_buy_room'){
   if(cmd.sequence!==s.world.sequence[role])return fail('Предложение уже изменилось');
   const reason=salonRoomDenial(s,role);if(reason)return fail(reason);
   p.owned={day:s.clock.day};expense(SALON_ROOM_PRICE,'Студия · выкуп оборудованного кабинета');message='У Алины теперь свой кабинет! Ежедневная аренда больше не нужна.';
@@ -22,10 +26,10 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  }else if(cmd.type==='salon_stock'){
   if(cmd.sequence!==s.world.sequence[role])return fail('Покупка уже обработана');
   const m=cmd.material??'basic';if(!isSalonMaterial(m))return fail('Неизвестный материал');
-  const spec=SALON_MATERIALS[m],stock=salonStock(p,m);
-  if(stock+3>spec.cap||s.money<spec.price)return fail('Нет места или недостаточно денег');
+  const spec=SALON_MATERIALS[m],stock=salonStock(p,m),price=salonStockPrice(p,m);
+  if(stock+3>salonStockCap(p,m)||s.money<price)return fail('Нет места или недостаточно денег');
   if(m==='basic')p.stock+=3;else (p.materials??={})[m]=stock+3;
-  s.world.sequence[role]++;expense(spec.price,spec.name+' · 3 набора');message='Материалы пополнены';
+  s.world.sequence[role]++;expense(price,spec.name+' · 3 набора');message='Материалы пополнены';
  }else if(cmd.type==='salon_book'){
   if(salonBookingActive(s))return fail('Уже есть запись');
   if(!isSalonClient(cmd.client)||!isSalonAction(cmd.service)||typeof cmd.at!=='number'||!salonSlots(now).includes(cmd.at))return fail('Выбери клиентку, услугу и время');
@@ -62,6 +66,6 @@ export function finishSalon(s:GameState,step:SalonStep){
  const client=s.flagship.alina.clients![b.client]!;client.trust=Math.max(0,Math.min(100,client.trust+(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision)?.trust??0)));
  s.money+=result.pay;addLedger(s,'alina','income','work',result.pay,'Студия · '+SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[a].name);
  practiceXP(s,'alina','salon:'+a,'practical',SALON_SERVICES[a].name,12,10);practiceXP(s,'alina','salon:client:'+b.client,'communication','Очная консультация',8,8);
- s.characters.alina.energy=Math.max(0,s.characters.alina.energy-7);s.characters.alina.pose='idle';delete p.booking;
+ s.characters.alina.energy=Math.max(0,s.characters.alina.energy-salonEnergyCost(p));s.characters.alina.pose='idle';delete p.booking;
  return SALON_SERVICES[a].name+' · '+result.quality+'% · '+formatRub(result.pay);
 }
