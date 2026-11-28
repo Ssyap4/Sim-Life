@@ -1,4 +1,5 @@
 import {careBonuses} from '../src/shared/vanity';
+import {advanceSalonInbox} from '../src/shared/salonInbox';
 import {
   type GameState, type CharacterId,
 } from '../src/shared/protocol';
@@ -59,6 +60,7 @@ export function advanceLife(source: GameState, gameMinutes: number,
     }
   }
   if(online.length){advanceVacuum(state,gameMinutes);advanceSpeakers(state);}
+  if(online.length)advanceSalonInbox(state);
   protectNeeds(state);
   state.revision++;
   return state;

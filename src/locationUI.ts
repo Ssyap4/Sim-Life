@@ -50,6 +50,8 @@ import {VENUE_GAMES} from './shared/venue';
 import {SPA_PASSES,SPA_ACTIVITIES,SPA_MASSAGE_PRICE,spaDenial} from './shared/spa';
 import {normalizeSalonStudioName,salonStudioName,salonExpanded,salonStudioProgress,salonStudioDenial,SALON_STUDIO_PRICE,SALON_STUDIO_REQUIREMENTS,SALON_RENT,SALON_ROOM_PRICE,SALON_ROOM_REQUIREMENTS,SALON_LEADS,salonLeadDenial,salonTrust,type SalonLead,SALON_EQUIPMENT,salonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,type SalonEquipment,salonRoomProgress,salonRoomDenial,SALON_MATERIALS,salonMaterial,salonStock,salonFit,salonServiceDenial,isSalonSignature,salonRequiredUnits,salonReturnCase,salonDecisionDenial,type SalonMaterial,SALON_CLIENTS,SALON_SERVICES,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBefore,salonCurrentBooking,salonBookings,salonAvailableSlots,salonPlannedStock,salonScheduleLimit,salonBookingActive,salonNextStep,SALON_STEP_LABELS,type SalonClient,type SalonAction} from './shared/salon';
 import {salonCase,salonChoice} from './shared/salonCases';
+import {salonRequestList,SALON_REQUEST_SOURCES,salonContactLimit} from './shared/salonInbox';
+import {GENERATED_GOALS} from './shared/salonGenerated';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
 import {FITNESS_PASSES,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,SAUNA_PRICE,type FitnessPass} from './shared/fitness';
@@ -433,6 +435,11 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
            const id=key as SalonLead,acquired=!!p.leads?.[id],reason=salonLeadDenial(place,role,id);
            marketing.append(element('small','',d.label+' · '+SALON_CLIENTS[id].name+(reason&&!acquired?' · '+reason:'')),button(acquired?'В клиентской базе':('Познакомиться · '+SALON_CLIENTS[id].name+' · '+(d.price?formatRub(d.price):'бесплатно')),()=>transaction({type:'salon_acquire',client:id,sequence:place.world.sequence[role]}),!!reason||pending!==null));
           }options.append(marketing);
+          const requests=salonRequestList(place),inbox=element('details','salon-case');inbox.dataset.salonSection='requests';inbox.open=openSalon.has('requests');
+          inbox.append(element('summary','','Новые заявки · '+requests.length),element('small','','Контакты '+(p.inbox?.accepted.length??0)+'/'+salonContactLimit(place)+' · заявки не создают запись автоматически. Новые контакты пока только сохраняются.'));
+          if(!requests.length)inbox.append(element('small','','Новых обращений пока нет.'));
+          for(const r of requests){const c=r.profile;inbox.append(element('strong','',c.first+' '+c.last+' · '+c.age+' лет'),element('small','',SALON_REQUEST_SOURCES[r.source]+' · '+GENERATED_GOALS[c.goal].label+' · бюджет '+formatRub(c.budget)),button('Сохранить контакт',()=>transaction({type:'salon_request',client:r.id,accept:true,sequence:place.world.sequence[role]}),pending!==null||(p.inbox?.accepted.length??0)>=salonContactLimit(place)),button('Отклонить',()=>transaction({type:'salon_request',client:r.id,accept:false,sequence:place.world.sequence[role]}),pending!==null));}
+          options.append(inbox);
         }
         else{
           options.append(button(p?.rentDay===day?'Аренда оплачена':'Арендовать на день · '+formatRub(SALON_RENT),()=>transaction({type:'salon_rent'}),role!=='alina'||p?.rentDay===day||place.money<SALON_RENT));

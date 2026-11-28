@@ -3,6 +3,7 @@ import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
 import {practiceXP} from './education';
+import {salonRequestDecision} from '../src/shared/salonInbox';
 import {salonChoice,isSalonChoice} from '../src/shared/salonCases';
 const fail=(reason:string)=>({ok:false as const,reason});
 export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,unknown>){
@@ -11,7 +12,11 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  syncSalonBookings(s);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_expand'){
+ if(cmd.type==='salon_request'){
+  if(cmd.sequence!==s.world.sequence[role]||typeof cmd.accept!=='boolean')return fail('Заявка уже изменилась');
+  const reason=salonRequestDecision(s,role,cmd.client,cmd.accept);if(reason)return fail(reason);
+  message=cmd.accept?'Контакт сохранён':'Заявка закрыта';
+ }else if(cmd.type==='salon_expand'){
   if(cmd.sequence!==s.world.sequence[role])return fail('Предложение уже изменилось');
   const reason=salonStudioDenial(s,role);if(reason)return fail(reason);
   p.owned!.studioDay=s.clock.day;expense(SALON_STUDIO_PRICE,'Студия · расширение и оснащение');message='Собственная студия расширена! Больше записей и места для материалов.';

@@ -1,4 +1,5 @@
 import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_EXPANSION_REQUIREMENTS,DEV_STUDIO_HIRE,devStudioExpansionProgress,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpDenial,devStudioHelpEffects,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment,DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
+import {salonRequestList} from './shared/salonInbox';
 import {salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
@@ -268,6 +269,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const material=PROFESSIONAL_MATERIALS.find(m=>m.skill===need.skill&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0)??MATERIALS.find(m=>m.skill===need.skill&&m.channel==='academy'&&!m.price&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0);
         if(material&&!homeOrders)card.append(button('Учиться · '+material.title,()=>education(material.id)));
        }section.append(card);
+       if(owned){const requests=block('Новые заявки',salonRequestList(state).length+' · сохранённых контактов '+(p?.inbox?.accepted.length??0));requests.append(node('small','Обращения можно просмотреть и сохранить на ресепшене. Запись не создаётся автоматически.'));section.append(requests);}
        const appointment=block('Мои записи',schedule.length+'/'+salonScheduleLimit(p)+' · '+(owned?'Своё помещение':salonHasAccess(state)?'Аренда оплачена':'Аренда оплачивается на месте'));
        if(!schedule.length)appointment.append(node('small','Записи оформляются в салоне.'));
        for(const b of schedule)appointment.append(node('p',SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[b.service].name),node('small',at(b.at)+(b.phase===2?' · осталось завершить укладку':b.phase===1?' · подготовка завершена':'')));section.append(appointment);
