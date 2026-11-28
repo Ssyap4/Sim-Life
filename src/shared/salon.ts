@@ -245,14 +245,14 @@ export function salonReturnCase(p:SalonState|undefined,b:SalonVisit):SalonReturn
  const last=salonClientRecord(p,b.client)?.last;if(!last)return;
  return last.quality<75?'recovery':last.after<85?'progress':'maintain';
 }
-export function salonRequiredUnits(b:SalonVisit){return SALON_SERVICES[b.service].units+(salonChoice(b.client,b.decision,b.returnCase,b.service)?.extra??0);}
+export function salonRequiredUnits(b:SalonVisit,p?:SalonState){return SALON_SERVICES[b.service].units+(salonChoice(b.client,b.decision,b.returnCase,b.service,p)?.extra??0);}
 export function salonDecisionDenial(s:GameState,role:CharacterId,index:unknown){
  const b=salonCurrentBooking(s);
  if(!b||b.phase!==1||b.startedDay!==s.clock.day)return 'Решение доступно после подготовки и до ухода';
  if(b.decision!==undefined)return 'Решение уже согласовано';
  if(!isSalonChoice(index))return 'Выбери вариант';
  const reason=salonDenial(s,role,b.service);if(reason)return reason;
- const choice=salonChoice(b.client,index,salonReturnCase(s.salon,b),b.service)!;
+ const choice=salonChoice(b.client,index,salonReturnCase(s.salon,b),b.service,s.salon)!;
  if(choice.skill&&skillRank(s.education.characters.alina.xp[choice.skill.id]).level<choice.skill.level)return 'Недостаточно навыка: '+(choice.skill.id==='attention'?'внимательность':'общение')+' '+choice.skill.level+' ур.';
  if(salonStock(s.salon,salonMaterial(b.service))<SALON_SERVICES[b.service].units+choice.extra)return 'Нужен дополнительный набор материалов';
  return;
@@ -263,7 +263,7 @@ export function salonDenial(s:GameState,role:CharacterId,a:SalonStep){
  if(!p||!salonHasAccess(s))return 'Оплати аренду на сегодня';
  if(!b||(!b.phase&&(now<b.at-30||now>b.at+90))||b.phase&&b.startedDay!==s.clock.day)return 'Нужна запись на подходящее время';
  if(salonNextStep(b)!==a)return 'Сначала выполни предыдущий этап';
- if(b.phase!==2&&salonStock(p,salonMaterial(b.service))<salonRequiredUnits(b))return 'Недостаточно материалов: '+SALON_MATERIALS[salonMaterial(b.service)].name;
+ if(b.phase!==2&&salonStock(p,salonMaterial(b.service))<salonRequiredUnits(b,p))return 'Недостаточно материалов: '+SALON_MATERIALS[salonMaterial(b.service)].name;
  const qualification=salonServiceDenial(s,b.client,b.service);if(qualification)return qualification;
  if(!b.phase&&(s.characters.alina.energy<25||s.characters.alina.hunger<20))return 'Сначала восстанови силы';
 }
@@ -292,7 +292,7 @@ export function salonScheduleDenial(s:GameState,id:SalonCustomer,at:number){
 }
 export const salonAvailableSlots=(s:GameState,id:SalonCustomer)=>salonSlots(gameMinutes(s.clock)).filter(at=>!salonScheduleDenial(s,id,at));
 export function salonPlannedStock(s:GameState,m:SalonMaterial){
- return salonBookings(s).filter(b=>b.phase!==2&&salonMaterial(b.service)===m).reduce((sum,b)=>sum+salonRequiredUnits(b),0);
+ return salonBookings(s).filter(b=>b.phase!==2&&salonMaterial(b.service)===m).reduce((sum,b)=>sum+salonRequiredUnits(b,s.salon),0);
 }
 export function salonBefore(s:GameState,id:SalonCustomer){
  const last=salonClientRecord(s.salon,id)?.last;return last?Math.max(salonCustomerSpec(s.salon,id).before,last.after-12):salonCustomerSpec(s.salon,id).before;
@@ -301,7 +301,7 @@ export function salonOutcome(s:GameState,id:SalonCustomer,a:SalonAction){
  const c=salonCustomerSpec(s.salon,id),d=SALON_SERVICES[a],p=s.education.characters.alina;
  const prior=isSalonClient(id)?s.flagship.alina.clients?.[id]:undefined,match=salonFit(id,a,s.salon);
  const plan=prior?.hair,fit=plan&&isSalonClient(id)?hairCase(id)?.plans[plan.lastPlan].fit??0:0;
- const booking=salonCurrentBooking(s),choice=booking?.client===id&&booking.service===a?salonChoice(id,booking.decision,booking.returnCase,booking.service):undefined;
+ const booking=salonCurrentBooking(s),choice=booking?.client===id&&booking.service===a?salonChoice(id,booking.decision,booking.returnCase,booking.service,s.salon):undefined;
  const quality=Math.max(0,Math.min(100,68+Math.min(15,skillRank(p.xp.practical).level*3)+Math.min(8,skillRank(p.xp.communication).level*2)+match+fit+(choice?.quality??0)+(salonEquipment(s.salon,'diagnostic')?4:0)));
  const base=salonBaseService(a),signature=isSalonSignature(a)&&match===8?.10:0;
  const before=salonBefore(s,id),after=Math.min(100,before+Math.max(3,Math.round((quality-40)*((base==='salonRepair'?.72:base==='salonMoisture'?.48:base==='salonColor'?.61:.58)+signature))+(salonEquipment(s.salon,'diagnostic')?3:0)));

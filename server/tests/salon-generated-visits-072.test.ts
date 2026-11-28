@@ -32,7 +32,7 @@ test('Generated inquiries use existing booking, skills, decisions, stock, payout
  const money=s.money,m=salonMaterial(service),stock=salonStock(s.salon,m);
  s=op(s,{type:'approach',place:'salon',station:'salon-wash'});s=step(s,'salonWash');
  s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s=op(s,{type:'salon_decision',client:id,at,choice:1,sequence:s.world.sequence.alina});
- const units=salonRequiredUnits(s.salon!.booking!),expected=salonOutcome(s,id,service);
+ const units=salonRequiredUnits(s.salon!.booking!,s.salon),expected=salonOutcome(s,id,service);
  s=step(s,service);assert.equal(s.money,money);assert.equal(salonStock(s.salon,m),stock-units);
  assert.equal(localActivity(s,'alina',service,'salon-chair').ok,false);
  s=step(s,'salonFinish');assert.equal(s.money,money+expected.pay);assert.ok(expected.pay<=r.profile.budget);assert.ok(expected.pay<=SALON_SERVICES[service].price);

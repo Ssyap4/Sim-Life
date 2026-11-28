@@ -1,4 +1,6 @@
-import type {SalonClient,SalonCustomer,SalonAction} from './salon';
+import type {SalonClient,SalonCustomer,SalonAction,SalonState} from './salon';
+import {generatedSalonClient} from './salonGenerated';
+import {generatedSalonDialogue} from './salonDiagnostics';
 import type {SkillId} from './education';
 
 // Fictional salon decisions, not real chemical treatment instructions.
@@ -90,5 +92,9 @@ const GENERATED_CASE:SalonCase={prompt:'Новая клиентка хочет �
  choice('Уточнить ожидания и цену','Согласуем результат без дополнительных затрат.','Спасибо, теперь всё понятно.',4,4),
  choice('Индивидуально оценить состояние','Дополнительный набор и внимательность 2.','Мне нравится внимательный подход.',7,3,1,0,{id:'attention',level:2}),
  choice('Сохранить согласованный план','Без дополнительных затрат.','Хорошо, придерживаемся договорённости.',0,0)]};
-export const salonCase=(client:SalonCustomer,kind?:SalonReturnCase,service?:SalonAction):SalonCase=>kind?SALON_RETURN_CASES[kind]:(service?SALON_SIGNATURE_CASES[service]:undefined)??(Object.hasOwn(SALON_CASES,client)?SALON_CASES[client as SalonClient]:GENERATED_CASE);
-export const salonChoice=(client:SalonCustomer,index:number|undefined,kind?:SalonReturnCase,service?:SalonAction)=>isSalonChoice(index)?salonCase(client,kind,service).choices[index]:undefined;
+export function salonCase(client:SalonCustomer,kind?:SalonReturnCase,service?:SalonAction,p?:SalonState):SalonCase{
+ const profile=generatedSalonClient(p?.generated,client);
+ if(profile){const d=generatedSalonDialogue(profile,service);return kind?{...SALON_RETURN_CASES[kind],prompt:d.goal+' '+d.priority+' '+SALON_RETURN_CASES[kind].prompt}:d;}
+ return kind?SALON_RETURN_CASES[kind]:(service?SALON_SIGNATURE_CASES[service]:undefined)??(Object.hasOwn(SALON_CASES,client)?SALON_CASES[client as SalonClient]:GENERATED_CASE);
+}
+export const salonChoice=(client:SalonCustomer,index:number|undefined,kind?:SalonReturnCase,service?:SalonAction,p?:SalonState)=>isSalonChoice(index)?salonCase(client,kind,service,p).choices[index]:undefined;

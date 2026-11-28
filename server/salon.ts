@@ -65,7 +65,7 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
   if(cmd.sequence!==s.world.sequence[role]||!b||cmd.client!==b.client||cmd.at!==b.at)return fail('Запись уже изменилась');
   const reason=salonDecisionDenial(s,role,cmd.choice);if(reason)return fail(reason);
   if(!isSalonChoice(cmd.choice))return fail('Неизвестный вариант');
-  const kind=salonReturnCase(p,b);if(kind)b.returnCase=kind;b.decision=cmd.choice;message='Решение согласовано: '+salonChoice(b.client,b.decision,b.returnCase,b.service)!.title;
+  const kind=salonReturnCase(p,b);if(kind)b.returnCase=kind;b.decision=cmd.choice;message='Решение согласовано: '+salonChoice(b.client,b.decision,b.returnCase,b.service,p)!.title;
  }else if(cmd.type==='salon_cancel'){
   if(p.owned){
    if(cmd.sequence!==s.world.sequence[role]||!isSalonCustomer(p,cmd.client)||typeof cmd.at!=='number')return fail('Запись уже изменилась');
@@ -79,7 +79,7 @@ export function finishSalon(s:GameState,step:SalonStep){
  syncSalonBookings(s);
  const p=s.salon!,b=p.booking!,now=gameMinutes(s.clock),a=b.service;
  if(step==='salonWash'){b.phase=1;b.startedDay=s.clock.day;return 'Подготовка завершена. Переходи к креслу.';}
- if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-salonRequiredUnits(b);if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
+ if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-salonRequiredUnits(b,p);if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
  const result=salonOutcome(s,b.client,a);p.completed++;p.revenue+=result.pay;
  const completed={client:b.client,service:a,at:now,...result,...(b.decision===undefined?{}:{decision:b.decision,...(b.returnCase?{returnCase:b.returnCase}:{})})};
  // Keep one persistent record per customer, independent of the short UI journal.
@@ -87,7 +87,7 @@ export function finishSalon(s:GameState,step:SalonStep){
   const previous=salonClientRecord(p,id);
   if(previous)(p.clients??={})[id]=previous;
  }
- const previous=p.clients?.[b.client],delta=(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision,b.returnCase,b.service)?.trust??0),trust=Math.max(0,Math.min(100,salonTrust(s,b.client)+delta));
+ const previous=p.clients?.[b.client],delta=(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision,b.returnCase,b.service,p)?.trust??0),trust=Math.max(0,Math.min(100,salonTrust(s,b.client)+delta));
  (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed,best:previous?salonBestResult(previous.best??previous.last,completed):completed,...(isSalonLead(b.client)||isGeneratedSalonId(b.client)?{trust}:{})};
  p.history.push(completed);p.history=p.history.slice(-20);
  const client=isSalonClient(b.client)?s.flagship.alina.clients?.[b.client]:undefined;if(client&&!isSalonLead(b.client))client.trust=trust;
