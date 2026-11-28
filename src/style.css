@@ -1559,3 +1559,6 @@ h1 { margin: -4px 0 0; color: #415745; font-weight: 900; font-size: 26px; letter
 .collection-more{width:100%;min-height:36px;border-radius:9px}
 .collection-skill{margin:8px 0}
 .collection-skill progress{width:100%;height:8px;accent-color:#416b53}
+
+/* Simulated developer workspace; compact on portrait devices. */
+.dev-workspace{background:#e8eef2;border:1px solid #c0cfd8;min-width:0}.dev-workspace .dev-code{margin:0;padding:9px;border-radius:8px;background:#243642;color:#e5f1ed;font:11px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}.dev-workspace .dev-pass{color:#246b47}.dev-workspace .dev-fail{color:#9e3b32}

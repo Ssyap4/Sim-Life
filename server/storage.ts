@@ -51,7 +51,8 @@ import { currentCatPerch } from '../src/shared/CatPerches';
 import {currentPetEquipment,petBeds,isPetBed,isPetScratcher} from '../src/shared/petFurniture';
 import { BOOKS } from '../src/shared/homeLife';
 import { migrateEducation, validEducation } from './education';
-import {initialFlagship,validFlagship,validStageMark} from '../src/shared/flagship';
+import {devEffects} from '../src/shared/devWorkspace';
+import {initialFlagship,validFlagship,validStageMark,contractById} from '../src/shared/flagship';
 import { recoverCareers, validCareers } from './careers';
 import { initialCareers } from '../src/shared/careers';
 import { initialComputerLibrary, validComputerLibrary } from '../src/shared/computerGames';
@@ -205,13 +206,15 @@ const isValidState = (value: unknown): value is GameState => {
       if(shift.flagshipSpeed!==undefined&&(!shift.flagship||typeof shift.flagshipSpeed!=='number'||![0,2,4,6,8,10].includes(shift.flagshipSpeed)))return false;
       if(shift.flagshipQuality!==undefined&&(!shift.flagship||!Number.isInteger(shift.flagshipQuality)||Number(shift.flagshipQuality)<0||Number(shift.flagshipQuality)>10))return false;
       if(!validHomeQuests(shift))return false;
+      const project=shift.flagship?(state.flagship as import('../src/shared/flagship').FlagshipState)[role as 'vlad'|'alina'].project:undefined;
+      const devMinutes=project?devEffects(contractById(project.contract)!,project.workspace).minutes:0;
       const hours=shift.hours;
       return Number.isSafeInteger(hours) &&
         Number(hours) >= (isHomeJob(shift.job)?2:JOBS[shift.job].hoursMin) &&
         Number(hours) <= (shift.job==='ozon'||shift.job==='wildberries'?16:JOBS[shift.job].hoursMax) &&
         Number.isSafeInteger(shift.startedAt) && Number(shift.startedAt) >= 0 &&
         Number.isSafeInteger(shift.endsAt) &&
-        Number(shift.endsAt) === Number(shift.startedAt) + Math.round(Number(hours)*60*(100-Number(shift.homeSpeed??0)-Number(shift.flagshipSpeed??0))/100) &&
+        Number(shift.endsAt) === Number(shift.startedAt) + Math.round(Number(hours)*60*(100-Number(shift.homeSpeed??0)-Number(shift.flagshipSpeed??0))/100)+devMinutes &&
         (shift.targetPay === undefined ||
           validShiftPay(shift.job,shift.targetPay));
     }))) return false;

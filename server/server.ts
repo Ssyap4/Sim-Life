@@ -1413,8 +1413,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         lastIntent.set(role, pauseTimers.now());
         return;
       }
-      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'){
-        commitLife();const result=applyFlagship(state,role,message);
+      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'){
+        commitLife();
+        if(message.type==='flagship_dev'&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||workReserves(otherRole(role),computerResource('desktop'))||homeTasks.reserved(computerResource('desktop')))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
+        const result=applyFlagship(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить проект'});return;}
         state=result.state;all({type:'snapshot',state});packet(socket,{type:'world_event',role,message:result.message});return;

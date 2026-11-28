@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {validWorkspace,type DevWorkspace,type DevAction} from './devWorkspace';
 import {SPECIALTY_CONTRACTS} from './professionalSpecialties';
 import {FOLLOWUPS,clientGate,clientKey,CLIENTS,type ClientRecord} from './flagshipClients';
 import {missingProjectSkills,missingProjectCertificates} from './flagshipSkills';
@@ -37,7 +38,7 @@ export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,st
  hairLesson:['Основная программа','Подробный разбор примеров','Дополнительные материалы занятия'],
 };
 export type StageMark={id:number;stage:number;approach:Approach};
-export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number};
+export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number;workspace?:DevWorkspace};
 export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean;decision?:number};
 export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>};
 export type FlagshipState=Record<CharacterId,Profile>;
@@ -52,7 +53,7 @@ export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidat
 export const incidentFor=(a:Project)=>INCIDENTS[a.contract];
 export const chosenIncident=(a:Project)=>a.decision===undefined?undefined:incidentFor(a)?.choices[a.decision];
 export const pendingIncident=(a:Project)=>a.scores.length===1&&a.decision===undefined?incidentFor(a):undefined;
-export type FlagshipCommand={type:'flagship_decide';id:number;choice:number}|{type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
+export type FlagshipCommand={type:'flagship_dev';id:number;stage:number;action:DevAction}|{type:'flagship_decide';id:number;choice:number}|{type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
 const integer=(v:unknown,min:number,max:number)=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 export function validFlagship(value:unknown):value is FlagshipState{
  if(!value||typeof value!=='object')return false;
@@ -63,7 +64,7 @@ export function validFlagship(value:unknown):value is FlagshipState{
  if(p.clients!==undefined&&(!p.clients||typeof p.clients!=='object'||Array.isArray(p.clients)||Object.keys(p.clients).length>ALL_CONTRACTS.length||!Object.entries(p.clients).every(([key,v])=>owner(key)&&clientKey(key)===key&&Object.hasOwn(CLIENTS,key)&&v&&integer(v.trust,0,100)&&integer(v.completed,0,1e9)&&integer(v.cancelled,0,1e9)&&integer(v.totalPaid,0,1e14)&&integer(v.lastAt,0,1e12)&&integer(v.lastQuality,0,100)&&typeof v.lastReview==='string'&&v.lastReview.length<=400)))return false;
  if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!INCIDENTS[h.contract]&&integer(h.decision,0,INCIDENTS[h.contract].choices.length-1))))return false;
  const a=p.project;if(a===null)return true;
- const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!INCIDENTS[a.contract]&&integer(a.decision,0,INCIDENTS[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!INCIDENTS[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9);
+ const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!INCIDENTS[a.contract]&&integer(a.decision,0,INCIDENTS[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!INCIDENTS[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9)&&validWorkspace(c,a);
  });
 }
 export function validStageMark(s:FlagshipState|undefined,r:CharacterId,job:unknown,mark:unknown):mark is StageMark{

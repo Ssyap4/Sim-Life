@@ -397,3 +397,70 @@ test('Both specializations have self-study and included-exam course routes, with
   assert.ok(validEducation(included.state.education));
  }
 });
+
+import {DEV_MODULES,devModule,devTests,devEffects,type DevAction} from '../../src/shared/devWorkspace';
+function dev(s:GameState,action:DevAction){const a=s.flagship.vlad.project!;const res=applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:a.scores.length,action});assert.ok(res.ok);return res.state;}
+test('Every developer contract stage has a functioning simulated module, distinct input cases and a deterministic repair',()=>{
+ assert.equal(Object.keys(DEV_MODULES).length,12);
+ const used=new Set<string>();let count=0;
+ for(const c of ALL_CONTRACTS.filter(c=>c.owner==='vlad'))for(let stage=0;stage<c.stages.length;stage++){
+  const m=devModule(c,stage);assert.ok(m,c.id+' '+stage);used.add(m.file);count++;
+  const w={stage,implementation:0 as const,tested:true,fixed:false,retested:false};
+  const broken=devTests(c,w);assert.equal(broken.length,3);assert.ok(broken.some(t=>!t.passed));assert.ok(broken.some(t=>t.passed));
+  assert.ok(devTests(c,{...w,fixed:true,retested:true}).every(t=>t.passed));
+  assert.ok(devTests(c,{...w,implementation:1}).every(t=>t.passed));
+ }
+ assert.equal(used.size,12);assert.equal(count,ALL_CONTRACTS.filter(c=>c.owner==='vlad').reduce((n,c)=>n+c.stages.length,0));
+});
+test('Developer workbench is optional, persisted and owner/stage bound; repair costs real time and affects actual delivery',()=>{
+ let s=accept(fresh(),'vlad','coffee-site');const a=s.flagship.vlad.project!;
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:0,action:'safe'}).ok,false);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:0,action:'test'}).ok,false);
+ s=dev(s,'fast');assert.equal(devEffects(contractById(a.contract)!,s.flagship.vlad.project!.workspace).quality,-6);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:0,action:'fast'}).ok,false);
+ assert.equal(applyFlagship(s,'alina',{type:'flagship_dev',id:a.id,stage:0,action:'test'}).ok,false);
+ s=dev(s,'test');s=dev(s,'fix');s=dev(s,'retest');
+ const w=s.flagship.vlad.project!.workspace!;
+ assert.deepEqual(devEffects(contractById(a.contract)!,w),{minutes:45,quality:8});
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:0,action:'retest'}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-workspace-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.deepEqual(s.flagship.vlad.project!.workspace,w);
+ s=start(s,'vlad');const shift=s.activeShifts.vlad!;assert.equal(shift.endsAt-shift.startedAt,Math.round(180*(100-(shift.homeSpeed??0)-(shift.flagshipSpeed??0))/100)+45);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:0,action:'test'}).ok,false);
+ files.save(s);s=files.load();assert.deepEqual(s.activeShifts.vlad,shift);
+ s.clock=clockAt(shift.startedAt+10);const left=leaveShiftEarly(s,'vlad');assert.ok(left.ok);assert.deepEqual(left.state.flagship.vlad.project!.workspace,w);
+ s=finish(start(left.state,'vlad'),'vlad').state;assert.equal(s.flagship.vlad.project!.scores[0],85);assert.equal(s.flagship.vlad.project!.workspace,undefined);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:0,action:'fast'}).ok,false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('Reliable implementation unlocks with existing technology skill; no forced extra tasks, corrupted workspaces rejected',()=>{
+ let s=accept(fresh(),'vlad','coffee-site');s.education.characters.vlad.xp.technology=levelXP(2);
+ s=dev(s,'safe');s=dev(s,'test');assert.deepEqual(devEffects(contractById('coffee-site')!,s.flagship.vlad.project!.workspace),{minutes:35,quality:8});
+ const bad=structuredClone(s);bad.flagship.vlad.project!.workspace!.fixed=true;assert.equal(validFlagship(bad.flagship),false);
+ const wrong=structuredClone(s);wrong.flagship.vlad.project!.workspace!.stage=1;assert.equal(validFlagship(wrong.flagship),false);
+ const plain=start(accept(fresh(),'vlad','coffee-site'),'vlad');assert.equal(plain.activeShifts.vlad!.endsAt-plain.activeShifts.vlad!.startedAt,180);
+});
+
+test('Developer workspace actions synchronize over the actual socket; stale, forged and partner actions rejected',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-net-'));const files=openServerFiles(dir);
+ const s=accept(fresh(),'vlad','coffee-site'),id=s.flagship.vlad.project!.id;files.save(s);
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir});const sockets:WebSocket[]=[];
+ try{
+  const v=await enter(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);
+  const command={type:'flagship_dev',id,stage:0};
+  const reject=next(a,m=>m.type==='error');a.send(JSON.stringify({...command,action:'fast'}));await reject;
+  const bad=next(v,m=>m.type==='error');v.send(JSON.stringify({...command,stage:1,action:'fast'}));await bad;
+  const steps=[['fast','implementation',0],['test','tested',true],['fix','fixed',true],['retest','retested',true]] as const;
+  for(const [action,key,value] of steps){
+   const sync=next(a,m=>m.type==='snapshot'&&m.state.flagship.vlad.project?.workspace?.[key]===value);
+   v.send(JSON.stringify({...command,action,quality:100,minutes:0}));await sync;
+  }
+  assert.deepEqual(devEffects(contractById('coffee-site')!,files.load().flagship.vlad.project!.workspace),{minutes:45,quality:8});
+  const replay=next(v,m=>m.type==='error');v.send(JSON.stringify({...command,action:'retest'}));await replay;
+  const started=next(a,m=>m.type==='snapshot'&&!!m.state.activeShifts.vlad?.flagship);
+  v.send(JSON.stringify({type:'job_start',job:'vibeSite',device:'desktop',flagship:{id,stage:0,approach:0}}));await started;
+  const shift=files.load().activeShifts.vlad!;assert.equal(shift.endsAt-shift.startedAt,Math.round(180*(100-(shift.homeSpeed??0)-(shift.flagshipSpeed??0))/100)+45);
+  const during=next(v,m=>m.type==='error');v.send(JSON.stringify({...command,action:'fix'}));await during;
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

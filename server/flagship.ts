@@ -1,3 +1,4 @@
+import {devActionDenial,devEffects} from '../src/shared/devWorkspace';
 import {clientOutcome} from '../src/shared/flagshipClients';
 import {certificateName} from '../src/shared/education';
 import {missingProjectSkills,missingProjectCertificates,decisionSkillNeed} from '../src/shared/flagshipSkills';
@@ -19,6 +20,14 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
   if(!c||p.project)return deny('Заказ недоступен или уже есть активный проект');
   next.project={id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};
   s.revision++;return {ok:true as const,state:s,message:'Принят проект: '+c.title};
+ }
+ if(command.type==='flagship_dev'&&role==='vlad'&&p.project&&command.id===p.project.id&&command.stage===p.project.scores.length){
+  const a=next.project!,c=contractById(a.contract)!;
+  if(s.world.places[role]!=='home'||pendingIncident(a))return deny('Открой домашний компьютер и согласуй запрос клиента');
+  const reason=devActionDenial(c,a,s.education.characters[role],command.action);if(reason)return deny(reason);
+  if(command.action==='fast'||command.action==='safe')a.workspace={stage:a.scores.length,implementation:command.action==='safe'?1:0,tested:false,fixed:false,retested:false};
+  else if(command.action==='test')a.workspace!.tested=true;else if(command.action==='fix')a.workspace!.fixed=true;else if(command.action==='retest')a.workspace!.retested=true;
+  s.revision++;return {ok:true as const,state:s,message:'Рабочая ветка проекта сохранена'};
  }
  if(command.type==='flagship_decide'&&p.project&&command.id===p.project.id){
   const a=next.project!,incident=pendingIncident(a);
@@ -55,8 +64,8 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  if(early)return {payment:0,message:'Этап прерван. Прогресс проекта сохранён, этап можно повторить.'};
  const quests=shift.quests??[],accuracy=quests.length?quests.filter(q=>q.result==='correct').length/quests.length:0;
  const decision=chosenIncident(a);
- const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0)+(m.stage===1?(decision?.quality??0):0));
- a.scores.push(score);
+ const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0)+devEffects(c,a.workspace).quality+(m.stage===1?(decision?.quality??0):0));
+ a.scores.push(score);delete a.workspace;
  if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%. Оплата при сдаче.'};
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);
  const late=now>a.deadline, payment=Math.round(c.pay*(1+(decision?.payPercent??0)/100)*(.7+quality*.004)*(late ? .8 : 1));

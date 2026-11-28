@@ -1,6 +1,7 @@
 import {startProjectStage,settleProjectStage} from './flagship';
 import {projectSkillEffects} from '../src/shared/flagshipSkills';
-import {validStageMark,chosenIncident} from '../src/shared/flagship';
+import {devEffects} from '../src/shared/devWorkspace';
+import {validStageMark,chosenIncident,contractById} from '../src/shared/flagship';
 import {recordEmotion} from '../src/shared/emotions';
 import { electronicsModel } from '../src/shared/electronics';
 import { computerDevice } from "../src/shared/computer";
@@ -42,7 +43,9 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   const startedAt=totalGameMinutes(state.clock)+(home?Math.max(0,Math.ceil(travelMinutes)):0);
   const homeSpeed=home&&computerDevice(device)?electronicsModel(source,role,device).speed:0;
   const skill=marker&&isHomeJob(id)?projectSkillEffects(source.education.characters[role],id):undefined;
-  const duration=Math.round(hours*60*(100-homeSpeed-(skill?.speed??0))/100);
+  const project=marker?source.flagship[role].project:undefined;
+  const dev=project?devEffects(contractById(project.contract)!,project.workspace):undefined;
+  const duration=Math.round(hours*60*(100-homeSpeed-(skill?.speed??0))/100)+(dev?.minutes??0);
   state.activeShifts[role]={job:id,hours,startedAt,endsAt:startedAt+duration,targetPay,...(home&&computerDevice(device)?{homeDevice:device,homeSpeed}:{})};
   if(flagship!==undefined){if(skill)Object.assign(state.activeShifts[role]!,{flagshipSpeed:skill.speed,flagshipQuality:skill.quality});const reason=startProjectStage(state,role,id,flagship);if(reason)return {ok:false,reason};}
   if(isHomeJob(id)){
@@ -67,7 +70,7 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
     state.activeShifts[role]!.quests=quests;
   }
   state.revision++;
-  return {ok:true,state,message:names[role]+(home?' принял(а) домашний заказ: ':' отправился(-ась) на подработку: ')+spec.name+' · '+((duration/60).toFixed(1).replace('.',','))+' ч. игрового времени'};
+  return {ok:true,state,message:names[role]+(home?' принял(а) домашний заказ: ':' отправился(-ась) на подработку: ')+ (project?contractById(project.contract)!.stages[marker!.stage].title:spec.name)+' · '+((duration/60).toFixed(1).replace('.',','))+' ч. игрового времени'};
 }
 
 /** A quest is optional; its nonce and single answer are validated by the server. */

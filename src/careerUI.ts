@@ -1,4 +1,5 @@
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
+import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
 import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
 import {projectSkillNeeds,missingProjectCertificates,PROJECT_REQUIREMENTS,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
 import {PROFESSIONAL_MATERIALS} from './shared/professionalEducation';
@@ -262,11 +263,32 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           card.append(node('p','Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
           if(homeOrders){const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)card.append(quest);}
         }else if(homeOrders){
+          const module=role==='vlad'?devModule(c,project.scores.length):undefined;
+          if(module&&device()==='desktop'){
+            const work=block('Dev Studio · '+module.file,module.brief);work.classList.add('dev-workspace');
+            const w=project.workspace,profile=state.education.characters[role];
+            const action=(label:string,action:DevAction)=>button(label,()=>send({type:'flagship_dev',id:project.id,stage:project.scores.length,action}),Boolean(active||shift||state.world.places[role]!=='home'||devActionDenial(c,project,profile,action)));
+            work.append(node('small','Рабочая ветка · '+module.title+' · необязательная ручная подготовка'));
+            if(!w){work.append(node('small','Быстрый шаблон · +5 мин. / модульная реализация · +25 мин. (технологии 2)'),action('Сгенерировать быстрый шаблон','fast'),action('Собрать надёжную реализацию','safe'));}
+            else{
+              work.append(node('pre',w.implementation===1||w.fixed?module.safe:module.fast,'dev-code'));
+              if(w.tested){
+                const rows=devTests(c,w,w.retested);
+                work.append(node('small',w.fixed&&!w.retested?'Предыдущий прогон · после исправления нужна перепроверка':'Результат тестов'));
+                for(const t of rows)work.append(node('p',(t.passed?'✓ ':'✕ ')+t.name+' · ожидали '+String(t.expected)+' / получили '+String(t.actual),t.passed?'dev-pass':'dev-fail'));
+              }
+              if(!w.tested)work.append(action('Запустить тесты · +10 мин.','test'));
+              if(w.tested&&!w.fixed&&w.implementation===0)work.append(action(module.patch+' · +20 мин.','fix'));
+              if(w.fixed&&!w.retested)work.append(action('Повторить проверку · +10 мин.','retest'));
+              const result=devEffects(c,w);work.append(node('small','Подготовка добавит '+result.minutes+' игровых мин. к работе; '+(w.tested&&(!w.fixed||w.retested)?'качество '+(result.quality>=0?'+':'')+result.quality:'влияние на качество уточняется тестами')));
+            }
+            work.append(node('small','Можно начать обычный этап без ручной подготовки. Изменения сохраняются до завершения этапа.'));card.append(work);
+          }
           const effects=projectSkillEffects(state.education.characters[role],c.stages[project.scores.length].job);
           if(effects.speed||effects.quality)card.append(node('small','Навыки: +'+effects.quality+' к качеству · −'+effects.speed+'% времени этапа'));
           for(const [i,a] of APPROACHES.entries()){
             const job=c.stages[project.scores.length].job;
-            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
+            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(project.workspace?' + '+devEffects(c,project.workspace).minutes+' мин. подготовки':'')+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
             card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||state.world.places[role]!=='home'||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
           }
         }else card.append(node('small','Продолжить этап можно с домашнего компьютера.'));
