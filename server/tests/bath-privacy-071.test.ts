@@ -41,7 +41,36 @@ for(const role of ['vlad','alina'] as const)for(const variant of ['remake','lega
   actor.setFurniturePose('sit',new THREE.Vector3(0,-.36,0),Math.PI);
   actor.playDomesticActivity('bath');assertPrivate(actor);
   if(role==='alina'){actor.playBathCare('bathRitual');actor.syncCareElapsed(24);}
-  actor.update(1/30);assertPrivate(actor);assert.equal(actor.bathPrivacyQA().parts,count);
+  for(let i=0;i<60;i++)actor.update(1/30);
+  assertPrivate(actor);assert.equal(actor.bathPrivacyQA().parts,count);
+  actor.root.updateMatrixWorld(true);
+  for(const side of ['L','R']){
+   const knee=actor.root.getObjectByName('Knee'+side)!;
+   const thigh=actor.root.getObjectByName('Thigh'+side)!;
+   const ankle=actor.root.getObjectByName('Ankle'+side)!;
+   const leg=thigh.children.find(o=>o.name==='Bath continuous leg') as THREE.SkinnedMesh;
+   assert.ok(leg?.isSkinnedMesh);
+   const bend=leg.skeleton.bones[1];
+   assert.ok(bend.quaternion.angleTo(knee.quaternion)<1e-6);
+   const p=leg.geometry.getAttribute('position'),w=leg.geometry.getAttribute('skinWeight');
+   let lower=0,blended=0;
+   for(let v=0;v<p.count;v++){
+    const weight=w.getY(v);assert.ok(Math.abs(w.getX(v)+weight-1)<1e-6);
+    const actual=leg.getVertexPosition(v,new THREE.Vector3());
+    assert.ok(actual.toArray().every(Number.isFinite));
+    if(weight>.9999){
+     lower++;
+     const expected=new THREE.Vector3().fromBufferAttribute(p,v).sub(bend.position).applyQuaternion(knee.quaternion).add(bend.position);
+     assert.ok(actual.distanceTo(expected)<.002,'calf follows actual animated knee');
+    }else if(weight>.001&&weight<.999)blended++;
+   }
+   assert.ok(lower>100&&blended>20);
+   const foot=ankle.children.find(o=>o.name==='Bath sculpted foot') as THREE.Mesh;
+   assert.ok(foot?.isMesh&&foot.visible);
+   foot.geometry.computeBoundingBox();const bounds=foot.geometry.boundingBox!;
+   assert.ok(bounds.max.z-bounds.min.z>.21&&bounds.max.x-bounds.min.x>.10);
+   assert.ok(bounds.min.y<-.06&&bounds.max.y>0);
+  }
   actor.suspendBathPrivacy();fitSpaWardrobe(actor.root,role);const spa=clothing(actor);
   actor.syncBathPrivacy();assertPrivate(actor);
   actor.setPose('idle');assertRestored(actor,spa);

@@ -2340,6 +2340,7 @@ export class Actor {
       this.figure.position.sub(this.swingHinge).applyAxisAngle(new THREE.Vector3(1,0,0),this.swingAngle).add(this.swingHinge);
       this.figure.rotation.x=this.swingAngle;
     }
+    this.bathPrivacy.update();
     this.selectionRing.position.x = this.figure.position.x;
     this.selectionRing.position.z = this.figure.position.z;
     // Resolve utensils after all body offsets and generic pose transforms.

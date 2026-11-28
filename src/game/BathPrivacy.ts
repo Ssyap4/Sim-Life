@@ -31,6 +31,52 @@ function bodyProfile(rings:readonly Section[]){
  for(let i=0;i<pos.count;i++)uv.setY(i,(pos.getY(i)-bottom)/height);
  return mesh;
 }
+/** A continuous, two-joint leg surface. The actual character knee controls
+ * the second bone, so there is no separate intersecting calf shell. */
+function legSurface(rig:CharacterRig,male:boolean,material:THREE.Material){
+ const t=rig.thighLength,s=rig.shinLength;
+ const g=bodyProfile([
+  [-t-s-.035,.043,.045],[-t-s+.045,.045,.046],
+  [-t-s*.68,male?.059:.052,male?.065:.058,-.004],
+  [-t-s*.36,male?.080:.072,male?.088:.081,-.012],
+  [-t-s*.15,male?.074:.066,.072,-.009],
+  [-t,.066,.070,.009],[-t+.065,.072,.077,.006],
+  [-t*.54,male?.092:.087,male?.094:.091],
+  [-t*.23,male?.100:.102,male?.105:.102],
+  [-.035,male?.104:.109,male?.105:.106],
+  [.065,.091,.090],
+ ]);
+ const pos=g.getAttribute('position'),indices:number[]=[],weights:number[]=[];
+ for(let i=0;i<pos.count;i++){
+  const w=1-THREE.MathUtils.smoothstep(pos.getY(i),-t-.085,-t+.085);
+  indices.push(0,1,0,0);weights.push(1-w,w,0,0);
+ }
+ g.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(indices,4));
+ g.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weights,4));
+ const root=new THREE.Bone(),bend=new THREE.Bone();bend.position.y=-t;root.add(bend);
+ const mesh=new THREE.SkinnedMesh(g,material);mesh.add(root);
+ mesh.updateMatrixWorld(true);mesh.bind(new THREE.Skeleton([root,bend]),new THREE.Matrix4());
+ mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,-t*.5,0),t+s+.20);
+ mesh.frustumCulled=false;return {mesh,bend};
+}
+/** Foot profile with a rounded heel, narrower arch, broad forefoot and
+ * tapered toe outline. Mirrored for each side, anchored to the ankle. */
+function footSurface(male:boolean,side:number){
+ const k=male?1:.91;
+ const g=loft([
+  [-.078*k,.023*k,.033*k,.021*k],[-.059*k,.051*k,.044*k,.030*k],
+  [-.023*k,.059*k,.053*k,.030*k],[.026*k,.045*k,.042*k,.036*k],
+  [.079*k,.061*k,.030*k,.047*k],[.121*k,.067*k,.025*k,.048*k],
+  [.155*k,.054*k,.020*k,.052*k],[.179*k,.024*k,.010*k,.056*k],
+  [.184*k,.001,.001,.056*k],
+ ],28,30,(x,z,vertical,a)=>{
+  const toe=THREE.MathUtils.smoothstep(z,.08*k,.18*k);
+  const medial=-side*x;
+  const outline=z+toe*(medial*.36-.010*k*Math.cos(a*5));
+  return [x-side*.012*k*toe,-vertical,outline];
+ });
+ return g;
+}
 const isBelow=(o:THREE.Object3D,parent:THREE.Object3D)=>{for(let p:THREE.Object3D|null=o;p;p=p.parent)if(p===parent)return true;return false;};
 
 /** Presentation-only bathing look. The rig, state, purchased outfits and
@@ -41,6 +87,11 @@ export class BathPrivacy{
  private readonly saved=new Map<THREE.Object3D,boolean>();
  private active=false;
  private built=false;
+ private readonly legBends:{bone:THREE.Bone;source:THREE.Object3D}[]=[];
+ update(){
+  if(!this.active)return;
+  for(const {bone,source} of this.legBends)bone.quaternion.copy(source.quaternion);
+ }
  constructor(private figure:THREE.Group,private rig:CharacterRig,private joints:Pivots,private role:CharacterId,private authored:boolean){
   figure.traverse(o=>{
    if(!(o instanceof THREE.Mesh))return;
@@ -69,18 +120,19 @@ export class BathPrivacy{
   add(rig.chest,torso,male?skin:privacyMaterial(tone,'chest'),[0,0,0],[1,1,1],male?'Bath suit torso':'Bath mosaic chest');
   const lap=bodyProfile([[hip-.18,.155,.091],[hip-.125,.188,.113],[hip-.02,.207,.131],[hip+.06,.191,.117],[hip+.095,.174,.109]]);
   add(this.figure,lap,privacyMaterial(tone,'lap'),[0,0,0],[1,1,1],'Bath mosaic lap');
-  for(const leg of [joints.leftLeg,joints.rightLeg])
-   add(leg,bodyProfile([[-rig.thighLength-.048,.067,.067],[-rig.thighLength+.01,.074,.073],[-rig.thighLength*.5,.092,.093],[-.045,.105,.104],[.059,.092,.089]]),skin,[0,0,0],[1,1,1],'Bath suit thigh');
+  for(const [i,leg] of [joints.leftLeg,joints.rightLeg].entries()){
+   const {mesh,bend}=legSurface(rig,male,skin);
+   mesh.name='Bath continuous leg';mesh.userData.bathPrivacy=true;mesh.visible=false;
+   leg.add(mesh);this.parts.push(mesh);this.legBends.push({bone:bend,source:rig.knees[i]});
+  }
   // Neutral, stylized limb surfaces preserve the silhouette and hand contacts
   // where the approved clothing assets also provide limb geometry.
   for(const arm of [joints.leftArm,joints.rightArm])
    add(arm,orb,skin,[0,-rig.upperArm*.47,0],[.076,rig.upperArm*.58,.073],'Bath upper arm');
   if(!this.authored)for(const elbow of rig.elbows)
    add(elbow,orb,skin,[0,-rig.lowerArm*.48,0],[.056,rig.lowerArm*.57,.054],'Bath forearm');
-  for(const knee of rig.knees)
-   add(knee,orb,skin,[0,-rig.shinLength*.47,0],[.068,rig.shinLength*.59,.069],'Bath shin');
-  for(const ankle of rig.ankles)
-   add(ankle,orb,skin,[0,-.035,.051],[.074,.052,.118],'Bath bare foot');
+  for(const [i,ankle] of rig.ankles.entries())
+   add(ankle,footSurface(male,i===0?-1:1),skin,[0,0,0],[1,1,1],'Bath sculpted foot');
  }
  set(enabled:boolean){
   if(enabled===this.active)return;
@@ -98,6 +150,7 @@ export class BathPrivacy{
     }
    });
    for(const o of this.parts)o.visible=true;
+   this.update();
   }else{
    // Restore before the next render; no geometry or outfit ownership changes.
    for(const [o,visible] of this.saved)o.visible=visible;
