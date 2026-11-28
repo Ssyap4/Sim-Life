@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {initialState} from '../../src/shared/protocol';
 import {initialSalon,validSalon,SALON_CLIENTS,SALON_SERVICES} from '../../src/shared/salon';
-import {allocateGeneratedSalonClient,initialGeneratedSalonDirectory,generatedSalonClient,validGeneratedSalonDirectory,salonAppearancesTooClose,GENERATED_GOALS} from '../../src/shared/salonGenerated';
+import {allocateGeneratedSalonClient,initialGeneratedSalonDirectory,generatedSalonClient,validGeneratedSalonDirectory,salonAppearancesTooClose,salonAppearanceKey,GENERATED_GOALS} from '../../src/shared/salonGenerated';
 import {openServerFiles} from '../storage';
 
 test('Generated profiles are reproducible, compatible with service budgets, diverse and immutable',()=>{
@@ -19,6 +19,8 @@ test('Generated profiles are reproducible, compatible with service budgets, dive
    assert.ok(!seen.has(profile.id));seen.add(profile.id);bases.add(profile.appearance.base);shapes.add(profile.appearance.shape);
    assert.ok(profile.budget>=SALON_SERVICES[GENERATED_GOALS[profile.goal].service].price);
    assert.ok(d.profiles.slice(-24).every(p=>!salonAppearancesTooClose(p.appearance,profile.appearance)&&(p.first!==profile.first||p.last!==profile.last)));
+   assert.ok(d.profiles.slice(-2).every(p=>p.appearance.base!==profile.appearance.base));
+   assert.ok(d.profiles.slice(-128).every(p=>salonAppearanceKey(p.appearance)!==salonAppearanceKey(profile.appearance)));
    assert.equal(d.profiles.length,i);d=directory;
   }
   assert.equal(bases.size,7);assert.equal(shapes.size,5);assert.ok(validGeneratedSalonDirectory(d));
@@ -41,4 +43,12 @@ test('Generated directory survives actual save/reload and rejects malformed iden
   const invalid=structuredClone(directory);invalid.profiles[0].budget=1;assert.equal(validGeneratedSalonDirectory(invalid),false);
   assert.ok(validSalon(initialSalon()));
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Clothing and adjacent hair tones cannot disguise a near duplicate',()=>{
+ const a=allocateGeneratedSalonClient(initialGeneratedSalonDirectory(11),1)!.profile.appearance;
+ const first={...a,color:'espresso' as const,shape:'softWave' as const,length:'medium' as const};
+ const second={...first,color:'chocolate' as const,shape:'straight' as const,clothes:'rose' as const,length:'long' as const};
+ assert.ok(salonAppearancesTooClose(first,second));
+ assert.equal(salonAppearanceKey(first),salonAppearanceKey({...first,clothes:'navy'}));
 });

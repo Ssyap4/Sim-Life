@@ -29,6 +29,8 @@ const member=<T extends readonly unknown[]>(values:T,v:unknown):v is T[number]=>
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const MAX_SERIAL=1_000_000_000;
 const RECENT=24;
+const EXACT_RECENT=128;
+const BASE_COOLDOWN=2;
 export function initialGeneratedSalonDirectory(seed:number):GeneratedSalonDirectory{
  if(!int(seed,0,0xffffffff))throw new Error('Invalid salon directory seed');
  return {version:1,seed,nextSerial:1,profiles:[]};
@@ -54,20 +56,33 @@ function candidate(seed:number,serial:number,day:number,attempt:number):Generate
  goal,history,priority:pick(GENERATED_PRIORITIES),budget:range(Math.ceil(spec.min/100),Math.floor(spec.max/100))*100,
  before:goal==='repair'?range(25,49):goal==='color'?range(32,61):range(38,72)};
 }
+// Adjacent pigments and silhouettes should not count as a completely new look.
+// The order reflects the rendered palette rather than alphabetic labels.
+const tone={black:0,espresso:1,chocolate:2,chestnut:2,auburn:3,copper:4,darkBlond:5,honey:6,lightBlond:7} satisfies Record<GeneratedSalonAppearance['color'],number>;
+const texture={straight:0,softWave:1,wave:2,curl:3,volume:1} satisfies Record<GeneratedSalonAppearance['shape'],number>;
 export function salonAppearanceDistance(a:GeneratedSalonAppearance,b:GeneratedSalonAppearance){
- return (a.base!==b.base?3:0)+(a.shape!==b.shape?2:0)+(a.color!==b.color?2:0)+(a.length!==b.length?2:0)+(a.density!==b.density?1:0)+(a.clothes!==b.clothes?1:0)+(a.faceWidth!==b.faceWidth?1:0);
+ const c=a.color===b.color?0:Math.abs(tone[a.color]-tone[b.color])<=1?.5:2;
+ const t=a.shape===b.shape?0:Math.abs(texture[a.shape]-texture[b.shape])<=1?1:2;
+ const l=Math.min(2,Math.abs(GENERATED_LENGTHS.indexOf(a.length)-GENERATED_LENGTHS.indexOf(b.length)));
+ return (a.base!==b.base?4:0)+t+c+l+(a.density!==b.density?.5:0)+(a.clothes!==b.clothes?.25:0)+(a.faceWidth!==b.faceWidth?.5:0);
 }
 export function salonAppearancesTooClose(a:GeneratedSalonAppearance,b:GeneratedSalonAppearance){
- return salonAppearanceDistance(a,b)<5||(a.base===b.base&&a.shape===b.shape&&a.color===b.color&&a.length===b.length);
+ return salonAppearanceDistance(a,b)<4.5;
+}
+export function salonAppearanceKey(a:GeneratedSalonAppearance){
+ // Stable semantic signature; clothes do not make a face/hair identity new.
+ return [a.base,a.shape,a.color,a.length,a.density,a.faceWidth].join(':');
 }
 // Pure allocation: existing records are never rewritten; caller must persist
 // the returned directory atomically. No allocation from a client command yet.
 export function allocateGeneratedSalonClient(directory:GeneratedSalonDirectory,day:number){
  if(!int(day,1,1e9)||!int(directory.nextSerial,1,MAX_SERIAL))throw new Error('Invalid salon allocation');
  const recent=directory.profiles.slice(-RECENT),serial=directory.nextSerial;
+ const exact=new Set(directory.profiles.slice(-EXACT_RECENT).map(p=>salonAppearanceKey(p.appearance)));
+ const recentBases=new Set(directory.profiles.slice(-BASE_COOLDOWN).map(p=>p.appearance.base));
  for(let attempt=0;attempt<256;attempt++){
   const profile=candidate(directory.seed,serial,day,attempt);
-  if(recent.some(p=>salonAppearancesTooClose(p.appearance,profile.appearance)||(p.first===profile.first&&p.last===profile.last)))continue;
+  if(recentBases.has(profile.appearance.base)||exact.has(salonAppearanceKey(profile.appearance))||recent.some(p=>salonAppearancesTooClose(p.appearance,profile.appearance)||(p.first===profile.first&&p.last===profile.last)))continue;
   return {profile,directory:{...directory,nextSerial:serial+1,profiles:[...directory.profiles,profile]}};
  }
  // Never silently accept a near-duplicate if the candidate pool is exhausted.
