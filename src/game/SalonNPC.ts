@@ -27,6 +27,25 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const face=skins.find(m=>m.morphTargetDictionary?.CloseLids!==undefined);
  if(!hair||!face||!(hair.material instanceof THREE.MeshStandardMaterial))throw new Error('Salon NPC hair/face missing');
  const hairDetail=buildSalonHairGeometry(hair,head,id==='care-curly');
+ const facePos=face.geometry.getAttribute('position'),faceColor=face.geometry.getAttribute('color');
+ const bell=(v:number)=>Math.exp(-v*v);
+ // Reduce the strong baked-in NPC cheek relief only below the eye socket.
+ // Keep original lips, eyes, eyelids and morph targets intact.
+ let softened=0;
+ for(let i=0;i<facePos.count;i++){
+  const x=facePos.getX(i),y=facePos.getY(i)-head.position.y-.016,z=facePos.getZ(i);
+  if(z<.065||y>-.028||y<-.101||Math.abs(x)<.062)continue;
+  const mask=bell((Math.abs(x)-.105)/.032)*bell((y+.054)/.027)*THREE.MathUtils.smoothstep(z,.065,.115);
+  const amount=mask*(id==='care-curly'?.015:.012);
+  facePos.setZ(i,z-amount);softened+=Number(amount>.002);
+  if(faceColor){
+   const r=faceColor.getX(i),g=faceColor.getY(i),b=faceColor.getZ(i);
+   faceColor.setXYZ(i,r*(1+.025*mask),g*(1+.065*mask),b*(1+.065*mask));
+  }
+ }
+ facePos.needsUpdate=true;faceColor&&(faceColor.needsUpdate=true);
+ face.geometry.computeVertexNormals();face.geometry.computeBoundingSphere();
+ if(face.material instanceof THREE.MeshStandardMaterial)face.material.roughness=.82;
  const hairMat=hair.material,positions=hair.geometry.getAttribute('position'),colors=hair.geometry.getAttribute('color');
  if(!colors)throw new Error('Salon NPC missing vertex pigment');
  const base=Float32Array.from(positions.array),headY=head.position.y;
@@ -38,7 +57,7 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
   shade.copy(tint).multiplyScalar(THREE.MathUtils.clamp(.64+luminance*1.95,.64,1.10));
   colors.setXYZ(i,shade.r,shade.g,shade.b);
  }
- colors.needsUpdate=true;hairMat.metalness=0;
+ const basePigment=Float32Array.from(colors.array);colors.needsUpdate=true;hairMat.metalness=0;
  for(const mesh of skins){mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=true;}
  // Light fabric cape follows Chest, not the stationary chair or the head.
  const sides=48,rows=7,vertices=new Float32Array(rows*(sides+1)*3),indices:number[]=[];
@@ -70,21 +89,32 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const pivot=new THREE.Vector3(0,hip,0),offset=new THREE.Vector3(),target=new THREE.Vector3(),actual=new THREE.Vector3();
  let key='';
  function update(seconds:number,score:number,wash:boolean,working:boolean){
-  const pose=salonPose(wash);root.position.set(pose.x,.70,pose.z);
-  for(const limb of joints){limb.arm.rotation.x=wash?.55:-.15;limb.elbow.rotation.x=wash?-1.0:-.95;}
-  if(capeWash!==wash){capeWash=wash;dressCape(wash);}
-  chest.rotation.x=pose.tilt;offset.copy(pivot).applyQuaternion(chest.quaternion);chest.position.copy(pivot).sub(offset);
+  const pose=salonPose(wash);
+  // Static chair/wash alignment depends only on station, not animation time.
+  // Leave the per-frame pass to the renderer; recompute the full rig only
+  // when the pose changes, preserving the original head contact anchor.
+  if(capeWash!==wash){
+   capeWash=wash;root.position.set(pose.x,.70,pose.z);dressCape(wash);
+   for(const limb of joints){limb.arm.rotation.x=wash?.55:-.15;limb.elbow.rotation.x=wash?-1.0:-.95;}
+   chest.rotation.x=pose.tilt;offset.copy(pivot).applyQuaternion(chest.quaternion);chest.position.copy(pivot).sub(offset);
+   root.updateMatrixWorld(true);target.set(pose.head.x,pose.head.y,pose.head.z);head.getWorldPosition(actual);
+   chest.position.add(target.sub(actual).divideScalar(scale));root.updateMatrixWorld(true);
+  }
   head.rotation.y=working?0:.025*Math.sin(seconds*.65);
-  // Align the original head bone to the existing common contact anchor.
-  root.updateMatrixWorld(true);target.set(pose.head.x,pose.head.y,pose.head.z);head.getWorldPosition(actual);
-  chest.position.add(target.sub(actual).divideScalar(scale));root.updateMatrixWorld(true);
   const smooth=THREE.MathUtils.clamp(score/100,0,1),k=score+':'+wash;
   if(k!==key){key=k;
    for(let i=0;i<positions.count;i++){
-    const x=base[3*i],y=base[3*i+1],z=base[3*i+2],tip=THREE.MathUtils.smoothstep(headY+.075-y,.06,.42);
+    const x=base[3*i],y=base[3*i+1],z=base[3*i+2];
+    if(i<hairDetail.scalp){positions.setXYZ(i,x,y,z);continue;}
+    const tip=THREE.MathUtils.smoothstep(headY+.075-y,.06,.42);
     // Keep scalp/root and wave identity, refine length, silhouette and sheen.
     const fly=(1-smooth)*tip*(wash?.25:1);
-    let px=x*(1+.075*fly)+design.wave*Math.sin(y*31+x*9)*fly,py=y-design.extraLength*tip,pz=z*(1+.11*fly)+design.wave*Math.cos(y*26)*fly;
+    // Dry, unconditioned ends have more irregular spread; retain the
+    // individual wave profile and length instead of straightening everyone.
+    const texture=design.wave+.008;
+    let px=x*(1+.22*fly)+texture*Math.sin(y*41+x*23)*fly,py=y-design.extraLength*tip,pz=z*(1+.19*fly)+texture*Math.cos(y*37+x*17)*fly;
+    const polish=1-.12*(1-smooth)*tip;
+    colors.setXYZ(i,basePigment[i*colors.itemSize]*polish,basePigment[i*colors.itemSize+1]*polish,basePigment[i*colors.itemSize+2]*polish);
     if(wash){
       // In the reclined pose, untucked long hair otherwise runs towards the
       // chair back and ceramic front lip. Drape the lower length into the bowl.
@@ -100,12 +130,12 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
     }
     positions.setXYZ(i,px,py,pz);
    }
-   positions.needsUpdate=true;hair!.geometry.computeVertexNormals();hairMat.roughness=wash?.78:.83-.40*smooth;
+   positions.needsUpdate=true;colors.needsUpdate=true;hair!.geometry.computeVertexNormals();hairMat.roughness=wash?.75:.91-.52*smooth;
   }
   const weights=face!.morphTargetInfluences!,dict=face!.morphTargetDictionary!;
   const blink=Math.max(0,1-Math.abs(seconds%4.8-.22)/.13);
   weights[dict.CloseLids]=wash?.8:blink;
   if(dict.Smile!==undefined)weights[dict.Smile]=working?.06:.12+.12*smooth;
  }
- return {root,head,hair,face,scale,hairDetail,update,dispose:()=>{root.removeFromParent();releaseSalonAsset(scene);}};
+ return {root,head,hair,face,scale,hairDetail,softened,update,dispose:()=>{root.removeFromParent();releaseSalonAsset(scene);}};
 }
