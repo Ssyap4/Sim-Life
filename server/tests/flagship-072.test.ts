@@ -277,10 +277,10 @@ test('All current contract skill thresholds reachable with varied free lessons, 
 });
 
 import {CLIENTS,FOLLOWUPS,clientKey,clientRecord,clientGate,clientOutcome} from '../../src/shared/flagshipClients';
-test('All 42 contracts have client profiles, twelve relationship offers have real distinct stages and skills',()=>{
- assert.equal(ALL_CONTRACTS.length,42);assert.equal(new Set(ALL_CONTRACTS.map(c=>c.id)).size,42);
- assert.equal(ALL_CONTRACTS.reduce((n,c)=>n+c.stages.length,0),124);
- assert.equal(Object.keys(CLIENTS).length,34);assert.equal(FOLLOWUPS.filter(f=>f.kind==='repeat').length,8);
+test('All 45 contracts have client profiles, twelve relationship offers have real distinct stages and skills',()=>{
+ assert.equal(ALL_CONTRACTS.length,45);assert.equal(new Set(ALL_CONTRACTS.map(c=>c.id)).size,45);
+ assert.equal(ALL_CONTRACTS.reduce((n,c)=>n+c.stages.length,0),137);
+ assert.equal(Object.keys(CLIENTS).length,37);assert.equal(FOLLOWUPS.filter(f=>f.kind==='repeat').length,8);
  assert.equal(FOLLOWUPS.filter(f=>f.kind==='referral').length,4);
  for(const c of ALL_CONTRACTS){assert.ok(CLIENTS[clientKey(c.id)],c.id);assert.ok(PROJECT_REQUIREMENTS[c.id]);}
  for(const f of FOLLOWUPS){assert.equal(contractById(f.source)?.owner,f.contract.owner);assert.ok(f.contract.stages.length>=2);assert.ok(f.delay>0);}
@@ -401,16 +401,16 @@ test('Both specializations have self-study and included-exam course routes, with
 import {DEV_MODULES,devModule,devTests,devEffects,type DevAction} from '../../src/shared/devWorkspace';
 function dev(s:GameState,action:DevAction){const a=s.flagship.vlad.project!;const res=applyFlagship(s,'vlad',{type:'flagship_dev',id:a.id,stage:a.scores.length,action});assert.ok(res.ok);return res.state;}
 test('Every developer contract stage has a functioning simulated module, distinct input cases and a deterministic repair',()=>{
- assert.equal(Object.keys(DEV_MODULES).length,12);
+ assert.equal(Object.keys(DEV_MODULES).length,15);
  const used=new Set<string>();let count=0;
  for(const c of ALL_CONTRACTS.filter(c=>c.owner==='vlad'))for(let stage=0;stage<c.stages.length;stage++){
   const m=devModule(c,stage);assert.ok(m,c.id+' '+stage);used.add(m.file);count++;
   const w={stage,implementation:0 as const,tested:true,fixed:false,retested:false};
-  const broken=devTests(c,w);assert.equal(broken.length,3);assert.ok(broken.some(t=>!t.passed));assert.ok(broken.some(t=>t.passed));
+  const broken=devTests(c,w);assert.ok(broken.length>=3&&broken.length<=4);assert.ok(broken.some(t=>!t.passed));assert.ok(broken.some(t=>t.passed));
   assert.ok(devTests(c,{...w,fixed:true,retested:true}).every(t=>t.passed));
   assert.ok(devTests(c,{...w,implementation:1}).every(t=>t.passed));
  }
- assert.equal(used.size,12);assert.equal(count,ALL_CONTRACTS.filter(c=>c.owner==='vlad').reduce((n,c)=>n+c.stages.length,0));
+ assert.equal(used.size,15);assert.equal(count,ALL_CONTRACTS.filter(c=>c.owner==='vlad').reduce((n,c)=>n+c.stages.length,0));
 });
 test('Developer workbench is optional, persisted and owner/stage bound; repair costs real time and affects actual delivery',()=>{
  let s=accept(fresh(),'vlad','coffee-site');const a=s.flagship.vlad.project!;
@@ -721,4 +721,51 @@ test('Hair consultation commands synchronize across two actual sockets and canno
   assert.deepEqual(hairEffects(contractById('care-budget')!,files.load().flagship.alina.project!),{minutes:20,quality:8});
   const replay=next(a,m=>m.type==='error');a.send(JSON.stringify({...cmd,plan:1}));await replay;
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+import {DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
+test('Real freelance deliveries unlock named dev studio; purchases, three large contracts and all nine negotiations settle once',()=>{
+ let s=fresh();trainAll(s,'vlad');
+ const open={type:'studio_open',name:'  Север   Studio  '};
+ assert.equal(applyFlagship(s,'vlad',open).ok,false);assert.equal(applyFlagship(s,'alina',open).ok,false);
+ for(const id of ['coffee-site','pet-bot','portfolio-web','delivery-bot','game-demo'])s=deliver(accept(s,'vlad',id),'vlad');
+ const g=devStudioProgress(s);assert.equal(g.completed,5);assert.ok(g.clients>=3);assert.ok(g.reputation>=70);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_accept',contract:'studio-clinic'}).ok,false);
+ for(const mutate of [(x:GameState)=>{x.money=DEV_STUDIO_PRICE-1;},(x:GameState)=>{x.education.characters.vlad.xp.organization=0;},(x:GameState)=>{x.flagship.vlad.reputation=69;},(x:GameState)=>{x.flagship.vlad.clients={};}]){const bad=structuredClone(s);mutate(bad);assert.equal(applyFlagship(bad,'vlad',open).ok,false);}
+ assert.equal(normalizeDevStudioName('A\nB'),undefined);assert.equal(applyFlagship(s,'vlad',{...open,name:'<x>'}).ok,false);
+ const balance=s.money;s=product(s,open);assert.equal(s.money,balance-DEV_STUDIO_PRICE);assert.equal(s.flagship.vlad.studio!.name,'Север Studio');assert.equal(s.flagship.vlad.studio!.spent,DEV_STUDIO_PRICE);
+ assert.equal(applyFlagship(s,'vlad',open).ok,false);assert.equal(applyFlagship(s,'alina',{type:'studio_rename',name:'Other'}).ok,false);
+ s=product(s,{type:'studio_rename',name:'Куборь Digital',expectedName:'Север Studio'});assert.equal(s.money,balance-DEV_STUDIO_PRICE);assert.equal(s.flagship.vlad.studio!.name,'Куборь Digital');assert.equal(applyFlagship(s,'vlad',{type:'studio_rename',name:'Старое название',expectedName:'Север Studio'}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-studio-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.ok(validFlagship(s.flagship));
+ for(const c of DEV_STUDIO_CONTRACTS){let best:GameState|undefined;
+  assert.ok(availableContracts(s,'vlad',gameMinutes(s.clock)).some(x=>x.id===c.id));
+  for(const [index,choice] of DEV_STUDIO_INCIDENTS[c.id].choices.entries()){let t=structuredClone(s);const b=t.money,prev={...t.flagship.vlad.studio!};
+   t=accept(t,'vlad',c.id);const a=t.flagship.vlad.project!;assert.equal(applyFlagship(t,'vlad',{type:'studio_open',name:'Another'}).ok,false);
+   t=dev(t,'fast');t=dev(t,'test');t=dev(t,'fix');t=dev(t,'retest');
+   t.characters.vlad.energy=100;t.characters.vlad.hunger=100;t=finish(start(t,'vlad',1),'vlad').state;
+   const cmd={type:'flagship_decide',id:a.id,choice:index};t=product(t,cmd);assert.equal(applyFlagship(t,'vlad',cmd).ok,false);
+   files.save(t);t=files.load();assert.ok(validFlagship(t.flagship));assert.equal(t.flagship.vlad.project!.decision,index);
+   t=deliver(t,'vlad');const h=t.flagship.vlad.history.at(-1)!,d=t.flagship.vlad.studio!;
+   assert.equal(h.contract,c.id);assert.equal(h.decision,index);assert.equal(h.spent,choice.cost);assert.equal(t.money,b+h.pay-h.spent);assert.equal(d.completed,prev.completed+1);assert.equal(d.revenue,prev.revenue+h.pay);assert.equal(d.spent,prev.spent+h.spent);assert.ok(validFlagship(t.flagship));
+   assert.equal(settleCompletedShifts(t).completed.length,0);if(index===1)best=t;
+  }s=best!;
+ }
+ assert.equal(s.flagship.vlad.studio!.completed,3);assert.equal(s.flagship.vlad.studio!.name,'Куборь Digital');
+ const after=structuredClone(s);after.clock=clockAt(gameMinutes(after.clock)+3*1440);let canceled=accept(after,'vlad','studio-clinic');const before={...canceled.flagship.vlad.studio!};canceled=finish(start(canceled,'vlad',2),'vlad').state;const id=canceled.flagship.vlad.project!.id;canceled=product(canceled,{type:'flagship_cancel',id});assert.equal(canceled.flagship.vlad.studio!.spent,before.spent+450);assert.equal(canceled.flagship.vlad.studio!.revenue,before.revenue);assert.equal(canceled.flagship.vlad.studio!.completed,before.completed);assert.ok(validFlagship(canceled.flagship));
+ const bad=structuredClone(s.flagship);delete bad.vlad.studio;assert.equal(validFlagship(bad),false);files.save(s);assert.deepEqual(files.load().flagship.vlad.studio,s.flagship.vlad.studio);
+ console.log('DEV_STUDIO_JOURNEY',JSON.stringify({studio:s.flagship.vlad.studio,balance:s.money,completed:s.flagship.vlad.completed}));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Studio opening and guarded rename synchronize over the real co-op socket',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-studio-net-')),files=openServerFiles(dir);let s=fresh();trainAll(s,'vlad');
+ for(const id of ['coffee-site','pet-bot','portfolio-web','delivery-bot','game-demo'])s=deliver(accept(s,'vlad',id),'vlad');
+ s.autonomy={vlad:'off',alina:'off'};files.save(s);const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>0,tickMs:600000}});const sockets:WebSocket[]=[];
+ try{const v=await enter(server.port,'vlad',files.access.vlad);sockets.push(v);const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);
+  const cmd={type:'studio_open',name:'Север'};const denied=next(a,m=>m.type==='error');a.send(JSON.stringify(cmd));await denied;
+  const opened=next(v,m=>m.type==='snapshot'&&m.state.flagship.vlad.studio?.name==='Север'),shared=next(a,m=>m.type==='snapshot'&&m.state.flagship.vlad.studio?.name==='Север');v.send(JSON.stringify(cmd));await Promise.all([opened,shared]);
+  const before=files.load().money;assert.equal(before,s.money-DEV_STUDIO_PRICE);
+  const rename={type:'studio_rename',name:'Маяк',expectedName:'Север'};const renamed=next(v,m=>m.type==='snapshot'&&m.state.flagship.vlad.studio?.name==='Маяк'),partner=next(a,m=>m.type==='snapshot'&&m.state.flagship.vlad.studio?.name==='Маяк');v.send(JSON.stringify(rename));await Promise.all([renamed,partner]);
+  const stale=next(v,m=>m.type==='error');v.send(JSON.stringify(rename));await stale;assert.equal(files.load().money,before);
+ }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });

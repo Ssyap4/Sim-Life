@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,isDevStudioContract,validDevStudio,type DevStudio,type DevStudioCommand} from './devStudio';
 import {PRODUCT_CONTRACTS,productRef,validProducts,type Products,type ProductCommand} from './ownProducts';
 import {validHairConsultation,validHairRecord,type HairConsultation,type HairAction} from './hairConsultation';
 import {validWorkspace,type DevWorkspace,type DevAction} from './devWorkspace';
@@ -42,32 +43,33 @@ export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,st
 export type StageMark={id:number;stage:number;approach:Approach};
 export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number;workspace?:DevWorkspace;hair?:HairConsultation};
 export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean;decision?:number};
-export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>;products?:Products};
+export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>;products?:Products;studio?:DevStudio};
 export type FlagshipState=Record<CharacterId,Profile>;
 export const initialFlagship=():FlagshipState=>{
  const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[],clients:{}});return {vlad:p(),alina:p()};
 };
-export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract),...SPECIALTY_CONTRACTS];
+export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract),...SPECIALTY_CONTRACTS,...DEV_STUDIO_CONTRACTS];
 export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id)??PRODUCT_CONTRACTS.find(c=>c.id===id);
 export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
-export const candidateContracts=(s:GameState,r:CharacterId,now:number)=>ALL_CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&clientGate(s.flagship[r],c.id,now)&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
+export const candidateContracts=(s:GameState,r:CharacterId,now:number)=>ALL_CONTRACTS.filter(c=>c.owner===r&&(!isDevStudioContract(c.id)||!!s.flagship.vlad.studio)&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&clientGate(s.flagship[r],c.id,now)&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
 export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidateContracts(s,r,now).filter(c=>missingProjectSkills(s.education.characters[r],c.id).length===0&&missingProjectCertificates(s.education.characters[r],c.id).length===0);
-export const incidentFor=(a:Project)=>INCIDENTS[a.contract];
+const allIncidents={...INCIDENTS,...DEV_STUDIO_INCIDENTS};
+export const incidentFor=(a:Project)=>allIncidents[a.contract];
 export const chosenIncident=(a:Project)=>a.decision===undefined?undefined:incidentFor(a)?.choices[a.decision];
 export const pendingIncident=(a:Project)=>a.scores.length===1&&a.decision===undefined?incidentFor(a):undefined;
-export type FlagshipCommand=ProductCommand|HairAction|{type:'flagship_dev';id:number;stage:number;action:DevAction}|{type:'flagship_decide';id:number;choice:number}|{type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
+export type FlagshipCommand=DevStudioCommand|ProductCommand|HairAction|{type:'flagship_dev';id:number;stage:number;action:DevAction}|{type:'flagship_decide';id:number;choice:number}|{type:'flagship_accept';contract:string}|{type:'flagship_cancel';id:number}|{type:'job_start';job:HomeJobId;device:import('./computer').ComputerDevice;flagship:StageMark};
 const integer=(v:unknown,min:number,max:number)=>Number.isSafeInteger(v)&&Number(v)>=min&&Number(v)<=max;
 export function validFlagship(value:unknown):value is FlagshipState{
  if(!value||typeof value!=='object')return false;
  const s=value as FlagshipState;
  return (['vlad','alina'] as const).every(r=>{
  const p=s[r];if(!p||!integer(p.nextId,1,1e9)||!integer(p.completed,0,1e9)||!integer(p.reputation,0,100)||!Array.isArray(p.history)||p.history.length>40)return false;
- if(r==='vlad'?!validProducts(p.products,p.project):p.products!==undefined||!!productRef(p.project?.contract))return false;
+ if(r==='vlad'?(!validProducts(p.products,p.project)||!validDevStudio(p)||!p.studio&&(isDevStudioContract(p.project?.contract)||p.history.some(h=>isDevStudioContract(h?.contract)))):p.studio!==undefined||p.products!==undefined||!!productRef(p.project?.contract))return false;
  const owner=(id:string)=>!productRef(id)&&contractById(id)?.owner===r;
  if(p.clients!==undefined&&(!p.clients||typeof p.clients!=='object'||Array.isArray(p.clients)||Object.keys(p.clients).length>ALL_CONTRACTS.length||!Object.entries(p.clients).every(([key,v])=>owner(key)&&clientKey(key)===key&&Object.hasOwn(CLIENTS,key)&&v&&integer(v.trust,0,100)&&integer(v.completed,0,1e9)&&integer(v.cancelled,0,1e9)&&integer(v.totalPaid,0,1e14)&&integer(v.lastAt,0,1e12)&&integer(v.lastQuality,0,100)&&typeof v.lastReview==='string'&&v.lastReview.length<=400&&validHairRecord(key,v.hair,v.completed))))return false;
- if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!INCIDENTS[h.contract]&&integer(h.decision,0,INCIDENTS[h.contract].choices.length-1))))return false;
+ if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!allIncidents[h.contract]&&integer(h.decision,0,allIncidents[h.contract].choices.length-1))))return false;
  const a=p.project;if(a===null)return true;
- const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!INCIDENTS[a.contract]&&integer(a.decision,0,INCIDENTS[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!INCIDENTS[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9)&&validWorkspace(c,a)&&validHairConsultation(c,a);
+ const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!allIncidents[a.contract]&&integer(a.decision,0,allIncidents[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!allIncidents[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9)&&validWorkspace(c,a)&&validHairConsultation(c,a);
  });
 }
 export function validStageMark(s:FlagshipState|undefined,r:CharacterId,job:unknown,mark:unknown):mark is StageMark{

@@ -1,3 +1,4 @@
+import {DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
 import {salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
@@ -194,15 +195,15 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   const labels = { job:'Работа', vacancies:homeOrders?'Работа из дома':'Вакансии', inbox:'Письма', pay:'Зарплата', projects:'Свои проекты' };
   let page: keyof typeof labels = 'job';
   let prior = '', confirmed = '';
-  let clientView=false,productView=false,salonView=false;
+  let clientView=false,productView=false,salonView=false,studioView=false,studioNameDraft:string|undefined;
   let expandedMarket:ProductId|undefined;
   const productChoices:Partial<Record<ProductId,{feature:0|1;price:number}>>={};
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,clientView,productView,salonView,role==='alina'?state.salon:undefined,expandedMarket,productChoices,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,expandedMarket,productChoices,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
-    if (prior === signature) return;
+    if (prior === signature||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')) return;
     prior = signature;
     const scroll = root.scrollTop;
     const section = node('section','','career-phone');
@@ -228,12 +229,24 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     }
     if(page==='projects'){
       const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role];
-      section.append(block(role==='vlad'?'Студия разработки · старт':state.salon?.owned?salonStudioName(state.salon):'Реконструкция волос',
+      section.append(block(role==='vlad'?(profile.studio?.name??'Разработка · фриланс'):state.salon?.owned?salonStudioName(state.salon):'Реконструкция волос',
         'Сдано проектов: '+profile.completed+' · Репутация: '+profile.reputation+'%'));
-      section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;productView=false;salonView=false;render(state,role,time);root.scrollTop=0;}));
-      if(role==='vlad')section.append(button(productView?'← К заказам':'Мои продукты',()=>{productView=!productView;clientView=false;salonView=false;render(state,role,time);root.scrollTop=0;}));
-      if(role==='alina')section.append(button(salonView?'← К заказам':'Мой салон',()=>{salonView=!salonView;clientView=false;productView=false;render(state,role,time);root.scrollTop=0;}));
-      if(salonView&&role==='alina'){
+      section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;productView=false;salonView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
+      if(role==='vlad')section.append(button(productView?'← К заказам':'Мои продукты',()=>{productView=!productView;clientView=false;salonView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
+      if(role==='alina')section.append(button(salonView?'← К заказам':'Мой салон',()=>{salonView=!salonView;clientView=false;productView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
+      if(role==='vlad')section.append(button(studioView?'← К заказам':'Моя студия',()=>{studioView=!studioView;clientView=false;productView=false;salonView=false;render(state,role,time);root.scrollTop=0;}));
+      if(studioView&&role==='vlad'){
+       const d=profile.studio,g=devStudioProgress(state),q=DEV_STUDIO_REQUIREMENTS,reason=devStudioDenial(state,role,!!d),card=block(d?.name??'Путь к своей студии',d?'Собственный бренд и крупные клиентские проекты.':'Фриланс → постоянные клиенты → собственные продукты или студия → крупные проекты.');
+       if(!d){card.append(node('p','Открытие студии · '+formatRub(DEV_STUDIO_PRICE)),node('small','Сдано заказов '+g.completed+'/'+q.completed+' · довольных клиентов '+g.clients+'/'+q.clients+' · репутация '+g.reputation+'/'+q.reputation+'%'),node('small','Технологии '+g.technology+'/'+q.technology+' · организация '+g.organization+'/'+q.organization),node('small','Довольный клиент: доверие от '+q.trust+'%, последняя работа от '+q.quality+'%. Без обязательного выпуска продукта и без ежемесячных платежей.'));
+        for(const [skill,level,need] of [['technology',g.technology,q.technology],['organization',g.organization,q.organization]] as const)if(level<need&&!homeOrders){const p=state.education.characters.vlad,m=PROFESSIONAL_MATERIALS.find(m=>m.skill===skill&&m.min<=level&&level<m.max&&educationalXP(m,role,p)>0)??MATERIALS.find(m=>m.skill===skill&&m.channel==='academy'&&!m.price&&m.min<=level&&level<m.max&&educationalXP(m,role,p)>0);if(m)card.append(button('Учиться · '+m.title,()=>education(m.id)));}
+       }else{card.append(node('p','Крупных проектов сдано '+d.completed+' · Выручка '+formatRub(d.revenue)),node('small','Вложения '+formatRub(d.spent)+' · финансовый итог '+formatRub(d.revenue-d.spent)));}
+       const input=node('input','','salon-studio-name');input.type='text';input.maxLength=64;input.autocomplete='off';input.dataset.devStudioName='';input.setAttribute('aria-label','Название студии разработки');input.value=studioNameDraft??d?.name??DEV_STUDIO_DEFAULT;
+       const canWork=!!homeOrders&&device()==='desktop'&&!reason,action=button(d?'Сохранить название':'Открыть студию · '+formatRub(DEV_STUDIO_PRICE),()=>{const name=normalizeDevStudioName(input.value);if(!name)return;if(send(d?{type:'studio_rename',name,expectedName:d.name}:{type:'studio_open',name})){studioNameDraft=undefined;input.blur();action.disabled=true;}},true);
+       const validate=()=>{const name=normalizeDevStudioName(input.value);action.disabled=!canWork||!name||name===d?.name;};input.disabled=!canWork;input.addEventListener('input',()=>{studioNameDraft=input.value;validate();});input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!action.disabled){e.preventDefault();action.click();}});validate();card.append(input,action);
+       if(!homeOrders||device()!=='desktop')card.append(node('small','Открытие и переименование — на свободном ПК Влада.'));if(reason)card.append(node('small',reason));section.append(card);
+       for(const c of DEV_STUDIO_CONTRACTS){const offer=block(c.title,c.client+' · '+formatRub(c.pay)+' · '+c.stages.length+' этапов');offer.append(node('small',c.brief));const needs=projectSkillNeeds(state.education.characters.vlad,c.id);for(const n of needs)offer.append(node('small',n.label+' '+n.level+'/'+n.need));const eligible=availableContracts(state,'vlad',now).some(x=>x.id===c.id);offer.append(button(!d?'Нужна своя студия':eligible?'Принять проект':'Пока недоступен',()=>{if(send({type:'flagship_accept',contract:c.id})){studioView=false;prior='';}},!eligible||!!active||!!shift||!!project));section.append(offer);}
+       if(d&&project&&isDevStudioContract(project.contract)){section.append(node('small','Расходы активного проекта '+formatRub(project.spent)));section.append(button('Продолжить текущий проект',()=>{studioView=false;render(state,role,time);root.scrollTop=0;}));}
+      }else if(salonView&&role==='alina'){
        const p=state.salon,g=salonCareerProgress(state),schedule=salonBookings(state),owned=!!p?.owned;
        const card=block('Путь к своей студии',({consultation:'Первый шаг · удалённые консультации',practice:'Очная практика · арендованное место',room:'Свой кабинет',studio:'Полноценная собственная студия'})[g.stage]);
        card.append(node('p','Консультации → очные визиты → кабинет → расширенная студия → авторские программы'));
@@ -396,8 +409,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));
         if(locked.length){const next=locked[0];section.append(block('Следующий уровень · '+next.title,'Нужно сдать '+next.unlock+' проекта(ов)'+(reputationNeeded(next)?' · репутация '+reputationNeeded(next)+'%':'')));}
       }
-      if(!clientView&&!productView&&!salonView&&profile.history.length)section.append(node('h2','Портфолио'));
-      for(const h of (clientView||productView||salonView?[]:profile.history.slice(-8).reverse()))section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
+      if(!clientView&&!productView&&!salonView&&!studioView&&profile.history.length)section.append(node('h2','Портфолио'));
+      for(const h of (clientView||productView||salonView||studioView?[]:profile.history.slice(-8).reverse()))section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
     } else if (page === 'inbox' || page === 'pay') {
       section.append(node('h2',page==='inbox'?'Рабочая переписка':'Зарплата и премии'));
       const available = CAREER_IDS.filter(key=>person.progress[key]);
@@ -521,5 +534,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;
   }
-  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;salonView=false;expandedMarket=undefined;} };
+  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;} };
 }

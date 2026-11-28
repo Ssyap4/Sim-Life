@@ -1,3 +1,4 @@
+import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract} from '../src/shared/devStudio';
 import {applyProduct,cancelProduct,finishProduct} from './ownProducts';
 import {productRef} from '../src/shared/ownProducts';
 import {serviceAvailable} from '../src/shared/services';
@@ -18,6 +19,13 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  const now=gameMinutes(source.clock),p=source.flagship[role];
  if(source.activeShifts[role]||source.careers.residents[role].shift)return deny('Сначала закончи смену');
  const s=structuredClone(source),next=s.flagship[role];
+ if(command.type==='studio_open'||command.type==='studio_rename'){
+  const rename=command.type==='studio_rename',reason=devStudioDenial(source,role,rename);if(reason)return deny(reason);
+  const name=normalizeDevStudioName(command.name);if(!name)return deny('Название: от 2 до 32 букв, цифр, пробелов или допустимых знаков');
+  if(rename){if(command.expectedName!==next.studio!.name)return deny('Название уже изменилось');if(next.studio!.name===name)return deny('Название уже установлено');next.studio!.name=name;}
+  else{next.studio={name,foundedAt:now,completed:0,revenue:0,spent:DEV_STUDIO_PRICE};s.money-=DEV_STUDIO_PRICE;addLedger(s,'vlad','expense','work',DEV_STUDIO_PRICE,'Открытие студии · '+name);}
+  s.revision++;return {ok:true as const,state:s,message:rename?'Новое название: '+name:'Студия открыта: '+name};
+ }
  if(command.type==='flagship_accept'){
   const requested=contractById(command.contract);
   if(requested?.owner===role){const missing=missingProjectSkills(source.education.characters[role],requested.id);if(missing.length)return deny('Не хватает навыков: '+missing.map(x=>x.label+' '+x.level+'/'+x.need).join(', '));const certificates=missingProjectCertificates(source.education.characters[role],requested.id);if(certificates.length)return deny('Требуется сертификат: '+certificates.map(certificateName).join(', '));}
@@ -54,6 +62,7 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  }
  if(command.type==='flagship_cancel'&&p.project&&command.id===p.project.id){
   const a=next.project!;if(cancelProduct(s,a)){s.revision++;return {ok:true as const,state:s,message:'Разработка отменена. Расходы не возвращаются.'};}next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.decision===undefined?{}:{decision:a.decision})});
+  if(isDevStudioContract(a.contract)&&next.studio)next.studio.spent+=a.spent;
   clientOutcome(s,role,a.contract,now,0,0,a.spent,false,true);
   next.history=next.history.slice(-40);next.project=null;next.reputation=clamp(next.reputation-3);s.revision++;
   return {ok:true as const,state:s,message:'Проект отменён. Оплата не начислена.'};
@@ -82,6 +91,7 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);
  if(productRef(a.contract))return {payment:0,message:finishProduct(s,a,quality,now)!};
  const late=now>a.deadline, payment=Math.round(c.pay*(1+(decision?.payPercent??0)/100)*(.7+quality*.004)*(late ? .8 : 1));
+ if(isDevStudioContract(c.id)&&p.studio){p.studio.completed++;p.studio.revenue+=payment;p.studio.spent+=a.spent;}
  p.completed++;p.reputation=clamp(p.reputation+(quality>=80&&!late?5:quality>=65?1:-3));
  p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.decision===undefined?{}:{decision:a.decision})});
  const client=clientOutcome(s,role,a.contract,now,quality,payment,a.spent,late,false);

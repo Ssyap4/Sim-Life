@@ -1,0 +1,43 @@
+import type {GameState,CharacterId} from './protocol';
+import type {Contract,Profile} from './flagship';
+import type {Incident,IncidentChoice} from './flagshipContent';
+import {skillRank} from './education';
+import {gameMinutes} from './life';
+import {serviceAvailable} from './services';
+export const DEV_STUDIO_PRICE=24000;
+export const DEV_STUDIO_DEFAULT='Студия разработки';
+export const DEV_STUDIO_REQUIREMENTS={completed:5,clients:3,trust:75,quality:80,reputation:70,technology:4,organization:2} as const;
+export type DevStudio={name:string;foundedAt:number;completed:number;revenue:number;spent:number};
+export type DevStudioCommand={type:'studio_open';name:string}|{type:'studio_rename';name:string;expectedName:string};
+export function normalizeDevStudioName(value:unknown):string|undefined{
+ if(typeof value!=='string'||value.length>128||/[\p{C}\r\n]/u.test(value))return;
+ const name=value.normalize('NFC').trim().replace(/ +/g,' ');if([...name].length<2||[...name].length>32||! /^(?:[\p{L}\p{N}])[\p{L}\p{M}\p{N} .&’'«»\-]*$/u.test(name))return;return name;
+}
+export function validDevStudio(p:Profile){
+ const d=p.studio;if(d===undefined)return true;const int=(x:unknown,min:number,max:number)=>Number.isSafeInteger(x)&&Number(x)>=min&&Number(x)<=max;
+ return !!d&&typeof d==='object'&&typeof d.name==='string'&&normalizeDevStudioName(d.name)===d.name&&int(d.foundedAt,0,1e12)&&int(d.completed,0,p.completed)&&int(d.revenue,0,1e14)&&int(d.spent,DEV_STUDIO_PRICE,1e14);
+}
+export function devStudioProgress(s:GameState){
+ const p=s.flagship.vlad,e=s.education.characters.vlad,q=DEV_STUDIO_REQUIREMENTS;
+ return {completed:p.completed,clients:Object.values(p.clients??{}).filter(c=>c.completed>0&&c.trust>=q.trust&&c.lastQuality>=q.quality).length,reputation:p.reputation,technology:skillRank(e.xp.technology).level,organization:skillRank(e.xp.organization).level};
+}
+export function devStudioDenial(s:GameState,role:CharacterId,rename=false){
+ if(role!=='vlad'||s.world.places[role]!=='home'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Нужен свободный домашний компьютер Влада';
+ if(!serviceAvailable(s.billing,'internet',gameMinutes(s.clock)))return 'Нужен действующий интернет';
+ const p=s.flagship.vlad;if(rename)return p.studio?undefined:'Сначала открой студию';
+ if(p.studio)return 'Студия уже открыта';if(p.project)return 'Сначала закончи активный проект';
+ const v=devStudioProgress(s),q=DEV_STUDIO_REQUIREMENTS;if(v.completed<q.completed||v.clients<q.clients||v.reputation<q.reputation||v.technology<q.technology||v.organization<q.organization)return 'Не выполнены условия открытия студии';
+ if(s.money<DEV_STUDIO_PRICE)return 'Не хватает средств';
+}
+export const DEV_STUDIO_CONTRACTS:Contract[]=[
+ {id:'studio-clinic',owner:'vlad',client:'Сеть клиник «Вектор»',title:'Платформа записи для сети клиник',brief:'Единый календарь филиалов, роли персонала, защита от дублей и восстановление после потери связи.',pay:27500,days:5,unlock:5,stages:[{title:'Права и сценарии персонала',job:'automation'},{title:'Общий календарь',job:'vibeSite'},{title:'Очередь запросов после сбоя',job:'vibeBot'},{title:'Приёмка на тестовом стенде',job:'gameFix'}]},
+ {id:'studio-market',owner:'vlad',client:'Маркетплейс «Север»',title:'Кабинет продавца и аналитика',brief:'Витрина, безопасный импорт отчётов, отмены и корректная финансовая сверка.',pay:32000,days:6,unlock:6,stages:[{title:'Мобильный кабинет',job:'vibeSite'},{title:'Импорт старых записей',job:'automation'},{title:'Отмены и возвраты',job:'vibeBot'},{title:'Сверка финансов',job:'automation'}]},
+ {id:'studio-world',owner:'vlad',client:'Команда «Острова»',title:'Кооперативный игровой вертикальный срез',brief:'Общий мир, восстановление сессии, согласованный инвентарь и мобильный бюджет ресурсов.',pay:39000,days:7,unlock:7,stages:[{title:'Контракт состояния игроков',job:'gameFix'},{title:'Восстановление соединения',job:'gameFix'},{title:'Совместные операции',job:'automation'},{title:'Мобильная оптимизация',job:'gameFix'},{title:'Приёмка и восстановление сохранения',job:'gameFix'}]},
+];
+export const isDevStudioContract=(id:unknown)=>DEV_STUDIO_CONTRACTS.some(c=>c.id===id);
+const choice=(label:string,quality:number,cost:number,extraMinutes:number,payPercent:number,extraHours:number,feedback:string):IncidentChoice=>({label,quality,cost,extraMinutes,payPercent,extraHours,feedback});
+export const DEV_STUDIO_INCIDENTS:Record<string,Incident>={
+ 'studio-clinic':{prompt:'Филиал хочет отдельные роли администратора и ограничение доступа к чужим записям. Первоначальный объём предусматривал только общий календарь.',choices:[choice('Согласовать ограниченный первый релиз',4,0,0,-3,0,'Клиент принимает первый релиз с разделением доступа и планом дальнейшего развития.'),choice('Расширить матрицу ролей и проверку доступа',8,900,720,8,1,'Согласовано расширение объёма и отдельная приёмка прав.'),choice('Выделить отдельный пилотный филиал',6,250,360,0,0,'Пилотный филиал поможет проверить правила перед общим запуском.')]},
+ 'studio-market':{prompt:'Старые отчёты содержат несовместимые строки. Заказчик хочет перенести историю без потери возвратов.',choices:[choice('Импортировать только проверенные записи',5,0,0,-4,0,'Клиент согласовал отчёт об исключённых строках.'),choice('Добавить проверяемый преобразователь данных',8,1200,720,9,1,'Утверждены дополнительная проверка и бюджет импорта.'),choice('Вынести старые отчёты в отдельный архив',6,350,360,0,0,'Архив остаётся доступен, новые данные проходят проверку.')]},
+ 'studio-world':{prompt:'На слабом телефоне совместная сцена не укладывается в бюджет загрузки. Команда предлагает вырезать часть механик.',choices:[choice('Сократить только необязательный декор',5,0,0,0,0,'Основные механики сохранены; визуальный объём уменьшен.'),choice('Добавить профили ресурсов и регрессионный прогон',8,1400,720,8,1,'Согласован дополнительный цикл мобильной оптимизации.'),choice('Разделить демо на две лёгкие зоны',6,400,360,2,0,'Команда согласовала разделение сцены без удаления совместных действий.')]},
+};

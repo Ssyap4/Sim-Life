@@ -39,7 +39,10 @@ export const CLIENTS:Record<string,ClientSpec>={
  'ref-friend':{preference:'budget',note:'Новая клиентка хочет понятный план в пределах бюджета.'},
  'network-platform':{preference:'quality',note:'Команда требует надёжной синхронизации и восстановления сессии.'},
  'hair-educator-intensive':{preference:'quality',note:'Школе важно самостоятельное понимание материала ученицами.'},
- 'ref-stylist':{preference:'quality',note:'Начинающий мастер ценит конкретные учебные примеры.'}
+ 'ref-stylist':{preference:'quality',note:'Начинающий мастер ценит конкретные учебные примеры.'},
+ 'studio-clinic':{preference:'quality',note:'Надёжность расписания и разграничение доступа важнее скорости.'},
+ 'studio-market':{preference:'budget',note:'Нужен контролируемый бюджет и точные отчёты.'},
+ 'studio-world':{preference:'quality',note:'Совместная игра и восстановление после сбоя важнее декора.'}
 };
 type Followup={contract:Contract;source:string;kind:'repeat'|'referral';trust:number;delay:number;requirement:KnowledgeRequirement};
 const follow=(contract:Contract,source:string,kind:Followup['kind'],trust:number,delay:number,requirement:KnowledgeRequirement):Followup=>({contract,source,kind,trust,delay,requirement});

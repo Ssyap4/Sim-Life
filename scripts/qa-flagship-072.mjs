@@ -30,6 +30,7 @@ try{
    const panel=page.locator('#phone-overlay .career-phone');await panel.waitFor({state:'visible'});
    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await page.screenshot({path:join(out,role+'-offers.png')});
+   if(role==='vlad'){await panel.getByRole('button',{name:'Моя студия',exact:true}).tap();await panel.getByText('Путь к своей студии',{exact:true}).waitFor();await panel.getByRole('button',{name:'Открыть студию · 24 000 ₽',exact:true}).waitFor();assert.equal(await panel.getByRole('button',{name:'Открыть студию · 24 000 ₽',exact:true}).isEnabled(),false);assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await page.screenshot({path:join(out,'vlad-studio-career.png')});await panel.getByRole('button',{name:'← К заказам',exact:true}).tap();}
    if(role==='alina'){await panel.getByRole('button',{name:'Мой салон',exact:true}).tap();await panel.getByText('Путь к своей студии',{exact:true}).waitFor();await panel.getByText('Знакомых клиенток 1 · доступно к записи сейчас 0',{exact:true}).waitFor();assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);await page.screenshot({path:join(out,'alina-salon-career.png')});await panel.getByRole('button',{name:'← К заказам',exact:true}).tap();}
    await panel.getByRole('button',{name:'Клиенты и рекомендации',exact:true}).tap();
    await panel.getByText('Клиентская база',{exact:true}).waitFor();
