@@ -31,9 +31,21 @@ export function createDevStudioEmployee(asset:GLTF,id:DevStudioSpecialist){
  pigment(cloth,(i,v)=>bottom.clone().lerp(top,THREE.MathUtils.smoothstep(cp.getY(i),hip-.025,hip+.16)).multiplyScalar(THREE.MathUtils.clamp(.66+v*1.35,.67,1.22)));
  const hp=hair.geometry.getAttribute('position'),hairTint=new THREE.Color(design.hair);
  pigment(hair,(_i,v)=>hairTint.clone().multiplyScalar(THREE.MathUtils.clamp(.70+v*2,.70,1.18)));
- // Refine the original curls into a closer cropped silhouette; the bun gets
- // a narrower, tidier contour. Keep original scalp/face edge and skin weights.
- let shaped=0;for(let i=0;i<hp.count;i++){let x=hp.getX(i),y=hp.getY(i),z=hp.getZ(i);const top=THREE.MathUtils.smoothstep(y-head.position.y,.07,.29),rear=id==='qa'?THREE.MathUtils.smoothstep(-z,.12,.24):0;if(top+rear>.01)shaped++;hp.setXYZ(i,x*(1-.09*top-.06*rear),y-.033*top,z*(1-.045*top-.10*rear));}
+ // Preserve and refine the connected Blender scalp independently of its
+ // disconnected curl/bun locks. Compressing the entire hairstyle exposes skin.
+ const index=hair.geometry.index;if(!index)throw new Error('Studio NPC requires indexed hair');
+ const parents=Array.from({length:hp.count},(_,i)=>i),find=(i:number):number=>{while(parents[i]!==i){parents[i]=parents[parents[i]];i=parents[i];}return i;};
+ for(let i=0;i<index.count;i+=3){const a=find(index.getX(i));parents[find(index.getX(i+1))]=a;parents[find(index.getX(i+2))]=a;}
+ const components=new Map<number,number[]>();for(let i=0;i<hp.count;i++){const k=find(i),list=components.get(k);if(list)list.push(i);else components.set(k,[i]);}
+ const groups=[...components.values()].sort((a,b)=>b.length-a.length),scalp=groups[0],h=head.position.y;
+ const center=new THREE.Vector3(0,h+.025,-.02);let shaped=0;
+ for(const i of scalp){const x=hp.getX(i),y=hp.getY(i),z=hp.getZ(i),crown=THREE.MathUtils.smoothstep(y-h,.045,.165);const swell=1+.025+.065*crown;hp.setXYZ(i,x*swell,center.y+(y-center.y)*swell+.010*crown,center.z+(z-center.z)*swell);shaped++;}
+ for(const lock of groups.slice(1)){const c=new THREE.Vector3();for(const i of lock)c.add(new THREE.Vector3(hp.getX(i),hp.getY(i),hp.getZ(i)));c.divideScalar(lock.length);const crop=id==='frontend'?.72:.90;
+  const cy=id==='frontend'?c.y-.016:c.y-.002,cz=id==='frontend'?c.z:c.z+.006;
+  for(const i of lock){hp.setXYZ(i,c.x+(hp.getX(i)-c.x)*crop,cy+(hp.getY(i)-c.y)*crop,cz+(hp.getZ(i)-c.z)*crop);shaped++;}
+ }
+ // A small fixed crown lift protects the original scalp surface, not the
+ // cheeks or face. All original skin weights, UVs and vertex pigment remain.
  hp.needsUpdate=true;hair.geometry.computeVertexNormals();hair.geometry.computeBoundingSphere();
  for(const m of skins){m.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.8);m.castShadow=false;m.receiveShadow=true;}
  root.name='studio-employee-'+id;root.add(scene);root.position.set(design.x,.625-hip*design.scale,2.15+.54);root.rotation.y=Math.PI;scene.scale.setScalar(design.scale);
@@ -46,7 +58,7 @@ export function createDevStudioEmployee(asset:GLTF,id:DevStudioSpecialist){
  const soleOffset=limbs[0].ankle.getWorldPosition(new THREE.Vector3()).y-soleY(),floor=.029;
  for(const l of limbs){const upper=l.knee.position.length()*design.scale,lower=l.ankle.position.length()*design.scale,dy=.625-(floor+soleOffset),dz=.38,d=Math.hypot(dy,dz),a=Math.atan2(dz,dy);const bend=Math.acos(THREE.MathUtils.clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1));const lead=Math.acos(THREE.MathUtils.clamp((upper*upper+d*d-lower*lower)/(2*upper*d),-1,1));l.thigh.rotation.x=-a-lead;l.knee.rotation.x=bend;l.ankle.rotation.x=-(l.thigh.rotation.x+bend);}
  const sole=soleY();
- let last=-Infinity;const report={source:'neighbor-'+String(design.index+1).padStart(2,'0')+'.glb',shaped,meshes:skins.length,contact:0,feet:0,sole,mode:'typing' as 'typing'|'mouse'|'reading',mouseWeight:0};
+ let last=-Infinity;const report={source:'neighbor-'+String(design.index+1).padStart(2,'0')+'.glb',shaped,scalpVertices:scalp.length,lockCount:groups.length-1,meshes:skins.length,contact:0,feet:0,sole,mode:'typing' as 'typing'|'mouse'|'reading',mouseWeight:0};
  const update=(seconds:number,working=false)=>{if(seconds-last<.075&&seconds>=last)return;last=seconds;const cycle=((seconds+(id==='qa'?3.1:0))%12+12)%12,mouse=THREE.MathUtils.smoothstep(cycle,5.8,6.6)*(1-THREE.MathUtils.smoothstep(cycle,9.0,9.8)),reading=THREE.MathUtils.smoothstep(cycle,10.0,10.5)*(1-THREE.MathUtils.smoothstep(cycle,11.3,12));report.mode=mouse>.5?'mouse':reading>.5?'reading':'typing';report.mouseWeight=mouse;
  head.rotation.x=.075+.026*Math.sin(seconds*.74)-reading*.045;head.rotation.y=.035*Math.sin(seconds*.45+(id==='qa'?1.7:0))-.055*mouse;root.updateMatrixWorld(true);let error=0;
   limbs.forEach((l,i)=>{const t=seconds*(working?9:5)+i*1.8,typing=(1-reading)*(i===1?1-mouse:1),target=new THREE.Vector3(design.x+(i===0?.135:-.135)+.012*Math.sin(t*.7)*typing,.954+.012*Math.max(0,Math.sin(t))*typing,2.15+.15+.013*Math.cos(t)*typing);if(i===1)target.lerp(new THREE.Vector3(design.x-.34+.010*Math.sin(seconds*2.6),.966,2.15+.19+.009*Math.cos(seconds*2)),mouse);error=Math.max(error,solveArm(l.arm,l.elbow,l.wrist,target));});

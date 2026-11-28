@@ -3642,7 +3642,7 @@ export class World {
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
     }
     if(this.cameraQA&&this.place==='dev-studio'&&this.canvas.dataset.devStudioView){
-      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>= {overview:{target:[0,.8,-.4],eye:[12,15.5,20.7]},desk:{target:[-2.95,.85,-2.55],eye:[-.05,3.8,2.1]},brand:{target:[0,2.05,-4.75],eye:[.6,3.55,3.5]},meeting:{target:[2.8,.75,-1.85],eye:[6,3.8,2.3]},rack:{target:[4.72,1.05,-4.13],eye:[4.8,3.0,.6]},rest:{target:[-3.85,.60,2.35],eye:[-.3,3.0,6.4]},team:{target:[3.4,.95,2.18],eye:[7.0,4.2,6.7]},frontend:{target:[2.35,1.04,2.48],eye:[.6,2.5,-.35]},qa:{target:[4.45,1.04,2.48],eye:[6.5,2.5,-.35]}};
+      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>= {overview:{target:[0,.8,-.4],eye:[12,15.5,20.7]},desk:{target:[-2.95,.85,-2.55],eye:[-.05,3.8,2.1]},brand:{target:[0,2.05,-4.75],eye:[.6,3.55,3.5]},meeting:{target:[2.8,.75,-1.85],eye:[6,3.8,2.3]},rack:{target:[4.72,1.05,-4.13],eye:[4.8,3.0,.6]},rest:{target:[-3.85,.60,2.35],eye:[-.3,3.0,6.4]},team:{target:[3.4,.95,2.18],eye:[7.0,4.2,6.7]},frontend:{target:[2.35,1.25,2.58],eye:[.65,2.45,1.25]},qa:{target:[4.45,1.25,2.58],eye:[6.1,2.45,1.25]}};
       const view=views[this.canvas.dataset.devStudioView];if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
     }
     if(this.cameraQA&&this.place==='salon'&&this.canvas.dataset.salonStudioView){
