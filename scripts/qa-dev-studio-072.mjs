@@ -17,7 +17,7 @@ for(const k of SKILL_IDS)s.education.characters.vlad.xp[k]=levelXP(6);
 for(const id of ['coffee-site','pet-bot','portfolio-web'])clientOutcome(s,'vlad',id,gameMinutes(s.clock),95,7000,0,false,false);
 s.flagship.vlad.studio={name:'Куборь Digital',foundedAt:gameMinutes(s.clock),completed:0,revenue:0,spent:24000};
 Object.assign(s.characters.vlad,approachFor(stationById('home','family-car'),'vlad'));files.save(s);
-const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true});
+let clockOffset=0;const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>performance.now()+clockOffset,tickMs:600}});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 const errors=[];const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
 try{
@@ -36,14 +36,25 @@ try{
  await pc.getByRole('button',{name:'Моя студия',exact:true}).tap();await pc.getByText('Куборь Digital',{exact:true}).first().waitFor();await page.screenshot({path:join(out,'05-studio-ui.png')});
  await pc.locator('.career-card').filter({hasText:'Платформа записи для сети клиник'}).getByRole('button',{name:'Принять проект',exact:true}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.flagship.vlad.project?.contract==='studio-clinic'));
- await pc.getByRole('button',{name:'Собрать надёжную реализацию',exact:true}).tap();await pc.getByRole('button',{name:'Запустить тесты · +10 мин.',exact:true}).tap();await pc.getByText('Результат тестов',{exact:true}).waitFor();await page.screenshot({path:join(out,'06-workbench.png')});
+ await pc.getByRole('button',{name:'Собрать надёжную реализацию',exact:true}).tap();await pc.getByRole('button',{name:'Запустить тесты · +10 мин.',exact:true}).waitFor();await pc.locator('[data-computer-close]').tap();
+ await send({type:'approach',place:'dev-studio',station:'studio-rack'});await panel.getByRole('button',{name:'Запустить тесты · +10 мин.',exact:true}).tap({timeout:30000});
+ await panel.getByText(/Свой филиал · true/).waitFor();await page.screenshot({path:join(out,'06-rack-tests.png')});
+ await send({type:'approach',place:'dev-studio',station:'studio-desk'});await panel.getByRole('button',{name:'Открыть рабочий компьютер',exact:true}).tap({timeout:30000});await pc.locator('[data-career-tab=projects]').tap();await pc.getByText('Результат тестов',{exact:true}).waitFor();await page.screenshot({path:join(out,'06-workbench.png')});
  await pc.getByRole('button',{name:/Проверить крайние случаи · 4 ч\./}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.activeShifts.vlad?.flagship&&p.state.activeShifts.vlad.homeSpeed===18),undefined,{timeout:30000});
  await page.waitForFunction(()=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.yardQA)return false;return JSON.parse(el.dataset.yardQA).actors.vlad.pose==='work';},undefined,{timeout:60000});
- await frame('desk',[-.05,3.8,2.1],'07-working');
+ await frame('desk',[-.05,3.8,2.1],'07-working');await page.waitForTimeout(2500);assert.equal(await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.pose),'work');
  await send({type:'job_leave_early'});await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='job_event'&&p.role==='vlad'&&p.outcome==='left_early'));
+ const interrupted=files.load();assert.deepEqual(interrupted.flagship.vlad.project.scores,[]);assert.equal(interrupted.flagship.vlad.project.workspace.tested,true);
+ const project=interrupted.flagship.vlad.project;await send({type:'job_start',job:'automation',device:'desktop',flagship:{id:project.id,stage:0,approach:1}});
+ await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.activeShifts.vlad?.flagship?.stage===0);
+ // Advance the actual server clock in bounded increments, not the saved project or its result.
+ for(let i=0;i<32&&files.load().activeShifts.vlad;i++){clockOffset+=30000;await page.waitForTimeout(720);}
+ await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project?.scores.length===1,undefined,{timeout:15000});
+ await send({type:'approach',place:'dev-studio',station:'studio-meeting'});const negotiate=panel.getByRole('button',{name:'Согласовать: Выделить отдельный пилотный филиал',exact:true});await negotiate.tap({timeout:30000});
+ await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project?.decision===2);await panel.getByText(/Согласовано: Пилотный филиал/).waitFor();await page.screenshot({path:join(out,'08-meeting-decision.png')});
  await send({type:'approach',place:'dev-studio',station:'studio-exit'});await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='world_path'&&p.place==='dev-studio'&&p.station==='studio-exit'));
  await send({type:'travel',place:'district',via:'studio-exit'});await waitPlace('home');
- const result=files.load();assert.equal(result.world.places.vlad,'home');assert.equal(result.world.carDriver,undefined);assert.deepEqual(result.flagship.vlad.project.scores,[]);assert.deepEqual(errors,[]);
- writeFileSync(join(out,'report.json'),JSON.stringify({name:result.flagship.vlad.studio.name,travel:true,ui:true,tested:true,speed:18,earlyLeavePreserved:true,returned:true},null,2));
-}finally{await page.close();await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}
+ const result=files.load();assert.equal(result.world.places.vlad,'home');assert.equal(result.world.carDriver,undefined);assert.equal(result.flagship.vlad.project.scores.length,1);assert.equal(result.flagship.vlad.project.decision,2);assert.deepEqual(errors,[]);
+ writeFileSync(join(out,'report.json'),JSON.stringify({name:result.flagship.vlad.studio.name,travel:true,ui:true,tested:true,speed:18,earlyLeavePreserved:true,meetingDecision:2,returned:true},null,2));
+}catch(error){writeFileSync(join(out,'failure.json'),JSON.stringify(await page.evaluate(()=>({qa:document.querySelector('#game-canvas')?.dataset.yardQA,camera:document.querySelector('#game-canvas')?.dataset.cameraPose,packets:window.__qaPackets?.slice(-10)})),null,2));await page.screenshot({path:join(out,'failure.png')});throw error;}finally{await page.close();await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

@@ -1,3 +1,6 @@
+import {pendingIncident,chosenIncident,contractById,type FlagshipCommand} from './shared/flagship';
+import {decisionSkillNeed} from './shared/flagshipSkills';
+import {devModule,devTests,devActionDenial,devEffects,type DevAction} from './shared/devWorkspace';
 import {GROOM_SERVICES,groomingDenial} from './shared/grooming';
 import {renovationLampSpots} from './shared/renovationPlacement';
 import {COVERINGS,ROOMS,coveringById,compatible,renovationQuote,installedRenovation,FIXTURE_LABELS,type RoomId,type SurfaceKind,type RenovationPreview} from './shared/renovation';
@@ -60,7 +63,7 @@ function button(label: string, click: () => void, disabled = false) {
 export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld: () => World,
   send: (operation: WorldCommand) => boolean, cook: (recipe: RecipeId) => void, signOut: () => void,
   openEducation: (room: string, exam?: boolean) => void,
-  enterWork: (station:string) => boolean, openCareer: () => void, cafeSocial?: (action:string)=>boolean, startWarehouse?: (job:JobId)=>boolean,favorite?:TasteSubmit,openStudio?:()=>void) {
+  enterWork: (station:string) => boolean, openCareer: () => void, cafeSocial?: (action:string)=>boolean, startWarehouse?: (job:JobId)=>boolean,favorite?:TasteSubmit,openStudio?:()=>void,studioCommand?:(command:FlagshipCommand)=>boolean) {
   let state: GameState | null = null;
   let renovationRoom:RoomId='living',renovationKind:SurfaceKind='floor',renovationSku='',renovationPreview:RenovationPreview|undefined,renovationKey='';
   let renovationExpected:string|null=null;
@@ -83,7 +86,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const showCart = () => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0));
 
   function close() {
-    salonKey='';studioNameDraft=undefined;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
+    salonKey='';devStudioKey='';studioNameDraft=undefined;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
@@ -180,7 +183,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let consoleCart:import('./shared/consoleCatalog').ConsoleSku|undefined;
   let speakerCart:SpeakerSku|undefined;
   let petCart:string|undefined;
-  let salonKey='';
+  let salonKey='',devStudioKey='';
   let studioNameDraft:string|undefined;
   let salonCompare:'before'|'after'|undefined;
   function draw() {
@@ -361,8 +364,32 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     } else if(station.action.kind==='dev-studio'){
       options.append(element('strong','',place.flagship.vlad.studio?.name??'Студия разработки'));
       if(station.action.facility==='desk')options.append(element('small','','Рабочая станция · ускорение этапов 18% · проекты и собственные продукты'),button('Открыть рабочий компьютер',()=>{close();openStudio?.();},role!=='vlad'||!!place.activeShifts[role]));
-      else if(station.action.facility==='meeting')options.append(element('small','','Обсуждение текущего проекта, клиентская база и управление студией'),button('Открыть карьеру',()=>{close();openCareer();}));
-      else options.append(element('small','','Стенд для проверки сборок. Тесты доступны в среде разработки на рабочем компьютере.'));
+      else {
+        const p=place.flagship.vlad.project,c=contractById(p?.contract),profile=place.education.characters.vlad,blocked=role!=='vlad'||!!place.activeShifts.vlad||!!place.careers.residents.vlad.shift||!studioCommand;
+        if(station.action.facility==='meeting'){
+          options.append(element('small','','Переговорная · обсуждение условий текущего заказа'));
+          if(!p||!c)options.append(element('small','','Нет активного проекта. Выбери заказ на рабочем ПК.'));
+          else {options.append(element('strong','',c.client+' · '+c.title));const incident=pendingIncident(p),chosen=chosenIncident(p);
+            if(incident){options.append(element('p','',incident.prompt));for(const [choice,d] of incident.choices.entries()){const need=decisionSkillNeed(profile,c.id,choice);options.append(element('small','',d.label+' · '+(d.cost?formatRub(d.cost):'без расходов')+(d.extraMinutes?' · срок +'+d.extraMinutes/60+' ч.':'')+(d.payPercent?' · оплата '+(d.payPercent>0?'+':'')+d.payPercent+'%':'')+(need?' · '+need.label+' '+need.level+'/'+need.need:'')),button('Согласовать: '+d.label,()=>studioCommand?.({type:'flagship_decide',id:p.id,choice}),blocked||place.money<d.cost||!!need&&need.level<need.need));}}
+            else options.append(element('small','',chosen?'Согласовано: '+chosen.feedback:'Пока нет новых вопросов от заказчика.'));
+          }
+          options.append(button('Открыть карьеру',()=>{close();openCareer();}));
+        }else{
+          options.append(element('small','','Тестовый стенд · проверка текущей рабочей ветки'));
+          const module=c&&p?devModule(c,p.scores.length):undefined,w=p?.workspace;
+          if(!c||!p||!module)options.append(element('small','','Нет активной сборки для проверки.'));
+          else if(pendingIncident(p))options.append(element('small','','Сначала согласуй запрос заказчика в переговорной.'));
+          else if(!w)options.append(element('small','','Сначала выбери реализацию на рабочем ПК.'));
+          else{options.append(element('strong','',module.file+' · '+module.title));
+            const action=(label:string,action:DevAction)=>button(label,()=>studioCommand?.({type:'flagship_dev',id:p.id,stage:p.scores.length,action}),blocked||!!devActionDenial(c,p,profile,action));
+            if(w.tested)for(const t of devTests(c,w,w.retested))options.append(element('small',t.passed?'dev-pass':'dev-fail',(t.passed?'✓ ':'✕ ')+t.name+' · '+String(t.actual)+' / '+String(t.expected)));
+            if(!w.tested)options.append(action('Запустить тесты · +10 мин.','test'));
+            if(w.tested&&!w.fixed&&w.implementation===0)options.append(action(module.patch+' · +20 мин.','fix'));
+            if(w.fixed&&!w.retested)options.append(action('Повторить проверку · +10 мин.','retest'));
+            options.append(element('small','','Подготовка: '+devEffects(c,w).minutes+' игровых мин. добавится к этапу. Результат общий с рабочим ПК.'));
+          }
+        }
+      }
     } else if(station.action.kind==='salon'){
       const p=place.salon,b=salonCurrentBooking(place),schedule=salonBookings(place),day=place.clock.day;
       options.append(element('small','','Рабочее место Алины'));
@@ -861,6 +888,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const newCatch=location==='lake'&&next.world.lake?.[role]?.catch&&!state?.world.lake?.[role]?.catch;
       state = next;
       if(newCatch){current=STATIONS.lake.find(s=>s.action.kind==='lake'&&s.action.facility==='fish'&&Math.hypot(s.approach.x-next.characters[role].x,s.approach.z-next.characters[role].z)<1)??STATIONS.lake.find(s=>s.id==='lake-fish-1')!;panel.hidden=false;panel.dataset.station=current.id;}
+      if(current?.action.kind==='dev-studio'){const key=JSON.stringify([next.flagship.vlad.project,next.flagship.vlad.studio,next.education.characters.vlad.xp,next.activeShifts.vlad,next.careers.residents.vlad.shift,next.money,current.id,role]);if(key===devStudioKey)return;devStudioKey=key;}
       if(current?.action.kind==='salon'){if(current.id==='salon-reception'&&next.salon?.owned&&pending===null&&document.activeElement instanceof HTMLInputElement&&document.activeElement.dataset.salonStudioName!==undefined)return;const key=JSON.stringify([next.salon,next.money,next.clock.day,Math.floor(clockMinutes(next.clock)/15),next.flagship.alina.clients,next.education.characters.alina.xp,next.world.sequence[role],current.id]);if(key===salonKey)return;salonKey=key;}
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
       draw();

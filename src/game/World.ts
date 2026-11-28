@@ -2420,6 +2420,7 @@ export class World {
 
   private sitAt(role: CharacterId, station: Station): void {
     const actor = this.actors[role];
+    if(station.id==='studio-rest'){actor.setFurniturePose('sit',new THREE.Vector3(station.center.x-.70,-.31,station.center.z+.045),0);return;}
     if(station.action.kind==='lake'&&station.action.facility==='fire'){const side=role==='vlad'?-1:1;actor.setFurniturePose('sit',new THREE.Vector3(station.center.x+side*LAKE_FIRE_SEAT_OFFSET,-.09,station.center.z),side<0?Math.PI/2:-Math.PI/2);return;}
     if(station.action.kind==='picnic'){
       actor.setFurniturePose('sit',new THREE.Vector3(station.center.x+(role==='vlad'?-.50:.50),role==='vlad'?-.76:-.71,station.center.z+.39),Math.PI);return;
@@ -2732,7 +2733,7 @@ export class World {
       const previousWork = previous?.careers.residents[id].shift;
       const sleep = offline && place === 'home' && state.world.places[id]==='home' && !state.activeShifts[id] && !work;
       const away = (!!state.activeShifts[id]&&!homeOrder) || (offline&&!homeOrder ? !sleep : state.world.places[id] !== place);
-      const appeared = !away && (!!previous?.activeShifts[id] || previous?.world.places[id] !== place);
+      const appeared = !away && (!!previous?.activeShifts[id]&&!priorOrder || previous?.world.places[id] !== place);
       this.setAway(id, away);
       if (away || sleep) this.closeStorage(id);
       if (sleep && (!wasSleeping || reset || changed || !this.actors[id].isSleeping())) {
@@ -2761,7 +2762,7 @@ export class World {
         this.showCareerStation(id,work);
       }
       if(!away&&homeOrder&&place==='dev-studio'&&minute>=homeOrder.startedAt){
-        if(reset||changed||homeOrder.startedAt!==priorOrder?.startedAt||previous?.characters[id].pose!=='work'){const {x,z}=stationById('dev-studio','studio-desk')!.center;const actor=this.actors[id];actor.root.position.set(state.characters[id].x,0,state.characters[id].z);actor.setFurniturePose('work',new THREE.Vector3(x,-.28,z+.64),Math.PI,[new THREE.Vector3(x+.16,.90,z-.025),new THREE.Vector3(x-.16,.90,z-.025)]);actor.setHomeWorkStyle(homeOrder.job);}
+        if(reset||changed||homeOrder.startedAt!==priorOrder?.startedAt||previous?.characters[id].pose!=='work'||this.actors[id].audioMotion().pose!=='work'){const {x,z}=stationById('dev-studio','studio-desk')!.center;const actor=this.actors[id];actor.root.position.set(state.characters[id].x,0,state.characters[id].z);actor.setFurniturePose('work',new THREE.Vector3(x,-.28,z+.64),Math.PI,[new THREE.Vector3(x+.16,.90,z-.025),new THREE.Vector3(x-.16,.90,z-.025)]);actor.setHomeWorkStyle(homeOrder.job);}
       }
       if(!away&&homeOrder&&place==='home'&&minute>=homeOrder.startedAt){
         this.computerScreens.career(id,homeOrder.homeDevice!,homeOrder.job);
