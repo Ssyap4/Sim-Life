@@ -2710,6 +2710,7 @@ export class World {
     // House NPCs share the server clock, without persisting visual-only traffic.
     if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
     if (changed) this.switchPlace(place);
+    if(place==='dev-studio'&&this.remote){this.remote.root.userData.devStudioName=state.flagship.vlad.studio?.name;this.remote.root.userData.devStudioWorking=!!state.activeShifts.vlad?.flagship;}
     if(place==='salon'&&this.remote){this.remote.root.userData.salonOwned=!!state.salon?.owned;this.remote.root.userData.salonExpanded=salonExpanded(state.salon);this.remote.root.userData.salonStudioName=salonStudioName(state.salon);this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
     if(place==='lake'&&this.remote)syncLakeTents(this.remote.stations,state.world.lake,gameMinutes(state.clock));
@@ -2758,6 +2759,9 @@ export class World {
       if (!away && !sleep && work?.station && (reset || changed || appeared || work.station !== previousWork?.station ||
           work.task?.phase !== previousWork?.task?.phase && work.task?.phase !== 'walking')) {
         this.showCareerStation(id,work);
+      }
+      if(!away&&homeOrder&&place==='dev-studio'&&minute>=homeOrder.startedAt){
+        if(reset||changed||homeOrder.startedAt!==priorOrder?.startedAt||previous?.characters[id].pose!=='work'){const {x,z}=stationById('dev-studio','studio-desk')!.center;const actor=this.actors[id];actor.root.position.set(state.characters[id].x,0,state.characters[id].z);actor.setFurniturePose('work',new THREE.Vector3(x,-.28,z+.64),Math.PI,[new THREE.Vector3(x+.16,.90,z-.025),new THREE.Vector3(x-.16,.90,z-.025)]);actor.setHomeWorkStyle(homeOrder.job);}
       }
       if(!away&&homeOrder&&place==='home'&&minute>=homeOrder.startedAt){
         this.computerScreens.career(id,homeOrder.homeDevice!,homeOrder.job);
@@ -3635,6 +3639,10 @@ export class World {
       };
       const view=v?views[this.place]?.[v]:undefined;
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
+    }
+    if(this.cameraQA&&this.place==='dev-studio'&&this.canvas.dataset.devStudioView){
+      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>= {overview:{target:[0,.8,-.4],eye:[12,15.5,20.7]},desk:{target:[-2.95,.85,-2.55],eye:[-.05,3.8,2.1]},brand:{target:[0,2.05,-4.75],eye:[.6,3.55,3.5]},meeting:{target:[2.8,.75,-1.85],eye:[6,3.8,2.3]},rest:{target:[-3.85,.60,2.35],eye:[-.3,3.0,6.4]}};
+      const view=views[this.canvas.dataset.devStudioView];if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
     }
     if(this.cameraQA&&this.place==='salon'&&this.canvas.dataset.salonStudioView){
       const views:Record<string,{eye:[number,number,number];target:[number,number,number]}>={

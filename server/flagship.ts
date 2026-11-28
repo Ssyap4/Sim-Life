@@ -43,7 +43,7 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  }
  if(command.type==='flagship_dev'&&role==='vlad'&&p.project&&command.id===p.project.id&&command.stage===p.project.scores.length){
   const a=next.project!,c=contractById(a.contract)!;
-  if(s.world.places[role]!=='home'||pendingIncident(a))return deny('Открой домашний компьютер и согласуй запрос клиента');
+  if((s.world.places[role]!=='home'&&!(s.world.places[role]==='dev-studio'&&p.studio))||pendingIncident(a))return deny('Открой домашний компьютер и согласуй запрос клиента');
   const reason=devActionDenial(c,a,s.education.characters[role],command.action);if(reason)return deny(reason);
   if(command.action==='fast'||command.action==='safe')a.workspace={stage:a.scores.length,implementation:command.action==='safe'?1:0,tested:false,fixed:false,retested:false};
   else if(command.action==='test')a.workspace!.tested=true;else if(command.action==='fix')a.workspace!.fixed=true;else if(command.action==='retest')a.workspace!.retested=true;

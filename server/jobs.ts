@@ -23,12 +23,12 @@ export type JobResult = {ok:true;state:GameState;message:string}|{ok:false;reaso
 
 /** Starts one persistent shift per paid game day. A whole-shift salary is rolled only once. */
 export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:unknown,travelMinutes=0,flagship?:unknown):JobResult {
-  const home=isHomeJob(id);
+  const home=isHomeJob(id),studio=source.world.places[role]==='dev-studio'&&role==='vlad'&&!!source.flagship.vlad.studio&&flagship!==undefined;
   if(!isHomeJob(id)&&!isOfferedJob(id))return {ok:false,reason:'Неизвестная подработка'};
   if(home && (!computerDevice(device)||HOME_JOBS[id as keyof typeof HOME_JOBS].owner!==role||(role==='vlad'&&device!=='desktop')))return {ok:false,reason:'Заказ недоступен этому персонажу или устройству'};
-  if(home && Object.values(source.activeShifts).some(shift=>shift?.homeDevice===device))return {ok:false,reason:"Компьютер уже занят"};
-  if(home && source.world.places[role]!=='home')return {ok:false,reason:'Заказ выполняется дома'};
-  if(home && !serviceAvailable(source.billing,'internet',totalGameMinutes(source.clock)))return {ok:false,reason:'Для заказов нужен домашний интернет'};
+  if(home && !studio&&Object.entries(source.activeShifts).some(([r,shift])=>shift?.homeDevice===device&&source.world.places[r as CharacterId]==='home'))return {ok:false,reason:"Компьютер уже занят"};
+  if(home && source.world.places[role]!=='home'&&!studio)return {ok:false,reason:'Заказ выполняется дома'};
+  if(home && !studio&&!serviceAvailable(source.billing,'internet',totalGameMinutes(source.clock)))return {ok:false,reason:'Для заказов нужен домашний интернет'};
   if(source.activeShifts[role]||source.careers.residents[role].shift)return {ok:false,reason:'Сначала закончи текущую смену'};
   if(!home&&source.shiftDays[role]===source.clock.day)return {ok:false,reason:'Смена на сегодня уже отработана'};
   const resident=source.characters[role];
@@ -42,7 +42,7 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   const targetPay=randomInt(spec.payMin,spec.payMax+1);
   const state=structuredClone(source);
   const startedAt=totalGameMinutes(state.clock)+(home?Math.max(0,Math.ceil(travelMinutes)):0);
-  const homeSpeed=home&&computerDevice(device)?electronicsModel(source,role,device).speed:0;
+  const homeSpeed=studio?18:home&&computerDevice(device)?electronicsModel(source,role,device).speed:0;
   const skill=marker&&isHomeJob(id)?projectSkillEffects(source.education.characters[role],id):undefined;
   const project=marker?source.flagship[role].project:undefined;
   const dev=project?devEffects(contractById(project.contract)!,project.workspace):undefined;

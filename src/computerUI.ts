@@ -123,7 +123,7 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
     if(pointerClick&&!freshPointer){event.preventDefault();event.stopImmediatePropagation();}
     freshPointer=false;
   },{capture:true});
-  let device: ComputerDevice = 'desktop';
+  let device: ComputerDevice = 'desktop',studioMode=false;
   let app: ComputerApp | null = null;
   let filter: GameFilter = 'all';
   let selectedGame: ComputerGameId = COMPUTER_GAMES[0].id;
@@ -364,7 +364,7 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
     if(!view){close();return;}
     const {state,role,time}=view;
     userLabel.textContent=role==='vlad'?'Влад':'Алина';
-    deviceLabel.textContent=deviceName(device);
+    deviceLabel.textContent=studioMode?'Рабочая станция · −18%':deviceName(device);
     session.textContent=(role==='vlad'?'● Профиль Влада':'● Профиль Алины')+
       ' · '+state.computerLibrary[role].sessions+' игр';
     root.dataset.owner=role;
@@ -425,14 +425,15 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
     }
   }
   closeButton.addEventListener('click',close);
-  root.querySelector('[data-computer-back]')!.addEventListener('click',()=>show(null));
+  root.querySelector('[data-computer-back]')!.addEventListener('click',()=>studioMode?close():show(null));
   root.addEventListener('click',event=>{if(event.target===root)close();});
   return {
-    open(nextDevice:ComputerDevice) {
+    open(nextDevice:ComputerDevice,studio=false) {
       if(!currentView())return;
       if(!root.hidden)callbacks.preview(device,null);
-      device=nextDevice;freshPointer=false;
-      root.hidden=false;show(null);
+      device=nextDevice;studioMode=studio;freshPointer=false;
+      root.hidden=false;show(studio?'career':null);
+      root.querySelector('[data-computer-back]')!.textContent=studio?'← Закрыть ПК':'← Рабочий стол';
       closeButton.focus({preventScroll:true});
       desktop.scrollTop=0;
     },

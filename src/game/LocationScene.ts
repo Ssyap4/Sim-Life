@@ -1,5 +1,6 @@
 import {buildSalonClient,type SalonVisual} from './SalonArt';
 import {buildSalonStudio} from './SalonStudio';
+import {buildDevStudio,devStudioStation} from './DevStudioArt';
 import {salonBasin,salonFootrest,SALON_WASH_SUPPORT} from './SalonFixtures';
 import type {SalonStep} from '../shared/salon';
 import {FURNITURE_BY_ID} from '../shared/furniture';
@@ -619,6 +620,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     for(const x of [-7.2,-4.2,-1.2,1.8,4.8,7.8]){shape(floor,[2.65,.18,.10],[x,.18,-6.79],0x947b62,cube);shape(floor,[2.65,.14,.12],[x,2.38,-6.79],0xb29b7a,cube);}
     for(const x of [-7.6,-4.6,-1.6,1.4,4.4,7.4]){shape(floor,[.12,2.72,.13],[x,1.36,-6.79],0xc6ac83,cube);const light=shape(floor,[2.1,.07,.06],[x+.95,2.66,-6.78],0xffe6b3,cube);const mat=(light.material as THREE.MeshStandardMaterial).clone();mat.emissive.setHex(0xffdb94);mat.emissiveIntensity=.75;light.material=mat;materials.push(mat);}
     animateCafe=(seconds)=>{for(const [id,g] of stations)for(const w of g.children){if(w.name==='SPA aquatic fixture')w.userData.animate?.(seconds,Object.values(root.userData.spaWaterUsers??{}).includes(id),root.userData.spaGuests??[]);if(w.name==='spa-drop'){w.visible=Object.values(root.userData.spaShowers??{}).includes(id);w.position.y=1.05+((seconds*1.9+w.position.x*5+w.position.z*2)%1+1)%1*.76;}if(w.name==='spa-wave')w.position.x=Math.sin(seconds*.8+w.position.z)*.085;if(w.name==='spa-therapist'){w.visible=Object.values(root.userData.spaMassages??{}).includes(id);const motion=w.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.x=.23;motion.arms.forEach((arm,i)=>{const press=Math.sin(seconds*2.7+i*Math.PI);arm.rotation.x=-.25+.085*press;arm.rotation.z=(i?-.08:.08)+.035*Math.sin(seconds*1.2+i);});}}};
+  } else if(place==='dev-studio'){
+    const studio=buildDevStudio(floor,resources);animateCafe=()=>studio.sync(root.userData.devStudioName??'Студия разработки');
   } else if(place==='salon'){
     const studio=buildSalonStudio(floor,resources);
     const rentedSign=new THREE.Group();studio.rented.add(rentedSign);sign(rentedSign,'МЯГКИЙ СВЕТ',2.52,-4.90,4.2,0xf7f1e7,textures,materials);
@@ -845,7 +848,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
   }
   batchRigidParts(floor, place === 'market' || place === 'education' || Boolean(animateWork));
   for (const station of STATIONS[place]) {
-    const custom = place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
+    const custom = place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
         : place === 'education' ? educationStation(station, resources)
           : isCareerPlace(place)&&station.action.kind==='career' ? careerStation(station,careerAt(place),resources) : null;
     const group = custom ?? buildStation(station, textures, materials);
@@ -870,7 +873,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
   };
   // Large locations formerly walked the whole scene graph twice for the same bounds.
   const vertical = corners(new THREE.Box3().setFromObject(root));
-  const horizontal = (['resort','lake','fitness','clinic','salon','barber','electronics','spa','venue','grooming','buildshop','cafe','clothing','petshop','education'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
+  const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','clothing','petshop','education'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
   return {
     root, stations, horizontal, vertical,

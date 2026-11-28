@@ -70,7 +70,7 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
-    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
+    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
     (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&w.carDriver===w.groomVisit.owner&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&w.carDriver===w.vetVisit.owner&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.fishing===undefined||validFishing(w.fishing)) &&
@@ -428,7 +428,8 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   if(command.type==='car_travel'){
     if(place!=='home'||!at(source,role,stationById('home','family-car')))return fail('Сначала подойди к машине');
     if(source.world.carDriver)return fail('Машина сейчас в поездке');
-    if(command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='salon'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
+    if(command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='salon'&&command.place!=='dev-studio'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
+    if(command.place==='dev-studio'&&(role!=='vlad'||!source.flagship.vlad.studio))return fail('Сначала открой собственную студию Влада');
     if(command.place==='salon'&&role!=='alina')return fail('Рабочее место Алины');
     if(command.place==='barber'&&role!=='vlad')return fail('BRO доступен Владу');
     if((command.place==='work-clinic'||command.place==='grooming')&&(!isHealthPet(command.pet)||petAway(source,command.pet)||command.pet==='verdell'&&source.world.dogWalker))return fail('Выбери свободного питомца для поездки');
@@ -505,6 +506,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(command.place==='resort')return fail('Нужна совместная аренда коттеджа');
     if(command.place==='lake')return fail('В клуб нужен оплаченный билет и поездка на машине');
     if(command.place==='spa')return fail('До SPA можно доехать на машине');
+    if(command.place==='dev-studio')return fail('В свою студию можно доехать на машине');
     if(command.place==='salon')return fail('До студии можно доехать на машине');
     if(command.place==='barber')return fail('До BRO можно доехать на машине');
     if(command.place==='clinic')return fail('До клиники можно доехать на машине');

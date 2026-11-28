@@ -22,8 +22,8 @@ export function devStudioProgress(s:GameState){
  return {completed:p.completed,clients:Object.values(p.clients??{}).filter(c=>c.completed>0&&c.trust>=q.trust&&c.lastQuality>=q.quality).length,reputation:p.reputation,technology:skillRank(e.xp.technology).level,organization:skillRank(e.xp.organization).level};
 }
 export function devStudioDenial(s:GameState,role:CharacterId,rename=false){
- if(role!=='vlad'||s.world.places[role]!=='home'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Нужен свободный домашний компьютер Влада';
- if(!serviceAvailable(s.billing,'internet',gameMinutes(s.clock)))return 'Нужен действующий интернет';
+ if(role!=='vlad'||(s.world.places[role]!=='home'&&!(rename&&s.world.places[role]==='dev-studio'))||s.activeShifts[role]||s.careers.residents[role].shift)return 'Нужен свободный домашний компьютер Влада';
+ if(s.world.places[role]!=='dev-studio'&&!serviceAvailable(s.billing,'internet',gameMinutes(s.clock)))return 'Нужен действующий интернет';
  const p=s.flagship.vlad;if(rename)return p.studio?undefined:'Сначала открой студию';
  if(p.studio)return 'Студия уже открыта';if(p.project)return 'Сначала закончи активный проект';
  const v=devStudioProgress(s),q=DEV_STUDIO_REQUIREMENTS;if(v.completed<q.completed||v.clients<q.clients||v.reputation<q.reputation||v.technology<q.technology||v.organization<q.organization)return 'Не выполнены условия открытия студии';

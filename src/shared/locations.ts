@@ -20,6 +20,7 @@ export const PLACES = {
   lake:{name:'Лесное озеро',icon:'🏕️',detail:'Загородный клуб, кемпинг и рыбалка'},
   spa:{name:'SPA «Лагуна»',icon:'♨️',detail:'Бассейн, джакузи, сауна и массаж'},
   grooming:{name:'Пушистый люкс',icon:'🐾',detail:'Груминг и уход за питомцами'},
+  'dev-studio':{name:'Студия разработки Влада',icon:'💻',detail:'Собственная студия, рабочее место и переговорная'},
   salon:{name:'Студия «Мягкий свет»',icon:'✂️',detail:'Аренда рабочего места и очные консультации Алины'},
   barber:{name:'Барбершоп BRO',icon:'💈',detail:'Стрижка, бритьё и профессиональный уход'},
   clinic:{name:'Добрый доктор',icon:'🏥',detail:'Терапевт, диагностика и аптека'},
@@ -73,6 +74,7 @@ type SiteAction =
   | {kind:'venue';facility:import('./venue').VenueGame|'reception'}
   | {kind:'spa'; facility:import('./spa').SpaAction|'reception'}
   | {kind:'grooming';facility:'reception'|'care'}
+  | {kind:'dev-studio';facility:'desk'|'meeting'|'rack'}
   | {kind:'salon';facility:'reception'|'chair'|'wash'}
   | {kind:'barber'; facility:'reception'|'chair'}
   | {kind:'clinic'; facility:string}
@@ -242,6 +244,13 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('grooming-care','Уход за питомцем',0,-1.7,2.2,1.5,{kind:'grooming',facility:'care'}),
     site('grooming-wait','Диван ожидания',3.6,2.4,2.2,.85,{kind:'rest'}),
     door('grooming-exit','Выход','district',0,4.6,true),
+  ],
+  'dev-studio':[
+    site('studio-desk','Рабочий компьютер',-2.95,-2.55,2.4,1.80,{kind:'dev-studio',facility:'desk'},{approach:{x:-2.95,z:-1.25}}),
+    site('studio-meeting','Переговорная',2.80,-1.85,2.6,2.45,{kind:'dev-studio',facility:'meeting'},{approach:{x:2.8,z:-.28}}),
+    site('studio-rack','Тестовый стенд',4.72,-4.13,1.55,.65,{kind:'dev-studio',facility:'rack'},{approach:{x:4.55,z:-3.35}}),
+    site('studio-rest','Диван',-3.85,2.35,2.45,.95,{kind:'rest'}),
+    door('studio-exit','Выход','district',0,4.6,true),
   ],
   salon:[
     site('salon-reception','Ресепшен и материалы',-3.8,2.1,2.1,.85,{kind:'salon',facility:'reception'}),
@@ -530,7 +539,7 @@ export type WorldCommand =
   | { type:'clothing_buy'|'clothing_wear'; look:string }
   | {type:'clothing_auto';enabled:boolean}
   | {type:'clothing_context';context:import('./previewWardrobe').OutfitContext;look:string|null}
-  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId }
+  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }
   | { type: 'store_pay'; lines: BasketLine[]; sequence: number }

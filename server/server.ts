@@ -357,7 +357,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const shift=state.careers.residents[role].shift;
     return shift?.mode==='remote'?(shift.homeDevice??(shift.task&&shift.task.phase!=='new'?'laptop':undefined)):undefined;
   };
-  const workingComputer=(role:CharacterId)=>state.activeShifts[role]?.homeDevice??careerDevice(role);
+  const workingComputer=(role:CharacterId)=>state.world.places[role]==='dev-studio'?undefined:state.activeShifts[role]?.homeDevice??careerDevice(role);
   const workReserves=(role:CharacterId,resource:string|null)=>{
     const device=workingComputer(role);
     return !!device&&computerResource(device)===resource;
@@ -1418,7 +1418,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       if(message.type==='studio_open'||message.type==='studio_rename'||message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'||message.type==='flagship_hair'||typeof message.type==='string'&&['product_create','product_publish','product_update','product_promote','product_retire'].includes(message.type)){
         commitLife();
-        if((message.type==='flagship_dev'||message.type==='flagship_hair'||message.type.startsWith('product_')||message.type.startsWith('studio_'))&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||workReserves(otherRole(role),computerResource(message.type==='flagship_hair'?'laptop':'desktop'))||homeTasks.reserved(computerResource(message.type==='flagship_hair'?'laptop':'desktop')))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
+        if((message.type==='flagship_dev'||message.type==='flagship_hair'||message.type.startsWith('product_')||message.type.startsWith('studio_'))&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||state.world.places[role]!=='dev-studio'&&(workReserves(otherRole(role),computerResource(message.type==='flagship_hair'?'laptop':'desktop'))||homeTasks.reserved(computerResource(message.type==='flagship_hair'?'laptop':'desktop'))))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
         const result=applyFlagship(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить проект'});return;}
@@ -1814,9 +1814,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if((state.world.vetVisit?.owner===role||state.world.groomVisit?.owner===role)){packet(socket,{type:'error',reason:'Сначала вернись домой с питомцем'});return;}
         clearQueue(role);
         commitLife();
-        const home=isHomeJob(message.job), device=message.device;
+        const home=isHomeJob(message.job), device=message.device,studio=state.world.places[role]==='dev-studio'&&role==='vlad'&&!!state.flagship.vlad.studio&&!!message.flagship;
         let route:WalkRoute|null=null;
-        if(home){
+        if(home&&studio){
+          if(device!=='desktop'){packet(socket,{type:'error',reason:'Нужен рабочий ПК студии'});return;}
+          const target=stationById('dev-studio','studio-desk')!.approach;
+          route=planWalk(state.characters[role],target,placeObstacles('dev-studio'),floorFor('dev-studio'));
+          if(!route){packet(socket,{type:'error',reason:'Освободи подход к рабочему ПК'});return;}
+        }else if(home){
           if(!computerDevice(device)||state.world.places[role]!=='home'){packet(socket,{type:'error',reason:'Открой компьютер дома'});return;}
           const resource=computerResource(device),partner=otherRole(role);
           if(homeTasks.reserved(resource)||[...running.values()].some(t=>t.plan.resource===resource)||
@@ -1849,7 +1854,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         walkingHome.delete(role);
         all({type:'job_event',role,outcome:'started',message:result.message});
         all({type:'snapshot',state});
-        if(route?.path.length)all({type:'world_path',place:'home',role,path:route.path});
+        if(route?.path.length)all({type:'world_path',place:studio?'dev-studio':'home',role,path:route.path});
         return;
       }
       if (state.activeShifts[role]) {

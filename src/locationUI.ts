@@ -60,7 +60,7 @@ function button(label: string, click: () => void, disabled = false) {
 export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld: () => World,
   send: (operation: WorldCommand) => boolean, cook: (recipe: RecipeId) => void, signOut: () => void,
   openEducation: (room: string, exam?: boolean) => void,
-  enterWork: (station:string) => boolean, openCareer: () => void, cafeSocial?: (action:string)=>boolean, startWarehouse?: (job:JobId)=>boolean,favorite?:TasteSubmit) {
+  enterWork: (station:string) => boolean, openCareer: () => void, cafeSocial?: (action:string)=>boolean, startWarehouse?: (job:JobId)=>boolean,favorite?:TasteSubmit,openStudio?:()=>void) {
   let state: GameState | null = null;
   let renovationRoom:RoomId='living',renovationKind:SurfaceKind='floor',renovationSku='',renovationPreview:RenovationPreview|undefined,renovationKey='';
   let renovationExpected:string|null=null;
@@ -101,7 +101,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (send({ type: 'travel', place: destination, via, dog })) { close(); closeMap(); }
   }
   function go(destination:PlaceId,dog=false):boolean {
-    if((state?.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&destination!=='home')return false;
+    if((state?.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&destination!=='home')return false;
     const target=location==='home'?stationById('home','home-gate'):
       location==='district'?stationById('district',destination==='home'?'district-gate':districtStation(destination)):
       STATIONS[location].find(site=>site.action.kind==='door'&&site.action.destination==='district');
@@ -125,12 +125,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const grid = element('div', 'world-map-grid');
     for (const [key, destination] of Object.entries(PLACES)) {
       const id = key as PlaceId;
-      if (isCareerPlace(id)||(id==='fitness'||id==='clinic'||id==='salon'||id==='barber'||id==='grooming'||id==='spa'||id==='venue'||id==='lake'||id==='resort')&&location!==id) continue;
+      if (isCareerPlace(id)||(id==='fitness'||id==='clinic'||id==='salon'||id==='dev-studio'||id==='barber'||id==='grooming'||id==='spa'||id==='venue'||id==='lake'||id==='resort')&&location!==id) continue;
       const here=location===id;
-      const entry = button('', () => go(id), here || !!state.activeShifts[role] || Boolean(state.careers.residents[role].shift) || ((state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id!=='home'));
+      const entry = button('', () => go(id), here || !!state.activeShifts[role] || Boolean(state.careers.residents[role].shift) || ((state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id!=='home'));
       entry.dataset.place = id;
       entry.append(element('strong', '', destination.icon + ' ' + destination.name),
-        element('small', '', here ? 'Вы здесь' : (state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id==='home'?'Вернуться домой':destination.detail));
+        element('small', '', here ? 'Вы здесь' : (state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id==='home'?'Вернуться домой':destination.detail));
       grid.append(entry);
     }
     map.append(grid);
@@ -307,7 +307,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         for(const pass of ['pair','package'] as const)options.append(button(SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price),()=>{if(send({type:'spa_trip',pass}))close();},place.money<SPA_PASSES[pass].price));
         heading('Здоровье и уход');
         options.append(destinationButton('fitness'),button('🏋️ PULSE вдвоём',()=>{if(send({type:'fitness_trip'}))close();}),destinationButton('clinic'),button('🏥 В клинику вместе',()=>{if(send({type:'clinic_trip'}))close();}));
-        if(role==='vlad')options.append(destinationButton('barber'));else options.append(destinationButton('salon'));
+        if(role==='vlad'){options.append(destinationButton('barber'));if(place.flagship.vlad.studio){heading('Мой бизнес');options.append(button('💻 '+place.flagship.vlad.studio.name,()=>{if(send({type:'car_travel',place:'dev-studio'}))close();}));}}else options.append(destinationButton('salon'));
         heading('С питомцами');
         for(const pet of ['verdell','simba'] as const)options.append(button('🐾 Пушистый люкс · '+(pet==='verdell'?'Верделл':'Симба'),()=>{if(send({type:'car_travel',place:'grooming',pet}))close();},pet==='verdell'&&!!place.world.dogWalker));
         for(const pet of ['verdell','simba'] as const)options.append(button('🐾 В «Лапа и хвост» · '+(pet==='verdell'?'Верделл':'Симба'),()=>{if(send({type:'car_travel',place:'work-clinic',pet}))close();},pet==='verdell'&&!!place.world.dogWalker));
@@ -358,6 +358,11 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
  if(a==='reception')options.append(element('small','',visit?SPA_PASSES[visit.pass].name+' · оплачено':'Посещение не оплачено'));
  else if((a==='spaLocker'||a==='spaShower')&&!station.id.endsWith('-'+role[0]))options.append(element('small','','Выбери свою раздевалку или душ'));
  else options.append(button((a==='spaLocker'?(visit?.changed===false?'Надеть одежду для SPA':'Надеть свою одежду'):SPA_ACTIVITIES[a].name)+(a==='spaMassage'&&visit?.pass!=='package'?' · '+formatRub(SPA_MASSAGE_PRICE):''),()=>{if(send({type:'local_activity',station:station.id,action:a}))close();},!!spaDenial(place,role,a)));
+    } else if(station.action.kind==='dev-studio'){
+      options.append(element('strong','',place.flagship.vlad.studio?.name??'Студия разработки'));
+      if(station.action.facility==='desk')options.append(element('small','','Рабочая станция · ускорение этапов 18% · проекты и собственные продукты'),button('Открыть рабочий компьютер',()=>{close();openStudio?.();},role!=='vlad'||!!place.activeShifts[role]));
+      else if(station.action.facility==='meeting')options.append(element('small','','Обсуждение текущего проекта, клиентская база и управление студией'),button('Открыть карьеру',()=>{close();openCareer();}));
+      else options.append(element('small','','Стенд для проверки сборок. Тесты доступны в среде разработки на рабочем компьютере.'));
     } else if(station.action.kind==='salon'){
       const p=place.salon,b=salonCurrentBooking(place),schedule=salonBookings(place),day=place.clock.day;
       options.append(element('small','','Рабочее место Алины'));

@@ -769,3 +769,27 @@ test('Studio opening and guarded rename synchronize over the real co-op socket',
   const stale=next(v,m=>m.type==='error');v.send(JSON.stringify(rename));await stale;assert.equal(files.load().money,before);
  }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {applyWorld,validWorld} from '../locations';
+import {approachFor,stationById,placeObstacles,floorFor,STATIONS} from '../../src/shared/locations';
+import {planWalk} from '../../src/game/navigation';
+import {rideDuration} from '../../src/shared/carRide';
+import {createLocation} from '../../src/game/LocationScene';
+test('Owned office car route, all approaches, geometry, project work and home return are coherent',()=>{
+ let s=fresh();trainAll(s,'vlad');Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));
+ const trip={type:'car_travel',place:'dev-studio'};assert.equal(applyWorld(s,'vlad',trip).ok,false);
+ for(const id of ['coffee-site','pet-bot','portfolio-web','delivery-bot','game-demo'])s=deliver(accept(s,'vlad',id),'vlad');
+ s=product(s,{type:'studio_open',name:'Куборь Digital'});Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));Object.assign(s.characters.alina,approachFor(stationById('home','family-car')!,'alina'));
+ assert.equal(applyWorld(s,'alina',trip).ok,false);assert.equal(applyWorld(s,'vlad',{type:'travel',place:'dev-studio'}).ok,false);assert.equal(rideDuration('home','dev-studio'),8000);
+ const w=applyWorld(s,'vlad',trip);assert.ok(w.ok,w.ok?'':w.reason);s=w.state;assert.equal(s.world.carDriver,'vlad');assert.ok(validWorld(s.world));
+ for(const station of STATIONS['dev-studio']){const target=approachFor(station,'vlad');assert.ok(planWalk(s.characters.vlad,target,placeObstacles('dev-studio'),floorFor('dev-studio')),station.id);}
+ const room=createLocation('dev-studio');try{assert.equal(room.stations.size,STATIONS['dev-studio'].length);room.root.userData.devStudioName='Куборь Digital';room.animate?.(1);assert.ok(room.vertical.length);assert.ok(room.root.children.length>0);}finally{room.dispose();}
+ const ordinary=beginShift(s,'vlad','vibeSite','desktop');assert.equal(ordinary.ok,false);s=accept(s,'vlad','studio-clinic');s=dev(s,'safe');s=dev(s,'test');
+ const a=s.flagship.vlad.project!,job=contractById(a.contract)!.stages[0].job;assert.equal(beginShift(s,'vlad',job,'laptop',0,{id:a.id,stage:0,approach:1}).ok,false);
+ Object.assign(s.characters.vlad,approachFor(stationById('dev-studio','studio-desk')!,'vlad'));s.characters.vlad.energy=100;s.characters.vlad.hunger=100;s=start(s,'vlad',1);assert.equal(s.activeShifts.vlad!.homeSpeed,18);assert.equal(applyWorld(s,'vlad',{type:'travel',place:'district',via:'studio-exit'}).ok,false);
+ const independent=beginShift(s,'alina','hairConsult','desktop');assert.ok(independent.ok,independent.ok?'':independent.reason);assert.equal(independent.state.activeShifts.alina!.homeDevice,'desktop');assert.equal(independent.state.world.places.alina,'home');assert.equal(independent.state.world.places.vlad,'dev-studio');
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-office-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.world.places.vlad,'dev-studio');assert.equal(s.activeShifts.vlad!.homeSpeed,18);s=finish(s,'vlad').state;assert.equal(s.flagship.vlad.project!.scores.length,1);
+ const p=s.flagship.vlad.project!;s=product(s,{type:'flagship_decide',id:p.id,choice:0});s=deliver(s,'vlad');assert.equal(s.flagship.vlad.studio!.completed,1);
+ const moved=applyWorld(s,'vlad',{type:'approach',place:'dev-studio',station:'studio-exit'});assert.ok(moved.ok,moved.ok?'':moved.reason);s=moved.state;const out=applyWorld(s,'vlad',{type:'travel',place:'district',via:'studio-exit'});assert.ok(out.ok,out.ok?'':out.reason);assert.equal(out.state.world.places.vlad,'home');assert.equal(out.state.world.carDriver,undefined);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

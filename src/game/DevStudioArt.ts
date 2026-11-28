@@ -1,0 +1,31 @@
+import * as THREE from 'three';
+import {batchRigidParts,cube,softCube,finish,panel,type XYZ} from './ArtKit';
+import type {Station} from '../shared/locations';
+const oak=0xa58361,ink=0x29343b,slate=0x465b63,white=0xe7e6dc,teal=0x398a86,brass=0xc6a16c;
+const b=(g:THREE.Object3D,size:XYZ,pos:XYZ,color:number,rounded=false)=>{const m=new THREE.Mesh(rounded?softCube:cube,finish(color,rounded?'wood':'fabric'));m.scale.set(...size);m.position.set(...pos);m.receiveShadow=true;g.add(m);return m;};
+function chair(g:THREE.Group,x:number,z:number,yaw=0){const c=new THREE.Group();c.position.set(x,0,z);c.rotation.y=yaw;g.add(c);b(c,[.54,.085,.50],[0,.49,0],ink,true);b(c,[.51,.59,.09],[0,.79,.22],slate,true);b(c,[.46,.08,.42],[0,.545,0],slate,true);b(c,[.08,.38,.08],[0,.25,0],ink);for(let i=0;i<5;i++){const a=i*Math.PI*2/5,t=new THREE.Group();t.rotation.y=a;c.add(t);b(t,[.07,.06,.33],[0,.075,.15],ink);b(t,[.09,.10,.08],[0,.055,.32],ink,true);}for(const side of [-1,1]){b(c,[.075,.18,.07],[side*.28,.63,.03],ink);b(c,[.09,.055,.33],[side*.28,.73,.02],ink,true);}}
+function monitor(g:THREE.Group,x:number,z:number,w:number,h:number,angle=0){const m=new THREE.Group();m.position.set(x,.85,z);m.rotation.y=angle;g.add(m);b(m,[.32,.035,.23],[0,.025,0],ink,true);b(m,[.065,.27,.065],[0,.15,-.035],ink);b(m,[w+.04,h+.04,.07],[0,.33+h/2,0],ink,true);b(m,[w,h,.015],[0,.33+h/2,.044],0x172b32);for(let i=0;i<6;i++)b(m,[w*(.24+(i%3)*.10),.018,.006],[-w*.25+(i%2)*.07,.33+h*.83-i*h*.115,.056],i%3===0?0xd4ae71:i%3===1?0x75b5b2:0x9caec9);}
+export function devStudioStation(station:Station){if(station.id==='studio-rest'){const g=new THREE.Group();g.position.set(station.center.x,0,station.center.z);g.name=station.id;b(g,[2.45,.32,.83],[0,.20,0],slate,true);b(g,[2.43,.57,.17],[0,.64,-.39],slate,true);for(const x of [-.70,0,.70]){b(g,[.67,.12,.65],[x,.42,.045],0x819899,true);b(g,[.66,.44,.12],[x,.72,-.285],0x819899,true);}for(const x of [-1.12,1.12]){b(g,[.20,.41,.83],[x,.49,0],slate,true);b(g,[.12,.13,.12],[x,.075,.29],ink);}batchRigidParts(g,true);return g;}if(station.action.kind!=='dev-studio')return null;const g=new THREE.Group();g.position.set(station.center.x,0,station.center.z);g.name=station.id;const f=station.action.facility;
+ if(f==='desk'){b(g,[2.4,.095,.85],[0,.825,-.22],oak,true);for(const x of [-1.04,1.04]){b(g,[.095,.77,.71],[x,.385,-.22],ink);b(g,[.15,.04,.74],[x,.025,-.22],ink);}monitor(g,-.45,-.40,1.02,.55,.09);monitor(g,.56,-.40,.76,.49,-.13);b(g,[.51,.028,.19],[0,.89,-.035],ink,true);for(let i=0;i<13;i++)b(g,[.026,.008,.12],[-.23+i*.037,.91,-.04],slate,true);b(g,[.11,.048,.17],[.39,.90,.01],ink,true);b(g,[.31,.61,.52],[.85,.33,-.19],ink,true);b(g,[.015,.48,.42],[1.015,.33,-.19],0x374c53);for(let i=0;i<3;i++)b(g,[.14,.017,.022],[.85,.48-i*.08,.079],teal);chair(g,0,.65);
+ }else if(f==='meeting'){b(g,[1.98,.09,.97],[0,.78,0],oak,true);for(const x of [-.78,.78])b(g,[.12,.73,.65],[x,.37,0],ink);for(const x of [-.67,.67]){chair(g,x,-.72,Math.PI);chair(g,x,.72);}b(g,[.52,.04,.35],[.36,.85,-.13],ink,true);b(g,[.38,.025,.27],[-.4,.85,.08],white);b(g,[.035,.023,.20],[-.51,.875,.08],teal);
+ }else{b(g,[1.55,1.78,.65],[0,.89,0],ink,true);for(const x of [-.66,.66])b(g,[.055,1.69,.06],[x,.89,.34],slate);for(let i=0;i<8;i++){const y=.19+i*.20;b(g,[1.31,.15,.035],[0,y,.344],slate,true);for(let j=0;j<12;j++)b(g,[.045,.019,.012],[-.52+j*.049,y+.02,.37],ink);b(g,[.048,.035,.016],[.51,y,.374],i%3===0?brass:teal);}}
+ batchRigidParts(g,true);return g;
+}
+export function buildDevStudio(parent:THREE.Group,resources:{textures:THREE.Texture[];materials:THREE.Material[]}){
+ b(parent,[12.3,.36,10.3],[0,-.20,0],ink);b(parent,[12,.06,10],[0,-.03,0],0xc6b59e);
+ for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)b(parent,[.986,.012,.986],[x,.007,z],(Math.round(x+z)%2)?0xcbbb9f:0xd3c5ae);
+ b(parent,[12.15,2.85,.18],[0,1.42,-5.05],0xe1dfd3);b(parent,[.18,2.85,10.1],[-6.04,1.42,0],slate);
+ b(parent,[11.8,.12,.07],[0,.12,-4.91],oak);b(parent,[.07,.12,9.8],[-5.91,.12,0],oak);
+ b(parent,[3.2,.015,2.55],[-2.95,.021,-2.14],0x687d80,true);b(parent,[3.02,.015,2.85],[2.8,.021,-1.85],0x9eab9f,true);b(parent,[2.85,.015,1.70],[-3.85,.021,2.65],0x929889,true);
+ for(const x of [-4.6,-1.9,1.9]){b(parent,[1.8,1.28,.05],[x,1.52,-4.91],ink);b(parent,[1.68,1.16,.025],[x,1.52,-4.865],0x9cbcc0);for(const dx of [-.52,0,.52])b(parent,[.035,1.16,.035],[x+dx,1.52,-4.835],white);b(parent,[1.74,.045,.06],[x,1.48,-4.82],white);}
+ for(const x of [-4.8,-1.2,2.45,4.8]){b(parent,[1.2,.065,.09],[x,2.68,-4.79],ink);b(parent,[1.05,.045,.035],[x,2.64,-4.735],0xffe6bc);}
+ b(parent,[.055,1.52,2.0],[-5.89,1.58,-1.8],ink,true);b(parent,[.022,1.40,1.88],[-5.84,1.58,-1.8],0xd4e1df);for(let i=0;i<4;i++){b(parent,[.012,.025,1.53],[-5.82,2.07-i*.25,-1.8],0x819d9c);for(let j=0;j<3;j++)b(parent,[.016,.13,.30],[-5.81,1.98-i*.25,-2.3+j*.50],i===0?teal:i%2?0xa9c0bd:brass,true);}
+ // Artwork, cable conduits and trim remain on the walls, off walking paths.
+ for(const z of [.6,1.65,2.7]){b(parent,[.045,.82,.77],[-5.88,1.64,z],ink,true);b(parent,[.02,.72,.67],[-5.84,1.64,z],0xe9e6d9);b(parent,[.012,.34,.33],[-5.82,1.68,z],teal,true);}
+ const sign=new THREE.Group();parent.add(sign);b(sign,[3.70,.60,.075],[0,2.46,-4.80],ink,true);
+ let canvas:HTMLCanvasElement|undefined,ctx:CanvasRenderingContext2D|null=null,map:THREE.CanvasTexture|null=null;
+ if(typeof document!=='undefined'){canvas=document.createElement('canvas');canvas.width=900;canvas.height=150;ctx=canvas.getContext('2d');if(ctx){map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;resources.textures.push(map);}}
+ const plate=panel(sign,[0,2.46,-4.754],[3.60,.60],map,ink,.12);resources.materials.push(plate.material as THREE.Material);
+ batchRigidParts(parent,true);let name='';const sync=(next:string)=>{if(next===name)return;name=next;if(ctx&&canvas&&map){ctx.fillStyle='#24343c';ctx.fillRect(0,0,900,150);ctx.strokeStyle='#65a8a6';ctx.lineWidth=4;ctx.strokeRect(10,10,880,130);ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillStyle='#f3eee1';ctx.font='600 55px system-ui';ctx.fillText(name,450,59,835);ctx.font='500 23px system-ui';ctx.fillStyle='#9dc9c6';ctx.fillText('DEVELOPMENT STUDIO',450,113,835);map.needsUpdate=true;}};
+ sync('Студия разработки');return {sync};
+}

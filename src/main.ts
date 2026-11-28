@@ -889,7 +889,7 @@ const marketUI = createMarketUI(marketOverlay,orderDelivery,()=>phone.open('mobi
 const locationUI = createLocationUI(locationPanel, mapPanel, () => world, command => net.world(command),
   recipe => { net.food('cook', recipe); }, signOut,
   (room, exam) => openEducation(exam ? 'exam' : 'center', room),
-  station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on));
+  station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on),()=>openComputer('desktop'));
 
 function signOut(): void {
   resetSceneTransition();
@@ -1652,7 +1652,7 @@ function openComputer(device:import('./shared/computer').ComputerDevice,furnitur
     selectedDesktopFurnitureId=furnitureId??null;
     if(furnitureId!==undefined)world.focusDesktopFurniture(furnitureId);
   }
-  computer.open(device);
+  computer.open(device,world.place==='dev-studio');
 }
 function openDirtyDishes():void{
   if(!state||!active||!net.isReady())return;

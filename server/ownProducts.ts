@@ -9,9 +9,9 @@ const deny=(reason:string)=>({ok:false as const,reason});
 const nowOf=(s:GameState)=>gameMinutes(s.clock);
 export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string,unknown>){
  if(role!=='vlad'||!isProductId(cmd.idea))return deny('Продукт недоступен');
- if(source.world.places[role]!=='home'||source.activeShifts[role]||source.careers.residents[role].shift)return deny('Нужен свободный домашний компьютер');
+ if((source.world.places[role]!=='home'&&!(source.world.places[role]==='dev-studio'&&source.flagship.vlad.studio))||source.activeShifts[role]||source.careers.residents[role].shift)return deny('Нужен свободный домашний компьютер');
  const now=nowOf(source);
- if(!serviceAvailable(source.billing,'internet',now))return deny('Нужен домашний интернет');
+ if(source.world.places[role]!=='dev-studio'&&!serviceAvailable(source.billing,'internet',now))return deny('Нужен домашний интернет');
  const id=cmd.idea,spec=PRODUCT_IDEAS[id],s=structuredClone(source),p=s.flagship.vlad,products=p.products??={},item=products[id];
  const pay=(amount:number,label:string,product:Product)=>{s.money-=amount;product.invested+=amount;addLedger(s,'vlad','expense','work',amount,label+' · '+spec.title);};
  const begin=(update=false,feature:0|1=0,focus:import('../src/shared/productMarket').UpdateFocus='stability')=>{p.project={id:p.nextId++,contract:productContractId(id,update,feature,focus),accepted:now,deadline:now+14400,scores:[],spent:0};};

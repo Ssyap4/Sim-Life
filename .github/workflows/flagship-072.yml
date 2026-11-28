@@ -49,6 +49,26 @@ jobs:
           name: flagship-072-mobile
           path: /tmp/simourhome-072-careers
 
+  dev-studio:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: npm run build
+      - run: node --import tsx scripts/qa-dev-studio-072.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dev-studio-072-mobile
+          path: /tmp/simourhome-072-dev-studio
+
   salon-roster:
     runs-on: ubuntu-24.04
     timeout-minutes: 15

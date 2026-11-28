@@ -228,7 +228,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       });
     }
     if(page==='projects'){
-      const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role];
+      const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role],workplace=state.world.places[role]==='home'||role==='vlad'&&state.world.places[role]==='dev-studio'&&!!profile.studio;
       section.append(block(role==='vlad'?(profile.studio?.name??'Разработка · фриланс'):state.salon?.owned?salonStudioName(state.salon):'Реконструкция волос',
         'Сдано проектов: '+profile.completed+' · Репутация: '+profile.reputation+'%'));
       section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;productView=false;salonView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
@@ -269,7 +269,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
        if(p?.completed){const financial=block('Мой бизнес','Выручка '+formatRub(p.revenue)+' · вложения '+formatRub(p.spent));financial.append(node('small','Финансовый итог '+formatRub(p.revenue-p.spent)));section.append(financial);
         const portfolio=block('Портфолио очных работ');for(const r of salonPortfolio(state))portfolio.append(node('small',SALON_CLIENTS[r.client].name+' · визитов '+r.visits+' · лучший результат '+r.best.before+' → '+r.best.after+' · качество '+r.best.quality+'%'));section.append(portfolio);}
       }else if(productView&&role==='vlad'){
-        const canWork=!!homeOrders&&device()==='desktop'&&!active&&!shift&&state.world.places[role]==='home';
+        const canWork=!!homeOrders&&device()==='desktop'&&!active&&!shift&&workplace;
         section.append(block('Собственная разработка','Одна разработка за раз. Продажи один раз за игровой день; спрос постепенно снижается. Обновления необязательны.'));
         if(!canWork)section.append(node('small','Для управления открой свободный ПК Влада.'));
         for(const [key,spec] of Object.entries(PRODUCT_IDEAS)){
@@ -359,7 +359,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           if(module&&device()==='desktop'){
             const work=block('Dev Studio · '+module.file,module.brief);work.classList.add('dev-workspace');
             const w=project.workspace,profile=state.education.characters[role];
-            const action=(label:string,action:DevAction)=>button(label,()=>send({type:'flagship_dev',id:project.id,stage:project.scores.length,action}),Boolean(active||shift||state.world.places[role]!=='home'||devActionDenial(c,project,profile,action)));
+            const action=(label:string,action:DevAction)=>button(label,()=>send({type:'flagship_dev',id:project.id,stage:project.scores.length,action}),Boolean(active||shift||!workplace||devActionDenial(c,project,profile,action)));
             work.append(node('small','Рабочая ветка · '+module.title+' · необязательная ручная подготовка'));
             if(!w){work.append(node('small','Быстрый шаблон · +5 мин. / модульная реализация · +25 мин. (технологии 2)'),action('Сгенерировать быстрый шаблон','fast'),action('Собрать надёжную реализацию','safe'));}
             else{
@@ -381,9 +381,9 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           for(const [i,a] of APPROACHES.entries()){
             const job=c.stages[project.scores.length].job;
             const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(project.workspace?' + '+devEffects(c,project.workspace).minutes+' мин. подготовки':'')+(hairEffects(c,project).minutes?' + '+hairEffects(c,project).minutes+' мин. консультации':'')+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
-            card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||state.world.places[role]!=='home'||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
+            card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||!workplace||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
           }
-        }else card.append(node('small','Продолжить этап можно с домашнего компьютера.'));
+        }else card.append(node('small',role==='vlad'&&profile.studio?'Продолжить этап можно с ПК дома или в собственной студии.':'Продолжить этап можно с домашнего компьютера.'));
         card.append(confirm('cancel-project-'+project.id,'Отказаться от проекта',{type:'flagship_cancel',id:project.id}));
         section.append(card);
       }else{
@@ -437,7 +437,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     } else if(page==='vacancies' && homeOrders) {
       section.append(node('h2','Работа из дома'),node('p','Разовые проекты · 3–4 игровых часа · 2 000–3 500 ₽. За заказ появятся 3–4 мини-задания с бонусом за правильный ответ.'));
       const hardware=electronicsModel(state,role,device());
-      section.append(node('small','Устройство: '+hardware.name+(hardware.speed?' · время заказа −'+hardware.speed+'%':' · обычная скорость')));
+      if(state.world.places[role]==='dev-studio')section.append(node('small','Обычные домашние заказы доступны дома. Здесь работай через вкладку «Свои проекты».'));
+      section.append(node('small','Устройство: '+(state.world.places[role]==='dev-studio'?'Рабочая станция студии':hardware.name)+(hardware.speed?' · время заказа −'+hardware.speed+'%':' · обычная скорость')));
       const active=state.activeShifts[role];
       if(active?.homeDevice){
         const spec=JOBS[active.job],fraction=Math.max(0,Math.min(1,(now-active.startedAt)/(active.endsAt-active.startedAt)));
@@ -446,7 +447,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         card.append(progress,node('p',Math.round(fraction*100)+'% · осталось '+Math.max(0,active.endsAt-Math.max(now,active.startedAt))+' мин.'),node('small','Оплата: '+(active.flagship?'при сдаче проекта':formatRub(shiftFullPay(active)))),button('Завершить досрочно · '+formatRub(shiftWage(active,state.clock)),()=>homeOrders.leave()));section.append(card);
         const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)section.append(quest);
       }
-      if(role==='vlad'&&device()!=='desktop')section.append(block('Заказы Влада доступны на ПК'));
+      if(state.world.places[role]==='dev-studio')section.append(block('Работа в собственной студии','Выбирай этапы в разделе «Свои проекты».'));
+      else if(role==='vlad'&&device()!=='desktop')section.append(block('Заказы Влада доступны на ПК'));
       else for(const key of homeJobsFor(role)){
         const job=JOBS[key],card=block(job.emoji+' '+job.name,job.description);
         card.append(node('small',(hardware.speed?(Math.round(180*(100-hardware.speed)/100))+'–'+Math.round(240*(100-hardware.speed)/100)+' игровых мин.':'3–4 игровых часа')+' · 2 000–3 500 ₽'),node('small',job.stages.join(' → ')),node('small','Практика: '+homeJobSkillLabel(key)+' · '+(homeJobSkillCap(skillRank(state.education.characters[role].xp[HOME_JOB_SKILLS[key]]).level)?'до '+homeJobSkillCap(skillRank(state.education.characters[role].xp[HOME_JOB_SKILLS[key]]).level)+'% уровня':'максимальный уровень')),button('Взять заказ',()=>{if(homeOrders.start(key))close();},Boolean(active||shift||state.world.places[role]!=='home')));section.append(card);
