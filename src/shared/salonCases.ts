@@ -52,4 +52,21 @@ export const SALON_CASES:Record<SalonClient,SalonCase>={
  choice('Следовать согласованному плану','Без расширения и доплат.','Хорошо, сохраняем мою договорённость.',0,0)]},
 };
 export const isSalonChoice=(x:unknown):x is number=>typeof x==='number'&&Number.isInteger(x)&&x>=0&&x<3;
-export const salonChoice=(client:SalonClient,index:number|undefined)=>isSalonChoice(index)?SALON_CASES[client].choices[index]:undefined;
+export const SALON_RETURN_CASES={
+ recovery:{prompt:'В прошлый раз результат не полностью оправдал ожидания. Клиентка хочет обсудить это до начала нового ухода.',choices:[
+  choice('Обсудить прошлый результат','Уточнить, что именно не устроило. Без доплат.','Спасибо, что выслушали и учли прошлый опыт.',4,5),
+  choice('Предложить жест доброй воли','Скидка 200 ₽ из оплаты этого визита.','Мне приятно, что вы помните прошлую встречу.',1,6,0,200),
+  choice('Продолжить согласованную услугу','Без изменений и дополнительных расходов.','Хорошо, посмотрим на результат сегодня.',0,0)]},
+ progress:{prompt:'Клиентка заметила улучшение после предыдущего визита, но хочет продолжить работу над согласованной целью.',choices:[
+  choice('Сверить изменения с прошлой встречей','Учитываем достигнутый результат.','Мне нравится, что мы движемся к моей цели.',4,4),
+  choice('Уделить внимание индивидуальным деталям','Ещё один набор материала; внимательность 3.','Спасибо, что учитываете изменения, а не повторяете всё вслепую.',7,3,1,0,{id:'attention',level:3}),
+  choice('Продолжить обычный уход','Без изменения программы.','Договорились, продолжаем.',0,0)]},
+ maintain:{prompt:'Клиентка довольна прошлой работой. Сейчас ей важно сохранить привычный внешний вид без лишних изменений.',choices:[
+  choice('Сохранить удачный образ','Согласуем поддерживающую цель без доплат.','Рада, что вы помните, какой результат мне понравился.',3,5),
+  choice('Обсудить удобный домашний распорядок','Общение 2; краткие индивидуальные рекомендации.','Отлично, теперь мне проще сохранять результат.',4,4,0,0,{id:'communication',level:2}),
+  choice('Следовать записи','Без дополнительных действий.','Да, оставим всё как договорились.',0,0)]},
+} satisfies Record<string,SalonCase>;
+export type SalonReturnCase=keyof typeof SALON_RETURN_CASES;
+export const isSalonReturnCase=(x:unknown):x is SalonReturnCase=>typeof x==='string'&&Object.hasOwn(SALON_RETURN_CASES,x);
+export const salonCase=(client:SalonClient,kind?:SalonReturnCase):SalonCase=>kind?SALON_RETURN_CASES[kind]:SALON_CASES[client];
+export const salonChoice=(client:SalonClient,index:number|undefined,kind?:SalonReturnCase)=>isSalonChoice(index)?salonCase(client,kind).choices[index]:undefined;

@@ -9,8 +9,8 @@ import {stationById,approachFor} from '../../src/shared/locations';
 import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
-import {SALON_CASES,salonChoice} from '../../src/shared/salonCases';
-import {normalizeSalonStudioName,salonStudioName,SALON_DEFAULT_STUDIO_NAME,SALON_RENTED_NAME,SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_LEADS,isSalonLead,salonTrust,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBestResult,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {SALON_CASES,SALON_RETURN_CASES,salonChoice} from '../../src/shared/salonCases';
+import {normalizeSalonStudioName,salonStudioName,SALON_DEFAULT_STUDIO_NAME,SALON_RENTED_NAME,SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonReturnCase,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_LEADS,isSalonLead,salonTrust,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBestResult,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -408,4 +408,32 @@ test('Owned studio identity is owner-only, validated, free, replay-safe and pers
  assert.equal(applyWorld(s,'alina',cmd).ok,false);assert.equal(applyWorld(s,'alina',rename('Линия света')).ok,false);
  assert.ok(validSalon(s.salon!));for(const badName of ['', ' x ', '<x>', 'а'.repeat(33)]){const bad=structuredClone(s.salon!);bad.owned!.name=badName;assert.equal(validSalon(bad),false);}
  const dir=mkdtempSync(join(tmpdir(),'sim-salon-name-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(salonStudioName(s.salon),'Линия света');s=op(s,rename('ALINA & CO'));assert.equal(salonStudioName(s.salon),'ALINA & CO');}finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Repeat salon cases follow previous actual work; all nine choices settle once and persist',()=>{
+ for(const [kind,quality,after] of [['recovery',65,60],['progress',85,78],['maintain',94,90]] as const){
+  for(const [index,c] of SALON_RETURN_CASES[kind].choices.entries()){
+   let s=studio(fresh());s.clock=clockAt(5*1440+600);s.education.characters.alina.xp.attention=levelXP(3);
+   const id='care-first',a='salonLight',prior={client:id,service:a,at:600,before:43,after,quality,pay:2700} as const;
+   clientOutcome(s,'alina',id,gameMinutes(s.clock),90,5000,0,false,false);
+   s.salon={rentDay:0,stock:6,history:[],completed:1,revenue:2700,spent:0,owned:{day:1},clients:{[id]:{visits:1,revenue:2700,last:prior,best:prior}}};
+   const at=salonSlots(gameMinutes(s.clock))[0];s=op(s,{type:'salon_book',client:id,service:a,at});
+   s=wash(s);s=op(s,{type:'approach',place:'salon',station:'salon-chair'});
+   assert.equal(salonReturnCase(s.salon,s.salon!.booking!),kind);
+   const cmd={type:'salon_decision',client:id,at,choice:index,sequence:s.world.sequence.alina};
+   const base=salonOutcome(s,id,a),money=s.money,stock=s.salon!.stock,trust=salonTrust(s,id);
+   if(c.extra){const low=structuredClone(s);low.salon!.stock=1;assert.equal(applyWorld(low,'alina',cmd).ok,false);}
+   if(c.skill){const low=structuredClone(s);low.education.characters.alina.xp[c.skill.id]=0;assert.equal(applyWorld(low,'alina',cmd).ok,false);}
+   s=op(s,cmd);assert.equal(s.salon!.booking!.returnCase,kind);assert.equal(s.money,money);assert.equal(applyWorld(s,'alina',cmd).ok,false);
+   const bad=structuredClone(s.salon!);delete bad.booking!.decision;assert.equal(validSalon(bad),false);
+   const dir=mkdtempSync(join(tmpdir(),'sim-salon-return-case-'));
+   try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.salon!.booking!.returnCase,kind);
+    const expected=salonOutcome(s,id,a);assert.equal(expected.quality,Math.min(100,base.quality+c.quality));assert.equal(expected.pay,base.pay-c.discount);
+    s=step(s,a);assert.equal(s.salon!.stock,stock-1-c.extra);assert.equal(s.money,money);s=step(s,'salonFinish');
+    const last=salonClientRecord(s.salon,id)!.last;assert.equal(last.returnCase,kind);assert.equal(s.money,money+expected.pay);assert.equal(salonChoice(id,last.decision,last.returnCase)?.response,c.response);
+    assert.equal(salonTrust(s,id),Math.min(100,trust+(expected.quality>=80?8:expected.quality>=65?2:-8)+c.trust));assert.ok(validSalon(s.salon!));
+    files.save(s);assert.equal(salonClientRecord(files.load().salon,id)!.last.returnCase,kind);
+   }finally{rmSync(dir,{recursive:true,force:true});}
+  }
+ }
 });

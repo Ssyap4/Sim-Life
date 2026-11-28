@@ -44,8 +44,8 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
 }
 import {VENUE_GAMES} from './shared/venue';
 import {SPA_PASSES,SPA_ACTIVITIES,SPA_MASSAGE_PRICE,spaDenial} from './shared/spa';
-import {normalizeSalonStudioName,salonStudioName,SALON_RENT,SALON_ROOM_PRICE,SALON_ROOM_REQUIREMENTS,SALON_LEADS,salonLeadDenial,salonTrust,type SalonLead,SALON_EQUIPMENT,salonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,type SalonEquipment,salonRoomProgress,salonRoomDenial,SALON_MATERIALS,salonMaterial,salonStock,salonFit,salonQualification,salonRequiredUnits,salonDecisionDenial,type SalonMaterial,SALON_CLIENTS,SALON_SERVICES,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBefore,salonCurrentBooking,salonBookings,salonAvailableSlots,salonPlannedStock,SALON_SCHEDULE_LIMIT,salonBookingActive,salonNextStep,SALON_STEP_LABELS,type SalonClient,type SalonAction} from './shared/salon';
-import {SALON_CASES,salonChoice} from './shared/salonCases';
+import {normalizeSalonStudioName,salonStudioName,SALON_RENT,SALON_ROOM_PRICE,SALON_ROOM_REQUIREMENTS,SALON_LEADS,salonLeadDenial,salonTrust,type SalonLead,SALON_EQUIPMENT,salonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,type SalonEquipment,salonRoomProgress,salonRoomDenial,SALON_MATERIALS,salonMaterial,salonStock,salonFit,salonQualification,salonRequiredUnits,salonReturnCase,salonDecisionDenial,type SalonMaterial,SALON_CLIENTS,SALON_SERVICES,salonDenial,salonClientNeed,salonClientRecord,salonPortfolio,salonReturnAdvice,salonBefore,salonCurrentBooking,salonBookings,salonAvailableSlots,salonPlannedStock,SALON_SCHEDULE_LIMIT,salonBookingActive,salonNextStep,SALON_STEP_LABELS,type SalonClient,type SalonAction} from './shared/salon';
+import {salonCase,salonChoice} from './shared/salonCases';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
 import {FITNESS_PASSES,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,SAUNA_PRICE,type FitnessPass} from './shared/fitness';
@@ -418,7 +418,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         }
         for(const r of [...(p?.history??[])].reverse().slice(0,3))options.append(element('small','',SALON_CLIENTS[r.client].name+' · результат '+r.before+' → '+r.after+' · '+formatRub(r.pay)));
       }else if(b){const c=SALON_CLIENTS[b.client],d=SALON_SERVICES[b.service],step=salonNextStep(b),wash=station.action.facility==='wash';options.append(element('strong','',c.name+' · '+c.goal),element('small','','Этап '+((b.phase??0)+1)+'/3 · '+(b.phase===2?'Материалы использованы':'Материалы: '+SALON_MATERIALS[salonMaterial(b.service)].name+' · '+salonRequiredUnits(b)+' / '+salonStock(p,salonMaterial(b.service)))+' · '+formatRub(d.price)));
-        const chosen=salonChoice(b.client,b.decision);
+        const chosen=salonChoice(b.client,b.decision,b.returnCase);
         if(wash!==(step==='salonWash'))options.append(element('small','',wash?'Подготовка завершена, перейди к креслу':'Начни с подготовки у мойки'));
         else{
           const denial=salonDenial(place,role,step);
@@ -426,7 +426,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           action.classList.add('salon-start');options.append(action);if(denial)options.append(element('small','',denial));
         }
         if(!wash&&b.phase===1){
-          const scenario=SALON_CASES[b.client],card=element('div','salon-case');
+          const kind=salonReturnCase(p,b),scenario=salonCase(b.client,kind),card=element('div','salon-case');
+          const previous=salonClientRecord(p,b.client);if(kind&&previous)card.append(element('strong','','Повторный визит · '+c.name),element('small','','Прошлая работа: '+SALON_SERVICES[previous.last.service].name+' · '+previous.last.before+' → '+previous.last.after+' · качество '+previous.last.quality+'%'));
           if(chosen){
             card.append(element('strong','','Согласовано: '+chosen.title),element('small','',chosen.description));
             if(chosen.discount)card.append(element('small','','Цена со скидкой: '+formatRub(d.price-chosen.discount)));
@@ -439,7 +440,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
           options.append(card);
         }
-      }else {options.append(element('small','','Сначала запиши клиентку на ресепшене'));const last=p?.history.at(-1);if(last&&station.action.facility==='chair'){options.append(element('strong','','Последняя работа · '+SALON_CLIENTS[last.client].name),element('small','','Внешний вид '+last.before+' → '+last.after+' · качество '+last.quality+'%'));const review=salonChoice(last.client,last.decision);options.append(element('small','',review&&last.quality>=75?'Клиентка: «'+review.response+'»':last.quality>=80?'Клиентка довольна результатом.':'Клиентка хочет обсудить результат при следующей встрече.'));for(const mode of ['before','after'] as const){const toggle=button(mode==='before'?'Показать до ухода':'Показать после ухода',()=>{salonCompare=mode;getWorld().previewSalonResult({client:last.client,score:last[mode]});draw();});toggle.setAttribute('aria-pressed',String(salonCompare===mode));options.append(toggle);}if(salonCompare)options.append(button('Закрыть сравнение',()=>{salonCompare=undefined;getWorld().previewSalonResult();draw();}));}}
+      }else {options.append(element('small','','Сначала запиши клиентку на ресепшене'));const last=p?.history.at(-1);if(last&&station.action.facility==='chair'){options.append(element('strong','','Последняя работа · '+SALON_CLIENTS[last.client].name),element('small','','Внешний вид '+last.before+' → '+last.after+' · качество '+last.quality+'%'));const review=salonChoice(last.client,last.decision,last.returnCase);options.append(element('small','',review&&last.quality>=75?'Клиентка: «'+review.response+'»':last.quality>=80?'Клиентка довольна результатом.':'Клиентка хочет обсудить результат при следующей встрече.'));for(const mode of ['before','after'] as const){const toggle=button(mode==='before'?'Показать до ухода':'Показать после ухода',()=>{salonCompare=mode;getWorld().previewSalonResult({client:last.client,score:last[mode]});draw();});toggle.setAttribute('aria-pressed',String(salonCompare===mode));options.append(toggle);}if(salonCompare)options.append(button('Закрыть сравнение',()=>{salonCompare=undefined;getWorld().previewSalonResult();draw();}));}}
     } else if(station.action.kind==='barber'){
       if(station.action.facility==='reception')options.append(element('small','','BRO · услуги у кресла. Можно без записи.'));
       else for(const [id,d] of Object.entries(BARBER_SERVICES)){const action=id as BarberAction;options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.hours+' ч.',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!!barberDenial(place,role,action)));}
