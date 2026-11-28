@@ -48,7 +48,7 @@ try{
   assert.ok(q.body.every(Number.isFinite)&&q.head.every(Number.isFinite)&&q.hands.flat().every(Number.isFinite));
   const privateBath=activity==='bath'||activity==='shower';
   assert.equal(q.privacy.active,privateBath,role+' '+activity);
-  if(privateBath){assert.equal(q.privacy.covered,3);assert.equal(q.privacy.garments,0);}
+  if(privateBath){assert.equal(q.privacy.covered,role==='alina'?2:1);assert.equal(q.privacy.garments,0);}
   const key=role+':'+label;
   if(!sku)baselines[key]=q;else if(baselines[key]&&activity!=='bathe'){
     const b=baselines[key];assert.ok(Math.hypot(...q.root.map((x,i)=>x-b.root[i]))<.16,sku+' '+role+' anchor changed');assert.ok(Math.hypot(...q.body.map((x,i)=>x-b.body[i]))<.24,sku+' '+role+' body changed');

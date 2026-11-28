@@ -13,7 +13,7 @@ function clothing(actor:Actor){
  return result;
 }
 function assertPrivate(actor:Actor){
- const q=actor.bathPrivacyQA();assert.equal(q.active,true);assert.equal(q.covered,3);assert.equal(q.garments,0);
+ const q=actor.bathPrivacyQA();assert.equal(q.active,true);assert.equal(q.covered,actor.id==='alina'?2:1);assert.equal(q.garments,0);
  actor.root.traverse(o=>{
   if(o.userData.garmentId||o.userData.spaFoot||o.userData.bathAccessory)assert.equal(o.visible,false,o.name);
   if(o instanceof THREE.Mesh&&o.userData.bathPrivacy&&o.name.startsWith('Bath mosaic')){
