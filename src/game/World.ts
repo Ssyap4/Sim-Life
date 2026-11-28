@@ -1,3 +1,4 @@
+import {generatedSalonClient} from '../shared/salonGenerated';
 import {salonExpanded,salonStudioName,salonBefore,salonCurrentBooking,salonBookingActive,isSalonStep,salonOutcome} from '../shared/salon';
 import {buildBathFixture,batchBathFixture,disposeBathMaterials} from './BathroomArt';
 import {fitWardrobe,fitSpaWardrobe,fitLakeWardrobe,outfitChoices} from './Wardrobe';
@@ -1482,7 +1483,7 @@ export class World {
     return true;
   }
 
-  previewSalonResult(result?:{client:import('../shared/salon').SalonClient;score:number}){if(this.place==='salon'&&this.remote){this.remote.root.userData.salonPreview=result;}}
+  previewSalonResult(result?:import('./SalonArt').SalonVisual){if(this.place==='salon'&&this.remote){this.remote.root.userData.salonPreview=result;}}
   startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation): boolean {
     if (this.household && this.household.world.places[role] !== this.place) return true;
     this.closeStorage(role);
@@ -2715,7 +2716,7 @@ export class World {
     if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
     if (changed) this.switchPlace(place);
     if(place==='dev-studio'&&this.remote){this.remote.root.userData.devStudioName=state.flagship.vlad.studio?.name;this.remote.root.userData.devStudioEquipment=state.flagship.vlad.studio?.equipment;this.remote.root.userData.devStudioExpanded=state.flagship.vlad.studio?.expandedAt!==undefined;this.remote.root.userData.devStudioTeam=state.flagship.vlad.studio?.team;this.remote.root.userData.devStudioWorking=!!state.activeShifts.vlad?.flagship;}
-    if(place==='salon'&&this.remote){this.remote.root.userData.salonOwned=!!state.salon?.owned;this.remote.root.userData.salonExpanded=salonExpanded(state.salon);this.remote.root.userData.salonStudioName=salonStudioName(state.salon);this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,score:last.after}:undefined;}
+    if(place==='salon'&&this.remote){this.remote.root.userData.salonOwned=!!state.salon?.owned;this.remote.root.userData.salonExpanded=salonExpanded(state.salon);this.remote.root.userData.salonStudioName=salonStudioName(state.salon);this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,profile:generatedSalonClient(state.salon?.generated,last.client),score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
     if(place==='lake'&&this.remote)syncLakeTents(this.remote.stations,state.world.lake,gameMinutes(state.clock));
     this.setTimeOfDay(gameMinutes(state.clock));

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
-import {SALON_CLIENTS,type SalonClient} from '../shared/salon';
+import {SALON_CLIENTS,type SalonClient,type SalonCustomer} from '../shared/salon';
 import {salonPose} from './SalonMotion';
 import {validGeneratedSalonClient,type GeneratedSalonClient,type GeneratedSalonAppearance} from '../shared/salonGenerated';
 import {buildSalonHairGeometry,salonCheekClearance,type SalonHairStyle} from './SalonHair';
@@ -21,7 +21,7 @@ export const SALON_PILOTS={
  'care-bridal':{index:6,url:new URL('../assets/neighbors/neighbor-07.glb',import.meta.url).href,extraLength:.025,wave:.007,cape:0xc0adbb,hair:{length:.58,wave:.012,hem:.010,volume:.001,part:.020,frequency:2.5},tint:0x634737,headWidth:1},
 } as const satisfies Record<SalonClient,SalonDesign>;
 export type SalonPilot=keyof typeof SALON_PILOTS;
-export const isSalonPilot=(id:SalonClient):id is SalonPilot=>Object.hasOwn(SALON_PILOTS,id);
+export const isSalonPilot=(id:SalonCustomer):id is SalonPilot=>Object.hasOwn(SALON_PILOTS,id);
 export function releaseSalonAsset(scene:THREE.Object3D){
  const geometries=new Set<THREE.BufferGeometry>(),materials=new Set<THREE.Material>(),skeletons=new Set<THREE.Skeleton>();
  scene.traverse(o=>{if(o instanceof THREE.Mesh){geometries.add(o.geometry);for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m);}if(o instanceof THREE.SkinnedMesh)skeletons.add(o.skeleton);});

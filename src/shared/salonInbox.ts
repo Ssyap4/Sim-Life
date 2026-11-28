@@ -19,6 +19,7 @@ export function validSalonInbox(inbox:SalonInbox|undefined,directory:GeneratedSa
 }
 export function salonRequestLimit(s:GameState){return s.salon?.owned?.studioDay!==undefined?10:6;}
 export function salonContactLimit(s:GameState){return s.salon?.owned?.studioDay!==undefined?24:12;}
+export function salonUnservedContacts(s:GameState){return (s.salon?.inbox?.accepted??[]).filter(id=>!s.salon?.clients?.[id]).length;}
 export function salonRequestRate(s:GameState){
  const p=s.salon;if(!p?.owned||p.completed<6)return 0;
  const records=Object.values(p.clients??{}).filter(r=>!!r);
@@ -53,7 +54,7 @@ export function salonRequestDecision(s:GameState,role:CharacterId,id:unknown,acc
  if(role!=='alina'||!p?.owned||!inbox)return 'Нужен собственный кабинет Алины';
  const index=inbox.pending.findIndex(r=>r.id===id&&s.clock.day-r.day<SALON_REQUEST_LIFETIME);
  if(index<0)return 'Заявка уже недоступна';
- if(accept&&inbox.accepted.length>=salonContactLimit(s))return 'Список новых контактов заполнен';
+ if(accept&&salonUnservedContacts(s)>=salonContactLimit(s))return 'Список новых контактов заполнен';
  const [r]=inbox.pending.splice(index,1);
  if(accept)inbox.accepted.push(r.id);
 }

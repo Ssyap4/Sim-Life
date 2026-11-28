@@ -1,10 +1,11 @@
 import * as THREE from 'three';
 import {orb,softCube,finish,type XYZ} from './ArtKit';
-import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../shared/salon';
+import {SALON_CLIENTS,type SalonClient,type SalonCustomer,type SalonStep} from '../shared/salon';
+import type {GeneratedSalonClient} from '../shared/salonGenerated';
 import {salonPose,salonFrame} from './SalonMotion';
-import {createSalonPilot,isSalonPilot,loadSalonPilot,releaseSalonAsset,type SalonPilot} from './SalonNPC';
+import {createSalonPilot,isSalonPilot,loadSalonPilot,releaseSalonAsset,createGeneratedSalonPilot,loadGeneratedSalonPilot} from './SalonNPC';
 import type {GLTF} from 'three/addons/loaders/GLTFLoader.js';
-export type SalonVisual={client:SalonClient;score:number;phase?:number};
+export type SalonVisual={client:SalonCustomer;score:number;phase?:number;profile?:GeneratedSalonClient};
 const looks:Record<SalonClient,{skin:number;cape:number;eyes:number;width:number;wave:number;part:number}>={
  'care-first':{skin:0xe2b79f,cape:0xb8a89b,eyes:0x688679,width:.98,wave:.04,part:-.025},
  'care-budget':{skin:0xc99073,cape:0x8caaa3,eyes:0x594638,width:1.04,wave:.065,part:.035},
@@ -56,26 +57,27 @@ export function buildSalonClient(root:THREE.Group,materials:THREE.Material[]){
  for(let i=0;i<14;i++){const a=i*2.39996;dummy.position.set(Math.sin(a)*.10,.12+.04*Math.cos(a),-.04+Math.cos(a)*.08);const r=.023+(i%3)*.008;dummy.scale.set(r,r*.8,r);dummy.updateMatrix();foam.setMatrixAt(i,dummy.matrix);}
  let previous='';
  const fallback:THREE.Mesh[]=[];guest.traverse(o=>{if(o instanceof THREE.Mesh&&o!==foam)fallback.push(o);});
- const pilots=new Map<SalonPilot,ReturnType<typeof createSalonPilot>>(),pending=new Set<SalonPilot>(),failed=new Set<SalonPilot>();let disposed=false;let active:SalonClient|undefined;
+ const pilots=new Map<SalonCustomer,ReturnType<typeof createSalonPilot>>(),pending=new Set<SalonCustomer>(),failed=new Set<SalonCustomer>();let disposed=false;let active:SalonCustomer|undefined;
  function evict(){
   while(pilots.size>2){
    const entry=[...pilots].find(([id])=>id!==active);if(!entry)break;
    const [id,model]=entry;if(foam.parent===model.head)head.add(foam);model.dispose();pilots.delete(id);
   }
  }
- function mount(id:SalonPilot,asset:GLTF){if(disposed){releaseSalonAsset(asset.scene);return;}try{const model=createSalonPilot(asset,id);const old=pilots.get(id);if(old&&foam.parent===old.head)head.add(foam);old?.dispose();pilots.delete(id);pilots.set(id,model);model.root.visible=false;root.add(model.root);evict();}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}}
- function request(id:SalonPilot){if(typeof window==='undefined'||disposed||pilots.has(id)||pending.has(id)||failed.has(id))return;pending.add(id);void loadSalonPilot(id).then(asset=>mount(id,asset)).catch(e=>{failed.add(id);console.warn('Salon pilot could not load',id,e);}).finally(()=>pending.delete(id));}
+ function mount(id:SalonCustomer,asset:GLTF,profile?:GeneratedSalonClient){if(disposed){releaseSalonAsset(asset.scene);return;}try{const model=isSalonPilot(id)?createSalonPilot(asset,id):profile?.id===id?createGeneratedSalonPilot(asset,profile):undefined;if(!model)throw Error("Missing generated appearance");const old=pilots.get(id);if(old&&foam.parent===old.head)head.add(foam);old?.dispose();pilots.delete(id);pilots.set(id,model);model.root.visible=false;root.add(model.root);evict();}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}}
+ function request(id:SalonCustomer,profile?:GeneratedSalonClient){if(typeof window==='undefined'||disposed||pilots.has(id)||pending.has(id)||failed.has(id))return;pending.add(id);const load=isSalonPilot(id)?loadSalonPilot(id):profile?.id===id?loadGeneratedSalonPilot(profile):undefined;if(!load){pending.delete(id);return;}void load.then(asset=>mount(id,asset,profile)).catch(e=>{failed.add(id);console.warn('Salon pilot could not load',id,e);}).finally(()=>pending.delete(id));}
  function dispose(){disposed=true;head.add(foam);for(const m of pilots.values())m.dispose();pilots.clear();}
  const update=(seconds:number,data?:SalonVisual,action?:{step:SalonStep;elapsed:number})=>{
   active=data?.client;guest.visible=!!data;for(const [id,m] of pilots)m.root.visible=data?.client===id;
   if(!data){foam.visible=false;previous='';root.userData.salonModelQA=undefined;return;}
-  const pilot=isSalonPilot(data.client)?pilots.get(data.client):undefined;
-  if(isSalonPilot(data.client))request(data.client);
+  const pilot=pilots.get(data.client);
+  request(data.client,data.profile);
   if(pilot){pilots.delete(data.client);pilots.set(data.client,pilot);}
-  for(const m of fallback)m.visible=!pilot;
-  root.userData.salonModelQA={client:data.client,model:pilot?'blender':'fallback',score:data.score,phase:data.phase??3};
+  for(const m of fallback)m.visible=!pilot&&isSalonPilot(data.client);
+  root.userData.salonModelQA={client:data.client,model:pilot?'blender':isSalonPilot(data.client)?'fallback':'loading',score:data.score,phase:data.phase??3};
   pilot?.update(seconds,data.score,data.phase===0,!!action);
   const pose=salonPose(data.phase===0);guest.position.set(pose.x,0,pose.z);torso.rotation.x=pose.tilt;
+  if(!isSalonPilot(data.client)){const foamParent=pilot?.head??head;if(foam.parent!==foamParent)foamParent.add(foam);foam.position.set(0,pilot?.066/pilot.scale:0,0);foam.scale.setScalar(pilot?1/pilot.scale:1);foam.visible=!!pilot&&action?.step==='salonWash'&&salonFrame(action.step,action.elapsed).foam>.25;pilot?.root.updateMatrixWorld(true);return;}
   const spec=SALON_CLIENTS[data.client],look=looks[data.client],smooth=Math.max(0,Math.min(1,data.score/100)),key=data.client+':'+data.score;
   if(key!==previous){previous=key;skin.color.setHex(look.skin);cape.color.setHex(look.cape);iris.color.setHex(look.eyes);hair.color.setHex(spec.color);highlight.color.copy(hair.color).lerp(new THREE.Color(0xeed6aa),.13);hair.roughness=highlight.roughness=.87-.46*smooth;head.scale.x=look.width;cap.scale.x=.137;for(const [i,m] of fringe.entries()){m.rotation.z=(i-2)*.12+look.part*10;m.position.x=(i-2)*.043+look.part;}}
   head.rotation.y=action?0:.025*Math.sin(seconds*.65);
