@@ -12,7 +12,7 @@ import {salonPose,salonFrame} from '../../src/game/SalonMotion';
 import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../../src/shared/salon';
 import {approachFor,stationById,placeObstacles,floorFor} from '../../src/shared/locations';
 import {pointIsClear,findRoute} from '../../src/game/navigation';
-test('All eight salon client looks use correctly seated or reclined head anchors, visible hair changes and bounded foam',()=>{
+test('All eleven salon client looks use correctly seated or reclined head anchors, visible hair changes and bounded foam',()=>{
  const root=new THREE.Group(),materials:THREE.Material[]=[],art=buildSalonClient(root,materials);
  for(const id of Object.keys(SALON_CLIENTS) as SalonClient[]){
   for(const phase of [0,1,2]){
@@ -55,7 +55,7 @@ test('Decorated salon preserves clear routes between entrance, reception, wash, 
  for(const [i,a] of points.entries()){assert.ok(pointIsClear(a,blocks,floor),ids[i]);for(const [j,b] of points.entries())if(i!==j)assert.ok(findRoute(a,b,blocks,floor),ids[i]+' → '+ids[j]);}
 });
 
-test('All eight detailed salon clients preserve seated head targets, hair identity and before/after geometry',async()=>{
+test('All eleven detailed salon clients preserve seated head targets, hair identity and before/after geometry',async()=>{
  assert.deepEqual(Object.keys(SALON_PILOTS).sort(),Object.keys(SALON_CLIENTS).sort());
  for(const id of Object.keys(SALON_PILOTS) as SalonPilot[]){
   const spec=SALON_PILOTS[id],filename='neighbor-'+String(spec.index+1).padStart(2,'0')+'.glb';
@@ -108,7 +108,7 @@ test('Actual pilot shoes fit the footrest and clear the open wash pedestal; cera
  assert.ok(root.getObjectByName('Salon footrest'));bowl.geometry.dispose();materials.forEach(m=>m.dispose());
 });
 
-test('All eight detailed clients keep both hair layers clear of actual cheek geometry',async()=>{
+test('All eleven detailed clients keep both hair layers clear of actual cheek geometry',async()=>{
  for(const id of Object.keys(SALON_PILOTS) as SalonPilot[]){
   const spec=SALON_PILOTS[id],bytes=await readFile(new URL('../../src/assets/neighbors/neighbor-'+String(spec.index+1).padStart(2,'0')+'.glb',import.meta.url));
   const model=createSalonPilot(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''),id);

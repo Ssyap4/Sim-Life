@@ -111,3 +111,6 @@ Owned room upgrades: ergonomic 9500 RUB (final visit energy 4 rather than 7), di
 
 ### Checkpoint 21: owned-room calendar
 Optional up to four scheduled visits, three game hours between start times, using the existing 48-hour slots and one active service pipeline. Queue is chronological; expired visits are ignored, next valid visit promoted on server operations, no passive payout. Duplicate client, overlap, full calendar and stale targeted cancellation rejected. Reception displays planned material usage and available stock. Rented room retains single booking. No forced workdays or attendance penalties.
+
+### Checkpoint 22: salon-only client acquisition
+Three new salon customers, 11 total and 33 optional decisions. Nina via completed high-quality visit and trust of Kate; Liza via Victoria; Irina via one-time 1200 RUB portfolio advertisement after eight completed visits. Own room required. Acquired clients persist, no remote contract credit, direct appointments and independent salon trust in the existing customer record, no passive payout. New looks reuse three original Blender exports with differentiated hair, tint and face width; existing eight unchanged. Cloud roster extended.

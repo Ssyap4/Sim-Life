@@ -7,6 +7,9 @@ import {buildSalonHairGeometry,salonCheekClearance,type SalonHairStyle} from './
 // Reuse original Blender exports; each salon instance owns its geometry/materials.
 type SalonDesign={index:number;url:string;extraLength:number;wave:number;cape:number;hair:SalonHairStyle;tint:number;headWidth:number};
 export const SALON_PILOTS={
+ 'studio-nina':{index:2,url:new URL('../assets/neighbors/neighbor-03.glb',import.meta.url).href,extraLength:.022,wave:.006,cape:0xb4a7b3,hair:{length:.44,wave:.005,hem:.007,volume:-.004,part:.027,frequency:2.1},tint:0xbba16d,headWidth:.95},
+ 'studio-liza':{index:8,url:new URL('../assets/neighbors/neighbor-09.glb',import.meta.url).href,extraLength:.024,wave:.014,cape:0x9fa7ae,hair:{length:.56,wave:.024,hem:.018,volume:.009,part:-.018,frequency:4.2},tint:0x493b32,headWidth:1.04},
+ 'studio-irina':{index:10,url:new URL('../assets/neighbors/neighbor-11.glb',import.meta.url).href,extraLength:.020,wave:.007,cape:0x96a89e,hair:{length:.43,wave:.009,hem:.014,volume:.004,part:-.027,frequency:2.6},tint:0x9b624c,headWidth:1.04},
  'ref-friend':{index:0,url:new URL('../assets/neighbors/neighbor-01.glb',import.meta.url).href,extraLength:.055,wave:.006,cape:0x92a6a4,hair:{length:.305,wave:.007,hem:.009,volume:0,part:0,frequency:3.1},tint:0x805a44,headWidth:1},
  'care-curly':{index:4,url:new URL('../assets/neighbors/neighbor-05.glb',import.meta.url).href,extraLength:.035,wave:.014,cape:0xa499ad,hair:{length:.53,wave:.020,hem:.022,volume:0,part:0,frequency:3.1},tint:0x5d4537,headWidth:1},
  'care-first':{index:2,url:new URL('../assets/neighbors/neighbor-03.glb',import.meta.url).href,extraLength:.018,wave:.008,cape:0xb8a89b,hair:{length:.38,wave:.011,hem:.012,volume:.006,part:-.018,frequency:2.4},tint:0x947651,headWidth:1},

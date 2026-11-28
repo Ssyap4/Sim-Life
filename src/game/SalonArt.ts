@@ -13,6 +13,9 @@ const looks:Record<SalonClient,{skin:number;cape:number;eyes:number;width:number
  'care-repeat':{skin:0xf0c7b0,cape:0x9cadbd,eyes:0x71899a,width:.94,wave:.045,part:.02},
  'care-return':{skin:0xb98268,cape:0x9a8d7e,eyes:0x6e5a39,width:1.06,wave:.18,part:-.018},
  'care-bridal':{skin:0xe9b99b,cape:0xc0adbb,eyes:0x544d37,width:.97,wave:.035,part:0},
+ 'studio-nina':{skin:0xe2b79f,cape:0xb4a7b3,eyes:0x688679,width:.95,wave:.045,part:.027},
+ 'studio-liza':{skin:0xc99073,cape:0x9fa7ae,eyes:0x594638,width:1.04,wave:.24,part:-.018},
+ 'studio-irina':{skin:0xf0c6ac,cape:0x96a89e,eyes:0x6a8490,width:1.04,wave:.09,part:-.027},
  'ref-friend':{skin:0xe2af93,cape:0x92a6a4,eyes:0x50785c,width:1.02,wave:.08,part:.034}
 };
 // A tapered, gently curved lock instead of a stack of sphere primitives.

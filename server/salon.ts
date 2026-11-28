@@ -1,4 +1,4 @@
-import {SALON_RENT,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
+import {SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -11,7 +11,13 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  syncSalonBookings(s);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_buy_equipment'){
+ if(cmd.type==='salon_acquire'){
+  if(cmd.sequence!==s.world.sequence[role]||!isSalonLead(cmd.client))return fail('Предложение уже изменилось');
+  const id=cmd.client,reason=salonLeadDenial(s,role,id);if(reason)return fail(reason);
+  (p.leads??={})[id]=s.clock.day;const offer=SALON_LEADS[id];
+  if(offer.price)expense(offer.price,'Студия · '+offer.label);
+  message='Новая клиентка: '+SALON_CLIENTS[id].name+'. Можно согласовать запись.';
+ }else if(cmd.type==='salon_buy_equipment'){
   if(cmd.sequence!==s.world.sequence[role]||!isSalonEquipment(cmd.equipment))return fail('Предложение уже изменилось');
   const id=cmd.equipment,reason=salonEquipmentDenial(s,role,id);if(reason)return fail(reason);
   (p.owned!.equipment??={})[id]=true;expense(SALON_EQUIPMENT[id].price,'Студия · '+SALON_EQUIPMENT[id].name);message='Установлено: '+SALON_EQUIPMENT[id].name;
@@ -67,10 +73,10 @@ export function finishSalon(s:GameState,step:SalonStep){
   const previous=salonClientRecord(p,id);
   if(previous)(p.clients??={})[id]=previous;
  }
- const previous=p.clients?.[b.client];
- (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed};
+ const previous=p.clients?.[b.client],delta=(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision)?.trust??0),trust=Math.max(0,Math.min(100,salonTrust(s,b.client)+delta));
+ (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed,...(isSalonLead(b.client)?{trust}:{})};
  p.history.push(completed);p.history=p.history.slice(-20);
- const client=s.flagship.alina.clients![b.client]!;client.trust=Math.max(0,Math.min(100,client.trust+(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision)?.trust??0)));
+ const client=s.flagship.alina.clients?.[b.client];if(client&&!isSalonLead(b.client))client.trust=trust;
  s.money+=result.pay;addLedger(s,'alina','income','work',result.pay,'Студия · '+SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[a].name);
  practiceXP(s,'alina','salon:'+a,'practical',SALON_SERVICES[a].name,12,10);practiceXP(s,'alina','salon:client:'+b.client,'communication','Очная консультация',8,8);
  s.characters.alina.energy=Math.max(0,s.characters.alina.energy-salonEnergyCost(p));s.characters.alina.pose='idle';delete p.booking;syncSalonBookings(s);

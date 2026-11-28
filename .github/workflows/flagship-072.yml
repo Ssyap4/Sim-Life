@@ -55,7 +55,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        client: [care-first, care-budget, care-color, care-repeat, care-return, care-bridal]
+        client: [care-first, care-budget, care-color, care-repeat, care-return, care-bridal, studio-nina, studio-liza, studio-irina]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
