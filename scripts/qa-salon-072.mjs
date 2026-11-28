@@ -41,12 +41,19 @@ try{
  await send({type:'local_activity',station:'salon-wash',action:'salonWash'});await capture('salonWash','hands','01-wash');await waitSnapshot(1);
  await send({type:'approach',place:'salon',station:'salon-chair'});
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&Math.abs(p.state.characters.alina.z-(-2.47))<.08),undefined,{timeout:30000});
- await send({type:'local_activity',station:'salon-chair',action:'salonColor'});
+ const decisions=page.locator('#location-panel [data-salon-decision]');
+ await decisions.first().waitFor({state:'visible',timeout:30000});
+ assert.equal(await decisions.count(),3);
+ await page.screenshot({path:join(out,'01b-decision.png')});
+ await page.locator('#location-panel [data-salon-decision="1"]').tap();
+ await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.booking?.decision===1),undefined,{timeout:15000});
+ await page.getByText('Согласовано: Внимательно разобрать особенности цвета',{exact:true}).waitFor({state:'visible',timeout:15000});
+ await page.locator('#location-panel').getByRole('button',{name:'Косметический уход за окрашенными волосами',exact:true}).tap();
  await capture('salonColor','hands','02-care');await capture('salonColor','brush','03-brush');await waitSnapshot(2);
  await send({type:'local_activity',station:'salon-chair',action:'salonFinish'});
  await capture('salonFinish','dryer','04-dryer');await capture('salonFinish','brush','05-style');await waitSnapshot(3);
  await page.screenshot({path:join(out,'06-result.png')});
- const final=files.load();assert.equal(final.salon.stock,3);assert.equal(final.salon.materials.color,1);assert.equal(final.salon.completed,1);assert.equal(final.salon.history[0].service,'salonColor');assert.equal(final.salon.history[0].client,'ref-friend');assert.equal(final.money,100000+final.salon.history[0].pay);assert.deepEqual(errors,[]);
+ const final=files.load();assert.equal(final.salon.stock,3);assert.equal(final.salon.materials.color,0);assert.equal(final.salon.history[0].decision,1);assert.equal(final.salon.completed,1);assert.equal(final.salon.history[0].service,'salonColor');assert.equal(final.salon.history[0].client,'ref-friend');assert.equal(final.money,100000+final.salon.history[0].pay);assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({samples,result:final.salon.history[0]},null,2));
 } catch(e){if(page){await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});console.error(await page.evaluate(()=>({qa:document.querySelector('#game-canvas')?.dataset.yardQA,packets:window.__qaPackets?.filter(m=>['task_started','task_ended','error'].includes(m.type)).slice(-8)})).catch(()=>null));}throw e;}
 finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

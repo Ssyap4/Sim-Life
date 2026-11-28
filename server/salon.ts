@@ -1,8 +1,9 @@
-import {SALON_RENT,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
+import {SALON_RENT,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
 import {practiceXP} from './education';
+import {salonChoice,isSalonChoice} from '../src/shared/salonCases';
 const fail=(reason:string)=>({ok:false as const,reason});
 export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,unknown>){
  if(role!=='alina')return fail('Рабочее место Алины');
@@ -28,6 +29,12 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
   if(service.price>client.budget)return fail('Услуга выходит за бюджет клиентки');
   const qualification=salonQualification(s,cmd.service);if(qualification)return fail(qualification);
   p.booking={client:cmd.client,service:cmd.service,at:cmd.at};message='Запись сохранена: '+client.name;
+ }else if(cmd.type==='salon_decision'){
+  const b=p.booking;
+  if(cmd.sequence!==s.world.sequence[role]||!b||cmd.client!==b.client||cmd.at!==b.at)return fail('Запись уже изменилась');
+  const reason=salonDecisionDenial(s,role,cmd.choice);if(reason)return fail(reason);
+  if(!isSalonChoice(cmd.choice))return fail('Неизвестный вариант');
+  b.decision=cmd.choice;message='Решение согласовано: '+salonChoice(b.client,b.decision)!.title;
  }else if(cmd.type==='salon_cancel'){
   if(!p.booking)return fail('Нет записи');const used=p.booking.phase===2;delete p.booking;message=used?'Запись отменена. Использованные материалы не возвращаются.':'Запись отменена';
  }else return fail('Неизвестная операция');
@@ -36,10 +43,10 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
 export function finishSalon(s:GameState,step:SalonStep){
  const p=s.salon!,b=p.booking!,now=gameMinutes(s.clock),a=b.service;
  if(step==='salonWash'){b.phase=1;b.startedDay=s.clock.day;return 'Подготовка завершена. Переходи к креслу.';}
- if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-SALON_SERVICES[a].units;if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
+ if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-salonRequiredUnits(b);if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
  const result=salonOutcome(s,b.client,a);p.completed++;p.revenue+=result.pay;
- p.history.push({client:b.client,service:a,at:now,...result});p.history=p.history.slice(-20);
- const client=s.flagship.alina.clients![b.client]!;client.trust=Math.max(0,Math.min(100,client.trust+(result.quality>=80?8:result.quality>=65?2:-8)));
+ p.history.push({client:b.client,service:a,at:now,...result,decision:b.decision});p.history=p.history.slice(-20);
+ const client=s.flagship.alina.clients![b.client]!;client.trust=Math.max(0,Math.min(100,client.trust+(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision)?.trust??0)));
  s.money+=result.pay;addLedger(s,'alina','income','work',result.pay,'Студия · '+SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[a].name);
  practiceXP(s,'alina','salon:'+a,'practical',SALON_SERVICES[a].name,12,10);practiceXP(s,'alina','salon:client:'+b.client,'communication','Очная консультация',8,8);
  s.characters.alina.energy=Math.max(0,s.characters.alina.energy-7);s.characters.alina.pose='idle';delete p.booking;

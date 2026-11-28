@@ -1562,3 +1562,12 @@ h1 { margin: -4px 0 0; color: #415745; font-weight: 900; font-size: 26px; letter
 
 /* Simulated developer workspace; compact on portrait devices. */
 .dev-workspace{background:#e8eef2;border:1px solid #c0cfd8;min-width:0}.dev-workspace .dev-code{margin:0;padding:9px;border-radius:8px;background:#243642;color:#e5f1ed;font:11px/1.5 monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%}.dev-workspace .dev-pass{color:#246b47}.dev-workspace .dev-fail{color:#9e3b32}
+
+/* Salon consultation: keep the normal action visible before optional choices. */
+.world-station-options > .salon-start { grid-column:1 / -1; min-height:44px; }
+.salon-case { display:grid; gap:5px; padding:8px; border:1px solid #dfe7db; border-radius:11px; background:#edf2e8; color:#405b48; }
+.salon-case > strong { font-size:12px; }
+.salon-case > small { line-height:1.35; font-size:11px; }
+.salon-case .salon-case-hint { color:#687b69; font-weight:600; }
+.salon-case .action-button { display:grid; gap:2px; min-height:44px; padding:7px 9px; background:#fffdf5; }
+.salon-case .action-button small { font-size:10px; font-weight:600; line-height:1.3; }
