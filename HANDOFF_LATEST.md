@@ -1,3 +1,9 @@
+# SimOurHome 0.71.0 - current approved production, 28 November 2026
+
+Current release tag v0.71.0 = 32df8505e3ce02e5a6e050fb9b9d302e78d2bde4. Production D:/Sim-Life port 3111, protected, fresh 10000 RUB/day1 08:00, both home, 2 starter pet objects. All private media and authorization preserved. See docs/RELEASE_071.md and docs/PREVIEW_071_POLISH.md for exact evidence, limitations and deployment. General polish completed by owner approval; next design and agree the flagship careers for Vlad and Alina, then build them in isolated 0.72 preview. Hosting/APK after gameplay completion. Older handoff entries below are historical and superseded where conflicting. No new career mechanics approved yet. Never reset on ordinary restart/docs commit.
+
+---
+
 # SimOurHome 0.69.0 - approved release, 28 November 2026
 
 Current production: functional 0e1ffb797ade71bf05dad19f84c741b86e801fbe, tag v0.69.0, port 3111. All 12 final cloud jobs passed. Released and verified with fresh 10000 RUB household, preserved access, verified media and rollback copy. See docs/RELEASE_069.md and docs/FEATURE_CHECK_BEFORE_PROPOSALS.md for current scope and gates. 0.70 not approved. Owner defers large-bundle optimization to final phase. Older handoff entries below are historical; latest release and owner decisions override them.
