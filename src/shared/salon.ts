@@ -200,6 +200,21 @@ export function salonStudioDenial(s:GameState,role:CharacterId){
  if(p.visits<q.visits||p.loyalClients<q.loyalClients||p.practical<q.practical||p.organization<q.organization||p.equipment<q.equipment)return 'Не выполнены условия расширения';
  if(s.money<SALON_STUDIO_PRICE)return 'Не хватает средств';
 }
+// Derived from the same authoritative gates used by reception and booking.
+export function salonCareerProgress(s:GameState){
+ const p=s.salon,profile=s.education.characters.alina,room=salonRoomProgress(s),studio=salonStudioProgress(s);
+ const contacts=(Object.keys(SALON_CLIENTS) as SalonClient[]).filter(id=>isSalonLead(id)?!!p?.leads?.[id]:!!s.flagship.alina.clients?.[id]?.completed);
+ const ready=contacts.filter(id=>!salonClientNeed(s,id)&&!salonServiceDenial(s,id,SALON_CLIENTS[id].service));
+ const stage=salonExpanded(p)?'studio':p?.owned?'room':p?.completed?'practice':'consultation';
+ const target=stage==='studio'?undefined:stage==='room'?SALON_STUDIO_REQUIREMENTS:stage==='practice'?SALON_ROOM_REQUIREMENTS:undefined;
+ const price=stage==='room'?SALON_STUDIO_PRICE:stage==='practice'?SALON_ROOM_PRICE:0;
+ const needs: {skill:'practical'|'organization'|'attention';level:number;need:number}[]=[];
+ const add=(skill:'practical'|'organization'|'attention',need:number)=>{const level=skillRank(profile.xp[skill]).level;if(level<need)needs.push({skill,level,need});};
+ if(target){add('practical',target.practical);add('organization',target.organization);}
+ else if(stage==='consultation')add('practical',1);
+ else {add('practical',5);add('attention',4);}
+ return {stage,contacts,ready,room,studio,price,needs,signatureCount:(Object.keys(SALON_SIGNATURE_BASE) as SalonAction[]).filter(a=>!salonQualification(s,a)).length};
+}
 export const salonHasAccess=(s:GameState)=>!!s.salon&&(!!s.salon.owned||s.salon.rentDay===s.clock.day);
 export function salonSlots(now:number){const soon=Math.floor(now/15)*15+15;return [...new Set([soon,...Array.from({length:48},(_,i)=>Math.floor(now/60)*60+60+i*60)])].filter(t=>t%1440>=9*60&&t%1440<=18*60);}
 export function salonClientNeed(s:GameState,id:SalonClient){
