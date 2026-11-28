@@ -99,3 +99,6 @@ Eight named salon clients now have independently configured detailed Blender bas
 Detailed client cache is limited to two models, protects active client, evicts older GPU resources and reparents wash foam before disposal. Generic mobile QA runs the full service workflow for each of the six new clients in parallel cloud jobs and verifies correct stock and pay.
 
 Checkpoint 17 visual review: six new-client browser artifacts contain complete service reports, portraits and tool/contact captures. All six finished with exact settlement. New clients only: curved temple front edge, thinner rounded side margins, less square tips and broader shoulder coverage to reduce cape clipping. Julia and Victoria retain their previous silhouettes. Expanded real-face clearance regression covers all eight, four scores and both poses. Fresh visual validation required.
+
+### Checkpoint 18: durable salon customer history
+Keep one bounded persistent last visit, visit count and revenue per named salon customer independently of the 20-entry journal. Reuse this for the existing return condition and cooldown, show previous visit and current appearance in reception. No new XP, currency, tasks or artificial gates. Regression covers more than 20 settlements, reload and subsequent repeat visit.

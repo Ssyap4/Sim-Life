@@ -1,4 +1,4 @@
-import {SALON_RENT,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
+import {SALON_RENT,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonClientRecord,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -45,7 +45,15 @@ export function finishSalon(s:GameState,step:SalonStep){
  if(step==='salonWash'){b.phase=1;b.startedDay=s.clock.day;return 'Подготовка завершена. Переходи к креслу.';}
  if(step!=='salonFinish'){const m=salonMaterial(a),left=salonStock(p,m)-salonRequiredUnits(b);if(m==='basic')p.stock=left;else (p.materials??={})[m]=left;b.phase=2;return 'Уход завершён. Осталась укладка и оценка результата.';}
  const result=salonOutcome(s,b.client,a);p.completed++;p.revenue+=result.pay;
- p.history.push({client:b.client,service:a,at:now,...result,decision:b.decision});p.history=p.history.slice(-20);
+ const completed={client:b.client,service:a,at:now,...result,...(b.decision===undefined?{}:{decision:b.decision})};
+ // Keep one persistent record per customer, independent of the short UI journal.
+ for(const id of Object.keys(SALON_CLIENTS) as (keyof typeof SALON_CLIENTS)[]){
+  const previous=salonClientRecord(p,id);
+  if(previous)(p.clients??={})[id]=previous;
+ }
+ const previous=p.clients?.[b.client];
+ (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed};
+ p.history.push(completed);p.history=p.history.slice(-20);
  const client=s.flagship.alina.clients![b.client]!;client.trust=Math.max(0,Math.min(100,client.trust+(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision)?.trust??0)));
  s.money+=result.pay;addLedger(s,'alina','income','work',result.pay,'Студия · '+SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[a].name);
  practiceXP(s,'alina','salon:'+a,'practical',SALON_SERVICES[a].name,12,10);practiceXP(s,'alina','salon:client:'+b.client,'communication','Очная консультация',8,8);

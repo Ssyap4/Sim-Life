@@ -10,7 +10,7 @@ import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
 import {SALON_CASES,salonChoice} from '../../src/shared/salonCases';
-import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -210,4 +210,25 @@ test('All 24 optional salon decisions respect client, time, skills, material req
    }finally{rmSync(savedDir,{recursive:true,force:true});}
   }
  }
+});
+
+test('Salon remembers repeat clients after the short journal rolls over and reloads',()=>{
+ let s=studio(fresh());const ids=['care-first','care-budget','care-curly'] as const;
+ for(const id of ids)clientOutcome(s,'alina',id,gameMinutes(s.clock),90,5000,0,false,false);
+ function visit(id:typeof ids[number],day:number){
+  s.clock=clockAt(day*1440+600);s.characters.alina.energy=100;s.characters.alina.hunger=100;
+  s=op(s,{type:'approach',place:'salon',station:'salon-reception'});
+  s=op(s,{type:'salon_rent'});if(salonStock(s.salon,'basic')<2)s=op(s,{type:'salon_stock',sequence:s.world.sequence.alina});
+  s=op(s,{type:'salon_book',client:id,service:SALON_CLIENTS[id].service,at:salonSlots(gameMinutes(s.clock))[0]});
+  s=wash(s);s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s=step(s,SALON_CLIENTS[id].service);s=step(s,'salonFinish');
+ }
+ visit('care-first',1);const first=salonClientRecord(s.salon,'care-first')!;
+ for(let i=0;i<21;i++)visit(i%2?'care-budget':'care-curly',4+i*3);
+ assert.equal(s.salon!.history.length,20);assert.ok(!s.salon!.history.some(r=>r.client==='care-first'));
+ assert.deepEqual(salonClientRecord(s.salon,'care-first'),first);assert.equal(salonBefore(s,'care-first'),Math.max(SALON_CLIENTS['care-first'].before,first.last.after-12));
+ const dir=mkdtempSync(join(tmpdir(),'sim-salon-records-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.deepEqual(salonClientRecord(s.salon,'care-first'),first);
+ visit('care-first',70);const again=salonClientRecord(s.salon,'care-first')!;assert.equal(again.visits,2);assert.equal(again.revenue,first.revenue+again.last.pay);assert.ok(salonClientNeed(s,'care-first'));
+ assert.ok(validSalon(s.salon!));const bad=structuredClone(s.salon!);bad.clients!['care-first']!.last.client='care-budget';assert.equal(validSalon(bad),false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
 });
