@@ -29,10 +29,12 @@ try{
  await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded'});
  await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role=alina]').click();await page.locator('.enter-button').click();
  await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+ await page.screenshot({path:join(out,'00-overview.png')});
  const send=cmd=>page.evaluate(c=>window.__qaSocket.send(JSON.stringify(c)),cmd);
  const waitSnapshot=phase=>page.waitForFunction(phase=>window.__qaPackets.some(p=>p.type==='snapshot'&&(phase===3?p.state.salon?.completed===1:p.state.salon?.booking?.phase===phase)),phase,{timeout:120000});
  async function capture(step,tool,name){
   await page.waitForFunction(({step,tool})=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.yardQA)return false;const q=JSON.parse(el.dataset.yardQA).actors.alina.salon;return q?.step===step&&q.tool===tool&&Number.isFinite(q.error)&&q.error<.09;},{step,tool},{timeout:20000});
+  const focus=page.locator('[data-focus-shared]');await focus.tap();await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose);return !q.moving&&Math.hypot(...q.eye.map((v,i)=>v-q.target[i]))<5.4;},undefined,{timeout:12000});
   const qa=await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.yardQA).actors.alina.salon);samples.push({step,tool,...qa});await page.screenshot({path:join(out,name+'.png')});
  }
  await send({type:'local_activity',station:'salon-wash',action:'salonWash'});await capture('salonWash','hands','01-wash');await waitSnapshot(1);

@@ -9,7 +9,7 @@ import {buildSalonClient} from '../../src/game/SalonArt';
 import {salonPose,salonFrame} from '../../src/game/SalonMotion';
 import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../../src/shared/salon';
 import {approachFor,stationById,placeObstacles,floorFor} from '../../src/shared/locations';
-import {pointIsClear} from '../../src/game/navigation';
+import {pointIsClear,findRoute} from '../../src/game/navigation';
 test('All four salon client looks use correctly seated or reclined head anchors, visible hair changes and bounded foam',()=>{
  const root=new THREE.Group(),materials:THREE.Material[]=[],art=buildSalonClient(root,materials);
  for(const id of Object.keys(SALON_CLIENTS) as SalonClient[]){
@@ -45,4 +45,10 @@ test('Actual approved Alina rig and procedural fallback reach salon contacts, ho
   }
  }
  const first=salonFrame('salonLight',1),second=salonFrame('salonLight',2);assert.notDeepEqual(first.right,second.right);
+});
+
+test('Decorated salon preserves clear routes between entrance, reception, wash, chair and waiting area',()=>{
+ const ids=['salon-exit','salon-reception','salon-wash','salon-chair','salon-wait'];
+ const points=ids.map(id=>approachFor(stationById('salon',id)!,'alina')),blocks=placeObstacles('salon'),floor=floorFor('salon');
+ for(const [i,a] of points.entries()){assert.ok(pointIsClear(a,blocks,floor),ids[i]);for(const [j,b] of points.entries())if(i!==j)assert.ok(findRoute(a,b,blocks,floor),ids[i]+' → '+ids[j]);}
 });

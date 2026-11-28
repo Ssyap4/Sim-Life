@@ -621,6 +621,31 @@ export function createLocation(place: Exclude<PlaceId, 'home'>) {
     for(let x=-5.5;x<=5.5;x++)for(let z=-4.5;z<=4.5;z++)shape(floor,[.985,.012,.985],[x,.007,z],(Math.round(x+z)%2)?0xe4d9cd:0xeee7db,cube);
     shape(floor,[12.15,2.85,.18],[0,1.42,-5.05],0xe4d6c9,cube);shape(floor,[.18,2.85,10.1],[-6.04,1.42,0],0xc6cebf,cube);sign(floor,'МЯГКИЙ СВЕТ',2.52,-4.90,4.2,0xf7f1e7,textures,materials);
     for(const x of [-3.6,1.8]){shape(floor,[1.95,1.54,.085],[x,1.42,-4.89],0xb7a489,softCube);shape(floor,[1.80,1.39,.025],[x,1.42,-4.82],0xc0d3d4,softCube);shape(floor,[2.10,.10,.45],[x,.82,-4.61],0xc9ae99);for(let i=0;i<5;i++){shape(floor,[.105,.20,.10],[x-.65+i*.23,.99,-4.60],i%2?0xb6c5b2:0xf5ebda,drum);}}
+    // Fixed perimeter furnishings leave both working approaches clear.
+    for(const x of [-3.6,1.8]){
+      for(const side of [-1,1]){shape(floor,[.10,1.38,.10],[x+side*1.10,1.44,-4.76],0xe9c999,softCube);shape(floor,[.038,1.24,.025],[x+side*1.10,1.44,-4.69],0xffedcd);}
+      shape(floor,[1.78,.68,.34],[x,.38,-4.82],0xc6aa91,softCube);
+      for(const side of [-1,1]){shape(floor,[.82,.54,.035],[x+side*.44,.40,-4.63],0xe4cdb5,softCube);shape(floor,[.12,.025,.04],[x+side*.17,.46,-4.60],0xb29b74);}
+    }
+    // Towel and product cabinet with closed storage at the wall.
+    shape(floor,[1.64,1.98,.48],[-.92,.99,-4.69],0xbba18b,softCube);
+    shape(floor,[1.48,1.79,.035],[-.92,1.00,-4.43],0xe4d1bf);
+    for(let i=0;i<4;i++){const y=.37+i*.42;shape(floor,[1.45,.055,.38],[-.92,y,-4.37],0xc2a68e);
+      for(let j=0;j<4;j++)shape(floor,[.29,.10,.26],[-1.43+j*.34,y+.10,-4.32],i<2?0xf0e3d6:i===2?0xc0c8b7:0xd9b7a2,softCube);}
+    // Low retail display at the right boundary.
+    shape(floor,[1.25,1.66,.47],[4.68,.83,-4.65],0xbba18b,softCube);
+    for(let i=0;i<3;i++){const y=.40+i*.48;shape(floor,[1.20,.06,.47],[4.68,y,-4.59],0xefe3d5);for(let j=0;j<5;j++){const h=.16+(j%3)*.035;shape(floor,[.045,h,.045],[4.24+j*.22,y+h*.5+.035,-4.51],j%2?0x9cae9e:0xe5c5b2,drum);shape(floor,[.032,.04,.032],[4.24+j*.22,y+h+.055,-4.51],0xb49b77,drum);}}
+    // Compact rolling trolley next to each station, outside the rear approach.
+    for(const [x,z] of [[-.12,-1.7],[-1.95,-2.8]]){
+      for(const side of [-1,1])for(const end of [-1,1]){shape(floor,[.027,.69,.027],[x+side*.23,.43,z+end*.20],0xa49686);shape(floor,[.045,.045,.045],[x+side*.23,.065,z+end*.20],0x5d5653,orb);}
+      for(const y of [.23,.52,.79])shape(floor,[.54,.055,.47],[x,y,z],0xc2ab98,softCube);
+      shape(floor,[.13,.14,.13],[x-.12,.90,z],0xf3e7d9,drum);shape(floor,[.10,.14,.10],[x+.11,.90,z-.09],0x8caaa3,drum);shape(floor,[.23,.05,.15],[x+.04,.85,z+.12],0xf2eee3,softCube);
+    }
+    // Seating nook and greenery. No animated decorative lights or shadows.
+    shape(floor,[2.10,.035,1.18],[3.65,.025,2.52],0xc8b7a6,softCube);
+    for(const [x,z] of [[5.20,-.35],[-5.25,.25]]){shape(floor,[.20,.40,.20],[x,.20,z],0xbda991,drum);for(let i=0;i<6;i++){const a=i*2.39996;const leaf=shape(floor,[.12,.32,.085],[x+.12*Math.cos(a),.61+(i%3)*.10,z+.12*Math.sin(a)],i%2?0x829e77:0x648366,orb);leaf.rotation.z=.42*Math.cos(a);leaf.rotation.x=.45*Math.sin(a);}}
+    shape(floor,[.12,2.15,1.15],[-5.88,1.34,-.92],0xb1bea9,softCube);
+    for(const y of [.90,1.45,2.0])shape(floor,[.025,.37,.67],[-5.80,y,-.92],0xe9dfd0,softCube);
     const client=buildSalonClient(root,materials);
     animateCafe=(seconds)=>client.update(seconds,(root.userData.salonPreview??root.userData.salonVisual) as SalonVisual|undefined,root.userData.salonAction as {step:SalonStep;elapsed:number}|undefined);
   } else if(place==='barber'){

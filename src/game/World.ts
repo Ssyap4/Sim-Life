@@ -640,6 +640,13 @@ export class World {
   }
 
   focusSoloLounge():boolean{if(this.place!=='home'||this.homeTasks.get(this.localRole)?.station!=='yardTable')return false;this.showcase(this.localRole);return true;}
+  focusSalonActivity(id:string):boolean{
+    if(this.place!=='salon'||!['salon-chair','salon-wash'].includes(id))return false;
+    const station=stationById('salon',id)!;this.setFollowPlayer(false);this.inspected=null;this.neighborhoodView=false;this.manualCameraHeight=false;this.updateViewLens();
+    const wash=id==='salon-wash',target=new THREE.Vector3(station.center.x,wash?.86:1.04,station.center.z-(wash?.54:.19));
+    const direction=new THREE.Vector3(.97,.49,.60).normalize();this.controls.minDistance=2.0;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;
+    this.cameraMove={target,position:target.clone().addScaledVector(direction,wash?4.7:4.9)};return true;
+  }
   focusSpaActivity(id:string):boolean{const station=stationById('spa',id);return this.place==='spa'&&!!station&&this.focusVenueStation(station);}
   focusVenueStation(station:Station):boolean{
     this.manualCameraHeight=false;
