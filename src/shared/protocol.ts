@@ -69,6 +69,7 @@ export interface GameState {
   consoleLibrary?: import('./consoleCatalog').ConsoleGameId[];
   health?: import('./health').HealthState;
   vanity?: import('./vanity').VanityState;
+  salon?: import('./salon').SalonState;
   barberBooking?: import('./barber').BarberBooking;
   gifts?: import('./gifts').GiftStock;
   vladCare?: import('./vanity').VanityState;

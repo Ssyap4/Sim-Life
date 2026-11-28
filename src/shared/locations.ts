@@ -20,6 +20,7 @@ export const PLACES = {
   lake:{name:'Лесное озеро',icon:'🏕️',detail:'Загородный клуб, кемпинг и рыбалка'},
   spa:{name:'SPA «Лагуна»',icon:'♨️',detail:'Бассейн, джакузи, сауна и массаж'},
   grooming:{name:'Пушистый люкс',icon:'🐾',detail:'Груминг и уход за питомцами'},
+  salon:{name:'Студия «Мягкий свет»',icon:'✂️',detail:'Аренда рабочего места и очные консультации Алины'},
   barber:{name:'Барбершоп BRO',icon:'💈',detail:'Стрижка, бритьё и профессиональный уход'},
   clinic:{name:'Добрый доктор',icon:'🏥',detail:'Терапевт, диагностика и аптека'},
   fitness:{name:'PULSE Fitness',icon:'🏋️',detail:'Кардио, силовые тренировки и сауна'},
@@ -72,6 +73,7 @@ type SiteAction =
   | {kind:'venue';facility:import('./venue').VenueGame|'reception'}
   | {kind:'spa'; facility:import('./spa').SpaAction|'reception'}
   | {kind:'grooming';facility:'reception'|'care'}
+  | {kind:'salon';facility:'reception'|'chair'|'wash'}
   | {kind:'barber'; facility:'reception'|'chair'}
   | {kind:'clinic'; facility:string}
   | {kind:'fitness'; facility:string}
@@ -240,6 +242,13 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('grooming-care','Уход за питомцем',0,-1.7,2.2,1.5,{kind:'grooming',facility:'care'}),
     site('grooming-wait','Диван ожидания',3.6,2.4,2.2,.85,{kind:'rest'}),
     door('grooming-exit','Выход','district',0,4.6,true),
+  ],
+  salon:[
+    site('salon-reception','Ресепшен и материалы',-3.8,2.1,2.1,.85,{kind:'salon',facility:'reception'}),
+    site('salon-chair','Рабочее кресло',1.8,-1.7,1.4,1.4,{kind:'salon',facility:'chair'},{approach:{x:1.8,z:-.35}}),
+    site('salon-wash','Мойка',-3.6,-2.8,1.6,1.65,{kind:'salon',facility:'wash'}),
+    site('salon-wait','Зона ожидания',3.65,2.6,2.0,.85,{kind:'rest'}),
+    door('salon-exit','Выход','district',0,4.6,true),
   ],
   barber:[
     site('barber-reception','Ресепшен BRO',-3.8,2.5,2.1,.85,{kind:'barber',facility:'reception'}),
@@ -489,13 +498,14 @@ export function initialWorld(): WorldState {
   return { districtLayout: 4, places: { vlad: 'home', alina: 'home' }, sequence: { vlad: 0, alina: 0 },
     bags: { vlad: 0, alina: 0 }, tableBags: 0, deliveries: [], cafe: {}, dogWalker: null };
 }
-export type LocalActivity = import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
+export type LocalActivity = import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
 export type WorldCommand =
   | import('./resort').ResortCommand
   | import('./venue').VenueCommand
   | import('./lake').LakeCommand
   | import('./spa').SpaCommand
   | import('./consoleCatalog').ConsoleCommand
+  | import('./salon').SalonCommand
   | import('./barber').BarberCommand
   | import('./health').HealthCommand
   | import('./fitness').FitnessCommand
@@ -519,7 +529,7 @@ export type WorldCommand =
   | { type:'clothing_buy'|'clothing_wear'; look:string }
   | {type:'clothing_auto';enabled:boolean}
   | {type:'clothing_context';context:import('./previewWardrobe').OutfitContext;look:string|null}
-  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId }
+  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }
   | { type: 'store_pay'; lines: BasketLine[]; sequence: number }

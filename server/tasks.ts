@@ -14,6 +14,7 @@ import { FURNITURE_ACTIONS, furnitureSource, furnitureUseLocation, diningLocatio
 import { FURNITURE_BY_ID } from '../src/shared/furniture';
 import {isSpaAction,SPA_ACTIVITIES} from '../src/shared/spa';
 import {GROOM_SERVICES,isGroomAction} from '../src/shared/grooming';
+import {isSalonStep,salonStepStation,salonStepSeconds} from '../src/shared/salon';
 import {isBarberAction,BARBER_SERVICES} from '../src/shared/barber';
 import {isVetAction,VET_SERVICES,isClinicAction,CLINIC_SERVICES} from '../src/shared/health';
 import {fitnessExercise,fitnessBarItem} from '../src/shared/fitness';
@@ -142,6 +143,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if(isVetAction(action)){const s=VET_SERVICES[action];if(command.station!==s.station)return null;return {command:{type:'local_activity',station:command.station,action},label:s.name,durationMs:s.seconds*1000,resource:'vet:'+command.station};}
     if(isSpaAction(action)){const station=stationById('spa',command.station);if(station?.action.kind!=='spa'||station.action.facility!==action)return null;return {command:{type:'local_activity',station:command.station,action},label:SPA_ACTIVITIES[action].name,durationMs:SPA_ACTIVITIES[action].seconds*1000,resource:['spaPool','spaJacuzzi','spaSauna'].includes(action)?null:'spa:'+command.station};}
     if(isGroomAction(action)){if(command.station!=='grooming-care')return null;const d=GROOM_SERVICES[action];return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:'grooming-care'};}
+    if(isSalonStep(action)){if(command.station!==salonStepStation(action))return null;return {command:{type:'local_activity',station:command.station,action},label:localLabels[action],durationMs:salonStepSeconds(action)*1000,resource:'salon-client'};}
     if(isBarberAction(action)){if(command.station!=='barber-chair')return null;const d=BARBER_SERVICES[action];return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:'barber-chair'};}
     if(isClinicAction(action)){const s=CLINIC_SERVICES[action];if(command.station!==s.station)return null;return {command:{type:'local_activity',station:command.station,action},label:s.name,durationMs:s.seconds*1000,resource:'clinic:'+command.station};}
     if(action==='fitnessTrain'){

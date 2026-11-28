@@ -44,6 +44,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
 }
 import {VENUE_GAMES} from './shared/venue';
 import {SPA_PASSES,SPA_ACTIVITIES,SPA_MASSAGE_PRICE,spaDenial} from './shared/spa';
+import {SALON_RENT,SALON_PACK,SALON_CLIENTS,SALON_SERVICES,salonSlots,salonDenial,salonClientNeed,salonBookingActive,salonNextStep,SALON_STEP_LABELS,type SalonClient,type SalonAction} from './shared/salon';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
 import {FITNESS_PASSES,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,SAUNA_PRICE,type FitnessPass} from './shared/fitness';
@@ -81,7 +82,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const showCart = () => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0));
 
   function close() {
-    if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
+    salonKey='';
+      if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
     if (current?.action.kind === 'fridge' || current?.action.kind === 'cupboard') send({ type: 'close_storage' });
@@ -98,7 +100,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (send({ type: 'travel', place: destination, via, dog })) { close(); closeMap(); }
   }
   function go(destination:PlaceId,dog=false):boolean {
-    if((state?.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&destination!=='home')return false;
+    if((state?.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&destination!=='home')return false;
     const target=location==='home'?stationById('home','home-gate'):
       location==='district'?stationById('district',destination==='home'?'district-gate':districtStation(destination)):
       STATIONS[location].find(site=>site.action.kind==='door'&&site.action.destination==='district');
@@ -122,12 +124,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const grid = element('div', 'world-map-grid');
     for (const [key, destination] of Object.entries(PLACES)) {
       const id = key as PlaceId;
-      if (isCareerPlace(id)||(id==='fitness'||id==='clinic'||id==='barber'||id==='grooming'||id==='spa'||id==='venue'||id==='lake'||id==='resort')&&location!==id) continue;
+      if (isCareerPlace(id)||(id==='fitness'||id==='clinic'||id==='salon'||id==='barber'||id==='grooming'||id==='spa'||id==='venue'||id==='lake'||id==='resort')&&location!==id) continue;
       const here=location===id;
-      const entry = button('', () => go(id), here || !!state.activeShifts[role] || Boolean(state.careers.residents[role].shift) || ((state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id!=='home'));
+      const entry = button('', () => go(id), here || !!state.activeShifts[role] || Boolean(state.careers.residents[role].shift) || ((state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id!=='home'));
       entry.dataset.place = id;
       entry.append(element('strong', '', destination.icon + ' ' + destination.name),
-        element('small', '', here ? 'Вы здесь' : (state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id==='home'?'Вернуться домой':destination.detail));
+        element('small', '', here ? 'Вы здесь' : (state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id==='home'?'Вернуться домой':destination.detail));
       grid.append(entry);
     }
     map.append(grid);
@@ -177,6 +179,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let consoleCart:import('./shared/consoleCatalog').ConsoleSku|undefined;
   let speakerCart:SpeakerSku|undefined;
   let petCart:string|undefined;
+  let salonKey='';
   function draw() {
     if (!state || !current || panel.hidden) return;
     const station = current;
@@ -295,7 +298,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         for(const pass of ['pair','package'] as const)options.append(button(SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price),()=>{if(send({type:'spa_trip',pass}))close();},place.money<SPA_PASSES[pass].price));
         heading('Здоровье и уход');
         options.append(destinationButton('fitness'),button('🏋️ PULSE вдвоём',()=>{if(send({type:'fitness_trip'}))close();}),destinationButton('clinic'),button('🏥 В клинику вместе',()=>{if(send({type:'clinic_trip'}))close();}));
-        if(role==='vlad')options.append(destinationButton('barber'));
+        if(role==='vlad')options.append(destinationButton('barber'));else options.append(destinationButton('salon'));
         heading('С питомцами');
         for(const pet of ['verdell','simba'] as const)options.append(button('🐾 Пушистый люкс · '+(pet==='verdell'?'Верделл':'Симба'),()=>{if(send({type:'car_travel',place:'grooming',pet}))close();},pet==='verdell'&&!!place.world.dogWalker));
         for(const pet of ['verdell','simba'] as const)options.append(button('🐾 В «Лапа и хвост» · '+(pet==='verdell'?'Верделл':'Симба'),()=>{if(send({type:'car_travel',place:'work-clinic',pet}))close();},pet==='verdell'&&!!place.world.dogWalker));
@@ -346,6 +349,22 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
  if(a==='reception')options.append(element('small','',visit?SPA_PASSES[visit.pass].name+' · оплачено':'Посещение не оплачено'));
  else if((a==='spaLocker'||a==='spaShower')&&!station.id.endsWith('-'+role[0]))options.append(element('small','','Выбери свою раздевалку или душ'));
  else options.append(button((a==='spaLocker'?(visit?.changed===false?'Надеть одежду для SPA':'Надеть свою одежду'):SPA_ACTIVITIES[a].name)+(a==='spaMassage'&&visit?.pass!=='package'?' · '+formatRub(SPA_MASSAGE_PRICE):''),()=>{if(send({type:'local_activity',station:station.id,action:a}))close();},!!spaDenial(place,role,a)));
+    } else if(station.action.kind==='salon'){
+      const p=place.salon,b=p?.booking,day=place.clock.day;
+      options.append(element('small','','Рабочее место Алины · материалы '+(p?.stock??0)+'/12'));
+      if(station.action.facility==='reception'){
+        options.append(element('small','','Выручка '+formatRub(p?.revenue??0)+' · расходы '+formatRub(p?.spent??0)),button(p?.rentDay===day?'Аренда оплачена':'Арендовать на день · '+formatRub(SALON_RENT),()=>transaction({type:'salon_rent'}),role!=='alina'||p?.rentDay===day||place.money<SALON_RENT),button('Купить 3 набора · '+formatRub(SALON_PACK),()=>transaction({type:'salon_stock',sequence:place.world.sequence[role]}),role!=='alina'||(p?.stock??0)>9||place.money<SALON_PACK));
+        if(b&&salonBookingActive(place)){options.append(element('strong','',SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[b.service].name),element('small','','Запись: день '+(Math.floor(b.at/1440)+1)+' · '+String(Math.floor(b.at%1440/60)).padStart(2,'0')+':00'),element('small','',b.phase===2?'Уход выполнен · материалы использованы':b.phase===1?'Подготовка завершена · к креслу':'Начать у мойки'),button(b.phase===2?'Отменить (материалы не вернуть)':'Отменить запись',()=>transaction({type:'salon_cancel'})));}
+        else{const client=element('select','') as HTMLSelectElement,service=element('select','') as HTMLSelectElement,slot=element('select','') as HTMLSelectElement;client.setAttribute('aria-label','Клиентка');service.setAttribute('aria-label','Услуга');slot.setAttribute('aria-label','Время записи');
+          for(const [id,c] of Object.entries(SALON_CLIENTS)){const need=salonClientNeed(place,id as SalonClient),o=element('option','',c.name+' · '+c.goal+' · бюджет '+formatRub(c.budget)+(need?' · '+need:'')) as HTMLOptionElement;o.value=id;o.disabled=!!need;client.append(o);}
+          for(const [id,d] of Object.entries(SALON_SERVICES)){const o=element('option','',d.name+' · '+formatRub(d.price)+' · практика '+d.level) as HTMLOptionElement;o.value=id;service.append(o);}
+          for(const t of salonSlots(now)){const o=element('option','','День '+(Math.floor(t/1440)+1)+' · '+String(Math.floor(t%1440/60)).padStart(2,'0')+':00') as HTMLOptionElement;o.value=String(t);slot.append(o);}
+          options.append(client,service,slot,button('Записать клиентку',()=>transaction({type:'salon_book',client:client.value as SalonClient,service:service.value as SalonAction,at:Number(slot.value)}),role!=='alina'||!client.value));
+        }
+        for(const r of [...(p?.history??[])].reverse().slice(0,3))options.append(element('small','',SALON_CLIENTS[r.client].name+' · результат '+r.before+' → '+r.after+' · '+formatRub(r.pay)));
+      }else if(b){const c=SALON_CLIENTS[b.client],d=SALON_SERVICES[b.service],step=salonNextStep(b),wash=station.action.facility==='wash';options.append(element('strong','',c.name+' · '+c.goal),element('small','','Этап '+((b.phase??0)+1)+'/3 · '+(b.phase===2?'Материалы использованы':'Материалы: '+d.units)+' · '+formatRub(d.price)));
+        if(wash!==(step==='salonWash'))options.append(element('small','',wash?'Подготовка завершена, перейди к креслу':'Начни с подготовки у мойки'));else{const denial=salonDenial(place,role,step);options.append(button(step==='salonWash'||step==='salonFinish'?SALON_STEP_LABELS[step]:d.name,()=>{if(send({type:'local_activity',station:station.id,action:step}))close();},!!denial));if(denial)options.append(element('small','',denial));}
+      }else options.append(element('small','','Сначала запиши клиентку на ресепшене'));
     } else if(station.action.kind==='barber'){
       if(station.action.facility==='reception')options.append(element('small','','BRO · услуги у кресла. Можно без записи.'));
       else for(const [id,d] of Object.entries(BARBER_SERVICES)){const action=id as BarberAction;options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.hours+' ч.',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!!barberDenial(place,role,action)));}
@@ -755,6 +774,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const newCatch=location==='lake'&&next.world.lake?.[role]?.catch&&!state?.world.lake?.[role]?.catch;
       state = next;
       if(newCatch){current=STATIONS.lake.find(s=>s.action.kind==='lake'&&s.action.facility==='fish'&&Math.hypot(s.approach.x-next.characters[role].x,s.approach.z-next.characters[role].z)<1)??STATIONS.lake.find(s=>s.id==='lake-fish-1')!;panel.hidden=false;panel.dataset.station=current.id;}
+      if(current?.action.kind==='salon'){const key=JSON.stringify([next.salon,next.money,next.clock.day,Math.floor(clockMinutes(next.clock)/15),next.flagship.alina.clients,next.education.characters.alina.xp,next.world.sequence[role],current.id]);if(key===salonKey)return;salonKey=key;}
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
       draw();
     },

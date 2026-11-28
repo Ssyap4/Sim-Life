@@ -8,6 +8,8 @@ import {practiceXP} from './education';
 import {LAKE_PASSES,LAKE_TENTS,LAKE_RODS,LAKE_BAIT,LAKE_REST,isLakeRestAction,LAKE_LEISURE,isLakeLeisureAction,lakeCanSwim,lakeNeedsFish,LAKE_CARE,isLakeCareAction,lakeCampFor,LAKE_FISH,FISH_ACTIONS,isLakeFishAction,validFishing,emptyFishing,freshFish,rollFish,fishLabel,LAKE_MEALS,LAKE_MEAL_ACTIONS,isLakeMealAction,lakePass,lakeTent,lakeRod,lakeVisit,lakeAccess,validLake,type LakePass} from '../src/shared/lake';
 import {creditWeekendSpa} from '../src/shared/weekends';
 import {SPA_PASSES,SPA_ACTIVITIES,SPA_MASSAGE_PRICE,isSpaAction,validSpa,spaDenial,finishSpa} from '../src/shared/spa';
+import {SALON_SERVICES,SALON_STEP_LABELS,isSalonStep,salonStepStation,salonDenial} from '../src/shared/salon';
+import {applySalon,finishSalon} from './salon';
 import {BARBER_SERVICES,isBarberAction,barberSlots,barberDenial,finishBarber} from '../src/shared/barber';
 import {VET_SERVICES,isVetAction,vetAvailable,completeVetService,isHealthPet,setVetBooking,takeVetMedicine,familyCare,CLINIC_SERVICES,isClinicAction,clinicAvailable,completeClinicService,medicinePrice,healthBookingSlots,setHealthBooking,takeGameMedicine} from '../src/shared/health';
 import {FITNESS_PASSES,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,SAUNA_PRICE,type FitnessPass} from '../src/shared/fitness';
@@ -68,7 +70,7 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
-    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
+    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
     (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&w.carDriver===w.groomVisit.owner&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&w.carDriver===w.vetVisit.owner&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.fishing===undefined||validFishing(w.fishing)) &&
@@ -155,7 +157,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
  return done(next,'Приехали вместе в «Добрый доктор»');
 }
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
-export const worldMessages = new Set(['barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
+export const worldMessages = new Set(['salon_rent','salon_stock','salon_book','salon_cancel','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
   'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
@@ -202,6 +204,10 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const next=structuredClone(source);if(p.fixture)(next.world.renovation!.fixtures??={})[p.fixture]=p.id;else (next.world.renovation!.surfaces[room.id]??={})[p.kind]=p.id;
     next.money-=q.total;next.world.sequence[role]++;addLedger(next,role,'expense','furniture',q.total,'Ремонт · '+room.name+' · '+p.name);
     return done(next,'Ремонт завершён: '+room.name);
+  }
+  if(typeof command.type==='string'&&['salon_rent','salon_stock','salon_book','salon_cancel'].includes(command.type)){
+    if(place!=='salon'||!at(source,role,stationById('salon','salon-reception')))return fail('Подойди к ресепшену студии');
+    const result=applySalon(source,role,command);return result.ok?done(result.state,result.message):fail(result.reason);
   }
   if(command.type==='barber_book'||command.type==='barber_cancel'){if(role!=='vlad')return fail('Запись доступна Владу');const next=structuredClone(source);if(command.type==='barber_cancel')delete next.barberBooking;else{if(typeof command.at!=='number'||!barberSlots(clockMinutes(source.clock)).includes(command.at)||!isBarberAction(command.service))return fail('Выбери услугу и время');next.barberBooking={at:command.at,service:command.service};}return done(next,command.type==='barber_book'?'Запись в BRO сохранена':'Запись отменена');}
   if(command.type==='vet_book'||command.type==='vet_cancel'||command.type==='vet_medicine'){
@@ -421,7 +427,8 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   if(command.type==='car_travel'){
     if(place!=='home'||!at(source,role,stationById('home','family-car')))return fail('Сначала подойди к машине');
     if(source.world.carDriver)return fail('Машина сейчас в поездке');
-    if(command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
+    if(command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='salon'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
+    if(command.place==='salon'&&role!=='alina')return fail('Рабочее место Алины');
     if(command.place==='barber'&&role!=='vlad')return fail('BRO доступен Владу');
     if((command.place==='work-clinic'||command.place==='grooming')&&(!isHealthPet(command.pet)||petAway(source,command.pet)||command.pet==='verdell'&&source.world.dogWalker))return fail('Выбери свободного питомца для поездки');
     if(command.place!=='work-clinic'&&command.place!=='grooming'&&command.pet!==undefined)return fail('Питомца можно взять только в ветеринарку');
@@ -497,6 +504,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(command.place==='resort')return fail('Нужна совместная аренда коттеджа');
     if(command.place==='lake')return fail('В клуб нужен оплаченный билет и поездка на машине');
     if(command.place==='spa')return fail('До SPA можно доехать на машине');
+    if(command.place==='salon')return fail('До студии можно доехать на машине');
     if(command.place==='barber')return fail('До BRO можно доехать на машине');
     if(command.place==='clinic')return fail('До клиники можно доехать на машине');
     if(command.place==='fitness')return fail('До PULSE Fitness можно доехать на машине');
@@ -769,6 +777,8 @@ export const localLabels: Record<LocalActivity, string> = {
   ...Object.fromEntries(Object.entries(GROOM_SERVICES).map(([id,d])=>[id,d.name])) as Record<import('../src/shared/grooming').GroomAction,string>,
  spaLocker:SPA_ACTIVITIES.spaLocker.name,spaShower:SPA_ACTIVITIES.spaShower.name,spaPool:SPA_ACTIVITIES.spaPool.name,spaJacuzzi:SPA_ACTIVITIES.spaJacuzzi.name,spaSauna:SPA_ACTIVITIES.spaSauna.name,spaLounge:SPA_ACTIVITIES.spaLounge.name,spaMassage:SPA_ACTIVITIES.spaMassage.name,
   vetExam:VET_SERVICES.vetExam.name,vetTreatment:VET_SERVICES.vetTreatment.name,vetMedicine:VET_SERVICES.vetMedicine.name,
+  ...SALON_STEP_LABELS,
+  salonLight:SALON_SERVICES.salonLight.name,salonWave:SALON_SERVICES.salonWave.name,salonCare:SALON_SERVICES.salonCare.name,
   barberFade:BARBER_SERVICES.barberFade.name,barberShave:BARBER_SERVICES.barberShave.name,barberStyle:BARBER_SERVICES.barberStyle.name,barberFace:BARBER_SERVICES.barberFace.name,barberFull:BARBER_SERVICES.barberFull.name,
   clinicExam:CLINIC_SERVICES.clinicExam.name,clinicDiagnosis:CLINIC_SERVICES.clinicDiagnosis.name,clinicProcedure:CLINIC_SERVICES.clinicProcedure.name,clinicFollowup:CLINIC_SERVICES.clinicFollowup.name,clinicMedicine:CLINIC_SERVICES.clinicMedicine.name,
   fitnessSauna:'Сауна',fitnessTrain:'Тренировка',fitnessLocker:'Отдохнуть в раздевалке',fitnessShower:'Принять душ',fitnessToilet:'Воспользоваться туалетом',
@@ -869,6 +879,7 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
     return done(next,service.name+' · выполнено');
   }
   if(isGroomAction(action)){if(place!=='grooming'||id!=='grooming-care'||!station||!at(source,role,station))return fail('Подойди к зоне ухода');const reason=groomingDenial(source,role,action);if(reason)return fail(reason);const next=structuredClone(source),d=GROOM_SERVICES[action];next.money-=d.price;addLedger(next,role,'expense','services',d.price,'Пушистый люкс · '+d.name);finishGroom(next,action);return done(next,d.name+' · питомец ухожен');}
+  if(isSalonStep(action)){if(place!=='salon'||id!==salonStepStation(action)||!station||!at(source,role,station))return fail('Подойди к рабочему креслу');const reason=salonDenial(source,role,action);if(reason)return fail(reason);const next=structuredClone(source),message=finishSalon(next,action);return done(next,message);}
   if(isBarberAction(action)){if(place!=='barber'||id!=='barber-chair'||!station||!at(source,role,station))return fail('Подойди к креслу барбера');const reason=barberDenial(source,role,action);if(reason)return fail(reason);const next=structuredClone(source),d=BARBER_SERVICES[action];next.money-=d.price;addLedger(next,role,'expense','services',d.price,'BRO · '+d.name);finishBarber(next,action);next.characters[role].pose='idle';return done(next,d.name+' · готово');}
   if(isClinicAction(action)){
     const service=CLINIC_SERVICES[action];
