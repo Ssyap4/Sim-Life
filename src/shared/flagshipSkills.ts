@@ -1,3 +1,4 @@
+import {SPECIALTY_REQUIREMENTS} from './professionalSpecialties';
 import {FOLLOWUPS} from './flagshipClients';
 import {skillRank,SKILLS,type EducationProfile,type SkillId,type KnowledgeRequirement} from './education';
 import type {HomeJobId} from './jobs';
@@ -29,6 +30,7 @@ export const PROJECT_REQUIREMENTS:Record<string,KnowledgeRequirement>={
  'care-mentoring':{skills:{communication:6,practical:4}},
  'care-academy':{skills:{communication:6,organization:4}},
  ...Object.fromEntries(FOLLOWUPS.map(f=>[f.contract.id,f.requirement])),
+ ...SPECIALTY_REQUIREMENTS,
 };
 export function projectSkillNeeds(profile:EducationProfile,id:string){
  const requirements=PROJECT_REQUIREMENTS[id]?.skills??{};
@@ -37,6 +39,7 @@ export function projectSkillNeeds(profile:EducationProfile,id:string){
  });
 }
 export const missingProjectSkills=(profile:EducationProfile,id:string)=>projectSkillNeeds(profile,id).filter(s=>s.level<s.need);
+export const missingProjectCertificates=(p:EducationProfile,id:string)=>(PROJECT_REQUIREMENTS[id]?.certificates??[]).filter(c=>!p.certificates.includes(c));
 export const STAGE_SKILLS:Partial<Record<HomeJobId,readonly [SkillId,SkillId]>>={
  vibeSite:['technology','creativity'],vibeBot:['logic','technology'],gameFix:['technology','attention'],automation:['organization','logic'],
  hairConsult:['practical','communication'],hairLesson:['communication','practical'],

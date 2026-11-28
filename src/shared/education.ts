@@ -1,3 +1,4 @@
+import {SPECIALIZATIONS,isSpecialty,type SpecialtyId} from './professionalSpecialties';
 import type { CharacterId } from './protocol';
 
 export const SKILLS = {
@@ -12,6 +13,9 @@ export const SKILLS = {
   practical: ['🛠️', 'Практические навыки', 'Измерения, сборка и освоение инструментов.'],
 } as const;
 export type SkillId = keyof typeof SKILLS;
+export type CertificateId=SkillId|SpecialtyId;
+export const isCertificateId=(id:unknown):id is CertificateId=>isSkillId(id)||isSpecialty(id);
+export const certificateName=(id:string)=>isSpecialty(id)?SPECIALIZATIONS[id].title:isSkillId(id)?SKILLS[id][1]:id;
 export const SKILL_IDS = Object.keys(SKILLS) as SkillId[];
 export const MAX_SKILL_LEVEL = 20;
 export const isSkillId = (value: unknown): value is SkillId => typeof value === 'string' && Object.hasOwn(SKILLS, value);

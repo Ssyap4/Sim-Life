@@ -1,4 +1,6 @@
 import { SKILL_IDS, SKILLS, type KnowledgeRequirement, type LearningChannel, type SkillId, type StudyMaterial } from './education';
+import {SPECIALTY_MATERIALS,SPECIALTY_QUESTIONS,SPECIALIZATIONS,isSpecialty,specialtyPrepared} from './professionalSpecialties';
+import type {EducationProfile} from './education';
 import {PROFESSIONAL_MATERIALS,PROFESSIONAL_QUESTIONS} from './professionalEducation';
 import { CHALLENGES } from './educationChallenges';
 
@@ -134,10 +136,18 @@ for (const [program, spec] of Object.entries(PROGRAMS)) {
     description: spec.description + ' Разбор готового примера помогает быстрее пройти итоговое упражнение.',
     channel: 'academy', skill, min: 4, max: 8, minutes: pacedMinutes('academy', 11, 2700), xp: 150, price: 2700, question: skill + ':1', program });
 }
-materials.push(...PROFESSIONAL_MATERIALS);
+materials.push(...PROFESSIONAL_MATERIALS,...SPECIALTY_MATERIALS);
 export const MATERIALS: readonly StudyMaterial[] = materials;
 export const MATERIAL_BY_ID: ReadonlyMap<string, StudyMaterial> =
   new Map([...archivedMaterials, ...materials].map(item => [item.id, item]));
+export function examIncluded(profile:EducationProfile,item:StudyMaterial){
+ if(item.channel!=='exam')return false;
+ if(isSpecialty(item.certificate)){const row=profile.enrollments[SPECIALIZATIONS[item.certificate].course];return !!row&&row.attended===row.dates.length;}
+ return Object.entries(profile.enrollments).some(([id,row])=>{const other=MATERIAL_BY_ID.get(id);return other?.channel==='center'&&other.skill===item.skill&&other.min>=item.min&&!id.startsWith('center:professional:')&&row.attended===row.dates.length;});
+}
+export function specialtyStudyNeed(profile:EducationProfile,item:StudyMaterial){
+ return isSpecialty(item.certificate)&&!specialtyPrepared(profile,item.certificate)?'Изучи бесплатную профильную теорию, заверши профильный курс или получи общий сертификат навыка':undefined;
+}
 export const ACTIVE_MATERIAL_COUNT = materials.length;
 export const ARCHIVED_MATERIAL_COUNT = archivedMaterials.length;
 export const EDUCATION_GOALS = ['first-book', 'skill-5', 'first-program', 'first-course', 'first-certificate', 'three-skills', 'expert'] as const;
@@ -153,7 +163,7 @@ export const GOAL_NAMES: Record<string, string> = {
 // Each skill has five themes and four different checks per theme.
 const originalAnswers = [0, 1, 2, 0, 1] as const;
 export function studyQuestion(id: string) {
-  if(id.startsWith('professional:'))return Object.hasOwn(PROFESSIONAL_QUESTIONS,id)?PROFESSIONAL_QUESTIONS[id]:undefined;
+  if(id.startsWith('professional:'))return Object.hasOwn(PROFESSIONAL_QUESTIONS,id)?PROFESSIONAL_QUESTIONS[id]:Object.hasOwn(SPECIALTY_QUESTIONS,id)?SPECIALTY_QUESTIONS[id]:undefined;
   const [skill, tierRaw, variantRaw = '0'] = id.split(':');
   const tier = Number(tierRaw), variant = Number(variantRaw);
   if (!SKILL_IDS.includes(skill as SkillId) || !Number.isInteger(tier) || tier < 0 || tier >= 5 ||
@@ -170,7 +180,7 @@ export const COURSE_STAGES = ['Теория и вводный случай', 'П
 export function studyQuestions(item: StudyMaterial, lesson = 0): string[] {
   if (!item.question) return [];
   const key = item.question;
-  if(key.startsWith('professional:'))return [key+':0',key+':1'];
+  if(key.startsWith('professional:'))return item.channel==='exam'?[key+':0',key+':1',key+':2']:item.channel==='center'?[key+':'+lesson*2,key+':'+(lesson*2+1)]:[key+':0',key+':1'];
   if (item.channel === 'exam') return [`${item.skill}:2:1`, `${item.skill}:3:2`, `${item.skill}:4:3`];
   if (item.channel === 'center') {
     if (lesson === 0) return [key + ':0', key + ':1'];

@@ -362,3 +362,44 @@ test('An ongoing study advances at the agreed shift rate and pauses with no play
     back.socket.close();
   } finally { await server.close(); rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('Actual network specialization exam requires personal preparation and correct answers, then unlocks a real contract',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-specialty-wire-')),files=openServerFiles(dir);
+ const initial=initialState(),exam=item('exam:professional:network-dev'),theory=item('academy:professional:net-code');
+ initial.money=100000;
+ initial.education.characters.vlad.xp.logic=levelXP(5);
+ initial.education.characters.vlad.xp.technology=levelXP(6);
+ initial.flagship.vlad.completed=6;initial.flagship.vlad.reputation=100;
+ completeStudy(initial,'vlad',theory,480);
+ files.save(initial);
+ let now=0;
+ const server=await startServer({dataDir:dir,port:0,taskTimeScale:.06,lifeClock:{now:()=>now,tickMs:15}});
+ try{
+  const vlad=await connect(server.port,'vlad',files.access.vlad);
+  const alina=await connect(server.port,'alina',files.access.alina);
+  vlad.send({type:'education_buy',id:exam.id});await vlad.take('education_notice');
+  assert.equal(files.load().money,100000-exam.price);
+  vlad.send({type:'travel',place:'education'});await vlad.take('snapshot',p=>p.state.world.places.vlad==='education');
+  vlad.send({type:'study',material:exam.id});let task=await vlad.take('task_started',p=>p.role==='vlad');
+  await vlad.take('task_active',p=>p.taskId===task.taskId);
+  const first=studyQuestions(exam)[0];
+  vlad.send({type:'education_answer',taskId:task.taskId,choice:[0,1,2].find(i=>!answerMatches(first,i))});
+  await vlad.take('education_feedback',p=>!p.correct);
+  await vlad.take('task_ended',p=>p.taskId===task.taskId);
+  assert.deepEqual(files.load().education.characters.vlad.certificates,[]);
+  vlad.send({type:'study',material:exam.id});task=await vlad.take('task_started',p=>p.role==='vlad');
+  await vlad.take('task_active',p=>p.taskId===task.taskId);
+  for(const [index,q] of studyQuestions(exam).entries()){
+   if(index)await new Promise(resolve=>setTimeout(resolve,920));
+   vlad.send({type:'education_answer',taskId:task.taskId,choice:[0,1,2].find(i=>answerMatches(q,i))});
+   await vlad.take('education_feedback',p=>p.correct);
+  }
+  now+=6000;await vlad.take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='completed');
+  assert.deepEqual(files.load().education.characters.vlad.certificates,['network-dev']);
+  assert.deepEqual(files.load().education.characters.alina.certificates,[]);
+  assert.equal(files.load().money,100000-exam.price);
+  vlad.send({type:'flagship_accept',contract:'network-platform'});
+  await vlad.take('snapshot',p=>p.state.flagship.vlad.project?.contract==='network-platform');
+  await alina.take('snapshot',p=>p.state.flagship.vlad.project?.contract==='network-platform');
+ }finally{await server.close();rmSync(dir,{recursive:true,force:true});}
+});

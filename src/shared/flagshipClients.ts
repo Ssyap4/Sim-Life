@@ -36,6 +36,8 @@ export const CLIENTS:Record<string,ClientSpec>={
  'ref-bakery':{preference:'speed',note:'Владельцу важна оперативная смена ассортимента.'},
  'ref-pet-clinic':{preference:'quality',note:'Клиника ценит ясную запись и надёжные напоминания.'},
  'ref-friend':{preference:'budget',note:'Новая клиентка хочет понятный план в пределах бюджета.'},
+ 'network-platform':{preference:'quality',note:'Команда требует надёжной синхронизации и восстановления сессии.'},
+ 'hair-educator-intensive':{preference:'quality',note:'Школе важно самостоятельное понимание материала ученицами.'},
  'ref-stylist':{preference:'quality',note:'Начинающий мастер ценит конкретные учебные примеры.'}
 };
 type Followup={contract:Contract;source:string;kind:'repeat'|'referral';trust:number;delay:number;requirement:KnowledgeRequirement};

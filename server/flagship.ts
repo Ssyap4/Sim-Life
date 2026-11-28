@@ -1,5 +1,6 @@
 import {clientOutcome} from '../src/shared/flagshipClients';
-import {missingProjectSkills,decisionSkillNeed} from '../src/shared/flagshipSkills';
+import {certificateName} from '../src/shared/education';
+import {missingProjectSkills,missingProjectCertificates,decisionSkillNeed} from '../src/shared/flagshipSkills';
 import {APPROACHES,availableContracts,contractById,validStageMark,pendingIncident,chosenIncident,type StageMark} from '../src/shared/flagship';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import type {ShiftAssignment} from '../src/shared/jobs';
@@ -13,7 +14,7 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  const s=structuredClone(source),next=s.flagship[role];
  if(command.type==='flagship_accept'){
   const requested=contractById(command.contract);
-  if(requested?.owner===role){const missing=missingProjectSkills(source.education.characters[role],requested.id);if(missing.length)return deny('Не хватает навыков: '+missing.map(x=>x.label+' '+x.level+'/'+x.need).join(', '));}
+  if(requested?.owner===role){const missing=missingProjectSkills(source.education.characters[role],requested.id);if(missing.length)return deny('Не хватает навыков: '+missing.map(x=>x.label+' '+x.level+'/'+x.need).join(', '));const certificates=missingProjectCertificates(source.education.characters[role],requested.id);if(certificates.length)return deny('Требуется сертификат: '+certificates.map(certificateName).join(', '));}
   const c=availableContracts(source,role,now).find(c=>c.id===command.contract);
   if(!c||p.project)return deny('Заказ недоступен или уже есть активный проект');
   next.project={id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};

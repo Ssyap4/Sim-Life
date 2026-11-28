@@ -1,11 +1,11 @@
 import { electronicsModel } from '../src/shared/electronics';
 import { LEISURE, isLeisureAction } from '../src/shared/leisure';
 import {
-  CLASS_WINDOW, SKILL_IDS, SKILLS, classDates, educationalXP, initialEducation, isSkillId,
+  CLASS_WINDOW, SKILL_IDS, SKILLS, certificateName,isCertificateId, classDates, educationalXP, initialEducation, isSkillId,
   maximumXP, missingKnowledge, nextClassSlots, repeatFactor, skillRank, talent,
   type EducationProfile, type EducationState, type SkillId, type StudyMaterial,
 } from '../src/shared/education';
-import { GOAL_NAMES, MATERIAL_BY_ID, PROGRAMS, SKILL_GOALS, studyAnswer } from '../src/shared/educationCatalog';
+import { GOAL_NAMES, MATERIAL_BY_ID, PROGRAMS, SKILL_GOALS, studyAnswer,examIncluded,specialtyStudyNeed } from '../src/shared/educationCatalog';
 import { addLedger, formatRub } from '../src/shared/economy';
 import { gameMinutes } from '../src/shared/life';
 import { serviceAvailable } from '../src/shared/services';
@@ -64,6 +64,7 @@ export function studyDenial(state: GameState, role: CharacterId, material: Study
     return center ? 'Занятие проходит в центре «Потенциал»' : 'Это занятие проходит дома';
   if (skillRank(profile.xp[material.skill]).level < material.min)
     return 'Требуется навык «' + SKILLS[material.skill][1] + '» уровня ' + material.min;
+  const specialtyNeed=specialtyStudyNeed(profile,material);if(specialtyNeed)return specialtyNeed;
   if (material.program) {
     if (profile.programs.includes(material.program)) return 'Программа уже освоена';
     const missing = missingKnowledge(profile, PROGRAMS[material.program].requirement);
@@ -111,7 +112,7 @@ export function completeStudy(state: GameState, role: CharacterId, material: Stu
   }
   if (material.certificate && !profile.certificates.includes(material.certificate)) {
     profile.certificates.push(material.certificate);
-    educationEvent(profile, now, 'Сертификат · ' + SKILLS[material.skill][1], true);
+    educationEvent(profile, now, 'Сертификат · ' + certificateName(material.certificate), true);
   }
   if (material.program && !profile.programs.includes(material.program)) {
     profile.programs.push(material.program);
@@ -187,12 +188,9 @@ export function applyEducation(source: GameState, role: CharacterId, command: Re
     return fail('Сначала повысь навык до уровня ' + item.min);
   if (course || exam ? enrollment : state.education.licenses.includes(id)) return fail('Доступ уже оформлен');
   if (!item.price) return fail('Этот материал уже доступен');
-  const examIncluded = exam && Object.entries(profile.enrollments).some(([key, row]) => {
-    const other = MATERIAL_BY_ID.get(key);
-    return other?.channel === 'center' && other.skill === item.skill && other.min >= item.min &&
-      row.attended === row.dates.length;
-  });
-  const price = examIncluded ? 0 : item.price;
+  if(exam&&profile.certificates.includes(item.certificate!))return fail('Сертификат уже получен');
+  const specialtyNeed=specialtyStudyNeed(profile,item);if(specialtyNeed)return fail(specialtyNeed);
+  const price = examIncluded(profile,item) ? 0 : item.price;
   if (state.money < price) return fail('Для оплаты нужно ' + formatRub(price));
   if (course) {
     if (typeof command.slot !== 'number' || !nextClassSlots(now).includes(command.slot)) return fail('Выбери доступное время начала');
@@ -304,7 +302,7 @@ export function validEducation(value: unknown): value is EducationState {
     const p = state.characters?.[role];
     if (!p?.xp || !SKILL_IDS.every(skill => whole(p.xp[skill], maximumXP)) ||
         !p.studied || !p.enrollments || !list(p.programs, id => Object.hasOwn(PROGRAMS, id)) ||
-        !list(p.certificates, isSkillId) || !list(p.goals, id => Object.hasOwn(GOAL_NAMES, id)) ||
+        !list(p.certificates, isCertificateId) || !list(p.goals, id => Object.hasOwn(GOAL_NAMES, id)) ||
         !list(p.achievements, id => Object.hasOwn(GOAL_NAMES, id)) ||
         !Array.isArray(p.events) || p.events.length > xpLogLimit) return false;
     return Object.entries(p.studied).every(([id, row]) =>

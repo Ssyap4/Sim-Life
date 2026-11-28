@@ -1,10 +1,11 @@
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
-import {projectSkillNeeds,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
+import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
+import {projectSkillNeeds,missingProjectCertificates,PROJECT_REQUIREMENTS,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
 import {PROFESSIONAL_MATERIALS} from './shared/professionalEducation';
 import {APPROACHES,CONTRACTS,availableContracts,candidateContracts,contractById,reputationNeeded,stageApproaches,pendingIncident,chosenIncident,type Approach} from './shared/flagship';
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
-import { SKILLS } from "./shared/education";
+import { SKILLS,certificateName } from "./shared/education";
 import { pendingHomeQuest, homeQuestContent } from "./shared/homeJobQuests";
 import { JOBS, homeJobsFor, shiftFullPay, shiftWage, stageForJob, type JobId } from './shared/jobs';
 import type { ComputerDevice } from './shared/computer';
@@ -286,7 +287,9 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
               if(material)card.append(button('Учиться · '+material.title,()=>education(material.id)));
             }
           }
-          card.append(button(eligible.has(c.id)?'Принять проект':'Не хватает навыков',()=>send({type:'flagship_accept',contract:c.id}),Boolean(active||shift||!eligible.has(c.id))));section.append(card);
+          const certificates=missingProjectCertificates(skillProfile,c.id);
+          for(const id of PROJECT_REQUIREMENTS[c.id]?.certificates??[]){const missing=certificates.includes(id);card.append(node('small',(missing?'🔒 ':'✓ ')+'Сертификат · '+certificateName(id)));if(missing&&isSpecialty(id)&&!homeOrders)card.append(button('Подробнее об аттестации',()=>education(SPECIALIZATIONS[id].exam)));}
+          card.append(button(eligible.has(c.id)?'Принять проект':certificates.length?'Нужна квалификация':'Не хватает навыков',()=>send({type:'flagship_accept',contract:c.id}),Boolean(active||shift||!eligible.has(c.id))));section.append(card);
         }
         if(!candidates.length)section.append(block('Новые заказы появятся после перерыва'));
         const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));

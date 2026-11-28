@@ -277,10 +277,10 @@ test('All current contract skill thresholds reachable with varied free lessons, 
 });
 
 import {CLIENTS,FOLLOWUPS,clientKey,clientRecord,clientGate,clientOutcome} from '../../src/shared/flagshipClients';
-test('All 40 contracts have client profiles, twelve relationship offers have real distinct stages and skills',()=>{
- assert.equal(ALL_CONTRACTS.length,40);assert.equal(new Set(ALL_CONTRACTS.map(c=>c.id)).size,40);
- assert.equal(ALL_CONTRACTS.reduce((n,c)=>n+c.stages.length,0),116);
- assert.equal(Object.keys(CLIENTS).length,32);assert.equal(FOLLOWUPS.filter(f=>f.kind==='repeat').length,8);
+test('All 42 contracts have client profiles, twelve relationship offers have real distinct stages and skills',()=>{
+ assert.equal(ALL_CONTRACTS.length,42);assert.equal(new Set(ALL_CONTRACTS.map(c=>c.id)).size,42);
+ assert.equal(ALL_CONTRACTS.reduce((n,c)=>n+c.stages.length,0),124);
+ assert.equal(Object.keys(CLIENTS).length,34);assert.equal(FOLLOWUPS.filter(f=>f.kind==='repeat').length,8);
  assert.equal(FOLLOWUPS.filter(f=>f.kind==='referral').length,4);
  for(const c of ALL_CONTRACTS){assert.ok(CLIENTS[clientKey(c.id)],c.id);assert.ok(PROJECT_REQUIREMENTS[c.id]);}
  for(const f of FOLLOWUPS){assert.equal(contractById(f.source)?.owner,f.contract.owner);assert.ok(f.contract.stages.length>=2);assert.ok(f.delay>0);}
@@ -341,4 +341,59 @@ test('Customer preferences affect trust; failure, cancellation, recovery and cor
  const recovered=clientOutcome(active,r,'care-budget',now+100,95,6500,0,false,false);assert.ok(recovered.trust>lost.trust);
  const corrupt=structuredClone(active);corrupt.flagship.alina.clients!['care-budget'].trust=101;assert.equal(validFlagship(corrupt.flagship),false);
  const wrong=structuredClone(active);wrong.flagship.vlad.clients!['care-budget']=budget;assert.equal(validFlagship(wrong.flagship),false);
+});
+
+import {SPECIALIZATIONS,SPECIALTY_CONTRACTS,SPECIALTY_MATERIALS,SPECIALTY_QUESTIONS} from '../../src/shared/professionalSpecialties';
+import {examIncluded,specialtyStudyNeed} from '../../src/shared/educationCatalog';
+import {applyEducation} from '../education';
+import {nextClassSlots} from '../../src/shared/education';
+test('Specialty courses and workshops use real paid education, distinct questions, and existing personal skill XP',()=>{
+ assert.equal(SPECIALTY_MATERIALS.length,8);assert.equal(Object.keys(SPECIALTY_QUESTIONS).length,26);
+ const seen=new Set<string>();
+ for(const m of SPECIALTY_MATERIALS){
+  assert.ok(m.price>0);assert.equal(MATERIAL_BY_ID.get(m.id),m);
+  for(let i=0;i<(m.sessions??1);i++)for(const id of studyQuestions(m,i)){const q=studyQuestion(id)!;assert.ok(q,id);assert.ok(!seen.has(q.prompt));seen.add(q.prompt);}
+ }
+ assert.equal(seen.size,26);
+ const s=fresh(),r='vlad',p=s.education.characters[r];
+ p.xp.logic=levelXP(4);
+ const workshop=MATERIAL_BY_ID.get('academy:professional:network-workshop')!,free=MATERIAL_BY_ID.get('academy:professional:net-code')!;
+ assert.ok(workshop.xp/workshop.minutes>free.xp/free.minutes*2);
+ assert.ok(studyDenial(s,r,workshop,480));
+ const paid=applyEducation(s,r,{type:'education_buy',id:workshop.id});assert.ok(paid.ok);
+ assert.equal(paid.state.money,100000-workshop.price);
+ assert.equal(applyEducation(paid.state,'alina',{type:'education_buy',id:workshop.id}).ok,false);
+ assert.equal(studyDenial(paid.state,r,workshop,480),undefined);
+ completeStudy(paid.state,r,workshop,480);
+ assert.ok(paid.state.education.characters.vlad.xp.technology>0);
+ assert.equal(paid.state.education.characters.alina.xp.logic,0);
+ assert.ok(validEducation(paid.state.education));
+});
+test('Both specializations have self-study and included-exam course routes, with personal qualification gating only extra contracts',()=>{
+ for(const [id,spec] of Object.entries(SPECIALIZATIONS)){
+  const c=SPECIALTY_CONTRACTS.find(c=>PROJECT_REQUIREMENTS[c.id].certificates?.includes(id))!,r=c.owner;
+  const s=fresh(),p=s.education.characters[r],exam=MATERIAL_BY_ID.get(spec.exam)!,course=MATERIAL_BY_ID.get(spec.course)!,theory=MATERIAL_BY_ID.get(spec.theory)!;
+  trainAll(s,r);s.flagship[r].completed=10;s.flagship[r].reputation=100;
+  assert.ok(specialtyStudyNeed(p,exam));assert.equal(applyEducation(s,r,{type:'education_buy',id:exam.id}).ok,false);
+  assert.equal(applyFlagship(s,r,{type:'flagship_accept',contract:c.id}).ok,false);
+  const free=structuredClone(s);completeStudy(free,r,theory,480);
+  const bought=applyEducation(free,r,{type:'education_buy',id:exam.id});assert.ok(bought.ok);assert.equal(bought.state.money,100000-exam.price);
+  assert.equal(applyFlagship(bought.state,r,{type:'flagship_accept',contract:c.id}).ok,false);
+  bought.state.world.places[r]='education';
+  assert.equal(studyDenial(bought.state,r,exam,480),undefined);
+  completeStudy(bought.state,r,exam,480);
+  assert.ok(validEducation(bought.state.education));assert.ok(bought.state.education.characters[r].certificates.includes(id));
+  assert.equal(applyEducation(bought.state,r,{type:'education_buy',id:exam.id}).ok,false);
+  assert.ok(applyFlagship(bought.state,r,{type:'flagship_accept',contract:c.id}).ok);
+  bought.state.world.places[r]='home';const done=deliver(accept(bought.state,r,c.id),r);
+  assert.ok(clientRecord(done.flagship[r],c.id));assert.equal(done.flagship[r].history.length,1);
+  const entry=applyEducation(s,r,{type:'education_buy',id:course.id,slot:nextClassSlots(480)[0]});assert.ok(entry.ok);
+  const courseState=entry.state;courseState.world.places[r]='education';
+  const enrollment=courseState.education.characters[r].enrollments[course.id];
+  for(const date of enrollment.dates){assert.equal(studyDenial(courseState,r,course,date),undefined);completeStudy(courseState,r,course,date);}
+  assert.ok(examIncluded(courseState.education.characters[r],exam));const included=applyEducation(courseState,r,{type:'education_buy',id:exam.id});assert.ok(included.ok);
+  assert.equal(included.state.money,100000-course.price);
+  assert.ok(!examIncluded(courseState.education.characters[r],MATERIAL_BY_ID.get('exam:'+spec.skill)!));
+  assert.ok(validEducation(included.state.education));
+ }
 });

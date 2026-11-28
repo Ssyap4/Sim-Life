@@ -1,9 +1,9 @@
 import { electronicsModel } from "./shared/electronics";
 import {
-  CLASS_WINDOW, SKILLS, SKILL_IDS, educationalXP, materialRepeatFactor, missingKnowledge, nextClassSlots, rankTitle, skillRank, talent,
+  CLASS_WINDOW, certificateName, SKILLS, SKILL_IDS, educationalXP, materialRepeatFactor, missingKnowledge, nextClassSlots, rankTitle, skillRank, talent,
   type EducationCommand, type EducationProfile, type LearningChannel, type SkillId, type StudyMaterial,
 } from './shared/education';
-import { COURSE_STAGES, EDUCATION_GOALS, GOAL_NAMES, MATERIALS, MATERIAL_BY_ID, PROGRAMS, SKILL_GOALS,
+import { COURSE_STAGES, examIncluded,specialtyStudyNeed, EDUCATION_GOALS, GOAL_NAMES, MATERIALS, MATERIAL_BY_ID, PROGRAMS, SKILL_GOALS,
   SKILL_GOAL_LEVELS } from './shared/educationCatalog';
 import { formatRub } from './shared/economy';
 import { clockAt, clockLabel, gameMinutes } from './shared/life';
@@ -160,7 +160,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
           achievements.append(button(program.name, () => { skill = lesson.skill; change('academy'); }));
         }
       }
-      for (const id of profile.certificates) achievements.append(node('p', '🏅 ' + SKILLS[id as SkillId][1]));
+      for (const id of profile.certificates) achievements.append(node('p', '🏅 ' + certificateName(id)));
       achievements.append(button('К аттестациям', () => change('exam')));
       section.append(achievements);
       for (const [id, row] of Object.entries(profile.enrollments)) {
@@ -205,11 +205,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
     const record = profile.studied[item.id], course = item.channel === 'center', exam = item.channel === 'exam';
     const enrollment = profile.enrollments[item.id];
     const bought = course || exam ? Boolean(enrollment) : state.education.licenses.includes(item.id);
-    const feeIncluded = exam && Object.entries(profile.enrollments).some(([id, other]) => {
-      const material = MATERIAL_BY_ID.get(id);
-      return material?.channel === 'center' && material.skill === item.skill && material.min >= item.min &&
-        other.attended === other.dates.length;
-    });
+    const feeIncluded = examIncluded(profile,item);
     const fee = feeIncluded ? 0 : item.price;
     let xp = course && level >= item.min && level < item.max
       ? Math.round(item.xp * (1 + talent(role, item.skill) / 100)) : educationalXP(item, role, profile);
@@ -225,6 +221,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
       bar(record.minutes, item.minutes));
     if (item.channel === 'book' && record?.completions) card.append(node('small', '✓ Изучено'));
     const need = item.program ? missingKnowledge(profile, PROGRAMS[item.program].requirement) : [];
+    const specialtyNeed=specialtyStudyNeed(profile,item);if(specialtyNeed)need.push(specialtyNeed);
     if (need.length) card.append(node('small', 'Требуется: ' + need.map(id => MATERIAL_BY_ID.get(id)?.title ?? id).join(', ')));
     if (item.program && profile.programs.includes(item.program)) {
       card.append(node('small', '✓ Программа освоена')); return card;
@@ -264,7 +261,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
         controls.append(button('Отменить с возвратом', () => send({ type: 'education_cancel', id: item.id })));
     } else if (!bought && item.price) {
       controls.append(button((exam ? 'Записаться · ' : 'Купить доступ · ') + formatRub(fee), () =>
-        send({ type: 'education_buy', id: item.id }), level < item.min || state.money < fee));
+        send({ type: 'education_buy', id: item.id }), level < item.min || state.money < fee || need.length>0));
     } else card.append(node('small', bought ? '✓ Доступ оплачен' : 'Бесплатно'));
     const correctPlace = state.world.places[role] === (course || exam ? 'education' : 'home');
     if (correctPlace && (bought || !item.price)) {

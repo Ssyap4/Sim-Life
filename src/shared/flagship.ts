@@ -1,6 +1,7 @@
 import type {CharacterId,GameState} from './protocol';
+import {SPECIALTY_CONTRACTS} from './professionalSpecialties';
 import {FOLLOWUPS,clientGate,clientKey,CLIENTS,type ClientRecord} from './flagshipClients';
-import {missingProjectSkills} from './flagshipSkills';
+import {missingProjectSkills,missingProjectCertificates} from './flagshipSkills';
 import {EXPANDED_CONTRACTS,INCIDENTS} from './flagshipContent';
 import type {HomeJobId} from './jobs';
 export type Stage = {title:string;job:HomeJobId};
@@ -43,11 +44,11 @@ export type FlagshipState=Record<CharacterId,Profile>;
 export const initialFlagship=():FlagshipState=>{
  const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[],clients:{}});return {vlad:p(),alina:p()};
 };
-export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract)];
+export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract),...SPECIALTY_CONTRACTS];
 export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id);
 export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
 export const candidateContracts=(s:GameState,r:CharacterId,now:number)=>ALL_CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&clientGate(s.flagship[r],c.id,now)&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
-export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidateContracts(s,r,now).filter(c=>missingProjectSkills(s.education.characters[r],c.id).length===0);
+export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidateContracts(s,r,now).filter(c=>missingProjectSkills(s.education.characters[r],c.id).length===0&&missingProjectCertificates(s.education.characters[r],c.id).length===0);
 export const incidentFor=(a:Project)=>INCIDENTS[a.contract];
 export const chosenIncident=(a:Project)=>a.decision===undefined?undefined:incidentFor(a)?.choices[a.decision];
 export const pendingIncident=(a:Project)=>a.scores.length===1&&a.decision===undefined?incidentFor(a):undefined;
