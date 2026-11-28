@@ -108,3 +108,6 @@ Optional 36000 RUB purchase of the current furnished salon room after six comple
 
 ### Checkpoint 20: optional equipment
 Owned room upgrades: ergonomic 9500 RUB (final visit energy 4 rather than 7), diagnostic 7400 (+4 quality and +3 appearance, capped), storage 6800 (+3 capacity per material, 10% pack discount). One-time server-authoritative purchase at reception between bookings, sequence and funds validated. Existing contact poses, timings and payment remain intact, no new floor obstacle. State-driven visual mat, wall light and stock boxes. Prices provisional.
+
+### Checkpoint 21: owned-room calendar
+Optional up to four scheduled visits, three game hours between start times, using the existing 48-hour slots and one active service pipeline. Queue is chronological; expired visits are ignored, next valid visit promoted on server operations, no passive payout. Duplicate client, overlap, full calendar and stale targeted cancellation rejected. Reception displays planned material usage and available stock. Rented room retains single booking. No forced workdays or attendance penalties.

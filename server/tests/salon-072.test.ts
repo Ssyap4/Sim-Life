@@ -10,7 +10,7 @@ import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
 import {SALON_CASES,salonChoice} from '../../src/shared/salonCases';
-import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,SALON_SCHEDULE_GAP,salonBookings,salonCurrentBooking,salonAvailableSlots,salonPlannedStock,SALON_EQUIPMENT,salonEquipment,salonStockCap,salonStockPrice,salonEnergyCost,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -275,7 +275,7 @@ test('Owned room equipment purchases apply individual benefits without duplicate
  const low=structuredClone(s);low.money=SALON_EQUIPMENT.diagnostic.price-1;
  assert.equal(applyWorld(low,'alina',buy('diagnostic')).ok,false);
  s=op(s,{type:'salon_book',client:id,service:'salonLight',at:salonSlots(gameMinutes(s.clock))[0]});
- assert.equal(applyWorld(s,'alina',buy('diagnostic')).ok,false);s=op(s,{type:'salon_cancel'});
+ assert.equal(applyWorld(s,'alina',buy('diagnostic')).ok,false);s=op(s,{type:'salon_cancel',client:id,at:s.salon!.booking!.at,sequence:s.world.sequence.alina});
  for(const key of ['ergonomic','diagnostic','storage'] as const){
   const cmd=buy(key),money=s.money,spent=s.salon!.spent;s=op(s,cmd);
   assert.equal(s.money,money-SALON_EQUIPMENT[key].price);assert.equal(s.salon!.spent,spent+SALON_EQUIPMENT[key].price);
@@ -301,5 +301,35 @@ test('Owned room equipment purchases apply individual benefits without duplicate
  const energy=s.characters.alina.energy,money=s.money,price=salonOutcome(s,id,'salonLight').pay;
  s=step(s,'salonFinish');assert.equal(s.characters.alina.energy,energy-4);assert.equal(s.money,money+price);
  assert.ok(validSalon(s.salon!));assert.equal(s.salon!.completed,1);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Owned studio calendar protects four appointments, stock planning and chronological handoff',()=>{
+ let s=studio(fresh());s.clock=clockAt(600);s.salon={rentDay:0,stock:12,history:[],completed:0,revenue:0,spent:0,owned:{day:1}};
+ const ids=['care-first','care-budget','care-curly','care-repeat','care-bridal'] as const;
+ for(const id of ids)clientOutcome(s,'alina',id,gameMinutes(s.clock),95,5000,0,false,false);
+ const book=(id:typeof ids[number],at:number)=>({type:'salon_book',client:id,service:SALON_CLIENTS[id].service,at});
+ const times=[660,840,1020,1980];assert.equal(times[1]-times[0],SALON_SCHEDULE_GAP);
+ const money=s.money;
+ s=op(s,book(ids[0],times[0]));assert.equal(applyWorld(s,'alina',book(ids[1],720)).ok,false);
+ assert.equal(applyWorld(s,'alina',book(ids[0],times[1])).ok,false);
+ assert.ok(!salonAvailableSlots(s,ids[1]).includes(720));
+ s=op(s,book(ids[2],times[2]));s=op(s,book(ids[1],times[1]));s=op(s,book(ids[3],times[3]));
+ assert.deepEqual(salonBookings(s).map(b=>b.at),times);assert.equal(s.money,money);
+ assert.equal(salonPlannedStock(s,'basic'),4);assert.equal(salonPlannedStock(s,'moisture'),2);
+ assert.equal(applyWorld(s,'alina',book(ids[4],2160)).ok,false);assert.ok(validSalon(s.salon!));
+ const bad=structuredClone(s.salon!);bad.queue![0].at=700;assert.equal(validSalon(bad),false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-salon-calendar-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.deepEqual(salonBookings(s).map(b=>b.at),times);
+ const cancel={type:'salon_cancel',client:ids[3],at:times[3],sequence:s.world.sequence.alina};
+ s=op(s,cancel);assert.equal(applyWorld(s,'alina',cancel).ok,false);assert.equal(salonBookings(s).length,3);assert.equal(s.money,money);
+ s.clock=clockAt(660);s=wash(s);s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s=step(s,'salonLight');s=step(s,'salonFinish');
+ assert.equal(s.salon!.completed,1);assert.equal(s.salon!.booking!.client,ids[1]);assert.equal(s.salon!.stock,11);
+ assert.equal(s.money,money+s.salon!.history[0].pay);const paid=s.money;
+ s.clock=clockAt(1020);assert.equal(salonCurrentBooking(s)?.client,ids[2]);assert.equal(salonBookings(s).length,1);
+ s=wash(s);assert.equal(s.salon!.booking!.client,ids[2]);assert.equal(s.salon!.booking!.phase,1);assert.equal(s.money,paid);
+ s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s=step(s,'salonWave');s=step(s,'salonFinish');
+ assert.equal(s.salon!.completed,2);assert.equal(s.salon!.booking,undefined);assert.equal(s.salon!.queue,undefined);assert.equal(s.salon!.stock,9);assert.ok(validSalon(s.salon!));
+ assert.equal(s.money,paid+s.salon!.history.at(-1)!.pay);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

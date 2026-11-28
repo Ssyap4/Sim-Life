@@ -1,4 +1,4 @@
-import {salonBefore,salonBookingActive,isSalonStep,salonOutcome} from '../shared/salon';
+import {salonBefore,salonCurrentBooking,salonBookingActive,isSalonStep,salonOutcome} from '../shared/salon';
 import {buildBathFixture,batchBathFixture,disposeBathMaterials} from './BathroomArt';
 import {fitWardrobe,fitSpaWardrobe,fitLakeWardrobe,outfitChoices} from './Wardrobe';
 import {buildRoomCeilings,ceilingAnchors} from './RenovationLights';
@@ -2710,7 +2710,7 @@ export class World {
     // House NPCs share the server clock, without persisting visual-only traffic.
     if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
     if (changed) this.switchPlace(place);
-    if(place==='salon'&&this.remote){this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;const b=state.salon?.booking,last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,score:last.after}:undefined;}
+    if(place==='salon'&&this.remote){this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
     if(place==='lake'&&this.remote)syncLakeTents(this.remote.stations,state.world.lake,gameMinutes(state.clock));
     this.setTimeOfDay(gameMinutes(state.clock));
