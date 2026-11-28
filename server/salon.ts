@@ -4,6 +4,7 @@ import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
 import {practiceXP} from './education';
 import {salonRequestDecision} from '../src/shared/salonInbox';
+import {SALON_STAFF,isSalonStaffRole,salonStaffDenial,initialSalonTeam,advanceSalonStaff,salonStaffOnDuty} from '../src/shared/salonStaff';
 import {SALON_CAMPAIGNS,salonCampaignDenial,isSalonCampaign,initialSalonMarketing,creditSalonMarketing} from '../src/shared/salonMarketing';
 import {salonChoice,isSalonChoice} from '../src/shared/salonCases';
 const fail=(reason:string)=>({ok:false as const,reason});
@@ -13,7 +14,17 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  syncSalonBookings(s);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_campaign'){
+ if(cmd.type==='salon_staff'){
+  if(cmd.sequence!==s.world.sequence[role]||!isSalonStaffRole(cmd.employee)||(cmd.operation!=='hire'&&cmd.operation!=='shift'&&cmd.operation!=='dismiss'))return fail('Неизвестная операция');
+  const id=cmd.employee,reason=salonStaffDenial(s,role,id,cmd.operation);if(reason)return fail(reason);
+  const t=p.team??=initialSalonTeam(),e=t.employees[id]??={hired:false,shiftDay:0,shifts:0,handled:0,handledDay:0,dailyHandled:0,assisted:0};
+  if(cmd.operation==='hire'){e.hired=true;message=SALON_STAFF[id].name+' в команде';}
+  else if(cmd.operation==='dismiss'){e.hired=false;if(id==='administrator')t.autoContacts=false;message='Сотрудник больше не работает. Оплаченная смена не возвращается.';}
+  else{e.shiftDay=s.clock.day;e.shifts++;t.payroll+=SALON_STAFF[id].wage;expense(SALON_STAFF[id].wage,'Студия · смена · '+SALON_STAFF[id].name);advanceSalonStaff(s);message='Смена оплачена на сегодня';}
+ }else if(cmd.type==='salon_staff_auto'){
+  if(cmd.sequence!==s.world.sequence[role]||typeof cmd.enabled!=='boolean'||!p.team?.employees.administrator?.hired)return fail('Нужен администратор');
+  p.team.autoContacts=cmd.enabled;advanceSalonStaff(s);message=cmd.enabled?'Автообработка разрешена':'Автообработка отключена';
+ }else if(cmd.type==='salon_campaign'){
   if(cmd.sequence!==s.world.sequence[role])return fail('Предложение уже изменилось');
   const reason=salonCampaignDenial(s,role,cmd.campaign);if(reason)return fail(reason);if(!isSalonCampaign(cmd.campaign))return fail('Неизвестная кампания');
   const spec=SALON_CAMPAIGNS[cmd.campaign],m=p.marketing??=initialSalonMarketing();m.campaign={kind:cmd.campaign,day:s.clock.day};m.spent+=spec.price;expense(spec.price,'Студия · '+spec.name);message='Кампания запущена. Обращения с завтрашнего дня.';
@@ -110,6 +121,7 @@ export function finishSalon(s:GameState,step:SalonStep){
  const client=isSalonClient(b.client)?s.flagship.alina.clients?.[b.client]:undefined;if(client&&!isSalonLead(b.client))client.trust=trust;
  s.money+=result.pay;addLedger(s,'alina','income','work',result.pay,'Студия · '+salonCustomerSpec(p,b.client).name+' · '+spec.name);
  practiceXP(s,'alina','salon:'+a,'practical',spec.name,12,10);practiceXP(s,'alina','salon:client:'+b.client,'communication','Очная консультация',8,8);
- s.characters.alina.energy=Math.max(0,s.characters.alina.energy-salonEnergyCost(p));s.characters.alina.pose='idle';delete p.booking;syncSalonBookings(s);
+ if(salonStaffOnDuty(p,'assistant',s.clock.day))p.team!.employees.assistant!.assisted++;
+ s.characters.alina.energy=Math.max(0,s.characters.alina.energy-salonEnergyCost(p,s.clock.day));s.characters.alina.pose='idle';delete p.booking;syncSalonBookings(s);
  return spec.name+' · '+result.quality+'% · '+formatRub(result.pay);
 }
