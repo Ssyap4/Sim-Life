@@ -114,3 +114,8 @@ Optional up to four scheduled visits, three game hours between start times, usin
 
 ### Checkpoint 22: salon-only client acquisition
 Three new salon customers, 11 total and 33 optional decisions. Nina via completed high-quality visit and trust of Kate; Liza via Victoria; Irina via one-time 1200 RUB portfolio advertisement after eight completed visits. Own room required. Acquired clients persist, no remote contract credit, direct appointments and independent salon trust in the existing customer record, no passive payout. New looks reuse three original Blender exports with differentiated hair, tint and face width; existing eight unchanged. Cloud roster extended.
+
+### Checkpoint 23: reception redraw fix
+Cloud 56595d1 business test failed before purchase: captured expanded offer then collapsed offer during clock redraw. Preserve open named reception sections and still-valid selected client/service/time on redraw, reset on closing. Test uses actual balance after regular household bills, not assumed initial cash. Fresh browser validation pending.
+
+Checkpoint 23 portfolio: bounded best real completed result per client, using quality then appearance improvement as tie-breaker; existing history is fallback. Reception shows completed works, loyal returning customers, actual revenue minus spending, last and best result, and suggested 3/4/6-day follow-up based on latest result. Advice is not a new cooldown, gate, task or payout.

@@ -77,7 +77,7 @@ export const salonStepStation=(a:SalonStep)=>a==='salonWash'?'salon-wash':'salon
 export const salonStepSeconds=(a:SalonStep)=>a==='salonWash'?14:a==='salonFinish'?14:SALON_SERVICES[a].seconds;
 export const salonNextStep=(b:SalonVisit):SalonStep=>b.phase===2?'salonFinish':b.phase===1?b.service:'salonWash';
 export type SalonResult={client:SalonClient;service:SalonAction;at:number;before:number;after:number;quality:number;pay:number;decision?:number};
-export type SalonClientRecord={visits:number;revenue:number;last:SalonResult;trust?:number};
+export type SalonClientRecord={visits:number;revenue:number;last:SalonResult;best?:SalonResult;trust?:number};
 export type SalonState={leads?:Partial<Record<SalonLead,number>>;owned?:{day:number;equipment?:Partial<Record<SalonEquipment,true>>};clients?:Partial<Record<SalonClient,SalonClientRecord>>;rentDay:number;stock:number;materials?:Partial<Record<Exclude<SalonMaterial,'basic'>,number>>;booking?:SalonVisit;queue?:SalonVisit[];history:SalonResult[];completed:number;revenue:number;spent:number};
 export const initialSalon=():SalonState=>({rentDay:0,stock:0,history:[],completed:0,revenue:0,spent:0});
 export const salonStock=(p:SalonState|undefined,m:SalonMaterial)=>m==='basic'?p?.stock??0:p?.materials?.[m]??0;
@@ -89,15 +89,28 @@ function validSalonRecords(s:SalonState){
  if(!s.clients||typeof s.clients!=='object'||Array.isArray(s.clients))return false;
  let visits=0,revenue=0;
  for(const [id,r] of Object.entries(s.clients)){
-  if(!isSalonClient(id)||!r||!int(r.visits,1,s.completed)||!int(r.revenue,0,s.revenue)||!validSalonResult(r.last)||r.last.client!==id||r.revenue<r.last.pay||(r.trust!==undefined&&!int(r.trust,0,100))||(isSalonLead(id)&&(!s.leads?.[id]||r.trust===undefined)))return false;
+  if(!isSalonClient(id)||!r||!int(r.visits,1,s.completed)||!int(r.revenue,0,s.revenue)||!validSalonResult(r.last)||r.last.client!==id||r.revenue<r.last.pay||(r.best!==undefined&&(!validSalonResult(r.best)||r.best.client!==id||r.best.quality<r.last.quality||r.best.at>r.last.at||r.best.pay>r.revenue))||(r.trust!==undefined&&!int(r.trust,0,100))||(isSalonLead(id)&&(!s.leads?.[id]||r.trust===undefined)))return false;
   visits+=r.visits;revenue+=r.revenue;
  }
  return visits<=s.completed&&revenue<=s.revenue;
 }
+export function salonBestResult(a:SalonResult,b:SalonResult){
+ return b.quality>a.quality||b.quality===a.quality&&b.after-b.before>a.after-a.before?b:a;
+}
 export function salonClientRecord(p:SalonState|undefined,id:SalonClient):SalonClientRecord|undefined{
  const saved=p?.clients?.[id];if(saved)return saved;
  const history=p?.history.filter(r=>r.client===id)??[],last=history.at(-1);
- return last?{last,visits:history.length,revenue:history.reduce((sum,r)=>sum+r.pay,0)}:undefined;
+ return last?{last,best:history.reduce(salonBestResult),visits:history.length,revenue:history.reduce((sum,r)=>sum+r.pay,0)}:undefined;
+}
+export function salonPortfolio(s:GameState){
+ return (Object.keys(SALON_CLIENTS) as SalonClient[]).flatMap(id=>{
+  const r=salonClientRecord(s.salon,id);return r?[{client:id,visits:r.visits,revenue:r.revenue,last:r.last,best:r.best??r.last,trust:salonTrust(s,id)}]:[];
+ }).sort((a,b)=>b.best.quality-a.best.quality||b.best.after-b.best.before-(a.best.after-a.best.before)||b.last.at-a.last.at);
+}
+export function salonReturnAdvice(s:GameState,id:SalonClient){
+ const r=salonClientRecord(s.salon,id);if(!r)return;
+ const days=r.last.quality<75?3:r.last.after<65?3:r.last.after<85?4:6;
+ return {at:r.last.at+days*1440,service:SALON_CLIENTS[id].service,note:r.last.quality<75?'Обсудить предыдущий результат':r.last.after<65?'Продолжить согласованный уход':r.last.after<85?'Поддержать достигнутый результат':'Проверить состояние и сохранить результат'};
 }
 export const SALON_SCHEDULE_LIMIT=4;
 export const SALON_SCHEDULE_GAP=180;

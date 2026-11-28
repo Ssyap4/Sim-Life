@@ -40,6 +40,7 @@ try{
  const panel=page.locator('#location-panel');
  await panel.locator('summary').filter({hasText:'Свой кабинет'}).tap({timeout:30000});
  await page.screenshot({path:join(out,'01-room-offer.png')});
+ const balance=await page.evaluate(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1).state.money);
  await panel.getByRole('button',{name:/Выкупить кабинет/}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.salon?.owned),undefined,{timeout:15000});
  for(const [id,d] of Object.entries(SALON_EQUIPMENT)){
@@ -55,7 +56,7 @@ try{
  await page.screenshot({path:join(out,'02-equipment-installed.png')});
  await page.evaluate(()=>document.querySelector('#location-panel').style.visibility='hidden');
  await page.screenshot({path:join(out,'03-upgraded-room.png')});
- const final=files.load();assert.equal(final.money,100000-SALON_ROOM_PRICE-Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0));assert.equal(final.salon.spent,100000-final.money);assert.deepEqual(errors,[]);
+ const final=files.load();const cost=SALON_ROOM_PRICE+Object.values(SALON_EQUIPMENT).reduce((sum,d)=>sum+d.price,0);assert.equal(final.salon.spent,cost);assert.equal(final.money,balance-cost);assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({money:final.money,owned:final.salon.owned,spent:final.salon.spent},null,2));
 } catch(e){if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});throw e;}
 finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

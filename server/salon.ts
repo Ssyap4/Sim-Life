@@ -1,4 +1,4 @@
-import {SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
+import {SALON_RENT,SALON_LEADS,isSalonLead,salonLeadDenial,salonTrust,SALON_ROOM_PRICE,salonRoomDenial,SALON_EQUIPMENT,isSalonEquipment,salonEquipmentDenial,salonStockCap,salonStockPrice,salonEnergyCost,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientRecord,salonBestResult,salonOutcome,salonBookingActive,salonScheduleDenial,syncSalonBookings,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -74,7 +74,7 @@ export function finishSalon(s:GameState,step:SalonStep){
   if(previous)(p.clients??={})[id]=previous;
  }
  const previous=p.clients?.[b.client],delta=(result.quality>=80?8:result.quality>=65?2:-8)+(salonChoice(b.client,b.decision)?.trust??0),trust=Math.max(0,Math.min(100,salonTrust(s,b.client)+delta));
- (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed,...(isSalonLead(b.client)?{trust}:{})};
+ (p.clients??={})[b.client]={visits:(previous?.visits??0)+1,revenue:(previous?.revenue??0)+result.pay,last:completed,best:previous?salonBestResult(previous.best??previous.last,completed):completed,...(isSalonLead(b.client)?{trust}:{})};
  p.history.push(completed);p.history=p.history.slice(-20);
  const client=s.flagship.alina.clients?.[b.client];if(client&&!isSalonLead(b.client))client.trust=trust;
  s.money+=result.pay;addLedger(s,'alina','income','work',result.pay,'Студия · '+SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[a].name);
