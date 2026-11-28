@@ -91,12 +91,13 @@ try{
  await pc.getByLabel('Масштаб',{exact:true}).selectOption('small');
  await pc.getByLabel('Платформа',{exact:true}).selectOption('mobile');await pc.getByText(/доп. вложения.*900/).waitFor();await pc.getByLabel('Платформа',{exact:true}).selectOption('pc');
  await pc.getByRole('button',{name:'Начать новый проект',exact:true}).waitFor();
+ await pc.getByRole('button',{name:'Начать новый проект',exact:true}).scrollIntoViewIfNeeded();
  await page.screenshot({path:join(out,'22-custom-product-form.png')});
  const customBefore=files.load().money;
  await pc.getByRole('button',{name:'Начать новый проект',exact:true}).tap();
  await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project?.contract.startsWith('own:custom-racing-small-'));
  const custom=files.load().flagship.vlad.project,customId=custom.contract.split(':')[1];assert.equal(files.load().flagship.vlad.products[customId].name,'Kubor Racing');assert.equal(files.load().money,customBefore-4500);
- await pc.getByText('Kubor Racing',{exact:true}).waitFor();await page.screenshot({path:join(out,'23-custom-product-active.png')});
+ await pc.getByText('Kubor Racing',{exact:true}).waitFor();await pc.getByLabel('Статус продукта',{exact:true}).selectOption('retired');await pc.getByText('Нет продуктов в этой категории.',{exact:true}).waitFor();await pc.getByLabel('Статус продукта',{exact:true}).selectOption('building');await pc.getByText('Kubor Racing',{exact:true}).waitFor();await pc.getByLabel('Сортировка портфолио',{exact:true}).selectOption('profit');await pc.getByText('Kubor Racing',{exact:true}).scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'23-custom-product-active.png')});
  await send({type:'flagship_cancel',id:custom.id});await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project===null);
  await pc.locator('[data-computer-close]').tap();
  await send({type:'approach',place:'dev-studio',station:'studio-exit'});await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='world_path'&&p.place==='dev-studio'&&p.station==='studio-exit'));

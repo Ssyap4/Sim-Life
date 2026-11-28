@@ -1195,3 +1195,62 @@ test('Long-run custom market matrix has finite sales, meaningful price and quali
  for(const r of Object.values(rows)){assert.ok(r.profitable>0);assert.ok(r.weakProfit<r.profitable);assert.ok(r.max<6);assert.ok(r.sum/r.cases<3.2);}
  console.log('MARKET_MATRIX',JSON.stringify(Object.fromEntries(Object.entries(rows).map(([k,r])=>[k,{...r,mean:r.sum/r.cases}]))));
 });
+
+test('Thirty-five days of established Vlad studio: paid team, releases, sequel, promotion, support, household and exact cash',()=>{
+ let s=qualifiedProductState();const roles=['vlad','alina'] as const,now=gameMinutes(s.clock);
+ s.flagship.vlad.studio={name:'Kubor Digital',foundedAt:now,completed:3,revenue:0,spent:77500,expandedAt:now,equipment:{workstation:true,qa:true},team:{frontend:true,qa:true}};
+ const startMoney=s.money,baseline=devBusinessOverview(s.flagship.vlad).net,initialAlina=structuredClone(s.flagship.alina);
+ const catalog:{[key:string]:ReturnType<typeof customProductId>}={};let stages=0,assignments=0,groceries=0,meals=0,minimum=s.money,paidTeam=0;
+ const tick=(minutes:number,sleep=false)=>{
+  if(minutes<=0)return;s=advanceLife(s,minutes,roles);
+  if(sleep)recoverSleep(s,minutes,new Map([['vlad','full'],['alina','full']]));
+  s=settleCompletedShifts(s).state;settleProductSales(s);settleFamilyServices(s,true);minimum=Math.min(minimum,s.money);
+ };
+ const action=(role:CharacterId,id:string)=>{const a=applyAction(s,role,id);assert.ok(a.ok,a.ok?'':a.reason);s=a.state;};
+ const meal=()=>{for(const [id,count] of ingredientList('omelette'))while(s.pantry[id]<count){const a=applyFoodAction(s,'alina',{type:'buy',item:id});assert.ok(a.ok,a.ok?'':a.reason);groceries+=s.money-a.state.money;s=a.state;}
+  const cooked=applyFoodAction(s,'alina',{type:'cook',recipe:'omelette'},()=>.9);assert.ok(cooked.ok,cooked.ok?'':cooked.reason);s=cooked.state;
+  for(const role of roles){const ate=applyFoodAction(s,role,{type:'eat',recipe:'omelette'},()=>.9);assert.ok(ate.ok,ate.ok?'':ate.reason);s=ate.state;meals++;}
+  action('vlad','kitchenDishes');
+ };
+ const commute=(home:boolean)=>{const station=stationById(home?'dev-studio':'home',home?'studio-exit':'family-car')!;Object.assign(s.characters.vlad,approachFor(station,'vlad'));const r=applyWorld(s,'vlad',home?{type:'travel',place:'district',via:'studio-exit'}:{type:'car_travel',place:'dev-studio'});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;assert.ok(validWorld(s.world));tick(15);};
+ const create=(key:string,genre:'utility'|'racing'|'sim',scale:'small'|'medium'|'large',price:number,platform:'pc'|'mobile'|'web',predecessor?:ReturnType<typeof customProductId>)=>{
+  const idea=customProductId(genre,scale,s.flagship.vlad.nextId);s=product(s,{type:'product_create',idea,name:key,feature:0,price,platform,...(predecessor?{predecessor}:{})});catalog[key]=idea;
+ };
+ for(let day=0;day<35;day++){
+  const morning=gameMinutes(s.clock);
+  for(const r of roles){action(r,'toiletUse');action(r,'bathShower');}meal();tick(30);
+  commute(false);
+  if(!s.flagship.vlad.project){
+   if(day===0)create('Kubor Utility','utility','small',249,'mobile');
+   if(day===3)create('Verdell Racing','racing','large',999,'pc');
+   if(day===8)create('Kubor Home','sim','medium',499,'web');
+   if(day===15)create('Verdell Racing 2','racing','medium',499,'pc',catalog['Verdell Racing']);
+   if(day===19)s=product(s,{type:'product_update',idea:catalog['Kubor Utility'],focus:'ease'});
+   if(day===22)create('Cancelled prototype','utility','small',249,'pc');
+  }
+  const a=s.flagship.vlad.project;
+  if(a){
+   const ref=productRef(a.contract)!,job=contractById(a.contract)!.stages[a.scores.length].job,specialist=job==='vibeSite'?'frontend':'qa';
+   const before=s.money;s=product(s,{type:'studio_delegate',id:a.id,stage:a.scores.length,specialist});paidTeam+=before-s.money;assignments++;
+   s=start(s,'vlad',1);const shift=s.activeShifts.vlad!;stages++;
+   for(const run of shift.quests??[]){tick(run.at-gameMinutes(s.clock));const answer=answerHomeQuest(s,'vlad',run.nonce,correctQuestChoice(homeQuestContent(shift,run)!,run));assert.ok(answer.ok,answer.ok?'':answer.reason);s=answer.state;}
+   tick(shift.endsAt-gameMinutes(s.clock));
+   if(day===22){assert.ok(s.flagship.vlad.project);s=product(s,{type:'flagship_cancel',id:a.id});}
+   else if(!s.flagship.vlad.project&&s.flagship.vlad.products![ref.idea]!.status==='ready'){s=product(s,{type:'product_publish',idea:ref.idea});s=product(s,{type:'product_promote',idea:ref.idea});}
+  }
+  commute(true);
+  for(const r of roles)action(r,'toiletUse');meal();tick(30);
+  for(const r of roles){action(r,'sofaRead');action(r,'sofaCall');action(r,'sofaRest');}
+  const evening=morning+960;assert.ok(gameMinutes(s.clock)<=evening);
+  while(gameMinutes(s.clock)<evening){tick(Math.min(120,evening-gameMinutes(s.clock)));for(const r of roles)if(s.characters[r].bladder<45)action(r,'toiletUse');}
+  for(const r of roles){action(r,'toiletUse');s.characters[r].pose='sleep';}
+  tick(480,true);assert.equal(gameMinutes(s.clock),morning+1440);assert.ok(validFlagship(s.flagship));assert.ok(s.money>=0);
+ }
+ const overview=devBusinessOverview(s.flagship.vlad),bills=s.billing.bills.filter(b=>b.paidAt!==null).reduce((n,b)=>n+b.amount,0);
+ assert.equal(overview.live,4);assert.equal(s.flagship.vlad.products![catalog['Verdell Racing 2']]!.predecessor,catalog['Verdell Racing']);assert.equal(s.flagship.vlad.products![catalog['Kubor Utility']]!.version,2);
+ assert.ok(overview.abandonedProductSpent>0);assert.equal(s.money,startMoney+overview.net-baseline-groceries-bills);assert.equal(assignments,stages);assert.deepEqual(s.flagship.alina,initialAlina);
+ assert.equal(s.flagship.vlad.project,null);assert.ok(serviceAvailable(s.billing,'internet',gameMinutes(s.clock)));
+ const balance=s.money;settleProductSales(s);settleFamilyServices(s,true);assert.equal(s.money,balance);
+ const dir=mkdtempSync(join(tmpdir(),'sim-studio-month-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.deepEqual(back.flagship,s.flagship);assert.equal(back.money,s.money);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('STUDIO_MONTH',JSON.stringify({days:35,stages,assignments,paidTeam,meals,groceries,bills,minimum,balance,overview,portfolio:Object.values(s.flagship.vlad.products!).map(p=>({name:p!.name,version:p!.version,quality:p!.quality,invested:p!.invested,revenue:p!.revenue,sales:p!.sales}))}));
+});
