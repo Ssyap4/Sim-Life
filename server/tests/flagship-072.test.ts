@@ -1084,3 +1084,17 @@ test('Custom product catalog supports repeated genre releases, distinct modules,
  const dir=mkdtempSync(join(tmpdir(),'sim-custom-products-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.deepEqual(back.flagship,s.flagship);assert.equal(back.money,s.money);}finally{rmSync(dir,{recursive:true,force:true});}
  console.log('CUSTOM_PRODUCTS',JSON.stringify({first,second,third,products:s.flagship.vlad.products,balance:s.money}));
 });
+
+test('Alina solo destinations, fares and return paths match for both cars',()=>{
+ const trips=[...['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','spa'].map(place=>({place})),{place:'lake',pass:'day'},{place:'lake',pass:'day',dog:true},{place:'grooming',pet:'simba'},{place:'work-clinic',pet:'verdell'}];
+ for(const trip of trips){
+  const results=[false,true].map(mini=>{
+   let s=fresh();
+   Object.assign(s.characters.alina,approachFor(stationById('home',mini?'alina-car':'family-car')!,'alina'));
+   const r=applyWorld(s,'alina',{type:'car_travel',...trip,...(mini?{car:'mini'}:{})});assert.ok(r.ok,JSON.stringify(trip)+(r.ok?'':r.reason));s=r.state;assert.ok(validWorld(s.world));assert.equal(s.world.places.alina,trip.place);const cost=100000-s.money;
+   const exit=STATIONS[s.world.places.alina].find(x=>x.action.kind==='door'&&x.action.destination==='district');assert.ok(exit,trip.place);
+   Object.assign(s.characters.alina,approachFor(exit,'alina'));const back=applyWorld(s,'alina',{type:'travel',place:'district',via:exit.id});assert.ok(back.ok,trip.place);assert.equal(back.state.world.places.alina,'home');assert.equal(back.state.world.carDriver,undefined);assert.equal(back.state.world.miniDriver,undefined);assert.ok(validWorld(back.state.world));
+   return cost;
+  });assert.equal(results[0],results[1],trip.place);
+ }
+});
