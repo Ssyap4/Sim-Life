@@ -1329,6 +1329,14 @@ export class Actor {
           lean=.13+.13*reach;gaze=.28;leftY=-.42;leftZ=.26;
           rightY=-.36+.13*reach;rightZ=.28+.24*reach;expression=.14;break;
         }
+        case 'salonWork': {
+          const wash=this.salonStep==='salonWash';
+          crouch=wash?.105:.025;
+          lean=wash?.32:.12;
+          gaze=wash?.30:.12;
+          leftY=rightY=-.28;leftZ=rightZ=.30;expression=.12;
+          break;
+        }
         case 'consolePlay':lean=.13+.035*Math.sin(a*1.7);gaze=.015;expression=.24+.12*Math.sin(a*2.2);break;
         case 'games':
           // The existing reusable keyboard IK animates both hands.

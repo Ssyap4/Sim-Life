@@ -4,19 +4,49 @@ import {gameMinutes} from './life';
 import {hairCase} from './hairConsultation';
 export const SALON_RENT=900;
 export const SALON_PACK=750;
+export const SALON_MATERIALS={
+ basic:{name:'Базовый уход',price:SALON_PACK,cap:12},
+ moisture:{name:'Увлажняющий уход',price:1050,cap:6},
+ color:{name:'Уход за цветом',price:1350,cap:6},
+ repair:{name:'Реконструкция',price:1650,cap:6},
+} as const;
+export type SalonMaterial=keyof typeof SALON_MATERIALS;
+export const isSalonMaterial=(x:unknown):x is SalonMaterial=>typeof x==='string'&&Object.hasOwn(SALON_MATERIALS,x);
 export const SALON_CLIENTS={
  'care-first':{name:'Екатерина',goal:'Объём и аккуратность',service:'salonLight',budget:3200,color:0x9b7856,length:.37,before:43},
  'care-budget':{name:'Дарья',goal:'Простой доступный уход',service:'salonLight',budget:2800,color:0x51352d,length:.49,before:47},
  'care-curly':{name:'Виктория',goal:'Сохранить естественные волны',service:'salonWave',budget:4400,color:0x45342a,length:.54,before:38},
  'care-color':{name:'Ольга',goal:'Ухоженный вид окрашенной длины',service:'salonCare',budget:5200,color:0xc9a26a,length:.62,before:35},
+ 'care-repeat':{name:'Елена',goal:'Мягкость и простой поддерживающий уход',service:'salonMoisture',budget:4200,color:0xbba16d,length:.29,before:49},
+ 'care-return':{name:'Анна',goal:'Постепенное улучшение внешнего вида густых волос',service:'salonRepair',budget:6800,color:0x694431,length:.67,before:32},
+ 'care-bridal':{name:'София',goal:'Естественный аккуратный образ к событию',service:'salonMoisture',budget:5400,color:0x4d3025,length:.63,before:62},
+ 'ref-friend':{name:'Юлия',goal:'Сохранить медный оттенок и блеск',service:'salonColor',budget:5100,color:0xb65e39,length:.38,before:45},
 } as const;
 export type SalonClient=keyof typeof SALON_CLIENTS;
 export const SALON_SERVICES={
  salonLight:{name:'Лёгкий косметический уход',price:2700,units:1,level:1,seconds:27},
  salonWave:{name:'Уход с сохранением текстуры',price:3900,units:2,level:2,seconds:42},
  salonCare:{name:'Комплексный косметический уход',price:4600,units:3,level:3,seconds:57},
+ salonMoisture:{name:'Увлажняющая программа',price:3500,units:2,level:2,seconds:36},
+ salonColor:{name:'Косметический уход за окрашенными волосами',price:4900,units:2,level:3,seconds:46},
+ salonRepair:{name:'Холодная реконструкция · косметическая программа',price:6200,units:3,level:4,seconds:57},
 } as const;
 export type SalonAction=keyof typeof SALON_SERVICES;
+export const salonMaterial=(a:SalonAction):SalonMaterial=>a==='salonMoisture'?'moisture':a==='salonColor'?'color':a==='salonRepair'?'repair':'basic';
+export function salonQualification(s:GameState,a:SalonAction){
+ const p=s.education.characters.alina;
+ if(skillRank(p.xp.practical).level<SALON_SERVICES[a].level)return 'Недостаточно практического навыка';
+ if(a==='salonColor'&&skillRank(p.xp.attention).level<2)return 'Требуется внимательность 2 ур.';
+ if(a==='salonRepair'&&skillRank(p.xp.attention).level<3)return 'Требуется внимательность 3 ур.';
+}
+export function salonFit(id:SalonClient,a:SalonAction){
+ if(SALON_CLIENTS[id].service===a)return 8;
+ if(id==='care-color'&&a==='salonColor')return 8;
+ if((id==='care-repeat'||id==='care-bridal')&&a==='salonLight')return 2;
+ if(id==='care-return'&&a==='salonWave')return 2;
+ if(id==='ref-friend'&&a==='salonLight')return 2;
+ return -18;
+}
 export const isSalonAction=(x:unknown):x is SalonAction=>typeof x==='string'&&Object.hasOwn(SALON_SERVICES,x);
 export const isSalonClient=(x:unknown):x is SalonClient=>typeof x==='string'&&Object.hasOwn(SALON_CLIENTS,x);
 export type SalonVisit={client:SalonClient;at:number;service:SalonAction;phase?:1|2;startedDay?:number};
@@ -27,12 +57,13 @@ export const salonStepStation=(a:SalonStep)=>a==='salonWash'?'salon-wash':'salon
 export const salonStepSeconds=(a:SalonStep)=>a==='salonWash'?14:a==='salonFinish'?14:SALON_SERVICES[a].seconds;
 export const salonNextStep=(b:SalonVisit):SalonStep=>b.phase===2?'salonFinish':b.phase===1?b.service:'salonWash';
 export type SalonResult={client:SalonClient;service:SalonAction;at:number;before:number;after:number;quality:number;pay:number};
-export type SalonState={rentDay:number;stock:number;booking?:SalonVisit;history:SalonResult[];completed:number;revenue:number;spent:number};
+export type SalonState={rentDay:number;stock:number;materials?:Partial<Record<Exclude<SalonMaterial,'basic'>,number>>;booking?:SalonVisit;history:SalonResult[];completed:number;revenue:number;spent:number};
 export const initialSalon=():SalonState=>({rentDay:0,stock:0,history:[],completed:0,revenue:0,spent:0});
-export type SalonCommand={type:'salon_rent'}|{type:'salon_stock';sequence:number}|{type:'salon_book';client:SalonClient;service:SalonAction;at:number}|{type:'salon_cancel'};
+export const salonStock=(p:SalonState|undefined,m:SalonMaterial)=>m==='basic'?p?.stock??0:p?.materials?.[m]??0;
+export type SalonCommand={type:'salon_rent'}|{type:'salon_stock';sequence:number;material?:SalonMaterial}|{type:'salon_book';client:SalonClient;service:SalonAction;at:number}|{type:'salon_cancel'};
 const int=(n:unknown,min:number,max:number)=>Number.isSafeInteger(n)&&Number(n)>=min&&Number(n)<=max;
 export function validSalon(s:SalonState){
- return !!s&&int(s.rentDay,0,1e9)&&int(s.stock,0,12)&&int(s.completed,0,1e9)&&int(s.revenue,0,1e14)&&int(s.spent,0,1e14)&&Array.isArray(s.history)&&s.history.length<=20&&s.history.length<=s.completed&&s.history.every(r=>r&&isSalonClient(r.client)&&isSalonAction(r.service)&&int(r.at,0,1e12)&&int(r.before,0,100)&&int(r.after,r.before,100)&&int(r.quality,0,100)&&int(r.pay,0,SALON_SERVICES[r.service].price))&&(!s.booking||isSalonClient(s.booking.client)&&isSalonAction(s.booking.service)&&int(s.booking.at,0,1e12)&& (s.booking.phase===undefined?s.booking.startedDay===undefined:[1,2].includes(s.booking.phase)&&int(s.booking.startedDay,1,1e9)&&s.booking.startedDay===Math.floor(s.booking.at/1440)+1));
+ return !!s&&int(s.rentDay,0,1e9)&&int(s.stock,0,12)&&(s.materials===undefined||!!s.materials&&typeof s.materials==='object'&&!Array.isArray(s.materials)&&Object.entries(s.materials).every(([m,n])=>isSalonMaterial(m)&&m!=='basic'&&int(n,0,SALON_MATERIALS[m].cap)))&&int(s.completed,0,1e9)&&int(s.revenue,0,1e14)&&int(s.spent,0,1e14)&&Array.isArray(s.history)&&s.history.length<=20&&s.history.length<=s.completed&&s.history.every(r=>r&&isSalonClient(r.client)&&isSalonAction(r.service)&&int(r.at,0,1e12)&&int(r.before,0,100)&&int(r.after,r.before,100)&&int(r.quality,0,100)&&int(r.pay,0,SALON_SERVICES[r.service].price))&&(!s.booking||isSalonClient(s.booking.client)&&isSalonAction(s.booking.service)&&int(s.booking.at,0,1e12)&& (s.booking.phase===undefined?s.booking.startedDay===undefined:[1,2].includes(s.booking.phase)&&int(s.booking.startedDay,1,1e9)&&s.booking.startedDay===Math.floor(s.booking.at/1440)+1));
 }
 export function salonSlots(now:number){const soon=Math.floor(now/15)*15+15;return [...new Set([soon,...Array.from({length:48},(_,i)=>Math.floor(now/60)*60+60+i*60)])].filter(t=>t%1440>=9*60&&t%1440<=18*60);}
 export function salonClientNeed(s:GameState,id:SalonClient){
@@ -47,8 +78,8 @@ export function salonDenial(s:GameState,role:CharacterId,a:SalonStep){
  if(!b||(!b.phase&&(now<b.at-30||now>b.at+90))||b.phase&&b.startedDay!==s.clock.day)return 'Нужна запись на подходящее время';
  if(salonNextStep(b)!==a)return 'Сначала выполни предыдущий этап';
  const d=SALON_SERVICES[b.service];
- if(b.phase!==2&&p.stock<d.units)return 'Недостаточно расходных материалов';
- if(skillRank(s.education.characters.alina.xp.practical).level<d.level)return 'Недостаточно практического навыка';
+ if(b.phase!==2&&salonStock(p,salonMaterial(b.service))<d.units)return 'Недостаточно материалов: '+SALON_MATERIALS[salonMaterial(b.service)].name;
+ const qualification=salonQualification(s,b.service);if(qualification)return qualification;
  if(!b.phase&&(s.characters.alina.energy<25||s.characters.alina.hunger<20))return 'Сначала восстанови силы';
 }
 export function salonBookingActive(s:GameState){const b=s.salon?.booking;return !!b&&(b.phase?b.startedDay===s.clock.day:gameMinutes(s.clock)<=b.at+90);}
@@ -57,10 +88,10 @@ export function salonBefore(s:GameState,id:SalonClient){
 }
 export function salonOutcome(s:GameState,id:SalonClient,a:SalonAction){
  const c=SALON_CLIENTS[id],d=SALON_SERVICES[a],p=s.education.characters.alina;
- const prior=s.flagship.alina.clients?.[id],match=c.service===a;
+ const prior=s.flagship.alina.clients?.[id],match=salonFit(id,a);
  const plan=prior?.hair,fit=plan?hairCase(id)?.plans[plan.lastPlan].fit??0:0;
- const quality=Math.max(0,Math.min(100,68+Math.min(15,skillRank(p.xp.practical).level*3)+Math.min(8,skillRank(p.xp.communication).level*2)+(match?8:-18)+fit));
- const before=salonBefore(s,id),after=Math.min(100,before+Math.max(3,Math.round((quality-40)*.58)));
+ const quality=Math.max(0,Math.min(100,68+Math.min(15,skillRank(p.xp.practical).level*3)+Math.min(8,skillRank(p.xp.communication).level*2)+match+fit));
+ const before=salonBefore(s,id),after=Math.min(100,before+Math.max(3,Math.round((quality-40)*(a==='salonRepair'?.72:a==='salonMoisture'?.48:a==='salonColor'?.61:.58))));
  const pay=Math.min(c.budget,Math.round(d.price*(quality>=75?1:.8)));
  return {before,after,quality,pay};
 }

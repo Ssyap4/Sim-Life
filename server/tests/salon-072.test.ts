@@ -9,7 +9,7 @@ import {stationById,approachFor} from '../../src/shared/locations';
 import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
-import {SALON_CLIENTS,SALON_SERVICES,SALON_RENT,SALON_PACK,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,SALON_RENT,SALON_PACK,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -23,7 +23,7 @@ function studio(s:GameState){
  return op(s,{type:'approach',place:'salon',station:'salon-reception'});
 }
 test('Salon uses actual car route, rental, booked client, supplies, work duration, payment and return',()=>{
- for(const [key,c] of Object.entries(SALON_CLIENTS)){
+ for(const [key,c] of Object.entries(SALON_CLIENTS).slice(0,4)){
   const id=key as SalonClient,a=c.service,d=SALON_SERVICES[a];let s=fresh();
   assert.equal(applyWorld(s,'alina',{type:'travel',place:'salon'}).ok,false);
   Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));
@@ -139,4 +139,27 @@ test('Actual network cancellation and completion settle materials and pay exactl
   const reject=next(a,m=>m.type==='error');a.send(JSON.stringify({...cmd,action:'salonFinish'}));await reject;
   assert.equal(files.load().money,saved.money);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Specialist services use distinct stocks, existing skills, client fit and exact settlement',()=>{
+ for(const id of ['care-repeat','care-return','care-bridal','ref-friend'] as const){
+  let s=studio(fresh());const a=SALON_CLIENTS[id].service,m=salonMaterial(a),d=SALON_SERVICES[a];clientOutcome(s,'alina',id,gameMinutes(s.clock),90,8000,0,false,false);
+  const book={type:'salon_book',client:id,service:a,at:salonSlots(gameMinutes(s.clock))[0]};
+  if(a!=='salonMoisture')assert.equal(applyWorld(s,'alina',book).ok,false);
+  s.education.characters.alina.xp.attention=levelXP(3);
+  s=op(s,{type:'salon_rent'});s=op(s,{type:'salon_stock',sequence:s.world.sequence.alina});
+  assert.equal(applyWorld(s,'alina',{type:'salon_stock',material:'forged',sequence:s.world.sequence.alina}).ok,false);
+  s=op(s,book);assert.match(salonDenial(s,'alina','salonWash')??'',/материал/i);s=op(s,{type:'salon_cancel'});
+  const beforeBuy=s.money,buy={type:'salon_stock',material:m,sequence:s.world.sequence.alina};s=op(s,buy);assert.equal(s.money,beforeBuy-SALON_MATERIALS[m].price);
+  assert.equal(applyWorld(s,'alina',buy).ok,false);assert.equal(salonStock(s.salon,m),3);
+  const stored=mkdtempSync(join(tmpdir(),'sim-salon-specialist-'));
+  try{const files=openServerFiles(stored);files.save(s);s=files.load();assert.equal(salonStock(s.salon,m),3);}finally{rmSync(stored,{recursive:true,force:true});}
+  s=op(s,book);s=wash(s);assert.equal(salonStock(s.salon,m),3);
+  s=op(s,{type:'approach',place:'salon',station:'salon-chair'});
+  const expected=salonOutcome(s,id,a),before=s.money;assert.ok(expected.quality>=80);
+  const bad=structuredClone(s.salon!);bad.materials={repair:7};assert.equal(validSalon(bad),false);
+  s=step(s,a);assert.equal(salonStock(s.salon,m),3-d.units);assert.equal(s.salon!.stock,3);assert.equal(s.money,before);
+  assert.equal(localActivity(s,'alina',a,'salon-chair').ok,false);
+  s=step(s,'salonFinish');assert.equal(s.money,before+expected.pay);assert.equal(s.salon!.completed,1);assert.ok(validSalon(s.salon!));
+ }
 });

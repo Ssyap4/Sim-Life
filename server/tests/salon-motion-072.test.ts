@@ -10,7 +10,7 @@ import {salonPose,salonFrame} from '../../src/game/SalonMotion';
 import {SALON_CLIENTS,type SalonClient,type SalonStep} from '../../src/shared/salon';
 import {approachFor,stationById,placeObstacles,floorFor} from '../../src/shared/locations';
 import {pointIsClear,findRoute} from '../../src/game/navigation';
-test('All four salon client looks use correctly seated or reclined head anchors, visible hair changes and bounded foam',()=>{
+test('All eight salon client looks use correctly seated or reclined head anchors, visible hair changes and bounded foam',()=>{
  const root=new THREE.Group(),materials:THREE.Material[]=[],art=buildSalonClient(root,materials);
  for(const id of Object.keys(SALON_CLIENTS) as SalonClient[]){
   for(const phase of [0,1,2]){
@@ -34,7 +34,7 @@ test('Actual approved Alina rig and procedural fallback reach salon contacts, ho
  const model=createBlenderCharacter(await loader.parseAsync(Uint8Array.from(bytes).buffer,''),'alina');
  for(const [name,rig] of [['approved',model],['fallback',undefined]] as const){
   const actor=new Actor('alina',[1.8,-2.95],rig);
-  for(const step of ['salonWash','salonLight','salonWave','salonCare','salonFinish'] as SalonStep[]){
+  for(const step of ['salonWash','salonLight','salonWave','salonCare','salonMoisture','salonColor','salonRepair','salonFinish'] as SalonStep[]){
    const station=stationById('salon',step==='salonWash'?'salon-wash':'salon-chair')!,p=approachFor(station,'alina');actor.root.position.set(p.x,0,p.z);
    actor.playSalon(step);let max=0;const tools=new Set<string>();
    for(let i=0;i<180;i++){actor.syncSalonElapsed(i/20);actor.update(1/20);const q=actor.salonQA();assert.ok(Number.isFinite(q.error));max=Math.max(max,q.error!);tools.add(q.tool!);assert.equal(q.held,q.tool!=='hands');}

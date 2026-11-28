@@ -7,7 +7,11 @@ const looks:Record<SalonClient,{skin:number;cape:number;eyes:number;width:number
  'care-first':{skin:0xe2b79f,cape:0xb8a89b,eyes:0x688679,width:.98,wave:.04,part:-.025},
  'care-budget':{skin:0xc99073,cape:0x8caaa3,eyes:0x594638,width:1.04,wave:.065,part:.035},
  'care-curly':{skin:0xd9a78b,cape:0xa499ad,eyes:0x59483b,width:1.08,wave:.24,part:0},
- 'care-color':{skin:0xf0c6ac,cape:0xbda091,eyes:0x6a8490,width:.96,wave:.045,part:.018}
+ 'care-color':{skin:0xf0c6ac,cape:0xbda091,eyes:0x6a8490,width:.96,wave:.045,part:.018},
+ 'care-repeat':{skin:0xf0c7b0,cape:0x9cadbd,eyes:0x71899a,width:.94,wave:.045,part:.02},
+ 'care-return':{skin:0xb98268,cape:0x9a8d7e,eyes:0x6e5a39,width:1.06,wave:.18,part:-.018},
+ 'care-bridal':{skin:0xe9b99b,cape:0xc0adbb,eyes:0x544d37,width:.97,wave:.035,part:0},
+ 'ref-friend':{skin:0xe2af93,cape:0x92a6a4,eyes:0x50785c,width:1.02,wave:.08,part:.034}
 };
 // A tapered, gently curved lock instead of a stack of sphere primitives.
 function lockGeometry(){const v:number[]=[],ix:number[]=[],rings=12,sides=8;for(let i=0;i<=rings;i++){const t=i/rings,r=Math.max(.035,Math.sin(Math.PI*t)**.52),y=1-2*t,curve=.42*Math.sin(t*Math.PI*1.6);for(let j=0;j<=sides;j++){const a=j/sides*Math.PI*2;v.push(curve+Math.cos(a)*r,y,Math.sin(a)*r);}}for(let i=0;i<rings;i++)for(let j=0;j<sides;j++){const a=i*(sides+1)+j,b=a+sides+1;ix.push(a,a+1,b,b,a+1,b+1);}const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(v,3));g.setIndex(ix);g.computeVertexNormals();return g;}
