@@ -1,3 +1,5 @@
+import {projectSkillNeeds,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
+import {PROFESSIONAL_MATERIALS} from './shared/professionalEducation';
 import {APPROACHES,CONTRACTS,availableContracts,contractById,reputationNeeded,stageApproaches,pendingIncident,chosenIncident,type Approach} from './shared/flagship';
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
@@ -10,7 +12,7 @@ import { CAREERS, CAREER_IDS, CLINIC_MODULES, DETAIL_SERVICES, nextCareerShift, 
 import { CAREER_STORIES, WORK_CHECKS, WORK_EVENT_BY_ID } from './shared/careerCatalog';
 import { promotionNeeds } from './shared/careerPromotion';
 import { educationalXP, missingKnowledge, skillRank } from './shared/education';
-import { MATERIAL_BY_ID, PROGRAMS } from './shared/educationCatalog';
+import { MATERIAL_BY_ID, PROGRAMS, MATERIALS } from './shared/educationCatalog';
 import { clockAt, clockLabel, gameMinutes, timeLabel } from './shared/life';
 import { formatRub } from './shared/economy';
 import type { CharacterId, GameState } from './shared/protocol';
@@ -230,14 +232,17 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         if(incident&&!active&&!shift){
           const discussion=block('Сообщение заказчика',incident.prompt);
           for(const [i,choice] of incident.choices.entries()){
+            const need=decisionSkillNeed(state.education.characters[role],c.id,i);
             const details=(choice.extraMinutes?' · срок +'+choice.extraMinutes/60+' ч.':' · исходный срок')+(choice.cost?' · расходы '+formatRub(choice.cost):'')+(choice.extraHours?' · работа +'+choice.extraHours+' ч.':'')+(choice.payPercent?' · оплата '+(choice.payPercent>0?'+':'')+choice.payPercent+'%':'');
-            discussion.append(node('p',choice.label+details),button('Выбрать: '+choice.label,()=>send({type:'flagship_decide',id:project.id,choice:i}),state.money<choice.cost));
+            discussion.append(node('p',choice.label+details+(need?' · '+need.label+' '+need.level+'/'+need.need+' ур.':'')),button('Выбрать: '+choice.label,()=>send({type:'flagship_decide',id:project.id,choice:i}),state.money<choice.cost||!!need&&need.level<need.need));
           }
           card.append(discussion);
         }else if(active?.flagship){
           card.append(node('p','Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
           if(homeOrders){const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)card.append(quest);}
         }else if(homeOrders){
+          const effects=projectSkillEffects(state.education.characters[role],c.stages[project.scores.length].job);
+          if(effects.speed||effects.quality)card.append(node('small','Навыки: +'+effects.quality+' к качеству · −'+effects.speed+'% времени этапа'));
           for(const [i,a] of APPROACHES.entries()){
             const job=c.stages[project.scores.length].job;
             const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
@@ -249,8 +254,18 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       }else{
         section.append(node('h2','Доступные контракты'));
         const offers=availableContracts(state,role,now);
-        for(const c of offers){const card=block(c.title,c.client+' · '+c.brief);card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'),button('Принять проект',()=>send({type:'flagship_accept',contract:c.id}),Boolean(active||shift)));section.append(card);}
-        if(!offers.length)section.append(block('Новые заказы появятся после перерыва'));
+        const eligible=new Set(offers.map(c=>c.id));
+        const candidates=CONTRACTS.filter(c=>c.owner===role&&c.unlock<=profile.completed&&reputationNeeded(c)<=profile.reputation&&!profile.history.some(h=>h.contract===c.id&&now-h.finished<2880));
+        const skillProfile=state.education.characters[role];
+        for(const c of candidates){const card=block(c.title,c.client+' · '+c.brief);card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'));
+          for(const need of projectSkillNeeds(skillProfile,c.id)){card.append(node('small',(need.level>=need.need?'✓ ':'🔒 ')+need.label+' '+need.level+'/'+need.need+' ур.'));
+            if(need.level<need.need){const material=PROFESSIONAL_MATERIALS.find(m=>m.skill===need.skill&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0)??MATERIALS.find(m=>m.skill===need.skill&&m.channel==='academy'&&!m.price&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0);
+              if(material)card.append(button('Учиться · '+material.title,()=>education(material.id)));
+            }
+          }
+          card.append(button(eligible.has(c.id)?'Принять проект':'Не хватает навыков',()=>send({type:'flagship_accept',contract:c.id}),Boolean(active||shift||!eligible.has(c.id))));section.append(card);
+        }
+        if(!candidates.length)section.append(block('Новые заказы появятся после перерыва'));
         const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));
         if(locked.length){const next=locked[0];section.append(block('Следующий уровень · '+next.title,'Нужно сдать '+next.unlock+' проекта(ов)'+(reputationNeeded(next)?' · репутация '+reputationNeeded(next)+'%':'')));}
       }

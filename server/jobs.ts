@@ -1,4 +1,5 @@
 import {startProjectStage,settleProjectStage} from './flagship';
+import {projectSkillEffects} from '../src/shared/flagshipSkills';
 import {validStageMark,chosenIncident} from '../src/shared/flagship';
 import {recordEmotion} from '../src/shared/emotions';
 import { electronicsModel } from '../src/shared/electronics';
@@ -40,9 +41,10 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   const state=structuredClone(source);
   const startedAt=totalGameMinutes(state.clock)+(home?Math.max(0,Math.ceil(travelMinutes)):0);
   const homeSpeed=home&&computerDevice(device)?electronicsModel(source,role,device).speed:0;
-  const duration=Math.round(hours*60*(100-homeSpeed)/100);
+  const skill=marker&&isHomeJob(id)?projectSkillEffects(source.education.characters[role],id):undefined;
+  const duration=Math.round(hours*60*(100-homeSpeed-(skill?.speed??0))/100);
   state.activeShifts[role]={job:id,hours,startedAt,endsAt:startedAt+duration,targetPay,...(home&&computerDevice(device)?{homeDevice:device,homeSpeed}:{})};
-  if(flagship!==undefined){const reason=startProjectStage(state,role,id,flagship);if(reason)return {ok:false,reason};}
+  if(flagship!==undefined){if(skill)Object.assign(state.activeShifts[role]!,{flagshipSpeed:skill.speed,flagshipQuality:skill.quality});const reason=startProjectStage(state,role,id,flagship);if(reason)return {ok:false,reason};}
   if(isHomeJob(id)){
     const pool=HOME_QUESTS[id], indices=pool.map((_,i)=>i);
     const segment=duration/hours;

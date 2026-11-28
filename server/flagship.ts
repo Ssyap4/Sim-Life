@@ -1,3 +1,4 @@
+import {missingProjectSkills,decisionSkillNeed} from '../src/shared/flagshipSkills';
 import {APPROACHES,availableContracts,contractById,validStageMark,pendingIncident,chosenIncident,type StageMark} from '../src/shared/flagship';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import type {ShiftAssignment} from '../src/shared/jobs';
@@ -10,6 +11,8 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  if(source.activeShifts[role]||source.careers.residents[role].shift)return deny('Сначала закончи смену');
  const s=structuredClone(source),next=s.flagship[role];
  if(command.type==='flagship_accept'){
+  const requested=contractById(command.contract);
+  if(requested?.owner===role){const missing=missingProjectSkills(source.education.characters[role],requested.id);if(missing.length)return deny('Не хватает навыков: '+missing.map(x=>x.label+' '+x.level+'/'+x.need).join(', '));}
   const c=availableContracts(source,role,now).find(c=>c.id===command.contract);
   if(!c||p.project)return deny('Заказ недоступен или уже есть активный проект');
   next.project={id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};
@@ -18,6 +21,8 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  if(command.type==='flagship_decide'&&p.project&&command.id===p.project.id){
   const a=next.project!,incident=pendingIncident(a);
   if(!incident||typeof command.choice!=='number'||!Number.isInteger(command.choice)||!incident.choices[command.choice])return deny('Решение уже принято или недоступно');
+  const need=decisionSkillNeed(source.education.characters[role],a.contract,command.choice);
+  if(need&&need.level<need.need)return deny('Требуется '+need.label+' '+need.need+' ур.');
   const choice=incident.choices[command.choice];
   if(s.money<choice.cost)return deny('Недостаточно денег на дополнение');
   a.decision=command.choice;a.deadline+=choice.extraMinutes;a.spent+=choice.cost;
@@ -47,7 +52,7 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  if(early)return {payment:0,message:'Этап прерван. Прогресс проекта сохранён, этап можно повторить.'};
  const quests=shift.quests??[],accuracy=quests.length?quests.filter(q=>q.result==='correct').length/quests.length:0;
  const decision=chosenIncident(a);
- const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(m.stage===1?(decision?.quality??0):0));
+ const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0)+(m.stage===1?(decision?.quality??0):0));
  a.scores.push(score);
  if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%. Оплата при сдаче.'};
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);

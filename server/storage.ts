@@ -202,6 +202,8 @@ const isValidState = (value: unknown): value is GameState => {
       if(shift.coffeeServed!==undefined&&(!isHomeJob(shift.job)||typeof shift.coffeeServed!=='boolean'))return false;
       if(shift.servedDrink!==undefined&&(!isHomeJob(shift.job)||shift.homeDevice!=='desktop'||shift.coffeeServed!==true||!isHomeDrink(shift.servedDrink)))return false;
       if(shift.flagship!==undefined&&(!isHomeJob(shift.job)||!validFlagship(state.flagship)||!validStageMark(state.flagship,role as 'vlad'|'alina',shift.job,shift.flagship)))return false;
+      if(shift.flagshipSpeed!==undefined&&(!shift.flagship||typeof shift.flagshipSpeed!=='number'||![0,2,4,6,8,10].includes(shift.flagshipSpeed)))return false;
+      if(shift.flagshipQuality!==undefined&&(!shift.flagship||!Number.isInteger(shift.flagshipQuality)||Number(shift.flagshipQuality)<0||Number(shift.flagshipQuality)>10))return false;
       if(!validHomeQuests(shift))return false;
       const hours=shift.hours;
       return Number.isSafeInteger(hours) &&
@@ -209,7 +211,7 @@ const isValidState = (value: unknown): value is GameState => {
         Number(hours) <= (shift.job==='ozon'||shift.job==='wildberries'?16:JOBS[shift.job].hoursMax) &&
         Number.isSafeInteger(shift.startedAt) && Number(shift.startedAt) >= 0 &&
         Number.isSafeInteger(shift.endsAt) &&
-        Number(shift.endsAt) === Number(shift.startedAt) + Math.round(Number(hours)*60*(100-Number(shift.homeSpeed??0))/100) &&
+        Number(shift.endsAt) === Number(shift.startedAt) + Math.round(Number(hours)*60*(100-Number(shift.homeSpeed??0)-Number(shift.flagshipSpeed??0))/100) &&
         (shift.targetPay === undefined ||
           validShiftPay(shift.job,shift.targetPay));
     }))) return false;

@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {initialState,type CharacterId,type GameState} from '../../src/shared/protocol';
 import {CONTRACTS,availableContracts,contractById,validFlagship,validStageMark,type Approach} from '../../src/shared/flagship';
+import {levelXP,SKILL_IDS} from '../../src/shared/education';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {shiftFullPay} from '../../src/shared/jobs';
 import {applyFlagship} from '../flagship';
@@ -46,6 +47,8 @@ test('Real stages on existing work system, quality choices and single final payo
  assert.equal(final.state.money,99550+h.pay);assert.equal(final.state.ledger.filter(x=>x.kind==='income').length,1);
  assert.equal(settleCompletedShifts(final.state).completed.length,0);
  assert.equal(final.state.flagship.vlad.completed,1);assert.equal(final.state.flagship.vlad.reputation,55);
+ assert.ok(!availableContracts(final.state,'vlad',gameMinutes(final.state.clock)).some(c=>c.id==='game-demo'));
+ final.state.education.characters.vlad.xp.technology=levelXP(1);final.state.education.characters.vlad.xp.attention=levelXP(1);
  assert.ok(availableContracts(final.state,'vlad',gameMinutes(final.state.clock)).some(c=>c.id==='game-demo'));
  assert.ok(!availableContracts(final.state,'vlad',gameMinutes(final.state.clock)).some(c=>c.id==='coffee-site'));
  const regular=beginShift(final.state,'vlad','vibeSite','desktop');assert.ok(regular.ok);assert.ok(shiftFullPay(regular.state.activeShifts.vlad!)>=2000);
@@ -163,7 +166,7 @@ test('Each incident path can complete both careers without violating saves or mi
  for(const [id,incident] of Object.entries(INCIDENTS)){
   const c=contractById(id)!;
   for(const choice of [0,1,2]){
-   let s=fresh();s.flagship[c.owner].completed=10;s.flagship[c.owner].reputation=100;
+   let s=fresh();s.flagship[c.owner].completed=10;s.flagship[c.owner].reputation=100;for(const k of SKILL_IDS)s.education.characters[c.owner].xp[k]=levelXP(8);
    s=accept(s,c.owner,id);s=finish(start(s,c.owner),c.owner).state;
    const answer=applyFlagship(s,c.owner,{type:'flagship_decide',id:s.flagship[c.owner].project!.id,choice});assert.ok(answer.ok);s=answer.state;
    for(let i=1;i<c.stages.length;i++){
@@ -195,4 +198,80 @@ test('Negotiation over actual websocket is synchronized, charged once and cannot
   const replay=next(v,m=>m.type==='error');v.send(JSON.stringify({type:'flagship_decide',id,choice:2}));await replay;
   assert.equal(files.load().money,99850);
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+import {PROJECT_REQUIREMENTS,missingProjectSkills,projectSkillEffects,decisionSkillNeed} from '../../src/shared/flagshipSkills';
+import {PROFESSIONAL_MATERIALS,PROFESSIONAL_QUESTIONS} from '../../src/shared/professionalEducation';
+import {MATERIAL_BY_ID,studyQuestions,studyQuestion} from '../../src/shared/educationCatalog';
+import {completeStudy,studyDenial,validEducation} from '../education';
+test('Every contract has explicit requirements, beginners stay free, later skills cannot be bypassed with cash or reputation',()=>{
+ assert.equal(Object.keys(PROJECT_REQUIREMENTS).length,CONTRACTS.length);
+ for(const c of CONTRACTS){
+  const s=fresh(),p=s.flagship[c.owner];p.completed=10;p.reputation=100;
+  const needs=missingProjectSkills(s.education.characters[c.owner],c.id);
+  if(c.unlock===0){assert.equal(needs.length,0);assert.ok(applyFlagship(s,c.owner,{type:'flagship_accept',contract:c.id}).ok);}
+  else{
+   assert.ok(needs.length>=1&&needs.length<=2);assert.equal(applyFlagship(s,c.owner,{type:'flagship_accept',contract:c.id}).ok,false);
+   for(const n of needs)s.education.characters[c.owner].xp[n.skill]=levelXP(n.need);
+   assert.ok(applyFlagship(s,c.owner,{type:'flagship_accept',contract:c.id}).ok,c.id);
+  }
+ }
+});
+test('Professional lessons use the existing personal XP and validated curriculum, with unique meaningful questions and free entry',()=>{
+ assert.equal(PROFESSIONAL_MATERIALS.length,16);assert.equal(Object.keys(PROFESSIONAL_QUESTIONS).length,32);
+ const prompts=new Set<string>();
+ for(const m of PROFESSIONAL_MATERIALS){
+  assert.equal(MATERIAL_BY_ID.get(m.id),m);assert.equal(m.price,0);assert.equal(studyQuestions(m).length,2);
+  for(const id of studyQuestions(m)){const q=studyQuestion(id)!;assert.ok(q);assert.ok(q.answer>=0&&q.answer<=2);assert.equal(q.choices.length,3);prompts.add(q.prompt);}
+ }
+ assert.equal(prompts.size,32);
+ const s=fresh(),m=MATERIAL_BY_ID.get('academy:professional:vibe-start')!;
+ assert.equal(studyDenial(s,'vlad',m,gameMinutes(s.clock)),undefined);
+ completeStudy(s,'vlad',m,gameMinutes(s.clock));
+ assert.ok(s.education.characters.vlad.xp.technology>=levelXP(1));
+ assert.equal(s.education.characters.alina.xp.technology,0);assert.ok(validEducation(s.education));
+});
+test('Skill effects speed up actual work and boost quality, are bounded, persisted, and ordinary jobs remain unchanged',()=>{
+ let s=accept(fresh(),'vlad','coffee-site');
+ const p=s.education.characters.vlad;p.xp.technology=levelXP(12);p.xp.creativity=levelXP(8);
+ const effects=projectSkillEffects(p,'vibeSite');assert.ok(effects.speed>0&&effects.speed<=10);assert.ok(effects.quality>0&&effects.quality<=10);
+ const started=start(s,'vlad',0);const shift=started.activeShifts.vlad!;
+ assert.equal(shift.flagshipSpeed,effects.speed);assert.equal(shift.flagshipQuality,effects.quality);
+ assert.equal(shift.endsAt-shift.startedAt,Math.round(180*(100-(shift.homeSpeed??0)-effects.speed)/100));
+ const dir=mkdtempSync(join(tmpdir(),'sim-skill-shift-'));
+ try{const files=openServerFiles(dir);files.save(started);assert.deepEqual(files.load().activeShifts.vlad,shift);}finally{rmSync(dir,{recursive:true,force:true});}
+ const result=finish(started,'vlad').state;
+ assert.equal(result.flagship.vlad.project!.scores[0],77+effects.quality);
+ const regular=beginShift(result,'vlad','vibeSite','desktop');assert.ok(regular.ok);assert.equal(regular.state.activeShifts.vlad!.flagshipSpeed,undefined);
+});
+test('Optional advanced negotiation choice is skill-gated but another choice is always available',()=>{
+ let s=fresh();s.flagship.vlad.completed=6;s.flagship.vlad.reputation=90;
+ s.education.characters.vlad.xp.technology=levelXP(6);s.education.characters.vlad.xp.logic=levelXP(4);
+ s=accept(s,'vlad','coop-game');s=finish(start(s,'vlad'),'vlad').state;
+ const id=s.flagship.vlad.project!.id;
+ assert.equal(decisionSkillNeed(s.education.characters.vlad,'coop-game',1)?.need,4);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:1}).ok,false);
+ assert.ok(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:0}).ok);
+ assert.ok(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:2}).ok);
+ s.education.characters.vlad.xp.attention=levelXP(4);assert.ok(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:1}).ok);
+});
+
+import {educationalXP,skillRank} from '../../src/shared/education';
+import {MATERIALS} from '../../src/shared/educationCatalog';
+test('All current contract skill thresholds reachable with varied free lessons, without repeating a paid or free lesson',()=>{
+ for(const role of ['vlad','alina'] as const){
+  const s=fresh(),p=s.education.characters[role],used=new Set<string>();
+  const targets=Object.fromEntries(SKILL_IDS.map(k=>[k,Math.max(0,...CONTRACTS.filter(c=>c.owner===role).map(c=>PROJECT_REQUIREMENTS[c.id].skills?.[k]??0))]));
+  let minutes=0;
+  for(const k of SKILL_IDS)while(skillRank(p.xp[k]).level<targets[k]){
+   const choices=MATERIALS.filter(m=>m.skill===k&&!m.price&&!m.program&&!m.certificate&&!used.has(m.id)&&educationalXP(m,role,p)>0)
+    .sort((a,b)=>educationalXP(b,role,p)-educationalXP(a,role,p));
+   assert.ok(choices.length,role+' '+k+' '+skillRank(p.xp[k]).level);
+   const item=choices[0];used.add(item.id);minutes+=item.minutes;completeStudy(s,role,item,gameMinutes(s.clock));
+  }
+  assert.ok(used.size<40);
+  assert.equal(s.money,100000);
+  assert.ok(CONTRACTS.filter(c=>c.owner===role).every(c=>missingProjectSkills(p,c.id).length===0));
+  console.log('FLAGSHIP_FREE_PATH',JSON.stringify({role,distinctLessons:used.size,minutes,targets}));
+ }
 });

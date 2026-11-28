@@ -7,15 +7,15 @@ import { ACTIVE_MATERIAL_COUNT, ARCHIVED_MATERIAL_COUNT, MATERIALS, MATERIAL_BY_
   TOPICS, studyQuestion, studyQuestions } from '../../src/shared/educationCatalog';
 import { applyEducation, studyDenial, validEducation } from '../education';
 
-test('Public catalogue has 332 meaningful choices while 135 retired IDs remain loadable', () => {
-  assert.equal(ACTIVE_MATERIAL_COUNT, 332);
-  assert.equal(MATERIALS.length, 332);
+test('Public catalogue has 348 meaningful choices while 135 retired IDs remain loadable', () => {
+  assert.equal(ACTIVE_MATERIAL_COUNT, 348);
+  assert.equal(MATERIALS.length, 348);
   assert.equal(ARCHIVED_MATERIAL_COUNT, 135);
-  assert.equal(MATERIAL_BY_ID.size, 467);
+  assert.equal(MATERIAL_BY_ID.size, 483);
   assert.equal(new Set(MATERIALS.map(item => item.id)).size, MATERIALS.length);
   assert.ok(MATERIALS.every(item => !item.retired));
   for (const skill of SKILL_IDS) {
-    const rows = MATERIALS.filter(item => item.skill === skill && !item.program && !item.certificate);
+    const rows = MATERIALS.filter(item => item.skill === skill && !item.program && !item.certificate && !item.id.startsWith('academy:professional:'));
     assert.equal(rows.length, 35, skill);
     for (let tier = 0; tier < 5; tier++) {
       const tierRows = rows.filter(item => item.min === tier * 4);

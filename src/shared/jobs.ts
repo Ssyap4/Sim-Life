@@ -12,6 +12,8 @@ export interface ShiftAssignment {
   coffeeServed?: boolean; // one delivered cup per active home order
   homeSpeed?: number; // Percent duration reduction locked when accepting a home order.
   flagship?: import('./flagship').StageMark;
+  flagshipSpeed?: number;
+  flagshipQuality?: number;
   quests?: import("./homeJobQuests").HomeQuestRun[];
 }
 

@@ -220,7 +220,7 @@ test('Two live players resume a book and submit a real academy exercise with sep
   try {
     let vlad = await connect(server.port, 'vlad', files.access.vlad);
     const alina = await connect(server.port, 'alina', files.access.alina);
-    const book = item('book:logic:0'), exercise = item('academy:attention:0');
+    const book = item('book:logic:0'), exercise = item('academy:professional:hair-record');
     vlad.send({ type: 'study', material: book.id });
     const original = await vlad.take('task_started');
     await vlad.take('task_active');

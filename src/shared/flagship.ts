@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {missingProjectSkills} from './flagshipSkills';
 import {EXPANDED_CONTRACTS,INCIDENTS} from './flagshipContent';
 import type {HomeJobId} from './jobs';
 export type Stage = {title:string;job:HomeJobId};
@@ -43,7 +44,7 @@ export const initialFlagship=():FlagshipState=>{
 };
 export const contractById=(id:unknown)=>CONTRACTS.find(c=>c.id===id);
 export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
-export const availableContracts=(s:GameState,r:CharacterId,now:number)=>CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
+export const availableContracts=(s:GameState,r:CharacterId,now:number)=>CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&missingProjectSkills(s.education.characters[r],c.id).length===0&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
 export const incidentFor=(a:Project)=>INCIDENTS[a.contract];
 export const chosenIncident=(a:Project)=>a.decision===undefined?undefined:incidentFor(a)?.choices[a.decision];
 export const pendingIncident=(a:Project)=>a.scores.length===1&&a.decision===undefined?incidentFor(a):undefined;
