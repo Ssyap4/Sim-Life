@@ -723,7 +723,7 @@ test('Hair consultation commands synchronize across two actual sockets and canno
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 
-import {DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_HIRE,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpEffects,DEV_STUDIO_EQUIPMENT,devStudioPreparationMinutes,devStudioSpeed,DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
+import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_HIRE,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpEffects,DEV_STUDIO_EQUIPMENT,devStudioPreparationMinutes,devStudioSpeed,DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
 test('Real freelance deliveries unlock named dev studio; purchases, three large contracts and all nine negotiations settle once',()=>{
  let s=fresh();trainAll(s,'vlad');
  const open={type:'studio_open',name:'  Север   Studio  '};
@@ -885,4 +885,28 @@ test('Alina fitted root layer survives authored and fallback hair care variants'
   head.rotation.x=.24;head.rotation.y=.35;figure.updateMatrixWorld(true);
   assert.ok(roots.getWorldPosition(new THREE.Vector3()).distanceTo(head.getWorldPosition(new THREE.Vector3()))<1e-6);
  }
+});
+
+test('Permanent studio partners support own products and updates, with one charge and separate accounting',()=>{
+ let s=qualifiedProductState(),now=gameMinutes(s.clock);
+ s.flagship.vlad.studio={name:'Куборь Digital',foundedAt:now,completed:3,revenue:90000,spent:DEV_STUDIO_PRICE+DEV_STUDIO_EXPANSION_PRICE+DEV_STUDIO_HIRE.frontend.price+DEV_STUDIO_HIRE.qa.price,expandedAt:now,team:{frontend:true,qa:true}};
+ Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));const trip=applyWorld(s,'vlad',{type:'car_travel',place:'dev-studio'});assert.ok(trip.ok);s=trip.state;
+ const d=s.flagship.vlad.studio!,studioSpent=d.spent;
+ s=product(s,{type:'product_create',idea:'pet-app',feature:0,price:249});
+ const a=s.flagship.vlad.project!,cmd={type:'studio_delegate',id:a.id,stage:0,specialist:'frontend'};
+ const noPartner=structuredClone(s);delete noPartner.flagship.vlad.studio!.team!.frontend;assert.equal(applyFlagship(noPartner,'vlad',cmd).ok,false);
+ assert.equal(applyFlagship(s,'vlad',{...cmd,specialist:'qa'}).ok,false);assert.equal(applyFlagship(s,'alina',cmd).ok,false);
+ const base=s.money,baseline=start(s,'vlad',0);s=product(s,cmd);assert.equal(s.money,base-550);assert.ok(validFlagship(s.flagship));
+ assert.equal(applyFlagship(s,'vlad',cmd).ok,false);
+ const bad=structuredClone(s.flagship);delete bad.vlad.project!.studioHelp!.inHouse;assert.equal(validFlagship(bad),false);
+ const paid=start(s,'vlad',0);assert.equal(baseline.activeShifts.vlad!.endsAt-paid.activeShifts.vlad!.endsAt,25);
+ const dir=mkdtempSync(join(tmpdir(),'sim-product-team-'));try{const files=openServerFiles(dir);files.save(paid);const loaded=files.load();assert.deepEqual(loaded.flagship.vlad.project!.studioHelp,{stage:0,specialist:'frontend',inHouse:true});loaded.clock=clockAt(loaded.activeShifts.vlad!.startedAt+5);const left=leaveShiftEarly(loaded,'vlad');assert.ok(left.ok);assert.equal(left.state.money,paid.money);assert.equal(applyFlagship(left.state,'vlad',cmd).ok,false);s=finish(start(left.state,'vlad',0),'vlad',false).state;}finally{rmSync(dir,{recursive:true,force:true});}
+ const comparison=finish(baseline,'vlad',false).state;assert.equal(s.flagship.vlad.project!.scores[0],comparison.flagship.vlad.project!.scores[0]+2);
+ const second={...cmd,stage:1,specialist:'qa'};s=product(s,second);assert.equal(s.money,base-1000);assert.equal(s.flagship.vlad.project!.spent,1000);
+ assert.equal(devBusinessOverview(s.flagship.vlad).productSpent,PRODUCT_IDEAS['pet-app'].cost+1000);
+ s=deliver(s,'vlad');const item=s.flagship.vlad.products!['pet-app']!;assert.equal(item.status,'ready');assert.equal(item.invested,PRODUCT_IDEAS['pet-app'].cost+1000);assert.equal(s.flagship.vlad.studio!.spent,studioSpent);assert.equal(s.flagship.vlad.studio!.completed,3);assert.equal(s.money,base-1000);
+ s=product(s,{type:'product_publish',idea:'pet-app'});s.clock=clockAt(gameMinutes(s.clock)+4320);
+ s=product(s,{type:'product_update',idea:'pet-app',focus:'ease'});const update=s.flagship.vlad.project!;
+ s=product(s,{type:'studio_delegate',id:update.id,stage:0,specialist:'frontend'});s=deliver(s,'vlad');assert.equal(s.flagship.vlad.products!['pet-app']!.version,2);assert.equal(s.flagship.vlad.products!['pet-app']!.invested,PRODUCT_IDEAS['pet-app'].cost+1000+900+550);assert.equal(s.flagship.vlad.studio!.spent,studioSpent);
+ assert.equal(devStudioHirePayback('frontend'),10);assert.equal(devStudioHirePayback('qa'),10);assert.ok(validFlagship(s.flagship));
 });

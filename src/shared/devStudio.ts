@@ -1,5 +1,6 @@
 import type {GameState,CharacterId} from './protocol';
 import type {Contract,Profile,Project} from './flagship';
+import {productRef} from './ownProducts';
 import type {Incident,IncidentChoice} from './flagshipContent';
 import {skillRank} from './education';
 import {gameMinutes} from './life';
@@ -54,8 +55,15 @@ export const DEV_STUDIO_TEAM={frontend:{name:'Михаил',role:'Разрабо
 export type DevStudioSpecialist=keyof typeof DEV_STUDIO_TEAM;
 export type DevStudioHelp={stage:number;specialist:DevStudioSpecialist;inHouse?:true};
 export const isDevStudioSpecialist=(id:unknown):id is DevStudioSpecialist=>typeof id==='string'&&Object.hasOwn(DEV_STUDIO_TEAM,id);
-export function validDevStudioHelp(p:Profile,c:Contract,a:Project){const h=a.studioHelp;if(h===undefined)return true;return !!p.studio&&isDevStudioContract(c.id)&&!!h&&typeof h==='object'&&h.stage===a.scores.length&&isDevStudioSpecialist(h.specialist)&&(DEV_STUDIO_TEAM[h.specialist].jobs as readonly string[]).includes(c.stages[h.stage]?.job)&&(h.inHouse===undefined||h.inHouse===true&&p.studio.team?.[h.specialist]===true)&&a.spent>=(h.inHouse?DEV_STUDIO_HIRE[h.specialist].taskPrice:DEV_STUDIO_TEAM[h.specialist].price);}
+export function validDevStudioHelp(p:Profile,c:Contract,a:Project){const h=a.studioHelp;if(h===undefined)return true;return !!p.studio&&(isDevStudioContract(c.id)||!!productRef(c.id)&&h?.inHouse===true)&&!!h&&typeof h==='object'&&h.stage===a.scores.length&&isDevStudioSpecialist(h.specialist)&&(DEV_STUDIO_TEAM[h.specialist].jobs as readonly string[]).includes(c.stages[h.stage]?.job)&&(h.inHouse===undefined||h.inHouse===true&&p.studio.team?.[h.specialist]===true)&&a.spent>=(h.inHouse?DEV_STUDIO_HIRE[h.specialist].taskPrice:DEV_STUDIO_TEAM[h.specialist].price);}
 export function devStudioHelpEffects(a:Project|null|undefined){const h=a?.studioHelp;return h&&isDevStudioSpecialist(h.specialist)?{minutes:DEV_STUDIO_TEAM[h.specialist].minutes,quality:DEV_STUDIO_TEAM[h.specialist].quality}:{minutes:0,quality:0};}
+export const devStudioHirePayback=(id:DevStudioSpecialist)=>Math.ceil(DEV_STUDIO_HIRE[id].price/(DEV_STUDIO_TEAM[id].price-DEV_STUDIO_HIRE[id].taskPrice));
+export function devBusinessOverview(p:Profile){
+ const products=Object.values(p.products??{}),active=p.project;
+ const clientRevenue=p.studio?.revenue??0,clientSpent=(p.studio?.spent??0)+(active&&isDevStudioContract(active.contract)?active.spent:0);
+ const productRevenue=products.reduce((n,x)=>n+x.revenue,0),productSpent=products.reduce((n,x)=>n+x.invested,0)+(active&&productRef(active.contract)?active.spent:0);
+ return {clientRevenue,clientSpent,productRevenue,productSpent,live:products.filter(x=>x.status==='live').length,sales:products.reduce((n,x)=>n+x.sales,0),net:clientRevenue+productRevenue-clientSpent-productSpent};
+}
 export const devStudioTaskPrice=(s:GameState,id:DevStudioSpecialist)=>s.flagship.vlad.studio?.team?.[id]?DEV_STUDIO_HIRE[id].taskPrice:DEV_STUDIO_TEAM[id].price;
 export const devStudioExpansionProgress=(s:GameState)=>({completed:s.flagship.vlad.studio?.completed??0,organization:skillRank(s.education.characters.vlad.xp.organization).level,equipment:Object.values(s.flagship.vlad.studio?.equipment??{}).filter(Boolean).length});
 export function devStudioExpansionDenial(s:GameState,role:CharacterId){
@@ -76,9 +84,10 @@ export function devStudioHireDenial(s:GameState,role:CharacterId,id:unknown){
 export function devStudioHelpDenial(s:GameState,role:CharacterId,c:Contract|undefined,id:unknown){
  const p=s.flagship.vlad,a=p.project;if(!isDevStudioSpecialist(id))return 'Неизвестный специалист';
  if(role!=='vlad'||!p.studio||s.world.places.vlad!=='dev-studio')return 'Нужна собственная студия Влада';
- if(!a||!c||a.contract!==c.id||!isDevStudioContract(c.id))return 'Помощь доступна для крупного клиентского проекта студии';
+ if(!a||!c||a.contract!==c.id||!isDevStudioContract(c.id)&&!productRef(c.id))return 'Помощь доступна для крупного проекта или собственного продукта';
+ if(productRef(c.id)&&!p.studio.team?.[id])return 'Для собственных продуктов нужен закреплённый партнёр';
  if(s.activeShifts.vlad||s.careers.residents.vlad.shift)return 'Сначала закончи смену';
- if(a.scores.length===1&&a.decision===undefined)return 'Согласуй условия с клиентом';
+ if(isDevStudioContract(c.id)&&a.scores.length===1&&a.decision===undefined)return 'Согласуй условия с клиентом';
  if(a.studioHelp)return 'Помощь на этот этап уже оплачена';
  const q=DEV_STUDIO_TEAM[id];if(!(q.jobs as readonly string[]).includes(c.stages[a.scores.length]?.job))return 'Специализация не подходит текущему этапу';
  if(skillRank(s.education.characters.vlad.xp[q.skill]).level<q.level)return 'Организация '+q.level+' ур.';

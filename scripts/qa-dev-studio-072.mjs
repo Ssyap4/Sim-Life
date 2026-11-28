@@ -33,7 +33,7 @@ try{
  await frame('overview',[12,15.5,20.7],'01-office');await frame('brand',[.6,3.55,3.5],'02-brand');await frame('meeting',[6,3.8,2.3],'03-meeting');await frame('rest',[-.3,3,6.4],'04-rest');
  await send({type:'approach',place:'dev-studio',station:'studio-desk'});await panel.getByRole('button',{name:'Открыть рабочий компьютер',exact:true}).tap({timeout:30000});
  const pc=page.locator('#computer-overlay');await pc.locator('[data-career-tab=projects]').tap();
- await pc.getByRole('button',{name:'Моя студия',exact:true}).tap();await pc.getByText('Куборь Digital',{exact:true}).first().waitFor();await page.screenshot({path:join(out,'05-studio-ui.png')});
+ await pc.getByRole('button',{name:'Моя студия',exact:true}).tap();await pc.getByText('Куборь Digital',{exact:true}).first().waitFor();await page.screenshot({path:join(out,'05-studio-ui.png')});await pc.getByText('Финансы бизнеса',{exact:true}).scrollIntoViewIfNeeded();await pc.getByText(/Учтённый финансовый итог/).waitFor();await page.screenshot({path:join(out,'05b-business-finance.png')});
  await pc.locator('.career-card').filter({hasText:'Платформа записи для сети клиник'}).getByRole('button',{name:'Принять проект',exact:true}).tap();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.flagship.vlad.project?.contract==='studio-clinic'));
  await pc.getByRole('button',{name:'Собрать надёжную реализацию',exact:true}).tap();await pc.getByRole('button',{name:'Запустить тесты · +10 мин.',exact:true}).waitFor();await pc.locator('[data-computer-close]').tap();
@@ -70,6 +70,18 @@ try{
  await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.devStudioTeamQA??'null')?.employees;return q?.frontend?.mode==='mouse'&&Math.abs(q.frontend.sole-.029)<.004&&Math.abs(q.qa.sole-.029)<.004;},undefined,{timeout:30000});await frame('frontend',[.65,2.45,1.25],'15-mikhail-mouse');
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.devStudioTeamQA??'null')?.employees?.qa?.mode==='mouse',undefined,{timeout:30000});await frame('qa',[6.1,2.45,1.25],'16-darya-mouse');
  await frame('qaFront',[4.45,1.86,2.16],'17-darya-front');await frame('qaSide',[5.47,1.62,2.69],'18-darya-side');await frame('qaTop',[4.47,2.65,2.38],'19-darya-top');await frame('qaBack',[4.45,1.82,3.75],'20-darya-back');
+ const ownStart=files.load().money;
+ await send({type:'product_create',idea:'pet-app',feature:0,price:249});
+ await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project?.contract==='own:pet-app');
+ const own=files.load().flagship.vlad.project;assert.equal(files.load().money,ownStart-2400);
+ await send({type:'approach',place:'dev-studio',station:'studio-meeting'});
+ await panel.getByRole('button',{name:'Поручить: Михаил',exact:true}).tap({timeout:30000});
+ await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project?.studioHelp?.inHouse===true);
+ assert.equal(files.load().money,ownStart-2950);
+ await panel.getByText(/Михаил · Разработчик интерфейсов · оплачено/).waitFor();
+ await page.screenshot({path:join(out,'21-own-product-team.png')});
+ await send({type:'flagship_cancel',id:own.id});
+ await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.flagship.vlad.project===null);
  await send({type:'approach',place:'dev-studio',station:'studio-exit'});await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='world_path'&&p.place==='dev-studio'&&p.station==='studio-exit'));
  await send({type:'travel',place:'district',via:'studio-exit'});await waitPlace('home');
  const result=files.load();assert.equal(result.world.places.vlad,'home');assert.equal(result.world.carDriver,undefined);assert.equal(result.flagship.vlad.project,null);assert.deepEqual(result.flagship.vlad.studio.team,{frontend:true,qa:true});assert.deepEqual(errors,[]);
