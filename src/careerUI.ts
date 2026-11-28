@@ -1,6 +1,7 @@
+import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {projectSkillNeeds,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
 import {PROFESSIONAL_MATERIALS} from './shared/professionalEducation';
-import {APPROACHES,CONTRACTS,availableContracts,contractById,reputationNeeded,stageApproaches,pendingIncident,chosenIncident,type Approach} from './shared/flagship';
+import {APPROACHES,CONTRACTS,availableContracts,candidateContracts,contractById,reputationNeeded,stageApproaches,pendingIncident,chosenIncident,type Approach} from './shared/flagship';
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
 import { SKILLS } from "./shared/education";
@@ -187,10 +188,11 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   const labels = { job:'Работа', vacancies:homeOrders?'Работа из дома':'Вакансии', inbox:'Письма', pay:'Зарплата', projects:'Свои проекты' };
   let page: keyof typeof labels = 'job';
   let prior = '', confirmed = '';
+  let clientView=false;
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,clientView,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
     if (prior === signature) return;
     prior = signature;
@@ -220,9 +222,27 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role];
       section.append(block(role==='vlad'?'Студия разработки · старт':'Реконструкция волос · старт',
         'Сдано проектов: '+profile.completed+' · Репутация: '+profile.reputation+'%'));
-      if(project){
+      section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;render(state,role,time);root.scrollTop=0;}));
+      if(clientView){
+        const records=Object.entries(profile.clients??{}).sort((a,b)=>b[1].lastAt-a[1].lastAt);
+        section.append(block('Клиентская база','Знакомых клиентов: '+records.length+' · У некоторых клиентов доверие от 65% открывает повторные обращения, от 75% — рекомендации. Учитываются сроки, качество и предпочтения.'));
+        if(!records.length)section.append(block('Пока нет клиентов','Выполни первый заказ, чтобы получить отзыв.'));
+        for(const [key,r] of records){const c=contractById(key)!;const card=block(c.client,clientTier(r)+' · Доверие '+r.trust+'%');
+          card.append(node('p',clientSpec(key).note),node('p','Заказов: '+r.completed+' · Отмен: '+r.cancelled+' · Получено '+formatRub(r.totalPaid)),node('small','Последний контакт: '+at(r.lastAt)+' · Качество '+r.lastQuality+'%'),node('p',r.lastReview));
+          const recent=profile.history.filter(h=>clientKey(h.contract)===key).slice(-3).reverse();
+          for(const h of recent)card.append(node('small',at(h.finished)+' · '+contractById(h.contract)!.title+' · '+(h.cancelled?'Отменён':h.quality+'% · '+formatRub(h.pay))));
+          for(const f of FOLLOWUPS.filter(f=>f.source===key)){
+            if(f.kind==='referral'&&(profile.clients?.[f.contract.id]?.completed??0)>0){card.append(node('small','✓ Рекомендация реализована: '+f.contract.client));continue;}
+            const status=r.trust<f.trust?'доверие '+r.trust+'/'+f.trust+'%':now<r.lastAt+f.delay*1440?'ожидается с '+at(r.lastAt+f.delay*1440):'проверь доступные контракты';
+            card.append(node('small',(f.kind==='repeat'?'Повторный заказ: ':'Рекомендация: ')+f.contract.title+' · '+status));
+          }
+          section.append(card);
+        }
+      }else if(project){
         const c=contractById(project.contract)!;
         const card=block(c.title,c.client+' · '+c.brief);
+        card.append(node('p','Приоритет клиента: '+clientSpec(c.id).note));
+        const record=clientRecord(profile,c.id);if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
         card.append(node('small','Итоговая оплата зависит от качества; опоздание −20%. Ресурсы оплачиваются при начале этапа.'));
         card.append(node('p','Базовая оплата '+formatRub(c.pay)+' · срок '+at(project.deadline)),node('small','Расходы '+formatRub(project.spent)));
         const bar=node('progress');bar.max=c.stages.length;bar.value=project.scores.length;card.append(bar);
@@ -255,9 +275,12 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         section.append(node('h2','Доступные контракты'));
         const offers=availableContracts(state,role,now);
         const eligible=new Set(offers.map(c=>c.id));
-        const candidates=CONTRACTS.filter(c=>c.owner===role&&c.unlock<=profile.completed&&reputationNeeded(c)<=profile.reputation&&!profile.history.some(h=>h.contract===c.id&&now-h.finished<2880));
+        const candidates=candidateContracts(state,role,now).sort((a,b)=>Number(!!followupById(b.id))-Number(!!followupById(a.id)));
         const skillProfile=state.education.characters[role];
-        for(const c of candidates){const card=block(c.title,c.client+' · '+c.brief);card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'));
+        for(const c of candidates){const card=block(c.title,c.client+' · '+c.brief);const f=followupById(c.id),record=clientRecord(profile,c.id);
+          if(f)card.append(node('small',f.kind==='repeat'?'↻ Повторное обращение':'★ Рекомендация от '+contractById(f.source)!.client));
+          card.append(node('small',clientSpec(c.id).note));if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
+          card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'));
           for(const need of projectSkillNeeds(skillProfile,c.id)){card.append(node('small',(need.level>=need.need?'✓ ':'🔒 ')+need.label+' '+need.level+'/'+need.need+' ур.'));
             if(need.level<need.need){const material=PROFESSIONAL_MATERIALS.find(m=>m.skill===need.skill&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0)??MATERIALS.find(m=>m.skill===need.skill&&m.channel==='academy'&&!m.price&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0);
               if(material)card.append(button('Учиться · '+material.title,()=>education(material.id)));
@@ -269,8 +292,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));
         if(locked.length){const next=locked[0];section.append(block('Следующий уровень · '+next.title,'Нужно сдать '+next.unlock+' проекта(ов)'+(reputationNeeded(next)?' · репутация '+reputationNeeded(next)+'%':'')));}
       }
-      if(profile.history.length)section.append(node('h2','Портфолио'));
-      for(const h of profile.history.slice(-8).reverse())section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
+      if(!clientView&&profile.history.length)section.append(node('h2','Портфолио'));
+      for(const h of (clientView?[]:profile.history.slice(-8).reverse()))section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
     } else if (page === 'inbox' || page === 'pay') {
       section.append(node('h2',page==='inbox'?'Рабочая переписка':'Зарплата и премии'));
       const available = CAREER_IDS.filter(key=>person.progress[key]);

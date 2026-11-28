@@ -4,7 +4,7 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {initialState,type CharacterId,type GameState} from '../../src/shared/protocol';
-import {CONTRACTS,availableContracts,contractById,validFlagship,validStageMark,type Approach} from '../../src/shared/flagship';
+import {ALL_CONTRACTS,CONTRACTS,availableContracts,contractById,validFlagship,validStageMark,type Approach} from '../../src/shared/flagship';
 import {levelXP,SKILL_IDS} from '../../src/shared/education';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {shiftFullPay} from '../../src/shared/jobs';
@@ -205,7 +205,7 @@ import {PROFESSIONAL_MATERIALS,PROFESSIONAL_QUESTIONS} from '../../src/shared/pr
 import {MATERIAL_BY_ID,studyQuestions,studyQuestion} from '../../src/shared/educationCatalog';
 import {completeStudy,studyDenial,validEducation} from '../education';
 test('Every contract has explicit requirements, beginners stay free, later skills cannot be bypassed with cash or reputation',()=>{
- assert.equal(Object.keys(PROJECT_REQUIREMENTS).length,CONTRACTS.length);
+ assert.equal(Object.keys(PROJECT_REQUIREMENTS).length,ALL_CONTRACTS.length);
  for(const c of CONTRACTS){
   const s=fresh(),p=s.flagship[c.owner];p.completed=10;p.reputation=100;
   const needs=missingProjectSkills(s.education.characters[c.owner],c.id);
@@ -274,4 +274,71 @@ test('All current contract skill thresholds reachable with varied free lessons, 
   assert.ok(CONTRACTS.filter(c=>c.owner===role).every(c=>missingProjectSkills(p,c.id).length===0));
   console.log('FLAGSHIP_FREE_PATH',JSON.stringify({role,distinctLessons:used.size,minutes,targets}));
  }
+});
+
+import {CLIENTS,FOLLOWUPS,clientKey,clientRecord,clientGate,clientOutcome} from '../../src/shared/flagshipClients';
+test('All 40 contracts have client profiles, twelve relationship offers have real distinct stages and skills',()=>{
+ assert.equal(ALL_CONTRACTS.length,40);assert.equal(new Set(ALL_CONTRACTS.map(c=>c.id)).size,40);
+ assert.equal(ALL_CONTRACTS.reduce((n,c)=>n+c.stages.length,0),116);
+ assert.equal(Object.keys(CLIENTS).length,32);assert.equal(FOLLOWUPS.filter(f=>f.kind==='repeat').length,8);
+ assert.equal(FOLLOWUPS.filter(f=>f.kind==='referral').length,4);
+ for(const c of ALL_CONTRACTS){assert.ok(CLIENTS[clientKey(c.id)],c.id);assert.ok(PROJECT_REQUIREMENTS[c.id]);}
+ for(const f of FOLLOWUPS){assert.equal(contractById(f.source)?.owner,f.contract.owner);assert.ok(f.contract.stages.length>=2);assert.ok(f.delay>0);}
+});
+function trainAll(s:GameState,r:CharacterId){for(const k of SKILL_IDS)s.education.characters[r].xp[k]=levelXP(8);}
+function deliver(s:GameState,r:CharacterId,approach:Approach=1){while(s.flagship[r].project){
+ s.characters[r].energy=100;s.characters[r].hunger=100;
+ s=finish(start(s,r,approach),r).state;
+ const a=s.flagship[r].project;
+ if(a&&pendingIncident(a)){const response=applyFlagship(s,r,{type:'flagship_decide',id:a.id,choice:0});assert.ok(response.ok);s=response.state;}
+ }return s;}
+test('Actual first delivery creates a durable client; followup timing, skills, one-time referral and income remain authoritative',()=>{
+ let s=deliver(accept(fresh(),'vlad','coffee-site'),'vlad');
+ const first=clientRecord(s.flagship.vlad,'coffee-site')!;assert.equal(first.trust,75);assert.equal(first.completed,1);assert.equal(first.totalPaid,s.flagship.vlad.history[0].pay);
+ assert.equal(clientRecord(s.flagship.alina,'coffee-site'),undefined);
+ assert.ok(!clientGate(s.flagship.vlad,'return-coffee',gameMinutes(s.clock)));
+ s.clock=clockAt(first.lastAt+1440);assert.ok(clientGate(s.flagship.vlad,'ref-bakery',gameMinutes(s.clock)));
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_accept',contract:'ref-bakery'}).ok,false);
+ trainAll(s,'vlad');assert.ok(availableContracts(s,'vlad',gameMinutes(s.clock)).some(c=>c.id==='ref-bakery'));
+ const before=s.money;s=deliver(accept(s,'vlad','ref-bakery'),'vlad');assert.ok(s.money>before);
+ assert.equal(clientRecord(s.flagship.vlad,'ref-bakery')?.completed,1);
+ s.clock=clockAt(first.lastAt+3*1440);assert.ok(availableContracts(s,'vlad',gameMinutes(s.clock)).some(c=>c.id==='return-coffee'));
+ s=deliver(accept(s,'vlad','return-coffee'),'vlad');
+ const repeat=clientRecord(s.flagship.vlad,'coffee-site')!;
+ assert.equal(repeat.completed,2);assert.equal(repeat.trust,100);assert.equal(repeat.totalPaid,s.flagship.vlad.history.filter(h=>clientKey(h.contract)==='coffee-site').reduce((n,h)=>n+h.pay,0));
+ assert.equal(clientRecord(s.flagship.vlad,'return-coffee'),repeat);
+ assert.ok(!clientGate(s.flagship.vlad,'return-coffee',gameMinutes(s.clock)));
+ // Client relationships are independent of the bounded portfolio list.
+ s.flagship.vlad.history=[];s.clock=clockAt(repeat.lastAt+4*1440);
+ assert.equal(clientGate(s.flagship.vlad,'ref-bakery',gameMinutes(s.clock)),false);
+ assert.ok(clientGate(s.flagship.vlad,'return-coffee',gameMinutes(s.clock)));
+ const dir=mkdtempSync(join(tmpdir(),'sim-client-records-'));
+ try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().flagship.vlad.clients,s.flagship.vlad.clients);}finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('Every relationship order can be completed using the real job engine, but never before its prerequisites',()=>{
+ for(const f of FOLLOWUPS){let s=fresh();const r=f.contract.owner;trainAll(s,r);
+  s.flagship[r].completed=10;s.flagship[r].reputation=100;
+  assert.equal(applyFlagship(s,r,{type:'flagship_accept',contract:f.contract.id}).ok,false);
+  const at=gameMinutes(s.clock);clientOutcome(s,r,f.source,at,95,9000,0,false,false);
+  s.clock=clockAt(at+f.delay*1440);
+  assert.ok(availableContracts(s,r,gameMinutes(s.clock)).some(c=>c.id===f.contract.id),f.contract.id);
+  s=deliver(accept(s,r,f.contract.id),r);
+  assert.equal(s.ledger.filter(x=>x.kind==='income').length,1);assert.ok(validFlagship(s.flagship));
+  assert.equal(clientRecord(s.flagship[r],f.contract.id)!.completed,f.kind==='repeat'?2:1);
+ }
+});
+test('Customer preferences affect trust; failure, cancellation, recovery and corrupt records are handled',()=>{
+ const s=fresh(),r='alina',now=gameMinutes(s.clock);
+ const budget=clientOutcome(s,r,'care-budget',now,83,6000,0,false,false);
+ const costly=clientOutcome(s,r,'care-first',now,83,6000,900,false,false);
+ assert.equal(budget.trust,75);assert.equal(costly.trust,68);
+ assert.ok(validFlagship(s.flagship));
+ const late=clientOutcome(s,r,'care-budget',now+10,80,4800,0,true,false);assert.ok(late.trust<budget.trust);
+ let active=accept(s,r,'care-budget');const id=active.flagship[r].project!.id;
+ const cancelled=applyFlagship(active,r,{type:'flagship_cancel',id});assert.ok(cancelled.ok);active=cancelled.state;
+ const lost=clientRecord(active.flagship[r],'care-budget')!;assert.equal(lost.trust,late.trust-12);assert.equal(lost.cancelled,1);
+ assert.equal(applyFlagship(active,r,{type:'flagship_cancel',id}).ok,false);
+ const recovered=clientOutcome(active,r,'care-budget',now+100,95,6500,0,false,false);assert.ok(recovered.trust>lost.trust);
+ const corrupt=structuredClone(active);corrupt.flagship.alina.clients!['care-budget'].trust=101;assert.equal(validFlagship(corrupt.flagship),false);
+ const wrong=structuredClone(active);wrong.flagship.vlad.clients!['care-budget']=budget;assert.equal(validFlagship(wrong.flagship),false);
 });

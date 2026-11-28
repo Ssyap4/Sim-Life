@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {FOLLOWUPS,clientGate,clientKey,CLIENTS,type ClientRecord} from './flagshipClients';
 import {missingProjectSkills} from './flagshipSkills';
 import {EXPANDED_CONTRACTS,INCIDENTS} from './flagshipContent';
 import type {HomeJobId} from './jobs';
@@ -37,14 +38,16 @@ export const stageApproaches:Partial<Record<HomeJobId,readonly [string,string,st
 export type StageMark={id:number;stage:number;approach:Approach};
 export type Project={id:number;contract:string;accepted:number;deadline:number;scores:number[];spent:number;decision?:number};
 export type Result={id:number;contract:string;finished:number;quality:number;pay:number;spent:number;cancelled:boolean;decision?:number};
-export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[]};
+export type Profile={nextId:number;completed:number;reputation:number;project:Project|null;history:Result[];clients?:Record<string,ClientRecord>};
 export type FlagshipState=Record<CharacterId,Profile>;
 export const initialFlagship=():FlagshipState=>{
- const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[]});return {vlad:p(),alina:p()};
+ const p=():Profile=>({nextId:1,completed:0,reputation:50,project:null,history:[],clients:{}});return {vlad:p(),alina:p()};
 };
-export const contractById=(id:unknown)=>CONTRACTS.find(c=>c.id===id);
+export const ALL_CONTRACTS=[...CONTRACTS,...FOLLOWUPS.map(f=>f.contract)];
+export const contractById=(id:unknown)=>ALL_CONTRACTS.find(c=>c.id===id);
 export const reputationNeeded=(c:Contract)=>c.unlock>=2?50+(c.unlock-1)*3:0;
-export const availableContracts=(s:GameState,r:CharacterId,now:number)=>CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&missingProjectSkills(s.education.characters[r],c.id).length===0&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
+export const candidateContracts=(s:GameState,r:CharacterId,now:number)=>ALL_CONTRACTS.filter(c=>c.owner===r&&c.unlock<=s.flagship[r].completed&&reputationNeeded(c)<=s.flagship[r].reputation&&clientGate(s.flagship[r],c.id,now)&&!s.flagship[r].history.some(h=>h.contract===c.id&&now-h.finished<2880));
+export const availableContracts=(s:GameState,r:CharacterId,now:number)=>candidateContracts(s,r,now).filter(c=>missingProjectSkills(s.education.characters[r],c.id).length===0);
 export const incidentFor=(a:Project)=>INCIDENTS[a.contract];
 export const chosenIncident=(a:Project)=>a.decision===undefined?undefined:incidentFor(a)?.choices[a.decision];
 export const pendingIncident=(a:Project)=>a.scores.length===1&&a.decision===undefined?incidentFor(a):undefined;
@@ -56,6 +59,7 @@ export function validFlagship(value:unknown):value is FlagshipState{
  return (['vlad','alina'] as const).every(r=>{
  const p=s[r];if(!p||!integer(p.nextId,1,1e9)||!integer(p.completed,0,1e9)||!integer(p.reputation,0,100)||!Array.isArray(p.history)||p.history.length>40)return false;
  const owner=(id:string)=>contractById(id)?.owner===r;
+ if(p.clients!==undefined&&(!p.clients||typeof p.clients!=='object'||Array.isArray(p.clients)||Object.keys(p.clients).length>ALL_CONTRACTS.length||!Object.entries(p.clients).every(([key,v])=>owner(key)&&clientKey(key)===key&&Object.hasOwn(CLIENTS,key)&&v&&integer(v.trust,0,100)&&integer(v.completed,0,1e9)&&integer(v.cancelled,0,1e9)&&integer(v.totalPaid,0,1e14)&&integer(v.lastAt,0,1e12)&&integer(v.lastQuality,0,100)&&typeof v.lastReview==='string'&&v.lastReview.length<=400)))return false;
  if(!p.history.every(h=>h&&owner(h.contract)&&integer(h.id,1,p.nextId-1)&&integer(h.finished,0,1e12)&&integer(h.quality,0,100)&&integer(h.pay,0,50000)&&integer(h.spent,0,1e9)&&typeof h.cancelled==='boolean'&&(h.decision===undefined||!!INCIDENTS[h.contract]&&integer(h.decision,0,INCIDENTS[h.contract].choices.length-1))))return false;
  const a=p.project;if(a===null)return true;
  const c=a&&contractById(a.contract);return !!c&&c.owner===r&&integer(a.id,1,p.nextId-1)&&integer(a.accepted,0,1e12)&&(a.decision===undefined||!!INCIDENTS[a.contract]&&integer(a.decision,0,INCIDENTS[a.contract].choices.length-1)&&Array.isArray(a.scores)&&a.scores.length>=1)&&a.deadline===a.accepted+c.days*1440+(chosenIncident(a)?.extraMinutes??0)&&Array.isArray(a.scores)&&a.scores.length<c.stages.length&&(!INCIDENTS[a.contract]||a.scores.length<=1||a.decision!==undefined)&&a.scores.every(q=>integer(q,0,100))&&integer(a.spent,0,1e9);

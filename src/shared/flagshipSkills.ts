@@ -1,3 +1,4 @@
+import {FOLLOWUPS} from './flagshipClients';
 import {skillRank,SKILLS,type EducationProfile,type SkillId,type KnowledgeRequirement} from './education';
 import type {HomeJobId} from './jobs';
 // Starter contracts intentionally have no requirements. Each subsequent contract
@@ -27,6 +28,7 @@ export const PROJECT_REQUIREMENTS:Record<string,KnowledgeRequirement>={
  'care-salon-quality':{skills:{attention:4,organization:3}},
  'care-mentoring':{skills:{communication:6,practical:4}},
  'care-academy':{skills:{communication:6,organization:4}},
+ ...Object.fromEntries(FOLLOWUPS.map(f=>[f.contract.id,f.requirement])),
 };
 export function projectSkillNeeds(profile:EducationProfile,id:string){
  const requirements=PROJECT_REQUIREMENTS[id]?.skills??{};

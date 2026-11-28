@@ -5,10 +5,14 @@ import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {startServer} from '../server/server.ts';
 import {initialState} from '../src/shared/protocol.ts';
+import {clientOutcome} from '../src/shared/flagshipClients.ts';
+import {gameMinutes} from '../src/shared/life.ts';
 import {openServerFiles} from '../server/storage.ts';
 const out='/tmp/simourhome-072-careers';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim072-'));const initial=initialState();
-initial.money=100000;initial.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(initial);
+initial.money=100000;initial.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);
+for(const [role,id] of [['vlad','portfolio-web'],['alina','care-budget']]){initial.flagship[role].completed=1;clientOutcome(initial,role,id,gameMinutes(initial.clock),92,7000,0,false,false);}
+files.save(initial);
 const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 const errors=[],reports=[];
@@ -26,6 +30,12 @@ try{
    const panel=page.locator('#phone-overlay .career-phone');await panel.waitFor({state:'visible'});
    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await page.screenshot({path:join(out,role+'-offers.png')});
+   await panel.getByRole('button',{name:'Клиенты и рекомендации',exact:true}).tap();
+   await panel.getByText('Клиентская база',{exact:true}).waitFor();
+   await panel.getByText(role==='vlad'?'Ателье «Нить»':'Дарья',{exact:true}).waitFor();
+   assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
+   await page.screenshot({path:join(out,role+'-clients.png')});
+   await panel.getByRole('button',{name:'← К проектам',exact:true}).tap();
    await panel.getByRole('button',{name:'Принять проект',exact:true}).first().tap();
    await page.waitForFunction(([r,c])=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.flagship[r].project?.contract===c),[role,contract]);
    await panel.getByRole('button',{name:'Отказаться от проекта',exact:true}).waitFor();
@@ -39,7 +49,7 @@ try{
    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'job_leave_early'})));
    await page.waitForFunction(r=>window.__qaPackets.some(p=>p.type==='job_event'&&p.role===r&&p.outcome==='left_early'),role);
    assert.deepEqual(files.load().flagship[role].project.scores,[]);
-   reports.push({role,width,height,accepted:true,started:true,earlyLeavePreserved:true});
+   reports.push({role,width,height,accepted:true,started:true,earlyLeavePreserved:true,clientCard:true});
   }finally{await page.close();}
  }
  assert.deepEqual(errors,[]);writeFileSync(join(out,'report.json'),JSON.stringify(reports,null,2));console.log(JSON.stringify(reports));

@@ -1,3 +1,4 @@
+import {clientOutcome} from '../src/shared/flagshipClients';
 import {missingProjectSkills,decisionSkillNeed} from '../src/shared/flagshipSkills';
 import {APPROACHES,availableContracts,contractById,validStageMark,pendingIncident,chosenIncident,type StageMark} from '../src/shared/flagship';
 import type {CharacterId,GameState} from '../src/shared/protocol';
@@ -31,6 +32,7 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  }
  if(command.type==='flagship_cancel'&&p.project&&command.id===p.project.id){
   const a=next.project!;next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.decision===undefined?{}:{decision:a.decision})});
+  clientOutcome(s,role,a.contract,now,0,0,a.spent,false,true);
   next.history=next.history.slice(-40);next.project=null;next.reputation=clamp(next.reputation-3);s.revision++;
   return {ok:true as const,state:s,message:'Проект отменён. Оплата не начислена.'};
  }
@@ -59,7 +61,8 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  const late=now>a.deadline, payment=Math.round(c.pay*(1+(decision?.payPercent??0)/100)*(.7+quality*.004)*(late ? .8 : 1));
  p.completed++;p.reputation=clamp(p.reputation+(quality>=80&&!late?5:quality>=65?1:-3));
  p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.decision===undefined?{}:{decision:a.decision})});
+ const client=clientOutcome(s,role,a.contract,now,quality,payment,a.spent,late,false);
  p.history=p.history.slice(-40);p.project=null;
  s.money+=payment;addLedger(s,role,'income','work',payment,'Проект · '+c.title);
- return {payment,message:c.title+' · сдан '+(late?'с опозданием':'в срок')+' · качество '+quality+'% · '+formatRub(payment)};
+ return {payment,message:c.title+' · сдан '+(late?'с опозданием':'в срок')+' · качество '+quality+'% · '+formatRub(payment)+' · Доверие клиента '+client.trust+'%'};
 }
