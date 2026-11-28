@@ -1,4 +1,4 @@
-import {APPROACHES,CONTRACTS,availableContracts,contractById,reputationNeeded,stageApproaches,type Approach} from './shared/flagship';
+import {APPROACHES,CONTRACTS,availableContracts,contractById,reputationNeeded,stageApproaches,pendingIncident,chosenIncident,type Approach} from './shared/flagship';
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
 import { SKILLS } from "./shared/education";
@@ -225,13 +225,22 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         card.append(node('p','Базовая оплата '+formatRub(c.pay)+' · срок '+at(project.deadline)),node('small','Расходы '+formatRub(project.spent)));
         const bar=node('progress');bar.max=c.stages.length;bar.value=project.scores.length;card.append(bar);
         for(const [i,s] of c.stages.entries())card.append(node('p',(i<project.scores.length?'✓ '+project.scores[i]+'% · ':i===project.scores.length?'→ ':'○ ')+s.title));
-        if(active?.flagship){
+        const incident=pendingIncident(project),chosen=chosenIncident(project);
+        if(chosen)card.append(node('p','Согласовано: '+chosen.label+' · '+chosen.feedback));
+        if(incident&&!active&&!shift){
+          const discussion=block('Сообщение заказчика',incident.prompt);
+          for(const [i,choice] of incident.choices.entries()){
+            const details=(choice.extraMinutes?' · срок +'+choice.extraMinutes/60+' ч.':' · исходный срок')+(choice.cost?' · расходы '+formatRub(choice.cost):'')+(choice.extraHours?' · работа +'+choice.extraHours+' ч.':'')+(choice.payPercent?' · оплата '+(choice.payPercent>0?'+':'')+choice.payPercent+'%':'');
+            discussion.append(node('p',choice.label+details),button('Выбрать: '+choice.label,()=>send({type:'flagship_decide',id:project.id,choice:i}),state.money<choice.cost));
+          }
+          card.append(discussion);
+        }else if(active?.flagship){
           card.append(node('p','Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
           if(homeOrders){const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)card.append(quest);}
         }else if(homeOrders){
           for(const [i,a] of APPROACHES.entries()){
             const job=c.stages[project.scores.length].job;
-            const label=(stageApproaches[job]?.[i]??a.label)+' · '+(i===1?'4':'3')+' ч.'+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
+            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
             card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||state.world.places[role]!=='home'||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
           }
         }else card.append(node('small','Продолжить этап можно с домашнего компьютера.'));

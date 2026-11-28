@@ -27,10 +27,10 @@ function finish(s:GameState,r:CharacterId,correct=true){
  state.clock=clockAt(shift.endsAt);
  return settleCompletedShifts(state);
 }
-test('Twelve authored contracts, 36 stages, two beginner offers per resident; other owner and locked contracts rejected',()=>{
- const s=fresh();assert.equal(CONTRACTS.length,12);assert.equal(CONTRACTS.reduce((n,c)=>n+c.stages.length,0),36);
- assert.equal(availableContracts(s,'vlad',gameMinutes(s.clock)).length,2);
- assert.equal(availableContracts(s,'alina',gameMinutes(s.clock)).length,2);
+test('28 authored contracts, 88 stages, three beginner offers per resident; other owner and locked contracts rejected',()=>{
+ const s=fresh();assert.equal(CONTRACTS.length,28);assert.equal(CONTRACTS.reduce((n,c)=>n+c.stages.length,0),88);
+ assert.equal(availableContracts(s,'vlad',gameMinutes(s.clock)).length,3);
+ assert.equal(availableContracts(s,'alina',gameMinutes(s.clock)).length,3);
  assert.equal(applyFlagship(s,'vlad',{type:'flagship_accept',contract:'care-first'}).ok,false);
  assert.equal(applyFlagship(s,'vlad',{type:'flagship_accept',contract:'cozy-game'}).ok,false);
  assert.equal(applyFlagship(accept(s,'vlad','coffee-site'),'vlad',{type:'flagship_accept',contract:'pet-bot'}).ok,false);
@@ -122,5 +122,77 @@ test('Two actual clients accept independent projects, validate role and stage, s
   assert.equal(files.load().flagship.vlad.project!.scores.length,0);
   assert.equal(files.load().flagship.alina.project!.contract,'care-first');
   assert.equal(files.load().money,99550);
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+import {INCIDENTS} from '../../src/shared/flagshipContent';
+import {pendingIncident,chosenIncident} from '../../src/shared/flagship';
+test('All 16 additional contracts have distinct contextual incidents and valid three-way outcomes',()=>{
+ assert.equal(Object.keys(INCIDENTS).length,16);
+ const all=new Set<string>();
+ for(const [id,incident] of Object.entries(INCIDENTS)){
+  const c=contractById(id);assert.ok(c);assert.ok(c.stages.length>=2);
+  assert.ok(incident.prompt.length>15);assert.ok(!all.has(incident.prompt));all.add(incident.prompt);
+  assert.equal(incident.choices.length,3);assert.equal(new Set(incident.choices.map(x=>x.label)).size,3);
+  assert.equal(new Set(incident.choices.map(x=>JSON.stringify([x.quality,x.cost,x.extraMinutes,x.payPercent,x.extraHours]))).size,3);
+  for(const x of incident.choices){assert.ok(x.label.length>8);assert.ok(x.extraHours===0||x.extraHours===1);assert.ok(x.cost>=0);}
+ }
+});
+test('Negotiation blocks the second stage, is role-owned, persisted and affects exact cost, time and payout',()=>{
+ let s=accept(fresh(),'vlad','portfolio-web');const id=s.flagship.vlad.project!.id;
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:2}).ok,false);
+ s=finish(start(s,'vlad'),'vlad').state;
+ const a=s.flagship.vlad.project!;assert.ok(pendingIncident(a));
+ assert.equal(beginShift(s,'vlad','vibeSite','desktop',0,{id,stage:1,approach:0}).ok,false);
+ assert.equal(applyFlagship(s,'alina',{type:'flagship_decide',id,choice:2}).ok,false);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:9}).ok,false);
+ const poor=structuredClone(s);poor.money=0;assert.equal(applyFlagship(poor,'vlad',{type:'flagship_decide',id,choice:2}).ok,false);
+ const result=applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:2});assert.ok(result.ok);s=result.state;
+ const chosen=chosenIncident(s.flagship.vlad.project!)!;
+ assert.equal(s.money,99850);assert.equal(s.flagship.vlad.project!.deadline,a.deadline+180);assert.equal(s.flagship.vlad.project!.spent,150);
+ assert.equal(applyFlagship(s,'vlad',{type:'flagship_decide',id,choice:2}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-incident-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.flagship.vlad.project!.decision,2);assert.ok(validFlagship(s.flagship));}
+ finally{rmSync(dir,{recursive:true,force:true});}
+ const done=finish(start(s,'vlad'),'vlad').state,h=done.flagship.vlad.history[0];
+ assert.equal(h.decision,2);assert.equal(h.spent,150);assert.equal(h.quality,78);
+ assert.equal(h.pay,Math.round(7200*(1+chosen.payPercent/100)*(.7+78*.004)));
+ assert.equal(done.money,99850+h.pay);
+});
+test('Each incident path can complete both careers without violating saves or minting repeat wages',()=>{
+ for(const [id,incident] of Object.entries(INCIDENTS)){
+  const c=contractById(id)!;
+  for(const choice of [0,1,2]){
+   let s=fresh();s.flagship[c.owner].completed=10;s.flagship[c.owner].reputation=100;
+   s=accept(s,c.owner,id);s=finish(start(s,c.owner),c.owner).state;
+   const answer=applyFlagship(s,c.owner,{type:'flagship_decide',id:s.flagship[c.owner].project!.id,choice});assert.ok(answer.ok);s=answer.state;
+   for(let i=1;i<c.stages.length;i++){
+    s.characters[c.owner].energy=100;s.characters[c.owner].hunger=100;
+    const running=start(s,c.owner,1);
+    assert.equal(running.activeShifts[c.owner]!.hours,4+(i===1?incident.choices[choice].extraHours:0));
+    assert.ok(validStageMark(running.flagship,c.owner,c.stages[i].job,running.activeShifts[c.owner]!.flagship));
+    s=finish(running,c.owner).state;assert.ok(validFlagship(s.flagship));
+   }
+   assert.equal(s.flagship[c.owner].project,null);assert.equal(s.flagship[c.owner].history[0].decision,choice);
+   assert.equal(s.ledger.filter(x=>x.kind==='income').length,1);
+   assert.equal(s.money,100000+s.flagship[c.owner].history[0].pay-incident.choices[choice].cost);
+  }
+ }
+});
+
+test('Negotiation over actual websocket is synchronized, charged once and cannot be replayed',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-flagship-decide-net-'));const files=openServerFiles(dir);
+ let s=accept(fresh(),'vlad','portfolio-web');s=finish(start(s,'vlad'),'vlad').state;
+ const id=s.flagship.vlad.project!.id;files.save(s);
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir});const sockets:WebSocket[]=[];
+ try{
+  const v=await enter(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);
+  const reject=next(a,m=>m.type==='error');a.send(JSON.stringify({type:'flagship_decide',id,choice:2}));await reject;
+  const sync=next(a,m=>m.type==='snapshot'&&m.state.flagship.vlad.project?.decision===2);
+  v.send(JSON.stringify({type:'flagship_decide',id,choice:2,cost:0,payPercent:1000}));await sync;
+  assert.equal(files.load().money,99850);assert.equal(files.load().flagship.vlad.project!.decision,2);
+  const replay=next(v,m=>m.type==='error');v.send(JSON.stringify({type:'flagship_decide',id,choice:2}));await replay;
+  assert.equal(files.load().money,99850);
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });

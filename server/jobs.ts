@@ -1,5 +1,5 @@
 import {startProjectStage,settleProjectStage} from './flagship';
-import {validStageMark} from '../src/shared/flagship';
+import {validStageMark,chosenIncident} from '../src/shared/flagship';
 import {recordEmotion} from '../src/shared/emotions';
 import { electronicsModel } from '../src/shared/electronics';
 import { computerDevice } from "../src/shared/computer";
@@ -33,7 +33,9 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   if(resident.hunger<20)return {ok:false,reason:'Перед сменой нужно поесть'};
   const spec=JOBS[id];
   if(flagship!==undefined&&(!home||!validStageMark(source.flagship,role,id,flagship)))return {ok:false,reason:'Этап проекта недоступен'};
-  const hours=flagship!==undefined?(flagship as import('../src/shared/flagship').StageMark).approach===1?4:3:randomInt(spec.hoursMin,spec.hoursMax+1);
+  const marker=flagship as import('../src/shared/flagship').StageMark|undefined;
+  const extra=marker?.stage===1?chosenIncident(source.flagship[role].project!)?.extraHours??0:0;
+  const hours=marker?(marker.approach===1?4:3)+extra:randomInt(spec.hoursMin,spec.hoursMax+1);
   const targetPay=randomInt(spec.payMin,spec.payMax+1);
   const state=structuredClone(source);
   const startedAt=totalGameMinutes(state.clock)+(home?Math.max(0,Math.ceil(travelMinutes)):0);

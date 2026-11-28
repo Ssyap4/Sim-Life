@@ -1413,7 +1413,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         lastIntent.set(role, pauseTimers.now());
         return;
       }
-      if(message.type==='flagship_accept'||message.type==='flagship_cancel'){
+      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'){
         commitLife();const result=applyFlagship(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить проект'});return;}

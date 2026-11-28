@@ -1,4 +1,4 @@
-import {APPROACHES,availableContracts,contractById,validStageMark,type StageMark} from '../src/shared/flagship';
+import {APPROACHES,availableContracts,contractById,validStageMark,pendingIncident,chosenIncident,type StageMark} from '../src/shared/flagship';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import type {ShiftAssignment} from '../src/shared/jobs';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -15,8 +15,17 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
   next.project={id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};
   s.revision++;return {ok:true as const,state:s,message:'Принят проект: '+c.title};
  }
+ if(command.type==='flagship_decide'&&p.project&&command.id===p.project.id){
+  const a=next.project!,incident=pendingIncident(a);
+  if(!incident||typeof command.choice!=='number'||!Number.isInteger(command.choice)||!incident.choices[command.choice])return deny('Решение уже принято или недоступно');
+  const choice=incident.choices[command.choice];
+  if(s.money<choice.cost)return deny('Недостаточно денег на дополнение');
+  a.decision=command.choice;a.deadline+=choice.extraMinutes;a.spent+=choice.cost;
+  if(choice.cost){s.money-=choice.cost;addLedger(s,role,'expense','work',choice.cost,'Дополнение · '+contractById(a.contract)!.title);}
+  s.revision++;return {ok:true as const,state:s,message:choice.feedback};
+ }
  if(command.type==='flagship_cancel'&&p.project&&command.id===p.project.id){
-  const a=next.project!;next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true});
+  const a=next.project!;next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.decision===undefined?{}:{decision:a.decision})});
   next.history=next.history.slice(-40);next.project=null;next.reputation=clamp(next.reputation-3);s.revision++;
   return {ok:true as const,state:s,message:'Проект отменён. Оплата не начислена.'};
  }
@@ -37,13 +46,14 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  const p=s.flagship[role],a=p.project!,c=contractById(a.contract)!;
  if(early)return {payment:0,message:'Этап прерван. Прогресс проекта сохранён, этап можно повторить.'};
  const quests=shift.quests??[],accuracy=quests.length?quests.filter(q=>q.result==='correct').length/quests.length:0;
- const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy);
+ const decision=chosenIncident(a);
+ const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(m.stage===1?(decision?.quality??0):0));
  a.scores.push(score);
  if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%. Оплата при сдаче.'};
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);
- const late=now>a.deadline, payment=Math.round(c.pay*(.7+quality*.004)*(late ? .8 : 1));
+ const late=now>a.deadline, payment=Math.round(c.pay*(1+(decision?.payPercent??0)/100)*(.7+quality*.004)*(late ? .8 : 1));
  p.completed++;p.reputation=clamp(p.reputation+(quality>=80&&!late?5:quality>=65?1:-3));
- p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false});
+ p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.decision===undefined?{}:{decision:a.decision})});
  p.history=p.history.slice(-40);p.project=null;
  s.money+=payment;addLedger(s,role,'income','work',payment,'Проект · '+c.title);
  return {payment,message:c.title+' · сдан '+(late?'с опозданием':'в срок')+' · качество '+quality+'% · '+formatRub(payment)};
