@@ -960,3 +960,44 @@ test('Abandoned product costs remain in the business after retry without double 
  const wrong=structuredClone(s.flagship);wrong.alina.abandonedProductSpent=1;assert.equal(validFlagship(wrong),false);
  const dir=mkdtempSync(join(tmpdir(),'sim-product-abandoned-'));try{const files=openServerFiles(dir);files.save(s);assert.equal(files.load().flagship.vlad.abandonedProductSpent,2850);}finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {advanceLife} from '../life';
+import {isCarReturn,recordCarRide} from '../../src/shared/carRide';
+import {MINI_PARKING,MINI_APPROACH,CAR_PARKING} from '../../src/shared/locations';
+import {buildMiniCooper} from '../../src/game/MiniCooperArt';
+test('Two independent cars allow both flagship careers to travel and return in either order',()=>{
+ for(const first of ['vlad','alina'] as const){
+  let s=qualifiedProductState();s.flagship.vlad.studio={name:'Kubor Digital',foundedAt:gameMinutes(s.clock),completed:0,revenue:0,spent:DEV_STUDIO_PRICE};
+  const move=(role:CharacterId,cmd:Record<string,unknown>)=>{const before=s,r=applyWorld(s,role,cmd,true);assert.ok(r.ok,r.ok?'':r.reason);s=r.state;assert.ok(validWorld(s.world));return before;};
+  const second=first==='vlad'?'alina':'vlad';const balance=s.money;
+  Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));
+  Object.assign(s.characters.alina,approachFor(stationById('home','alina-car')!,'alina'));
+  assert.equal(applyWorld(s,'vlad',{type:'car_travel',place:'dev-studio',car:'mini'}).ok,false);
+  const ride=(role:CharacterId)=>{const prev=move(role,{type:'car_travel',place:role==='vlad'?'dev-studio':'salon',...(role==='alina'?{car:'mini'}:{})});recordCarRide(prev,s,[role],1000);assert.equal(s.world.carRides![role]!.vehicle,role==='alina'?'mini':undefined);};
+  ride(first);ride(second);assert.equal(s.world.carDriver,'vlad');assert.equal(s.world.miniDriver,'alina');assert.equal(s.world.places.vlad,'dev-studio');assert.equal(s.world.places.alina,'salon');assert.equal(s.money,balance);
+  const dir=mkdtempSync(join(tmpdir(),'sim-two-cars-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.world.carDriver,'vlad');assert.equal(s.world.miniDriver,'alina');}finally{rmSync(dir,{recursive:true,force:true});}
+  s=advanceLife(s,120,['vlad','alina']);assert.ok(s.characters.vlad.hunger<100&&s.characters.alina.hunger<100);
+  const returnHome=(role:CharacterId)=>{const place=role==='vlad'?'dev-studio':'salon',via=role==='vlad'?'studio-exit':'salon-exit';move(role,{type:'approach',place,station:via});const prev=move(role,{type:'travel',place:'district',via});assert.ok(isCarReturn(prev,s,role));recordCarRide(prev,s,[role],2000);assert.equal(s.world.carRides![role]!.vehicle,role==='alina'?'mini':undefined);assert.equal(s.world.places[role],'home');};
+  returnHome(first);assert.equal(s.world.places[second],second==='vlad'?'dev-studio':'salon');assert.equal(s.world.carDriver,first==='vlad'?undefined:'vlad');assert.equal(s.world.miniDriver,first==='alina'?undefined:'alina');
+  returnHome(second);assert.equal(s.world.carDriver,undefined);assert.equal(s.world.miniDriver,undefined);assert.equal(s.money,balance);
+ }
+ const s=fresh();const mini=buildMiniCooper();mini.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(mini),size=bounds.getSize(new THREE.Vector3());
+ assert.ok(size.x<2.1&&size.z<4.2&&size.y<1.8);assert.ok(Math.abs((bounds.min.x+bounds.max.x)/2-MINI_PARKING.x)<.05);assert.ok(bounds.min.x>CAR_PARKING.x+1.23);
+ assert.ok(planWalk(approachFor(stationById('home','family-car')!,'vlad'),MINI_APPROACH,placeObstacles('home',s.furnishing),floorFor('home')),'Mini parking approach reachable');
+});
+test('Both beginners finish independent work on a shared life clock without artificial needs resets',()=>{
+ let s=fresh();s=accept(accept(s,'vlad','coffee-site'),'alina','care-first');const initial=s.money;
+ for(let stage=0;stage<2;stage++){
+  s=start(start(s,'vlad',1),'alina',1);
+  const a=s.activeShifts.alina!,v=s.activeShifts.vlad!;
+  const events=[...([['vlad',v],['alina',a]] as const).flatMap(([role,shift])=>(shift.quests??[]).map(run=>({role,shift,run,at:run.at}))),{at:v.endsAt},{at:a.endsAt}].sort((a,b)=>a.at-b.at);
+  for(const e of events){const delta=e.at-gameMinutes(s.clock);if(delta>0)s=advanceLife(s,delta,['vlad','alina']);
+   if('run' in e){const result=answerHomeQuest(s,e.role,e.run.nonce,correctQuestChoice(homeQuestContent(e.shift,e.run)!,e.run));assert.ok(result.ok);s=result.state;}
+   s=settleCompletedShifts(s).state;
+  }
+ }
+ assert.equal(s.flagship.vlad.completed,1);assert.equal(s.flagship.alina.completed,1);
+ assert.equal(s.money,initial+s.flagship.vlad.history[0].pay+s.flagship.alina.history[0].pay);
+ assert.ok(s.characters.vlad.hunger<100&&s.characters.alina.hunger<100);assert.ok(s.characters.vlad.bladder<100&&s.characters.alina.bladder<100);
+ assert.ok(validFlagship(s.flagship));console.log('COOP_CLOCK',JSON.stringify({money:s.money,clock:s.clock,vladHunger:s.characters.vlad.hunger,alinaHunger:s.characters.alina.hunger,vladBladder:s.characters.vlad.bladder,alinaBladder:s.characters.alina.bladder}));
+});

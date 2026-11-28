@@ -105,7 +105,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (send({ type: 'travel', place: destination, via, dog })) { close(); closeMap(); }
   }
   function go(destination:PlaceId,dog=false):boolean {
-    if((state?.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&destination!=='home')return false;
+    if((state?.world.carDriver===role||state?.world.miniDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&destination!=='home')return false;
     const target=location==='home'?stationById('home','home-gate'):
       location==='district'?stationById('district',destination==='home'?'district-gate':districtStation(destination)):
       STATIONS[location].find(site=>site.action.kind==='door'&&site.action.destination==='district');
@@ -131,10 +131,10 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const id = key as PlaceId;
       if (isCareerPlace(id)||(id==='fitness'||id==='clinic'||id==='salon'||id==='dev-studio'||id==='barber'||id==='grooming'||id==='spa'||id==='venue'||id==='lake'||id==='resort')&&location!==id) continue;
       const here=location===id;
-      const entry = button('', () => go(id), here || !!state.activeShifts[role] || Boolean(state.careers.residents[role].shift) || ((state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id!=='home'));
+      const entry = button('', () => go(id), here || !!state.activeShifts[role] || Boolean(state.careers.residents[role].shift) || ((state.world.carDriver===role||state.world.miniDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id!=='home'));
       entry.dataset.place = id;
       entry.append(element('strong', '', destination.icon + ' ' + destination.name),
-        element('small', '', here ? 'Вы здесь' : (state.world.carDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id==='home'?'Вернуться домой':destination.detail));
+        element('small', '', here ? 'Вы здесь' : (state.world.carDriver===role||state.world.miniDriver===role||(location==='fitness'||location==='clinic'||location==='salon'||location==='dev-studio'||location==='barber'||location==='grooming'||location==='spa'||location==='venue'||location==='lake'||location==='resort'))&&id==='home'?'Вернуться домой':destination.detail));
       grid.append(entry);
     }
     map.append(grid);
@@ -270,7 +270,16 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       for(const id of place.world.renovation?.samples??[])options.append(element('small','',coveringById(id)?.name??''));
     }else if(kind==='car'){
       options.classList.add('car-destination-options');
-      if(place.world.carDriver){
+      if(station.id==='alina-car'){
+        if(role!=='alina')options.append(element('small','','Это личный автомобиль Алины'));
+        else if(place.world.miniDriver)options.append(element('small','','Mini Cooper сейчас в поездке'));
+        else {options.append(element('small','','Куда поедем на Mini Cooper?'));
+          for(const destination of ['salon','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic'] as const)options.append(button(PLACES[destination].icon+' '+PLACES[destination].name,()=>{if(send({type:'car_travel',place:destination,car:'mini'}))close();}));
+          options.append(button('SPA · '+formatRub(SPA_PASSES.single.price),()=>{if(send({type:'car_travel',place:'spa',car:'mini'}))close();},place.money<SPA_PASSES.single.price));
+          for(const [id,p] of Object.entries(LAKE_PASSES)){const pass=id as LakePass;for(const dog of [false,true])options.append(button('Лесное озеро · '+p.name+(dog?' · с Верделлом':'')+' · '+formatRub(p.single),()=>{if(send({type:'car_travel',place:'lake',car:'mini',pass,...(dog?{dog:true}:{})}))close();},place.money<p.single||dog&&!!place.world.dogWalker));}
+          for(const pet of ['verdell','simba'] as const){options.append(button('Пушистый люкс · '+(pet==='verdell'?'Верделл':'Симба'),()=>{if(send({type:'car_travel',place:'grooming',pet,car:'mini'}))close();},!!place.world.groomVisit||!!place.world.vetVisit),button('Лапа и хвост · '+(pet==='verdell'?'Верделл':'Симба'),()=>{if(send({type:'car_travel',place:'work-clinic',pet,car:'mini'}))close();},!!place.world.groomVisit||!!place.world.vetVisit));}
+        }
+      }else if(place.world.carDriver){
         options.append(element('small','','Машина сейчас в поездке'));
       }else if(carPage==='lake'){
         options.classList.add('car-lake-options');

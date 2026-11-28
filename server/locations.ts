@@ -70,9 +70,10 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
+    (w.miniDriver===undefined||w.miniDriver==='alina'&&w.carDriver!=='alina'&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','grooming','spa','lake','work-clinic'].includes(w.places!.alina)) &&
     (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
-    (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&w.carDriver===w.groomVisit.owner&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
-    (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&w.carDriver===w.vetVisit.owner&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
+    (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&(w.carDriver===w.groomVisit.owner||w.miniDriver===w.groomVisit.owner)&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
+    (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'||w.miniDriver&&w.places![w.miniDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&(w.carDriver===w.vetVisit.owner||w.miniDriver===w.vetVisit.owner)&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.fishing===undefined||validFishing(w.fishing)) &&
     (w.lake===undefined?ROLES.every(r=>w.places![r]!=='lake'):validLake(w.lake)&&ROLES.every(r=>!!w.lake?.[r]===(w.places![r]==='lake'))) &&
     (w.resort===undefined?ROLES.every(r=>w.places![r]!=='resort'):validResort(w.resort)&&ROLES.every(r=>w.resort!.guests.includes(r)===(w.places![r]==='resort'))) &&
@@ -426,12 +427,18 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const item=command.item;if(!isResortGrill(item)||!resortAccess(source,role)||!at(source,role,stationById('resort','resort-bar')))return fail('Подойди к бару комплекса и выбери набор для мангала');const d=RESORT_GRILL[item],v=source.world.resort!;if((v.raw?.[item]??0)>=3)return fail('На кухне уже есть три набора');if(source.money<d.price)return fail('Недостаточно денег');const next=structuredClone(source),stock=next.world.resort!.raw??={};stock[item]=(stock[item]??0)+1;next.money-=d.price;addLedger(next,role,'expense','groceries',d.price,'Лазурный берег · '+d.name);return done(next,'Набор доставлен в холодильник коттеджа · 2 порции');
   }
   if(command.type==='car_travel'){
-    if(place!=='home'||!at(source,role,stationById('home','family-car')))return fail('Сначала подойди к машине');
-    if(source.world.carDriver)return fail('Машина сейчас в поездке');
+    const mini=command.car==='mini';
+    if(command.car!==undefined&&!mini)return fail('Неизвестный автомобиль');
+    if(mini&&role!=='alina')return fail('Mini Cooper принадлежит Алине');
+    if(place!=='home'||!at(source,role,stationById('home',mini?'alina-car':'family-car')))return fail('Сначала подойди к выбранной машине');
+    if(mini?source.world.miniDriver:source.world.carDriver)return fail('Машина сейчас в поездке');
+    if(source.world.carDriver===role||source.world.miniDriver===role)return fail('Сначала верни автомобиль домой');
     if(command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='salon'&&command.place!=='dev-studio'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
     if(command.place==='dev-studio'&&(role!=='vlad'||!source.flagship.vlad.studio))return fail('Сначала открой собственную студию Влада');
     if(command.place==='salon'&&role!=='alina')return fail('Рабочее место Алины');
     if(command.place==='barber'&&role!=='vlad')return fail('BRO доступен Владу');
+    if((command.place==='work-clinic'||command.place==='grooming')&&(source.world.groomVisit||source.world.vetVisit))return fail('Семья уже на приёме с питомцем');
+    if(['spa','lake','fitness','clinic'].includes(command.place as string)&&source.world.places[neighbor]===command.place)return fail('Для совместного посещения выберите поездку вдвоём из дома');
     if((command.place==='work-clinic'||command.place==='grooming')&&(!isHealthPet(command.pet)||petAway(source,command.pet)||command.pet==='verdell'&&source.world.dogWalker))return fail('Выбери свободного питомца для поездки');
     if(command.place!=='work-clinic'&&command.place!=='grooming'&&command.pet!==undefined)return fail('Питомца можно взять только в ветеринарку');
     if(source.world.dogWalker===role)return fail('Сначала отпусти Верделла домой');
@@ -444,7 +451,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const other=neighborAt(destination);
     const arrival=other?unoccupiedDestination(spawnPoint,other,placeObstacles(destination,source.furnishing),floorFor(destination)):spawnPoint;
     if(!arrival)return fail('Вход занят вторым игроком');
-    next.world.carDriver=role;
+    if(mini)next.world.miniDriver='alina';else next.world.carDriver=role;
     next.world.places[role]=destination;
     if(destination==='grooming'&&isHealthPet(command.pet)){pausePetRoutine(next,command.pet,clockMinutes(next.clock));next.world.groomVisit={owner:role,pet:command.pet};}
     if(destination==='work-clinic'&&isHealthPet(command.pet)){pausePetRoutine(next,command.pet,clockMinutes(next.clock));next.world.vetVisit={owner:role,pet:command.pet};}
@@ -458,17 +465,18 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     return done(next,'Приехали: '+PLACES[destination].name);
   }
   if (command.type === 'travel') {
-    if(source.world.carDriver===role){
+    if(source.world.carDriver===role||source.world.miniDriver===role){
+      const mini=source.world.miniDriver===role;
       const exit=stationById(place,command.via);
       if(command.place!=='district'||exit?.action.kind!=='door'||exit.action.destination!=='district'||!at(source,role,exit))
         return fail('Выйди через дверь, чтобы вернуться к машине');
       const next=structuredClone(source);
-      const parking=approachFor(stationById('home','family-car')!,role);
+      const parking=approachFor(stationById('home',mini?'alina-car':'family-car')!,role);
       const other=neighborAt('home');
       const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing),floorFor('home')):parking;
       if(!arrival)return fail('Парковка занята');
-      delete next.world.carDriver;
-      if((place==='spa'||place==='venue'||place==='lake'||place==='resort')&&next.world.places[neighbor]===place)next.world.carDriver=neighbor;
+      if(mini)delete next.world.miniDriver;else {delete next.world.carDriver;
+      if((place==='spa'||place==='venue'||place==='lake'||place==='resort')&&next.world.places[neighbor]===place&&next.world.miniDriver!==neighbor)next.world.carDriver=neighbor;}
       if(next.world.groomVisit?.owner===role)delete next.world.groomVisit;
       if(next.world.vetVisit?.owner===role)delete next.world.vetVisit;
       if(place==='fitness'&&next.world.fitness)delete next.world.fitness[role].visit;

@@ -14,7 +14,7 @@ export const LOUNGE_DECK=rect(-3.38,6.77,4.78,3.04);
 const p=HOME_YARD.parking,g=HOME_YARD.gate;
 export const YARD_PAVING:readonly Rect[]=[
  {minX:HOUSE_ENTRY.x-.94,maxX:HOUSE_ENTRY.x+.94,minZ:HOUSE_ENTRY.z,maxZ:g.z+.09},
- {minX:p.x-1.42,maxX:p.x+1.42,minZ:p.z-2.99,maxZ:g.z+.09},
+ {minX:p.x-1.42,maxX:HOME_YARD.miniParking.x+1.32,minZ:p.z-2.99,maxZ:g.z+.09},
  {minX:HOUSE_ENTRY.x+.94,maxX:p.x-1.42,minZ:7.47,maxZ:9.03},
  {minX:LOUNGE_DECK.maxX,maxX:HOUSE_ENTRY.x-.94,minZ:6.62,maxZ:7.78},
  rect(1.96,11.27,1.12,1.17),

@@ -148,8 +148,11 @@ export const WORK_VISITORS: Partial<Record<CareerId, Point>> = {
 };
 
 export const CAR_PARKING=HOME_YARD.parking;
+export const MINI_PARKING=HOME_YARD.miniParking;
+export const MINI_APPROACH={x:MINI_PARKING.x,z:MINI_PARKING.z-2.85};
 export const CAR_APPROACH={x:CAR_PARKING.x-1.85,z:CAR_PARKING.z};
 export const HOME_STATIONS: readonly Station[] = [
+  site('alina-car','Mini Cooper Алины',MINI_PARKING.x,MINI_PARKING.z,1.94,3.98,{kind:'car'},{approach:MINI_APPROACH}),
   site('family-car','Семейный автомобиль',CAR_PARKING.x,CAR_PARKING.z,2.46,4.96,{kind:'car'},{approach:CAR_APPROACH}),
   site('home-gate','Выйти на улицу',HOME_YARD.gate.x,HOME_YARD.gate.z,1.46,.24,{kind:'door',destination:'district'},{blocks:false,approach:HOME_GATE_INSIDE}),
   site('wardrobe-alina','Шкаф Алины',-8.57,1.48,1.16,.58,{kind:'wardrobe'},{approach:{x:-8.57,z:.57}}),
@@ -487,6 +490,7 @@ export interface WorldState {
   deliveries: Delivery[];
   courierDepartAt?:number;
   carDriver?:CharacterId;
+  miniDriver?:'alina';
   carRides?:Partial<Record<CharacterId,import('./carRide').CarRide>>;
   electronics?: import('./electronics').ElectronicsState;
   renovation?: import('./renovation').RenovationState;
@@ -540,7 +544,7 @@ export type WorldCommand =
   | { type:'clothing_buy'|'clothing_wear'; look:string }
   | {type:'clothing_auto';enabled:boolean}
   | {type:'clothing_context';context:import('./previewWardrobe').OutfitContext;look:string|null}
-  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId }
+  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId;car?:'mini' }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }
   | { type: 'store_pay'; lines: BasketLine[]; sequence: number }

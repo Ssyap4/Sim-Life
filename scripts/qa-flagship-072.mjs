@@ -22,7 +22,7 @@ try{
   page.on('pageerror',e=>errors.push(e.message));
   await page.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync')){window.__qaSocket=this;this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}}};});
   try{
-   await page.goto('http://127.0.0.1:'+server.port+'/',{waitUntil:'domcontentloaded'});
+   await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded'});
    await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();
    await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
    await page.locator('#phone-btn').tap();await page.locator('#phone-overlay [data-phone-app=career]').tap();
@@ -51,6 +51,26 @@ try{
    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'job_leave_early'})));
    await page.waitForFunction(r=>window.__qaPackets.some(p=>p.type==='job_event'&&p.role===r&&p.outcome==='left_early'),role);
    assert.deepEqual(files.load().flagship[role].project.scores,[]);
+   if(role==='alina'){
+    const phone=page.locator('#phone-overlay [data-phone-close]');if(await phone.isVisible())await phone.tap();
+    await page.evaluate(()=>{document.querySelector('#game-canvas').dataset.parkingQA='both';});
+    await page.waitForFunction(()=>{const el=document.querySelector('#game-canvas'),v=JSON.parse(el.dataset.parkingVisible??'null');return v?.family===true&&v?.mini===true;},undefined,{timeout:30000});
+    await page.screenshot({path:join(out,'both-cars-parked.png')});
+    await page.evaluate(()=>{document.querySelector('#game-canvas').dataset.parkingQA='mini';});
+    await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose).target[0]-17.15)<.03);
+    await page.screenshot({path:join(out,'alina-mini-cooper.png')});
+    await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.parkingQA;window.__qaSocket.send(JSON.stringify({type:'approach',place:'home',station:'alina-car'}));});
+    const loc=page.locator('#location-panel');await loc.getByText('Куда поедем на Mini Cooper?',{exact:true}).waitFor({timeout:45000});await page.screenshot({path:join(out,'alina-mini-menu.png')});
+    await loc.getByRole('button',{name:/Студия|салон/i}).first().tap();
+    await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.miniDriver==='alina'&&p.state.world.places.alina==='salon'),undefined,{timeout:30000});
+    assert.equal(files.load().world.carDriver,undefined);assert.equal(files.load().world.carRides.alina.vehicle,'mini');
+    await page.locator('#car-ride').waitFor({state:'hidden',timeout:30000});
+    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'approach',place:'salon',station:'salon-exit'})));
+    await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='world_path'&&p.station==='salon-exit'),undefined,{timeout:30000});
+    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'travel',place:'district',via:'salon-exit'})));
+    await page.waitForFunction(()=>window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state.world.places.alina==='home',undefined,{timeout:30000});
+    assert.equal(files.load().world.miniDriver,undefined);
+   }
    reports.push({role,width,height,accepted:true,started:true,earlyLeavePreserved:true,clientCard:true});
   }finally{await page.close();}
  }

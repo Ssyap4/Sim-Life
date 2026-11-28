@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {buildFamilyCar} from './FamilyCarArt';
+import {buildMiniCooper} from './MiniCooperArt';
 import {batchRigidParts} from './ArtKit';
 import {weatherAt} from '../shared/weather';
 import type {GameClock} from '../shared/life';
@@ -11,6 +12,7 @@ export class CarRideScene {
   readonly scene=new THREE.Scene();
   readonly camera=new THREE.PerspectiveCamera(53,1,.1,135);
   private readonly car=buildFamilyCar(true);
+  private readonly mini=buildMiniCooper(true);
   private readonly headlamps:THREE.SpotLight[]=[];
   private readonly ground=new THREE.MeshStandardMaterial({color:0x829c64});
   private readonly road=new THREE.MeshStandardMaterial({color:0x525b62});
@@ -116,7 +118,7 @@ export class CarRideScene {
       }
       batchRigidParts(segment);
     }
-    this.car.position.set(1.7,.025,0);this.car.rotation.y=0;scene.add(this.car);
+    this.car.position.set(1.7,.025,0);this.car.rotation.y=0;scene.add(this.car);this.mini.position.set(1.7,.025,0);this.mini.rotation.y=0;this.mini.visible=false;scene.add(this.mini);
     const shade=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x171d24,transparent:true,opacity:.32,depthWrite:false}));shade.rotation.x=-Math.PI/2;shade.position.set(1.7,.018,0);shade.scale.set(1.12,2.52,1);scene.add(shade);
     const lightMat=new THREE.MeshBasicMaterial({color:0xfff0cc});
     const rearMat=new THREE.MeshBasicMaterial({color:0xc23836});
@@ -130,7 +132,9 @@ export class CarRideScene {
     this.precipitation.frustumCulled=false;scene.add(this.precipitation);
   }
   frame(ride:CarRide,clock:GameClock,aspect:number,now=Date.now()):void{
-    const key=ride.startedAt+':'+ride.to;
+    const mini=ride.vehicle==='mini';this.car.visible=!mini;this.mini.visible=mini;
+    for(const [i,l] of this.headlamps.entries())l.position.set(1.7+(i===0?-1:1)*(mini?.56:.69),mini?.88:1.02,mini?1.98:2.45);
+    const key=ride.startedAt+':'+ride.to+':'+(ride.vehicle??'family');
     if(key!==this.key){
       this.key=key;
       const w=weatherAt(clock),night=clock.minute<360||clock.minute>=1200,evening=!night&&(clock.minute>=1080||clock.minute<450);
@@ -160,8 +164,8 @@ export class CarRideScene {
     }
     const p=rideProgress(ride,now),t=p*(ride.endsAt-ride.startedAt)/1000;
     for(let i=0;i<this.segments.length;i++)this.segments[i].position.z=((i*24-t*14+72)%216+216)%216-72;
-    this.car.position.y=.025+Math.sin(t*9)*.012;
-    for(const child of this.car.children)if(child.name==='travel-wheel')child.rotation.x=t*14/.43;
+    const model=mini?this.mini:this.car;model.position.y=.025+Math.sin(t*9)*.012;
+    for(const child of model.children)if(child.name==='travel-wheel')child.rotation.x=t*14/(mini?.31:.43);
     const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
     const angle=reduced?-.42:-.42-2.05*(.5-.5*Math.cos(p*Math.PI));
     const nextAspect=Math.max(.35,aspect);if(this.camera.aspect!==nextAspect){this.camera.aspect=nextAspect;this.camera.updateProjectionMatrix();}

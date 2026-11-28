@@ -179,6 +179,7 @@ export const HOME_DECOR = [
 export const HOME_YARD = {
   gate: { x: HOUSE_ENTRY.x, z: HOME_FLOOR.maxZ+.36, width: 1.46 },
   parking: { x: 14.2, z: 8.63 },
+  miniParking: { x: 17.15, z: 8.63 },
   sideOpening: { minZ: 6.85, maxZ: 9.65 },
   planter: { x: -5.73, z: 8.15 },
 };
@@ -196,6 +197,7 @@ export const HOME_STRUCTURE_OBSTACLES = [
   { minX:5.68,maxX:6.22,minZ:HOUSE_ENTRY.z,maxZ:HOME_YARD.sideOpening.minZ },
   { minX:5.68,maxX:6.22,minZ:HOME_YARD.sideOpening.maxZ,maxZ:10.10 },
   homeFootprint(HOME_YARD.parking, -.99, .99, 2.25, 2.79),
+  homeFootprint(HOME_YARD.miniParking,-.82,.82,1.94,2.18),
   homeFootprint(LOUNGE_HOOKAH_BASE,-.24,.24,-.24,.24),
   homeFootprint(HOME_YARD.planter, -.45, .50, -2.11, 2.11),
 ];

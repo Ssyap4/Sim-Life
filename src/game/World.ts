@@ -31,6 +31,7 @@ import { gameAudio } from './GameAudio';
 import { cafeSeatAt } from '../shared/locations';
 import { HomeEffects } from './HomeEffects';
 import { buildFamilyCar } from './FamilyCarArt';
+import {buildMiniCooper} from './MiniCooperArt';
 import {CarRideScene} from './CarRideScene';
 import type {CarRide} from '../shared/carRide';
 import { buildHomeWing } from './HomeWing';
@@ -220,6 +221,7 @@ export class World {
   }
   private readonly sleepingOffline = new Set<CharacterId>();
   private familyCar!: THREE.Group;
+  private miniCar!: THREE.Group;
   private readonly rememberedBeds=new Map<CharacterId,SleepBedId>();
   private readonly homeLeisure = new Set<CharacterId>();
   private readonly petRoutines = new Map<PetId, string>();
@@ -2100,6 +2102,7 @@ export class World {
     this.familyCar=buildFamilyCar();
     this.scene.add(this.familyCar);
     this.trackStation(this.stationMeshes,'family-car',this.familyCar);
+    this.miniCar=buildMiniCooper();this.scene.add(this.miniCar);this.trackStation(this.stationMeshes,'alina-car',this.miniCar);
     this.register('grill', this.yard.grill, points.grill);
     polishFurniture(this.yard.table,false);
     this.register('yardTable', this.yard.table, points.yardTable);
@@ -2821,6 +2824,7 @@ export class World {
     if(place==='lake'&&dog.visible&&previous&&((state.pets.verdell.treats?.used??0)>(previous.pets.verdell.treats?.used??0))){this.pets.verdell.react('treat');this.parkDogUntil=this.visualSeconds+5;this.lakeDogMode='';}
     if (place === 'home') {
       this.familyCar.visible=!state.world.carDriver;
+      this.miniCar.visible=!state.world.miniDriver;
       const top=diningSurface(state);
       for (const station of ['table','yardTable'] as const) {
         this.dirtyVisuals[station].forEach((plate,index)=>{
@@ -3641,6 +3645,7 @@ export class World {
       const view=v?views[this.place]?.[v]:undefined;
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
     }
+    if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.parkingQA){const mini=this.canvas.dataset.parkingQA==='mini';this.controls.target.set(mini?17.15:15.65,.72,8.63);this.camera.position.set(mini?13.5:15.65,mini?4.8:10.4,mini?3.8:-4.7);this.camera.lookAt(this.controls.target);this.canvas.dataset.parkingVisible=JSON.stringify({family:this.familyCar.visible,mini:this.miniCar.visible});}
     if(this.cameraQA&&this.place==='dev-studio'&&this.canvas.dataset.devStudioView){
       const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>= {overview:{target:[0,.8,-.4],eye:[12,15.5,20.7]},desk:{target:[-2.95,.85,-2.55],eye:[-.05,3.8,2.1]},brand:{target:[0,2.05,-4.75],eye:[.6,3.55,3.5]},meeting:{target:[2.8,.75,-1.85],eye:[6,3.8,2.3]},rack:{target:[4.72,1.05,-4.13],eye:[4.8,3.0,.6]},rest:{target:[-3.85,.60,2.35],eye:[-.3,3.0,6.4]},team:{target:[3.4,.95,2.18],eye:[7.0,4.2,6.7]},frontend:{target:[2.35,1.25,2.58],eye:[.65,2.45,1.25]},qa:{target:[4.45,1.25,2.58],eye:[6.1,2.45,1.25]},qaFront:{target:[4.45,1.57,2.69],eye:[4.45,1.86,2.16]},qaSide:{target:[4.45,1.57,2.69],eye:[5.47,1.62,2.69]},qaTop:{target:[4.45,1.57,2.69],eye:[4.47,2.65,2.38]},qaBack:{target:[4.45,1.57,2.69],eye:[4.45,1.82,3.75]}};
       const view=views[this.canvas.dataset.devStudioView];if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}

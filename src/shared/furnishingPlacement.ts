@@ -119,7 +119,7 @@ export function checkFurniturePlacement(state:GameState,candidate:PlacedFurnitur
   const outdoor=product.category==='leisure'&&physical.minZ>=HOUSE.maxZ+.55&&physical.maxZ<=HOME_FLOOR.maxZ-.25&&physical.minX>=HOME_FLOOR.minX+.25&&physical.maxX<=HOME_FLOOR.maxX-.25;
   if(candidate.sku==='oasis-terrace'||candidate.sku==='oasis-pool'){
     if(!outdoor)return deny('Этот предмет можно поставить только во дворе');
-    const parking={minX:HOME_YARD.parking.x-1.42,maxX:HOME_YARD.parking.x+1.42,minZ:HOME_YARD.parking.z-2.99,maxZ:HOME_YARD.parking.z+2.99};
+    const parking={minX:HOME_YARD.parking.x-1.42,maxX:HOME_YARD.miniParking.x+1.32,minZ:HOME_YARD.parking.z-2.99,maxZ:HOME_YARD.parking.z+2.99};
     const passage={minX:2,maxX:12.8,minZ:7.47,maxZ:9.03};
     const gateWalk={minX:HOUSE_ENTRY.x-.98,maxX:HOUSE_ENTRY.x+.98,minZ:HOUSE_ENTRY.z,maxZ:HOME_YARD.gate.z};
     if(intersects(physical,parking)||intersects(physical,passage)||intersects(physical,gateWalk))return deny('Оставь свободными парковку и дорожку');

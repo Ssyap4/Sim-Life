@@ -307,6 +307,10 @@ export function buildYard(scene: THREE.Scene) {
   const grounds=new THREE.Group();grounds.name="Yard landscape";yard.add(grounds);
   const landscape=buildYardLandscape(grounds);
   const {parking}=HOME_YARD;
+  const mini=HOME_YARD.miniParking;
+  for(const dx of [-1.12,1.12])shape(yard,[.055,.006,4.32],[mini.x+dx,.017,mini.z+.08],C.paper,cube);
+  shape(yard,[2.24,.006,.055],[mini.x,.017,mini.z+2.10],C.paper,cube);
+  shape(yard,[1.45,.105,.14],[mini.x,.054,mini.z+2.28],0x8a7e6d,softCube);
   for (const dx of [-1.23, 1.23]) {
     shape(yard, [.055, .006, 4.69], [parking.x + dx, .017, parking.z + .08], C.paper, cube);
   }
