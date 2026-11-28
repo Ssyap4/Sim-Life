@@ -60,10 +60,11 @@ test('Two actual Blender NPC exports preserve seated head targets, detailed mesh
   const spec=SALON_PILOTS[id],filename='neighbor-'+String(spec.index+1).padStart(2,'0')+'.glb';
   const bytes=await readFile(new URL('../../src/assets/neighbors/'+filename,import.meta.url));
   const loader=new GLTFLoader(),model=createSalonPilot(await loader.parseAsync(Uint8Array.from(bytes).buffer,''),id);
-  assert.ok(model.face.geometry.attributes.position.count>2000);assert.ok(model.hair.geometry.attributes.position.count>1000);
+  assert.ok(model.face.geometry.attributes.position.count>2000);assert.ok(model.hair.geometry.attributes.position.count>3500);assert.ok(model.hairDetail.scalp>600&&model.hairDetail.curtainVertices>3500&&model.hairDetail.triangles<10000);
   for(const wash of [false,true]){
    model.update(0,35,wash,true);const p=salonPose(wash),point=model.head.getWorldPosition(new THREE.Vector3());
    assert.ok(point.distanceTo(new THREE.Vector3(p.head.x,p.head.y,p.head.z))<.00001);
+   for(const name of ['WristL','WristR']){const w=model.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());assert.ok(w.y>.58&&w.y<.85,'Hands rest near lap '+w.y);}
    const hair=model.hair.geometry.attributes.position,old=Float32Array.from(hair.array);
    model.update(0,90,wash,true);assert.ok(old.some((v,i)=>Math.abs(v-hair.array[i])>.0001));
    assert.ok(Array.from(hair.array).every(Number.isFinite));

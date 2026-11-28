@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {SALON_CLIENTS,type SalonClient} from '../shared/salon';
 import {salonPose} from './SalonMotion';
+import {buildSalonHairGeometry} from './SalonHair';
 
 // Reuse original Blender exports; each salon instance owns its geometry/materials.
 export const SALON_PILOTS={
@@ -25,37 +26,53 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const hair=skins.find(m=>m.name.startsWith('Styled_hair')||m.name.startsWith('Styled hair')||(!Array.isArray(m.material)&&m.material.name.startsWith('Neighbor hair')));
  const face=skins.find(m=>m.morphTargetDictionary?.CloseLids!==undefined);
  if(!hair||!face||!(hair.material instanceof THREE.MeshStandardMaterial))throw new Error('Salon NPC hair/face missing');
+ const hairDetail=buildSalonHairGeometry(hair,head,id==='care-curly');
  const hairMat=hair.material,positions=hair.geometry.getAttribute('position'),colors=hair.geometry.getAttribute('color');
  if(!colors)throw new Error('Salon NPC missing vertex pigment');
  const base=Float32Array.from(positions.array),headY=head.position.y;
  // Uniform seated scale; retain original proportions and a shared hand target.
  const scale=.73/(headY-hip);scene.scale.setScalar(scale);scene.position.y=-hip*scale;root.add(scene);
- const tint=new THREE.Color(SALON_CLIENTS[id].color),shade=new THREE.Color();
+ const tint=new THREE.Color(SALON_CLIENTS[id].color).lerp(new THREE.Color(id==='ref-friend'?0x805a44:0x5d4537),.22),shade=new THREE.Color();
  for(let i=0;i<colors.count;i++){
   const luminance=.2126*colors.getX(i)+.7152*colors.getY(i)+.0722*colors.getZ(i);
-  shade.copy(tint).multiplyScalar(THREE.MathUtils.clamp(.56+luminance*2.7,.58,1.22));
+  shade.copy(tint).multiplyScalar(THREE.MathUtils.clamp(.64+luminance*1.95,.64,1.10));
   colors.setXYZ(i,shade.r,shade.g,shade.b);
  }
  colors.needsUpdate=true;hairMat.metalness=0;
  for(const mesh of skins){mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=true;}
  // Light fabric cape follows Chest, not the stationary chair or the head.
- const rings=[[headY-.20,.083,.073],[headY-.28,.19,.12],[headY-.38,.255,.17],[hip+.23,.26,.23],[hip+.10,.235,.25]];
- const vertices:number[]=[],indices:number[]=[],sides=40;
- for(const [i,[y,rx,rz]] of rings.entries())for(let j=0;j<=sides;j++){
-  const a=j/sides*Math.PI*2,fold=Math.sin(a*7+i*.42)*.008*i/4;
-  vertices.push(Math.sin(a)*(rx+fold),y-.035*Math.max(0,Math.cos(a))*i/4,Math.cos(a)*(rz+fold)+.025*i/4);
-  if(i&&j){const k=i*(sides+1)+j;indices.push(k-sides-2,k-1,k,k-sides-2,k,k-sides-1);}
+ const sides=48,rows=7,vertices=new Float32Array(rows*(sides+1)*3),indices:number[]=[];
+ for(let i=1;i<rows;i++)for(let j=1;j<=sides;j++){const k=i*(sides+1)+j;indices.push(k-sides-2,k-1,k,k-sides-2,k,k-sides-1);}
+ const geo=new THREE.BufferGeometry();const capePosition=new THREE.BufferAttribute(vertices,3);geo.setAttribute('position',capePosition);geo.setIndex(indices);
+ const cape=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:design.cape,roughness:.93,side:THREE.DoubleSide}));cape.name='Salon fabric cape';cape.receiveShadow=true;chest.add(cape);
+ function dressCape(wash:boolean){
+  const rings=[
+   [headY-.212,.084,.085,.075],
+   [headY-.254,.145,.135,.109],
+   [headY-.335,.325,.207,.142],
+   [hip+.33,.332,.244,.125],
+   [hip+.21,.337,wash?.25:.31,.107],
+   [hip+.10,.315,wash?.23:.39,.095],
+   [hip+.046,.294,wash?.21:.44,.082],
+  ];
+  for(const [i,[y,rx,front,back]] of rings.entries())for(let j=0;j<=sides;j++){
+   const a=j/sides*Math.PI*2,c=Math.cos(a),fold=Math.sin(a*7+i*.42)*.008*i/6;
+   capePosition.setXYZ(i*(sides+1)+j,Math.sin(a)*(rx+fold),y-.012*Math.max(0,c)*i/6,c*((c>0?front:back)+fold));
+  }
+  capePosition.needsUpdate=true;geo.computeVertexNormals();geo.computeBoundingSphere();
  }
- const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));geo.setIndex(indices);geo.computeVertexNormals();
- const cape=new THREE.Mesh(geo,new THREE.MeshStandardMaterial({color:design.cape,roughness:.92,side:THREE.DoubleSide}));cape.name='Salon fabric cape';cape.receiveShadow=true;chest.add(cape);
- for(const side of ['L','R']){
-  joint('Thigh'+side).rotation.x=-1.42;joint('Knee'+side).rotation.x=1.65;joint('Ankle'+side).rotation.x=-.23;
-  joint('Arm'+side).rotation.x=-.24;joint('Arm'+side).rotation.z=side==='L'?.10:-.10;joint('Elbow'+side).rotation.x=-1.20;
+ const joints=['L','R'].map(side=>({side,arm:joint('Arm'+side),elbow:joint('Elbow'+side),thigh:joint('Thigh'+side),knee:joint('Knee'+side),ankle:joint('Ankle'+side)}));
+ for(const limb of joints){
+  limb.thigh.rotation.x=-1.42;limb.knee.rotation.x=1.65;limb.ankle.rotation.x=-.23;
+  limb.arm.rotation.z=limb.side==='L'?.10:-.10;
  }
+ let capeWash:boolean|undefined;
  const pivot=new THREE.Vector3(0,hip,0),offset=new THREE.Vector3(),target=new THREE.Vector3(),actual=new THREE.Vector3();
  let key='';
  function update(seconds:number,score:number,wash:boolean,working:boolean){
   const pose=salonPose(wash);root.position.set(pose.x,.70,pose.z);
+  for(const limb of joints){limb.arm.rotation.x=wash?.55:-.15;limb.elbow.rotation.x=wash?-1.0:-.95;}
+  if(capeWash!==wash){capeWash=wash;dressCape(wash);}
   chest.rotation.x=pose.tilt;offset.copy(pivot).applyQuaternion(chest.quaternion);chest.position.copy(pivot).sub(offset);
   head.rotation.y=working?0:.025*Math.sin(seconds*.65);
   // Align the original head bone to the existing common contact anchor.
@@ -90,5 +107,5 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
   weights[dict.CloseLids]=wash?.8:blink;
   if(dict.Smile!==undefined)weights[dict.Smile]=working?.06:.12+.12*smooth;
  }
- return {root,head,hair,face,scale,update,dispose:()=>{root.removeFromParent();releaseSalonAsset(scene);}};
+ return {root,head,hair,face,scale,hairDetail,update,dispose:()=>{root.removeFromParent();releaseSalonAsset(scene);}};
 }
