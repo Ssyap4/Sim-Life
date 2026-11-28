@@ -1,6 +1,6 @@
 import {launchMarket} from '../src/shared/devMarket';
 import {collectReviews,completeMarketUpdate,initialMarket,isFocus,FOCUS_LABELS} from '../src/shared/productMarket';
-import {productSpec,customProductRef,isProductPlatform,platformCost,productUpdateLimit,productUpdateWait,productUpdateCost,normalizeProductName,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
+import {sequelDenial,type CustomProductId,productSpec,customProductRef,isProductPlatform,platformCost,productUpdateLimit,productUpdateWait,productUpdateCost,normalizeProductName,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -24,9 +24,10 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
   const needs=productNeeds(s.education.characters.vlad,p.completed,id,cmd.feature);
   if(needs.length)return deny(needs.join(' · '));
   if(cmd.platform!==undefined&&(!custom||!isProductPlatform(cmd.platform)))return deny('Выбери доступную платформу');
+  if(cmd.predecessor!==undefined){const reason=sequelDenial(products,id,cmd.predecessor,now);if(reason)return deny(reason);}
   const platform=isProductPlatform(cmd.platform)?cmd.platform:'pc';
   const cost=spec.cost+(cmd.feature?spec.extra:0)+platformCost(id,platform);if(s.money<cost)return deny('Нужно '+formatRub(cost));
-  const product:Product={...(custom?{name,platform}:{}),feature:cmd.feature,price:cmd.price as number,status:'building',quality:0,version:0,invested:0,revenue:0,sales:0,publishedAt:0,lastDay:0,lastUpdateAt:0,lastSales:0,promoUntil:0,promotedAt:0,review:''};
+  const product:Product={...(custom?{name,platform,...(cmd.predecessor===undefined?{}:{predecessor:cmd.predecessor as CustomProductId})}:{}),feature:cmd.feature,price:cmd.price as number,status:'building',quality:0,version:0,invested:0,revenue:0,sales:0,publishedAt:0,lastDay:0,lastUpdateAt:0,lastSales:0,promoUntil:0,promotedAt:0,review:''};
   products[id]=product;pay(cost,'Разработка',product);begin(false,product.feature);
  }else{
   if(!item)return deny('Продукт не найден');

@@ -1152,3 +1152,46 @@ test('Custom platform fees and long support share exact server rules and do not 
  const dir=mkdtempSync(join(tmpdir(),'sim-platform-support-'));try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().flagship,s.flagship);}finally{rmSync(dir,{recursive:true,force:true});}
  console.log('PLATFORM_SUPPORT',JSON.stringify({version:p.version,platform:p.platform,invested:p.invested,revenue:p.revenue,sales:p.sales,nextCost:productUpdateCost(idea,p,'content')}));
 });
+
+import {seriesPart,sequelDenial} from '../../src/shared/ownProducts';
+test('Franchise sequels preserve lineage, inherit bounded reputation and reject duplicate or invalid parents',()=>{
+ let s=qualifiedProductState();
+ const make=(name:string,predecessor?:ReturnType<typeof customProductId>)=>{
+  const idea=customProductId('sim','small',s.flagship.vlad.nextId);
+  s=product(s,{type:'product_create',idea,name,feature:0,price:249,...(predecessor?{predecessor}:{})});s=deliver(s,'vlad');s=product(s,{type:'product_publish',idea});return idea;
+ };
+ const first=make('Kubor World'),p=s.flagship.vlad.products![first]!,next=customProductId('sim','small',s.flagship.vlad.nextId);
+ assert.ok(sequelDenial(s.flagship.vlad.products,next,first,gameMinutes(s.clock)));
+ assert.equal(applyFlagship(s,'vlad',{type:'product_create',idea:next,name:'Too early',feature:0,price:249,predecessor:first}).ok,false);
+ s.clock=clockAt(p.publishedAt+10080);settleProductSales(s);settleFamilyServices(s,true);
+ assert.equal(sequelDenial(s.flagship.vlad.products,next,first,gameMinutes(s.clock)),undefined);
+ assert.ok(sequelDenial(s.flagship.vlad.products,customProductId('racing','small',s.flagship.vlad.nextId),first,gameMinutes(s.clock)));
+ const second=make('Kubor World 2',first),q=s.flagship.vlad.products![second]!;
+ assert.equal(q.predecessor,first);assert.equal(seriesPart(s.flagship.vlad.products,second),2);assert.ok(q.launchMarket!.seriesBonus!>0&&q.launchMarket!.seriesBonus!<=20);
+ s.clock=clockAt(q.publishedAt+10080);settleProductSales(s);settleFamilyServices(s,true);
+ const next2=customProductId('sim','small',s.flagship.vlad.nextId);assert.ok(sequelDenial(s.flagship.vlad.products,next2,first,gameMinutes(s.clock)));
+ const third=make('Kubor World 3',second),r=s.flagship.vlad.products![third]!;assert.equal(seriesPart(s.flagship.vlad.products,third),3);
+ const day=Math.floor(r.publishedAt/1440)+1;
+ assert.ok(marketMultiplier(third,r,day)>marketMultiplier(third,{...r,launchMarket:{...r.launchMarket!,seriesBonus:0}},day));
+ const bad=structuredClone(s.flagship);bad.vlad.products![first]!.predecessor=third;assert.equal(validFlagship(bad),false);
+ const duplicate=structuredClone(s.flagship);duplicate.vlad.products![third]!.predecessor=first;assert.equal(validFlagship(duplicate),false);
+ assert.ok(validFlagship(s.flagship));
+ const dir=mkdtempSync(join(tmpdir(),'sim-franchise-'));try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().flagship,s.flagship);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('FRANCHISE',JSON.stringify({parts:[first,second,third],bonus2:q.launchMarket!.seriesBonus,bonus3:r.launchMarket!.seriesBonus}));
+});
+
+test('Long-run custom market matrix has finite sales, meaningful price and quality choices across scopes',()=>{
+ const rows:Record<string,{cases:number;profitable:number;weakProfit:number;min:number;max:number;sum:number}>={};
+ for(const genre of Object.keys(CUSTOM_GENRES) as (keyof typeof CUSTOM_GENRES)[])for(const scale of ['small','medium','large'] as const)for(const platform of ['pc','mobile','web'] as const){
+  const idea=customProductId(genre,scale,1),spec=productSpec(idea);
+  for(const price of spec.prices)for(let week=0;week<12;week++){
+   const launchDay=week*7,cost=spec.cost+platformCost(idea,platform),base={name:'Market sample',platform,feature:0 as const,price,status:'live' as const,quality:90,version:1,invested:cost,revenue:0,sales:0,publishedAt:launchDay*1440,lastDay:launchDay,lastUpdateAt:launchDay*1440,lastSales:0,promoUntil:0,promotedAt:0,review:'',launchMarket:{audience:0,crowding:0}};
+   const revenue=(quality:number)=>Array.from({length:25},(_,d)=>productDemand(idea,{...base,quality},launchDay+1+d)).reduce((a,b)=>a+b,0)*price;
+   const good=revenue(90),weak=revenue(55),ratio=good/cost;
+   assert.ok(good>=weak);assert.ok(Number.isFinite(ratio));assert.equal(productDemand(idea,base,launchDay+25),0);
+   const r=rows[scale]??={cases:0,profitable:0,weakProfit:0,min:Infinity,max:0,sum:0};r.cases++;r.profitable+=Number(good>=cost);r.weakProfit+=Number(weak>=cost);r.min=Math.min(r.min,ratio);r.max=Math.max(r.max,ratio);r.sum+=ratio;
+  }
+ }
+ for(const r of Object.values(rows)){assert.ok(r.profitable>0);assert.ok(r.weakProfit<r.profitable);assert.ok(r.max<6);assert.ok(r.sum/r.cases<3.2);}
+ console.log('MARKET_MATRIX',JSON.stringify(Object.fromEntries(Object.entries(rows).map(([k,r])=>[k,{...r,mean:r.sum/r.cases}]))));
+});

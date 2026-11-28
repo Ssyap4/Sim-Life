@@ -24,8 +24,8 @@ export const CUSTOM_GENRES={
 export type CustomGenre=keyof typeof CUSTOM_GENRES;
 export const CUSTOM_SCALES={
  small:{title:'Инди',cost:4500,extra:1600,prices:[149,249,399],skill:2,experience:1,demand:8,extraStages:0},
- medium:{title:'Средний',cost:15000,extra:4500,prices:[299,499,799],skill:4,experience:3,demand:16,extraStages:1},
- large:{title:'Крупный',cost:45000,extra:12000,prices:[599,999,1499],skill:6,experience:5,demand:30,extraStages:2},
+ medium:{title:'Средний',cost:15000,extra:4500,prices:[299,499,799],skill:4,experience:3,demand:12,extraStages:1},
+ large:{title:'Крупный',cost:45000,extra:12000,prices:[599,999,1499],skill:6,experience:5,demand:19,extraStages:2},
 } as const;
 export type CustomScale=keyof typeof CUSTOM_SCALES;
 export type CustomProductId=`custom-${CustomGenre}-${CustomScale}-${number}`;
@@ -58,9 +58,9 @@ export const platformDemand=(id:ProductId,platform:ProductPlatform='pc')=>{const
 export const productUpdateLimit=(id:ProductId)=>customProductRef(id)?1000000:3;
 export const productUpdateWait=(id:ProductId,p:Product)=>customProductRef(id)&&p.version>=3?10080:4320;
 export function productUpdateCost(id:ProductId,p:Product,focus:UpdateFocus){const c=customProductRef(id);if(!c)return FOCUS_COST[focus];return Math.round(FOCUS_COST[focus]*({small:1,medium:2,large:4}[c.scale])*Math.min(3,1+Math.max(0,p.version-2)*.25)*(p.platform==='mobile'?1.2:p.platform==='web'?1.1:1));}
-export type Product={name?:string;platform?:ProductPlatform;launchMarket?:LaunchMarket;feature:0|1;price:number;status:'building'|'ready'|'live'|'retired';quality:number;version:number;invested:number;revenue:number;sales:number;publishedAt:number;lastDay:number;lastUpdateAt:number;lastSales:number;promoUntil:number;promotedAt:number;review:string;market?:Market};
+export type Product={name?:string;predecessor?:CustomProductId;platform?:ProductPlatform;launchMarket?:LaunchMarket;feature:0|1;price:number;status:'building'|'ready'|'live'|'retired';quality:number;version:number;invested:number;revenue:number;sales:number;publishedAt:number;lastDay:number;lastUpdateAt:number;lastSales:number;promoUntil:number;promotedAt:number;review:string;market?:Market};
 export type Products=Partial<Record<ProductId,Product>>;
-export type ProductCommand={type:'product_create';idea:ProductId;feature:0|1;price:number;name?:string;platform?:ProductPlatform}|{type:'product_publish'|'product_promote'|'product_retire';idea:ProductId}|{type:'product_update';idea:ProductId;focus?:UpdateFocus};
+export type ProductCommand={type:'product_create';idea:ProductId;feature:0|1;price:number;name?:string;platform?:ProductPlatform;predecessor?:CustomProductId}|{type:'product_publish'|'product_promote'|'product_retire';idea:ProductId}|{type:'product_update';idea:ProductId;focus?:UpdateFocus};
 export const productContractId=(id:ProductId,update=false,feature:0|1=0,focus:UpdateFocus='stability')=>'own:'+id+(update?':update'+(focus==='stability'?'':'-'+focus):feature?':plus':'');
 export function productRef(id:unknown){if(typeof id!=='string')return;const [prefix,idea,suffix,...rest]=id.split(':');if(prefix==='own'&&isProductId(idea)&&!rest.length&&(suffix===undefined||suffix==='update'||suffix==='update-content'||suffix==='update-ease'||suffix==='plus'))return {idea,update:!!suffix&&suffix.startsWith('update'),focus:(suffix==='update-content'?'content':suffix==='update-ease'?'ease':'stability') as UpdateFocus,feature:(suffix==='plus'?1:0) as 0|1};}
 export const PRODUCT_CONTRACTS:Contract[]=Object.entries(PRODUCT_IDEAS).flatMap(([key,s])=>{
@@ -88,11 +88,23 @@ export function productDemand(id:ProductId,p:Product,day:number){
 }
 export function productReview(p:Product){return p.quality>=90?'Удобно и стабильно, ждём новых возможностей.':p.quality>=75?'Хорошая идея, хотелось бы ещё немного полировки.':p.quality>=60?'Есть полезные функции, но встречаются недочёты.':'Пока сыровато, ждём исправления.';}
 const int=(x:unknown,min:number,max:number)=>Number.isSafeInteger(x)&&Number(x)>=min&&Number(x)<=max;
+export function sequelDenial(products:Products|undefined,id:ProductId,previous:unknown,now?:number){
+ const child=customProductRef(id),parent=customProductRef(previous);
+ if(!child||!parent||child.genre!==parent.genre||parent.serial>=child.serial)return 'Продолжение должно относиться к выпущенному проекту того же жанра';
+ const prior=products?.[previous as CustomProductId];
+ if(!prior||prior.version<1)return 'Сначала выпусти предыдущую часть';
+ if(now!==undefined&&now<prior.publishedAt+10080)return 'Продолжение доступно через 7 игровых дней после релиза';
+ if(Object.entries(products??{}).some(([key,p])=>key!==id&&p?.predecessor===previous))return 'У этой части уже есть продолжение';
+}
+export function seriesPart(products:Products|undefined,id:ProductId){
+ let part=1,cur=products?.[id]?.predecessor;
+ const seen=new Set<ProductId>([id]);while(cur&&!seen.has(cur)){seen.add(cur);part++;cur=products?.[cur]?.predecessor;}return part;
+}
 export function validProducts(value:unknown,project:Project|null){
  const ref=productRef(project?.contract);
  if(value===undefined)return !ref;
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const rows=value as Products;
  if(ref&&(!rows[ref.idea]||rows[ref.idea]!.status!==(ref.update?'live':'building')||!ref.update&&rows[ref.idea]!.feature!==ref.feature))return false;
- return Object.entries(rows).every(([id,p])=>isProductId(id)&&p&&(customProductRef(id)?normalizeProductName(p.name)===p.name&&!!p.name:p.name===undefined)&&(p.launchMarket===undefined||!!customProductRef(id)&&p.version>=1&&validLaunchMarket(p.launchMarket))&&(p.platform===undefined||!!customProductRef(id)&&isProductPlatform(p.platform))&&validMarket(p,ref?.idea===id&&ref.update)&&(ref?.idea!==id||!ref.update||ref.focus===(p.market?.pending??'stability'))&&['building','ready','live','retired'].includes(p.status)&&[0,1].includes(p.feature)&&productSpec(id).prices.some(n=>n===p.price)&&int(p.quality,0,100)&&int(p.version,0,productUpdateLimit(id))&&int(p.invested,0,1e9)&&int(p.revenue,0,1e12)&&int(p.sales,0,1e9)&&p.revenue===p.sales*p.price&&int(p.publishedAt,0,1e12)&&int(p.lastDay,0,1e9)&&int(p.lastUpdateAt,0,1e12)&&int(p.lastSales,0,1000)&&int(p.promoUntil,0,1e12)&&int(p.promotedAt,0,1e12)&&typeof p.review==='string'&&p.review.length<=200&&(p.status==='building'?ref?.idea===id&&!ref.update&&p.version===0:p.status==='ready'?p.version===0:p.version>=1)&&((p.version===0)?p.publishedAt===0&&p.sales===0:p.lastUpdateAt>=p.publishedAt&&p.lastDay>=Math.floor(p.publishedAt/1440)&&p.invested>=productSpec(id).cost+(p.feature?productSpec(id).extra:0)+platformCost(id,p.platform)));
+ return Object.entries(rows).every(([id,p])=>isProductId(id)&&p&&(customProductRef(id)?normalizeProductName(p.name)===p.name&&!!p.name:p.name===undefined)&&(p.launchMarket===undefined||!!customProductRef(id)&&p.version>=1&&validLaunchMarket(p.launchMarket))&&(p.platform===undefined||!!customProductRef(id)&&isProductPlatform(p.platform))&&(p.predecessor===undefined||!sequelDenial(rows,id,p.predecessor))&&validMarket(p,ref?.idea===id&&ref.update)&&(ref?.idea!==id||!ref.update||ref.focus===(p.market?.pending??'stability'))&&['building','ready','live','retired'].includes(p.status)&&[0,1].includes(p.feature)&&productSpec(id).prices.some(n=>n===p.price)&&int(p.quality,0,100)&&int(p.version,0,productUpdateLimit(id))&&int(p.invested,0,1e9)&&int(p.revenue,0,1e12)&&int(p.sales,0,1e9)&&p.revenue===p.sales*p.price&&int(p.publishedAt,0,1e12)&&int(p.lastDay,0,1e9)&&int(p.lastUpdateAt,0,1e12)&&int(p.lastSales,0,1000)&&int(p.promoUntil,0,1e12)&&int(p.promotedAt,0,1e12)&&typeof p.review==='string'&&p.review.length<=200&&(p.status==='building'?ref?.idea===id&&!ref.update&&p.version===0:p.status==='ready'?p.version===0:p.version>=1)&&((p.version===0)?p.publishedAt===0&&p.sales===0:p.lastUpdateAt>=p.publishedAt&&p.lastDay>=Math.floor(p.publishedAt/1440)&&p.invested>=productSpec(id).cost+(p.feature?productSpec(id).extra:0)+platformCost(id,p.platform)));
 }
