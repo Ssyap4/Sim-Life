@@ -723,7 +723,7 @@ test('Hair consultation commands synchronize across two actual sockets and canno
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 
-import {DEV_STUDIO_TEAM,devStudioHelpEffects,DEV_STUDIO_EQUIPMENT,devStudioPreparationMinutes,devStudioSpeed,DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
+import {DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_HIRE,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpEffects,DEV_STUDIO_EQUIPMENT,devStudioPreparationMinutes,devStudioSpeed,DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
 test('Real freelance deliveries unlock named dev studio; purchases, three large contracts and all nine negotiations settle once',()=>{
  let s=fresh();trainAll(s,'vlad');
  const open={type:'studio_open',name:'  Север   Studio  '};
@@ -829,4 +829,30 @@ test('Studio specialists are optional paid stage help, scoped, persist through i
  const cancelled=product(s,{type:'flagship_cancel',id:project.id});assert.equal(cancelled.money,s.money);assert.equal(cancelled.flagship.vlad.studio!.spent,DEV_STUDIO_PRICE+1750);assert.equal(cancelled.flagship.vlad.history.at(-1)!.spent,1750);assert.equal(cancelled.flagship.vlad.studio!.revenue,0);assert.equal(cancelled.flagship.vlad.studio!.completed,0);
  const done=deliver(s,'vlad');assert.equal(done.flagship.vlad.studio!.completed,1);assert.equal(done.flagship.vlad.studio!.spent,DEV_STUDIO_PRICE+1750);assert.equal(done.flagship.vlad.history.at(-1)!.spent,1750);assert.equal(done.money,before-1750+done.flagship.vlad.studio!.revenue);assert.equal(done.ledger.filter(x=>x.kind==='income').length,1);assert.equal(settleCompletedShifts(done).completed.length,0);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Studio team zone and two permanent project partners are earned, distinct and paid once',()=>{
+ let s=qualifiedProductState();s.flagship.vlad.studio={name:'Маяк',foundedAt:gameMinutes(s.clock),completed:0,revenue:0,spent:DEV_STUDIO_PRICE};s.flagship.vlad.completed=7;
+ const expand={type:'studio_expand'},hire1={type:'studio_hire',specialist:'frontend'},hire2={type:'studio_hire',specialist:'qa'};assert.equal(applyFlagship(s,'vlad',expand).ok,false);
+ Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));const trip=applyWorld(s,'vlad',{type:'car_travel',place:'dev-studio'});assert.ok(trip.ok);s=trip.state;assert.equal(applyFlagship(s,'alina',expand).ok,false);assert.equal(applyFlagship(s,'vlad',hire1).ok,false);assert.equal(applyFlagship(s,'vlad',expand).ok,false);
+ s=product(s,{type:'studio_buy',equipment:'qa'});for(const id of ['studio-clinic','studio-market'])s=deliver(accept(s,'vlad',id),'vlad');assert.equal(s.flagship.vlad.studio!.completed,2);
+ const low=structuredClone(s);low.education.characters.vlad.xp.organization=levelXP(3);assert.equal(applyFlagship(low,'vlad',expand).ok,false);const broke=structuredClone(s);broke.money=DEV_STUDIO_EXPANSION_PRICE-1;assert.equal(applyFlagship(broke,'vlad',expand).ok,false);
+ const before=s.money,spent=s.flagship.vlad.studio!.spent;s=product(s,expand);assert.equal(s.money,before-26000);assert.equal(s.flagship.vlad.studio!.spent,spent+26000);assert.equal(applyFlagship(s,'vlad',expand).ok,false);
+ s=product(s,hire1);assert.equal(s.money,before-26000-DEV_STUDIO_HIRE.frontend.price);assert.equal(devStudioTaskPrice(s,'frontend'),550);assert.equal(devStudioTaskPrice(s,'qa'),800);assert.equal(applyFlagship(s,'vlad',hire1).ok,false);assert.equal(applyFlagship(s,'vlad',hire2).ok,false);
+ s=deliver(accept(s,'vlad','studio-world'),'vlad');assert.equal(s.flagship.vlad.studio!.completed,3);s=product(s,hire2);assert.equal(devStudioTaskPrice(s,'qa'),450);assert.deepEqual(s.flagship.vlad.studio!.team,{frontend:true,qa:true});
+ const a=s.flagship.vlad.studio!,cash=s.money;assert.ok(validFlagship(s.flagship));for(const bad of [{...a,expandedAt:undefined},{...a,spent:DEV_STUDIO_PRICE},{...a,team:{frontend:true,ghost:true}}]){const copy=structuredClone(s.flagship);copy.vlad.studio=bad as typeof a;assert.equal(validFlagship(copy),false);}
+ const current=gameMinutes(s.clock);s.clock=clockAt(current+2880);s=accept(s,'vlad','studio-clinic');const p=s.flagship.vlad.project!;s=product(s,{type:'studio_delegate',id:p.id,stage:0,specialist:'qa'});assert.equal(s.money,cash-450);assert.deepEqual(s.flagship.vlad.project!.studioHelp,{stage:0,specialist:'qa',inHouse:true});assert.ok(validFlagship(s.flagship));
+ const cancelled=product(s,{type:'flagship_cancel',id:p.id});assert.equal(cancelled.money,s.money);assert.equal(cancelled.flagship.vlad.studio!.spent,a.spent+450);
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-team-zone-'));try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().flagship.vlad.studio!.team,{frontend:true,qa:true});}finally{rmSync(dir,{recursive:true,force:true});}
+ for(const station of STATIONS['dev-studio'])assert.ok(planWalk({x:0,z:4.6},approachFor(station,'vlad'),placeObstacles('dev-studio'),floorFor('dev-studio')),station.id);
+ const room=createLocation('dev-studio');try{const team=room.root.getObjectByName('studio-team-zone')!;assert.equal(team.visible,false);room.root.userData.devStudioExpanded=true;room.animate?.(1);assert.equal(team.visible,true);room.animate?.(2);assert.equal(room.root.getObjectByName('studio-team-zone'),team);room.root.userData.devStudioExpanded=false;room.animate?.(3);assert.equal(team.visible,false);}finally{room.dispose();}
+});
+
+import {readFile} from 'node:fs/promises';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {createDevStudioEmployee,DEV_STUDIO_NPC_DESIGNS} from '../../src/game/DevStudioNPC';
+test('Both physical studio employees reuse Blender skin assets with restyled hair and keyboard contacts',async()=>{
+ for(const id of ['frontend','qa'] as const){const d=DEV_STUDIO_NPC_DESIGNS[id],file='neighbor-'+String(d.index+1).padStart(2,'0')+'.glb',bytes=await readFile(new URL('../../src/assets/neighbors/'+file,import.meta.url)),employee=createDevStudioEmployee(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''),id);
+ try{let max=0,minFoot=Infinity,maxFoot=-Infinity;for(let i=0;i<100;i++){employee.update(i*.10,true);max=Math.max(max,employee.report.contact);minFoot=Math.min(minFoot,employee.report.feet);maxFoot=Math.max(maxFoot,employee.report.feet);}console.log('STUDIO_EMPLOYEE_CONTACT',id,max.toFixed(5),minFoot.toFixed(4),maxFoot.toFixed(4),employee.report.shaped);assert.equal(employee.report.source,file);assert.ok(employee.report.shaped>100);assert.ok(employee.report.meshes>=5);assert.ok(max<.035,id+' wrist error '+max);assert.ok(minFoot>.02&&maxFoot<.16,id+' ankle height '+minFoot+' '+maxFoot);}finally{employee.dispose();}
+ }
 });

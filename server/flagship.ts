@@ -1,4 +1,4 @@
-import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract,DEV_STUDIO_EQUIPMENT,isDevStudioEquipment,devStudioEquipmentDenial,DEV_STUDIO_TEAM,isDevStudioSpecialist,devStudioHelpDenial,devStudioHelpEffects} from '../src/shared/devStudio';
+import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract,DEV_STUDIO_EQUIPMENT,isDevStudioEquipment,devStudioEquipmentDenial,DEV_STUDIO_TEAM,isDevStudioSpecialist,devStudioHelpDenial,devStudioHelpEffects,DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_HIRE,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice} from '../src/shared/devStudio';
 import {applyProduct,cancelProduct,finishProduct} from './ownProducts';
 import {productRef} from '../src/shared/ownProducts';
 import {serviceAvailable} from '../src/shared/services';
@@ -19,10 +19,17 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  const now=gameMinutes(source.clock),p=source.flagship[role];
  if(source.activeShifts[role]||source.careers.residents[role].shift)return deny('Сначала закончи смену');
  const s=structuredClone(source),next=s.flagship[role];
+ if(command.type==='studio_expand'){
+  const reason=devStudioExpansionDenial(source,role);if(reason)return deny(reason);const d=next.studio!;d.expandedAt=now;d.spent+=DEV_STUDIO_EXPANSION_PRICE;s.money-=DEV_STUDIO_EXPANSION_PRICE;addLedger(s,'vlad','expense','work',DEV_STUDIO_EXPANSION_PRICE,'Обустройство командной зоны');s.revision++;return {ok:true as const,state:s,message:'Командная зона открыта'};
+ }
+ if(command.type==='studio_hire'){
+  const id=command.specialist,reason=devStudioHireDenial(source,role,id);if(reason||!isDevStudioSpecialist(id))return deny(reason??'Неизвестный специалист');
+  const d=next.studio!,price=DEV_STUDIO_HIRE[id].price;(d.team??={})[id]=true;d.spent+=price;s.money-=price;addLedger(s,'vlad','expense','work',price,'Закрепление специалиста · '+DEV_STUDIO_TEAM[id].name);s.revision++;return {ok:true as const,state:s,message:DEV_STUDIO_TEAM[id].name+' теперь в постоянной проектной команде'};
+ }
  if(command.type==='studio_delegate'){
   const a=next.project,c=contractById(a?.contract),id=command.specialist,reason=devStudioHelpDenial(source,role,c,id);
   if(reason||!a||!isDevStudioSpecialist(id)||command.id!==a.id||command.stage!==a.scores.length)return deny(reason??'Этап уже изменился');
-  const q=DEV_STUDIO_TEAM[id];a.studioHelp={stage:a.scores.length,specialist:id};a.spent+=q.price;s.money-=q.price;addLedger(s,'vlad','expense','work',q.price,'Помощь специалиста · '+q.name);s.revision++;return {ok:true as const,state:s,message:q.name+' · помощь оплачена, результат учтён при работе над этапом'};
+  const q=DEV_STUDIO_TEAM[id],price=devStudioTaskPrice(source,id);a.studioHelp={stage:a.scores.length,specialist:id,...(p.studio?.team?.[id]?{inHouse:true as const}:{})};a.spent+=price;s.money-=price;addLedger(s,'vlad','expense','work',price,'Помощь специалиста · '+q.name);s.revision++;return {ok:true as const,state:s,message:q.name+' · помощь оплачена, результат учтён при работе над этапом'};
  }
  if(command.type==='studio_buy'){
   const id=command.equipment,reason=devStudioEquipmentDenial(source,role,id);if(reason||!isDevStudioEquipment(id))return deny(reason??'Неизвестное оборудование');
