@@ -1,3 +1,4 @@
+import {marketMultiplier,validLaunchMarket,type LaunchMarket} from './devMarket';
 import {validMarket,UPDATE_FOCUSES,FOCUS_LABELS,focusTopic,type Market,type UpdateFocus} from './productMarket';
 import type {Contract,Project} from './flagship';
 import {skillRank,type EducationProfile,type SkillId} from './education';
@@ -49,7 +50,7 @@ export function customProductContract(id:unknown):Contract|undefined{
  const s=productSpec(r.idea),modules=productModules(r.idea,r.feature,r.update,r.focus);
  return {id:id as string,owner:'vlad',client:'Собственная разработка',title:s.title+(r.update?' · '+FOCUS_LABELS[r.focus]:''),brief:s.brief,pay:0,days:10,unlock:0,stages:modules.map((m,i)=>({title:r.update?i===0?FOCUS_LABELS[r.focus]:'Проверка обновления':i===0?'Прототип':i===modules.length-1?'Проверка релизной сборки':r.feature&&i===modules.length-2?s.feature:'Реализация · модуль '+i,job:i===modules.length-1?'gameFix':s.kind==='Игра'?'gameFix':m==='layout'?'vibeSite':'automation'}))};
 }
-export type Product={name?:string;feature:0|1;price:number;status:'building'|'ready'|'live'|'retired';quality:number;version:number;invested:number;revenue:number;sales:number;publishedAt:number;lastDay:number;lastUpdateAt:number;lastSales:number;promoUntil:number;promotedAt:number;review:string;market?:Market};
+export type Product={name?:string;launchMarket?:LaunchMarket;feature:0|1;price:number;status:'building'|'ready'|'live'|'retired';quality:number;version:number;invested:number;revenue:number;sales:number;publishedAt:number;lastDay:number;lastUpdateAt:number;lastSales:number;promoUntil:number;promotedAt:number;review:string;market?:Market};
 export type Products=Partial<Record<ProductId,Product>>;
 export type ProductCommand={type:'product_create';idea:ProductId;feature:0|1;price:number;name?:string}|{type:'product_publish'|'product_promote'|'product_retire';idea:ProductId}|{type:'product_update';idea:ProductId;focus?:UpdateFocus};
 export const productContractId=(id:ProductId,update=false,feature:0|1=0,focus:UpdateFocus='stability')=>'own:'+id+(update?':update'+(focus==='stability'?'':'-'+focus):feature?':plus':'');
@@ -75,7 +76,7 @@ export function productDemand(id:ProductId,p:Product,day:number){
  const priceFactor=p.price===s.prices[0]?1.3:p.price===s.prices[1]?1:.64;
  const custom=customProductRef(id),variation=[.8,1.1,.95,1.2,.9][(day+(custom?.serial??id.length))%5];
  const addressed=p.market?.updates.at(-1);const response=addressed?.version===p.version?1+Math.min(.15,addressed.resolved*.025):1;
- return Math.max(0,Math.floor(s.demand*fade*quality*priceFactor*(p.feature?1.2:1)*(day*1440<=p.promoUntil&&day*1440>p.promotedAt?1.6:1)*variation*response));
+ return Math.max(0,Math.floor(s.demand*fade*quality*priceFactor*(p.feature?1.2:1)*(day*1440<=p.promoUntil&&day*1440>p.promotedAt?1.6:1)*variation*response*marketMultiplier(id,p,day)));
 }
 export function productReview(p:Product){return p.quality>=90?'Удобно и стабильно, ждём новых возможностей.':p.quality>=75?'Хорошая идея, хотелось бы ещё немного полировки.':p.quality>=60?'Есть полезные функции, но встречаются недочёты.':'Пока сыровато, ждём исправления.';}
 const int=(x:unknown,min:number,max:number)=>Number.isSafeInteger(x)&&Number(x)>=min&&Number(x)<=max;
@@ -85,5 +86,5 @@ export function validProducts(value:unknown,project:Project|null){
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const rows=value as Products;
  if(ref&&(!rows[ref.idea]||rows[ref.idea]!.status!==(ref.update?'live':'building')||!ref.update&&rows[ref.idea]!.feature!==ref.feature))return false;
- return Object.entries(rows).every(([id,p])=>isProductId(id)&&p&&(customProductRef(id)?normalizeProductName(p.name)===p.name&&!!p.name:p.name===undefined)&&validMarket(p,ref?.idea===id&&ref.update)&&(ref?.idea!==id||!ref.update||ref.focus===(p.market?.pending??'stability'))&&['building','ready','live','retired'].includes(p.status)&&[0,1].includes(p.feature)&&productSpec(id).prices.some(n=>n===p.price)&&int(p.quality,0,100)&&int(p.version,0,3)&&int(p.invested,0,1e9)&&int(p.revenue,0,1e12)&&int(p.sales,0,1e9)&&p.revenue===p.sales*p.price&&int(p.publishedAt,0,1e12)&&int(p.lastDay,0,1e9)&&int(p.lastUpdateAt,0,1e12)&&int(p.lastSales,0,1000)&&int(p.promoUntil,0,1e12)&&int(p.promotedAt,0,1e12)&&typeof p.review==='string'&&p.review.length<=200&&(p.status==='building'?ref?.idea===id&&!ref.update&&p.version===0:p.status==='ready'?p.version===0:p.version>=1)&&((p.version===0)?p.publishedAt===0&&p.sales===0:p.lastUpdateAt>=p.publishedAt&&p.lastDay>=Math.floor(p.publishedAt/1440)&&p.invested>=productSpec(id).cost+(p.feature?productSpec(id).extra:0)));
+ return Object.entries(rows).every(([id,p])=>isProductId(id)&&p&&(customProductRef(id)?normalizeProductName(p.name)===p.name&&!!p.name:p.name===undefined)&&(p.launchMarket===undefined||!!customProductRef(id)&&p.version>=1&&validLaunchMarket(p.launchMarket))&&validMarket(p,ref?.idea===id&&ref.update)&&(ref?.idea!==id||!ref.update||ref.focus===(p.market?.pending??'stability'))&&['building','ready','live','retired'].includes(p.status)&&[0,1].includes(p.feature)&&productSpec(id).prices.some(n=>n===p.price)&&int(p.quality,0,100)&&int(p.version,0,3)&&int(p.invested,0,1e9)&&int(p.revenue,0,1e12)&&int(p.sales,0,1e9)&&p.revenue===p.sales*p.price&&int(p.publishedAt,0,1e12)&&int(p.lastDay,0,1e9)&&int(p.lastUpdateAt,0,1e12)&&int(p.lastSales,0,1000)&&int(p.promoUntil,0,1e12)&&int(p.promotedAt,0,1e12)&&typeof p.review==='string'&&p.review.length<=200&&(p.status==='building'?ref?.idea===id&&!ref.update&&p.version===0:p.status==='ready'?p.version===0:p.version>=1)&&((p.version===0)?p.publishedAt===0&&p.sales===0:p.lastUpdateAt>=p.publishedAt&&p.lastDay>=Math.floor(p.publishedAt/1440)&&p.invested>=productSpec(id).cost+(p.feature?productSpec(id).extra:0)));
 }

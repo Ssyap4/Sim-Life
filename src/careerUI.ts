@@ -2,6 +2,7 @@ import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_
 import {salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
+import {genreMarket,studioAudience,releaseResult} from './shared/devMarket';
 import {PRODUCT_IDEAS,CUSTOM_GENRES,CUSTOM_SCALES,customProductId,customProductRef,productSpec,productModules,normalizeProductName,productNeeds,productRef,type CustomGenre,type CustomScale,type ProductId,type ProductCommand} from './shared/ownProducts';
 import {hairCase,hairAnswer,hairDenial,hairEffects,HAIR_TOPICS,HAIR_TOPIC_LABELS} from './shared/hairConsultation';
 import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
@@ -278,6 +279,10 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         if(!canWork)section.append(node('small','Для управления открой свободный ПК Влада.'));
         section.append(button(customTab?'Стартовые идеи':'Новая разработка',()=>{customTab=!customTab;customPage=0;render(state,role,time);root.scrollTop=0;}));
         if(customTab){
+          const market=block('Рынок разработки','Аудитория студии: '+studioAudience(profile.products)+' потенциальных поклонников (оценка по продажам и качеству). Тренды меняются раз в 7 игровых дней.');
+          const trends=Object.entries(CUSTOM_GENRES).map(([id,g])=>({g,m:genreMarket(id as CustomGenre,Math.floor(now/1440))}));
+          for(const {g,m} of trends.filter(x=>x.m.demand>=1.18))market.append(node('small',g.title+' · спрос '+m.trend.toLowerCase()+' · конкуренция '+m.rivals.toLowerCase()));
+          section.append(market);
           const idea=customProductId(genre,scale,profile.nextId),spec=productSpec(idea),draft=block('Новый проект','Своё название, жанр и масштаб. Каждый выпуск сохраняется отдельно.');
           const name=node('input');name.type='text';name.maxLength=48;name.placeholder='Название игры или приложения';name.setAttribute('aria-label','Название продукта');name.dataset.customProductName='';name.value=customName;
           const choose=(label:string,options:[string,string][],value:string,change:(v:string)=>void)=>{const select=node('select');select.setAttribute('aria-label',label);for(const [v,title] of options){const o=node('option',title);o.value=v;select.append(o);}select.value=value;select.addEventListener('change',()=>{change(select.value);render(state,role,time);});return select;};
@@ -285,7 +290,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           const needs=productNeeds(state.education.characters.vlad,profile.completed,idea,customFeature);
           if(scale==='large'&&profile.studio?.expandedAt===undefined)needs.push('Нужна командная зона студии');
           const cost=spec.cost+(customFeature?spec.extra:0),blocked=!canWork||!!project||needs.length>0||state.money<cost;
-          draft.append(node('p',spec.brief),node('small','Вложения '+formatRub(cost)+' · '+productModules(idea,customFeature).length+' этапов'));
+          const trend=genreMarket(genre,Math.floor(now/1440));
+          draft.append(node('small','Спрос: '+trend.trend+' · Конкуренция: '+trend.rivals),node('small','Следующая смена рынка: '+at(trend.nextDay*1440)+' · Частые релизы одного жанра делят аудиторию.'),node('p',spec.brief),node('small','Вложения '+formatRub(cost)+' · '+productModules(idea,customFeature).length+' этапов'));
           for(const n of needs)draft.append(node('small','🔒 '+n));
           const create=button('Начать новый проект',()=>{const title=normalizeProductName(name.value);if(!title)return;if(send({type:'product_create',idea,name:title,feature:customFeature,price:customPrice})){customName='';name.blur();create.disabled=true;}},blocked||!normalizeProductName(customName));
           name.addEventListener('input',()=>{customName=name.value;create.disabled=blocked||!normalizeProductName(customName);});
@@ -297,6 +303,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           const spec=productSpec(idea),p=profile.products?.[idea],card=block(p?.name??spec.title,spec.kind+' · '+spec.brief);
           if(p){
             card.append(node('p',({building:'В разработке',ready:'Готов к публикации',live:'В продаже',retired:'Снят с продажи'})[p.status]+' · '+(p.version?'Версия '+p.version:'Прототип')),node('small','Цена '+formatRub(p.price)+' · '+(p.feature?spec.feature:'Базовая версия')),node('p','Продано '+p.sales+' · Выручка '+formatRub(p.revenue)),node('small','Вложено '+formatRub(p.invested+(productRef(project?.contract)?.idea===idea?project!.spent:0))+' · Финансовый результат '+formatRub(p.revenue-p.invested-(productRef(project?.contract)?.idea===idea?project!.spent:0))),node('small','Качество '+p.quality+'% · Последние продажи '+p.lastSales),node('p',p.review));
+            if(customProductRef(idea)){card.append(node('p',releaseResult(p,Math.floor(now/1440))));if(p.launchMarket)card.append(node('small','Аудитория на релизе: '+p.launchMarket.audience+' · Недавних релизов этого жанра: '+p.launchMarket.crowding));}
             const rating=marketRating(p);
             if(rating.total){card.append(node('p','★ '+rating.average.toFixed(1)+' / 5 · '+rating.total+' оценок'),button(expandedMarket===idea?'Скрыть отзывы':'Отзывы и пожелания',()=>{expandedMarket=expandedMarket===idea?undefined:idea;render(state,role,time);}));
               card.append(node('small','Запросы аудитории'));

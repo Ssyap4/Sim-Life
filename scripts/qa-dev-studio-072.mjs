@@ -85,6 +85,7 @@ try{
  await send({type:'approach',place:'dev-studio',station:'studio-desk'});await panel.getByRole('button',{name:'Открыть рабочий компьютер',exact:true}).tap({timeout:30000});
  await pc.locator('[data-career-tab=projects]').tap();await pc.getByRole('button',{name:'Мои продукты',exact:true}).tap();
  await pc.getByRole('button',{name:'Новая разработка',exact:true}).tap();
+ await pc.getByText('Рынок разработки',{exact:true}).waitFor();await pc.getByText(/Спрос:.*Конкуренция:/).waitFor();
  await pc.getByRole('textbox',{name:'Название продукта'}).fill('Kubor Racing');
  await pc.getByLabel('Жанр',{exact:true}).selectOption('racing');
  await pc.getByLabel('Масштаб',{exact:true}).selectOption('small');

@@ -1,3 +1,4 @@
+import {launchMarket} from '../src/shared/devMarket';
 import {collectReviews,completeMarketUpdate,initialMarket,isFocus,FOCUS_COST,FOCUS_LABELS} from '../src/shared/productMarket';
 import {productSpec,customProductRef,normalizeProductName,isProductId,productRef,productContractId,productNeeds,productDemand,productReview,type Product} from '../src/shared/ownProducts';
 import type {CharacterId,GameState} from '../src/shared/protocol';
@@ -30,6 +31,7 @@ export function applyProduct(source:GameState,role:CharacterId,cmd:Record<string
   if(productRef(p.project?.contract)?.idea===id)return deny('Сначала закончи разработку');
   if(cmd.type==='product_publish'){
    if(item.status!=='ready')return deny('Сборка ещё не готова или уже опубликована');
+   if(customProductRef(id))item.launchMarket=launchMarket(products,id,Math.floor(now/1440));
    item.status='live';item.version=1;item.publishedAt=item.lastUpdateAt=now;item.lastDay=Math.floor(now/1440);item.review='Релиз опубликован. Первые отзывы после продаж.';
   }else if(cmd.type==='product_update'){
    if(p.project||item.status!=='live'||item.version>=3||now<item.lastUpdateAt+4320)return deny('Обновление доступно через три дня, до версии 3');

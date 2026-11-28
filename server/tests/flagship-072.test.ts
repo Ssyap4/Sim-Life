@@ -1098,3 +1098,33 @@ test('Alina solo destinations, fares and return paths match for both cars',()=>{
   });assert.equal(results[0],results[1],trip.place);
  }
 });
+
+import {genreMarket,studioAudience,marketMultiplier,releaseResult} from '../../src/shared/devMarket';
+test('Custom market cycles, audience and competing releases affect demand without arbitrary payouts',()=>{
+ let s=qualifiedProductState();const make=(name:string)=>{
+  const idea=customProductId('sim','small',s.flagship.vlad.nextId);
+  s=product(s,{type:'product_create',idea,name,feature:0,price:249});s=deliver(s,'vlad');s=product(s,{type:'product_publish',idea});return idea;
+ };
+ const first=make('First simulator');const p=s.flagship.vlad.products![first]!;
+ assert.deepEqual(p.launchMarket,{audience:0,crowding:0});
+ s.clock=clockAt(gameMinutes(s.clock)+3*1440);settleProductSales(s);assert.ok(p.sales>0);const fans=studioAudience(s.flagship.vlad.products);assert.ok(fans>0);
+ const second=make('Second simulator'),q=s.flagship.vlad.products![second]!;
+ assert.equal(q.launchMarket!.crowding,1);assert.equal(q.launchMarket!.audience,fans);
+ const day=Math.floor(q.publishedAt/1440)+1;
+ const normal={...q,launchMarket:{audience:0,crowding:0}},crowded={...q,launchMarket:{audience:0,crowding:4}},popular={...q,launchMarket:{audience:100000000,crowding:0}};
+ assert.ok(marketMultiplier(second,crowded,day)<marketMultiplier(second,normal,day));assert.ok(marketMultiplier(second,popular,day)>marketMultiplier(second,normal,day));assert.ok(marketMultiplier(second,popular,day)<=marketMultiplier(second,normal,day)*1.25+.00001);
+ for(const genre of Object.keys(CUSTOM_GENRES) as (keyof typeof CUSTOM_GENRES)[]){
+  const trends=Array.from({length:15},(_,i)=>genreMarket(genre,i*7));assert.ok(new Set(trends.map(t=>t.demand)).size>=4);assert.ok(new Set(trends.map(t=>t.competition)).size>=2);
+  assert.deepEqual(genreMarket(genre,2),genreMarket(genre,6));
+ }
+ const weak={...normal,quality:48},strong={...normal,quality:96};const units=(row:typeof q)=>Array.from({length:25},(_,i)=>productDemand(second,row,day+i)).reduce((a,b)=>a+b,0);
+ assert.ok(units(weak)*weak.price<weak.invested);assert.ok(units(strong)>units(weak));assert.equal(productDemand(second,strong,day+25),0);
+ const batch=structuredClone(s),daily=structuredClone(s),today=Math.floor(gameMinutes(s.clock)/1440);
+ batch.clock=clockAt((today+25)*1440);settleProductSales(batch);
+ for(let d=today+1;d<=today+25;d++){daily.clock=clockAt(d*1440);settleProductSales(daily);}
+ assert.equal(batch.money,daily.money);for(const id of [first,second]){const a=batch.flagship.vlad.products![id]!,b=daily.flagship.vlad.products![id]!;assert.equal(a.sales,b.sales);assert.deepEqual(a.market,b.market);}
+ assert.equal(settleProductSales(batch).length,0);assert.ok(validFlagship(batch.flagship));
+ assert.equal(releaseResult({...q,revenue:0},day+30),'Не окупился');
+ const dir=mkdtempSync(join(tmpdir(),'sim-market-'));try{const files=openServerFiles(dir);files.save(batch);assert.deepEqual(files.load().flagship,batch.flagship);}finally{rmSync(dir,{recursive:true,force:true});}
+ console.log('MARKET_BALANCE',JSON.stringify({fans,crowding:q.launchMarket!.crowding,weakRevenue:units(weak)*weak.price,strongRevenue:units(strong)*strong.price,investment:q.invested,batchBalance:batch.money}));
+});

@@ -25,7 +25,8 @@ export function collectReviews(id:ProductId,p:Product,day:number,sold:number){
  const m=p.market??=initialMarket();
  const n=Math.min(sold,sold>=5?2:1);
  for(let i=0;i<n;i++){
-  const seed=day*17+id.length*7+i*13+p.version*5;
+  const serial=/^custom-[a-z]+-[a-z]+-([0-9]+)$/.exec(id);
+  const seed=day*17+(serial?Number(serial[1]):id.length)*7+i*13+p.version*5;
   const focus=UPDATE_FOCUSES[(seed+(p.quality<75?0:1))%3];
   const variation=[-1,0,0,1,0][seed%5];
   const stars=Math.max(1,Math.min(5,Math.round(p.quality/20)+variation));
