@@ -2,10 +2,11 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {SALON_CLIENTS,type SalonClient} from '../shared/salon';
 import {salonPose} from './SalonMotion';
+import {validGeneratedSalonClient,type GeneratedSalonClient,type GeneratedSalonAppearance} from '../shared/salonGenerated';
 import {buildSalonHairGeometry,salonCheekClearance,type SalonHairStyle} from './SalonHair';
 
 // Reuse original Blender exports; each salon instance owns its geometry/materials.
-type SalonDesign={index:number;url:string;extraLength:number;wave:number;cape:number;hair:SalonHairStyle;tint:number;headWidth:number};
+export type SalonDesign={index:number;url:string;extraLength:number;wave:number;cape:number;hair:SalonHairStyle;tint:number;headWidth:number;clothTint?:number};
 export const SALON_PILOTS={
  'studio-nina':{index:2,url:new URL('../assets/neighbors/neighbor-03.glb',import.meta.url).href,extraLength:.022,wave:.006,cape:0xb4a7b3,hair:{length:.44,wave:.005,hem:.007,volume:-.004,part:.027,frequency:2.1},tint:0xbba16d,headWidth:.95},
  'studio-liza':{index:8,url:new URL('../assets/neighbors/neighbor-09.glb',import.meta.url).href,extraLength:.024,wave:.014,cape:0x9fa7ae,hair:{length:.56,wave:.024,hem:.018,volume:.009,part:-.018,frequency:4.2},tint:0x493b32,headWidth:1.04},
@@ -27,8 +28,34 @@ export function releaseSalonAsset(scene:THREE.Object3D){
  scene.removeFromParent();for(const g of geometries)g.dispose();for(const m of materials)m.dispose();for(const s of skeletons)s.dispose();
 }
 export const loadSalonPilot=(id:SalonPilot)=>new GLTFLoader().loadAsync(SALON_PILOTS[id].url);
+const hairColors={black:0x282126,espresso:0x49332c,chestnut:0x70472e,chocolate:0x684037,copper:0xac603c,auburn:0x863e34,darkBlond:0x9b805b,honey:0xbba16d,lightBlond:0xd9bf8e} satisfies Record<GeneratedSalonAppearance['color'],number>;
+const clothesColors={cream:0xe4d6be,sage:0x839d8b,navy:0x3f506b,charcoal:0x66636a,rose:0xb98791,denim:0x6080a1,sand:0xb59a7d,plum:0x80627e} satisfies Record<GeneratedSalonAppearance['clothes'],number>;
+const lengths={bob:.27,shoulder:.37,medium:.48,long:.59} satisfies Record<GeneratedSalonAppearance['length'],number>;
+const forms={
+ straight:{wave:.003,hem:.006,volume:-.009,frequency:1.9,opening:0},
+ softWave:{wave:.010,hem:.012,volume:.001,frequency:2.7,opening:-.025},
+ wave:{wave:.019,hem:.019,volume:.006,frequency:3.8,opening:.025},
+ curl:{wave:.026,hem:.023,volume:.010,frequency:4.7,opening:.07},
+ volume:{wave:.008,hem:.012,volume:.015,frequency:2.4,opening:-.07}
+} satisfies Record<GeneratedSalonAppearance['shape'],{wave:number;hem:number;volume:number;frequency:number;opening:number}>;
+export function generatedSalonDesign(profile:GeneratedSalonClient):SalonDesign{
+ if(!validGeneratedSalonClient(profile))throw new Error('Invalid generated salon profile');
+ const a=profile.appearance,base=Object.values(SALON_PILOTS).find(p=>p.index===a.base);
+ if(!base)throw new Error('Missing generated salon base');
+ const shape=forms[a.shape],density=a.density==='fine'?-.007:a.density==='thick'?.007:0,part=[-.027,-.015,0,.015,.027][profile.serial%5];
+ return {index:base.index,url:base.url,extraLength:.012,wave:shape.wave*.48,cape:clothesColors[a.clothes],clothTint:clothesColors[a.clothes],
+  hair:{length:lengths[a.length],wave:shape.wave,hem:shape.hem,volume:shape.volume+density,part,frequency:shape.frequency,opening:shape.opening},
+  tint:hairColors[a.color],headWidth:a.faceWidth==='narrow'?.95:a.faceWidth==='wide'?1.04:1};
+}
+export function loadGeneratedSalonPilot(profile:GeneratedSalonClient){return new GLTFLoader().loadAsync(generatedSalonDesign(profile).url);}
+export function createGeneratedSalonPilot(asset:GLTF,profile:GeneratedSalonClient){
+ const design=generatedSalonDesign(profile);return createSalonModel(asset,design,design.tint,true,.012);
+}
 export function createSalonPilot(asset:GLTF,id:SalonPilot){
- const scene=asset.scene,design=SALON_PILOTS[id],root=new THREE.Group();
+ return createSalonModel(asset,SALON_PILOTS[id],SALON_CLIENTS[id].color,id!=='ref-friend'&&id!=='care-curly',id==='care-curly'?.015:.012);
+}
+function createSalonModel(asset:GLTF,design:SalonDesign,color:number,refineEdge:boolean,cheekAmount:number){
+ const scene=asset.scene,root=new THREE.Group();
  if(scene.getObjectByName('Resident')?.userData.neighborIndex!==design.index)throw new Error('Salon NPC identity mismatch');
  const joint=(name:string)=>{const b=scene.getObjectByName(name);if(!(b instanceof THREE.Bone))throw new Error('Salon NPC missing '+name);return b;};
  const chest=joint('Chest'),head=joint('Head'),hip=joint('ThighL').position.y;
@@ -36,7 +63,6 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const hair=skins.find(m=>m.name.startsWith('Styled_hair')||m.name.startsWith('Styled hair')||(!Array.isArray(m.material)&&m.material.name.startsWith('Neighbor hair')));
  const face=skins.find(m=>m.morphTargetDictionary?.CloseLids!==undefined);
  if(!hair||!face||!(hair.material instanceof THREE.MeshStandardMaterial))throw new Error('Salon NPC hair/face missing');
- const refineEdge=id!=='ref-friend'&&id!=='care-curly';
  const hairDetail=buildSalonHairGeometry(hair,head,design.hair,refineEdge);head.scale.x=design.headWidth;
  const facePos=face.geometry.getAttribute('position'),faceColor=face.geometry.getAttribute('color');
  const bell=(v:number)=>Math.exp(-v*v);
@@ -47,7 +73,7 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
   const x=facePos.getX(i),y=facePos.getY(i)-head.position.y-.016,z=facePos.getZ(i);
   if(z<.065||y>-.028||y<-.101||Math.abs(x)<.062)continue;
   const mask=bell((Math.abs(x)-.105)/.032)*bell((y+.054)/.027)*THREE.MathUtils.smoothstep(z,.065,.115);
-  const amount=mask*(id==='care-curly'?.015:.012);
+  const amount=mask*cheekAmount;
   facePos.setZ(i,z-amount);softened+=Number(amount>.002);
   if(faceColor){
    const r=faceColor.getX(i),g=faceColor.getY(i),b=faceColor.getZ(i);
@@ -63,14 +89,20 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const cheekClearance=salonCheekClearance(face,headY);
  // Uniform seated scale; retain original proportions and a shared hand target.
  const scale=.73/(headY-hip);scene.scale.setScalar(scale);scene.position.y=-hip*scale;root.add(scene);
- const tint=new THREE.Color(SALON_CLIENTS[id].color).lerp(new THREE.Color(design.tint),.22),shade=new THREE.Color();
+ const tint=new THREE.Color(color).lerp(new THREE.Color(design.tint),.22),shade=new THREE.Color();
  for(let i=0;i<colors.count;i++){
   const luminance=.2126*colors.getX(i)+.7152*colors.getY(i)+.0722*colors.getZ(i);
   shade.copy(tint).multiplyScalar(THREE.MathUtils.clamp(.64+luminance*1.95,.64,1.10));
   colors.setXYZ(i,shade.r,shade.g,shade.b);
  }
  const basePigment=Float32Array.from(colors.array);colors.needsUpdate=true;hairMat.metalness=0;
- for(const mesh of skins){mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=true;}
+ for(const mesh of skins){mesh.frustumCulled=false;mesh.castShadow=false;mesh.receiveShadow=true;
+  if(design.clothTint!==undefined&&!Array.isArray(mesh.material)&&mesh.material.name.startsWith('Neighbor cloth')&&mesh.material instanceof THREE.MeshStandardMaterial){
+   // Preserve the authored fabric shading and shoe details; tint only the clothing region.
+   const pigment=mesh.geometry.getAttribute('color'),p=mesh.geometry.getAttribute('position'),t=new THREE.Color(design.clothTint);
+   if(pigment){for(let i=0;i<pigment.count;i++){if(p.getY(i)<.16)continue;const lum=.2126*pigment.getX(i)+.7152*pigment.getY(i)+.0722*pigment.getZ(i),k=THREE.MathUtils.clamp(.65+lum*1.25,.65,1.15);pigment.setXYZ(i,t.r*k,t.g*k,t.b*k);}pigment.needsUpdate=true;}
+  }
+ }
  // Light fabric cape follows Chest, not the stationary chair or the head.
  const sides=48,rows=7,vertices=new Float32Array(rows*(sides+1)*3),indices:number[]=[];
  for(let i=1;i<rows;i++)for(let j=1;j<=sides;j++){const k=i*(sides+1)+j;indices.push(k-sides-2,k-1,k,k-sides-2,k,k-sides-1);}

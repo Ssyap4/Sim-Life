@@ -5,7 +5,7 @@ import * as THREE from 'three';
  * Replace isolated cylindrical locks with a continuous double-layer curtain.
  * Geometry is authored in the existing skin's bind space, not in world space.
  */
-export type SalonHairStyle={length:number;wave:number;hem:number;volume:number;part:number;frequency:number};
+export type SalonHairStyle={length:number;wave:number;hem:number;volume:number;part:number;frequency:number;opening?:number};
 export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,style:SalonHairStyle,refineEdge=false){
  const old=mesh.geometry,p=old.getAttribute('position'),index=old.index;
  if(!index)throw new Error('Salon hair requires indexed Blender geometry');
@@ -35,7 +35,7 @@ export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,st
   const t=row/m,u=j/n;
   // Round the temple silhouette: the front edge begins behind the temple,
   // then gradually sweeps forward, rather than forming a rectangular corner.
-  const opening=refineEdge?1.38-.60*THREE.MathUtils.smoothstep(t,.08,.54):.94-.16*THREE.MathUtils.smoothstep(t,.04,.48);
+  const opening=(refineEdge?1.38-.60*THREE.MathUtils.smoothstep(t,.08,.54):.94-.16*THREE.MathUtils.smoothstep(t,.04,.48))+(style.opening??0)*THREE.MathUtils.smoothstep(t,0,.35);
   const a=opening+u*(2*Math.PI-2*opening),side=Math.abs(Math.sin(a)),front=Math.max(0,Math.cos(a));
   const edgeRound=refineEdge?1-THREE.MathUtils.smoothstep(Math.min(u,1-u),0,.085):0;
   const edge=Math.sin(Math.PI*u)**.45;
