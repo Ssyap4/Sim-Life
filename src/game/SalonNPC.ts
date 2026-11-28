@@ -2,13 +2,20 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {SALON_CLIENTS,type SalonClient} from '../shared/salon';
 import {salonPose} from './SalonMotion';
-import {buildSalonHairGeometry,salonCheekClearance} from './SalonHair';
+import {buildSalonHairGeometry,salonCheekClearance,type SalonHairStyle} from './SalonHair';
 
 // Reuse original Blender exports; each salon instance owns its geometry/materials.
+type SalonDesign={index:number;url:string;extraLength:number;wave:number;cape:number;hair:SalonHairStyle;tint:number;headWidth:number};
 export const SALON_PILOTS={
- 'ref-friend':{index:0,url:new URL('../assets/neighbors/neighbor-01.glb',import.meta.url).href,extraLength:.055,wave:.006,cape:0x92a6a4},
- 'care-curly':{index:4,url:new URL('../assets/neighbors/neighbor-05.glb',import.meta.url).href,extraLength:.035,wave:.014,cape:0xa499ad},
-} as const;
+ 'ref-friend':{index:0,url:new URL('../assets/neighbors/neighbor-01.glb',import.meta.url).href,extraLength:.055,wave:.006,cape:0x92a6a4,hair:{length:.305,wave:.007,hem:.009,volume:0,part:0,frequency:3.1},tint:0x805a44,headWidth:1},
+ 'care-curly':{index:4,url:new URL('../assets/neighbors/neighbor-05.glb',import.meta.url).href,extraLength:.035,wave:.014,cape:0xa499ad,hair:{length:.53,wave:.020,hem:.022,volume:0,part:0,frequency:3.1},tint:0x5d4537,headWidth:1},
+ 'care-first':{index:2,url:new URL('../assets/neighbors/neighbor-03.glb',import.meta.url).href,extraLength:.018,wave:.008,cape:0xb8a89b,hair:{length:.38,wave:.011,hem:.012,volume:.006,part:-.018,frequency:2.4},tint:0x947651,headWidth:1},
+ 'care-budget':{index:8,url:new URL('../assets/neighbors/neighbor-09.glb',import.meta.url).href,extraLength:.022,wave:.006,cape:0x8caaa3,hair:{length:.48,wave:.006,hem:.008,volume:-.006,part:.012,frequency:2.1},tint:0x694d3c,headWidth:1},
+ 'care-color':{index:10,url:new URL('../assets/neighbors/neighbor-11.glb',import.meta.url).href,extraLength:.028,wave:.006,cape:0xbda091,hair:{length:.57,wave:.007,hem:.008,volume:-.008,part:.006,frequency:2.0},tint:0xd3b080,headWidth:1},
+ 'care-repeat':{index:0,url:new URL('../assets/neighbors/neighbor-01.glb',import.meta.url).href,extraLength:.012,wave:.005,cape:0x9cadbd,hair:{length:.255,wave:.004,hem:.005,volume:-.012,part:-.018,frequency:2.2},tint:0xbba16d,headWidth:.94},
+ 'care-return':{index:12,url:new URL('../assets/neighbors/neighbor-13.glb',import.meta.url).href,extraLength:.022,wave:.016,cape:0x9a8d7e,hair:{length:.59,wave:.026,hem:.025,volume:.015,part:-.008,frequency:4.7},tint:0x805a42,headWidth:1},
+ 'care-bridal':{index:6,url:new URL('../assets/neighbors/neighbor-07.glb',import.meta.url).href,extraLength:.025,wave:.007,cape:0xc0adbb,hair:{length:.58,wave:.012,hem:.010,volume:.001,part:.020,frequency:2.5},tint:0x634737,headWidth:1},
+} as const satisfies Record<SalonClient,SalonDesign>;
 export type SalonPilot=keyof typeof SALON_PILOTS;
 export const isSalonPilot=(id:SalonClient):id is SalonPilot=>Object.hasOwn(SALON_PILOTS,id);
 export function releaseSalonAsset(scene:THREE.Object3D){
@@ -26,7 +33,7 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const hair=skins.find(m=>m.name.startsWith('Styled_hair')||m.name.startsWith('Styled hair')||(!Array.isArray(m.material)&&m.material.name.startsWith('Neighbor hair')));
  const face=skins.find(m=>m.morphTargetDictionary?.CloseLids!==undefined);
  if(!hair||!face||!(hair.material instanceof THREE.MeshStandardMaterial))throw new Error('Salon NPC hair/face missing');
- const hairDetail=buildSalonHairGeometry(hair,head,id==='care-curly');
+ const hairDetail=buildSalonHairGeometry(hair,head,design.hair);head.scale.x=design.headWidth;
  const facePos=face.geometry.getAttribute('position'),faceColor=face.geometry.getAttribute('color');
  const bell=(v:number)=>Math.exp(-v*v);
  // Reduce the strong baked-in NPC cheek relief only below the eye socket.
@@ -49,10 +56,10 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
  const hairMat=hair.material,positions=hair.geometry.getAttribute('position'),colors=hair.geometry.getAttribute('color');
  if(!colors)throw new Error('Salon NPC missing vertex pigment');
  const base=Float32Array.from(positions.array),headY=head.position.y;
- const cheekClearance=id==='care-curly'?salonCheekClearance(face,headY):undefined;
+ const cheekClearance=salonCheekClearance(face,headY);
  // Uniform seated scale; retain original proportions and a shared hand target.
  const scale=.73/(headY-hip);scene.scale.setScalar(scale);scene.position.y=-hip*scale;root.add(scene);
- const tint=new THREE.Color(SALON_CLIENTS[id].color).lerp(new THREE.Color(id==='ref-friend'?0x805a44:0x5d4537),.22),shade=new THREE.Color();
+ const tint=new THREE.Color(SALON_CLIENTS[id].color).lerp(new THREE.Color(design.tint),.22),shade=new THREE.Color();
  for(let i=0;i<colors.count;i++){
   const luminance=.2126*colors.getX(i)+.7152*colors.getY(i)+.0722*colors.getZ(i);
   shade.copy(tint).multiplyScalar(THREE.MathUtils.clamp(.64+luminance*1.95,.64,1.10));
@@ -129,7 +136,7 @@ export function createSalonPilot(asset:GLTF,id:SalonPilot){
       const a=(wy-pose.head.y)/scale,b=(wz-pose.head.z)/scale;
       py=headY+a*c+b*s;pz=head.position.z-a*s+b*c;
     }
-    // Only the side of Victoria's curtain near her real face is corrected.
+    // Adapt the side of each curtain to its own actual face.
     // Evaluate after wash/treatment deformation so every pose is protected.
     if(cheekClearance){
      const push=cheekClearance(px,py,pz,i-hairDetail.scalp<hairDetail.curtainVertices/2);

@@ -5,7 +5,8 @@ import * as THREE from 'three';
  * Replace isolated cylindrical locks with a continuous double-layer curtain.
  * Geometry is authored in the existing skin's bind space, not in world space.
  */
-export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,long:boolean){
+export type SalonHairStyle={length:number;wave:number;hem:number;volume:number;part:number;frequency:number};
+export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,style:SalonHairStyle){
  const old=mesh.geometry,p=old.getAttribute('position'),index=old.index;
  if(!index)throw new Error('Salon hair requires indexed Blender geometry');
  const parent=Array.from({length:p.count},(_,i)=>i);
@@ -33,16 +34,16 @@ export function buildSalonHairGeometry(mesh:THREE.SkinnedMesh,head:THREE.Bone,lo
  for(let layer=0;layer<2;layer++)for(let row=0;row<=m;row++)for(let j=0;j<=n;j++){
   const t=row/m,u=j/n,opening=.94-.16*THREE.MathUtils.smoothstep(t,.04,.48),a=opening+u*(2*Math.PI-2*opening),side=Math.abs(Math.sin(a)),front=Math.max(0,Math.cos(a));
   const edge=Math.sin(Math.PI*u)**.45;
-  const length=(long?.53:.305)-.038*front+(long?.022:.009)*Math.sin(a*4+.4)+.007*Math.cos(a*11);
+  const length=style.length-.038*front+style.hem*Math.sin(a*4+.4)+.007*Math.cos(a*11)+style.part*Math.sin(a);
   const y=h+.129-t*(length+.025)+.017*Math.sin(Math.PI*t)*front;
-  const wave=(long?.020:.007)*Math.sin(t*Math.PI*3.1+a*2.7)*Math.sin(Math.PI*t*.85);
+  const wave=style.wave*Math.sin(t*Math.PI*style.frequency+a*2.7)*Math.sin(Math.PI*t*.85);
   const fold=(.003+.003*t)*Math.cos(a*18+t*5+Math.sin(a*4)*.7);
   const taper=THREE.MathUtils.smoothstep(t,.80,1);
   // Start the length under the existing scalp and emerge smoothly, rather
   // than exposing a rectangular top edge at the temple.
   const tuck=1-THREE.MathUtils.smoothstep(t,0,.24);
-  const rx=.157+.043*Math.sin(t*Math.PI*.72)+wave+fold-.008*taper-.044*tuck-(layer?.012:0);
-  const rz=.158+.041*Math.sin(t*Math.PI*.73)+wave*.8+fold-.007*taper-.039*tuck-(layer?.012:0);
+  const rx=.157+(.043+style.volume)*Math.sin(t*Math.PI*.72)+wave+fold-.008*taper-.044*tuck-(layer?.012:0);
+  const rz=.158+(.041+style.volume)*Math.sin(t*Math.PI*.73)+wave*.8+fold-.007*taper-.039*tuck-(layer?.012:0);
   // Side-swept outline with a soft asymmetric hem, no exposed tube ends.
   const x=Math.sin(a)*rx+.008*Math.sin(t*Math.PI)*Math.cos(a*2);
   const z=Math.cos(a)*rz-.025+.014*side*t-.015*front*t;

@@ -5,22 +5,22 @@ import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {startServer} from '../server/server.ts';
 import {initialState} from '../src/shared/protocol.ts';
-import {initialSalon,SALON_CLIENTS,SALON_SERVICES} from '../src/shared/salon.ts';
+import {initialSalon,SALON_CLIENTS,SALON_SERVICES,salonMaterial,salonRequiredUnits,isSalonClient} from '../src/shared/salon.ts';
 import {SALON_CASES} from '../src/shared/salonCases.ts';
 import {clientOutcome} from '../src/shared/flagshipClients.ts';
 import {gameMinutes,clockAt} from '../src/shared/life.ts';
 import {levelXP} from '../src/shared/education.ts';
 import {stationById,approachFor} from '../src/shared/locations.ts';
 import {openServerFiles} from '../server/storage.ts';
-const client=process.env.SALON_QA_CLIENT==='care-curly'?'care-curly':'ref-friend';
-const service=SALON_CLIENTS[client].service,decision=SALON_CASES[client].choices[1];
-const out='/tmp/simourhome-072-careers/'+(client==='ref-friend'?'salon':'salon-waves');mkdirSync(out,{recursive:true});
+const client=process.env.SALON_QA_CLIENT??'ref-friend';assert.ok(isSalonClient(client),'Unknown QA client');
+const service=SALON_CLIENTS[client].service,decision=SALON_CASES[client].choices[1],material=salonMaterial(service),required=salonRequiredUnits({client,service,at:0,decision:1});
+const out='/tmp/simourhome-072-careers/'+(client==='ref-friend'?'salon':client==='care-curly'?'salon-waves':'salon-'+client);mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim072-salon-')),files=openServerFiles(dir);
 const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.clock=clockAt(10*60);s.world.places.alina='salon';s.world.carDriver='alina';
 Object.assign(s.characters.alina,approachFor(stationById('salon','salon-wash'),'alina'));
 s.education.characters.alina.xp.practical=levelXP(4);s.education.characters.alina.xp.communication=levelXP(3);s.education.characters.alina.xp.attention=levelXP(3);
 clientOutcome(s,'alina',client,gameMinutes(s.clock),95,8100,0,false,false);
-s.salon={...initialSalon(),rentDay:s.clock.day,stock:3,materials:{color:3},booking:{client,service,at:gameMinutes(s.clock)}};
+s.salon={...initialSalon(),rentDay:s.clock.day,stock:material==='basic'?required:3,materials:{moisture:3,color:3,repair:3,...(material==='basic'?{}:{[material]:required})},booking:{client,service,at:gameMinutes(s.clock)}};
 files.save(s);
 const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.4});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
@@ -67,7 +67,7 @@ try{
  await page.waitForFunction(client=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonModelQA??'null');return q?.client===client&&q.model==='blender'&&q.phase===3;},client,{timeout:10000});
  await page.screenshot({path:join(out,'06-result.png')});
  await portrait('front','07-after-face');await portrait('back','08-after-hair');
- const final=files.load();assert.equal(final.salon.stock,client==='care-curly'?0:3);assert.equal(final.salon.materials.color,client==='care-curly'?3:0);assert.equal(final.salon.history[0].decision,1);assert.equal(final.salon.completed,1);assert.equal(final.salon.history[0].service,service);assert.equal(final.salon.history[0].client,client);assert.equal(final.money,100000+final.salon.history[0].pay);assert.deepEqual(errors,[]);
+ const final=files.load();assert.equal(final.salon.stock,material==='basic'?0:3);for(const m of ['moisture','color','repair'])assert.equal(final.salon.materials[m],m===material?0:3);assert.equal(final.salon.history[0].decision,1);assert.equal(final.salon.completed,1);assert.equal(final.salon.history[0].service,service);assert.equal(final.salon.history[0].client,client);assert.equal(final.money,100000+final.salon.history[0].pay);assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({samples,result:final.salon.history[0]},null,2));
 } catch(e){if(page){await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});console.error(await page.evaluate(()=>({qa:document.querySelector('#game-canvas')?.dataset.yardQA,packets:window.__qaPackets?.filter(m=>['task_started','task_ended','error'].includes(m.type)).slice(-8)})).catch(()=>null));}throw e;}
 finally{await browser.close();await server.close();rmSync(dir,{recursive:true,force:true});}

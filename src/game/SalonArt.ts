@@ -53,15 +53,22 @@ export function buildSalonClient(root:THREE.Group,materials:THREE.Material[]){
  for(let i=0;i<14;i++){const a=i*2.39996;dummy.position.set(Math.sin(a)*.10,.12+.04*Math.cos(a),-.04+Math.cos(a)*.08);const r=.023+(i%3)*.008;dummy.scale.set(r,r*.8,r);dummy.updateMatrix();foam.setMatrixAt(i,dummy.matrix);}
  let previous='';
  const fallback:THREE.Mesh[]=[];guest.traverse(o=>{if(o instanceof THREE.Mesh&&o!==foam)fallback.push(o);});
- const pilots=new Map<SalonPilot,ReturnType<typeof createSalonPilot>>(),pending=new Set<SalonPilot>(),failed=new Set<SalonPilot>();let disposed=false;
- function mount(id:SalonPilot,asset:GLTF){if(disposed){releaseSalonAsset(asset.scene);return;}try{const model=createSalonPilot(asset,id);const old=pilots.get(id);if(old&&foam.parent===old.head)head.add(foam);old?.dispose();pilots.set(id,model);model.root.visible=false;root.add(model.root);}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}}
+ const pilots=new Map<SalonPilot,ReturnType<typeof createSalonPilot>>(),pending=new Set<SalonPilot>(),failed=new Set<SalonPilot>();let disposed=false;let active:SalonClient|undefined;
+ function evict(){
+  while(pilots.size>2){
+   const entry=[...pilots].find(([id])=>id!==active);if(!entry)break;
+   const [id,model]=entry;if(foam.parent===model.head)head.add(foam);model.dispose();pilots.delete(id);
+  }
+ }
+ function mount(id:SalonPilot,asset:GLTF){if(disposed){releaseSalonAsset(asset.scene);return;}try{const model=createSalonPilot(asset,id);const old=pilots.get(id);if(old&&foam.parent===old.head)head.add(foam);old?.dispose();pilots.delete(id);pilots.set(id,model);model.root.visible=false;root.add(model.root);evict();}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}}
  function request(id:SalonPilot){if(typeof window==='undefined'||disposed||pilots.has(id)||pending.has(id)||failed.has(id))return;pending.add(id);void loadSalonPilot(id).then(asset=>mount(id,asset)).catch(e=>{failed.add(id);console.warn('Salon pilot could not load',id,e);}).finally(()=>pending.delete(id));}
  function dispose(){disposed=true;head.add(foam);for(const m of pilots.values())m.dispose();pilots.clear();}
  const update=(seconds:number,data?:SalonVisual,action?:{step:SalonStep;elapsed:number})=>{
-  guest.visible=!!data;for(const [id,m] of pilots)m.root.visible=data?.client===id;
+  active=data?.client;guest.visible=!!data;for(const [id,m] of pilots)m.root.visible=data?.client===id;
   if(!data){foam.visible=false;previous='';root.userData.salonModelQA=undefined;return;}
   const pilot=isSalonPilot(data.client)?pilots.get(data.client):undefined;
   if(isSalonPilot(data.client))request(data.client);
+  if(pilot){pilots.delete(data.client);pilots.set(data.client,pilot);}
   for(const m of fallback)m.visible=!pilot;
   root.userData.salonModelQA={client:data.client,model:pilot?'blender':'fallback',score:data.score,phase:data.phase??3};
   pilot?.update(seconds,data.score,data.phase===0,!!action);
@@ -83,5 +90,5 @@ export function buildSalonClient(root:THREE.Group,materials:THREE.Material[]){
   }
   guest.updateMatrixWorld(true);
  };
- return {guest,head,foam,update,mount,dispose};
+ return {guest,head,foam,update,mount,dispose,loadedClients:()=>[...pilots.keys()]};
 }

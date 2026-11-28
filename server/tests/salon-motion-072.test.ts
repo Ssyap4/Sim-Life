@@ -55,16 +55,17 @@ test('Decorated salon preserves clear routes between entrance, reception, wash, 
  for(const [i,a] of points.entries()){assert.ok(pointIsClear(a,blocks,floor),ids[i]);for(const [j,b] of points.entries())if(i!==j)assert.ok(findRoute(a,b,blocks,floor),ids[i]+' → '+ids[j]);}
 });
 
-test('Two actual Blender NPC exports preserve seated head targets, detailed mesh, hair identity and before/after geometry',async()=>{
+test('All eight detailed salon clients preserve seated head targets, hair identity and before/after geometry',async()=>{
+ assert.deepEqual(Object.keys(SALON_PILOTS).sort(),Object.keys(SALON_CLIENTS).sort());
  for(const id of Object.keys(SALON_PILOTS) as SalonPilot[]){
   const spec=SALON_PILOTS[id],filename='neighbor-'+String(spec.index+1).padStart(2,'0')+'.glb';
   const bytes=await readFile(new URL('../../src/assets/neighbors/'+filename,import.meta.url));
   const loader=new GLTFLoader(),model=createSalonPilot(await loader.parseAsync(Uint8Array.from(bytes).buffer,''),id);
-  assert.ok(model.face.geometry.attributes.position.count>2000);assert.ok(model.softened>10);assert.ok(model.hair.geometry.attributes.position.count>3500);assert.ok(model.hairDetail.scalp>600&&model.hairDetail.curtainVertices>3500&&model.hairDetail.triangles<10000);
+  assert.ok(model.face.geometry.attributes.position.count>2000);assert.ok(model.softened>0,id+' cheek mask');assert.ok(model.hair.geometry.attributes.position.count>3500);assert.ok(model.hairDetail.scalp>600&&model.hairDetail.curtainVertices>3500&&model.hairDetail.triangles<10000);
   for(const wash of [false,true]){
    model.update(0,35,wash,true);const p=salonPose(wash),point=model.head.getWorldPosition(new THREE.Vector3());
    assert.ok(point.distanceTo(new THREE.Vector3(p.head.x,p.head.y,p.head.z))<.00001);
-   for(const name of ['WristL','WristR']){const w=model.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());assert.ok(w.y>.58&&w.y<.85,'Hands rest near lap '+w.y);}
+   for(const name of ['WristL','WristR']){const w=model.root.getObjectByName(name)!.getWorldPosition(new THREE.Vector3());assert.ok(w.y>.54&&w.y<.91,id+' hands rest near lap '+w.y);}
    const hair=model.hair.geometry.attributes.position,old=Float32Array.from(hair.array);
    assert.ok(hair instanceof THREE.BufferAttribute);const version=hair.version;model.update(3,35,wash,true);assert.equal(hair.version,version,'Idle frames never upload hair positions');
    model.update(0,90,wash,true);assert.ok(old.some((v,i)=>Math.abs(v-hair.array[i])>.0001));
@@ -78,7 +79,7 @@ test('Two actual Blender NPC exports preserve seated head targets, detailed mesh
   art.update(0,{client:id,score:40,phase:0},{step:'salonWash',elapsed:5});
   assert.equal(root.userData.salonModelQA.model,'blender');assert.equal(art.foam.visible,true);assert.equal(art.foam.parent?.name,'Head');
   assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,false);
-  art.update(0,{client:'care-first',score:40,phase:1});
+  art.update(0,{client:id==='care-first'?'ref-friend':'care-first',score:40,phase:1});
   assert.equal(root.userData.salonModelQA.model,'fallback');assert.equal(art.foam.parent,art.head);assert.equal(art.guest.getObjectByName('Salon hair lock 0')!.visible,true);
   art.dispose();
  }
@@ -94,7 +95,7 @@ test('Actual pilot shoes fit the footrest and clear the open wash pedestal; cera
    const shoe=new THREE.Box3(),v=new THREE.Vector3(),p=clothes.geometry.attributes.position;
    for(let i=0;i<p.count;i++)if(p.getY(i)<.14){clothes.getVertexPosition(i,v);clothes.localToWorld(v);shoe.expandByPoint(v);}
    const f=SALON_FOOTREST;
-   assert.ok(Math.abs(shoe.min.y-f.top)<.012);
+   assert.ok(Math.abs(shoe.min.y-f.top)<.012,id+' sole '+shoe.min.y);
    assert.ok(shoe.min.x>=pose.x-f.width/2&&shoe.max.x<=pose.x+f.width/2);
    assert.ok(shoe.min.z>=pose.z+f.z-f.depth/2&&shoe.max.z<=pose.z+f.z+f.depth/2);
    if(wash)assert.ok(shoe.min.z>pose.z+SALON_WASH_SUPPORT.z+SALON_WASH_SUPPORT.depth/2);
@@ -125,4 +126,15 @@ test('Victoria side locks clear the actual cheek surface in dry and conditioned 
  }
  console.log('Victoria cheek vertices checked',checked,'minimum bind gap',min);
  assert.ok(checked>100);model.dispose();mat.dispose();
+});
+
+test('Salon retains at most two detailed models and preserves the active client on eviction',async()=>{
+ const root=new THREE.Group(),art=buildSalonClient(root,[]);
+ async function mount(id:SalonPilot){const spec=SALON_PILOTS[id],bytes=await readFile(new URL('../../src/assets/neighbors/neighbor-'+String(spec.index+1).padStart(2,'0')+'.glb',import.meta.url));art.mount(id,await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''));}
+ await mount('ref-friend');await mount('care-curly');
+ art.update(0,{client:'ref-friend',score:40,phase:0},{step:'salonWash',elapsed:5});
+ await mount('care-first');assert.deepEqual(art.loadedClients().sort(),['care-first','ref-friend']);
+ art.update(0,{client:'care-first',score:40,phase:1});
+ await mount('care-budget');assert.deepEqual(art.loadedClients().sort(),['care-budget','care-first']);
+ art.dispose();assert.equal(art.loadedClients().length,0);
 });
