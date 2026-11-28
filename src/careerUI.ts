@@ -1,6 +1,7 @@
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
 import {PRODUCT_IDEAS,productNeeds,productRef,type ProductId,type ProductCommand} from './shared/ownProducts';
+import {hairCase,hairAnswer,hairDenial,hairEffects,HAIR_TOPICS,HAIR_TOPIC_LABELS} from './shared/hairConsultation';
 import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
 import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
 import {projectSkillNeeds,missingProjectCertificates,PROJECT_REQUIREMENTS,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
@@ -271,6 +272,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         if(!records.length)section.append(block('Пока нет клиентов','Выполни первый заказ, чтобы получить отзыв.'));
         for(const [key,r] of records){const c=contractById(key)!;const card=block(c.client,clientTier(r)+' · Доверие '+r.trust+'%');
           card.append(node('p',clientSpec(key).note),node('p','Заказов: '+r.completed+' · Отмен: '+r.cancelled+' · Получено '+formatRub(r.totalPaid)),node('small','Последний контакт: '+at(r.lastAt)+' · Качество '+r.lastQuality+'%'),node('p',r.lastReview));
+          const hair=hairCase(key);if(hair&&r.hair)card.append(node('small',hair.texture+' · '+hair.length+' · '+hair.color),node('p','Консультаций с памяткой: '+r.hair.visits+' · '+hair.plans[r.hair.lastPlan].title),node('small','Последний отзыв: '+r.hair.response));
           const recent=profile.history.filter(h=>clientKey(h.contract)===key).slice(-3).reverse();
           for(const h of recent)card.append(node('small',at(h.finished)+' · '+contractById(h.contract)!.title+' · '+(h.cancelled?'Отменён':h.quality+'% · '+formatRub(h.pay))));
           for(const f of FOLLOWUPS.filter(f=>f.source===key)){
@@ -305,6 +307,17 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           card.append(node('p',own?'Этап собственной разработки в работе':'Этап в работе · оплата при сдаче проекта'),button('Прервать этап',()=>{if(homeOrders)homeOrders.leave();},!homeOrders));
           if(homeOrders){const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)card.append(quest);}
         }else if(homeOrders){
+          const hair=role==='alina'&&device()==='laptop'&&project.scores.length===0?hairCase(c.id):undefined;
+          if(hair){
+            const h=project.hair,person=state.education.characters[role],previous=record?.hair,work=block('Карта клиентки',hair.texture+' · '+hair.length+' · '+hair.color);
+            work.append(node('p','Наблюдения по фото: '+hair.appearance));
+            if(previous)work.append(node('small','Предыдущая памятка: '+hair.plans[previous.lastPlan].title+' · '+previous.response));
+            const busy=Boolean(active||shift||state.world.places[role]!=='home');
+            for(const topic of HAIR_TOPICS){if(h?.asked.includes(topic))work.append(node('p',HAIR_TOPIC_LABELS[topic]+': «'+hairAnswer(c,topic,previous)+'»'));else if(h?.plan===undefined)work.append(button(HAIR_TOPIC_LABELS[topic]+' · +5 мин.'+(topic==='detail'?' · внимательность 2':''),()=>send({type:'flagship_hair',id:project.id,stage:0,topic}),busy||!!hairDenial(c,project,person,{topic})));}
+            if(h?.plan!==undefined){const plan=hair.plans[h.plan];work.append(node('p','Согласовано: '+plan.title),node('p','Клиентка: «'+plan.response+'»'));}
+            else if((h?.asked.length??0)>=2){work.append(node('h3','Индивидуальная памятка'));for(const [i,plan] of hair.plans.entries())work.append(node('small',plan.description),button(plan.title+' · +10 мин.',()=>send({type:'flagship_hair',id:project.id,stage:0,plan:i}),busy));}
+            work.append(node('small','Необязательная подготовка: '+hairEffects(c,project).minutes+' игровых мин. добавится к этапу. Удалённая консультация не изменяет волосы физически.'));card.append(work);
+          }
           const module=role==='vlad'?devModule(c,project.scores.length):undefined;
           if(module&&device()==='desktop'){
             const work=block('Dev Studio · '+module.file,module.brief);work.classList.add('dev-workspace');
@@ -330,7 +343,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           if(effects.speed||effects.quality)card.append(node('small','Навыки: +'+effects.quality+' к качеству · −'+effects.speed+'% времени этапа'));
           for(const [i,a] of APPROACHES.entries()){
             const job=c.stages[project.scores.length].job;
-            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(project.workspace?' + '+devEffects(c,project.workspace).minutes+' мин. подготовки':'')+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
+            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(project.workspace?' + '+devEffects(c,project.workspace).minutes+' мин. подготовки':'')+(hairEffects(c,project).minutes?' + '+hairEffects(c,project).minutes+' мин. консультации':'')+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
             card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||state.world.places[role]!=='home'||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
           }
         }else card.append(node('small','Продолжить этап можно с домашнего компьютера.'));

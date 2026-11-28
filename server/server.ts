@@ -1416,9 +1416,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         lastIntent.set(role, pauseTimers.now());
         return;
       }
-      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'||typeof message.type==='string'&&['product_create','product_publish','product_update','product_promote','product_retire'].includes(message.type)){
+      if(message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'||message.type==='flagship_hair'||typeof message.type==='string'&&['product_create','product_publish','product_update','product_promote','product_retire'].includes(message.type)){
         commitLife();
-        if((message.type==='flagship_dev'||message.type.startsWith('product_'))&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||workReserves(otherRole(role),computerResource('desktop'))||homeTasks.reserved(computerResource('desktop')))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
+        if((message.type==='flagship_dev'||message.type==='flagship_hair'||message.type.startsWith('product_'))&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||workReserves(otherRole(role),computerResource(message.type==='flagship_hair'?'laptop':'desktop'))||homeTasks.reserved(computerResource(message.type==='flagship_hair'?'laptop':'desktop')))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
         const result=applyFlagship(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить проект'});return;}

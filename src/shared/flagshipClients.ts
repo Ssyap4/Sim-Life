@@ -3,7 +3,8 @@ import type {CharacterId,GameState} from './protocol';
 import type {KnowledgeRequirement} from './education';
 export type Preference='quality'|'budget'|'speed';
 type ClientSpec={preference:Preference;note:string};
-export type ClientRecord={trust:number;completed:number;cancelled:number;totalPaid:number;lastAt:number;lastQuality:number;lastReview:string};
+import type {HairRecord} from './hairConsultation';
+export type ClientRecord={trust:number;completed:number;cancelled:number;totalPaid:number;lastAt:number;lastQuality:number;lastReview:string;hair?:HairRecord};
 export const CLIENTS:Record<string,ClientSpec>={
  'coffee-site':{preference:'speed',note:'Меню меняется часто; владелец ценит оперативность.'},
  'pet-bot':{preference:'quality',note:'Важнее всего надёжное оформление заказов.'},
@@ -74,7 +75,7 @@ export function clientOutcome(s:GameState,role:CharacterId,id:string,now:number,
  const delta=cancelled?-12:quality>=80&&!late?18:quality>=65&&!late?10:quality>=65?-4:-12;
  const trust=Math.max(0,Math.min(100,old.trust+delta+(!cancelled&&!late&&matched&&quality>=65?7:0)));
  const review=cancelled?'Заказ отменён. Клиенту потребуется время, чтобы восстановить доверие.':quality<65?'Результат не оправдал ожиданий. Клиент готов обсудить улучшения при следующем обращении.':late?'Результат принят, но срок был нарушен.':matched?spec.preference==='quality'?'Отличный результат, видно внимание к деталям.':spec.preference==='budget'?'Спасибо за экономный подход без лишних ресурсов.':'Спасибо за своевременную сдачу.':'Работа принята. В следующий раз хотелось бы лучше учесть мои приоритеты.';
- clients[key]={trust,completed:old.completed+(cancelled?0:1),cancelled:old.cancelled+(cancelled?1:0),totalPaid:old.totalPaid+pay,lastAt:now,lastQuality:quality,lastReview:review};
+ clients[key]={...old,trust,completed:old.completed+(cancelled?0:1),cancelled:old.cancelled+(cancelled?1:0),totalPaid:old.totalPaid+pay,lastAt:now,lastQuality:quality,lastReview:review};
  return clients[key];
 }
 export const clientTier=(r:ClientRecord)=>r.trust>=85?'Постоянный клиент':r.trust>=65?'Доверяет':r.trust<40?'Нужно восстановить доверие':'Знакомство';

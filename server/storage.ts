@@ -51,6 +51,7 @@ import { currentCatPerch } from '../src/shared/CatPerches';
 import {currentPetEquipment,petBeds,isPetBed,isPetScratcher} from '../src/shared/petFurniture';
 import { BOOKS } from '../src/shared/homeLife';
 import { migrateEducation, validEducation } from './education';
+import {hairEffects} from '../src/shared/hairConsultation';
 import {devEffects} from '../src/shared/devWorkspace';
 import {initialFlagship,validFlagship,validStageMark,contractById} from '../src/shared/flagship';
 import { recoverCareers, validCareers } from './careers';
@@ -207,7 +208,7 @@ const isValidState = (value: unknown): value is GameState => {
       if(shift.flagshipQuality!==undefined&&(!shift.flagship||!Number.isInteger(shift.flagshipQuality)||Number(shift.flagshipQuality)<0||Number(shift.flagshipQuality)>10))return false;
       if(!validHomeQuests(shift))return false;
       const project=shift.flagship?(state.flagship as import('../src/shared/flagship').FlagshipState)[role as 'vlad'|'alina'].project:undefined;
-      const devMinutes=project?devEffects(contractById(project.contract)!,project.workspace).minutes:0;
+      const devMinutes=project?devEffects(contractById(project.contract)!,project.workspace).minutes+hairEffects(contractById(project.contract)!,project).minutes:0;
       const hours=shift.hours;
       return Number.isSafeInteger(hours) &&
         Number(hours) >= (isHomeJob(shift.job)?2:JOBS[shift.job].hoursMin) &&

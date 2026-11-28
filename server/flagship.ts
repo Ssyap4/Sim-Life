@@ -1,5 +1,7 @@
 import {applyProduct,cancelProduct,finishProduct} from './ownProducts';
 import {productRef} from '../src/shared/ownProducts';
+import {serviceAvailable} from '../src/shared/services';
+import {hairDenial,hairEffects,recordHair,type HairTopic} from '../src/shared/hairConsultation';
 import {devActionDenial,devEffects} from '../src/shared/devWorkspace';
 import {clientOutcome} from '../src/shared/flagshipClients';
 import {certificateName} from '../src/shared/education';
@@ -23,6 +25,13 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
   if(!c||p.project)return deny('Заказ недоступен или уже есть активный проект');
   next.project={id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};
   s.revision++;return {ok:true as const,state:s,message:'Принят проект: '+c.title};
+ }
+ if(command.type==='flagship_hair'&&role==='alina'&&p.project&&command.id===p.project.id&&command.stage===p.project.scores.length){
+  const a=next.project!,c=contractById(a.contract)!;
+  if(s.world.places[role]!=='home'||!serviceAvailable(s.billing,'internet',now))return deny('Нужен домашний ноутбук с интернетом');
+  const reason=hairDenial(c,a,s.education.characters[role],command);if(reason)return deny(reason);
+  const h=a.hair??={asked:[]};if(command.topic!==undefined)h.asked.push(command.topic as HairTopic);else h.plan=command.plan as number;
+  s.revision++;return {ok:true as const,state:s,message:'Анкета клиентки обновлена'};
  }
  if(command.type==='flagship_dev'&&role==='vlad'&&p.project&&command.id===p.project.id&&command.stage===p.project.scores.length){
   const a=next.project!,c=contractById(a.contract)!;
@@ -67,7 +76,7 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  if(early)return {payment:0,message:'Этап прерван. Прогресс проекта сохранён, этап можно повторить.'};
  const quests=shift.quests??[],accuracy=quests.length?quests.filter(q=>q.result==='correct').length/quests.length:0;
  const decision=chosenIncident(a);
- const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0)+devEffects(c,a.workspace).quality+(m.stage===1?(decision?.quality??0):0));
+ const score=clamp(APPROACHES[m.approach].quality-12+24*accuracy+(shift.flagshipQuality??0) +devEffects(c,a.workspace).quality+hairEffects(c,a).quality+(m.stage===1?(decision?.quality??0):0));
  a.scores.push(score);delete a.workspace;
  if(a.scores.length<c.stages.length)return {payment:0,message:c.title+' · этап '+a.scores.length+'/'+c.stages.length+' завершён. Оценка '+score+'%.'+(productRef(a.contract)?' Работа над собственным продуктом.':' Оплата при сдаче.')};
  const now=shift.endsAt,quality=clamp(a.scores.reduce((x,y)=>x+y,0)/a.scores.length);
@@ -76,6 +85,7 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  p.completed++;p.reputation=clamp(p.reputation+(quality>=80&&!late?5:quality>=65?1:-3));
  p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.decision===undefined?{}:{decision:a.decision})});
  const client=clientOutcome(s,role,a.contract,now,quality,payment,a.spent,late,false);
+ if(role==='alina'){const record=recordHair(c,a,client.hair,quality,now);if(record)client.hair=record;}
  p.history=p.history.slice(-40);p.project=null;
  s.money+=payment;addLedger(s,role,'income','work',payment,'Проект · '+c.title);
  return {payment,message:c.title+' · сдан '+(late?'с опозданием':'в срок')+' · качество '+quality+'% · '+formatRub(payment)+' · Доверие клиента '+client.trust+'%'};

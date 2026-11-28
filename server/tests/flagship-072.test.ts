@@ -645,3 +645,80 @@ test('Audience review log stays bounded, poor updates leave requests open, cance
   const corrupt=structuredClone(cancelled.state);corrupt.flagship.vlad.products!['cozy-pets']!.market!.ratings[0]=1e9;assert.equal(validFlagship(corrupt.flagship),false);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+
+import {HAIR_CASES,HAIR_TOPICS,hairCase,hairCaseKey,hairAnswer,hairEffects,type HairTopic} from '../../src/shared/hairConsultation';
+function hair(s:GameState,choice:{topic:HairTopic}|{plan:number}){
+ const a=s.flagship.alina.project!;const result=applyFlagship(s,'alina',{type:'flagship_hair',id:a.id,stage:a.scores.length,...choice});assert.ok(result.ok,result.ok?'':result.reason);return result.state;
+}
+test('Eight distinct client cards and all 24 consultation plans use meaningful goals, costs in time, and actual quality effects',()=>{
+ assert.equal(Object.keys(HAIR_CASES).length,8);
+ const texts=new Set<string>();
+ for(const [id,spec] of Object.entries(HAIR_CASES)){
+  const c=contractById(id)!;assert.equal(c.owner,'alina');assert.equal(hairCase(id),spec);
+  assert.equal(new Set(spec.plans.map(p=>p.fit)).size,3);
+  assert.equal(spec.plans.filter(p=>p.fit===8).length,1);
+  for(const topic of HAIR_TOPICS){assert.ok(spec.answers[topic].length>20);assert.ok(!texts.has(spec.answers[topic]));texts.add(spec.answers[topic]);}
+  for(const [index,plan] of spec.plans.entries()){
+   let s=fresh();trainAll(s,'alina');s.flagship.alina.completed=8;s.flagship.alina.reputation=100;
+   if(id==='ref-friend'){clientOutcome(s,'alina','care-first',gameMinutes(s.clock),95,6500,0,false,false);s.clock=clockAt(gameMinutes(s.clock)+1440);}
+   s=accept(s,'alina',id);s=hair(s,{topic:'goal'});s=hair(s,{topic:'history'});s=hair(s,{plan:index});
+   const a=s.flagship.alina.project!;assert.deepEqual(hairEffects(c,a),{minutes:20,quality:plan.fit});assert.ok(validFlagship(s.flagship));
+   const control=structuredClone(s);delete control.flagship.alina.project!.hair;
+   const without=start(control,'alina',0),withHair=start(s,'alina',0);
+   assert.equal(withHair.activeShifts.alina!.endsAt-withHair.activeShifts.alina!.startedAt,without.activeShifts.alina!.endsAt-without.activeShifts.alina!.startedAt+20);
+   const base=finish(without,'alina').state.flagship.alina.project!.scores[0];
+   s=finish(withHair,'alina').state;
+   assert.equal(s.flagship.alina.project!.scores[0],Math.max(0,Math.min(100,base+plan.fit)));
+   assert.deepEqual(hairEffects(c,s.flagship.alina.project!),{minutes:0,quality:0});
+   if(pendingIncident(s.flagship.alina.project!)){const answer=applyFlagship(s,'alina',{type:'flagship_decide',id:a.id,choice:0});assert.ok(answer.ok);s=answer.state;}
+   s=deliver(s,'alina',1);
+   const record=clientRecord(s.flagship.alina,id)!;assert.equal(record.hair?.visits,1);assert.equal(record.hair?.lastPlan,index);assert.equal(record.hair?.response,plan.response);assert.ok(validFlagship(s.flagship));
+  }
+ }
+ assert.equal(texts.size,32);
+});
+test('Consultation gates, optional path, early leave and repeat client history are durable and personal',()=>{
+ let s=accept(fresh(),'alina','care-first'),a=s.flagship.alina.project!,id=a.id;
+ const cmd={type:'flagship_hair',id,stage:0};
+ assert.equal(applyFlagship(s,'vlad',{...cmd,topic:'goal'}).ok,false);
+ assert.equal(applyFlagship(s,'alina',{...cmd,topic:'detail'}).ok,false);
+ assert.equal(applyFlagship(s,'alina',{...cmd,plan:0}).ok,false);
+ assert.equal(applyFlagship(s,'alina',{...cmd,topic:'other'}).ok,false);
+ s=hair(s,{topic:'goal'});assert.equal(applyFlagship(s,'alina',{...cmd,topic:'goal'}).ok,false);
+ s.education.characters.alina.xp.attention=levelXP(2);
+ s=hair(s,{topic:'detail'});s=hair(s,{topic:'budget'});s=hair(s,{topic:'history'});s=hair(s,{plan:0});
+ assert.deepEqual(hairEffects(contractById(a.contract)!,s.flagship.alina.project!),{minutes:30,quality:10});
+ assert.equal(applyFlagship(s,'alina',{...cmd,plan:1}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-hair-072-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.equal(s.flagship.alina.project!.hair?.plan,0);
+ s=start(s,'alina',0);files.save(s);s=files.load();
+ assert.equal(applyFlagship(s,'alina',{...cmd,topic:'goal'}).ok,false);
+ const left=leaveShiftEarly(s,'alina');assert.ok(left.ok);s=left.state;assert.equal(s.flagship.alina.project!.hair?.plan,0);
+ s=deliver(s,'alina',1);const record=clientRecord(s.flagship.alina,'care-first')!;
+ assert.ok(record.hair);assert.equal(record.hair.visits,1);assert.ok(record.trust>=65);
+ s.education.characters.alina.xp.practical=levelXP(2);s.clock=clockAt(record.lastAt+3*1440);
+ s=accept(s,'alina','return-kate');assert.equal(hairCaseKey('return-kate'),'care-first');
+ assert.ok(hairAnswer(contractById('return-kate')!,'history',record.hair).includes('памятки'));
+ s=hair(s,{topic:'goal'});s=hair(s,{topic:'history'});s=hair(s,{plan:0});s=deliver(s,'alina',1);
+ const repeated=clientRecord(s.flagship.alina,'return-kate')!;assert.equal(repeated.hair?.visits,2);assert.equal(repeated.completed,2);
+ const corrupt=structuredClone(s);corrupt.flagship.alina.clients!['care-first'].hair!.visits=999;assert.equal(validFlagship(corrupt.flagship),false);
+ s.flagship.alina.history=[];files.save(s);s=files.load();assert.equal(clientRecord(s.flagship.alina,'return-kate')?.hair?.visits,2);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+ let plain=accept(fresh(),'alina','care-first');plain=deliver(plain,'alina',1);assert.equal(clientRecord(plain.flagship.alina,'care-first')?.hair,undefined);
+});
+test('Hair consultation commands synchronize across two actual sockets and cannot be forged or replayed',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-hair-wire-'));const files=openServerFiles(dir);
+ const s=accept(fresh(),'alina','care-budget'),id=s.flagship.alina.project!.id;files.save(s);
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir});const sockets:WebSocket[]=[];
+ try{
+  const v=await enter(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);
+  const cmd={type:'flagship_hair',id,stage:0};
+  const reject=next(v,m=>m.type==='error');v.send(JSON.stringify({...cmd,topic:'goal'}));await reject;
+  for(const topic of ['goal','budget'] as const){const synced=next(v,m=>m.type==='snapshot'&&!!m.state.flagship.alina.project?.hair?.asked.includes(topic));a.send(JSON.stringify({...cmd,topic}));await synced;}
+  const plan=next(v,m=>m.type==='snapshot'&&m.state.flagship.alina.project?.hair?.plan===1);
+  a.send(JSON.stringify({...cmd,plan:1,quality:999,minutes:0}));await plan;
+  assert.deepEqual(hairEffects(contractById('care-budget')!,files.load().flagship.alina.project!),{minutes:20,quality:8});
+  const replay=next(a,m=>m.type==='error');a.send(JSON.stringify({...cmd,plan:1}));await replay;
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
