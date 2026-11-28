@@ -13,7 +13,9 @@ export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:
   face.updateWorldMatrix(true,false);head.updateWorldMatrix(true,false);
   function point(a:number,t:number){
     const front=Math.max(0,Math.cos(a)),back=Math.max(0,-Math.cos(a));
-    const edge=THREE.MathUtils.degToRad(84-(kind==='alina'?24:20)*front+12*back);
+    // Preserve a soft, asymmetric hairline instead of a straight helmet edge.
+    const temple= Math.pow(Math.abs(Math.sin(a)),1.6)*front;
+    const edge=THREE.MathUtils.degToRad(84-(kind==='alina'?27:23)*front+12*back-3*temple+1.6*Math.sin(a*2+.4)*front);
     const theta=Math.max(.0001,edge*t);
     dir.set(Math.sin(theta)*Math.sin(a),Math.cos(theta),Math.sin(theta)*Math.cos(a));
     ray.set(center,dir);
@@ -29,8 +31,11 @@ export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:
     if(!hit)throw new Error('Missing authored head surface at hair root '+kind+' '+a.toFixed(3)+' '+theta.toFixed(3));
     p.copy(center).addScaledVector(dir,hit.distance+.0045+.003*(1-t));
     head.worldToLocal(face.localToWorld(p));position.push(p.x,p.y,p.z);
-    uv.push((a+Math.PI)/(2*Math.PI),.18+.16*(1-t));
-    if(pigment)colors.push(tint.r,tint.g,tint.b);
+    // Exported GLB flips the authored atlas V: .8-.9 is the dark root
+    // pigment, while .18-.34 is the light tip (visible as a blond patch).
+    const sweep=a+.22*Math.sin(t*Math.PI)*Math.sin(a);
+    uv.push((sweep+Math.PI)/(2*Math.PI),.78+.12*t);
+    if(pigment){const shade=.96+.045*Math.cos(a*14+t*9+.7*Math.sin(a*3));colors.push(tint.r*shade,tint.g*shade,tint.b*shade);}
   }
   try{
     point(0,0);

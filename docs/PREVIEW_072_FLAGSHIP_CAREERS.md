@@ -187,3 +187,5 @@ Checkpoint 23 portfolio: bounded best real completed result per client, using qu
 - Fitted a thin head-bound root surface to the authored Darya and Alina face geometry; retained original hairstyle, resident skeleton and care morphs. The same fix covers the legacy Alina fallback.
 - Added real-game front/side/top/back QA camera views and care-state fixtures (base, daily, evening, dry, straight, curl and wash).
 - Targeted geometry and animation tests passed locally. Cloud screenshots and final visual acceptance remain required before career expansion.
+
+- Stage 37 visual review, run 46189514097: Darya crown no visible skin; Alina root geometry covers the exposed skin but the root layer sampled light tips in the flipped GLB atlas. Corrected root UVs using measured texture colors, refined the hairline and adjusted obstructed front/rear QA cameras. New visual review required.
