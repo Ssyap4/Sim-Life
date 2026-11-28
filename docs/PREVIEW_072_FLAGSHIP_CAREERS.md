@@ -102,3 +102,6 @@ Checkpoint 17 visual review: six new-client browser artifacts contain complete s
 
 ### Checkpoint 18: durable salon customer history
 Keep one bounded persistent last visit, visit count and revenue per named salon customer independently of the 20-entry journal. Reuse this for the existing return condition and cooldown, show previous visit and current appearance in reception. No new XP, currency, tasks or artificial gates. Regression covers more than 20 settlements, reload and subsequent repeat visit.
+
+### Checkpoint 19: first owned workroom
+Optional 36000 RUB purchase of the current furnished salon room after six completed in-person visits, three distinct served clients with trust 65+, practical 4 and organization 2. Existing skill and trust systems only. No prerequisite paid course, new currency, staff, passive income or daily obligation. Eliminates 900 RUB daily rent; materials, active appointments and actual services still required. One-time validated purchase, no active booking, reception access and sequence. Current location remains shared visual studio; this is a first owned-room milestone, not a new independent building. Price and gates provisional.

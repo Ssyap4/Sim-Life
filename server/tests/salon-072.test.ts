@@ -10,7 +10,7 @@ import {gameMinutes,clockAt} from '../../src/shared/life';
 import {levelXP} from '../../src/shared/education';
 import {clientOutcome} from '../../src/shared/flagshipClients';
 import {SALON_CASES,salonChoice} from '../../src/shared/salonCases';
-import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
+import {SALON_CLIENTS,SALON_SERVICES,SALON_MATERIALS,salonMaterial,salonStock,salonRequiredUnits,salonDecisionDenial,SALON_RENT,SALON_PACK,SALON_ROOM_PRICE,salonRoomProgress,salonHasAccess,salonSlots,salonOutcome,salonDenial,salonClientNeed,salonClientRecord,salonBefore,validSalon,type SalonClient} from '../../src/shared/salon';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 
@@ -230,5 +230,35 @@ test('Salon remembers repeat clients after the short journal rolls over and relo
  try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.deepEqual(salonClientRecord(s.salon,'care-first'),first);
  visit('care-first',70);const again=salonClientRecord(s.salon,'care-first')!;assert.equal(again.visits,2);assert.equal(again.revenue,first.revenue+again.last.pay);assert.ok(salonClientNeed(s,'care-first'));
  assert.ok(validSalon(s.salon!));const bad=structuredClone(s.salon!);bad.clients!['care-first']!.last.client='care-budget';assert.equal(validSalon(bad),false);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Owned salon room is earned through existing skills and real clients, not replayed or rented again',()=>{
+ let s=studio(fresh());s.education.characters.alina.xp.organization=levelXP(2);
+ const ids=['care-first','care-budget','care-curly'] as const;
+ for(const id of ids)clientOutcome(s,'alina',id,gameMinutes(s.clock),100,5000,0,false,false);
+ const buy=()=>({type:'salon_buy_room',sequence:s.world.sequence.alina});
+ assert.equal(applyWorld(s,'alina',buy()).ok,false);
+ for(let i=0;i<6;i++){
+  const id=ids[i%3];s.clock=clockAt(i*1440+600);s.characters.alina.energy=100;s.characters.alina.hunger=100;
+  s=op(s,{type:'approach',place:'salon',station:'salon-reception'});s=op(s,{type:'salon_rent'});
+  if(salonStock(s.salon,'basic')<2)s=op(s,{type:'salon_stock',sequence:s.world.sequence.alina});
+  s=op(s,{type:'salon_book',client:id,service:SALON_CLIENTS[id].service,at:salonSlots(gameMinutes(s.clock))[0]});
+  assert.equal(applyWorld(s,'alina',buy()).ok,false);
+  s=wash(s);s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s=step(s,SALON_CLIENTS[id].service);s=step(s,'salonFinish');
+ }
+ s=op(s,{type:'approach',place:'salon',station:'salon-reception'});
+ assert.equal(salonRoomProgress(s).visits,6);assert.equal(salonRoomProgress(s).loyalClients,3);
+ const low=structuredClone(s);low.money=SALON_ROOM_PRICE-1;assert.equal(applyWorld(low,'alina',buy()).ok,false);
+ const wrong=structuredClone(s);wrong.education.characters.alina.xp.organization=0;assert.equal(applyWorld(wrong,'alina',buy()).ok,false);
+ assert.equal(applyWorld(s,'vlad',buy()).ok,false);
+ const money=s.money,spent=s.salon!.spent,cmd=buy();s=op(s,cmd);assert.equal(s.money,money-SALON_ROOM_PRICE);assert.equal(s.salon!.spent,spent+SALON_ROOM_PRICE);
+ assert.equal(applyWorld(s,'alina',cmd).ok,false);assert.equal(applyWorld(s,'alina',buy()).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-salon-room-'));
+ try{const files=openServerFiles(dir);files.save(s);s=files.load();s.clock=clockAt(gameMinutes(s.clock)+3*1440);assert.ok(salonHasAccess(s));
+ assert.equal(applyWorld(s,'alina',{type:'salon_rent'}).ok,false);s=op(s,{type:'salon_book',client:'care-first',service:'salonLight',at:salonSlots(gameMinutes(s.clock))[0]});
+ if(salonStock(s.salon,'basic')<1)s=op(s,{type:'salon_stock',sequence:s.world.sequence.alina});
+ s=wash(s);s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s=step(s,'salonLight');s=step(s,'salonFinish');assert.equal(s.salon!.completed,7);
+ assert.ok(validSalon(s.salon!));const bad=structuredClone(s.salon!);bad.owned!.day=0;assert.equal(validSalon(bad),false);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });

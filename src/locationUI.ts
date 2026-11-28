@@ -44,7 +44,7 @@ function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = '', 
 }
 import {VENUE_GAMES} from './shared/venue';
 import {SPA_PASSES,SPA_ACTIVITIES,SPA_MASSAGE_PRICE,spaDenial} from './shared/spa';
-import {SALON_RENT,SALON_MATERIALS,salonMaterial,salonStock,salonFit,salonQualification,salonRequiredUnits,salonDecisionDenial,type SalonMaterial,SALON_CLIENTS,SALON_SERVICES,salonSlots,salonDenial,salonClientNeed,salonClientRecord,salonBefore,salonBookingActive,salonNextStep,SALON_STEP_LABELS,type SalonClient,type SalonAction} from './shared/salon';
+import {SALON_RENT,SALON_ROOM_PRICE,SALON_ROOM_REQUIREMENTS,salonRoomProgress,salonRoomDenial,SALON_MATERIALS,salonMaterial,salonStock,salonFit,salonQualification,salonRequiredUnits,salonDecisionDenial,type SalonMaterial,SALON_CLIENTS,SALON_SERVICES,salonSlots,salonDenial,salonClientNeed,salonClientRecord,salonBefore,salonBookingActive,salonNextStep,SALON_STEP_LABELS,type SalonClient,type SalonAction} from './shared/salon';
 import {SALON_CASES,salonChoice} from './shared/salonCases';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
@@ -355,7 +355,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const p=place.salon,b=salonBookingActive(place)?p?.booking:undefined,day=place.clock.day;
       options.append(element('small','','Рабочее место Алины'));
       if(station.action.facility==='reception'){
-        options.append(element('small','','Выручка '+formatRub(p?.revenue??0)+' · расходы '+formatRub(p?.spent??0)),button(p?.rentDay===day?'Аренда оплачена':'Арендовать на день · '+formatRub(SALON_RENT),()=>transaction({type:'salon_rent'}),role!=='alina'||p?.rentDay===day||place.money<SALON_RENT));
+        options.append(element('small','','Выручка '+formatRub(p?.revenue??0)+' · расходы '+formatRub(p?.spent??0)));
+        if(p?.owned)options.append(element('strong','salon-start','Свой кабинет · без ежедневной аренды'));
+        else{
+          options.append(button(p?.rentDay===day?'Аренда оплачена':'Арендовать на день · '+formatRub(SALON_RENT),()=>transaction({type:'salon_rent'}),role!=='alina'||p?.rentDay===day||place.money<SALON_RENT));
+          const progress=salonRoomProgress(place),q=SALON_ROOM_REQUIREMENTS,reason=salonRoomDenial(place,role),card=element('details','salon-case');
+          card.append(element('summary','','Свой кабинет · '+formatRub(SALON_ROOM_PRICE)),element('small','','Визиты '+Math.min(progress.visits,q.visits)+'/'+q.visits+' · постоянные клиентки '+Math.min(progress.loyalClients,q.loyalClients)+'/'+q.loyalClients),element('small','','Практика '+progress.practical+'/'+q.practical+' · организация '+progress.organization+'/'+q.organization),element('small','','Выкуп оснащённого кабинета в этой студии. Экономия '+formatRub(SALON_RENT)+' за каждый рабочий день; материалы оплачиваются как раньше.'));
+          card.append(button('Выкупить кабинет · '+formatRub(SALON_ROOM_PRICE),()=>transaction({type:'salon_buy_room',sequence:place.world.sequence[role]}),!!reason||pending!==null));if(reason)card.append(element('small','',reason));options.append(card);
+        }
         for(const [id,d] of Object.entries(SALON_MATERIALS)){const m=id as SalonMaterial,n=salonStock(p,m);options.append(button(d.name+' · '+n+'/'+d.cap+' · +3 за '+formatRub(d.price),()=>transaction({type:'salon_stock',sequence:place.world.sequence[role],material:m}),role!=='alina'||n+3>d.cap||place.money<d.price));}
         if(b&&salonBookingActive(place)){options.append(element('strong','',SALON_CLIENTS[b.client].name+' · '+SALON_SERVICES[b.service].name),element('small','','Запись: день '+(Math.floor(b.at/1440)+1)+' · '+String(Math.floor(b.at%1440/60)).padStart(2,'0')+':'+String(b.at%60).padStart(2,'0')),element('small','',b.phase===2?'Уход выполнен · материалы использованы':b.phase===1?'Подготовка завершена · к креслу':'Начать у мойки'),button(b.phase===2?'Отменить (материалы не вернуть)':'Отменить запись',()=>transaction({type:'salon_cancel'})));}
         else{const client=element('select','') as HTMLSelectElement,service=element('select','') as HTMLSelectElement,slot=element('select','') as HTMLSelectElement;client.setAttribute('aria-label','Клиентка');service.setAttribute('aria-label','Услуга');slot.setAttribute('aria-label','Время записи');

@@ -1,4 +1,4 @@
-import {SALON_RENT,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonClientRecord,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
+import {SALON_RENT,SALON_ROOM_PRICE,salonRoomDenial,SALON_MATERIALS,isSalonMaterial,salonMaterial,salonStock,salonQualification,salonDecisionDenial,salonRequiredUnits,SALON_CLIENTS,SALON_SERVICES,initialSalon,isSalonAction,isSalonClient,salonSlots,salonClientNeed,salonClientRecord,salonOutcome,salonBookingActive,type SalonStep} from '../src/shared/salon';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {gameMinutes} from '../src/shared/life';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -10,7 +10,12 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
  const s=structuredClone(source),p=s.salon??=initialSalon(),now=gameMinutes(s.clock);
  let message='';
  const expense=(amount:number,label:string)=>{s.money-=amount;p.spent+=amount;addLedger(s,role,'expense','work',amount,label);};
- if(cmd.type==='salon_rent'){
+ if(cmd.type==='salon_buy_room'){
+  if(cmd.sequence!==s.world.sequence[role])return fail('Предложение уже изменилось');
+  const reason=salonRoomDenial(s,role);if(reason)return fail(reason);
+  p.owned={day:s.clock.day};expense(SALON_ROOM_PRICE,'Студия · выкуп оборудованного кабинета');message='У Алины теперь свой кабинет! Ежедневная аренда больше не нужна.';
+ }else if(cmd.type==='salon_rent'){
+  if(p.owned)return fail('Кабинет уже в собственности');
   if(p.rentDay===s.clock.day)return fail('Аренда уже оплачена');
   if(s.money<SALON_RENT)return fail('Не хватает денег');
   p.rentDay=s.clock.day;expense(SALON_RENT,'Аренда кресла · студия');message='Место оплачено на сегодня';
