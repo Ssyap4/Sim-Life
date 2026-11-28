@@ -76,6 +76,12 @@ export function portraitHomeFrame(fov: number, aspect: number, band: ViewBand,
   return { target, position: target.clone().addScaledVector(axis, far) };
 }
 
+/** The requested overview must fit within OrbitControls' zoom limit even
+ * after leaving a close-up. Keep the existing manual range if it suffices. */
+export function overviewZoomLimit(base:number,frame:{position:THREE.Vector3;target:THREE.Vector3}):number{
+  return Math.max(base,frame.position.distanceTo(frame.target)+.01);
+}
+
 export function renderProfile(compactPortrait: boolean, devicePixelRatio: number) {
   return {
     pixelRatio: Math.min(devicePixelRatio || 1, compactPortrait ? 1.25 : 1.5),

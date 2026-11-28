@@ -5,6 +5,7 @@ import { selectSleepBed, bedCapacity, bedPose, isSleepBed } from '../../src/shar
 import { FURNITURE_BY_ID, type PlacedFurniture } from '../../src/shared/furniture';
 import { applyFurnishing } from '../furnishing';
 import { recoverSleep } from '../timeControl';
+import {evaluateTask} from '../tasks';
 
 function placed(sku:string,id=1,x=-6.97,z=-5.88,rotation=0):PlacedFurniture{
  return {sku,id,x,z,finish:'sage',rotation:rotation as 0|1|2|3};
@@ -118,4 +119,19 @@ test('short bed chores reserve the starter bed; two actual sleepers can still sh
  assert.ok(alternative.ok);assert.equal(alternative.bed.id,1);
  state.characters.vlad.pose='sleep';state.characters.vlad.sleepingOn='starter';
  assert.equal(selectSleepBed(state,'alina').ok,true);
+});
+
+test('sleep in another location does not reserve or release home beds',()=>{
+ const state=initialState();state.money=100000;
+ state.characters.vlad.pose='sleep';
+ state.world.places.vlad='resort';
+ assert.equal(evaluateTask(state,'alina',{type:'act',actionId:'bedMake'}).ok,true);
+ const sale=applyFurnishing(state,'alina',{type:'furniture_sell_static',fixture:'bed'},230);
+ assert.ok(sale.ok);assert.equal(sale.state.characters.vlad.pose,'sleep');
+ state.furnishing.soldFixtures=['bed'];
+ state.furnishing.placed=[placed('bed-solo',1,13,-5.7)];state.furnishing.nextId=2;
+ state.characters.vlad.sleepingOn=1;
+ assert.ok(selectSleepBed(state,'alina',1).ok);
+ state.world.places.vlad='home';
+ assert.equal(selectSleepBed(state,'alina',1).ok,false);
 });

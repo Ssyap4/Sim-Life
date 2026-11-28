@@ -101,6 +101,24 @@ try{
  if(process.env.SIM_LOCATION_AUDIT==='1'){
   for(const place of ['market','park','cafe','petshop','electronics','clothing','lake','fitness','spa','clinic','barber','venue','industrial','education','work-it','work-detail','work-marketing','work-clinic','resort','grooming','buildshop']){
    await go(place,place+'-audit');
+   if(['market','grooming','buildshop'].includes(place)){
+    const overview=async()=>page.waitForFunction(()=>{
+     const q=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'null');
+     if(!q||q.moving||q.inspected||!q.overviewEye||!q.overviewTarget)return false;
+     const dist=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+     return dist(q.eye,q.overviewEye)<.15&&dist(q.target,q.overviewTarget)<.15&&
+       q.maxDistance>=dist(q.overviewEye,q.overviewTarget);
+    },null,{timeout:30000});
+    await page.locator('#camera-reset').evaluate(b=>b.click());await overview();
+    await page.locator('#showcase-toggle').evaluate(b=>b.click());
+    await page.locator('[data-showcase="vlad"]').evaluate(b=>b.click());
+    await page.waitForFunction(()=>{
+     const q=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'null');
+     return q?.inspected==='vlad'&&!q.moving;
+    },null,{timeout:30000});
+    await page.locator('#showcase-return').evaluate(b=>b.click());await overview();
+    await page.locator('#camera-reset').evaluate(b=>b.click());await overview();
+   }
    await page.screenshot({path:join(out,place+'-audit.png')});
     if(['market','park','lake','cafe','petshop','clothing','electronics','venue','fitness','spa','barber','clinic','industrial','education','work-it','work-detail','work-marketing','work-clinic','resort','grooming','buildshop'].includes(place)){
      for(const view of ['rear','fixture']){

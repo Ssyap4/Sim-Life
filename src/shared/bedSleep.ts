@@ -110,7 +110,7 @@ export function selectSleepBed(state:GameState,role:CharacterId,requestedId?:num
     if(id!=='starter'&&(!item||!isSleepBed(item)))continue;
     if(id==='starter'&&starterBusy){starterUnavailable=true;continue;}
     const capacity=item?bedCapacity(item):2;
-    if(state.characters[other].pose==='sleep' &&
+    if(state.world.places[other]==='home'&&state.characters[other].pose==='sleep' &&
       (state.characters[other].sleepingOn??'starter')===id&&capacity===1){
       occupied=true;continue;
     }

@@ -79,3 +79,9 @@ Owner approved a broad optimization and quality pass before the two deep careers
 ## Checkpoint 13 - continuous leg and foot geometry
 - Replaced disconnected thigh/calf bathing pieces with continuous low-poly two-bone skinned surfaces. Distinct Vlad and Alina profiles, tapered knees and ankles, shaped calf contours. New mirrored foot profiles with rounded heel, arch, broad forefoot and tapered toe silhouette; attached to existing ankle joints. No changes to regular clothing, privacy regions, game state or underlying resident skeleton.
 - Local check passed, 8/8 privacy/care-motion tests passed; expanded 5/5 privacy tests also verify the actual animated knee quaternion, skin weights, finite deformed vertices, calf attachment and foot bounds on both remake and legacy GLBs. Procedural fallback remains covered. No local browser rendering; visual polish still needs new cloud frames.
+
+## Checkpoint 14 - overview framing and independent locations
+- The previous bathing geometry build passed both cloud stock-fixture shower and bath scenarios; reviewed five real game captures for both residents and Alina's hair care. No new bathing changes in this checkpoint.
+- Preserve the required overview zoom range after inspection, camera reset, viewport changes and restoring a saved camera. Previous overview fitting code adjusted only on resize; it could be clamped again when leaving close-up. Added regression assertions for 10 interiors at four screen sizes and browser checks for reset / inspection / return in market, grooming and building shop.
+- Home bed reservation and release now check the other resident's actual location. An away sleeper cannot block a home bed action or be woken by selling home furniture. Existing same-room single/double occupancy is preserved.
+- Local typecheck and all 15 focused bed/framing tests passed. Browser reset regression must run in cloud; no heavy local rendering.
