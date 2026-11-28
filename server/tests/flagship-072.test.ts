@@ -723,7 +723,7 @@ test('Hair consultation commands synchronize across two actual sockets and canno
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 
-import {DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
+import {DEV_STUDIO_EQUIPMENT,devStudioPreparationMinutes,devStudioSpeed,DEV_STUDIO_PRICE,DEV_STUDIO_CONTRACTS,DEV_STUDIO_INCIDENTS,devStudioProgress,normalizeDevStudioName} from '../../src/shared/devStudio';
 test('Real freelance deliveries unlock named dev studio; purchases, three large contracts and all nine negotiations settle once',()=>{
  let s=fresh();trainAll(s,'vlad');
  const open={type:'studio_open',name:'  Север   Studio  '};
@@ -792,4 +792,23 @@ test('Owned office car route, all approaches, geometry, project work and home re
  const p=s.flagship.vlad.project!;s=product(s,{type:'flagship_decide',id:p.id,choice:0});s=deliver(s,'vlad');assert.equal(s.flagship.vlad.studio!.completed,1);
  const moved=applyWorld(s,'vlad',{type:'approach',place:'dev-studio',station:'studio-exit'});assert.ok(moved.ok,moved.ok?'':moved.reason);s=moved.state;const out=applyWorld(s,'vlad',{type:'travel',place:'district',via:'studio-exit'});assert.ok(out.ok,out.ok?'':out.reason);assert.equal(out.state.world.places.vlad,'home');assert.equal(out.state.world.carDriver,undefined);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('Studio equipment is earned, owner/location guarded, paid once and improves actual office time without home effects',()=>{
+ let s=qualifiedProductState();s.flagship.vlad.studio={name:'Маяк',foundedAt:gameMinutes(s.clock),completed:0,revenue:0,spent:DEV_STUDIO_PRICE};
+ const ws={type:'studio_buy',equipment:'workstation'},qa={type:'studio_buy',equipment:'qa'};assert.equal(applyFlagship(s,'vlad',ws).ok,false);
+ Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));const trip=applyWorld(s,'vlad',{type:'car_travel',place:'dev-studio'});assert.ok(trip.ok);s=trip.state;
+ assert.equal(applyFlagship(s,'alina',ws).ok,false);assert.equal(applyFlagship(s,'vlad',{type:'studio_buy',equipment:'fake'}).ok,false);
+ const low=structuredClone(s);low.education.characters.vlad.xp.technology=levelXP(4);assert.equal(applyFlagship(low,'vlad',ws).ok,false);low.education.characters.vlad.xp.technology=levelXP(3);assert.equal(applyFlagship(low,'vlad',qa).ok,false);
+ const broke=structuredClone(s);broke.money=8499;assert.equal(applyFlagship(broke,'vlad',qa).ok,false);
+ s=accept(s,'vlad','studio-clinic');s=dev(s,'fast');s=dev(s,'test');s=dev(s,'fix');s=dev(s,'retest');const w=s.flagship.vlad.project!.workspace!,c=contractById('studio-clinic')!,cost=devEffects(c,w).minutes;
+ assert.equal(cost,45);const base=start(s,'vlad',1);assert.equal(base.activeShifts.vlad!.homeSpeed,18);assert.equal(applyFlagship(base,'vlad',qa).ok,false);
+ const cash=s.money,spent=s.flagship.vlad.studio!.spent;assert.equal(DEV_STUDIO_EQUIPMENT.workstation.price+DEV_STUDIO_EQUIPMENT.qa.price,20000);s=product(s,ws);s=product(s,qa);assert.equal(s.money,cash-20000);assert.equal(s.flagship.vlad.studio!.spent,spent+20000);assert.equal(s.flagship.vlad.studio!.revenue,0);assert.equal(s.flagship.vlad.studio!.completed,0);assert.equal(s.flagship.vlad.reputation,base.flagship.vlad.reputation);
+ for(const cmd of [ws,qa])assert.equal(applyFlagship(s,'vlad',cmd).ok,false);assert.equal(devStudioSpeed(s),25);assert.equal(devStudioPreparationMinutes(s,'vlad',w,cost),35);
+ const enhanced=start(s,'vlad',1),duration=(v:GameState)=>v.activeShifts.vlad!.endsAt-v.activeShifts.vlad!.startedAt;
+ assert.equal(enhanced.activeShifts.vlad!.homeSpeed,25);const skillSpeed=base.activeShifts.vlad!.flagshipSpeed??0;assert.equal(duration(base)-duration(enhanced),Math.round(240*(82-skillSpeed)/100)-Math.round(240*(75-skillSpeed)/100)+10);
+ const home=structuredClone(s);home.world.places.vlad='home';delete home.world.carDriver;assert.equal(devStudioPreparationMinutes(home,'vlad',w,cost),cost);const homeShift=start(home,'vlad',1);assert.equal(homeShift.activeShifts.vlad!.homeSpeed,0);
+ const bad=structuredClone(s.flagship);(bad.vlad.studio!.equipment as Record<string,unknown>).ghost=true;assert.equal(validFlagship(bad),false);const badSpend=structuredClone(s.flagship);badSpend.vlad.studio!.spent=DEV_STUDIO_PRICE;assert.equal(validFlagship(badSpend),false);
+ const dir=mkdtempSync(join(tmpdir(),'sim-dev-equipment-'));try{const files=openServerFiles(dir);files.save(enhanced);const loaded=files.load();assert.deepEqual(loaded.flagship.vlad.studio!.equipment,{workstation:true,qa:true});assert.equal(loaded.activeShifts.vlad!.homeSpeed,25);assert.equal(duration(loaded),duration(enhanced));assert.equal(applyFlagship(finish(loaded,'vlad').state,'vlad',ws).ok,false);}finally{rmSync(dir,{recursive:true,force:true});}
+ const room=createLocation('dev-studio');try{const g=room.stations.get('studio-desk')!.getObjectByName('studio-upgrade-desk')!,q=room.stations.get('studio-rack')!.getObjectByName('studio-upgrade-rack')!;assert.equal(g.visible,false);assert.equal(q.visible,false);room.root.userData.devStudioEquipment={workstation:true,qa:true};room.animate?.(1);assert.equal(g.visible,true);assert.equal(q.visible,true);room.animate?.(2);assert.equal(room.stations.get('studio-desk')!.getObjectByName('studio-upgrade-desk'),g);room.root.userData.devStudioEquipment=undefined;room.animate?.(3);assert.equal(g.visible,false);assert.equal(q.visible,false);}finally{room.dispose();}
 });

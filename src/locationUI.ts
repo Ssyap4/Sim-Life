@@ -1,3 +1,4 @@
+import {DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment} from './shared/devStudio';
 import {pendingIncident,chosenIncident,contractById,type FlagshipCommand} from './shared/flagship';
 import {decisionSkillNeed} from './shared/flagshipSkills';
 import {devModule,devTests,devActionDenial,devEffects,type DevAction} from './shared/devWorkspace';
@@ -363,7 +364,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
  else options.append(button((a==='spaLocker'?(visit?.changed===false?'Надеть одежду для SPA':'Надеть свою одежду'):SPA_ACTIVITIES[a].name)+(a==='spaMassage'&&visit?.pass!=='package'?' · '+formatRub(SPA_MASSAGE_PRICE):''),()=>{if(send({type:'local_activity',station:station.id,action:a}))close();},!!spaDenial(place,role,a)));
     } else if(station.action.kind==='dev-studio'){
       options.append(element('strong','',place.flagship.vlad.studio?.name??'Студия разработки'));
-      if(station.action.facility==='desk')options.append(element('small','','Рабочая станция · ускорение этапов 18% · проекты и собственные продукты'),button('Открыть рабочий компьютер',()=>{close();openStudio?.();},role!=='vlad'||!!place.activeShifts[role]));
+      const equipment=(id:DevStudioEquipment)=>{const q=DEV_STUDIO_EQUIPMENT[id],owned=place.flagship.vlad.studio?.equipment?.[id],reason=devStudioEquipmentDenial(place,role,id);options.append(element('small','',q.detail),button(owned?'Установлено · '+q.name:'Установить: '+q.name+' · '+formatRub(q.price),()=>studioCommand?.({type:'studio_buy',equipment:id}),!!reason||!studioCommand));if(reason&&!owned)options.append(element('small','',reason));};
+      if(station.action.facility==='desk'){options.append(element('small','','Рабочая станция · ускорение этапов '+devStudioSpeed(place)+'% · проекты и собственные продукты'),button('Открыть рабочий компьютер',()=>{close();openStudio?.();},role!=='vlad'||!!place.activeShifts[role]));equipment('workstation');}
       else {
         const p=place.flagship.vlad.project,c=contractById(p?.contract),profile=place.education.characters.vlad,blocked=role!=='vlad'||!!place.activeShifts.vlad||!!place.careers.residents.vlad.shift||!studioCommand;
         if(station.action.facility==='meeting'){
@@ -376,17 +378,17 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           options.append(button('Открыть карьеру',()=>{close();openCareer();}));
         }else{
           options.append(element('small','','Тестовый стенд · проверка текущей рабочей ветки'));
-          const module=c&&p?devModule(c,p.scores.length):undefined,w=p?.workspace;
+          equipment('qa');const module=c&&p?devModule(c,p.scores.length):undefined,w=p?.workspace,lab=!!place.flagship.vlad.studio?.equipment?.qa;
           if(!c||!p||!module)options.append(element('small','','Нет активной сборки для проверки.'));
           else if(pendingIncident(p))options.append(element('small','','Сначала согласуй запрос заказчика в переговорной.'));
           else if(!w)options.append(element('small','','Сначала выбери реализацию на рабочем ПК.'));
           else{options.append(element('strong','',module.file+' · '+module.title));
             const action=(label:string,action:DevAction)=>button(label,()=>studioCommand?.({type:'flagship_dev',id:p.id,stage:p.scores.length,action}),blocked||!!devActionDenial(c,p,profile,action));
             if(w.tested)for(const t of devTests(c,w,w.retested))options.append(element('small',t.passed?'dev-pass':'dev-fail',(t.passed?'✓ ':'✕ ')+t.name+' · '+String(t.actual)+' / '+String(t.expected)));
-            if(!w.tested)options.append(action('Запустить тесты · +10 мин.','test'));
+            if(!w.tested)options.append(action('Запустить тесты · +'+(lab?5:10)+' мин.','test'));
             if(w.tested&&!w.fixed&&w.implementation===0)options.append(action(module.patch+' · +20 мин.','fix'));
-            if(w.fixed&&!w.retested)options.append(action('Повторить проверку · +10 мин.','retest'));
-            options.append(element('small','','Подготовка: '+devEffects(c,w).minutes+' игровых мин. добавится к этапу. Результат общий с рабочим ПК.'));
+            if(w.fixed&&!w.retested)options.append(action('Повторить проверку · +'+(lab?5:10)+' мин.','retest'));
+            options.append(element('small','','Подготовка: '+devStudioPreparationMinutes(place,role,w,devEffects(c,w).minutes)+' игровых мин. добавится к этапу. Результат общий с рабочим ПК.'));
           }
         }
       }

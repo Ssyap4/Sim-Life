@@ -1416,7 +1416,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         lastIntent.set(role, pauseTimers.now());
         return;
       }
-      if(message.type==='studio_open'||message.type==='studio_rename'||message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'||message.type==='flagship_hair'||typeof message.type==='string'&&['product_create','product_publish','product_update','product_promote','product_retire'].includes(message.type)){
+      if(message.type==='studio_open'||message.type==='studio_rename'||message.type==='studio_buy'||message.type==='flagship_accept'||message.type==='flagship_cancel'||message.type==='flagship_decide'||message.type==='flagship_dev'||message.type==='flagship_hair'||typeof message.type==='string'&&['product_create','product_publish','product_update','product_promote','product_retire'].includes(message.type)){
         commitLife();
         if((message.type==='flagship_dev'||message.type==='flagship_hair'||message.type.startsWith('product_')||message.type.startsWith('studio_'))&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||state.world.places[role]!=='dev-studio'&&(workReserves(otherRole(role),computerResource(message.type==='flagship_hair'?'laptop':'desktop'))||homeTasks.reserved(computerResource(message.type==='flagship_hair'?'laptop':'desktop'))))){packet(socket,{type:'error',reason:'Компьютер или персонаж занят'});return;}
         const result=applyFlagship(state,role,message);

@@ -1,4 +1,4 @@
-import {DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
+import {DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment,DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
 import {salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,SALON_CLIENTS,SALON_SERVICES,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_COST,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
@@ -244,6 +244,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
        const canWork=!!homeOrders&&device()==='desktop'&&!reason,action=button(d?'Сохранить название':'Открыть студию · '+formatRub(DEV_STUDIO_PRICE),()=>{const name=normalizeDevStudioName(input.value);if(!name)return;if(send(d?{type:'studio_rename',name,expectedName:d.name}:{type:'studio_open',name})){studioNameDraft=undefined;input.blur();action.disabled=true;}},true);
        const validate=()=>{const name=normalizeDevStudioName(input.value);action.disabled=!canWork||!name||name===d?.name;};input.disabled=!canWork;input.addEventListener('input',()=>{studioNameDraft=input.value;validate();});input.addEventListener('keydown',e=>{if(e.key==='Enter'&&!action.disabled){e.preventDefault();action.click();}});validate();card.append(input,action);
        if(!homeOrders||device()!=='desktop')card.append(node('small','Открытие и переименование — на свободном ПК Влада.'));if(reason)card.append(node('small',reason));section.append(card);
+       if(d){const eq=block('Оборудование студии','Улучшения действуют только в офисе; домашний ПК не меняется.');for(const id of Object.keys(DEV_STUDIO_EQUIPMENT) as DevStudioEquipment[]){const e=DEV_STUDIO_EQUIPMENT[id],owned=d.equipment?.[id],reason=devStudioEquipmentDenial(state,role,id);eq.append(node('p',e.name+' · '+(owned?'установлено':formatRub(e.price))),node('small',e.detail));if(!owned){eq.append(node('small',reason??'Можно установить в студии'));if(homeOrders&&state.world.places[role]==='dev-studio')eq.append(button('Установить: '+e.name,()=>send({type:'studio_buy',equipment:id}),!!reason));}}section.append(eq);}
        for(const c of DEV_STUDIO_CONTRACTS){const offer=block(c.title,c.client+' · '+formatRub(c.pay)+' · '+c.stages.length+' этапов');offer.append(node('small',c.brief));const needs=projectSkillNeeds(state.education.characters.vlad,c.id);for(const n of needs)offer.append(node('small',n.label+' '+n.level+'/'+n.need));const eligible=availableContracts(state,'vlad',now).some(x=>x.id===c.id);offer.append(button(!d?'Нужна своя студия':eligible?'Принять проект':'Пока недоступен',()=>{if(send({type:'flagship_accept',contract:c.id})){studioView=false;prior='';}},!eligible||!!active||!!shift||!!project));section.append(offer);}
        if(d&&project&&isDevStudioContract(project.contract)){section.append(node('small','Расходы активного проекта '+formatRub(project.spent)));section.append(button('Продолжить текущий проект',()=>{studioView=false;render(state,role,time);root.scrollTop=0;}));}
       }else if(salonView&&role==='alina'){
@@ -369,10 +370,10 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
                 work.append(node('small',w.fixed&&!w.retested?'Предыдущий прогон · после исправления нужна перепроверка':'Результат тестов'));
                 for(const t of rows)work.append(node('p',(t.passed?'✓ ':'✕ ')+t.name+' · ожидали '+String(t.expected)+' / получили '+String(t.actual),t.passed?'dev-pass':'dev-fail'));
               }
-              if(!w.tested)work.append(action('Запустить тесты · +10 мин.','test'));
+              if(!w.tested)work.append(action('Запустить тесты · +'+(state.world.places[role]==='dev-studio'&&state.flagship.vlad.studio?.equipment?.qa?5:10)+' мин.','test'));
               if(w.tested&&!w.fixed&&w.implementation===0)work.append(action(module.patch+' · +20 мин.','fix'));
-              if(w.fixed&&!w.retested)work.append(action('Повторить проверку · +10 мин.','retest'));
-              const result=devEffects(c,w);work.append(node('small','Подготовка добавит '+result.minutes+' игровых мин. к работе; '+(w.tested&&(!w.fixed||w.retested)?'качество '+(result.quality>=0?'+':'')+result.quality:'влияние на качество уточняется тестами')));
+              if(w.fixed&&!w.retested)work.append(action('Повторить проверку · +'+(state.world.places[role]==='dev-studio'&&state.flagship.vlad.studio?.equipment?.qa?5:10)+' мин.','retest'));
+              const result=devEffects(c,w);work.append(node('small','Подготовка добавит '+devStudioPreparationMinutes(state,role,w,result.minutes)+' игровых мин. к работе; '+(w.tested&&(!w.fixed||w.retested)?'качество '+(result.quality>=0?'+':'')+result.quality:'влияние на качество уточняется тестами')));
             }
             work.append(node('small','Можно начать обычный этап без ручной подготовки. Изменения сохраняются до завершения этапа.'));card.append(work);
           }
@@ -380,7 +381,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           if(effects.speed||effects.quality)card.append(node('small','Навыки: +'+effects.quality+' к качеству · −'+effects.speed+'% времени этапа'));
           for(const [i,a] of APPROACHES.entries()){
             const job=c.stages[project.scores.length].job;
-            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(project.workspace?' + '+devEffects(c,project.workspace).minutes+' мин. подготовки':'')+(hairEffects(c,project).minutes?' + '+hairEffects(c,project).minutes+' мин. консультации':'')+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
+            const label=(stageApproaches[job]?.[i]??a.label)+' · '+( (i===1?4:3)+(project.scores.length===1?(chosen?.extraHours??0):0) )+' ч.'+(project.workspace?' + '+devStudioPreparationMinutes(state,role,project.workspace,devEffects(c,project.workspace).minutes)+' мин. подготовки':'')+(hairEffects(c,project).minutes?' + '+hairEffects(c,project).minutes+' мин. консультации':'')+(a.cost?' · '+formatRub(a.cost):'')+' · '+(i===0?'обычная':i===1?'высокая':'повышенная')+' точность';
             card.append(button(label,()=>{if(send({type:'job_start',job:c.stages[project.scores.length].job,device:device(),flagship:{id:project.id,stage:project.scores.length,approach:i as Approach}}))close();},Boolean(active||shift||!workplace||role==='vlad'&&device()!=='desktop'||state.money<a.cost)));
           }
         }else card.append(node('small',role==='vlad'&&profile.studio?'Продолжить этап можно с ПК дома или в собственной студии.':'Продолжить этап можно с домашнего компьютера.'));
@@ -438,7 +439,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       section.append(node('h2','Работа из дома'),node('p','Разовые проекты · 3–4 игровых часа · 2 000–3 500 ₽. За заказ появятся 3–4 мини-задания с бонусом за правильный ответ.'));
       const hardware=electronicsModel(state,role,device());
       if(state.world.places[role]==='dev-studio')section.append(node('small','Обычные домашние заказы доступны дома. Здесь работай через вкладку «Свои проекты».'));
-      section.append(node('small','Устройство: '+(state.world.places[role]==='dev-studio'?'Рабочая станция студии':hardware.name)+(hardware.speed?' · время заказа −'+hardware.speed+'%':' · обычная скорость')));
+      section.append(node('small','Устройство: '+(state.world.places[role]==='dev-studio'?'Рабочая станция студии':hardware.name)+(state.world.places[role]==='dev-studio'?' · время этапа −'+devStudioSpeed(state)+'%':hardware.speed?' · время заказа −'+hardware.speed+'%':' · обычная скорость')));
       const active=state.activeShifts[role];
       if(active?.homeDevice){
         const spec=JOBS[active.job],fraction=Math.max(0,Math.min(1,(now-active.startedAt)/(active.endsAt-active.startedAt)));

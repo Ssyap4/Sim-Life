@@ -7,15 +7,28 @@ import {serviceAvailable} from './services';
 export const DEV_STUDIO_PRICE=24000;
 export const DEV_STUDIO_DEFAULT='Студия разработки';
 export const DEV_STUDIO_REQUIREMENTS={completed:5,clients:3,trust:75,quality:80,reputation:70,technology:4,organization:2} as const;
-export type DevStudio={name:string;foundedAt:number;completed:number;revenue:number;spent:number};
-export type DevStudioCommand={type:'studio_open';name:string}|{type:'studio_rename';name:string;expectedName:string};
+export const DEV_STUDIO_EQUIPMENT={workstation:{name:'Мощная рабочая станция',price:11500,technology:5,detail:'Ускорение рабочих этапов с 18% до 25%.'},qa:{name:'Автоматизированный тестовый стенд',price:8500,technology:4,detail:'Первый и повторный прогоны занимают по 5 вместо 10 игровых минут.'}} as const;
+export type DevStudioEquipment=keyof typeof DEV_STUDIO_EQUIPMENT;
+export const isDevStudioEquipment=(id:unknown):id is DevStudioEquipment=>typeof id==='string'&&Object.hasOwn(DEV_STUDIO_EQUIPMENT,id);
+export type DevStudio={name:string;foundedAt:number;completed:number;revenue:number;spent:number;equipment?:Partial<Record<DevStudioEquipment,true>>};
+export const devStudioSpeed=(s:GameState)=>s.flagship.vlad.studio?.equipment?.workstation?25:18;
+export const devStudioPreparationMinutes=(s:GameState,role:CharacterId,w:import('./devWorkspace').DevWorkspace|undefined,base:number)=>role==='vlad'&&s.world?.places?.vlad==='dev-studio'&&s.flagship?.vlad?.studio?.equipment?.qa&&w?Math.max(0,base-(w.tested?5:0)-(w.retested?5:0)):base;
+export function devStudioEquipmentDenial(s:GameState,role:CharacterId,id:unknown){
+ if(!isDevStudioEquipment(id))return 'Неизвестное оборудование';const d=s.flagship.vlad.studio;
+ if(role!=='vlad'||!d||s.world.places.vlad!=='dev-studio')return 'Покупка доступна в собственной студии Влада';
+ if(s.activeShifts.vlad||s.careers.residents.vlad.shift)return 'Сначала закончи рабочий этап';
+ if(d.equipment?.[id])return 'Оборудование уже установлено';const q=DEV_STUDIO_EQUIPMENT[id];
+ if(skillRank(s.education.characters.vlad.xp.technology).level<q.technology)return 'Технологии '+q.technology+' ур.';
+ if(s.money<q.price)return 'Не хватает средств';
+}
+export type DevStudioCommand={type:'studio_open';name:string}|{type:'studio_rename';name:string;expectedName:string}|{type:'studio_buy';equipment:DevStudioEquipment};
 export function normalizeDevStudioName(value:unknown):string|undefined{
  if(typeof value!=='string'||value.length>128||/[\p{C}\r\n]/u.test(value))return;
  const name=value.normalize('NFC').trim().replace(/ +/g,' ');if([...name].length<2||[...name].length>32||! /^(?:[\p{L}\p{N}])[\p{L}\p{M}\p{N} .&’'«»\-]*$/u.test(name))return;return name;
 }
 export function validDevStudio(p:Profile){
  const d=p.studio;if(d===undefined)return true;const int=(x:unknown,min:number,max:number)=>Number.isSafeInteger(x)&&Number(x)>=min&&Number(x)<=max;
- return !!d&&typeof d==='object'&&typeof d.name==='string'&&normalizeDevStudioName(d.name)===d.name&&int(d.foundedAt,0,1e12)&&int(d.completed,0,p.completed)&&int(d.revenue,0,1e14)&&int(d.spent,DEV_STUDIO_PRICE,1e14);
+ return !!d&&typeof d==='object'&&typeof d.name==='string'&&normalizeDevStudioName(d.name)===d.name&&int(d.foundedAt,0,1e12)&&int(d.completed,0,p.completed)&&int(d.revenue,0,1e14)&&int(d.spent,DEV_STUDIO_PRICE,1e14)&&(d.equipment===undefined||!!d.equipment&&typeof d.equipment==='object'&&!Array.isArray(d.equipment)&&Object.entries(d.equipment).every(([k,v])=>isDevStudioEquipment(k)&&v===true)&&d.spent>=DEV_STUDIO_PRICE+Object.keys(d.equipment).reduce((sum,k)=>sum+DEV_STUDIO_EQUIPMENT[k as DevStudioEquipment].price,0));
 }
 export function devStudioProgress(s:GameState){
  const p=s.flagship.vlad,e=s.education.characters.vlad,q=DEV_STUDIO_REQUIREMENTS;

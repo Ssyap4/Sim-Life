@@ -1,4 +1,4 @@
-import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract} from '../src/shared/devStudio';
+import {DEV_STUDIO_PRICE,normalizeDevStudioName,devStudioDenial,isDevStudioContract,DEV_STUDIO_EQUIPMENT,isDevStudioEquipment,devStudioEquipmentDenial} from '../src/shared/devStudio';
 import {applyProduct,cancelProduct,finishProduct} from './ownProducts';
 import {productRef} from '../src/shared/ownProducts';
 import {serviceAvailable} from '../src/shared/services';
@@ -19,6 +19,10 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
  const now=gameMinutes(source.clock),p=source.flagship[role];
  if(source.activeShifts[role]||source.careers.residents[role].shift)return deny('Сначала закончи смену');
  const s=structuredClone(source),next=s.flagship[role];
+ if(command.type==='studio_buy'){
+  const id=command.equipment,reason=devStudioEquipmentDenial(source,role,id);if(reason||!isDevStudioEquipment(id))return deny(reason??'Неизвестное оборудование');
+  const d=next.studio!,q=DEV_STUDIO_EQUIPMENT[id];(d.equipment??={})[id]=true;d.spent+=q.price;s.money-=q.price;addLedger(s,'vlad','expense','work',q.price,q.name+' · студия');s.revision++;return {ok:true as const,state:s,message:'Установлено: '+q.name};
+ }
  if(command.type==='studio_open'||command.type==='studio_rename'){
   const rename=command.type==='studio_rename',reason=devStudioDenial(source,role,rename);if(reason)return deny(reason);
   const name=normalizeDevStudioName(command.name);if(!name)return deny('Название: от 2 до 32 букв, цифр, пробелов или допустимых знаков');

@@ -1,3 +1,4 @@
+import {devStudioSpeed} from './shared/devStudio';
 import { electronicsModel } from "./shared/electronics";
 import { createCareerUI } from './careerUI';
 import { createBillingUI, type BillingApp } from './billingUI';
@@ -364,7 +365,7 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
     if(!view){close();return;}
     const {state,role,time}=view;
     userLabel.textContent=role==='vlad'?'Влад':'Алина';
-    deviceLabel.textContent=studioMode?'Рабочая станция · −18%':deviceName(device);
+    deviceLabel.textContent=studioMode?'Рабочая станция · −'+devStudioSpeed(state)+'%':deviceName(device);
     session.textContent=(role==='vlad'?'● Профиль Влада':'● Профиль Алины')+
       ' · '+state.computerLibrary[role].sessions+' игр';
     root.dataset.owner=role;
