@@ -39,9 +39,17 @@ export function createDevStudioEmployee(asset:GLTF,id:DevStudioSpecialist){
  root.name='studio-employee-'+id;root.add(scene);root.position.set(design.x,.625-hip*design.scale,2.15+.54);root.rotation.y=Math.PI;scene.scale.setScalar(design.scale);
  const limbs=['L','R'].map(side=>({arm:joint('Arm'+side),elbow:joint('Elbow'+side),wrist:joint('Wrist'+side),thigh:joint('Thigh'+side),knee:joint('Knee'+side),ankle:joint('Ankle'+side)}));
  for(const l of limbs){l.thigh.rotation.x=-1.12;l.knee.rotation.x=1.20;l.ankle.rotation.x=-.08;}
- let last=-Infinity;const report={source:'neighbor-'+String(design.index+1).padStart(2,'0')+'.glb',shaped,meshes:skins.length,contact:0,feet:0};
- const update=(seconds:number,working=false)=>{if(seconds-last<.075&&seconds>=last)return;last=seconds;head.rotation.x=.075+.026*Math.sin(seconds*.74);head.rotation.y=.035*Math.sin(seconds*.45+(id==='qa'?1.7:0));root.updateMatrixWorld(true);let error=0;
-  limbs.forEach((l,i)=>{const t=seconds*(working?9:5)+i*1.8;const target=new THREE.Vector3(design.x+(i===0?.135:-.135)+.012*Math.sin(t*.7),.954+.012*Math.max(0,Math.sin(t)),2.15+.15+.013*Math.cos(t));error=Math.max(error,solveArm(l.arm,l.elbow,l.wrist,target));});
+ // The actual shoe mesh is used to establish the sole offset, rather than
+ // assuming that the ankle height equals the floor. Keep the pelvis fixed.
+ root.updateMatrixWorld(true);const vertex=new THREE.Vector3();
+ const soleY=()=>{root.updateMatrixWorld(true);let min=Infinity;for(let i=0;i<cp.count;i++){cloth.getVertexPosition(i,vertex);cloth.localToWorld(vertex);min=Math.min(min,vertex.y);}return min;};
+ const soleOffset=limbs[0].ankle.getWorldPosition(new THREE.Vector3()).y-soleY(),floor=.029;
+ for(const l of limbs){const upper=l.knee.position.length()*design.scale,lower=l.ankle.position.length()*design.scale,dy=.625-(floor+soleOffset),dz=.38,d=Math.hypot(dy,dz),a=Math.atan2(dz,dy);const bend=Math.acos(THREE.MathUtils.clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1));const lead=Math.acos(THREE.MathUtils.clamp((upper*upper+d*d-lower*lower)/(2*upper*d),-1,1));l.thigh.rotation.x=-a-lead;l.knee.rotation.x=bend;l.ankle.rotation.x=-(l.thigh.rotation.x+bend);}
+ const sole=soleY();
+ let last=-Infinity;const report={source:'neighbor-'+String(design.index+1).padStart(2,'0')+'.glb',shaped,meshes:skins.length,contact:0,feet:0,sole,mode:'typing' as 'typing'|'mouse'|'reading',mouseWeight:0};
+ const update=(seconds:number,working=false)=>{if(seconds-last<.075&&seconds>=last)return;last=seconds;const cycle=((seconds+(id==='qa'?3.1:0))%12+12)%12,mouse=THREE.MathUtils.smoothstep(cycle,5.8,6.6)*(1-THREE.MathUtils.smoothstep(cycle,9.0,9.8)),reading=THREE.MathUtils.smoothstep(cycle,10.0,10.5)*(1-THREE.MathUtils.smoothstep(cycle,11.3,12));report.mode=mouse>.5?'mouse':reading>.5?'reading':'typing';report.mouseWeight=mouse;
+ head.rotation.x=.075+.026*Math.sin(seconds*.74)-reading*.045;head.rotation.y=.035*Math.sin(seconds*.45+(id==='qa'?1.7:0))-.055*mouse;root.updateMatrixWorld(true);let error=0;
+  limbs.forEach((l,i)=>{const t=seconds*(working?9:5)+i*1.8,typing=(1-reading)*(i===1?1-mouse:1),target=new THREE.Vector3(design.x+(i===0?.135:-.135)+.012*Math.sin(t*.7)*typing,.954+.012*Math.max(0,Math.sin(t))*typing,2.15+.15+.013*Math.cos(t)*typing);if(i===1)target.lerp(new THREE.Vector3(design.x-.34+.010*Math.sin(seconds*2.6),.966,2.15+.19+.009*Math.cos(seconds*2)),mouse);error=Math.max(error,solveArm(l.arm,l.elbow,l.wrist,target));});
   root.updateMatrixWorld(true);report.contact=error;report.feet=Math.min(...limbs.map(l=>l.ankle.getWorldPosition(new THREE.Vector3()).y));
   const weights=face.morphTargetInfluences!,dict=face.morphTargetDictionary!,phase=(seconds+(id==='qa'?1.4:0))%4.7;weights[dict.CloseLids]=phase<.2?Math.sin(phase/.2*Math.PI):0;if(dict.Smile!==undefined)weights[dict.Smile]=.06;
  };
@@ -49,7 +57,7 @@ export function createDevStudioEmployee(asset:GLTF,id:DevStudioSpecialist){
 }
 export function buildDevStudioEmployees(parent:THREE.Group){
  const models=new Map<DevStudioSpecialist,ReturnType<typeof createDevStudioEmployee>>(),pending=new Set<DevStudioSpecialist>(),failed=new Set<DevStudioSpecialist>();let disposed=false;
- const mount=(id:DevStudioSpecialist,asset:GLTF)=>{if(disposed){releaseSalonAsset(asset.scene);return;}let model:ReturnType<typeof createDevStudioEmployee>;try{model=createDevStudioEmployee(asset,id);}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}models.set(id,model);parent.add(model.root);};
+ const mount=(id:DevStudioSpecialist,asset:GLTF)=>{if(disposed||models.has(id)){releaseSalonAsset(asset.scene);return;}let model:ReturnType<typeof createDevStudioEmployee>;try{model=createDevStudioEmployee(asset,id);}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}models.set(id,model);parent.add(model.root);};
  const update=(seconds:number,expanded:boolean,team:Partial<Record<DevStudioSpecialist,true>>|undefined,working:boolean)=>{for(const id of Object.keys(designs) as DevStudioSpecialist[]){const active=expanded&&team?.[id]===true,m=models.get(id);if(m){m.root.visible=active;if(active)m.update(seconds,working);}else if(active&&typeof document!=='undefined'&&!pending.has(id)&&!failed.has(id)){pending.add(id);void new GLTFLoader().loadAsync(designs[id].url).then(a=>mount(id,a)).catch(e=>{failed.add(id);console.warn('Studio NPC asset',id,e);}).finally(()=>pending.delete(id));}}};
  const snapshot=()=>Object.fromEntries((Object.keys(designs) as DevStudioSpecialist[]).map(id=>[id,{ready:models.has(id),visible:models.get(id)?.root.visible===true,failed:failed.has(id),...models.get(id)?.report}]));
  return {update,mount,snapshot,dispose:()=>{disposed=true;for(const m of models.values())m.dispose();models.clear();}};
