@@ -1355,8 +1355,8 @@ test('073 30 days: two established businesses share real household costs, clock,
     if(day%3===0)salon('salon_staff',{employee:'administrator',operation:'shift'});
     if(day%2===0)salon('salon_staff',{employee:'assistant',operation:'shift'});
     for(const request of salonRequestList(s))if(salonUnservedContacts(s)<salonContactLimit(s))salon('salon_request',{client:request.id,accept:true});
-    const eligible=salonCustomerIds(s.salon).filter(id=>!salonClientNeed(s,id)&&!salonServiceDenial(s,id,salonCustomerSpec(s.salon,id).service));
-    const id=eligible.find(id=>!!s.salon!.clients?.[id]===(day%3===0))??eligible[0];
+    const eligible:ReturnType<typeof salonCustomerIds>=salonCustomerIds(s.salon).filter(id=>!salonClientNeed(s,id)&&!salonServiceDenial(s,id,salonCustomerSpec(s.salon,id).service));
+    const id:ReturnType<typeof salonCustomerIds>[number]|undefined=eligible.find(id=>!!s.salon!.clients?.[id]===(day%3===0))??eligible[0];
     const events:{at:number;run:()=>void}[]=[];
     if(!s.flagship.vlad.project&&(day===0||day===17)){
      const idea=customProductId(day===0?'utility':'sim','small',s.flagship.vlad.nextId);ideas.push(idea);
