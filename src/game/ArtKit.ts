@@ -77,12 +77,35 @@ export function panel(parent: THREE.Object3D, position: XYZ, size: [number, numb
 /** Join direct rigid children at setup time, preserving animation pivots.
  * Solid art-kit colors may be baked per vertex when the finish and shadow flags match.
  */
-export function batchRigidParts(parent: THREE.Object3D, bakeColors = false): void {
+export function batchRigidParts(parent: THREE.Object3D, bakeColors = false, strictSurface = false): void {
+  // For newly batched static floors, match every material property except
+  // color/vertexColors. A custom shader, map, emissive light or altered finish
+  // must never be replaced by the canonical baked-color finish.
+  const verified=new Map<THREE.Material,Surface|undefined>();
+  const compatibleSurface=(material:THREE.Material):Surface|undefined=>{
+    if(verified.has(material))return verified.get(material);
+    const surface=solidSurfaces.get(material);
+    let result:Surface|undefined;
+    if(surface){
+      const target=finish(0xffffff,surface,true);
+      const signature=(m:THREE.Material)=>{
+        const json=m.toJSON() as unknown as Record<string,unknown>;
+        delete json.uuid;delete json.name;delete json.color;delete json.vertexColors;
+        return JSON.stringify(json);
+      };
+      if(material.onBeforeCompile===THREE.Material.prototype.onBeforeCompile&&target.onBeforeCompile===THREE.Material.prototype.onBeforeCompile&&
+         material.customProgramCacheKey===THREE.Material.prototype.customProgramCacheKey&&target.customProgramCacheKey===THREE.Material.prototype.customProgramCacheKey&&
+         signature(material)===signature(target))result=surface;
+    }
+    verified.set(material,result);
+    return result;
+  };
   const batches = new Map<string, { parts: THREE.Mesh[]; surface?: Surface }>();
   for (const child of parent.children) {
     if (!(child instanceof THREE.Mesh) || child instanceof THREE.SkinnedMesh || Array.isArray(child.material) ||
         child.material.transparent || child.geometry.hasAttribute('color')) continue;
-    const surface = bakeColors ? solidSurfaces.get(child.material) : undefined;
+    if(strictSurface&&(child instanceof THREE.InstancedMesh||!child.visible||child.children.length||child.renderOrder!==0||child.layers.mask!==1))continue;
+    const surface = bakeColors ? (strictSurface?compatibleSurface(child.material):solidSurfaces.get(child.material)) : undefined;
     const attributes = Object.keys(child.geometry.attributes).sort().join(',');
     const key = `${surface ?? child.material.uuid}/${child.castShadow}/${child.receiveShadow}/${attributes}`;
     const batch = batches.get(key) ?? { parts: [], surface };

@@ -349,6 +349,7 @@ export class World {
   private followingPair = false;
   private manualCameraHeight = false;
   private readonly cameraQA = new URLSearchParams(location.search).get('cameraQA')==='1';
+  private readonly staticBaselineQA=this.cameraQA&&new URLSearchParams(location.search).get('staticBaselineQA')==='1';
   private readonly perfQA = new URLSearchParams(location.search).get('perfQA')==='1';
   private lastPerfReport=0;
   private lastSceneSwitchMs=0;
@@ -2600,7 +2601,7 @@ export class World {
     this.remoteMeshes = [];
     this.externalObstacles = placeObstacles(place);
     this.district?.root.removeFromParent();
-    this.remote = place === 'home'||place==='district' ? null : createLocation(place);
+    this.remote = place === 'home'||place==='district' ? null : createLocation(place,!this.staticBaselineQA);
     this.scene = place === 'home' ? this.homeScene : new THREE.Scene();
     if(place==='district'){
       this.district??=createHomeDistrict();

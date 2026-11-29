@@ -79,3 +79,25 @@ jobs:
           name: resources-075-report
           path: /tmp/simourhome-060-performance/
           retention-days: 7
+  static-render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --import tsx --test server/tests/static-floor-075.test.ts
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - name: A/B static floor real rendering and screenshots
+        run: node --import tsx scripts/qa-static-floor-075.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: static-render-075-report
+          path: /tmp/simourhome-075-static-floor/
+          retention-days: 7
