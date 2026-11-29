@@ -94,7 +94,7 @@ import {dogBedSites,currentDogBed} from '../shared/dogBed';
 import {currentPetEquipment,petScratchPoint} from '../shared/petFurniture';
 import { PET_PERSON_CLEARANCE, separatePetBodies } from './PetTraffic';
 import { petNavigationGeometry } from './PetNavigation';
-import { doorwayRefuge, inEntryZone } from './DoorwayTraffic';
+import { doorwayRefuge, inEntryZone, isPassageStep } from './DoorwayTraffic';
 import {newWalkStall,walkStalled,recoveryDestinationClear,type WalkStall} from './WalkRecovery';
 import { PETS, PET_IDS, PET_SPEED, PET_BOWL_CAPACITY, petHungerLevel, petApproach, type PetId, type PetAction } from '../shared/pets';
 import { findRoute, nearestClearPoint, pointIsClear, sampleWalk, segmentIsClear, type FloorRect, type WalkRoute } from './navigation';
@@ -2378,6 +2378,10 @@ export class World {
   }
 
   private steerPast(role:CharacterId,other: CharacterId, from: Point, target: Point): Point {
+    if(this.place==='home'&&isPassageStep(from,target,this.currentObstacles(),floorFor(this.place))){
+      resetResidentTraffic(this.collisionFlow[role]);
+      return target;
+    }
     const bodies: TrafficBody[] = [];
     const neighbor = this.actors[other];
     if (neighbor.root.visible && !this.sleepingOffline.has(other)) {

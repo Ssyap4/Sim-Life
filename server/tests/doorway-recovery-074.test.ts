@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {HOUSE_ENTRY} from '../../src/shared/home';
+import {HOUSE_ENTRY,HOME_DOORS} from '../../src/shared/home';
 import {placeObstacles,floorFor} from '../../src/shared/locations';
 import {petNavigationGeometry} from '../../src/game/PetNavigation';
-import {doorwayRefuge,inEntryZone} from '../../src/game/DoorwayTraffic';
+import {doorwayRefuge,inEntryZone,isPassageStep} from '../../src/game/DoorwayTraffic';
+import {residentTraffic,smoothResidentTrafficStep,resetResidentTraffic} from '../../src/game/ResidentFlow';
 import {segmentIsClear} from '../../src/game/navigation';
 import {newWalkStall,walkStalled,recoveryDestinationClear} from '../../src/game/WalkRecovery';
 import {Actor} from '../../src/game/Actor';
@@ -45,4 +46,37 @@ test('fallback refuses occupied or obstructed destination and fires only the cur
  assert.equal(actor.recoverWalk(),true);assert.equal(arrived,1);
  assert.equal(actor.root.position.x,2);assert.equal(actor.isWalking(),false);
  assert.equal(actor.recoverWalk(),false);assert.equal(arrived,1);
+});
+
+
+test('front and room doors permit overlap but never crossing solid walls',()=>{
+ const obstacles=placeObstacles('home'),floor=floorFor('home');
+ const a={x:HOUSE_ENTRY.x,z:HOUSE_ENTRY.z-.2},b={x:HOUSE_ENTRY.x,z:HOUSE_ENTRY.z+.2};
+ assert.ok(isPassageStep(a,b,obstacles,floor));
+ assert.equal(isPassageStep({x:HOUSE_ENTRY.x-2,z:a.z-.4},{x:HOUSE_ENTRY.x-2,z:b.z+.4},obstacles,floor),false);
+ const door=HOME_DOORS.bedroom;
+ assert.ok(isPassageStep({x:door.x-.2,z:door.z},{x:door.x+.2,z:door.z},obstacles,floor));
+});
+test('narrow furniture aisle allows passage, open space retains collisions',()=>{
+ const floor={minX:-10,maxX:10,minZ:-10,maxZ:10},a={x:0,z:0},b={x:0,z:.2};
+ const sides=[{minX:-2,maxX:-.6,minZ:-3,maxZ:3},{minX:.6,maxX:2,minZ:-3,maxZ:3}];
+ assert.equal(isPassageStep(a,b,[],floor),false);
+ assert.equal(isPassageStep(a,b,sides,floor),true);
+ assert.equal(isPassageStep(a,{x:1,z:0},sides,floor),false);
+});
+test('two opposing residents cross the actual front entrance occupied by a pet',()=>{
+ const obstacles=placeObstacles('home'),floor=floorFor('home');
+ const x=HOUSE_ENTRY.x,z=HOUSE_ENTRY.z;
+ const v=new Actor('vlad',[x,z-1.25]),a=new Actor('alina',[x,z+1.25]);
+ const pet={x,z},flow=[residentTraffic(),residentTraffic()];let arrived=0;
+ v.walkPath([new Vector3(x,0,z+1.25)],()=>arrived++);
+ a.walkPath([new Vector3(x,0,z-1.25)],()=>arrived++);
+ for(let i=0;i<360&&arrived<2;i++)for(const [actor,other,index] of [[v,a,0],[a,v,1]] as const){
+  actor.update(1/60,(from,target)=>{
+   if(isPassageStep(from,target,obstacles,floor)){resetResidentTraffic(flow[index]);return target;}
+   return smoothResidentTrafficStep(from,target,[{position:other.root.position,clearance:.82,person:true,moving:other.isWalking()},{position:pet,clearance:.68}],obstacles,floor,flow[index],1/60);
+  });
+  assert.ok(segmentIsClear(actor.root.position,actor.root.position,obstacles,floor));
+ }
+ assert.equal(arrived,2);
 });
