@@ -1,0 +1,33 @@
+package home.simourhome.app;
+
+import org.junit.Test;
+import static org.junit.Assert.*;
+
+public class OriginPolicyTest {
+    @Test public void acceptsOnlyExactHttpsOrigin() {
+        OriginPolicy policy = new OriginPolicy("https://home.example/");
+        for (String url : new String[]{"https://home.example/","https://HOME.EXAMPLE:443/assets/game.js",
+                "https://home.example/sync?x=1"}) assertTrue(url,policy.allows(url));
+        for (String url : new String[]{"http://home.example/","https://home.example.evil.test/",
+                "https://evil.test/?home.example","https://home.example@evil.test/",
+                "https://evil@home.example/","https://home.example:444/",
+                "file:///data/local/tmp/test","content://other/","javascript:alert(1)",
+                "intent://home.example/","https://home.example\\@evil.test/",
+                "//home.example/","https://home.example./","https://home.example:99999/"})
+            assertFalse(url,policy.allows(url));
+        assertFalse(policy.allows(null));
+    }
+    @Test public void customPortMustMatch() {
+        OriginPolicy policy=new OriginPolicy("https://home.example:8443/");
+        assertTrue(policy.allows("https://home.example:8443/path"));
+        assertFalse(policy.allows("https://home.example/"));
+    }
+    @Test public void rejectUnsafeConfiguration() {
+        for(String url:new String[]{"http://home.example/","https://user@home.example/",
+                "https://home.example/path","https://home.example/?x=1","https://home.example/#fragment",
+                "https://home.example:0/","https://home.example:65536/"}) {
+            try { new OriginPolicy(url); fail(url); }
+            catch(IllegalArgumentException expected) {}
+        }
+    }
+}
