@@ -1,7 +1,7 @@
 name: SimOurHome public-origin safety QA
 on:
   push:
-    branches: [feat/mobile-install-074]
+    branches: [feat/mobile-install-074, feat/single-code-074]
     paths: ['server/**', '.github/workflows/public-origin-074.yml']
   workflow_dispatch:
 permissions:
@@ -18,4 +18,4 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test --test-concurrency=1 server/tests/public-origin-074.test.ts server/tests/mobile-shell-074.test.ts server/tests/network.test.ts
+      - run: node --import tsx --test --test-concurrency=1 server/tests/public-origin-074.test.ts server/tests/admission-074.test.ts server/tests/mobile-shell-074.test.ts server/tests/network.test.ts
