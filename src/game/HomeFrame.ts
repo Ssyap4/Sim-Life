@@ -88,3 +88,19 @@ export function renderProfile(compactPortrait: boolean, devicePixelRatio: number
     shadowSize: compactPortrait ? 768 : 1024,
   };
 }
+
+// Fit both residents into portrait view without forcing a fixed wide shot.
+// Project the separation onto the camera's right/up/depth basis. A radius
+// covers each resident's silhouette and allows room for their gestures.
+export function pairViewDistance(v:THREE.Vector3,a:THREE.Vector3,axis:THREE.Vector3,fov:number,aspect:number):number{
+  const dx=(v.x-a.x)/2,dy=(v.y-a.y)/2,dz=(v.z-a.z)/2;
+  const horizontal=Math.hypot(axis.x,axis.z);
+  const rx=axis.z/horizontal,rz=-axis.x/horizontal;
+  const ux=axis.y*rz,uy=horizontal,uz=-axis.y*rx;
+  const depth=Math.abs(dx*axis.x+dy*axis.y+dz*axis.z)+1.15;
+  const tanY=Math.tan(THREE.MathUtils.degToRad(fov/2));
+  const width=(Math.abs(dx*rx+dz*rz)+.65)/(tanY*aspect*.84);
+  const height=(Math.abs(dx*ux+dy*uy+dz*uz)+1.15)/(tanY*.76);
+  const original=THREE.MathUtils.clamp(8.3+Math.hypot(dx,dz)*2.6,9.1,17.5);
+  return Math.max(original,depth+width,depth+height);
+}

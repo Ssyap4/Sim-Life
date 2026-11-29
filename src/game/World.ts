@@ -104,7 +104,7 @@ import {buildHomeSideWalls} from './HomeSideWalls';
 import { batchRigidParts, cube, softCube, drum, finish } from './ArtKit';
 import { FittingStage } from './FittingStage';
 import { inspectionFrame, type ViewBand } from './InspectionFrame';
-import { portraitHomeFrame, renderProfile, overviewZoomLimit } from './HomeFrame';
+import { portraitHomeFrame, renderProfile, overviewZoomLimit, pairViewDistance } from './HomeFrame';
 import { buildFurniture, buildPersonalFurniture, buildSoftRugs } from './InteriorArt';
 import { buildFurnishingModel, createPlacementGhost } from './FurnishingArt';
 import {reconcileFurnitureModels,disposeFurnitureModel,preferredFurniture} from './FurnitureModels';
@@ -354,6 +354,8 @@ export class World {
   private readonly manualPairAnchor = new THREE.Vector3();
   private readonly pairCameraTarget = new THREE.Vector3();
   private readonly pairCameraEye = new THREE.Vector3();
+  private readonly pairCameraVlad = new THREE.Vector3();
+  private readonly pairCameraAlina = new THREE.Vector3();
   private readonly pairCameraDirection = new THREE.Vector3(.46,.76,1).normalize();
   private readonly followPoint = new THREE.Vector3();
   private readonly followDelta = new THREE.Vector3();
@@ -621,6 +623,16 @@ export class World {
   toggleFollowPlayer(): void { this.setFollowPlayer(!this.followingPlayer); }
 
   /** Explicit, one-tap close-up for shared actions. Never steals the free camera automatically. */
+  private updatePairFrame():void{
+    const v=this.actors.vlad.bodyPosition(this.pairCameraVlad);
+    const a=this.actors.alina.bodyPosition(this.pairCameraAlina);
+    this.pairCameraTarget.copy(v).add(a).multiplyScalar(.5);
+    this.pairCameraTarget.y+=1.06;
+    const distance=pairViewDistance(v,a,this.pairCameraDirection,this.camera.fov,this.camera.aspect);
+    this.pairCameraEye.copy(this.pairCameraTarget).addScaledVector(this.pairCameraDirection,distance);
+    this.controls.maxDistance=Math.max(this.controls.maxDistance,distance+.1);
+  }
+
   focusSharedActivity(): boolean {
     if(this.place==='venue'){
       const p=this.homeTasks.get(this.localRole)?.pair;
@@ -634,18 +646,14 @@ export class World {
     this.followSubject=null;
     this.neighborhoodView=false;
     this.updateViewLens();
-    const v=this.actors.vlad.root.position,a=this.actors.alina.root.position;
-    const gap=Math.hypot(v.x-a.x,v.z-a.z);
-    const target=new THREE.Vector3((v.x+a.x)/2,1.06,(v.z+a.z)/2);
-    // A portrait display needs extra framing width to keep both residents visible.
-    const distance=THREE.MathUtils.clamp(8.3+gap*1.3,9.1,17.5);
+    // Use the rendered bodies rather than floor approach points.
     this.controls.minDistance=3.4;
     this.controls.maxDistance=96;
     this.controls.maxPolarAngle=1.4;
     this.manualCameraHeight=false;
-    this.pairCameraTarget.copy(target);
+    this.updatePairFrame();
     this.followingPair=true;
-    this.cameraMove={target,position:target.clone().addScaledVector(this.pairCameraDirection,distance)};
+    this.cameraMove={target:this.pairCameraTarget.clone(),position:this.pairCameraEye.clone()};
     return true;
   }
 
@@ -3600,11 +3608,7 @@ export class World {
       if(this.place!=='home'||!this.actors.vlad.root.visible||!this.actors.alina.root.visible){
         this.followingPair=false;
       }else{
-        const v=this.actors.vlad.root.position,a=this.actors.alina.root.position;
-        const gap=Math.hypot(v.x-a.x,v.z-a.z);
-        this.pairCameraTarget.set((v.x+a.x)/2,1.06,(v.z+a.z)/2);
-        this.pairCameraEye.copy(this.pairCameraTarget).addScaledVector(
-          this.pairCameraDirection,THREE.MathUtils.clamp(8.3+gap*1.3,9.1,17.5));
+        this.updatePairFrame();
         const poolHome=this.homeTasks.get(this.localRole),poolModel=poolHome?.furnitureId!==undefined?this.furnishingModels.get(poolHome.furnitureId):undefined;
         if(poolModel&&this.stableParts.get(poolModel,'Oasis water surface')){
           // Frame the entire pool, not the two invisible floor approach roots.
