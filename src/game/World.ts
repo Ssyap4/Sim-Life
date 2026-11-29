@@ -378,8 +378,8 @@ export class World {
     this.tapLayer.className='world-tap-feedback';
     this.tapLayer.setAttribute('aria-hidden','true');
     this.canvas.parentElement?.append(this.tapLayer);
-    // Android WebViews are especially vulnerable to framebuffer/context loss.
-    // Disable costly MSAA and cap resolution there; retain the iPhone path.
+    // Use adaptive graphics on Android Chrome and the installed WebView.
+    // Emergency mode remains available after actual GPU/context failures.
     this.quality = this.graphics.safe ? 'low' : this.graphics.full ? 'high' : 'standard';
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas,
@@ -3822,7 +3822,7 @@ export class World {
         const actual=gl.getContextAttributes();
         const css=this.canvas.getBoundingClientRect();
         this.canvas.dataset.gpuReport=JSON.stringify({
-          browser:this.graphics.firefox?'Firefox':'Chromium',safe:this.graphics.safe,full:this.graphics.full,
+          browser:this.graphics.firefox?'Firefox':this.graphics.webview?'Android WebView':'Chromium',safe:this.graphics.safe,full:this.graphics.full,
           dpr:window.devicePixelRatio,css:[Math.round(css.width),Math.round(css.height)],
           canvas:[this.canvas.width,this.canvas.height],buffer:[gl.drawingBufferWidth,gl.drawingBufferHeight],
           aa:actual?.antialias,ratio:this.renderer.getPixelRatio(),quality:this.quality

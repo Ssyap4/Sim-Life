@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: node --import tsx --test server/tests/public-origin-074.test.ts server/tests/mobile-shell-074.test.ts server/tests/boot-failure-074.test.ts
+      - run: node --import tsx --test server/tests/public-origin-074.test.ts server/tests/mobile-shell-074.test.ts server/tests/boot-failure-074.test.ts server/tests/androidGraphics-028.test.ts server/tests/polish-049.test.ts
       - name: Verify single-code candidate when present
         shell: bash
         run: |

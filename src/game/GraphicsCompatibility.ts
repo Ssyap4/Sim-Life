@@ -6,10 +6,10 @@ export function graphicsProfile(userAgent: string, query: string) {
   const firefox = android && /(?:Firefox|Fenix)\//i.test(userAgent);
   const chromium = android && !firefox;
   const webview = chromium && (!/Chrome\//i.test(userAgent)||/; wv\b|Version\/4\.0/i.test(userAgent));
-  const safe = mode === 'safe' || (webview && mode !== 'full');
+  const safe = mode === 'safe';
   const full = mode === 'full';
   return {
-    android, firefox, safe, full,
+    android, firefox, webview, safe, full,
     antialias: !safe,
     powerPreference: (safe ? 'default' : 'low-power') as 'default' | 'low-power',
     maxPixelRatio: safe ? 1 : android ? (full ? 3 : 2.5) : 1.5,

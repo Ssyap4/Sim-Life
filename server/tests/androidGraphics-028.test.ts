@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { graphicsProfile, isBlankGraphicsFrame, chooseGraphicsQuality, worldPixelRatio } from '../../src/game/GraphicsCompatibility';
 
-test('Android Chrome defaults to sharper rendering while WebViews keep the emergency mode',()=>{
+test('Android Chrome and installed WebViews use the same adaptive sharp rendering',()=>{
  const chrome='Mozilla/5.0 (Linux; Android 13; Redmi Note 11) AppleWebKit/537.36 Chrome/130 Mobile Safari/537.36';
  const p=graphicsProfile(chrome,'');
  assert.equal(p.safe,false);
@@ -16,8 +16,31 @@ test('Android Chrome defaults to sharper rendering while WebViews keep the emerg
  assert.equal(worldPixelRatio(true,3,1.25,true,'high',full),3);
  assert.equal(chooseGraphicsQuality(90,full),'high');
  const webview=graphicsProfile('Mozilla/5.0 (Linux; Android 14; Pixel 8 Pro) AppleWebKit/537.36 Mobile Safari/537.36','');
- assert.equal(webview.safe,true);
- assert.equal(webview.maxPixelRatio,1);
+ assert.equal(webview.webview,true);
+ assert.equal(webview.safe,false);
+ assert.equal(webview.maxPixelRatio,2.5);
+ assert.equal(webview.antialias,true);
+ for(const ua of [
+   'Mozilla/5.0 (Linux; Android 14; Pixel 8; wv) AppleWebKit/537.36 Version/4.0 Chrome/131.0.0.0 Mobile Safari/537.36',
+   'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 Mobile Safari/537.36',
+ ]){
+   const installed=graphicsProfile(ua,'');
+   assert.equal(installed.webview,true);
+   assert.equal(installed.safe,false);
+   assert.equal(installed.antialias,true);
+   assert.equal(chooseGraphicsQuality(16,installed),'high');
+   assert.equal(chooseGraphicsQuality(30,installed),'low');
+   for(const home of [true,false]){
+     assert.equal(worldPixelRatio(true,3,1.25,home,'standard',installed),2);
+     assert.equal(worldPixelRatio(true,3,1.25,home,'high',installed),2.5);
+     assert.equal(worldPixelRatio(true,3,1.25,home,'low',installed),1.5);
+     assert.equal(worldPixelRatio(true,1.25,1.25,home,'high',installed),1.25);
+   }
+   const emergency=graphicsProfile(ua,'?gfx=safe');
+   assert.equal(emergency.safe,true);
+   assert.equal(emergency.antialias,false);
+   assert.equal(worldPixelRatio(true,3,1.25,true,'low',emergency),.88);
+ }
  assert.equal(graphicsProfile(chrome,'?gfx=safe').safe,true);
 });
 test('iPhone rendering is not silently degraded and safe mode remains opt-in',()=>{
