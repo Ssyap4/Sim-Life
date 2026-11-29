@@ -70,6 +70,9 @@ try{
  await client.selectOption('care-budget');await service.selectOption(SALON_CLIENTS['care-budget'].service);
  const times=await slot.locator('option').evaluateAll(options=>options.map(o=>o.value));assert.ok(times.length>4);
  const firstAt=times[3];await slot.selectOption(firstAt);
+ const search=panel.getByRole('searchbox',{name:'Поиск клиентки'});
+ await search.fill('неттакойклиентки');assert.equal(await client.locator('option').count(),0);assert.ok(await panel.getByRole('button',{name:'Записать клиентку',exact:true}).isDisabled());
+ await search.fill('');await client.selectOption('care-budget');await service.selectOption(SALON_CLIENTS['care-budget'].service);await slot.selectOption(firstAt);await search.blur();
  const branding=panel.locator('details[data-salon-section=branding]');if(!(await branding.evaluate(el=>el.open)))await branding.locator('summary').tap();
  const input=panel.getByRole('textbox',{name:'Название студии'});await input.fill('Линия света');
  await page.waitForTimeout(2200);

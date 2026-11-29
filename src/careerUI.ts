@@ -3,7 +3,7 @@ import {SALON_STAFF,salonStaffOnDuty,type SalonStaffRole} from './shared/salonSt
 import {salonCashSummary} from './shared/salonFinance';
 import {salonReputation,salonReturnOffers,salonCampaignActive,SALON_CAMPAIGNS} from './shared/salonMarketing';
 import {salonRequestList} from './shared/salonInbox';
-import {salonProgramSpec,salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,salonCustomerSpec,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
+import {salonListPage,salonNameMatches,salonProgramSpec,salonCareerProgress,salonStudioName,salonBookings,salonScheduleLimit,salonHasAccess,salonCustomerSpec,SALON_ROOM_REQUIREMENTS,SALON_STUDIO_REQUIREMENTS,SALON_RENT,salonPortfolio} from './shared/salon';
 import {clientKey,clientRecord,clientSpec,clientTier,followupById,FOLLOWUPS} from './shared/flagshipClients';
 import {UPDATE_FOCUSES,FOCUS_LABELS,focusTopic,marketRating} from './shared/productMarket';
 import {genreMarket,studioAudience,releaseResult} from './shared/devMarket';
@@ -202,14 +202,15 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   let prior = '', confirmed = '';
   let clientView=false,productView=false,salonView=false,studioView=false,studioNameDraft:string|undefined;
   let expandedMarket:ProductId|undefined;
+  let salonPortfolioPage=0,salonPortfolioQuery='';
   let customTab=false,customName='',genre:CustomGenre='sim',scale:CustomScale='small',customFeature:0|1=0,customPrice=249,customPage=0,portfolioFilter:'all'|'live'|'ready'|'building'|'retired'='all',portfolioSort:'recent'|'profit'='recent',platform:ProductPlatform='pc',predecessor:CustomProductId|undefined;
   const productChoices:Partial<Record<ProductId,{feature:0|1;price:number}>>={};
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,expandedMarket,productChoices,customTab,genre,scale,customFeature,customPrice,customPage,portfolioFilter,portfolioSort,platform,predecessor,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,salonPortfolioPage,salonPortfolioQuery,expandedMarket,productChoices,customTab,genre,scale,customFeature,customPrice,customPage,portfolioFilter,portfolioSort,platform,predecessor,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
-    if (prior === signature||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')||productView&&customTab&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-custom-product-name')) return;
+    if (prior === signature||salonView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-salon-portfolio-search')||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')||productView&&customTab&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-custom-product-name')) return;
     prior = signature;
     const scroll = root.scrollTop;
     const section = node('section','','career-phone');
@@ -281,7 +282,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
        if(!schedule.length)appointment.append(node('small','Записи оформляются в салоне.'));
        for(const b of schedule)appointment.append(node('p',salonCustomerSpec(p,b.client).name+' · '+salonProgramSpec(p,b).name),node('small',at(b.at)+(b.phase===2?' · осталось завершить укладку':b.phase===1?' · подготовка завершена':'')));section.append(appointment);
        if(p?.completed){const financial=block('Мой бизнес','Выручка '+formatRub(p.revenue)+' · вложения '+formatRub(p.spent));financial.append(node('small','Финансовый итог '+formatRub(p.revenue-p.spent)));section.append(financial);
-        const portfolio=block('Портфолио очных работ');for(const r of salonPortfolio(state))portfolio.append(node('small',salonCustomerSpec(p,r.client).name+' · визитов '+r.visits+' · лучший результат '+r.best.before+' → '+r.best.after+' · качество '+r.best.quality+'%'));section.append(portfolio);}
+        const portfolio=block('Портфолио очных работ'),search=node('input');search.type='search';search.placeholder='Имя или фамилия';search.setAttribute('aria-label','Поиск в портфолио');search.dataset.salonPortfolioSearch='';search.value=salonPortfolioQuery;const results=node('div'),count=node('small');const prev=button('← Предыдущие',()=>{salonPortfolioPage--;drawPortfolio();}),next=button('Следующие →',()=>{salonPortfolioPage++;drawPortfolio();});const works=salonPortfolio(state);function drawPortfolio(){const page=salonListPage(works.filter(r=>salonNameMatches(salonCustomerSpec(p,r.client).name,salonPortfolioQuery)),salonPortfolioPage);salonPortfolioPage=page.index;count.textContent='Клиенток '+page.total+' · страница '+(page.index+1)+'/'+page.pages;prev.disabled=page.index===0;next.disabled=page.index+1>=page.pages;results.replaceChildren();for(const r of page.items)results.append(node('small',salonCustomerSpec(p,r.client).name+' · визитов '+r.visits+' · лучший результат '+r.best.before+' → '+r.best.after+' · качество '+r.best.quality+'%'));if(!page.total)results.append(node('small','Нет совпадений'));}search.addEventListener('input',()=>{salonPortfolioQuery=search.value;salonPortfolioPage=0;drawPortfolio();});drawPortfolio();portfolio.append(search,count,prev,next,results);section.append(portfolio);}
       }else if(productView&&role==='vlad'){
         const canWork=!!homeOrders&&device()==='desktop'&&!active&&!shift&&workplace;
         section.append(block('Собственная разработка','Одна разработка за раз. Продажи один раз за игровой день; спрос постепенно снижается. Обновления необязательны.'));
@@ -580,5 +581,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;
   }
-  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;} };
+  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
 }
