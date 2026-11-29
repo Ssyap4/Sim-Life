@@ -2,7 +2,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {buildElectronicsModel,electronicsDisplay,electronicsVariants,electronicsIds} from '../../src/game/ElectronicsArt';
+import {buildElectronicsModel,electronicsDisplay,electronicsVariants,electronicsIds,selectElectronicsVariant,watchElectronicsModels} from '../../src/game/ElectronicsArt';
 import {ELECTRONICS,ELECTRONICS_KINDS,electronicsFor} from '../../src/shared/electronics';
 import {createLocation,homeExtensions} from '../../src/game/LocationScene';
 import {HOME_LAPTOP} from '../../src/shared/locations';
@@ -68,4 +68,21 @@ test('starter TV is an older 32 inch 16:9 set with unobstructed display and stab
   assert.equal(screen.parent,anchor);
   assert.equal(variants.group.children.filter(o=>o.visible).length,1);
  }
+});
+
+test('household builds only installed device models and registers later purchases once',()=>{
+ let full=0,initial=0;
+ for(const kind of ELECTRONICS_KINDS){
+  const variants=electronicsVariants(kind),ids=electronicsIds(kind),created:THREE.Group[]=[];
+  assert.equal(variants.models.size,0);
+  watchElectronicsModels(variants.group,m=>created.push(m));
+  const first=variants.select(ids[0]);assert.equal(variants.models.size,1);
+  first.traverse(o=>{if(o instanceof THREE.Mesh)initial++;});
+  for(const id of ids){const m=selectElectronicsVariant(variants.group,id)!;assert.equal(m,variants.models.get(id));m.traverse(o=>{if(o instanceof THREE.Mesh)full++;});}
+  assert.equal(created.length,ids.length);
+  assert.equal(variants.select(ids[0]),first);assert.equal(created.length,ids.length);
+  assert.equal(variants.group.children.filter(x=>x.visible).length,1);
+ }
+ assert.ok(initial<full);
+ console.log('ELECTRONICS_INITIAL_MESHES',JSON.stringify({initial,full}));
 });

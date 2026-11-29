@@ -127,8 +127,24 @@ export function buildElectronicsModel(id:ElectronicsId):THREE.Group{
 }
 export function electronicsDisplay(g:THREE.Group):THREE.Group|undefined{return g.getObjectByName('Electronics display') as THREE.Group|undefined;}
 export const electronicsIds=(kind:ElectronicsKind)=>(Object.keys(ELECTRONICS) as ElectronicsId[]).filter(id=>ELECTRONICS[id].kind===kind);
+type VariantModelListener=(model:THREE.Group)=>void;
+const selectors=new WeakMap<THREE.Object3D,{select:(id:ElectronicsId)=>THREE.Group;listeners:VariantModelListener[]}>();
+export function selectElectronicsVariant(group:THREE.Object3D,id:ElectronicsId){return selectors.get(group)?.select(id);}
+export function watchElectronicsModels(group:THREE.Object3D,listener:VariantModelListener){
+ const state=selectors.get(group);if(state)state.listeners.push(listener);
+}
 export function electronicsVariants(kind:ElectronicsKind){
- const group=new THREE.Group(),models=new Map<ElectronicsId,THREE.Group>();
- for(const id of electronicsIds(kind)){const model=buildElectronicsModel(id);model.visible=false;group.add(model);models.set(id,model);}
- return {group,models,select(id:ElectronicsId){for(const [key,m] of models)m.visible=key===id;return models.get(id)!;}};
+ const group=new THREE.Group(),models=new Map<ElectronicsId,THREE.Group>(),listeners:VariantModelListener[]=[];
+ function select(id:ElectronicsId){
+  if(ELECTRONICS[id]?.kind!==kind)throw Error('Incorrect electronics category '+id);
+  let selected=models.get(id);
+  if(!selected){
+   selected=buildElectronicsModel(id);models.set(id,selected);group.add(selected);
+   for(const listener of listeners)listener(selected);
+  }
+  for(const [key,m] of models)m.visible=key===id;
+  return selected;
+ }
+ selectors.set(group,{select,listeners});
+ return {group,models,select};
 }

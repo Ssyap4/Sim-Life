@@ -71,6 +71,7 @@ import {diagnostics} from '../core/diagnostics';
 import {attachRenderStallProbe} from './RenderStallProbe';
 import {sameBufferSize,type BufferSize} from './ViewportBuffer';
 import {visibleRayTarget,visibleOccluders} from './VisibleRayTargets';
+import {selectElectronicsVariant,watchElectronicsModels} from './ElectronicsArt';
 import {spaSwimFrame} from '../shared/spa';
 import { graphicsProfile, showGraphicsProblem, clearGraphicsProblem, isBlankGraphicsFrame, AdaptiveGraphics, worldPixelRatio } from './GraphicsCompatibility';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -485,6 +486,10 @@ export class World {
         part.userData.interactable = subject.id;
         this.subjectMeshes.push(part);
       });
+      const held=visual.getObjectByName('Held phone');
+      if(held)watchElectronicsModels(held,model=>model.traverse(part=>{
+        if(part instanceof THREE.Mesh){part.userData.interactable=subject.id;this.subjectMeshes.push(part);}
+      }));
     }
     for (const id of ['vlad', 'alina'] as const) {
       this.bags[id].visible = false;
@@ -2154,12 +2159,34 @@ export class World {
       batchRigidParts(furniture, true);
       polishFurniture(furniture,false);
       if(id==='desk')desktop=furniture;
-      if(id==='coffeeMaker')this.coffeeModels=furniture;
-      if(id==='tv')this.homeEffects.mountTv(furniture);
+      if(id==='coffeeMaker'){
+        this.coffeeModels=furniture;
+        watchElectronicsModels(furniture.children[0],model=>{
+          polishFurniture(model,false);
+          model.traverse(part=>{if(part instanceof THREE.Mesh){part.userData.interactable=id;this.interactiveMeshes.push(part);}});
+        });
+      }
+      if(id==='tv'){
+        const hardware=this.homeEffects.mountTv(furniture);
+        watchElectronicsModels(hardware,model=>model.traverse(part=>{
+          if(part instanceof THREE.Mesh){part.userData.interactable=id;this.interactiveMeshes.push(part);}
+        }));
+      }
       if(Object.hasOwn(BATH_FIXTURES,id)){const holder=new THREE.Group();holder.name='Bath slot '+id;holder.add(furniture);this.bathModels.set(id as BathFixture,{holder,stock:furniture});this.register(id,holder,point);}else this.register(id, furniture, point);
     });
     this.computerScreens=new HomeComputerScreens(desktop!,this.extensions.stations.get(HOME_LAPTOP)!);
     this.computerScreens.hardwareGroup('desktop').traverse(part=>{if(part instanceof THREE.Mesh){part.userData.interactable='desk';this.interactiveMeshes.push(part);}});
+    for(const device of ['desktop','laptop'] as const){
+      const hardware=this.computerScreens.hardwareGroup(device);
+      watchElectronicsModels(hardware,model=>model.traverse(part=>{
+        if(!(part instanceof THREE.Mesh))return;
+        const id=hardware.parent?.userData.furnitureId;
+        if(typeof id==='number')part.userData.furnitureId=id;
+        else if(device==='desktop')part.userData.interactable='desk';
+        else part.userData.station=HOME_LAPTOP;
+        (device==='desktop'?this.interactiveMeshes:this.stationMeshes).push(part);
+      }));
+    }
     this.scene.add(this.extensions.group);
     for (const [id, group] of this.extensions.stations) this.trackStation(this.stationMeshes, id, group);
     this.createPetBowls();
@@ -2742,7 +2769,7 @@ export class World {
       if(leaf.name==='WindowSash')leaf.rotation.y=state.kitchenWindowOpen?1.05:0;
     }
     const coffee=installedElectronics(state,role,'coffee');
-    for(const model of this.coffeeModels?.children[0]?.children??[])model.visible=model.userData.electronicsId===coffee;
+    if(this.coffeeModels?.children[0])selectElectronicsVariant(this.coffeeModels.children[0],coffee);
     const furnishingKey = JSON.stringify([state.furnishing?.placed ?? [],state.furnishing?.soldFixtures??[]]);
     if(furnishingKey!==this.furnishedGeometryKey){
       const previousObstacles=[...this.obstacles];
@@ -3923,7 +3950,9 @@ export class World {
     if(this.perfQA&&now-this.lastPerfReport>=500){
       this.lastPerfReport=now;
       const info=this.renderer.info;
-      this.canvas.dataset.resourceReport=JSON.stringify({place:this.place,revision:this.household?.revision,geometries:info.memory.geometries,textures:info.memory.textures,
+      const devices:{id:string;selected:boolean}[]=[];
+      this.homeScene.traverse(o=>{if(typeof o.userData.electronicsId==='string'&&o.name==='Device '+o.userData.electronicsId)devices.push({id:o.userData.electronicsId,selected:o.visible});});
+      this.canvas.dataset.resourceReport=JSON.stringify({place:this.place,revision:this.household?.revision,devices,geometries:info.memory.geometries,textures:info.memory.textures,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid])});
     }
     if(diagnostics.enabled)diagnostics.duration('frameWork',now,40);

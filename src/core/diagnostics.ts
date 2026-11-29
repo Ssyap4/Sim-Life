@@ -45,7 +45,7 @@ export class DiagnosticSession {
   if(!this.enabled)return;
   const n=(v:number)=>Number.isFinite(v)?Math.max(0,Math.min(100000000,Math.round(v))):0;
   if(this.events.length>=MAX_EVENTS){
-   const i=this.events.findIndex(e=>!['gap','contextLost','error','timerLag','bootAssets','bootWorld','hairFit','homeBuild','actorBuild','rendererInit','pick','sceneBuild','worldFields'].includes(e[1])&&!(e[1]==='glStall'&&e[2]>=250));
+   const i=this.events.findIndex(e=>!['gap','contextLost','error','timerLag','bootAssets','bootWorld','hairFit','homeBuild','actorBuild','rendererInit','pick','sceneBuild','worldFields','glProbe'].includes(e[1])&&!(e[1]==='glStall'&&e[2]>=250));
    this.events.splice(i<0?0:i,1);this.dropped++;
   }
   if(kind==='ready')this.readyFrame=true;
