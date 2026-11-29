@@ -70,7 +70,35 @@ try{
  await v.locator('#phone-btn').tap();await v.locator('#phone-overlay').waitFor({state:'visible'});
  await a.locator('#phone-btn').tap();await a.locator('#phone-overlay').waitFor({state:'visible'});
  await v.screenshot({path:join(out,'vlad-recovered.png')});await a.screenshot({path:join(out,'alina-continuous.png')});
- Object.assign(report,{initial,updated,vladRevision:await v.evaluate(()=>window.__qaState.revision),vladSockets:2,alinaSockets:1,clockPackets:await a.evaluate(()=>window.__qaClock),bothOnline:true,elapsedMs:await v.evaluate(()=>performance.now()-window.__qaMuteStart)});
+ // Real browser offline/online events must stop input, then recover without
+ // refreshing the page or disconnecting the other player.
+ report.phase='browser-offline';
+ await v.context().setOffline(true);
+ const notice=v.locator('.connection-notice');
+ await notice.waitFor({state:'visible',timeout:15000});
+ assert.equal(await v.locator('#app').evaluate(el=>el.inert),true);
+ assert.equal(await notice.locator('button').isDisabled(),true);
+ assert.ok(await notice.evaluate(el=>{const r=el.getBoundingClientRect();return r.left>=0&&r.right<=innerWidth+1&&r.bottom<=innerHeight+1;}));
+ await v.screenshot({path:join(out,'vlad-offline.png')});
+ await a.waitForFunction(()=>window.__qaOnline?.length===1,undefined,{timeout:30000,polling:200});
+ await v.context().setOffline(false);
+ await v.waitForFunction(()=>window.__qaReady===3&&window.__qaOnline?.length===2,undefined,{timeout:60000,polling:200});
+ await notice.waitFor({state:'hidden',timeout:10000});
+ assert.equal(await v.locator('#app').evaluate(el=>el.inert),false);
+ assert.equal(await a.evaluate(()=>window.__qaSockets.length),1);
+ assert.equal(await v.evaluate(()=>window.__qaState.money),await a.evaluate(()=>window.__qaState.money));
+ report.phase='cached-page-return';
+ await v.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
+ await notice.waitFor({state:'visible',timeout:10000});
+ await a.waitForFunction(()=>window.__qaOnline?.length===1,undefined,{timeout:30000,polling:200});
+ await v.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true})));
+ await v.waitForFunction(()=>window.__qaReady===4&&window.__qaOnline?.length===2,undefined,{timeout:60000,polling:200});
+ await notice.waitFor({state:'hidden',timeout:10000});
+ assert.equal(await v.locator('#app').evaluate(el=>el.inert),false);
+ assert.equal(await a.evaluate(()=>window.__qaSockets.length),1);
+ await v.locator('#phone-btn').tap();await v.locator('#phone-overlay').waitFor({state:'visible'});
+ report.offlineRecovery=true;report.cachedPageRecovery=true;report.phase='complete';
+ Object.assign(report,{initial,updated,vladRevision:await v.evaluate(()=>window.__qaState.revision),vladSockets:4,alinaSockets:1,clockPackets:await a.evaluate(()=>window.__qaClock),bothOnline:true,elapsedMs:await v.evaluate(()=>performance.now()-window.__qaMuteStart)});
  assert.deepEqual(errors,[]);console.log(JSON.stringify(report));
 }catch(error){
  report.failure=String(error);

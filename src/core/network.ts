@@ -18,7 +18,10 @@ import type { HomeLeisure } from '../shared/home';
 import type { WalkRoute } from '../game/navigation';
 import type { ClockSample } from '../shared/life';
 
+export type ConnectionPhase='connecting'|'offline'|'retrying'|'ready'|'stopped';
+
 export interface ConnectionCallbacks {
+  onConnectionPhase?(phase:ConnectionPhase):void;
   onReady(role: CharacterId, state: GameState, online: CharacterId[]): void;
   onSnapshot(state: GameState): void;
   onAlbumImage?(id:string,jpeg:string):void;
@@ -76,6 +79,14 @@ export class LiveConnection {
   private silenceTimer: number | undefined;
   private lastPacketAt=0;
   private authorized = false;
+  private openedAt=0;
+  private healthCheck:AbortController|null=null;
+  private phase:ConnectionPhase='stopped';
+
+  private setPhase(phase:ConnectionPhase):void{
+    if(this.phase===phase)return;this.phase=phase;this.callbacks.onConnectionPhase?.(phase);
+  }
+  private cancelHealthCheck():void{this.healthCheck?.abort();this.healthCheck=null;}
 
   constructor(private readonly callbacks: ConnectionCallbacks) {}
 
@@ -206,28 +217,56 @@ export class LiveConnection {
     this.credential = null;
     this.role = null;
     this.closeSocket();
+    this.setPhase('stopped');
   }
 
   // BFCache retains the JS heap, so preserve credentials in memory only.
   suspend(): void {
     if(this.stopped || !this.role) return;
     this.suspended = true;
+    this.setPhase('retrying');
     const wasReady=this.authorized;
     this.closeSocket();
     if(wasReady){this.callbacks.onDisconnect();this.callbacks.onStatus('Связь потеряна. Повторяем подключение…');}
   }
 
+  // Browser offline is a hint, not a proof of server health. Stop retries
+  // while it is explicitly offline; an online/foreground event resumes them.
+  offline():void{
+    if(this.stopped||this.suspended||!this.role)return;
+    const wasReady=this.authorized;
+    this.closeSocket();
+    this.setPhase('offline');
+    if(wasReady){this.callbacks.onDisconnect();this.callbacks.onStatus("\u0421\u0432\u044f\u0437\u044c \u043f\u043e\u0442\u0435\u0440\u044f\u043d\u0430. \u041d\u0435\u0442 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430.");}
+    else this.callbacks.onStatus("\u041d\u0435\u0442 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0430. \u041f\u043e\u0434\u043a\u043b\u044e\u0447\u0438\u043c\u0441\u044f \u0430\u0432\u0442\u043e\u043c\u0430\u0442\u0438\u0447\u0435\u0441\u043a\u0438.");
+  }
+
   wake(): void {
     if(this.stopped || !this.role || !this.credential) return;
     this.suspended=false;
-    if(this.authorized && performance.now()-this.lastPacketAt>=20000){this.recoverSilentSocket();return;}
-    if(this.socket && (this.socket.readyState===WebSocket.OPEN || this.socket.readyState===WebSocket.CONNECTING)) return;
+    if(navigator.onLine===false){this.offline();return;}
+    const now=performance.now();
+    if(this.authorized && now-this.lastPacketAt>=20000){this.recoverSilentSocket(true);return;}
+    if(this.socket && (this.socket.readyState===WebSocket.OPEN || this.socket.readyState===WebSocket.CONNECTING)){
+      if(this.authorized||now-this.openedAt<12000)return;
+    }
+    this.closeSocket();
+    this.retryCount=0;
+    this.open();
+  }
+
+  retryNow():void{
+    if(this.stopped||this.suspended||!this.role||this.authorized)return;
+    if(navigator.onLine===false){this.offline();return;}
+    // Do not hammer a live handshake with repeated taps.
+    if(this.socket&&performance.now()-this.openedAt<12000)return;
     this.closeSocket();
     this.retryCount=0;
     this.open();
   }
 
   private closeSocket(): void {
+    this.cancelHealthCheck();
     window.clearTimeout(this.retryTimer);
     window.clearTimeout(this.connectTimer);
     window.clearTimeout(this.silenceTimer);
@@ -250,12 +289,12 @@ export class LiveConnection {
       if(this.socket===socket&&this.authorized)this.recoverSilentSocket();
     },20000);
   }
-  private recoverSilentSocket():void {
+  private recoverSilentSocket(immediate=false):void {
     if(!this.authorized||this.stopped||this.suspended)return;
     this.closeSocket();
     this.callbacks.onDisconnect();
     this.callbacks.onStatus('Связь потеряна. Повторяем подключение…');
-    this.retryCount=0;this.scheduleRetry();
+    this.retryCount=0;if(immediate)this.open();else this.scheduleRetry();
   }
 
   private send(value: ClientPacket): boolean {
@@ -278,6 +317,9 @@ export class LiveConnection {
 
   private open(): void {
     if (!this.role || !this.credential || this.stopped || this.suspended || this.socket) return;
+    if(navigator.onLine===false){this.setPhase('offline');return;}
+    this.cancelHealthCheck();
+    this.setPhase('connecting');
     const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:';
     const url = protocol + '//' + location.host + '/sync';
     this.callbacks.onStatus('Подключаемся к общему дому…');
@@ -285,6 +327,7 @@ export class LiveConnection {
     try { socket = new WebSocket(url); }
     catch { this.scheduleRetry(); return; }
     this.socket = socket;
+    this.openedAt=performance.now();
     this.connectTimer=window.setTimeout(()=>{
       if(this.socket!==socket || this.authorized)return;
       this.closeSocket();
@@ -312,6 +355,7 @@ export class LiveConnection {
         this.hasBeenReady = true;
         this.retryCount = 0;
         this.callbacks.onReady(packet.role, packet.state, packet.online);
+        this.setPhase('ready');
         this.callbacks.onStatus('Синхронизация активна');
       } else if (packet.type === 'device_token' && this.authorized && packet.role === this.role) {
         this.credential = { token: packet.token };
@@ -408,20 +452,23 @@ export class LiveConnection {
       this.authorized = false;
       if(wasReady)this.callbacks.onDisconnect();
       if (!this.stopped && !this.suspended) {
+        this.setPhase(navigator.onLine===false?'offline':'retrying');
+        if(navigator.onLine===false)return;
         this.callbacks.onStatus('Связь потеряна. Повторное подключение…');
         const credential=this.credential;
         if(credential&&'code' in credential&&credential.code==='PUBLIC-COOKIE-SESSION'){
           // A revoked/expired browser session must return to the server login
           // instead of endlessly retrying a WebSocket that can never open.
-          const controller=new AbortController();
+          this.cancelHealthCheck();
+          const controller=new AbortController();this.healthCheck=controller;
           const timer=window.setTimeout(()=>controller.abort(),5000);
           void fetch('/health',{cache:'no-store',signal:controller.signal}).then(response=>{
-            if(this.stopped||this.suspended||this.credential!==credential||this.socket)return;
+            if(this.healthCheck!==controller||this.stopped||this.suspended||this.credential!==credential||this.socket)return;
             if(response.status===401){this.stop();location.replace('/');return;}
             this.scheduleRetry();
           }).catch(()=>{
-            if(!this.stopped&&!this.suspended&&this.credential===credential&&!this.socket)this.scheduleRetry();
-          }).finally(()=>window.clearTimeout(timer));
+            if(this.healthCheck===controller&&!this.stopped&&!this.suspended&&this.credential===credential&&!this.socket)this.scheduleRetry();
+          }).finally(()=>{window.clearTimeout(timer);if(this.healthCheck===controller)this.healthCheck=null;});
         }else this.scheduleRetry();
       }
     };
@@ -429,7 +476,9 @@ export class LiveConnection {
   }
 
   private scheduleRetry(): void {
-    if (this.stopped || this.suspended) return;
+    if (this.stopped || this.suspended || this.socket) return;
+    if(navigator.onLine===false){this.setPhase('offline');return;}
+    this.setPhase('retrying');
     const delay = Math.min(1500 * 2 ** Math.min(this.retryCount++, 4), 15000);
     window.clearTimeout(this.retryTimer);
     this.retryTimer = window.setTimeout(() => this.open(), delay);

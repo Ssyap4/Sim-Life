@@ -1060,7 +1060,33 @@ const bowlingUI=createBowlingUI(document.querySelector<HTMLElement>('#manual-bow
 const hockeyUI=createHockeyUI(document.querySelector<HTMLElement>('#manual-hockey')!,()=>active,command=>net.hockeyMove(command),()=>net.social({type:'social_propose',action:'venueHockey',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
 const poolUI=createPoolUI(document.querySelector<HTMLElement>('#manual-pool')!,()=>active,command=>net.poolShot(command),()=>net.social({type:'social_propose',action:'venueBilliards',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
 const tableUI=createTableUI(document.querySelector<HTMLElement>('#manual-table')!,()=>active,command=>net.tableAction(command),m=>net.social(m.game==='darts'?{type:'social_propose',action:'leisureTogether',item:m.item,manual:true}:{type:'social_propose',action:'venueJenga',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
+const connectionNotice=document.createElement('section');
+connectionNotice.className='connection-notice';
+connectionNotice.hidden=true;
+connectionNotice.setAttribute('aria-label',"Восстановление связи");
+const connectionText=document.createElement('div');
+connectionText.setAttribute('role','status');
+const connectionTitle=document.createElement('strong');
+const connectionDetail=document.createElement('small');
+connectionDetail.textContent="Действия временно недоступны. Прогресс хранится на сервере.";
+connectionText.append(connectionTitle,connectionDetail);
+const connectionRetry=document.createElement('button');
+connectionRetry.type='button';
+connectionRetry.textContent="Повторить";
+connectionRetry.addEventListener('click',()=>net.retryNow());
+connectionNotice.append(connectionText,connectionRetry);
+document.body.append(connectionNotice);
+
 const net = new LiveConnection({
+  onConnectionPhase(phase){
+    const show=!!active&&phase!=='ready'&&phase!=='stopped';
+    connectionNotice.hidden=!show;
+    app!.inert=show;
+    if(show){
+      connectionTitle.textContent=phase==='offline'?"Нет интернета":phase==='connecting'?"Подключаемся к дому…":"Восстанавливаем связь…";
+      connectionRetry.disabled=phase==='connecting'||phase==='offline';
+    }
+  },
   onReady(role, household, players) {
     if(state&&household.householdGeneration&&state.householdGeneration!==household.householdGeneration){location.reload();return;}
     gameSettingsStatus={resetAvailable:false};
@@ -1161,6 +1187,7 @@ const net = new LiveConnection({
   },
   onDisconnect() {
     gameSettingsStatus={resetAvailable:false};phone.refresh();
+    resetSceneTransition();
     closeCatPlay();
     bowlingUI.close();hockeyUI.close();poolUI.close();tableUI.close();
     photoSession++;photoPanel.hidden=true;phone.messageRejected();phone.albumError('Соединение прервано. Проверь сохранение после входа.');
@@ -2021,6 +2048,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
     window.addEventListener('pagehide', event => { if(event.persisted) net.suspend(); else net.stop(); });
     window.addEventListener('pageshow', event => { if(event.persisted) net.wake(); });
     window.addEventListener('online', () => net.wake());
+    window.addEventListener('offline', () => net.offline());
     document.addEventListener('visibilitychange', () => { if(!document.hidden) net.wake(); });
 
     showStatus('Подключаемся к дому…');
