@@ -105,6 +105,9 @@ try{
   await page.waitForFunction(id=>{const s=window.__qaPackets.filter(p=>p.type==='snapshot').at(-1).state;return s.salon?.team?.employees?.[id]?.shiftDay===s.clock.day;},id,{timeout:15000});
  }
  await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonStaffQA??'null');return q?.administrator?.visible&&q?.assistant?.visible&&!q.administrator.failed&&!q.assistant.failed;},undefined,{timeout:30000});
+ const staffCards=staffPanel.locator('[data-salon-employee]');assert.equal(await staffCards.count(),2);
+ const staffLayout=await staffCards.evaluateAll(cards=>cards.map(card=>{const children=[...card.children].map(c=>c.getBoundingClientRect());return {width:card.getBoundingClientRect().width,ordered:children.every((r,i)=>i===0||r.top>=children[i-1].bottom-1),overflow:card.scrollWidth>card.clientWidth+1};}));
+ assert.ok(staffLayout.every(c=>c.width>0&&c.ordered&&!c.overflow));
  await page.screenshot({path:join(out,'15-team-ui.png')});
  await studioFrame('overview',[12,15.5,20.7],'16-staff-overview');
  await studioFrame('reception',[-.25,2.9,5.1],'17-staff-reception');

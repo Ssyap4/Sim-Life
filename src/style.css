@@ -1568,6 +1568,16 @@ h1 { margin: -4px 0 0; color: #415745; font-weight: 900; font-size: 26px; letter
 .salon-case { display:grid; gap:5px; padding:8px; border:1px solid #dfe7db; border-radius:11px; background:#edf2e8; color:#405b48; }
 .salon-case > strong { font-size:12px; }
 .salon-case > small { line-height:1.35; font-size:11px; }
+/* Native details wraps open content in a separate formatting context.
+   Explicit rows prevent names, descriptions and shift stats from joining. */
+details.salon-case > strong, details.salon-case > small { display:block; margin-top:6px; overflow-wrap:anywhere; }
+details.salon-case > .action-button, details.salon-case > .salon-studio-name { margin-top:6px; }
+.salon-staff-card, .salon-portfolio-results { display:grid; gap:6px; min-width:0; margin-top:8px; }
+.salon-staff-card { border:1px solid #d5dfd0; border-radius:9px; padding:9px; background:#f7faf3; }
+.salon-staff-card > strong, .salon-portfolio-results > strong { font-size:12px; line-height:1.35; }
+.salon-staff-card > small, .salon-portfolio-results > small { font-size:11px; line-height:1.4; overflow-wrap:anywhere; }
+.salon-staff-card > .action-button { width:100%; min-width:0; }
+
 .salon-case .salon-case-hint { color:#687b69; font-weight:600; }
 .salon-case .action-button { display:grid; gap:2px; min-height:44px; padding:7px 9px; background:#fffdf5; }
 .salon-studio-name { width:100%; min-width:0; box-sizing:border-box; min-height:44px; padding:9px 10px; border:1px solid #c5d2c0; border-radius:9px; background:#fffdf5; color:#344e42; font-size:16px; }
