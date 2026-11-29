@@ -1,0 +1,38 @@
+name: SimOurHome 0.74 deployable preview
+on:
+  push:
+    branches: [feat/mobile-install-074]
+    paths: ['.github/workflows/preview-bundle-074.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --import tsx --test server/tests/public-origin-074.test.ts server/tests/mobile-shell-074.test.ts
+      - name: Validate artifact contents
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f dist/index.html
+          test -f dist/app.webmanifest
+          if find dist -type f \( -iname '*.mp3' -o -iname '*.mp4' -o -name access.json -o -name household.json -o -name trusted-devices.json \) | grep -q .; then
+            echo "Unexpected private media or state in artifact"
+            exit 1
+          fi
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-074-preview-dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
