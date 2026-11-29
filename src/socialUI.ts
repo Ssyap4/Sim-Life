@@ -41,7 +41,8 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
   send:SocialSend,preferred:SocialGroup='talk',activity?:string){
   let group=preferred,expanded=activity,more=false;
   const panel=node('section','','social-menu');
-  function render(){
+  function render(reveal?:string){
+    const scroll=root.scrollTop;
     const tabs=node('nav','','social-tabs');
     tabs.setAttribute('aria-label','Темы общения');
     for(const [id,[icon,label]] of Object.entries(SOCIAL_GROUPS)){
@@ -52,12 +53,15 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
     }
     const list=SOCIAL_ACTIVITIES.filter(a=>a.group===group&&a.object!=='resortMedia'&&a.object!=='unpack'&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
       (!a.context||contextAvailable(a,state,role))&&(!isGift(a.id)||giftCount(state,a.id)>0||a.id===expanded))
-      .sort((a,b)=>Number(b.id===expanded)-Number(a.id===expanded)||contextOrder(a,state,role)-contextOrder(b,state,role));
+      .sort((a,b)=>contextOrder(a,state,role)-contextOrder(b,state,role));
+    // Opening a card must never change its position in the list. A direct
+    // shortcut to an action outside the first page opens the full list.
+    if(expanded&&list.findIndex(a=>a.id===expanded)>=7)more=true;
     const cards=node('div','','social-cards');
     for(const a of list.slice(0,more?list.length:7)){
       const reason=!online?'Партнёр пока не в сети':busy??socialRestriction(a,state,role);
       const card=node('article','','social-card');
-      const toggler=button(a.title,()=>{expanded=expanded===a.id?undefined:a.id;render();});
+      const toggler=button(a.title,()=>{expanded=expanded===a.id?undefined:a.id;render(a.id);});
       toggler.dataset.socialAction=a.id;
       toggler.setAttribute('aria-expanded',expanded===a.id?'true':'false');
       card.append(toggler);
@@ -89,10 +93,23 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
     }
     panel.replaceChildren(tabs,...(busy||!online?[node('p',busy??'Партнёр пока не в сети','social-reason')]:[]),cards);
     if(group==='romance')panel.append(node('p','Подарки появляются здесь после получения доставки: телефон → Доставка → Подарки.','social-reason'));
-    if(list.length>7)panel.append(button(more?'Свернуть список':'Ещё варианты',()=>{more=!more; render();}));
+    if(list.length>7){const toggle=button(more?'Свернуть список':'Ещё варианты',()=>{more=!more;if(!more&&list.findIndex(a=>a.id===expanded)>=7)expanded=undefined;render();});toggle.dataset.socialMore='';panel.append(toggle);}
+    root.scrollTop=scroll;
+    if(reveal)revealAction(reveal);
+  }
+  function revealAction(id:string){
+    const card=Array.from(panel.querySelectorAll<HTMLElement>('[data-social-action]')).find(el=>el.dataset.socialAction===id)?.parentElement;
+    if(!card||!panel.isConnected||root.hidden)return;
+    const offer=card.querySelector<HTMLElement>('[data-social-propose]');
+    const visibleHeight=root.clientHeight;
+    // Show the entire card when it fits; on a tiny viewport, prioritize the
+    // confirmation control. Nearest scrolling never jumps to the menu top.
+    const target=offer&&visibleHeight>0&&card.getBoundingClientRect().height>visibleHeight-12?offer:card;
+    target.scrollIntoView({block:'nearest',inline:'nearest',behavior:'auto'});
   }
   render();
   root.append(panel);
+  if(activity)revealAction(activity);
 }
 
 const journalViews=new WeakMap<HTMLElement,{filter:JournalFilter;limit:number}>();

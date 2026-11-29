@@ -61,10 +61,11 @@ export function createWeekendsUI(root:HTMLElement,send:(c:WeekendCommand)=>boole
    if(draft){
     const cost=text(chooser,'Услуги: '+estimate(draft.items)+' · '+draft.items.length+'/6 занятий');cost.className='weekend-cost';
     text(chooser,'Без предоплаты. Продукты, подписки, вход на озеро и оборудование отдельно.');
-    const propose=button('Предложить программу',()=>{if(!draft)return;if(send({type:'weekend_propose',version:w.version,preset:draft.preset,items:[...draft.items]}))draft=undefined;},!draft.items.length);propose.dataset.weekendPropose='';chooser.append(propose);
+    const propose=button('Предложить программу',()=>{if(!draft)return;if(send({type:'weekend_propose',version:w.version,preset:draft.preset,items:[...draft.items]}))draft=undefined;},!draft.items.length);propose.dataset.weekendPropose='';
     const selection=document.createElement('div');selection.className='weekend-selection';
     for(const id of (expanded?Object.keys(WEEKEND_ACTIVITIES) as WeekendActivity[]:draft.items)){const a=WEEKEND_ACTIVITIES[id],l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.checked=draft.items.includes(id);c.disabled=!c.checked&&draft.items.length>=6;c.dataset.weekendPick=id;c.onchange=()=>{if(!draft)return;draft.items=c.checked?[...draft.items,id]:draft.items.filter(x=>x!==id);refresh();};l.append(c,document.createTextNode(a.icon+' '+a.title));selection.append(l);}
     chooser.append(selection,button(expanded?'Показать выбранное':'Добавить другие занятия',()=>{expanded=!expanded;refresh();},false,true));
+    const submit=document.createElement('div');submit.className='weekend-submit';submit.append(propose);chooser.append(submit);
     if(p)chooser.append(button('Закрыть редактирование',()=>{draft=undefined;refresh();},false,true));
    }
    cards.push(chooser);

@@ -26,6 +26,11 @@ jobs:
           if [[ -f server/admission.ts ]]; then
             node --import tsx --test server/tests/admission-074.test.ts
           fi
+      - name: Mobile social menu browser regression
+        run: |
+          npm install --no-save playwright@1.58.2
+          npx playwright install chromium
+          node --import tsx scripts/qa-social-scroll-074.mjs
       - name: Validate artifact contents
         shell: bash
         run: |
