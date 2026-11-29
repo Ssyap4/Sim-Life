@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/game-settings-074.test.ts server/tests/flagship-072.test.ts server/tests/careers.test.ts server/tests/jobs-network.test.ts server/tests/storage.test.ts
+      - run: npx tsx --test server/tests/game-settings-074.test.ts server/tests/flagship-072.test.ts server/tests/careers.test.ts server/tests/jobs-network.test.ts server/tests/storage.test.ts server/tests/adaptive-graphics-076.test.ts server/tests/androidGraphics-028.test.ts server/tests/polish-049.test.ts server/tests/yard-polish-0511.test.ts
   mobile:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

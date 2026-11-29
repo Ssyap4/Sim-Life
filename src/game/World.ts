@@ -68,7 +68,7 @@ import { BATH_FIXTURES, DINING_TOP, GRILL_WORK, LOUNGE_HOOKAH, HOME_FLOOR, HOME_
 import * as THREE from 'three';
 import {stopUfcHighlight} from './UfcHighlights';
 import {spaSwimFrame} from '../shared/spa';
-import { graphicsProfile, showGraphicsProblem, clearGraphicsProblem, isBlankGraphicsFrame, chooseGraphicsQuality, worldPixelRatio } from './GraphicsCompatibility';
+import { graphicsProfile, showGraphicsProblem, clearGraphicsProblem, isBlankGraphicsFrame, AdaptiveGraphics, worldPixelRatio } from './GraphicsCompatibility';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { steadyPanSpeed, TOUCH_CAMERA_DAMPING } from './CameraPan';
 import { adjustHeight, protectCameraFloor, HEIGHT_MAX_POLAR } from './CameraHeight';
@@ -292,8 +292,8 @@ export class World {
   private graphicsLost = false;
   private graphicsChecked = false;
   private graphicsStartedAt = performance.now();
-  private smoothedFrameMs = 16.7;
-  private lastQualityUpdate = performance.now();
+  private readonly adaptiveGraphics = new AdaptiveGraphics();
+
   private readonly ownedLampGlow=new THREE.PointLight(0xffc98d,0,5.2,2);
   private lampNight=0;
   private lampStamp=-1;
@@ -579,7 +579,7 @@ export class World {
     document.addEventListener('visibilitychange', () => {
       gate.reset();
       this.lastFrame = performance.now();
-      this.lastQualityUpdate = this.lastFrame;
+      this.adaptiveGraphics.reset();
     });
   }
 
@@ -3243,7 +3243,7 @@ export class World {
     if (document.hidden) return;
     if(this.carRide&&Date.now()<this.carRide.endsAt&&this.household){
       try{
-        this.roadScene??=new CarRideScene();
+        this.adaptiveGraphics.reset();this.roadScene??=new CarRideScene();
         this.roadScene.frame(this.carRide,this.household.clock,this.canvas.width/Math.max(1,this.canvas.height));
         this.renderer.render(this.roadScene.scene,this.roadScene.camera);
         this.onRenderedFrame?.(now,this.renderer.info.render.calls,this.renderer.info.render.triangles,'car-ride');
@@ -3251,15 +3251,10 @@ export class World {
       }catch(error){console.warn('Car ride scene fallback',error);this.carRide=undefined;}
     }
     this.visualSeconds += dt;
-    if (qualitySample !== null) this.smoothedFrameMs = this.smoothedFrameMs * .97 + qualitySample * .03;
-    if (qualitySample !== null && this.viewport?.compact && now - this.lastQualityUpdate > 8000) {
-      this.lastQualityUpdate = now;
-      const nextQuality = chooseGraphicsQuality(this.smoothedFrameMs, this.graphics, this.quality);
-      if (nextQuality !== this.quality) {
-        this.quality = nextQuality;
-        this.refreshViewport();
-      }
-    }
+    if (this.viewport?.compact) {
+      const nextQuality=this.adaptiveGraphics.update(qualitySample,this.graphics,this.quality,this.fittingStage?'fitting':this.place);
+      if(nextQuality!==this.quality){this.quality=nextQuality;this.refreshViewport();}
+    }else this.adaptiveGraphics.reset();
     this.movementDt=dt;
     if(this.household){
       this.neighborMinute+=dt*GAME_MINUTES_PER_REAL_SECOND;

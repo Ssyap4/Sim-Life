@@ -28,6 +28,37 @@ export function chooseGraphicsQuality(frameMs: number, profile: {safe: boolean; 
   return frameMs > 24 ? 'low' : frameMs < 17.8 ? 'high' : 'standard';
 }
 
+/** Time-weighted windows: sustained overload lowers the tier promptly, while
+ * recovery requires spare frame budget. One slow frame cannot change quality. */
+export class AdaptiveGraphics {
+  private duration=0;
+  private frames=0;
+  private slowMs=0;
+  private goodMs=0;
+  private scope='';
+  reset():void {this.duration=0;this.frames=0;this.slowMs=0;this.goodMs=0;}
+  update(sample:number|null,profile:{safe:boolean;full:boolean},current:GraphicsQuality,scope:string):GraphicsQuality {
+    if(scope!==this.scope){this.scope=scope;this.reset();}
+    if(profile.safe||profile.full){this.reset();return profile.safe?'low':'high';}
+    if(sample===null||!Number.isFinite(sample)||sample<=0){this.reset();return current;}
+    this.duration+=Math.min(sample,150);this.frames++;
+    if(this.duration<500)return current;
+    const elapsed=this.duration,mean=elapsed/this.frames;
+    this.duration=0;this.frames=0;
+    const overloaded=current==='high'?mean>21:mean>24;
+    const recovered=current==='low'?mean<19:mean<17.5;
+    this.slowMs=overloaded?this.slowMs+elapsed:0;
+    this.goodMs=recovered?this.goodMs+elapsed:0;
+    if(this.slowMs>=1000&&current!=='low'){
+      this.reset();return current==='high'&&mean<=28?'standard':'low';
+    }
+    if(this.goodMs>=8000&&current!=='high'){
+      this.reset();return current==='low'?'standard':'high';
+    }
+    return current;
+  }
+}
+
 export function worldPixelRatio(
   compact: boolean, devicePixelRatio: number, initialRatio: number,
   home: boolean, quality: GraphicsQuality, profile: {full: boolean; maxPixelRatio: number; android?:boolean; safe?:boolean},
