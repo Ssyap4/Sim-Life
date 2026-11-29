@@ -101,3 +101,28 @@ jobs:
           name: static-render-075-report
           path: /tmp/simourhome-075-static-floor/
           retention-days: 7
+  release-package:
+    needs: [transfer, regression, resources, static-render]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
+      - name: Seal deployable release
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-075-release-dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
