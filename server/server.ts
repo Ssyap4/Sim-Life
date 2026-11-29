@@ -91,6 +91,8 @@ export interface ServerOptions {
   host?: string;
   dataDir?: string;
   distDir?: string;
+  /** Explicit HTTPS reverse-proxy mode; never expose the upstream listener publicly. */
+  publicOrigin?: string;
   /** Deterministic integration test timing; slower timing requires an isolated localhost test server. */
   taskTimeScale?: number;
   socialTtlMs?: number;
@@ -136,9 +138,20 @@ const packet = (socket: WebSocket, value: ServerPacket): void => {
   if (socket.readyState === WebSocket.OPEN) sendSerialized(socket,JSON.stringify(value));
 };
 
+function validatePublicOrigin(value:string,host:string,noCodes:boolean):URL {
+  if(host!=='127.0.0.1'||noCodes)throw new Error('Public HTTPS mode requires loopback and real access codes');
+  let url:URL;
+  try {url=new URL(value);}catch{throw new Error('Invalid public HTTPS origin');}
+  if(url.protocol!=='https:'||url.username||url.password||url.pathname!=='/'||url.search||url.hash||
+    ![url.origin,url.origin+'/'].includes(value))
+    throw new Error('Expected canonical HTTPS origin without path or credentials');
+  return url;
+}
+
 export async function startServer(options: ServerOptions = {}): Promise<RunningServer> {
   const port = options.port ?? 3101;
   const host = options.host ?? '127.0.0.1';
+  const publicOrigin = options.publicOrigin===undefined ? undefined : validatePublicOrigin(options.publicOrigin,host,options.testNoCodes===true);
   // Explicit no-code previews must have separate saves and a non-production
   // port. Binding to 0.0.0.0 permits trusted home-LAN phone testing only.
   const previewNoCodes=options.testNoCodes===true &&
@@ -1096,6 +1109,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   }
 
   const httpServer = createServer((req, res) => {
+    if(publicOrigin&&req.headers.host?.toLowerCase()!==publicOrigin.host){
+      res.writeHead(421,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});res.end('Unexpected host');return;
+    }
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405); res.end(); return;
     }
@@ -1169,6 +1185,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     catch { socket.destroy(); return; }
     if (url.pathname !== '/sync') { socket.destroy(); return; }
     const origin = req.headers.origin;
+    if(publicOrigin&&(req.headers.host?.toLowerCase()!==publicOrigin.host||origin!==publicOrigin.origin)){socket.destroy();return;}
     if (origin) {
       try {
         if (new URL(origin).host !== req.headers.host) { socket.destroy(); return; }

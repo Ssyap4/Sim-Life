@@ -10,7 +10,7 @@ if (!Number.isInteger(port) || port < 0 || port > 65535) {
 const dataDir = resolve(process.env.SIM_LIFE_DATA_DIR || 'server-data');
 const testNoCodes=process.env.SIM_LIFE_TEST_NO_CODES==='1';
 startServer({ port, host, dataDir, distDir: resolve('dist'),
-  testNoCodes,starterPetFurniture:true,
+  testNoCodes,starterPetFurniture:true,publicOrigin:process.env.SIM_LIFE_PUBLIC_ORIGIN,
   // Fresh private test households have 100k to try products and mechanics.
   // Never change the starting balance of normal/production households.
   previewStartMoney:testNoCodes?100_000:undefined })
@@ -30,7 +30,8 @@ startServer({ port, host, dataDir, distDir: resolve('dist'),
     if(process.env.SIM_LIFE_TEST_NO_CODES==='1')
       console.log('🧪 TEST PREVIEW: codes disabled for both characters; trusted LAN only.');
     else console.log('Invite codes (private): ' + resolve(dataDir, 'access.json'));
-    console.log('Use trusted home Wi-Fi only; this prototype uses HTTP, not HTTPS.');
+    if(process.env.SIM_LIFE_PUBLIC_ORIGIN)console.log('Loopback upstream for HTTPS reverse proxy: '+process.env.SIM_LIFE_PUBLIC_ORIGIN);
+    else console.log('Use trusted home Wi-Fi only; this prototype uses HTTP, not HTTPS.');
   })
   .catch((error: unknown) => {
     console.error('Failed to start Sim-Life:', error);
