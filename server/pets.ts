@@ -184,7 +184,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
   occupied: ReadonlySet<PetId>, random = Math.random, blocked?:(site:CatPerch)=>boolean, diners:ReadonlyMap<CharacterId,FloorPoint>=new Map()): void {
   for (const id of PET_IDS) {
     const pet = state.pets[id];
-    const drain = (value: number, rate: number) => Math.round(clamp(value - minutes * rate / 60) * 100) / 100;
+    const drain = (value: number, rate: number) => state.needsFrozen?value:Math.round(clamp(value - minutes * rate / 60) * 100) / 100;
     pet.satiety = drain(pet.satiety, pet.foodFullUntil && pet.foodFullUntil>now ? 2.6 : 4);
     pet.energy = drain(pet.energy, 5);
     pet.bladder = drain(pet.bladder, 7);

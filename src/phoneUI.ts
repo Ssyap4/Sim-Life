@@ -48,9 +48,10 @@ import {FITNESS_PASSES,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fi
 
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleInstalled,consoleGames,consoleLibrary,type ConsoleSku,type ConsoleCommand} from './shared/consoleCatalog';
 import {SPA_PASSES,SPA_ACTIVITIES,type SpaCommand} from './shared/spa';
-type App = 'renovation' | 'media' | 'album' | 'messages' | 'holidays' | 'hobbies' | 'events' | 'weekends' | 'spa' | 'barber' | 'consoles' | 'health' | 'fitness' | 'speakers' | 'home' | 'audio' | 'feed' | 'furnishing' | 'delivery' | 'jobs' | 'calendar' | 'family' | 'pets' | 'education' | 'career' | 'relationship' | 'profiles' | 'autonomy' | BillingApp;
+type App = 'gameSettings' | 'renovation' | 'media' | 'album' | 'messages' | 'holidays' | 'hobbies' | 'events' | 'weekends' | 'spa' | 'barber' | 'consoles' | 'health' | 'fitness' | 'speakers' | 'home' | 'audio' | 'feed' | 'furnishing' | 'delivery' | 'jobs' | 'calendar' | 'family' | 'pets' | 'education' | 'career' | 'relationship' | 'profiles' | 'autonomy' | BillingApp;
 const billingApps = new Set<App>(['finance','subscriptions','utilities','internet','mobile']);
 const apps: Record<App,[string,string]> = {
+  gameSettings:['⚙','Настройки игры'],
   media:['🎬','Медиатека'],
   album:['📷','Фотоальбом'],
   messages:['💬','Переписка'],
@@ -79,7 +80,7 @@ const phoneGroups:readonly {label:string;ids:readonly App[]}[]=[
  {label:'Работа и развитие',ids:['career','jobs','education']},
  {label:'Магазины и услуги',ids:['delivery','fitness','health','barber','spa']},
  {label:'Бюджет и связь',ids:['finance','utilities','internet','mobile','subscriptions']},
- {label:'Настройки',ids:['audio']},
+ {label:'Настройки',ids:['gameSettings','audio']},
 ];
 
 type View = {state:GameState;role:CharacterId;online:CharacterId[];time:TimeStatus;clock:GameClock};
@@ -92,7 +93,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   travelToCenter: () => boolean, sendCareer: (command: CareerCommand) => boolean, vote: (enabled: boolean) => boolean,
   social: {suggest:(group:SocialGroup,id?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
   openFurnishing:()=>void, setAutonomy:(mode:AutonomyMode)=>boolean,
-  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void) {
+  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
     <header class="phone-header">
       <button type="button" data-phone-back aria-label="На главный экран телефона" hidden>‹</button>
@@ -131,6 +132,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   let profileRole:CharacterId='vlad',profileKey='',profileCollection:boolean|'taste'=false;
   let spaKey='',speakerKey='',fitnessKey='',healthKey='',consoleKey='',barberKey='';
   let audioUnsubscribe:(()=>void)|undefined;
+  let gameSettingsKey='',confirmReset=false,confirmCheats=false;
   const alarmTimes=new Map<number,string>();
   const expandedSpeakers=new Map<number,boolean>();
   let calendarDate: HTMLElement | null = null;
@@ -155,6 +157,34 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     owner.textContent=names[role]+(app?' · '+apps[app][1]:'');
     const unread=unreadMessages(state,role).length;const badge=grid.querySelector<HTMLElement>('[data-chat-unread]');if(badge){badge.hidden=!unread;badge.textContent=String(unread);}
     if(app==='media')return;
+    if(app==='gameSettings'){
+      const settings=gameSettings?.()??{resetAvailable:false};
+      const key=JSON.stringify([role,online,state.needsFrozen,settings,confirmReset,confirmCheats]);
+      if(gameSettingsKey!==key){
+        gameSettingsKey=key;const scroll=info.scrollTop;
+        const control=(text:string,fn:()=>void,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.onclick=fn;return b;};
+        const reset=block('Начать заново','Общий мир, карьеры, покупки, история и деньги будут сброшены. Стартовый баланс — 10 000 ₽. Предыдущее сохранение останется в резервной копии на сервере.');
+        reset.className='game-settings-card';
+        const vote=settings.reset;
+        if(vote){
+          const status=document.createElement('p');status.textContent=vote.from===role?'Ожидаем согласие второго игрока (до 30 секунд).':'Партнёр предлагает полностью начать заново. Подтверди только если вы оба согласны.';reset.append(status);
+          if(vote.from!==role)reset.append(control('Да, начать новую игру',()=>gameSettingsSend?.({type:'game_reset_reply',id:vote.id,accept:true})));
+          reset.append(control('Отмена',()=>gameSettingsSend?.({type:'game_reset_reply',id:vote.id,accept:false})));
+        }else if(confirmReset){
+          reset.append(control('Запросить сброс всей игры',()=>{if(gameSettingsSend?.({type:'game_reset_request'})){confirmReset=false;refresh(true);}},online.length!==2||!settings.resetAvailable));
+          reset.append(control('Не сбрасывать',()=>{confirmReset=false;refresh(true);}));
+        }else reset.append(control('Начать заново',()=>{confirmReset=true;refresh(true);},online.length!==2||!settings.resetAvailable));
+        if(online.length!==2){const p=document.createElement('p');p.textContent='Для сброса оба игрока должны быть онлайн.';reset.append(p);}
+        const cheats=block('Читы','Для тестирования. Действуют на общее сохранение и не требуют изменения APK.');cheats.className='game-settings-card';
+        cheats.append(control('Добавить 100 000 ₽',()=>{if(confirmCheats){if(gameSettingsSend?.({type:'game_cheat_money'})){confirmCheats=false;refresh(true);}}else{confirmCheats=true;refresh(true);}},!gameSettingsSend));
+        if(confirmCheats){const p=document.createElement('p');p.textContent='Нажми ещё раз, чтобы подтвердить начисление.';cheats.append(p,control('Отмена',()=>{confirmCheats=false;refresh(true);}));}
+        const freeze=control(state.needsFrozen?'Включить потребности':'Отключить потребности',()=>gameSettingsSend?.({type:'game_cheat_needs',enabled:!state.needsFrozen}),!gameSettingsSend);
+        freeze.setAttribute('aria-pressed',String(!!state.needsFrozen));cheats.append(freeze);
+        const status=document.createElement('p');status.textContent=state.needsFrozen?'Потребности обоих персонажей и питомцев заморожены на 100%.':'Потребности работают в обычном режиме.';cheats.append(status);
+        info.replaceChildren(reset,cheats);info.scrollTop=scroll;
+      }
+      refreshClock(view.clock);return;
+    }
     if(app==='messages')chat.render(state,role,online);
     if(app==='album')album.render(state,role);
     if(app==='weekends')weekends.render(state,role,online);
@@ -490,13 +520,13 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     const view=read();
     if (!view) return;
     clearRefresh();closeApps();
-    audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
+    audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
     if (next === 'education') education.open(educationView, room, materialId);
     if (next === 'career') career.open();
     root.hidden=false;
     back.hidden=!next;
     grid.hidden=Boolean(next);
-    info.hidden=next!=='album'&&next!=='messages'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
+    info.hidden=next!=='gameSettings'&&next!=='album'&&next!=='messages'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
     billing.reset();
     info.scrollTop=0;
     if(next==='audio'){

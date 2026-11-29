@@ -1585,3 +1585,10 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 
 .actions:has(.social-menu){overflow-anchor:none;scroll-padding-bottom:8px}
 .social-card [data-social-propose]{min-height:44px;background:#456b5c;color:#fffaed;border-color:#456b5c;touch-action:manipulation}
+
+/* Shared game settings: compact confirmation controls, no accidental destructive taps. */
+#app .phone-info .game-settings-card{display:grid;gap:8px;padding:12px;border:1px solid #d5e0d7;border-radius:12px;background:#edf2ec;color:#29483d}
+#app .game-settings-card p{margin:0;font-size:12px;line-height:1.45;overflow-wrap:anywhere}
+#app .game-settings-card button{min-height:44px;width:100%;padding:8px;border:1px solid #c9d8cd;background:#fafbf8;color:#315348;border-radius:9px;white-space:normal;touch-action:manipulation}
+#app .game-settings-card button:disabled{opacity:.5}
+#app .game-settings-card button[aria-pressed=true]{background:#d2e7d8;border-color:#56836b}

@@ -66,6 +66,8 @@ export interface CharacterState extends Needs {
 }
 import {initialDust,type HomeDust,type DustRoomId} from './homeDust';
 export interface GameState {
+  needsFrozen?:boolean;
+  householdGeneration?:string;
   consoleLibrary?: import('./consoleCatalog').ConsoleGameId[];
   health?: import('./health').HealthState;
   vanity?: import('./vanity').VanityState;
@@ -214,7 +216,7 @@ export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | 
   | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink }
   | { type: 'pet_action'; pet: import('./pets').PetId; action: Exclude<import('./pets').PetAction, 'buyFood' | 'call' | 'perch' | 'fetch' | 'mat' | 'scratch' | 'toy' | import('./dogTraining').DogTrainingAction> };
 
-export type ClientPacket = import('./workCoffee').WorkDrinkCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
+export type ClientPacket = import('./gameSettings').GameSettingsCommand | import('./workCoffee').WorkDrinkCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
   | { type: 'happiness_buy' | 'happiness_activate'; reward: RewardId }
   | { type: 'pair_arrival'; taskId:number; group:number }
   | { type: 'movie_invite'; genre: MediaGenre; food?:import('./food').MediaFood; selection?:import('./mediaCatalog').MediaSelection }
@@ -264,6 +266,8 @@ export type ClientPacket = import('./workCoffee').WorkDrinkCommand | FurnishingC
 export type QueuedTask = { id: number; label: string };
 
 export type ServerPacket =
+  | {type:'game_settings';reset?:import('./gameSettings').ResetVote;resetAvailable:boolean}
+
   | {type:'album_image';id:string;jpeg:string}
   | {type:'album_error';reason:string;id?:string}
   | { type: 'study_progress'; role: CharacterId; taskId: number; elapsed: number; total: number }

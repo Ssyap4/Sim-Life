@@ -962,6 +962,7 @@ const thoughts=createThoughtUI(document.querySelector<HTMLElement>('#thought-doc
     if(command.type==='pet_action')return net.petAction(command.pet,command.action);
     return false;
   },(type,id)=>net.happiness(type,id),notice=>notifications.push(notice));
+let gameSettingsStatus:{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote}={resetAvailable:false};
 const phone = createPhone(document.querySelector<HTMLElement>('#phone-overlay')!,marketOverlay,jobsOverlay,
   () => state && active ? {state,role:active,online,time:timeStatus,clock:clockAt(displayClock.read(performance.now()))} : null,
   household => marketUI.open(household),(household,role) => jobsUI.open(household,role),
@@ -985,7 +986,7 @@ const phone = createPhone(document.querySelector<HTMLElement>('#phone-overlay')!
     if(!state||!active)return false;
     if(state.furnishing.soldFixtures?.includes('sofa')){const sofa=state.furnishing.placed.find(p=>furnitureActionList(p).includes('sofaScroll'));if(!sofa){notify('Поставь диван для отдыха');return false;}return net.furnitureUse({type:'furniture_use',furnitureId:sofa.id,action:'sofaScroll'});}
     return net.perform('sofaScroll');
-  },room=>net.cleanRoom(room),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.weekend(command),()=>{actionsEl.hidden=true;locationUI.openMap();},()=>net.world({type:'venue_trip'}),command=>net.familyLife(command),(kind,item,on)=>net.favoriteFood(kind,item,on),command=>net.familyMessage(command),command=>net.album(command),()=>startPhotoMode(),()=>entertainmentMenu.catalog(),()=>{actionsEl.hidden=true;furnishing.close();locationUI.openRenovation();});
+  },room=>net.cleanRoom(room),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.world(command),command=>net.weekend(command),()=>{actionsEl.hidden=true;locationUI.openMap();},()=>net.world({type:'venue_trip'}),command=>net.familyLife(command),(kind,item,on)=>net.favoriteFood(kind,item,on),command=>net.familyMessage(command),command=>net.album(command),()=>startPhotoMode(),()=>entertainmentMenu.catalog(),()=>{actionsEl.hidden=true;furnishing.close();locationUI.openRenovation();},()=>gameSettingsStatus,command=>net.gameSettings(command));
 const photoPanel=document.createElement('div');photoPanel.className='photo-mode';photoPanel.hidden=true;
 const photoHint=document.createElement('span');photoHint.textContent='Выбери ракурс камеры';
 const photoShoot=document.createElement('button');photoShoot.type='button';photoShoot.textContent='📷 Снять';
@@ -1061,6 +1062,8 @@ const poolUI=createPoolUI(document.querySelector<HTMLElement>('#manual-pool')!,(
 const tableUI=createTableUI(document.querySelector<HTMLElement>('#manual-table')!,()=>active,command=>net.tableAction(command),m=>net.social(m.game==='darts'?{type:'social_propose',action:'leisureTogether',item:m.item,manual:true}:{type:'social_propose',action:'venueJenga',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
 const net = new LiveConnection({
   onReady(role, household, players) {
+    if(state&&household.householdGeneration&&state.householdGeneration!==household.householdGeneration){location.reload();return;}
+    gameSettingsStatus={resetAvailable:false};
     photoSession++;photoPanel.hidden=true;
     const reconnecting=active===role;
     selectedDesktopFurnitureId=null;
@@ -1097,6 +1100,13 @@ const net = new LiveConnection({
   },
   onAlbumImage(id,jpeg){phone.albumImage(id,jpeg);},
   onAlbumError(reason,id){phone.albumError(reason,id);notify(reason,{title:'Фотоальбом',kind:'warning'});},
+  onGameSettings(packet){
+    const old=gameSettingsStatus.reset;
+    gameSettingsStatus={resetAvailable:packet.resetAvailable,reset:packet.reset};
+    if(packet.reset&&active&&packet.reset.from!==active&&old?.id!==packet.reset.id){
+      phone.open('gameSettings');notify('Партнёр предлагает начать игру заново.');
+    }else phone.refresh();
+  },
   onSnapshot(household) {
     if (!state || household.revision >= state.revision) {
       const milestones = active ? household.education.characters[active].events.filter(event => event.milestone) : [];
@@ -1150,6 +1160,7 @@ const net = new LiveConnection({
     world.setTimeOfDay(displayClock.read(performance.now()));
   },
   onDisconnect() {
+    gameSettingsStatus={resetAvailable:false};phone.refresh();
     closeCatPlay();
     bowlingUI.close();hockeyUI.close();poolUI.close();tableUI.close();
     photoSession++;photoPanel.hidden=true;phone.messageRejected();phone.albumError('Соединение прервано. Проверь сохранение после входа.');

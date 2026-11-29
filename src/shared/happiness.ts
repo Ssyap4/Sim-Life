@@ -1,5 +1,5 @@
 import type { CharacterId, GameState } from './protocol';
-import { gameMinutes, type VitalNeed } from './life';
+import { gameMinutes, VITAL_NEEDS, type VitalNeed } from './life';
 
 export const REWARDS = {
   hygiene: {icon:'🧼', title:'Безупречная чистота', price:600, description:'Гигиена не снижается 24 игровых часа.'},
@@ -28,6 +28,10 @@ export function activeReward(state:GameState,role:CharacterId,need:VitalNeed):nu
   return until>gameMinutes(state.clock)?until:0;
 }
 export function protectNeeds(state:GameState):void {
+  if(state.needsFrozen){
+    for(const role of ['vlad','alina'] as const)for(const need of VITAL_NEEDS)state.characters[role][need]=100;
+    for(const id of ['verdell','simba'] as const){const p=state.pets[id];p.satiety=p.energy=p.bladder=p.happiness=100;if(id==='verdell')p.cleanliness=100;}
+  }
   for(const role of ['vlad','alina'] as const)for(const id of REWARD_IDS)
     if(activeReward(state,role,id))state.characters[role][id]=100;
 }

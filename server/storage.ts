@@ -33,7 +33,7 @@ import { HOME_FLOOR } from '../src/shared/home';
 import { nearestClearPoint, pointIsClear, segmentIsClear } from '../src/game/navigation';
 import { petNavigationGeometry } from '../src/game/PetNavigation';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { initialState, points, type CharacterId, type CharacterState, type GameState } from '../src/shared/protocol';
 import { EMPTY_MEALS, EMPTY_PANTRY, EMPTY_TAKEOUT } from '../src/shared/food';
@@ -108,6 +108,8 @@ const isValidState = (value: unknown): value is GameState => {
   if (state.version !== 2 || !Number.isSafeInteger(state.revision) ||
       !Number.isSafeInteger(state.money) || state.money! < 0 ||
       !state.pantry || !state.characters) return false;
+  if(state.needsFrozen!==undefined&&typeof state.needsFrozen!=='boolean')return false;
+  if(state.householdGeneration!==undefined&&(typeof state.householdGeneration!=='string'||!/^[a-f0-9]{32}$/.test(state.householdGeneration)))return false;
   if(state.weekends!==undefined&&!validWeekendState(state.weekends))return false;
   if(state.familyLife!==undefined&&!validFamilyLife(state.familyLife))return false;
   if(state.speakers!==undefined&&!validSpeakers(state.speakers))return false;
@@ -191,7 +193,7 @@ const isValidState = (value: unknown): value is GameState => {
         Number.isSafeInteger(row.amount) && row.amount >= 0 &&
         (row.actor === 'vlad' || row.actor === 'alina' || row.actor === 'family') &&
         (row.kind === 'income' || row.kind === 'expense') &&
-        ['groceries','takeout','pets','work','services','education','furniture','clothing','electronics','gifts'].includes(row.category) &&
+        ['groceries','takeout','pets','work','services','education','furniture','clothing','electronics','gifts','test'].includes(row.category) &&
         typeof row.label === 'string' && row.label.length <= 140))) return false;
   const activeShifts=state.activeShifts as Record<string, unknown> | undefined;
   if (activeShifts !== undefined && (!activeShifts || Array.isArray(activeShifts) ||
@@ -396,6 +398,36 @@ export function recoverHouseholdBackup(dataDir: string): {revision:number;quaran
   return {revision:restored.revision,quarantine};
 }
 
+
+/** Explicit reset after the old server has fully stopped. Credentials and
+ * trusted devices remain untouched; all old progress is archived locally. */
+export function resetHouseholdOffline(dataDir:string):string{
+ const files=openServerFiles(dataDir),previous=files.load();
+ const suffix=randomBytes(16).toString('hex');
+ const archive=join(dataDir,'reset-backups',new Date().toISOString().replace(/[:.]/g,'-')+'-'+suffix);
+ mkdirSync(archive,{recursive:true});
+ const primary=join(dataDir,'household.json'),backup=join(dataDir,'household.backup.json');
+ if(existsSync(primary))copyFileSync(primary,join(archive,'household.json'));
+ else writeFileSync(join(archive,'household.json'),JSON.stringify(previous,null,2));
+ if(existsSync(backup))copyFileSync(backup,join(archive,'household.backup.json'));
+ const photos=join(dataDir,'family-photos');
+ if(existsSync(photos))cpSync(photos,join(archive,'family-photos'),{recursive:true,errorOnExist:true});
+ const fresh=initialState();
+ fresh.householdGeneration=suffix;
+ if(!isValidState(fresh))throw Error('Fresh household failed validation');
+ const bytes=JSON.stringify(fresh,null,2)+'\n';
+ const temporary=join(dataDir,'household.reset-'+suffix+'.tmp'),backupTemp=join(dataDir,'household.reset-backup-'+suffix+'.tmp');
+ try{
+  writeFileSync(temporary,bytes,{flag:'wx'});
+  writeFileSync(backupTemp,bytes,{flag:'wx'});
+  renameSync(backupTemp,backup);
+  renameSync(temporary,primary);
+ }finally{
+  if(existsSync(temporary))unlinkSync(temporary);
+  if(existsSync(backupTemp))unlinkSync(backupTemp);
+ }
+ return archive;
+}
 
 export function openServerFiles(dataDir: string): ServerFiles {
   mkdirSync(dataDir, { recursive: true });

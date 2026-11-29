@@ -47,6 +47,7 @@ export function advanceLife(source: GameState, gameMinutes: number,
     const shift=state.activeShifts[role];
     const room=state.world.places[role]==='home'&&(!shift||shift.homeDevice)?roomAt(character):undefined;
     if(room){const loss=dustLoss(beforeDust[room.id],gameMinutes);character.mood=clamp(character.mood-loss.mood*bonuses.moodDrain);character.comfort=clamp(character.comfort-loss.comfort*bonuses.comfortDrain);}
+    if(state.needsFrozen)protectNeeds(state);
     advanceHumanHealth(state,source,role,gameMinutes);
     const urgent = VITAL_NEEDS.filter(need => need !== 'bladder' && character[need] < 20).length;
     if (urgent) character.mood = clamp(character.mood - urgent * gameMinutes / 60 * 0.8 * bonuses.moodDrain);

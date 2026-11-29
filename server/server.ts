@@ -99,6 +99,7 @@ export interface ServerOptions {
   /** Deterministic integration test timing; slower timing requires an isolated localhost test server. */
   taskTimeScale?: number;
   requirePairArrival?:boolean;
+  onResetHousehold?:()=>Promise<void>;
   socialTtlMs?: number;
   /** Localhost-only, separate-save convenience mode for private previews. */
   testNoCodes?:boolean;
@@ -209,6 +210,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   let pauseVoteTimer: ReturnType<typeof setTimeout> | null = null;
   const active = new Map<CharacterId, WebSocket>();
   let closing=false;
+  let resetInProgress=false;
+  let resetVote:import('../src/shared/gameSettings').ResetVote|undefined;
+  let resetVoteTimer:ReturnType<typeof setTimeout>|undefined;
+  let resetSerial=0;
   let closePromise:Promise<void>|undefined;
   let fitnessTripOffer:{from:CharacterId;expires:number;dog?:boolean;pets?:boolean;destination:'fitness'|'clinic'|'spa-pair'|'spa-package'|'venue'|`resort-${ResortPass}`|`lake-${LakePass}`}|undefined;
   const lastAction = new Map<CharacterId, number>();
@@ -284,6 +289,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(event.type==='task_ended' && (queuedTasks.get(event.role)?.length??0)>0)
       setTimeout(()=>startNextQueued(event.role),0);
   };
+  const settingsPacket=():Extract<ServerPacket,{type:'game_settings'}>=>({type:'game_settings',reset:resetVote,resetAvailable:!!options.onResetHousehold});
+  const clearResetVote=()=>{if(resetVoteTimer)clearTimeout(resetVoteTimer);resetVoteTimer=undefined;resetVote=undefined;all(settingsPacket());};
   const queueSnapshot = (role:CharacterId) => ({
     type:'task_queue' as const,role,
     tasks:(queuedTasks.get(role)??[]).map(({id,label})=>({id,label})),
@@ -1228,7 +1235,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           sendPacket(recipient,{...value,deliverySequence});
         else sendPacket(recipient,value);
       };
-      if(closing)return;
+      if(closing||resetInProgress)return;
       if (isBinary) { socket.close(1003, 'JSON only'); return; }
       let input: unknown;
       try { input = JSON.parse(raw.toString()); }
@@ -1275,6 +1282,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         active.set(role, socket);
         lastIntent.set(role, pauseTimers.now());
         packet(socket, { type: 'ready', role, state, online: online() });
+        packet(socket,settingsPacket());
         if (state.world.places[role] === 'home') sendLeisure(socket);
         homeTasks.replay(socket);
         for(const id of ['vlad','alina'] as const)packet(socket,queueSnapshot(id));
@@ -1285,6 +1293,32 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
 
       if(admission&&(!admitted||!devices.verify(role,admitted.token))){socket.close(1008,'Private session expired');return;}
+      if(active.get(role)!==socket)return;
+      if(message.type==='game_cheat_money'||message.type==='game_cheat_needs'){
+        if(message.type==='game_cheat_needs'&&typeof message.enabled!=='boolean')return;
+        if(message.type==='game_cheat_money'&&!Number.isSafeInteger(state.money+100000))return;
+        const next=structuredClone(state);
+        if(message.type==='game_cheat_money'){next.money+=100000;spaLedger(next,role,'income','test',100000,'Читы · тестовые средства');}
+        else next.needsFrozen=message.enabled===true;
+        next.revision++;
+        try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить настройки игры'});return;}
+        state=next;all({type:'snapshot',state});return;
+      }
+      if(message.type==='game_reset_request'){
+        if(!options.onResetHousehold||active.size!==2||resetVote){packet(socket,{type:'error',reason:'Для начала заново нужны оба игрока и отсутствие другого запроса'});return;}
+        resetVote={id:++resetSerial,from:role};
+        resetVoteTimer=setTimeout(clearResetVote,30000);
+        all(settingsPacket());return;
+      }
+      if(message.type==='game_reset_reply'){
+        if(!resetVote||message.id!==resetVote.id||typeof message.accept!=='boolean')return;
+        if(!message.accept){clearResetVote();return;}
+        if(resetVote.from===role||active.size!==2||!options.onResetHousehold)return;
+        resetInProgress=true;clearResetVote();
+        for(const who of online())packet(active.get(who)!,{type:'world_event',role:who,message:'Начинаем новую игру. Переподключение…'});
+        void options.onResetHousehold().catch(error=>{console.error('Household reset failed:',error);resetInProgress=false;});
+        return;
+      }
       if(message.type==='album_add'||message.type==='album_get'||message.type==='album_delete'){
         try{
           if(message.type==='album_get'){const jpeg=album.get(state,message.id);if(!jpeg){packet(socket,{type:'album_error',reason:'Снимок недоступен',id:typeof message.id==='string'?message.id:undefined});return;}packet(socket,{type:'album_image',id:message.id as string,jpeg});return;}
@@ -1949,6 +1983,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     socket.on('close', () => {
       clearTimeout(authDeadline);
       if (role && active.get(role) === socket) {
+        if(resetVote)clearResetVote();
         clearQueue(role);
         walkingHome.delete(role);
         closeStorage(role);
@@ -2008,6 +2043,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         homeTasks.dispose();
         pauseTimers.dispose();
         clearPauseRequest();
+        if(resetVoteTimer)clearTimeout(resetVoteTimer);
         await httpClosed;
       })();
       return closePromise;

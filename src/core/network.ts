@@ -25,6 +25,7 @@ export interface ConnectionCallbacks {
   onAlbumError?(reason:string,id?:string):void;
   onOnline(online: CharacterId[]): void;
   onTimeStatus(status: TimeStatus): void;
+  onGameSettings?(packet:Extract<ServerPacket,{type:'game_settings'}>):void;
   onClock(sample: ClockSample): void;
   onStudyProgress(role: CharacterId, taskId: number, elapsed: number, total: number): void;
   onEducationFeedback(taskId: number, correct: boolean, message: string, question?: string): void;
@@ -118,6 +119,7 @@ export class LiveConnection {
   answerHomeJob(nonce:string,choice:number):boolean {return this.sendAuthenticated({type:'home_job_answer',nonce,choice});}
   leaveJobEarly():boolean {return this.sendAuthenticated({type:'job_leave_early'});}
   setShiftSpeed(enabled: boolean): boolean {return this.sendAuthenticated({type:'shift_speed',enabled});}
+  gameSettings(command:import('../shared/gameSettings').GameSettingsCommand):boolean{return this.sendAuthenticated(command);}
   togglePause(): boolean { return this.sendAuthenticated({type:'pause_toggle'}); }
   replyPause(accept: boolean): boolean { return this.sendAuthenticated({type:'pause_reply',accept}); }
   setAutonomyMode(mode:AutonomyMode):boolean{return this.sendAuthenticated({type:'autonomy_mode',mode});}
@@ -353,6 +355,8 @@ export class LiveConnection {
         this.callbacks.onPetEvent(packet.role, packet.pet, packet.action, packet.message);
       } else if (packet.type === 'task_started' && this.authorized) {
         this.callbacks.onTaskStarted(packet.role, packet.taskId, packet.label, packet.durationMs, packet.command, packet.automatic, packet.home, packet.effects, packet.arrivalGroup);
+      } else if (packet.type === 'game_settings' && this.authorized) {
+        this.callbacks.onGameSettings?.(packet);
       } else if (packet.type === 'task_queue' && this.authorized) {
         this.callbacks.onTaskQueue(packet.role,packet.tasks);
       } else if (packet.type === 'task_active' && this.authorized) {
