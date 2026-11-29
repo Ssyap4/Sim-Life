@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {releaseSalonAsset} from './SalonNPC';
+import {createSalonLoadGate} from './SalonLoadGate';
 import type {SalonStaffRole} from '../shared/salonStaff';
 export const SALON_STAFF_DESIGNS={
  administrator:{index:2,url:new URL('../assets/neighbors/neighbor-03.glb',import.meta.url).href,x:-4.3,z:1.32,yaw:0,scale:.94,top:0xe1c6b7,bottom:0x43584e,hair:0x51382b,deskZ:1.76,deskY:1.045},
@@ -46,9 +47,9 @@ export function createSalonStaffModel(asset:GLTF,id:SalonStaffRole){
 }
 export type SalonDuty=Partial<Record<SalonStaffRole,boolean>>;
 export function buildSalonStaff(parent:THREE.Group){
- const models=new Map<SalonStaffRole,ReturnType<typeof createSalonStaffModel>>(),pending=new Set<SalonStaffRole>(),failed=new Set<SalonStaffRole>();let disposed=false;
- const mount=(id:SalonStaffRole,asset:GLTF)=>{if(disposed||models.has(id)){releaseSalonAsset(asset.scene);return;}try{const m=createSalonStaffModel(asset,id);m.root.visible=false;models.set(id,m);parent.add(m.root);}catch(e){releaseSalonAsset(asset.scene);failed.add(id);throw e;}};
- const update=(seconds:number,duty:SalonDuty|undefined,working:boolean)=>{for(const id of Object.keys(SALON_STAFF_DESIGNS) as SalonStaffRole[]){const active=duty?.[id]===true,m=models.get(id);if(m){m.root.visible=active;if(active)m.update(seconds,working);}else if(active&&!disposed&&typeof document!=='undefined'&&!pending.has(id)&&!failed.has(id)){pending.add(id);void new GLTFLoader().loadAsync(SALON_STAFF_DESIGNS[id].url).then(a=>mount(id,a)).catch(e=>{failed.add(id);console.warn('Salon staff asset',id,e);}).finally(()=>pending.delete(id));}}};
- const snapshot=()=>Object.fromEntries((Object.keys(SALON_STAFF_DESIGNS) as SalonStaffRole[]).map(id=>[id,{ready:models.has(id),visible:models.get(id)?.root.visible===true,failed:failed.has(id),...models.get(id)?.report}]));
- return {mount,update,snapshot,dispose:()=>{disposed=true;for(const m of models.values())m.dispose();models.clear();}};
+ const models=new Map<SalonStaffRole,ReturnType<typeof createSalonStaffModel>>(),loading=createSalonLoadGate<SalonStaffRole,GLTF>(a=>releaseSalonAsset(a.scene));let disposed=false;
+ const mount=(id:SalonStaffRole,asset:GLTF)=>{if(disposed||models.has(id)){releaseSalonAsset(asset.scene);return;}try{const m=createSalonStaffModel(asset,id);m.root.visible=false;models.set(id,m);parent.add(m.root);}catch(e){releaseSalonAsset(asset.scene);throw e;}};
+ const update=(seconds:number,duty:SalonDuty|undefined,working:boolean)=>{if(disposed)return;loading.retain((Object.keys(SALON_STAFF_DESIGNS) as SalonStaffRole[]).filter(id=>duty?.[id]===true));for(const id of Object.keys(SALON_STAFF_DESIGNS) as SalonStaffRole[]){const active=duty?.[id]===true,m=models.get(id);if(m){m.root.visible=active;if(active)m.update(seconds,working);}else if(active&&typeof document!=='undefined'){loading.request(id,seconds,()=>new GLTFLoader().loadAsync(SALON_STAFF_DESIGNS[id].url),a=>mount(id,a));}}};
+ const snapshot=()=>Object.fromEntries((Object.keys(SALON_STAFF_DESIGNS) as SalonStaffRole[]).map(id=>[id,{ready:models.has(id),visible:models.get(id)?.root.visible===true,failed:loading.status(id).failed,...models.get(id)?.report}]));
+ return {mount,update,snapshot,dispose:()=>{disposed=true;loading.dispose();for(const m of models.values())m.dispose();models.clear();}};
 }
