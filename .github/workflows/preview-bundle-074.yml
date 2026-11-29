@@ -2,7 +2,7 @@ name: SimOurHome 0.74 deployable preview
 on:
   push:
     branches: [feat/mobile-install-074, feat/single-code-074, feat/android-boot-074]
-    paths: ['.github/workflows/preview-bundle-074.yml', 'server/storage.ts', 'scripts/recover-household.ts', 'server/tests/checkpoints-074.test.ts', 'server/tests/reset-recovery-074.test.ts', 'src/core/network.ts', 'src/main.ts', 'src/style.css', 'scripts/qa-coop-063.mjs']
+    paths: ['.github/workflows/preview-bundle-074.yml', 'server/storage.ts', 'scripts/recover-household.ts', 'server/tests/checkpoints-074.test.ts', 'server/tests/reset-recovery-074.test.ts', 'src/core/network.ts', 'src/main.ts', 'src/style.css', 'scripts/qa-coop-063.mjs', 'server/homeSessions.ts', 'server/tests/tv-food-060.test.ts', 'server/tests/social.test.ts']
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: node --import tsx --test server/tests/public-origin-074.test.ts server/tests/mobile-shell-074.test.ts server/tests/boot-failure-074.test.ts server/tests/androidGraphics-028.test.ts server/tests/polish-049.test.ts server/tests/doorway-recovery-074.test.ts server/tests/tv-food-060.test.ts server/tests/petTraffic.test.ts server/tests/residentCollision.test.ts server/tests/game-settings-074.test.ts server/tests/storage.test.ts server/tests/recovery-064.test.ts server/tests/reset-recovery-074.test.ts server/tests/checkpoints-074.test.ts server/tests/network.test.ts server/tests/market-network.test.ts
+      - run: node --import tsx --test server/tests/public-origin-074.test.ts server/tests/mobile-shell-074.test.ts server/tests/boot-failure-074.test.ts server/tests/androidGraphics-028.test.ts server/tests/polish-049.test.ts server/tests/doorway-recovery-074.test.ts server/tests/tv-food-060.test.ts server/tests/petTraffic.test.ts server/tests/residentCollision.test.ts server/tests/game-settings-074.test.ts server/tests/storage.test.ts server/tests/recovery-064.test.ts server/tests/reset-recovery-074.test.ts server/tests/checkpoints-074.test.ts server/tests/network.test.ts server/tests/market-network.test.ts server/tests/social.test.ts server/tests/pairContact053.test.ts
       - name: Verify single-code candidate when present
         shell: bash
         run: |

@@ -297,3 +297,55 @@ test('paired arrival timeout cancels both participants without granting food or 
   assert.equal(r.s.busy('vlad'),false);assert.equal(r.s.busy('alina'),false);
  }finally{r.s.dispose();}
 });
+
+test('074 cancelled gated walk retains only confirmed arrivals and releases the sofa',()=>{
+ const r=rig(2,true,true);
+ try{
+  Object.assign(r.state().characters.vlad,homeSeat('table','vlad').approach);
+  Object.assign(r.state().characters.alina,homeSeat('table','alina').approach);
+  r.invite('youtube');
+  const tasks=r.packets.filter((p):p is Extract<ServerPacket,{type:'task_started'}>=>p.type==='task_started');
+  const v=tasks.find(p=>p.role==='vlad')!,a=tasks.find(p=>p.role==='alina')!;
+  const vRoute=v.home!.route,aRoute=a.home!.route;
+  const target=vRoute.path.at(-1)!;
+  assert.ok(target);assert.notDeepEqual(vRoute.from,target);
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId,v.arrivalGroup);
+  const mark=r.packets.length;r.s.replay(r.sockets.vlad);
+  const replay=r.packets.slice(mark).filter((p):p is Extract<ServerPacket,{type:'task_started'}>=>p.type==='task_started');
+  assert.deepEqual(replay.find(p=>p.role==='vlad')!.home!.route,{from:target,path:[]});
+  assert.deepEqual(replay.find(p=>p.role==='alina')!.home!.route,aRoute);
+  assert.equal(r.s.cancel('alina','disconnect',a.taskId),true);
+  const vState=r.state().characters.vlad,aState=r.state().characters.alina;
+  assert.deepEqual({x:vState.x,z:vState.z},target);
+  assert.deepEqual({x:aState.x,z:aState.z},aRoute.from);
+  assert.equal(vState.pose,'idle');assert.equal(aState.pose,'idle');
+  assert.equal(r.state().takeout.pizzaCheese,2);
+  assert.equal(r.s.busy('vlad'),false);assert.equal(r.s.busy('alina'),false);
+  r.invite('youtube');
+  const fresh=r.packets.filter((p):p is Extract<ServerPacket,{type:'task_started'}>=>p.type==='task_started').slice(-2);
+  assert.notEqual(fresh[0].arrivalGroup,v.arrivalGroup);
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId,v.arrivalGroup);
+  r.s.confirmArrival('alina',r.sockets.alina,a.taskId,a.arrivalGroup);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  for(const p of fresh)r.s.confirmArrival(p.role,r.sockets[p.role],p.taskId,p.arrivalGroup);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,2);
+ }finally{r.s.dispose();}
+});
+
+test('074 closing socket during final arrival cannot strand a pair or consume food',()=>{
+ const r=rig(2,true,true);
+ try{
+  Object.assign(r.state().characters.vlad,homeSeat('table','vlad').approach);
+  r.invite('youtube');
+  const tasks=r.packets.filter((p):p is Extract<ServerPacket,{type:'task_started'}>=>p.type==='task_started');
+  const v=tasks.find(p=>p.role==='vlad')!,a=tasks.find(p=>p.role==='alina')!;
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId,v.arrivalGroup);
+  Object.assign(r.sockets.vlad,{readyState:WebSocket.CLOSING});
+  r.s.confirmArrival('alina',r.sockets.alina,a.taskId,a.arrivalGroup);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  r.advance(120000);
+  assert.equal(r.s.busy('vlad'),false);assert.equal(r.s.busy('alina'),false);
+  assert.equal(r.state().takeout.pizzaCheese,2);
+  assert.equal(r.packets.filter(p=>p.type==='task_ended'&&p.outcome==='cancelled').length,2);
+ }finally{r.s.dispose();}
+});

@@ -358,9 +358,18 @@ export function createHomeSessions(hooks: Hooks) {
     return { route, station, program,consoleGame:command.type==='console_play'?command.game:undefined,consoleMatch:command.type==='console_play'&&CONSOLE_GAMES[command.game].mode==='versus'?newConsoleMatch(false,role):undefined };
   }
 
+  // A device confirms its own resident only. Until that confirmation we
+  // have no authoritative position along a gated walk.
+  function participantElapsed(session:Session,role:CharacterId):number{
+    if(session.activeAt!==null)return Infinity;
+    if(session.arrivalReady)return session.arrivalReady.has(role)?Infinity:0;
+    return Math.max(0,now()-session.started)/hooks.timeScale;
+  }
+
   function end(session: Session, outcome: 'cancelled' | 'failed', message: string) {
     clearTimer(session.timer);
     for (const {role,packet} of session.participants) {
+      if(sessions.get(role)!==session)continue;
       sessions.delete(role);
       hooks.all({ type: 'task_ended', role, taskId: packet.taskId, outcome, message });
     }
@@ -597,6 +606,7 @@ export function createHomeSessions(hooks: Hooks) {
           const reason=cooperationDenial(hooks.state(),cooperation.from,command);
           if(reason){cancel(cooperation.from,reason);return;}
         }
+        clearTimer(session.timer);
         session.activeAt = now();
         for (const {role,packet} of participants) {
           hooks.all({ type: 'task_active', role, taskId: packet.taskId, elapsedMs: 0 });
@@ -634,7 +644,7 @@ export function createHomeSessions(hooks: Hooks) {
     const session: Session = { mediaOffset,plan: { ...plan, resource }, participants, started: now(), activeAt: null, study,freeRest,
       cooperation:cooperation?{...cooperation,moment:story}:undefined,
       duration:restDuration, arrivalReady:gate?new Set<CharacterId>():undefined, activate,
-      timer:gate?schedule(()=>end(session,'cancelled','Не удалось добраться до места вдвоём. Освободите проход и повторите.'),Math.max(45000,Math.round(travel*hooks.timeScale)+30000)):schedule(activate,Math.round(travel*hooks.timeScale)) };
+      timer:gate?schedule(()=>{const first=participants[0];if(sessions.get(first.role)===session&&session.activeAt===null)cancel(first.role,'Не удалось добраться до места вдвоём. Освободите проход и повторите.',first.packet.taskId);},Math.max(45000,Math.round(travel*hooks.timeScale)+30000)):schedule(activate,Math.round(travel*hooks.timeScale)) };
     for (const participant of participants) {
       sessions.set(participant.role, session);
       hooks.all(participant.packet);
@@ -647,7 +657,8 @@ export function createHomeSessions(hooks: Hooks) {
     if(!session?.arrivalReady||session.activeAt!==null||!session.participants.some(p=>p.role===role&&p.socket===socket&&p.packet.taskId===taskId&&p.packet.arrivalGroup===group)||hooks.socket(role)!==socket)return;
     session.arrivalReady.add(role);
     if(session.arrivalReady.size!==session.participants.length)return;
-    clearTimer(session.timer);
+    // Only successful activation or cancellation clears the deadline.
+    // A closing peer can fail validation between the two acknowledgements.
     session.activate?.();
   }
   const studyElapsed = (session: Session) => (hooks.gameTime() - session.study!.start) / hooks.timeScale;
@@ -701,7 +712,7 @@ export function createHomeSessions(hooks: Hooks) {
     checkpoint(next, session);
     if(session.freeRest&&session.activeAt!==null)for(const member of members)accrueRest(next,session,member,restStrength(session));
     for (const {role,packet} of members) {
-      const elapsed = session.activeAt === null ? (session.arrivalReady?0:(now()-session.started)/hooks.timeScale) : Infinity;
+      const elapsed = participantElapsed(session,role);
       const home=packet.home!;
       const end=home.route.path.at(-1)??home.route.from;
       const position=home.pair?.stroll&&session.activeAt!==null?
@@ -725,7 +736,7 @@ export function createHomeSessions(hooks: Hooks) {
     for (const [role,session] of sessions) {
       const original = session.participants.find(p => p.role === role)!.packet;
       const home = original.home!;
-      const elapsed = session.activeAt === null ? (session.arrivalReady?0:(now()-session.started)/hooks.timeScale) : Infinity;
+      const elapsed = participantElapsed(session,role);
       hooks.send(socket,{ ...original, home: { ...home, ...sampled(home,elapsed),
         question: session.study?.questions[session.study.correct] } });
       if (session.activeAt !== null)
@@ -936,7 +947,7 @@ export function createHomeSessions(hooks: Hooks) {
       for(const participant of [...session.participants]){
         const home=participant.packet.home;
         if(!home||hooks.state().world.places[participant.role]!=='home')continue;
-        const elapsed=session.activeAt===null?(session.arrivalReady?0:Math.max(0,now()-session.started)/hooks.timeScale):Infinity;
+        const elapsed=participantElapsed(session,participant.role);
         const remaining=sampled(home,elapsed).route;
         const direct=moved!==undefined&&(home.furnitureId===moved||session.plan.resource==='furniture:'+moved)
           ||fixture!==undefined&&(home.station===fixture||home.pair?.seat===fixture||fixture==='bed'&&home.pair?.bed==='starter');

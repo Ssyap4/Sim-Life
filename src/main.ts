@@ -456,7 +456,7 @@ function drawTaskPanel(): void {
     }
     if(task.agility&&active&&state?.world.places[active]==='park'){const cue=document.createElement('button');cue.type='button';cue.className='task-focus agility-cue';cue.dataset.agilityCue='';cue.textContent=role===active?'🐾 '+DOG_AGILITY[task.agility].cue:'🐾 Поддержать Верделла';cue.onclick=()=>{if(net.agilityCue(task.taskId))cue.disabled=true;};box.append(cue);}
     if (role === active) {
-      if(task.soloLounge&&task.since!==null&&world?.place==='home'||task.paired&&(world?.place==='home'||world?.place==='venue')||task.spaStation&&world?.place==='spa'||task.salonStation&&world?.place==='salon'){
+      if(task.soloLounge&&task.since!==null&&world?.place==='home'||(task.paired||task.arrivalGroup!==undefined)&&(world?.place==='home'||world?.place==='venue')||task.spaStation&&world?.place==='spa'||task.salonStation&&world?.place==='salon'){
         const focus=document.createElement('button');
         focus.type='button';focus.className='task-focus';focus.dataset.focusShared='';
         focus.textContent='🎥 К действию';
@@ -534,6 +534,16 @@ function updateTaskProgress(): void {
     const cue=card.querySelector<HTMLButtonElement>('[data-agility-cue]');if(cue&&active&&task.agility){const value=task.agilityFeedback?.[active],fraction=elapsed/task.durationMs;cue.disabled=value!==undefined||fraction<.08||fraction>=.9;cue.textContent=value!==undefined?(role===active?'✓ Команда · '+value+'/10':'✓ Поддержка принята'):role===active?(fraction>=.26&&fraction<=.50?'🐾 СЕЙЧАС · ':'🐾 ')+DOG_AGILITY[task.agility].cue:'🐾 Поддержать Верделла';cue.classList.toggle('cue-ready',value===undefined&&fraction>=.26&&fraction<=.50);}
     const finish=card.querySelector<HTMLButtonElement>('[data-social-finish]');
     if(finish)finish.disabled=task.freeRest?task.since===null:elapsed/task.durationMs<.72;
+    if(task.since===null&&task.arrivalGroup!==undefined){
+      const arrived=world?.hasHomeArrival(role)===true;
+      const peer=role==='vlad'?'alina':'vlad';
+      const waiting=arrived&&world?.hasHomeArrival(peer)===true;
+      card.querySelector<HTMLElement>('.running-task-track i')!.style.width='0%';
+      const status=card.querySelector<HTMLElement>('.task-seconds')!;
+      const label=waiting?"Синхронизация":arrived?"На месте":"В пути";
+      if(status.textContent!==label)status.textContent=label;
+      continue;
+    }
     if(task.freeRest){
       card.querySelector<HTMLElement>('.running-task-track i')!.style.width=(Math.max(0,elapsed)/task.durationMs*100)+'%';
       card.querySelector<HTMLElement>('.task-seconds')!.textContent=task.since===null?'В пути':elapsed>=task.durationMs?'Бонус начислен':'Бонус · '+Math.ceil((task.durationMs-elapsed)/1000)+' с';
