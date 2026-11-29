@@ -8,7 +8,11 @@ Main and live remain at a21abeaeafe53bf19bea6be7750e3761c75daed7 until owner app
 
 ## Verified baseline
 
-Functional commit d985abc58ed5b856a4fcc901f50e468ad4005d12, cloud run 46309224305: all four jobs green. 1339 passed, zero failed, one intentionally skipped (private soundtrack absent from public checkout). Nine browser-rendered locations: sum of draw calls 1258 -> 1190, each triangle count unchanged; 18 screenshots collected, not yet individually reviewed. Resource lifecycle and two-client reconnect/task tests passed. Earlier transfer audit: aggregate compressible bytes 10.03 MB gzip -> 7.15 MB best representation, cold startup 3.53 MB transferred, warmed 17 assets cached. Node route benchmark 149.8 -> 75.8 ms median for 32 identical routes. These are not physical-phone FPS or thermal measurements.
+Functional commit d985abc58ed5b856a4fcc901f50e468ad4005d12, cloud run 46309224305: all four jobs green. 1339 passed, zero failed, one intentionally skipped (private soundtrack absent from public checkout). Nine browser-rendered locations: sum of draw calls 1258 -> 1190, each triangle count unchanged; 18 screenshots reviewed in before/after contact sheets; no obvious visual regression at overview angles. Resource lifecycle and two-client reconnect/task tests passed. Earlier transfer audit: aggregate compressible bytes 10.03 MB gzip -> 7.15 MB best representation, cold startup 3.53 MB transferred, warmed 17 assets cached. Node route benchmark 149.8 -> 75.8 ms median for 32 identical routes. These are not physical-phone FPS or thermal measurements.
+
+## Final candidate evidence
+
+Commit 155808429b9d781831dd2aba4fc16e0fa152c294: cloud run 46309998193 all five jobs passed, artifact 15329323721 digest checked, 116 public files verified, local staging preserved 8 MP3, 6 MP4 and 1 signed APK. No live save or service changes. This functional candidate still had web metadata 0.74.0; final 0.75.0 version-only change requires its own green artifact before promotion. Local installed media header checks passed; physical phone playback, performance and Windows reboot remain unverified.
 
 ## Package and staging gate
 
