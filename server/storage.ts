@@ -444,7 +444,7 @@ export function recoverHouseholdBackup(dataDir: string,source: 'backup'|'checkpo
   let bytes:Buffer;
   if(source==='checkpoint'){
     const root=checkpointDir(dataDir),generation=currentGeneration(dataDir)??'legacy';
-    const candidates=existsSync(root)?readdirSync(root).filter(name=>checkpointPattern.test(name)&&name.endsWith('-'+generation+'.json')).map(name=>{
+    const candidates=existsSync(root)?readdirSync(root).filter(name=>checkpointPattern.test(name)&&name.endsWith('-'+generation+'.json')).map<{bytes:Buffer;revision:number}|undefined>(name=>{
       try{const bytes=readFileSync(join(root,name)),state:unknown=JSON.parse(bytes.toString('utf8'));retirePainting(state);return isValidState(state)&&checkpointGeneration(state)===generation?{bytes,revision:state.revision}:undefined;}catch{return undefined;}
     }).filter((entry):entry is {bytes:Buffer;revision:number}=>entry!==undefined).sort((a,b)=>b.revision-a.revision):[];
     if(!candidates.length)throw Error('No valid checkpoint for current household generation');
