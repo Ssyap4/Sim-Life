@@ -44,7 +44,7 @@ import { applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, s
 import { openDevices } from './devices';
 import { createAdmission, ADMISSION_CODE } from './admission';
 import { clockMinutes, stationById, approachFor,placeObstacles,floorFor } from '../src/shared/locations';
-import { createServer, type Server as HttpServer } from 'node:http';
+import { createServer, type IncomingMessage, type Server as HttpServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, relative, isAbsolute } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
@@ -174,7 +174,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (!Number.isFinite(scale) || scale <= 0 || scale > maxScale) throw new Error('Invalid task time scale');
   const files = openServerFiles(options.dataDir ?? resolve('server-data'));
   const devices = openDevices(files.dataDir);
-  const admission=options.publicAdmission&&publicOrigin?createAdmission(publicOrigin.origin,files.access,devices):undefined;
+  const admittedSockets=new Map<WebSocket,{role:CharacterId;token:string}>();
+  const admission=options.publicAdmission&&publicOrigin?createAdmission(publicOrigin.origin,files.access,devices,token=>{
+    for(const [socket,session] of admittedSockets)if(session.token===token)socket.close(1008,'Private session expired');
+  }):undefined;
   const album=openAlbum(files.dataDir);
   const distDir = resolve(options.distDir ?? resolve('dist'));
   // Fresh preview builds can start with test spending money without changing
@@ -1177,6 +1180,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const wss = new WebSocketServer({ noServer: true, maxPayload: 125000 });
   const heartbeat = setInterval(() => {
     for (const socket of wss.clients) {
+      const session=admittedSockets.get(socket);
+      if(admission&&(!session||!devices.verify(session.role,session.token))){socket.close(1008,'Private session expired');continue;}
       const tracked = socket as WebSocket & { isAlive?: boolean };
       if (tracked.isAlive === false) { socket.terminate(); continue; }
       tracked.isAlive = false;
@@ -1200,11 +1205,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(admission&&!admission.session(req)){socket.destroy();return;}
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
-  wss.on('connection', (socket: WebSocket) => {
+  wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
     const tracked = socket as WebSocket & { isAlive?: boolean };
     tracked.isAlive = true;
     socket.on('pong', () => { tracked.isAlive = true; });
     const admitted=admission?.session(req);
+    if(admission&&!admitted){socket.close(1008,'Private session expired');return;}
+    if(admitted){admittedSockets.set(socket,admitted);socket.once('close',()=>admittedSockets.delete(socket));}
     let role: CharacterId | null = null;
     // An unauthenticated peer must not occupy a socket indefinitely.
     const authDeadline=setTimeout(()=>socket.terminate(),15000);

@@ -45,9 +45,10 @@ test('074 private admission protects resources, binds cookie to role, persists a
   assert.equal((await send('vlad',keys.vlad)).type,'error');
   const ready=await send('vlad','PUBLIC-COOKIE-SESSION');assert.equal(ready.type,'ready');assert.equal(ready.state.money,100000);
   assert.equal((await http('/admission/logout',{method:'POST',origin:'https://evil.example',cookie})).status,403);
+  const closed=once(socket,'close');
   const logout=await http('/admission/logout',{method:'POST',origin,cookie});assert.equal(logout.status,204);assert.match(logout.cookie[0],/Max-Age=0/);
   assert.equal((await http('/test.mp3',{cookie})).status,401);
-  const closed=once(socket,'close');socket.send(JSON.stringify({type:'act',actionId:'vladStudy'}));assert.equal((await closed)[0],1008);
+  assert.equal((await closed)[0],1008);
   const revoked=connect(cookie);try{await assert.rejects(once(revoked,'open'));}finally{revoked.terminate();}
   for(let i=0;i<28;i++)assert.equal((await login('vlad','wrong')).status,401);
   assert.equal((await login('vlad',keys.vlad)).status,429);

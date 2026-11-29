@@ -14,7 +14,7 @@ function page(message='',status=200,res:ServerResponse){
  res.writeHead(status,{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
  res.end('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#203b33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/icons/home-180.png"><title>SimOurHome</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:#203b33;color:#fff4db;font:16px system-ui;display:grid;place-items:center;padding:24px}main{width:min(100%,360px)}h1{font:40px Georgia;margin:12px 0}p{line-height:1.5;color:#e3e7dd}label,select,input,button{display:block;width:100%;margin:12px 0}select,input,button{font:inherit;border:0;border-radius:12px;min-height:48px;padding:12px}button{background:#e8c68b;color:#203b33;font-weight:700}img{width:64px;height:64px}</style></head><body><main><img src="/icons/home-180.png" alt=""><h1>SimOurHome</h1><p>Наш дом. Наша жизнь.</p><form method="post" action="/admission/login"><label for="role">Персонаж</label><select name="role" id="role"><option value="vlad">Влад</option><option value="alina">Алина</option></select><label for="code">Личный код персонажа</label><input id="code" name="code" type="password" minlength="12" maxlength="48" autocomplete="off" required><button>Войти домой</button></form><p role="status">'+message+'</p><p>На этом устройстве вход сохраняется до 30 дней.</p></main></body></html>');
 }
-export function createAdmission(origin:string,access:Record<CharacterId,string>,devices:ReturnType<typeof openDevices>){
+export function createAdmission(origin:string,access:Record<CharacterId,string>,devices:ReturnType<typeof openDevices>,onRevoked:(token:string)=>void=()=>{}){
  let attempts=0,windowStart=Date.now();
  function session(req:IncomingMessage):{role:CharacterId;token:string}|null{
   const cookies=(req.headers.cookie??'').split(';').map(x=>x.trim()).filter(x=>x.startsWith(NAME+'='));
@@ -31,7 +31,7 @@ export function createAdmission(origin:string,access:Record<CharacterId,string>,
    if(req.method!=='POST'||req.headers.origin!==origin){deny(res,403);return true;}
    if(path==='/admission/logout'){
     const current=session(req);
-    try{if(current)devices.revoke(current.token);}catch{deny(res,500);return true;}
+    try{if(current){devices.revoke(current.token);onRevoked(current.token);}}catch{deny(res,500);return true;}
     res.writeHead(204,{...headers,'Set-Cookie':cookie('',0)});res.end();return true;
    }
    if(!/^application\/x-www-form-urlencoded(?:;|$)/i.test(req.headers['content-type']??'')){deny(res,415);return true;}

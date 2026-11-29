@@ -46,3 +46,13 @@ jobs:
           export QA_PROXY_CA="$tmp/root.crt"
           node --import tsx scripts/qa-proxy-074.mjs
           node --import tsx scripts/qa-proxy-browser-074.mjs
+          docker rm -f simourhome-074-caddy
+          sed '/^{$SIMOURHOME_SITE} {/a\    tls internal' deploy/Caddyfile.admission > "$tmp/Caddyfile"
+          docker run -d --name simourhome-074-caddy --network host \
+            -e SIMOURHOME_SITE -e SIMOURHOME_UPSTREAM_PORT \
+            -v "$tmp/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10.2
+          for i in $(seq 1 30); do
+            if docker cp simourhome-074-caddy:/data/caddy/pki/authorities/local/root.crt "$tmp/root.crt" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          node --import tsx scripts/qa-admission-browser-074.mjs
