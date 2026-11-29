@@ -4,6 +4,11 @@ on:
     branches: [feat/mobile-install-074]
     paths: ['android/**', '.github/workflows/android-shell-074.yml']
   workflow_dispatch:
+    inputs:
+      configured_qa:
+        description: 'Build QA for configured HTTPS host (requires SIMOURHOME_QA_ORIGIN secret)'
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -35,15 +40,30 @@ jobs:
           "$manager" --sdk_root="$sdk" 'platforms;android-35' 'build-tools;35.0.0'
           test -f "$sdk/platforms/android-35/android.jar"
           test -x "$sdk/build-tools/35.0.0/apksigner"
-      - working-directory: android
-        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+      - name: Build and verify debug shell
+        working-directory: android
+        env:
+          CONFIGURED_QA: ${{ inputs.configured_qa || false }}
+          HOME_ORIGIN: ${{ secrets.SIMOURHOME_QA_ORIGIN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$CONFIGURED_QA" == "true" ]]; then
+            if [[ ! "$HOME_ORIGIN" =~ ^https://[a-zA-Z0-9][a-zA-Z0-9.-]*(:[0-9]{1,5})?/$ || "$HOME_ORIGIN" == *.invalid/ ]]; then
+              echo "Configured QA needs a real fixed HTTPS origin"
+              exit 1
+            fi
+            args+=("-PhomeOrigin=$HOME_ORIGIN")
+          fi
+          gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug "${args[@]}"
       - run: |
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose android/app/build/outputs/apk/debug/app-debug.apk
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging android/app/build/outputs/apk/debug/app-debug.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: android-074-qa-not-for-play
+          name: android-074-qa-debug-only
           path: |
             android/app/build/outputs/apk/debug/app-debug.apk
             android/app/build/reports/tests/testDebugUnitTest/
