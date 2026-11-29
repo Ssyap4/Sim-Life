@@ -32,6 +32,7 @@ jobs:
           set -euo pipefail
           test -f dist/index.html
           test -f dist/app.webmanifest
+          if [[ -f src/core/bootFailure.ts ]]; then grep -Eq 'rel="stylesheet"[^>]+href="/assets/[^"]+\.css"' dist/index.html; fi
           if find dist -type f \( -iname '*.mp3' -o -iname '*.mp4' -o -name access.json -o -name household.json -o -name trusted-devices.json \) | grep -q .; then
             echo "Unexpected private media or state in artifact"
             exit 1

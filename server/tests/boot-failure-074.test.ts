@@ -7,5 +7,7 @@ test('startup diagnostic classifies errors without showing URLs or private messa
  assert.equal(bootFailureKind(new SyntaxError('private message')),'MODULE-SYNTAX');
  assert.equal(bootFailureKind(new ReferenceError('private message')),'MODULE-REFERENCE');
  assert.equal(bootFailureKind(new TypeError('private message')),'MODULE-TYPE');
+ for(const kind of ['CSS-HTTP-401','CSS-MIME','CSS-NETWORK','CSS-EMPTY','CSS-ORIGIN'])assert.equal(bootFailureKind(new Error(kind)),kind);
+ assert.equal(bootFailureKind(new Error('CSS-HTTP-401 private token')),'MODULE-OTHER');
  assert.equal(bootFailureKind('private token'),'MODULE-OTHER');
 });
