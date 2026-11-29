@@ -68,6 +68,9 @@ import { BATH_FIXTURES, DINING_TOP, GRILL_WORK, LOUNGE_HOOKAH, HOME_FLOOR, HOME_
 import * as THREE from 'three';
 import {stopUfcHighlight} from './UfcHighlights';
 import {diagnostics} from '../core/diagnostics';
+import {attachRenderStallProbe} from './RenderStallProbe';
+import {sameBufferSize,type BufferSize} from './ViewportBuffer';
+import {visibleRayTarget,visibleOccluders} from './VisibleRayTargets';
 import {spaSwimFrame} from '../shared/spa';
 import { graphicsProfile, showGraphicsProblem, clearGraphicsProblem, isBlankGraphicsFrame, AdaptiveGraphics, worldPixelRatio } from './GraphicsCompatibility';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -161,6 +164,7 @@ export const objectNames = itemNames;
 export class World {
   scene = new THREE.Scene();
   private readonly homeScene = this.scene;
+  private readonly fieldsStarted=diagnostics.start();
   private sideWalls!:ReturnType<typeof buildHomeSideWalls>;
   private readonly neighbors = new NeighborPeople();
   private district: ReturnType<typeof createHomeDistrict>|null=null;
@@ -373,6 +377,7 @@ export class World {
   private defaultFrame: Frame | null = null;
   private viewport: { width: number; height: number; pixelRatio: number; compact: boolean; band: ViewBand } | null = null;
   private readonly compactPortrait = window.matchMedia(compactPortraitQuery);
+  private bufferSize:BufferSize|null=null;
   private readonly sun = new THREE.DirectionalLight(0xffe5ce, 2.48);
   private readonly ambient = new THREE.HemisphereLight(0xeef2fb, 0xc6b39e, 1.87);
   private lastDayPhase: ReturnType<typeof dayPhase> | null = null;
@@ -387,6 +392,7 @@ export class World {
     this.scene.background = new THREE.Color(0xc0c7ad);
     this.scene.fog = new THREE.Fog(0xc0c7ad, 125, 171);
 
+    diagnostics.duration('worldFields',this.fieldsStarted,0);
     this.tapLayer.className='world-tap-feedback';
     this.tapLayer.setAttribute('aria-hidden','true');
     this.canvas.parentElement?.append(this.tapLayer);
@@ -416,9 +422,11 @@ export class World {
       this.graphicsChecked = false;
       this.graphicsStartedAt = performance.now();
       clearGraphicsProblem(canvas);
+      this.bufferSize=null;this.viewport=null;
       this.refreshViewport();
     });
     diagnostics.duration('rendererInit',rendererStarted,0);
+    attachRenderStallProbe(this.renderer.getContext(),diagnostics);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -815,17 +823,13 @@ export class World {
     const side = new THREE.Vector3().subVectors(frame.position,frame.target)
       .cross(THREE.Object3D.DEFAULT_UP).normalize().multiplyScalar(.16);
     const direction = new THREE.Vector3();
+    const candidates=visibleOccluders(this.homeViewOccluders);
     for (const target of [eye, point.clone().add(side), point.sub(side)]) {
       const distance = direction.subVectors(target,frame.position).length();
       this.raycaster.set(frame.position,direction.normalize());
       this.raycaster.far = distance;
       const rayStarted=diagnostics.start();
-      const blocked = this.raycaster.intersectObjects(this.homeViewOccluders,true)
-        .some(hit => {
-          for (let object: THREE.Object3D | null = hit.object; object; object = object.parent)
-            if (!object.visible) return false;
-          return true;
-        });
+      const blocked = this.raycaster.intersectObjects(candidates,false).length>0;
       diagnostics.duration('inspectRay',rayStarted);
       this.raycaster.far = Infinity;
       if (blocked) return false;
@@ -3032,14 +3036,10 @@ export class World {
       ((px-bounds.left)/bounds.width)*2-1,
       -((py-bounds.top)/bounds.height)*2+1);
     if(this.place==='home'&&!this.furnishingGhost&&this.navigation?.toyTap){this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);const target=this.raycaster.ray.intersectPlane(new THREE.Plane(THREE.Object3D.DEFAULT_UP,0),this.vector);if(target&&this.navigation.toyTap(target.x,target.z)){this.touchPulse(clientX,clientY,'select');return;}}
-    const visible=(object:THREE.Object3D)=>{
-      for(let part:THREE.Object3D|null=object;part;part=part.parent)
-        if(!part.visible)return false;
-      return true;
-    };
+
     const meshes=(this.place==='home'
       ? [...this.interactiveMeshes,...this.stationMeshes,...this.subjectMeshes,...(this.household&&courierVisit(this.household.world,this.neighborMinute)?.waiting?this.neighbors.courierMeshes():[])]
-      : [...this.remoteMeshes,...this.subjectMeshes]).filter(visible);
+      : [...this.remoteMeshes,...this.subjectMeshes]).filter(visibleRayTarget);
     const intersections=(px:number,py:number):THREE.Intersection|undefined=>{
       this.raycaster.setFromCamera(ndc(px,py),this.camera);
       return this.raycaster.intersectObjects(meshes,false)[0];
@@ -3180,7 +3180,12 @@ export class World {
     }
     // Three.js setPixelRatio also resizes the canvas. Apply size and DPR
     // atomically, preserving CSS sizing and avoiding two framebuffer resets.
-    if (sizeChanged||scaleChanged)this.renderer.setDrawingBufferSize(width,height,pixelRatio);
+    if(!sameBufferSize(this.bufferSize,{width,height,pixelRatio})){
+      const bufferStarted=diagnostics.start();
+      this.renderer.setDrawingBufferSize(width,height,pixelRatio);
+      this.bufferSize={width,height,pixelRatio};
+      if(bufferStarted!==null)diagnostics.event('bufferResize',performance.now()-bufferStarted,width,height,pixelRatio*100);
+    }
     if(this.manualCameraHeight)return;
     if (this.inspected) {
       this.showcase(this.inspected);

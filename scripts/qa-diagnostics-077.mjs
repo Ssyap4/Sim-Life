@@ -26,6 +26,7 @@ try{
  for(let i=0;i<30&&!read().some(r=>r.events.some(e=>e[1]==='gap'&&e[2]>=750));i++)await page.waitForTimeout(500);
  const rows=read();assert.ok(rows.some(r=>r.events.some(e=>e[1]==='gap'&&e[2]>=750)),JSON.stringify(rows.slice(-2)));
  assert.ok(rows.every(r=>r.role==='vlad'&&r.events.length<=48));
+ if(process.env.REQUIRE_GL_PROBE==='1')assert.ok(rows.some(r=>r.events.some(e=>e[1]==='glProbe'&&e[2]>0)),'WebGL probe not installed');
  if(process.env.REQUIRE_BAKED_ROOTS==='1')assert.ok(rows.some(r=>r.events.some(e=>e[1]==='hairFit'&&e[3]===1)),'Prepared hair root path did not run');
  await page.locator('#phone-btn').tap();await page.locator('#phone-overlay [data-phone-app=gameSettings]').tap();
  await page.getByRole('button',{name:'Остановить диагностику',exact:true}).tap();
