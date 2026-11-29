@@ -1294,7 +1294,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
       if(admission&&(!admitted||!devices.verify(role,admitted.token))){socket.close(1008,'Private session expired');return;}
       if(active.get(role)!==socket)return;
-      if(message.type==='diagnostic_batch'){diagnostics.accept(role,message);return;}
+      if(message.type==='diagnostic_batch'){diagnostics.accept(role,message,Date.now(),(session,seq)=>{if(active.get(role!)===socket)packet(socket,{type:'diagnostic_ack',session,seq});});return;}
       if(message.type==='game_cheat_money'||message.type==='game_cheat_needs'){
         if(message.type==='game_cheat_needs'&&typeof message.enabled!=='boolean')return;
         if(message.type==='game_cheat_money'&&!Number.isSafeInteger(state.money+100000))return;

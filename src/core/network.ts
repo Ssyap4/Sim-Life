@@ -409,6 +409,7 @@ export class LiveConnection {
         this.callbacks.onPetEvent(packet.role, packet.pet, packet.action, packet.message);
       } else if (packet.type === 'task_started' && this.authorized) {
         this.callbacks.onTaskStarted(packet.role, packet.taskId, packet.label, packet.durationMs, packet.command, packet.automatic, packet.home, packet.effects, packet.arrivalGroup);
+      } else if(packet.type==='diagnostic_ack'&&this.authorized){diagnostics.ack(packet.session,packet.seq);
       } else if (packet.type === 'game_settings' && this.authorized) {
         this.callbacks.onGameSettings?.(packet);
       } else if (packet.type === 'task_queue' && this.authorized) {

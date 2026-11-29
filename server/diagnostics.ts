@@ -6,13 +6,17 @@ const LIMIT=256*1024;
 export class DiagnosticStore {
  private readonly busy=new Set<CharacterId>();
  private readonly last=new Map<CharacterId,number>();
+ private readonly saved=new Map<CharacterId,{session:number;seq:number}>();
  constructor(private readonly dataDir:string){}
- accept(role:CharacterId,value:unknown,now=Date.now()):boolean{
-  if(!validDiagnosticBatch(value)||this.busy.has(role)||now-(this.last.get(role)??-Infinity)<2000)return false;
+ accept(role:CharacterId,value:unknown,now=Date.now(),ack:(session:number,seq:number)=>void=()=>{}):boolean{
+  if(!validDiagnosticBatch(value))return false;
+  const previous=this.saved.get(role);
+  if(previous?.session===value.session&&previous.seq>=value.seq){ack(value.session,value.seq);return true;}
+  if(this.busy.has(role)||now-(this.last.get(role)??-Infinity)<2000)return false;
   this.last.set(role,now);this.busy.add(role);
   // Reconstruct from the validated tuple data; never serialize caller extras.
   const line=JSON.stringify({received:now,role,session:value.session,seq:value.seq,events:value.events.map(e=>[...e])})+'\n';
-  void this.write(role,line).catch(()=>console.warn('Diagnostic write failed')).finally(()=>this.busy.delete(role));
+  void this.write(role,line).then(()=>{this.saved.set(role,{session:value.session,seq:value.seq});ack(value.session,value.seq);}).catch(()=>console.warn('Diagnostic write failed')).finally(()=>this.busy.delete(role));
   return true;
  }
  private async write(role:CharacterId,line:string){

@@ -84,6 +84,7 @@ test('shared settings: persistent cheats, role-bound reset consent, archived pro
   const v2=await connect('vlad'),a2=await connect('alina');
   assert.equal(v2.ready.state.householdGeneration,fresh.householdGeneration);
   assert.equal(a2.ready.state.money,10000);
+  await v2.take('online',p=>p.online.length===1);await v2.take('online',p=>p.online.length===2); // drain initial presence before closing
   a2.ws.close();await v2.take('online',p=>p.online.length===1);
   v2.send({type:'game_cheat_money'});await v2.take('snapshot',p=>p.state.money===110000);
   v2.send({type:'game_reset_request'});const solo2=await v2.take('game_settings',p=>p.reset?.solo===true);

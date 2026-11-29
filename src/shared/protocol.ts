@@ -266,6 +266,7 @@ export type ClientPacket = import('./diagnostics').DiagnosticBatch | import('./g
 export type QueuedTask = { id: number; label: string };
 
 export type ServerPacket =
+  | {type:'diagnostic_ack';session:number;seq:number}
   | {type:'game_settings';reset?:import('./gameSettings').ResetVote;resetAvailable:boolean}
 
   | {type:'album_image';id:string;jpeg:string}

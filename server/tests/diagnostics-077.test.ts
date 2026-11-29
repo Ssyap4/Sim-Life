@@ -28,7 +28,7 @@ test('local per-role files rotate, discard extra data, and throttle writes',asyn
   await waitFor(()=>existsSync(old)&&existsSync(v)&&existsSync(a)&&statSync(v).size>0&&statSync(a).size>0);
   const row=JSON.parse(readFileSync(v,'utf8'));assert.equal(row.role,'vlad');assert.equal(row.text,undefined);
   assert.deepEqual(row.events,batch.events);assert.equal(JSON.parse(readFileSync(a,'utf8')).role,'alina');
-  assert.ok(statSync(old).size<=256*1024);assert.ok(statSync(v).size<4096);
+  let acked=false;assert.ok(store.accept('vlad',batch,13000,()=>{acked=true;}));assert.ok(acked);assert.equal(readFileSync(v,'utf8').trim().split('\n').length,1);assert.ok(statSync(old).size<=256*1024);assert.ok(statSync(v).size<4096);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
 test('client is opt-in, preserves 25-second stalls, bounds batches, stops collecting',()=>{
@@ -44,11 +44,11 @@ test('client is opt-in, preserves 25-second stalls, bounds batches, stops collec
   c.event('error');c.frame(0,200,100000,'home');assert.equal(c.flush(),false);
   c.setEnabled(true);c.frame(1000,200,100000,'home');c.frame(26000,200,100000,'home');
   for(let i=0;i<100;i++)c.event('action');
-  assert.ok(c.flush());assert.ok(sent[0].events.some(e=>e[1]==='gap'&&e[2]===25000));assert.ok(validDiagnosticBatch(sent[0]));
+  assert.ok(c.flush());assert.ok(sent[0].events.some(e=>e[1]==='gap'&&e[2]===25000));assert.ok(validDiagnosticBatch(sent[0]));assert.ok(c.flush());assert.deepEqual(sent[1],sent[0]);c.ack(sent[0].session,sent[0].seq);
   hidden=true;c.visibilityChanged();c.frame(30000,200,100000,'home');hidden=false;c.visibilityChanged();c.frame(100000,200,100000,'home');c.frame(100016,200,100000,'home');
   c.setEnabled(false);assert.ok(removed&&cleared);assert.equal(new URL(url).searchParams.has('diagnostics'),false);
   const count=sent.length;c.event('gap',30000);assert.equal(c.flush(),false);assert.equal(sent.length,count);
-  assert.ok(!sent.slice(1).some(b=>b.events.some(e=>e[1]==='gap')));
+  assert.ok(!sent.slice(2).some(b=>b.events.some(e=>e[1]==='gap')));
  }finally{Object.assign(g,saved);}
 });
 test('only authenticated live role can write diagnostics; no HTTP access to reports',async()=>{
@@ -60,7 +60,10 @@ test('only authenticated live role can write diagnostics; no HTTP access to repo
   const folder=join(dir,'device-diagnostics');assert.equal(existsSync(folder),false);
   const ready=new Promise<void>((resolve,reject)=>{const timeout=setTimeout(()=>reject(Error('Missing ready')),2000);socket.on('message',raw=>{if(JSON.parse(raw.toString()).type==='ready'){clearTimeout(timeout);resolve();}});});
   socket.send(JSON.stringify({type:'auth',role:'vlad',code:'TEST-LOCAL-NO-CODES'}));await ready;
+  const acks:unknown[]=[];socket.on('message',raw=>{const p=JSON.parse(raw.toString());if(p.type==='diagnostic_ack')acks.push(p);});
   socket.send(JSON.stringify({...batch,role:'alina',secret:'must-not-write'}));
+  await waitFor(()=>acks.length===1);assert.deepEqual(acks[0],{type:'diagnostic_ack',session:123,seq:0});
+  socket.send(JSON.stringify(batch));await waitFor(()=>acks.length===2);
   const v=join(folder,'vlad.jsonl');await waitFor(()=>existsSync(v)&&statSync(v).size>0);
   assert.equal(existsSync(join(folder,'alina.jsonl')),false);
   const row=JSON.parse(readFileSync(v,'utf8'));assert.equal(row.role,'vlad');assert.equal(row.secret,undefined);
