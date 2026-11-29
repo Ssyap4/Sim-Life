@@ -1254,3 +1254,161 @@ test('Thirty-five days of established Vlad studio: paid team, releases, sequel, 
  const dir=mkdtempSync(join(tmpdir(),'sim-studio-month-'));try{const files=openServerFiles(dir);files.save(s);const back=files.load();assert.deepEqual(back.flagship,s.flagship);assert.equal(back.money,s.money);}finally{rmSync(dir,{recursive:true,force:true});}
  console.log('STUDIO_MONTH',JSON.stringify({days:35,stages,assignments,paidTeam,meals,groceries,bills,minimum,balance,overview,portfolio:Object.values(s.flagship.vlad.products!).map(p=>({name:p!.name,version:p!.version,quality:p!.quality,invested:p!.invested,revenue:p!.revenue,sales:p!.sales}))}));
 });
+
+import {initialSalon,validSalon,salonSlots,salonCustomerIds,salonCustomerSpec,salonClientNeed,salonServiceDenial,salonMaterial,salonStock,salonRequiredUnits,SALON_ROOM_PRICE,SALON_STUDIO_PRICE,type SalonStep} from '../../src/shared/salon';
+import {salonRequestList,salonContactLimit,salonUnservedContacts} from '../../src/shared/salonInbox';
+import {salonCashSummary} from '../../src/shared/salonFinance';
+import {localActivity as auditLocalActivity} from '../locations';
+import {checkout as auditCheckout} from '../market';
+import {applyPetAction as auditPetAction,runPetRoutines} from '../pets';
+import {advancePetHealth} from '../../src/shared/health';
+import {expireReadyFood} from '../../src/shared/readyFood';
+import {VITAL_NEEDS} from '../../src/shared/life';
+
+test('073 30 days: two established businesses share real household costs, clock, pets and durable state',()=>{
+ let s=qualifiedProductState();
+ trainAll(s,'alina');
+ s.flagship.vlad.studio={name:'Kubor Digital',foundedAt:gameMinutes(s.clock),completed:3,revenue:0,spent:77500,expandedAt:gameMinutes(s.clock),equipment:{workstation:true,qa:true},team:{frontend:true,qa:true}};
+ s.salon={...initialSalon(),owned:{day:1,studioDay:1},completed:12,spent:SALON_ROOM_PRICE+SALON_STUDIO_PRICE};
+ const roles=['vlad','alina'] as const,pets=['verdell','simba'] as const;
+ const initial=s.money,devBaseline=devBusinessOverview(s.flagship.vlad).net,salonBaseline=salonCashSummary(s.salon).balance;
+ const stats={days:30,stages:0,visits:0,parallelVisits:0,firsts:0,repeats:0,meals:0,feeds:0,petPurchases:0,reloads:0,income:0,expense:0,householdExpense:0,minimum:initial,criticalPetTicks:0};
+ let seed=94201,ledgerId=0;
+ const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+ function adopt(next:GameState){
+  const entries=next.ledger.filter(row=>row.id>ledgerId);
+  let delta=0;
+  for(const row of entries){
+   assert.equal(row.id,++ledgerId,'ledger entries must be contiguous, not replayed or skipped');
+   if(row.kind==='income'){stats.income+=row.amount;delta+=row.amount;}
+   else{stats.expense+=row.amount;delta-=row.amount;if(row.category!=='work')stats.householdExpense+=row.amount;}
+  }
+  assert.equal(next.money-s.money,delta,'each operation must reconcile to ledger');
+  assert.ok(Number.isSafeInteger(next.money)&&next.money>=0);
+  assert.ok(next.revision>=s.revision);
+  stats.minimum=Math.min(stats.minimum,next.money);
+  s=next;
+ }
+ const act=(role:CharacterId,id:string)=>{const a=applyAction(s,role,id);assert.ok(a.ok,a.ok?'':a.reason);adopt(a.state);};
+ const world=(role:CharacterId,cmd:Record<string,unknown>)=>{const a=applyWorld(s,role,cmd,true);assert.ok(a.ok,a.ok?'':a.reason);adopt(a.state);assert.ok(validWorld(s.world));};
+ const salon=(type:string,extra:Record<string,unknown>={})=>world('alina',{type,...extra,sequence:s.world.sequence.alina});
+ const approach=(role:CharacterId,station:string)=>world(role,{type:'approach',place:s.world.places[role],station});
+ const dev=(cmd:Record<string,unknown>)=>adopt(product(s,cmd));
+ const step=(a:SalonStep)=>{const r=auditLocalActivity(s,'alina',a,a==='salonWash'?'salon-wash':'salon-chair');assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);};
+ const tick=(until:number)=>{
+  assert.ok(until>=gameMinutes(s.clock),'clock cannot go backwards');
+  while(gameMinutes(s.clock)<until){
+   const minutes=Math.min(30,until-gameMinutes(s.clock)),next=advanceLife(s,minutes,roles);
+   const sleepers=new Map(roles.filter(r=>next.characters[r].pose==='sleep').map(r=>[r,'full'] as const));
+   recoverSleep(next,minutes,sleepers);
+   const settled=settleCompletedShifts(next).state;
+   expireReadyFood(settled);
+   runPetRoutines(settled,minutes,gameMinutes(settled.clock),new Set(),random);
+   advancePetHealth(settled,minutes);
+   settleProductSales(settled);settleFamilyServices(settled,true);
+   adopt(settled);
+   for(const role of roles)for(const need of VITAL_NEEDS)assert.ok(Number.isFinite(s.characters[role][need])&&s.characters[role][need]>=0&&s.characters[role][need]<=100);
+   for(const pet of pets){
+    assert.ok(s.petFood[pet]>=0&&s.petBowls[pet]>=0);
+    if(s.pets[pet].satiety<15)stats.criticalPetTicks++;
+   }
+  }
+ };
+ const meal=()=>{
+  for(const [id,count] of ingredientList('omelette'))while(s.pantry[id]<count){const r=applyFoodAction(s,'alina',{type:'buy',item:id});assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);}
+  const cooked=applyFoodAction(s,'alina',{type:'cook',recipe:'omelette'},()=>.9);assert.ok(cooked.ok,cooked.ok?'':cooked.reason);adopt(cooked.state);
+  for(const role of roles){const r=applyFoodAction(s,role,{type:'eat',recipe:'omelette'},()=>.9);assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);stats.meals++;}
+  act('vlad','kitchenDishes');
+ };
+ const care=()=>{
+  for(const pet of pets){
+   if(s.petFood[pet]<2){const r=auditCheckout(s,'vlad',[{id:'pet:'+pet,quantity:1}]);assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);stats.petPurchases++;}
+   if(s.petBowls[pet]===0){const r=auditPetAction(s,'vlad',pet,'feed');assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);stats.feeds++;}
+  }
+ };
+ const commute=(role:CharacterId,home:boolean)=>{
+  if(home){const via=role==='vlad'?'studio-exit':'salon-exit';approach(role,via);world(role,{type:'travel',place:'district',via});}
+  else{
+   // Arrival position is a transaction-level fixture, not a navigation test.
+   Object.assign(s.characters[role],approachFor(stationById('home',role==='vlad'?'family-car':'alina-car')!,role));
+   world(role,{type:'car_travel',place:role==='vlad'?'dev-studio':'salon',...(role==='alina'?{car:'mini'}:{})});
+  }
+ };
+ const dir=mkdtempSync(join(tmpdir(),'sim-audit-073-dual-business-'));
+ const files=openServerFiles(dir);
+ const ideas:ReturnType<typeof customProductId>[]=[];
+ const checkpoint=()=>{
+  files.save(s);const back=files.load();
+  for(const key of ['money','clock','flagship','salon','billing','ledger','savings','petFood','petBowls','pantry','meals'] as const)assert.deepEqual(back[key],s[key],key+' after reload');
+  assert.deepEqual(back.world.places,s.world.places);assert.equal(back.world.carDriver,s.world.carDriver);assert.equal(back.world.miniDriver,s.world.miniDriver);
+  adopt(back);stats.reloads++;
+ };
+ try{
+  for(let day=0;day<30;day++){
+   const morning=gameMinutes(s.clock);
+   for(const role of roles){act(role,'toiletUse');act(role,'bathShower');}
+   meal();care();tick(morning+60);
+   if(day%7!==6){
+    commute('vlad',false);commute('alina',false);assert.equal(s.world.carDriver,'vlad');assert.equal(s.world.miniDriver,'alina');
+    approach('alina','salon-reception');
+    if(day===0)for(const employee of ['administrator','assistant'])salon('salon_staff',{employee,operation:'hire'});
+    if(day%3===0)salon('salon_staff',{employee:'administrator',operation:'shift'});
+    if(day%2===0)salon('salon_staff',{employee:'assistant',operation:'shift'});
+    for(const request of salonRequestList(s))if(salonUnservedContacts(s)<salonContactLimit(s))salon('salon_request',{client:request.id,accept:true});
+    const eligible=salonCustomerIds(s.salon).filter(id=>!salonClientNeed(s,id)&&!salonServiceDenial(s,id,salonCustomerSpec(s.salon,id).service));
+    const id=eligible.find(id=>!!s.salon!.clients?.[id]===(day%3===0))??eligible[0];
+    const events:{at:number;run:()=>void}[]=[];
+    if(!s.flagship.vlad.project&&(day===0||day===17)){
+     const idea=customProductId(day===0?'utility':'sim','small',s.flagship.vlad.nextId);ideas.push(idea);
+     dev({type:'product_create',idea,name:day===0?'Kubor Utility':'Simba Home',feature:0,price:249,platform:'pc'});
+    }
+    if(!s.flagship.vlad.project&&day===11)dev({type:'product_update',idea:ideas[0],focus:'ease'});
+    const project=s.flagship.vlad.project;
+    if(project){
+     const ref=productRef(project.contract)!,job=contractById(project.contract)!.stages[project.scores.length].job;
+     dev({type:'studio_delegate',id:project.id,stage:project.scores.length,specialist:job==='vibeSite'?'frontend':'qa'});
+     adopt(start(s,'vlad',1));stats.stages++;
+     const shift=s.activeShifts.vlad!;
+     for(const run of shift.quests??[])events.push({at:run.at,run:()=>{const r=answerHomeQuest(s,'vlad',run.nonce,correctQuestChoice(homeQuestContent(shift,run)!,run));assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);}});
+     events.push({at:shift.endsAt,run:()=>{assert.equal(s.activeShifts.vlad,undefined);if(!s.flagship.vlad.project&&s.flagship.vlad.products![ref.idea]!.status==='ready')dev({type:'product_publish',idea:ref.idea});}});
+    }
+    if(id){
+     const service=salonCustomerSpec(s.salon,id).service,m=salonMaterial(service),at=salonSlots(gameMinutes(s.clock))[0],repeat=!!s.salon!.clients?.[id];
+     salon('salon_book',{client:id,service,at});
+     const units=salonRequiredUnits(s.salon!.booking!,s.salon);
+     while(salonStock(s.salon,m)<units)salon('salon_stock',{material:m});
+     events.push({at,run:()=>{if(s.activeShifts.vlad)stats.parallelVisits++;approach('alina','salon-wash');step('salonWash');}});
+     events.push({at:at+30,run:()=>{approach('alina','salon-chair');const stock=salonStock(s.salon,m);step(service);assert.equal(salonStock(s.salon,m),stock-units);}});
+     events.push({at:at+60,run:()=>{const before=s.money;step('salonFinish');assert.equal(s.money-before,s.salon!.history.at(-1)!.pay);assert.equal(auditLocalActivity(s,'alina','salonFinish','salon-chair').ok,false);stats.visits++;if(repeat)stats.repeats++;else stats.firsts++;}});
+    }
+    // Both occupations share exactly one monotonic clock. No artificial
+    // energy/hunger resets and no independent clock jumps per character.
+    for(const event of events.sort((a,b)=>a.at-b.at)){tick(event.at);event.run();}
+    assert.equal(s.activeShifts.vlad,undefined);
+    if(day%5===0)checkpoint();
+    const first=day%2===0?'vlad':'alina',second=first==='vlad'?'alina':'vlad';commute(first,true);
+    assert.equal(s.world.places[second],second==='vlad'?'dev-studio':'salon');commute(second,true);
+    assert.deepEqual(s.world.places,{vlad:'home',alina:'home'});assert.equal(s.world.carDriver,undefined);assert.equal(s.world.miniDriver,undefined);
+   }
+   for(const role of roles)act(role,'toiletUse');
+   meal();care();
+   for(const pet of pets){const r=auditPetAction(s,'alina',pet,'pet');assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);}
+   for(const role of roles){act(role,'sofaRead');act(role,'sofaCall');act(role,'sofaRest');}
+   const evening=morning+960;assert.ok(gameMinutes(s.clock)<=evening);
+   while(gameMinutes(s.clock)<evening){tick(Math.min(evening,gameMinutes(s.clock)+120));for(const role of roles)if(s.characters[role].bladder<45)act(role,'toiletUse');care();}
+   for(const role of roles){act(role,'toiletUse');Object.assign(s.characters[role],{pose:'sleep',sleepingOn:'starter',sleepMode:'full'});}
+   tick(morning+1440);
+   assert.ok(validFlagship(s.flagship));assert.ok(validSalon(s.salon!));assert.ok(validWorld(s.world));
+   if(day%5===4)checkpoint();
+  }
+  const studio=devBusinessOverview(s.flagship.vlad),cash=salonCashSummary(s.salon);
+  assert.equal(ideas.length,2);assert.equal(studio.live,2);assert.equal(s.flagship.vlad.products![ideas[0]]!.version,2);
+  assert.ok(stats.visits>=20&&stats.firsts>=5&&stats.repeats>=3&&stats.parallelVisits>=3);
+  assert.ok(stats.petPurchases>0&&stats.feeds>0&&stats.reloads>=10);
+  assert.equal(s.money,initial+stats.income-stats.expense);
+  assert.equal(s.money,initial+studio.net-devBaseline+cash.balance-salonBaseline-stats.householdExpense);
+  assert.equal(s.billing.bills.filter(b=>b.paidAt===null).length,0);
+  const balance=s.money;settleProductSales(s);settleFamilyServices(s,true);assert.equal(s.money,balance);
+  checkpoint();console.log('DUAL_BUSINESS_073',JSON.stringify({...stats,balance:s.money,studio,salon:cash,petSatiety:pets.map(p=>s.pets[p].satiety)}));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
