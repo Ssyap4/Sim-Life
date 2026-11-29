@@ -216,6 +216,7 @@ export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | 
 
 export type ClientPacket = import('./workCoffee').WorkDrinkCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
   | { type: 'happiness_buy' | 'happiness_activate'; reward: RewardId }
+  | { type: 'pair_arrival'; taskId:number; group:number }
   | { type: 'movie_invite'; genre: MediaGenre; food?:import('./food').MediaFood; selection?:import('./mediaCatalog').MediaSelection }
   | { type: 'movie_reply'; inviteId: number; accept: boolean }
   | { type: 'movie_withdraw'; inviteId: number }
@@ -301,7 +302,7 @@ export type ServerPacket =
   | { type: 'task_active'; role: CharacterId; taskId: number; elapsedMs: number }
   | { type: 'need_gain'; role: CharacterId; label: string; effects: NeedEffects }
   | { type: 'tv_food_done'; role:CharacterId; taskId:number }
-  | { type: 'task_started'; role: CharacterId; taskId: number; label: string; durationMs: number; command: TimedCommand; automatic?: boolean; home?: HomePresentation; effects?: NeedEffects }
+  | { type: 'task_started'; role: CharacterId; taskId: number; arrivalGroup?:number; label: string; durationMs: number; command: TimedCommand; automatic?: boolean; home?: HomePresentation; effects?: NeedEffects }
   | { type: 'task_ended'; role: CharacterId; taskId: number; outcome: 'completed' | 'cancelled' | 'failed'; message: string; effects?: NeedEffects }
   | { type: 'error'; reason: string; deliverySequence?:number };
 

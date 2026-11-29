@@ -329,6 +329,7 @@ export class PetActor {
         this.dogBedLeaving=true;this.pendingDogBed=dogBed??null;
       }else {this.dogBed=dogBed??null;this.dogBedLeaving=false;this.pendingDogBed=null;}
     }
+    this.doorwayYieldUntil=0;
     this.event=event;
     this.training=training;
     if(this.perch?.key!==perch?.key)this.releasePerch();
@@ -371,8 +372,19 @@ export class PetActor {
     this.perch=null;
   }
 
+  private doorwayYieldUntil=0;
+  isGroundTrafficBody():boolean{return this.perchProgress<.35&&this.dogBedProgress<.35&&!this.bathActive&&!this.groomingHeld&&this.root.position.y<.2;}
+  doorwayYielding():boolean{return this.clock<this.doorwayYieldUntil;}
+  canYieldDoorway():boolean{return !this.perch&&!this.leavingPerch&&!this.dogBed&&!this.onPetBed&&!this.reaction&&!this.bathActive&&!this.groomingHeld&&(!this.routine||this.routine==='wander'||this.routine==='sleep');}
+  yieldDoorway(path:readonly FloorPoint[]):boolean{
+    if(this.doorwayYielding()||!this.canYieldDoorway()||!path.length)return false;
+    this.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');
+    this.doorwayYieldUntil=this.clock+5;
+    return true;
+  }
   resortCareQA(){return {routine:this.routine,settled:this.settled,bedLift:this.bedLift,walking:this.route.length>0};}
   stop(): void {
+    this.doorwayYieldUntil=0;
     // A companion greeting must not persist across travel or a routine reset.
     if(this.companionActive){this.companionActive=false;this.idleGesture=null;this.idleTime=0;}
     this.pendingDogBed=null;

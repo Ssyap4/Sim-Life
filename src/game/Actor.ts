@@ -611,6 +611,14 @@ export class Actor {
   isSleeping(): boolean { return this.pose==='sleep'; }
   audioMotion(){return {activity:this.activity,pose:this.pose,walking:this.gaitBlend>.18,activityTime:this.activityTime,gesture:this.gesture,gestureTime:this.gestureTime,partner:this.partnerGesture?{motion:this.partnerGesture.motion,leads:this.partnerGesture.leads,time:this.partnerGesture.time}:null};}
   isWalking(): boolean { return this.waypoints.length > 0; }
+  walkingTarget(): Readonly<THREE.Vector3>|undefined { return this.waypoints[0]; }
+  walkingDestination():Readonly<THREE.Vector3>|undefined{return this.waypoints.at(-1);}
+  /** Emergency arrival for the current route phase; preserve carried props and invoke its callback once. */
+  recoverWalk():boolean{
+    const goal=this.waypoints.at(-1),arrive=this.callback;
+    if(!goal||!arrive)return false;
+    this.root.position.copy(goal);this.waypoints=[];this.callback=null;arrive();return true;
+  }
   eatingElapsed(): number | null { return this.activity === 'eat' ? this.activityTime : null; }
 
   playActivity(kind: 'cook' | 'eat', pan?: THREE.Vector3, recipe?: RecipeId|TakeoutId, slow=false): void {

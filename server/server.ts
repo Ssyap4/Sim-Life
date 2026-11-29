@@ -98,6 +98,7 @@ export interface ServerOptions {
   publicAdmission?: boolean;
   /** Deterministic integration test timing; slower timing requires an isolated localhost test server. */
   taskTimeScale?: number;
+  requirePairArrival?:boolean;
   socialTtlMs?: number;
   /** Localhost-only, separate-save convenience mode for private previews. */
   testNoCodes?:boolean;
@@ -384,6 +385,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return !!device&&computerResource(device)===resource;
   };
   const homeTasks = createHomeSessions({
+    requirePairArrival:options.requirePairArrival===true,
     state: () => state, save(next) { files.save(next); state = next; },
     all, send: packet, socket: role => active.get(role),
     busy: role => running.has(role) || sleepers.has(role) || Boolean(state.activeShifts[role] || state.careers.residents[role].shift),
@@ -1437,6 +1439,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         socket.close(1000, 'Signed out');
         return;
       }
+      if(message.type==='pair_arrival'){homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
       if(message.type==='table_throw'||message.type==='table_pull'){homeTasks.tableInput(role,socket,message);return;}
       if(message.type==='pool_shot'){homeTasks.poolInput(role,socket,message);return;}
       if(message.type==='hockey_move'){homeTasks.hockeyInput(role,socket,message);return;}

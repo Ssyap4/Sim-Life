@@ -122,6 +122,8 @@ let previousClockMinute = -1;
 let previousClockSpeed: TimeStatus['multiplier'] | 0 = 1;
 interface TaskView {
   taskId: number;
+  arrivalGroup?:number;
+  arrivalSent?:boolean;
   label: string;
   since: number | null;
   effects?: NeedEffects;
@@ -548,6 +550,12 @@ function updateTaskProgress(): void {
 }
 window.setInterval(() => {
   if (tasks.size) updateTaskProgress();
+  if(active&&world&&net.isReady()&&!document.hidden&&taskPauseStart===null){
+    const own=tasks.get(active),other=active==='vlad'?'alina':'vlad',partner=tasks.get(other);
+    if(own?.arrivalGroup!==undefined&&own.since===null&&!own.arrivalSent&&partner?.arrivalGroup===own.arrivalGroup&&world.hasHomeArrival(active)&&world.hasHomeArrival(other)){
+      own.arrivalSent=net.confirmPairArrival(own.taskId,own.arrivalGroup);
+    }
+  }
   renderClock();
 }, 150);
 
@@ -1205,14 +1213,14 @@ const net = new LiveConnection({
     if (station) world.openStorage(station, role);
     else world.closeStorage(role);
   },
-  onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects) {
-    tasks.set(role, { taskId, label, durationMs, automatic, effects, since: home ? null : taskNow(),
+  onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects, arrivalGroup) {
+    tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup, since: home ? null : taskNow(),
       agility:command.type==='local_activity'&&isDogAgility(command.action)?command.action:undefined,lakeSwim:command.type==='local_activity'&&command.action==='lakeSwim',resortWater:command.type==='local_activity'&&isResortWaterAction(command.action),soloLounge:command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId),pool:['poolFloat','poolSwim'].includes(command.type==='furniture_use'?command.action:home?.pair?.item??''),freeRest:!automatic&&isFreeLeisureRest(command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item),paired: command.type==='together'?command:undefined, salonStation:command.type==='local_activity'&&command.action.startsWith('salon')?command.station:undefined,spaStation:command.type==='local_activity'&&command.action.startsWith('spa')?command.station:undefined, isCooking:command.type==='cook',namedMedia:command.type==='movie'&&!!command.selection, question: home?.question, material: command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined });
     if(role===active&&command.type==='together'){actionsEl.hidden=true;phone.close();}
     if (role === active && command.type === 'study') phone.close();
     drawTaskPanel();
     syncResidentLook(role);
-    const animated = world.startTimedAction(role, command, home);
+    const animated = world.startTimedAction(role, command, home,arrivalGroup);
     statusEl.textContent = names[role] + ': ' + label;
     if (!animated && role === active) notify('Действие началось на сервере, путь анимации пока недоступен');
   },

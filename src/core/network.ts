@@ -35,7 +35,7 @@ export interface ConnectionCallbacks {
   onStoreEvent(role: CharacterId, message: string): void;
   onJobEvent(role: CharacterId, outcome:'started'|'finished'|'left_early', message:string):void;
   onPetEvent(role: CharacterId, pet: PetId, action: PetAction, message: string): void;
-  onTaskStarted(role: CharacterId, taskId: number, label: string, durationMs: number, command: TimedCommand, automatic?: boolean, home?: HomePresentation, effects?: NeedEffects): void;
+  onTaskStarted(role: CharacterId, taskId: number, label: string, durationMs: number, command: TimedCommand, automatic?: boolean, home?: HomePresentation, effects?: NeedEffects, arrivalGroup?:number): void;
   onTaskActive(role: CharacterId, taskId: number, elapsedMs: number): void;
   onTaskQueue(role: CharacterId, tasks: QueuedTask[]): void;
   onNeedGain(role: CharacterId, label: string, effects: NeedEffects): void; onTvFoodDone(role:CharacterId,taskId:number):void;
@@ -187,6 +187,7 @@ export class LiveConnection {
 
   social(command:SocialCommand):boolean {return this.sendAuthenticated(command);}
   offerSocial(kind: SocialKind): boolean { return this.sendAuthenticated({ type: 'social_offer', kind }); }
+  confirmPairArrival(taskId:number,group:number):boolean{return this.authorized&&this.send({type:'pair_arrival',taskId,group});}
   isReady(): boolean { return this.authorized; }
 
   private sendAuthenticated(message: ClientPacket): boolean {
@@ -351,7 +352,7 @@ export class LiveConnection {
       } else if (packet.type === 'pet_event' && this.authorized) {
         this.callbacks.onPetEvent(packet.role, packet.pet, packet.action, packet.message);
       } else if (packet.type === 'task_started' && this.authorized) {
-        this.callbacks.onTaskStarted(packet.role, packet.taskId, packet.label, packet.durationMs, packet.command, packet.automatic, packet.home, packet.effects);
+        this.callbacks.onTaskStarted(packet.role, packet.taskId, packet.label, packet.durationMs, packet.command, packet.automatic, packet.home, packet.effects, packet.arrivalGroup);
       } else if (packet.type === 'task_queue' && this.authorized) {
         this.callbacks.onTaskQueue(packet.role,packet.tasks);
       } else if (packet.type === 'task_active' && this.authorized) {

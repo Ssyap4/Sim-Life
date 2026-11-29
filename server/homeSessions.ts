@@ -67,6 +67,8 @@ type Session = {
   pool?:PoolMatch;
   hockey?:HockeyMatch;hockeyControls?:HockeyControls;
   freeRest?: boolean;
+  arrivalReady?: Set<CharacterId>;
+  activate?: () => void;
   study?: { material: StudyMaterial; start: number; previous: number; minutes: number;
     questions: string[]; correct: number; lastAnswer: number };
 };
@@ -90,6 +92,7 @@ type Hooks = {
   resourceBusy(resource: string): boolean;
   pausePet?(pet:PetId):void;
   socialTtlMs?:number;
+  requirePairArrival?:boolean;
 };
 
 const readingSeats: HomeSeat[] = HOME_SEATS.filter(seat => seat !== 'officeChair');
@@ -585,9 +588,11 @@ export function createHomeSessions(hooks: Hooks) {
     const freeRest=!automatic&&participants.every(p=>isFreeLeisureRest(command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:p.packet.home?.pair?.item));
     const restDuration=freeRest?Math.max(15,Math.round(FREE_REST_SECONDS*1000*hooks.timeScale)):duration;
     if(freeRest)for(const p of participants){p.packet.durationMs=restDuration;p.packet.effects=freeRestReward(restAction(command,p.packet.home));}
-    const session: Session = { mediaOffset,plan: { ...plan, resource }, participants, started: now(), activeAt: null, study,freeRest,
-      cooperation:cooperation?{...cooperation,moment:story}:undefined,
-      duration:restDuration, timer: schedule(() => {
+    const gate=hooks.requirePairArrival===true&&participants.length===2;
+    if(gate)for(const p of participants)p.packet.arrivalGroup=participants[0].packet.taskId;
+    const activate=()=>{
+        if(session.activeAt!==null||participants.some(p=>sessions.get(p.role)!==session||hooks.socket(p.role)!==p.socket||p.socket.readyState!==WebSocket.OPEN))return;
+        if(session.arrivalReady&&session.arrivalReady.size!==participants.length)return;
         if(cooperation&&command.type==='together'){
           const reason=cooperationDenial(hooks.state(),cooperation.from,command);
           if(reason){cancel(cooperation.from,reason);return;}
@@ -625,7 +630,11 @@ export function createHomeSessions(hooks: Hooks) {
             if(remaining>0)session.timer=schedule(()=>complete(session),remaining);else complete(session);
           },mealMs);
         }else session.timer = schedule(() => complete(session), session.duration);
-      }, Math.round(travel * hooks.timeScale)) };
+    };
+    const session: Session = { mediaOffset,plan: { ...plan, resource }, participants, started: now(), activeAt: null, study,freeRest,
+      cooperation:cooperation?{...cooperation,moment:story}:undefined,
+      duration:restDuration, arrivalReady:gate?new Set<CharacterId>():undefined, activate,
+      timer:gate?schedule(()=>end(session,'cancelled','Не удалось добраться до места вдвоём. Освободите проход и повторите.'),Math.max(45000,Math.round(travel*hooks.timeScale)+30000)):schedule(activate,Math.round(travel*hooks.timeScale)) };
     for (const participant of participants) {
       sessions.set(participant.role, session);
       hooks.all(participant.packet);
@@ -633,6 +642,14 @@ export function createHomeSessions(hooks: Hooks) {
     return true;
   }
 
+  function confirmArrival(role:CharacterId,socket:WebSocket,taskId:unknown,group:unknown):void{
+    const session=sessions.get(role);
+    if(!session?.arrivalReady||session.activeAt!==null||!session.participants.some(p=>p.role===role&&p.socket===socket&&p.packet.taskId===taskId&&p.packet.arrivalGroup===group)||hooks.socket(role)!==socket)return;
+    session.arrivalReady.add(role);
+    if(session.arrivalReady.size!==session.participants.length)return;
+    clearTimer(session.timer);
+    session.activate?.();
+  }
   const studyElapsed = (session: Session) => (hooks.gameTime() - session.study!.start) / hooks.timeScale;
   function sendProgress(session: Session, elapsed: number, socket?: WebSocket) {
     for (const { role, packet } of session.participants) {
@@ -684,7 +701,7 @@ export function createHomeSessions(hooks: Hooks) {
     checkpoint(next, session);
     if(session.freeRest&&session.activeAt!==null)for(const member of members)accrueRest(next,session,member,restStrength(session));
     for (const {role,packet} of members) {
-      const elapsed = session.activeAt === null ? (now()-session.started)/hooks.timeScale : Infinity;
+      const elapsed = session.activeAt === null ? (session.arrivalReady?0:(now()-session.started)/hooks.timeScale) : Infinity;
       const home=packet.home!;
       const end=home.route.path.at(-1)??home.route.from;
       const position=home.pair?.stroll&&session.activeAt!==null?
@@ -708,7 +725,7 @@ export function createHomeSessions(hooks: Hooks) {
     for (const [role,session] of sessions) {
       const original = session.participants.find(p => p.role === role)!.packet;
       const home = original.home!;
-      const elapsed = session.activeAt === null ? (now()-session.started)/hooks.timeScale : Infinity;
+      const elapsed = session.activeAt === null ? (session.arrivalReady?0:(now()-session.started)/hooks.timeScale) : Infinity;
       hooks.send(socket,{ ...original, home: { ...home, ...sampled(home,elapsed),
         question: session.study?.questions[session.study.correct] } });
       if (session.activeAt !== null)
@@ -919,7 +936,7 @@ export function createHomeSessions(hooks: Hooks) {
       for(const participant of [...session.participants]){
         const home=participant.packet.home;
         if(!home||hooks.state().world.places[participant.role]!=='home')continue;
-        const elapsed=session.activeAt===null?Math.max(0,now()-session.started)/hooks.timeScale:Infinity;
+        const elapsed=session.activeAt===null?(session.arrivalReady?0:Math.max(0,now()-session.started)/hooks.timeScale):Infinity;
         const remaining=sampled(home,elapsed).route;
         const direct=moved!==undefined&&(home.furnitureId===moved||session.plan.resource==='furniture:'+moved)
           ||fixture!==undefined&&(home.station===fixture||home.pair?.seat===fixture||fixture==='bed'&&home.pair?.bed==='starter');
@@ -937,7 +954,7 @@ export function createHomeSessions(hooks: Hooks) {
     if(session.duration-(now()-session.activeAt)<5000)return undefined;
     return {id:session.participants[0].packet.taskId,command:session.plan.command};
   }
-  return { soloCompanionTask,autoConversation,autoFamilyLeisure,stopAutoConversation,conversationActive:()=>!!conversation, diners:()=>new Map([...sessions.entries()].filter(([role,session])=>session.activeAt!==null&&(session.plan.command.type==='eat'&&!isHomeDrink(session.plan.command.recipe)||session.plan.command.type==='eat_takeout'||session.plan.command.type==='together'&&['eat','takeout','bring'].includes(session.plan.command.action)||((session.plan.command.type==='movie'||session.plan.command.type==='youtube')&&!!session.participants.find(p=>p.role===role)?.packet.home?.food&&!isHomeDrink(session.participants.find(p=>p.role===role)?.packet.home?.food)))).map(([role,session])=>{const route=session.participants.find(p=>p.role===role)!.packet.home!.route;return [role,route.path.at(-1)??route.from] as const;})),interruptLayout,busy, reserved, blocksCat:(site:CatPerch)=>[...sessions.values()].some(session=>session.participants.some(p=>p.packet.home&&catHomeSeatOverlap(site,p.role,p.packet.home))), start, cancel, replay, invitation, social, bowlingRoll, hockeyInput, poolInput, tableInput, recheckAccess, answer, checkpoint,
+  return { confirmArrival,soloCompanionTask,autoConversation,autoFamilyLeisure,stopAutoConversation,conversationActive:()=>!!conversation, diners:()=>new Map([...sessions.entries()].filter(([role,session])=>session.activeAt!==null&&(session.plan.command.type==='eat'&&!isHomeDrink(session.plan.command.recipe)||session.plan.command.type==='eat_takeout'||session.plan.command.type==='together'&&['eat','takeout','bring'].includes(session.plan.command.action)||((session.plan.command.type==='movie'||session.plan.command.type==='youtube')&&!!session.participants.find(p=>p.role===role)?.packet.home?.food&&!isHomeDrink(session.participants.find(p=>p.role===role)?.packet.home?.food)))).map(([role,session])=>{const route=session.participants.find(p=>p.role===role)!.packet.home!.route;return [role,route.path.at(-1)??route.from] as const;})),interruptLayout,busy, reserved, blocksCat:(site:CatPerch)=>[...sessions.values()].some(session=>session.participants.some(p=>p.packet.home&&catHomeSeatOverlap(site,p.role,p.packet.home))), start, cancel, replay, invitation, social, bowlingRoll, hockeyInput, poolInput, tableInput, recheckAccess, answer, checkpoint,
     automatic: (role: CharacterId) => sessions.get(role)?.participants[0]?.packet.automatic === true,
     closeInvite,
     dispose() {

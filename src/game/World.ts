@@ -94,6 +94,8 @@ import {dogBedSites,currentDogBed} from '../shared/dogBed';
 import {currentPetEquipment,petScratchPoint} from '../shared/petFurniture';
 import { PET_PERSON_CLEARANCE, separatePetBodies } from './PetTraffic';
 import { petNavigationGeometry } from './PetNavigation';
+import { doorwayRefuge, inEntryZone } from './DoorwayTraffic';
+import {newWalkStall,walkStalled,recoveryDestinationClear,type WalkStall} from './WalkRecovery';
 import { PETS, PET_IDS, PET_SPEED, PET_BOWL_CAPACITY, petHungerLevel, petApproach, type PetId, type PetAction } from '../shared/pets';
 import { findRoute, nearestClearPoint, pointIsClear, sampleWalk, segmentIsClear, type FloorRect, type WalkRoute } from './navigation';
 import { ACTIONS, itemNames, points, type ItemId as SharedItemId, type ActionId, type CharacterId, type SocialKind, type GameState, type TimedCommand } from '../shared/protocol';
@@ -308,6 +310,9 @@ export class World {
   private activeGrillRecipe: RecipeId | undefined;
   private computerScreens!:HomeComputerScreens;
   private readonly homeTasks = new Map<CharacterId, HomePresentation>();
+  private readonly homeArrived=new Set<CharacterId>();
+  private readonly gatedWalks=new Map<CharacterId,WalkStall>();
+  hasHomeArrival(role:CharacterId):boolean{return this.homeArrived.has(role);}
   private readonly mediaFoodArrived = new Set<CharacterId>();
   private readonly mediaFoodStarted = new Map<CharacterId,number>();
   private readonly hobbyWorks=new Map<CharacterId,{id:number;action:string;start:number}>();
@@ -330,6 +335,7 @@ export class World {
   private readonly starterBowls:Partial<Record<PetId,THREE.Group>>={};
   private readonly bowlHits:Partial<Record<PetId,THREE.Mesh>>={};
   private readonly bowlFood: Record<PetId, THREE.Mesh[]> = { verdell: [], simba: [] };
+  private nextDoorwayYield=0;
   private readonly collisionFlow = { vlad: residentTraffic(), alina: residentTraffic() };
   private movementDt = 1 / 60;
   private readonly steering = {
@@ -1094,6 +1100,7 @@ export class World {
     const current = () => this.homeTasks.get(role) === home;
     const arrive = () => {
       if (!current()) return;
+      this.homeArrived.add(role);
       this.sanitaryArrivals.delete(role);
       if(home.food)actor.hideFoodContainer();
       if (station === 'classroom' || station === 'lab' || station === 'workshop') {
@@ -1295,7 +1302,7 @@ export class World {
     const route=home.route.path.map(p=>new THREE.Vector3(p.x,0,p.z));
     const arrived=()=>{
       if(this.pairStages.get(role)!==stage)return;
-      stage.arrived=true;
+      stage.arrived=true;this.homeArrived.add(role);
       if(pair.motion==='breakfastReceive'&&home.furniturePose){const p=home.furniturePose;actor.setFurniturePose('sit',new THREE.Vector3(p.x,p.y,p.z),p.yaw);}
       this.playPair(role);
       this.playPair(role==='vlad'?'alina':'vlad');
@@ -1467,7 +1474,7 @@ export class World {
   private clearHomeTask(role: CharacterId): boolean {
     const home = this.homeTasks.get(role);
     if (!home) return false;
-    this.homeTasks.delete(role);this.sanitaryArrivals.delete(role);this.sanitaryPhase.delete(role);this.careElapsed.delete(role);this.hobbyWorks.delete(role);this.mediaFoodArrived.delete(role);this.mediaFoodStarted.delete(role);
+    this.homeArrived.delete(role);this.homeTasks.delete(role);this.sanitaryArrivals.delete(role);this.sanitaryPhase.delete(role);this.careElapsed.delete(role);this.hobbyWorks.delete(role);this.mediaFoodArrived.delete(role);this.mediaFoodStarted.delete(role);
     this.poolMotions.delete(role);
     if(home.pair?.motion==='venue'&&this.remote){delete this.remote.root.userData.venuePlay;this.actors[role].setPose('idle');}
     this.pairStages.delete(role);
@@ -1485,7 +1492,9 @@ export class World {
   }
 
   previewSalonResult(result?:import('./SalonArt').SalonVisual){if(this.place==='salon'&&this.remote){this.remote.root.userData.salonPreview=result;}}
-  startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation): boolean {
+  startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation, arrivalGroup?:number): boolean {
+    this.gatedWalks.delete(role);this.homeArrived.delete(role);
+    if(arrivalGroup!==undefined)this.gatedWalks.set(role,newWalkStall());
     if (this.household && this.household.world.places[role] !== this.place) return true;
     this.closeStorage(role);
     if(command.type==='together')return home?.pair?this.startPair(role,command.action,home):false;
@@ -1790,7 +1799,7 @@ export class World {
     if(this.place==='salon'&&role==='alina'){if(this.remote)delete this.remote.root.userData.salonAction;this.actors[role].setPose('idle');}
     if(this.place==='barber'&&role==='vlad'){if(this.remote)delete this.remote.root.userData.barberAction;this.actors[role].setPose('idle');}
     this.computerScreens.endTask(role);
-    this.preparations.delete(role);
+    this.gatedWalks.delete(role);this.preparations.delete(role);
     this.endDogBath(role);
     const dishes = this.dishTasks.delete(role);
     if (this.household && this.household.world.places[role] !== this.place) return;
@@ -1819,7 +1828,7 @@ export class World {
     if(this.place==='resort'&&this.remote?.root.userData.resortPetOwner===role){delete this.remote.root.userData.resortPetAction;delete this.remote.root.userData.resortPetOwner;}
     if(this.place==='barber'&&role==='vlad'){if(this.remote)delete this.remote.root.userData.barberAction;this.actors[role].setPose('idle');}
     this.computerScreens.endTask(role);
-    this.preparations.delete(role);
+    this.gatedWalks.delete(role);this.preparations.delete(role);
     this.endDogBath(role);
     this.dishTasks.delete(role);
     if (this.household && this.household.world.places[role] !== this.place) return;
@@ -2375,12 +2384,13 @@ export class World {
       const body = neighbor.bodyPosition(this.otherBody);
       bodies.push({ position: { x: body.x, z: body.z }, clearance: RESIDENT_CLEARANCE, person:true, moving:neighbor.isWalking() });
     }
-    // People choose a side-step around a pet, never push the pet away.
+    // People choose a side-step around a pet. At the entrance a free pet
+    // can walk to a refuge; neither body is pushed through furniture.
     // Sweep against both animals and the other resident simultaneously, so
     // avoiding Simba cannot steer the player through Verdell (or Alina).
     if (this.place === 'home') for (const id of PET_IDS) {
       const pet = this.pets[id].root;
-      if (pet.visible) bodies.push({
+      if (pet.visible && this.pets[id].isGroundTrafficBody()) bodies.push({
         position: { x: pet.position.x, z: pet.position.z },
         clearance: PET_PERSON_CLEARANCE,
       });
@@ -2602,7 +2612,7 @@ export class World {
     this.grillCooking = false;
     this.kitchenCooking=false;
     this.kitchenEffects.root.visible=false;
-    this.homeTasks.clear();this.hobbyWorks.clear();this.poolMotions.clear();this.mediaFoodArrived.clear();this.mediaFoodStarted.clear();
+    this.gatedWalks.clear();this.homeArrived.clear();this.homeTasks.clear();this.hobbyWorks.clear();this.poolMotions.clear();this.mediaFoodArrived.clear();this.mediaFoodStarted.clear();
     this.neighborhoodView=false;
     this.frameDistrictResident();
     this.neighborBodies=[];
@@ -2885,7 +2895,9 @@ export class World {
       this.bowlFood[id].forEach((piece,index) => {const angle=index/PET_BOWL_CAPACITY*Math.PI*2;piece.position.set(station.point.x+Math.cos(angle)*.075,station.foodY,station.point.z+Math.sin(angle)*.075);piece.visible = index < state.petBowls[id]; });
       const pet = this.pets[id];
       pet.setHomeToyAvailability(this.petGeometry.obstacles,this.petGeometry.floor,state.pets[id].ownedToys);
+      // A brief local clearance walk must not be reset by life snapshots.
       const candidate = state.pets[id].routine;
+      if(pet.doorwayYielding()&&pet.root.visible&&(!candidate||candidate.kind==='wander'||candidate.kind==='sleep'))continue;
       const dogSite=candidate?.kind==='bedTogether'&&candidate.dogBed&&candidate.equipment?currentDogBed(state,candidate.equipment.id,candidate.dogBed.bed):undefined;
       const routine = candidate && (candidate.kind==='perch' &&
         (!candidate.perch||!currentCatPerch(state.furnishing,candidate.perch)) ||
@@ -3181,6 +3193,25 @@ export class World {
       request.resolve(null);
     }catch{request.resolve(null);}
   }
+  private recoverPairWalk(role:CharacterId,dt:number):void{
+    const stall=this.gatedWalks.get(role);
+    if(!stall||this.homeArrived.has(role)){this.gatedWalks.delete(role);return;}
+    if(dt<=0||this.paused||!this.homeTasks.has(role)||this.preparations.has(role))return;
+    const actor=this.actors[role],target=actor.walkingTarget(),goal=actor.walkingDestination();
+    if(!target||!goal)return;
+    if(!walkStalled(stall,actor.root.position,target,dt))return;
+    // The fallback is a discrete arrival, not walking through a wall.
+    // Never use the partner's coordinates or an occupied destination.
+    const other=this.actors[role==='vlad'?'alina':'vlad'];
+    const bodies:{position:Point;clearance:number}[]=[];
+    if(other.root.visible)bodies.push({position:other.bodyPosition(new THREE.Vector3()),clearance:.54});
+    if(this.place==='home')for(const id of PET_IDS){const pet=this.pets[id];if(pet.root.visible&&pet.isGroundTrafficBody())bodies.push({position:pet.root.position,clearance:PET_PERSON_CLEARANCE});}
+    for(const body of this.neighborBodies)bodies.push(body);
+    if(!recoveryDestinationClear(goal,this.currentObstacles(),floorFor(this.place),bodies)){stall.seconds=5.25;return;}
+    resetResidentTraffic(this.collisionFlow[role]);
+    this.gatedWalks.set(role,newWalkStall());
+    actor.recoverWalk();
+  }
   private animate = (): void => {
     requestAnimationFrame(this.animate);
     if (this.graphicsLost) return;
@@ -3312,6 +3343,7 @@ export class World {
       const sanitaryPhase=this.sanitaryPhase.get(id);
       if(sanitaryPhase){const elapsed=Math.max(0,(now-sanitaryPhase.last)/1000);sanitaryPhase.last=now;if(!this.paused)sanitaryPhase.elapsed+=elapsed;if(sanitaryActive&&!this.paused)actor.syncSanitaryElapsed(Math.max(0,sanitaryPhase.elapsed-sanitaryDt));}
       actor.update(sanitaryDt,this.steering[id],timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
+      this.recoverPairWalk(id,coffeeDt);
       // The ceramic plate stays while its food gets smaller with each bite.
       // Inventory is only consumed by the server after the timed task finishes.
       const elapsed = actor.eatingElapsed();
@@ -3484,6 +3516,19 @@ export class World {
         return { x: body.x, z: body.z };
       });
       const geometry = this.petGeometry;
+      // A doorway is a shared passage, not a resting location. Give a walking
+      // resident priority by routing free ground pets to a real clear refuge.
+      if(!this.paused&&this.visualSeconds>=this.nextDoorwayYield){
+        this.nextDoorwayYield=this.visualSeconds+.45;
+        const walkers=(['vlad','alina'] as const).map(r=>this.actors[r]).filter(a=>a.root.visible&&a.isWalking()&&inEntryZone(a.root.position,2.4));
+        if(walkers.length)for(const id of PET_IDS){
+          const pet=this.pets[id],other=this.pets[id==='simba'?'verdell':'simba'];
+          if(!pet.root.visible||!inEntryZone(pet.root.position,1.1)||!pet.canYieldDoorway()||pet.doorwayYielding())continue;
+          const blockers=[...people,...(other.root.visible?[other.root.position]:[])];
+          const path=doorwayRefuge(pet.root.position,blockers,geometry.obstacles,geometry.floor);
+          if(path)pet.yieldDoorway(path);
+        }
+      }
       // The remaining pet still needs human collision avoidance while its
       // companion is walking, at the groomer or visiting the vet.
       if(!dog.root.visible||!cat.root.visible){

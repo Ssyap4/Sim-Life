@@ -11,7 +11,7 @@ import {createHomeSessions} from '../homeSessions';
 import {planTask} from '../tasks';
 import {applyTvFood} from '../food';
 
-function rig(portions=2,connected=true){
+function rig(portions=2,connected=true,requirePairArrival=false){
   let state=initialState(),now=0,id=0;
   if(connected)for(const service of ['netflix','youtube'] as const){
     const r=applyServiceCommand(state,'vlad',{type:'service_connect',service});
@@ -24,7 +24,7 @@ function rig(portions=2,connected=true){
   const sockets={vlad:{readyState:WebSocket.OPEN} as WebSocket,alina:{readyState:WebSocket.OPEN} as WebSocket};
   const packets:ServerPacket[]=[];
   const timers=new Map<ReturnType<typeof setTimeout>,{at:number;cb:()=>void}>();
-  const s=createHomeSessions({state:()=>state,save:next=>{state=next;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),socket:r=>sockets[r],busy:()=>false,prepare:()=>{},nextId:()=>++id,timeScale:1,gameTime:()=>gameMinutes(state.clock),now:()=>now,resourceBusy:()=>false,
+  const s=createHomeSessions({requirePairArrival,state:()=>state,save:next=>{state=next;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),socket:r=>sockets[r],busy:()=>false,prepare:()=>{},nextId:()=>++id,timeScale:1,gameTime:()=>gameMinutes(state.clock),now:()=>now,resourceBusy:()=>false,
     schedule:(cb,ms)=>{const h=++id as unknown as ReturnType<typeof setTimeout>;timers.set(h,{at:now+ms,cb});return h;},clearTimer:h=>{timers.delete(h);}});
   const advance=(ms:number)=>{const end=now+ms;while(true){const next=[...timers.entries()].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;timers.delete(next[0]);now=next[1].at;next[1].cb();}now=end;};
   const arrive=()=>{const next=[...timers.values()].sort((a,b)=>a.at-b.at)[0];assert.ok(next);advance(next.at-now);assert.ok(packets.some(p=>p.type==='task_active'));};
@@ -256,5 +256,44 @@ test('068 paired resumes from lesser shared bookmark; food remains a new full se
   assert.ok(r.s.start(['vlad'],withFood,r.sockets.vlad));const f=[...r.packets].reverse().find(p=>p.type==='task_started');assert.ok(f?.type==='task_started');assert.equal(f.durationMs,120000);assert.equal(f.home?.foodMs,90000);
   r.arrive();r.advance(90000);assert.equal(r.state().takeout.pizzaCheese,1);r.s.cancel('vlad','break');assert.equal(r.state().mediaLibrary?.unfinished?.vlad[0].seconds,90);
   assert.ok(r.s.start(['vlad'],plan,r.sockets.vlad));r.arrive();r.advance(30000);assert.equal(r.state().takeout.pizzaCheese,1);assert.equal(r.state().mediaLibrary?.history.vlad.length,1);
+ }finally{r.s.dispose();}
+});
+
+test('paired arrival barrier: no playback or food reward before both authenticated devices confirm',()=>{
+ const r=rig(2,true,true);
+ try{
+  r.invite('youtube');
+  const tasks=r.packets.filter((p):p is Extract<ServerPacket,{type:'task_started'}>=>p.type==='task_started');
+  const v=tasks.find(p=>p.role==='vlad')!,a=tasks.find(p=>p.role==='alina')!;
+  assert.ok(v.arrivalGroup!==undefined);assert.equal(v.arrivalGroup,a.arrivalGroup);
+  r.advance(15000);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  r.s.confirmArrival('vlad',r.sockets.alina,v.taskId,v.arrivalGroup);
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId+100,v.arrivalGroup);
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId,v.arrivalGroup);
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId,v.arrivalGroup);
+  r.advance(5000);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  assert.equal(r.state().takeout.pizzaCheese,2);
+  r.s.confirmArrival('alina',r.sockets.alina,a.taskId,a.arrivalGroup);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,2);
+  r.advance(89999);assert.equal(r.state().takeout.pizzaCheese,2);
+  r.advance(1);assert.equal(r.state().takeout.pizzaCheese,0);
+  assert.equal(r.packets.filter(p=>p.type==='task_ended'&&p.outcome==='completed').length,2);
+ }finally{r.s.dispose();}
+});
+test('paired arrival timeout cancels both participants without granting food or rewards',()=>{
+ const r=rig(2,true,true);
+ try{
+  r.invite('youtube');
+  const v=r.packets.find(p=>p.type==='task_started'&&p.role==='vlad');
+  assert.ok(v?.type==='task_started');
+  r.s.confirmArrival('vlad',r.sockets.vlad,v.taskId,v.arrivalGroup);
+  r.advance(120000);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  assert.equal(r.packets.filter(p=>p.type==='task_ended'&&p.outcome==='cancelled').length,2);
+  assert.equal(r.state().takeout.pizzaCheese,2);
+  assert.equal(r.state().characters.vlad.hunger,10);
+  assert.equal(r.s.busy('vlad'),false);assert.equal(r.s.busy('alina'),false);
  }finally{r.s.dispose();}
 });
