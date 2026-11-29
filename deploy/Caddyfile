@@ -1,0 +1,17 @@
+# Staging / private-access perimeter. Require Caddy >=2.8.
+# Supply real DNS site, loopback upstream and strong bcrypt hashes via protected environment.
+{$SIMOURHOME_SITE} {
+    basic_auth {
+        vlad {$SIMOURHOME_VLAD_HASH}
+        alina {$SIMOURHOME_ALINA_HASH}
+    }
+    header {
+        X-Content-Type-Options nosniff
+        Referrer-Policy no-referrer
+        X-Frame-Options DENY
+        >Cache-Control "private, no-store"
+    }
+    reverse_proxy 127.0.0.1:{$SIMOURHOME_UPSTREAM_PORT} {
+        header_up -Authorization
+    }
+}

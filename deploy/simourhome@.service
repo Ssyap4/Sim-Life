@@ -1,0 +1,24 @@
+[Unit]
+Description=SimOurHome %i (private HTTPS upstream)
+After=network.target
+
+[Service]
+Type=simple
+User=simourhome-%i
+Group=simourhome-%i
+WorkingDirectory=/opt/simourhome/%i/current
+EnvironmentFile=/etc/simourhome/%i.env
+ExecStart=/usr/bin/node --import tsx server/index.ts
+Restart=on-failure
+RestartSec=3
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+StateDirectory=simourhome/%i
+ReadWritePaths=/var/lib/simourhome/%i
+
+[Install]
+WantedBy=multi-user.target

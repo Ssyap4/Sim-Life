@@ -1,0 +1,44 @@
+name: SimOurHome private HTTPS staging QA
+on:
+  push:
+    branches: [feat/mobile-install-074]
+    paths: ['deploy/**','scripts/qa-proxy-074.mjs','.github/workflows/proxy-074.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proxy:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: bash -n deploy/backup-offline.sh
+      - name: Test actual TLS proxy and admission
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          trap 'docker rm -f simourhome-074-caddy >/dev/null 2>&1 || true; rm -rf "$tmp"' EXIT
+          docker pull caddy:2.10.2
+          password="$(openssl rand -hex 24)"
+          echo "::add-mask::$password"
+          hash="$(docker run --rm caddy:2.10.2 caddy hash-password --plaintext "$password")"
+          export QA_PROXY_PASSWORD="$password"
+          export SIMOURHOME_VLAD_HASH="$hash" SIMOURHOME_ALINA_HASH="$hash"
+          export SIMOURHOME_SITE="https://localhost:8443" SIMOURHOME_UPSTREAM_PORT=3111
+          sed '/^{$SIMOURHOME_SITE} {/a\    tls internal' deploy/Caddyfile > "$tmp/Caddyfile"
+          docker run -d --name simourhome-074-caddy --network host \
+            -e SIMOURHOME_SITE -e SIMOURHOME_UPSTREAM_PORT -e SIMOURHOME_VLAD_HASH -e SIMOURHOME_ALINA_HASH \
+            -v "$tmp/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2.10.2
+          for i in $(seq 1 30); do
+            if docker cp simourhome-074-caddy:/data/caddy/pki/authorities/local/root.crt "$tmp/root.crt" 2>/dev/null; then break; fi
+            sleep 1
+          done
+          test -s "$tmp/root.crt"
+          export QA_PROXY_CA="$tmp/root.crt"
+          node --import tsx scripts/qa-proxy-074.mjs
