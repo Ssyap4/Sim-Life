@@ -1,6 +1,8 @@
 plugins { id 'com.android.application' }
 
+def localPackage = providers.gradleProperty('localPackage').orNull == 'true'
 def configuredOrigin = providers.gradleProperty('homeOrigin').orNull
+if (localPackage && configuredOrigin) throw new GradleException('Local packaging cannot also set a cloud origin')
 def homeOrigin = configuredOrigin ?: 'https://simourhome.invalid/'
 if (!(homeOrigin ==~ /https:\/\/[a-zA-Z0-9][a-zA-Z0-9.-]*(?::[0-9]{1,5})?\//)) {
     throw new GradleException('homeOrigin must be an HTTPS origin with a trailing slash, no path or credentials')
@@ -15,6 +17,7 @@ android {
         versionCode 1
         versionName '0.74.0'
         buildConfigField 'String', 'HOME_ORIGIN', '"' + homeOrigin + '"'
+        buildConfigField 'boolean', 'LOCAL_PACKAGE', localPackage.toString()
     }
     buildFeatures { buildConfig true }
     buildTypes {
@@ -35,7 +38,7 @@ android {
 androidComponents {
     beforeVariants(selector().withBuildType('release')) { variant ->
         // No production artifact against an invented or placeholder server.
-        if (!configuredOrigin || homeOrigin.toLowerCase().contains('.invalid')) variant.enable = false
+        if (!localPackage && (!configuredOrigin || homeOrigin.toLowerCase().contains('.invalid'))) variant.enable = false
     }
 }
 dependencies { testImplementation 'junit:junit:4.13.2' }

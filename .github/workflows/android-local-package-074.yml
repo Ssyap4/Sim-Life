@@ -1,0 +1,55 @@
+name: SimOurHome Android offline packaging template
+on:
+  push:
+    branches: [feat/single-code-074, feat/mobile-install-074]
+    paths: ['android/**', '.github/workflows/android-local-package-074.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unsigned-template:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android SDK packages
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then manager="$(find "$sdk/cmdline-tools" -type f -path '*/bin/sdkmanager' -print | sort -V | tail -n 1)"; fi
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          "$manager" --sdk_root="$sdk" 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Build unsigned shell without private origin
+        working-directory: android
+        run: gradle --no-daemon -PlocalPackage=true :app:testDebugUnitTest :app:lintRelease :app:assembleRelease
+      - name: Verify template and collect portable signer
+        shell: bash
+        run: |
+          set -euo pipefail
+          apk=android/app/build/outputs/apk/release/app-release-unsigned.apk
+          test -f "$apk"
+          "$ANDROID_HOME/build-tools/35.0.0/zipalign" -c -P 16 -v 4 "$apk"
+          if "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"; then echo "Unexpected signature"; exit 1; fi
+          if unzip -Z1 "$apk" | grep -Fx assets/home-origin.txt; then echo "Unexpected private origin"; exit 1; fi
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk"
+          mkdir -p package-template
+          cp "$apk" package-template/simourhome-unsigned.apk
+          cp "$ANDROID_HOME/build-tools/35.0.0/lib/apksigner.jar" package-template/
+          printf "%s\n" "$GITHUB_SHA" > package-template/build-commit.txt
+          (cd package-template && sha256sum simourhome-unsigned.apk apksigner.jar > SHA256SUMS)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-074-unsigned-template
+          path: package-template/
+          retention-days: 7
+          if-no-files-found: error

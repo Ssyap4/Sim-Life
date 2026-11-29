@@ -29,13 +29,25 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 import java.io.ByteArrayInputStream;
+import java.io.InputStream;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 
 public final class MainActivity extends Activity {
     private static final int GREEN = Color.rgb(32,59,51);
     private static final int GOLD = Color.rgb(232,198,139);
-    private final OriginPolicy origin = new OriginPolicy(BuildConfig.HOME_ORIGIN);
+    private OriginPolicy origin;
+    private OriginPolicy packagedOrigin() {
+        if (!BuildConfig.LOCAL_PACKAGE) return new OriginPolicy(BuildConfig.HOME_ORIGIN);
+        try (InputStream input = getAssets().open("home-origin.txt")) {
+            byte[] data = new byte[256];
+            int count = 0, n;
+            while (count < data.length && (n = input.read(data, count, data.length-count)) > 0) count += n;
+            if (count == 0 || count == data.length) return null;
+            return OriginPolicy.fromPackagedText(new String(data, 0, count, StandardCharsets.US_ASCII));
+        } catch (IOException | IllegalArgumentException ex) { return null; }
+    }
     private FrameLayout root;
     private LinearLayout cover;
     private TextView message;
@@ -61,7 +73,7 @@ public final class MainActivity extends Activity {
         });
         setContentView(root);
         createCover();
-        createWeb();
+        origin = packagedOrigin();
         openHome();
     }
 
@@ -139,6 +151,7 @@ public final class MainActivity extends Activity {
             }
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response) {
                 if (request.isForMainFrame() && response.getStatusCode() >= 400) {
+                    if (origin.allows(request.getUrl().toString()) && "/admission/login".equals(request.getUrl().getPath()) && (response.getStatusCode()==401||response.getStatusCode()==429))return;
                     if(response.getStatusCode()==401 && accessChallenge!=null)return;
                     showFailure(response.getStatusCode()==401 ?
                             "Для входа нужен доступ к домашнему серверу." : "Сервер пока недоступен.");
@@ -212,12 +225,13 @@ public final class MainActivity extends Activity {
 
     private void openHome() {
         cancelPrivateAccess();
+        if (origin == null) { showFailure("\u0410\u0434\u0440\u0435\u0441 \u0434\u043e\u043c\u0430 \u043d\u0435 \u043d\u0430\u0441\u0442\u0440\u043e\u0435\u043d."); return; }
         if (web == null) createWeb();
         failed=false;
-        message.setText(BuildConfig.HOME_ORIGIN.endsWith(".invalid/") ?
+        message.setText(origin.root().endsWith(".invalid/") ?
                 "Тестовая оболочка. Адрес домашнего сервера ещё не настроен." : "Открываем ваш мир…");
         retry.setVisibility(View.GONE); cover.setVisibility(View.VISIBLE);
-        if (BuildConfig.HOME_ORIGIN.endsWith(".invalid/")) {
+        if (origin.root().endsWith(".invalid/")) {
             showFailure("Тестовая оболочка. Адрес домашнего сервера ещё не настроен.");
             return;
         }

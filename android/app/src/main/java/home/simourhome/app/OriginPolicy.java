@@ -15,6 +15,13 @@ final class OriginPolicy {
         root = uri;
     }
 
+    static OriginPolicy fromPackagedText(String value) {
+        if (value == null || !value.matches("https://[a-z0-9][a-z0-9.-]*(?::[0-9]{1,5})?/")) throw new IllegalArgumentException("Invalid packaged origin");
+        OriginPolicy result = new OriginPolicy(value);
+        if (result.root.getHost().endsWith(".invalid") || result.root.getHost().endsWith(".")) throw new IllegalArgumentException("Placeholder origin");
+        return result;
+    }
+
     String root() { return root.toASCIIString(); }
 
     boolean allows(String target) {

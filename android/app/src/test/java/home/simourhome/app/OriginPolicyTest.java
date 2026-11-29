@@ -4,6 +4,15 @@ import org.junit.Test;
 import static org.junit.Assert.*;
 
 public class OriginPolicyTest {
+    @Test public void packagedOriginMustBeFixedAndReal() {
+        OriginPolicy policy=OriginPolicy.fromPackagedText("https://home.example/");
+        assertTrue(policy.allows("https://home.example/sync"));
+        assertFalse(policy.allows("https://other.example/"));
+        for (String value : new String[]{null,"","https://simourhome.invalid/","https://home.example./","https://home.example/\n","https://home.example/path","http://home.example/","https://user@home.example/","https://home.example:99999/"}) {
+            try { OriginPolicy.fromPackagedText(value); fail(String.valueOf(value)); }
+            catch (IllegalArgumentException expected) {}
+        }
+    }
     @Test public void acceptsOnlyExactHttpsOrigin() {
         OriginPolicy policy = new OriginPolicy("https://home.example/");
         for (String url : new String[]{"https://home.example/","https://HOME.EXAMPLE:443/assets/game.js",
