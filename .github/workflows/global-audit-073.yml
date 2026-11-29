@@ -20,6 +20,11 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+      - name: Repeated bed reservation regression
+        run: |
+          for i in 1 2 3; do
+            node --import tsx --test --test-name-pattern='071 automatic sleep selects another bed' server/tests/autonomy.test.ts || exit 1
+          done
       - name: Complete server suite
         shell: bash
         run: |
