@@ -67,6 +67,7 @@ import { BATH_FIXTURES, DINING_TOP, GRILL_WORK, LOUNGE_HOOKAH, HOME_FLOOR, HOME_
   KITCHEN_ACTIONS, KITCHEN_WORK, HOME_YARD, homeSeat, type BathFixture, type HomeLeisure } from '../shared/home';
 import * as THREE from 'three';
 import {stopUfcHighlight} from './UfcHighlights';
+import {diagnostics} from '../core/diagnostics';
 import {spaSwimFrame} from '../shared/spa';
 import { graphicsProfile, showGraphicsProblem, clearGraphicsProblem, isBlankGraphicsFrame, AdaptiveGraphics, worldPixelRatio } from './GraphicsCompatibility';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
@@ -403,11 +404,13 @@ export class World {
       throw error;
     }
     canvas.addEventListener('webglcontextlost', event => {
+      diagnostics.event('contextLost');
       event.preventDefault(); // permit the browser to restore the context
       this.graphicsLost = true;
       showGraphicsProblem(canvas, 'Графический контекст был потерян.');
     });
     canvas.addEventListener('webglcontextrestored', () => {
+      diagnostics.event('contextRestored');
       this.graphicsLost = false;
       this.graphicsChecked = false;
       this.graphicsStartedAt = performance.now();
@@ -516,6 +519,7 @@ export class World {
 
   private bindCanvasInput(): void {
     const gate = new CanvasGestureGate();
+    let lastCameraDiagnostic=-Infinity;
     const contact = (event: PointerEvent): PointerContact => ({
       id: event.pointerId, x: event.clientX, y: event.clientY,
       type: event.pointerType === 'touch' ? 'touch' :
@@ -548,6 +552,7 @@ export class World {
         return;
       }
       if ((this.followingPlayer || this.followingPair) && (event.buttons || event.pointerType === 'touch')) this.setFollowPlayer(false);
+      if(diagnostics.enabled&&(event.buttons||event.pointerType==='touch')&&performance.now()-lastCameraDiagnostic>500){lastCameraDiagnostic=performance.now();diagnostics.event('camera');}
       if (motion.twistRadians)
         this.controls.rotateLeft(-motion.twistRadians);
       if (event.pointerType === 'mouse' && this.furnishingGhost &&
@@ -2491,6 +2496,7 @@ export class World {
     const obstacles = this.currentObstacles();
     const from = nearestClearPoint(actor.root.position, obstacles, floorFor(this.place));
     const to = nearestClearPoint(target, obstacles, floorFor(this.place));
+    const routeStarted=diagnostics.start();
     let path = from && to ? findRoute(from, to, obstacles, floorFor(this.place)) : null;
     if(this.place==='spa'&&from&&to){
       const peer=this.actors[role==='vlad'?'alina':'vlad'];
@@ -2500,6 +2506,7 @@ export class World {
         path=findRoute(from,to,occupied,floorFor(this.place))??path;
       }
     }
+    diagnostics.duration('route',routeStarted);
     if (!path) return false;
     actor.walkPath(path.map(p => new THREE.Vector3(p.x, 0, p.z)), onArrive);
     return true;
@@ -3253,7 +3260,7 @@ export class World {
     this.visualSeconds += dt;
     if (this.viewport?.compact) {
       const nextQuality=this.adaptiveGraphics.update(qualitySample,this.graphics,this.quality,this.fittingStage?'fitting':this.place);
-      if(nextQuality!==this.quality){this.quality=nextQuality;this.refreshViewport();}
+      if(nextQuality!==this.quality){this.quality=nextQuality;this.refreshViewport();diagnostics.event('quality',nextQuality==='low'?1:nextQuality==='standard'?2:3,this.renderer.getPixelRatio()*100);}
     }else this.adaptiveGraphics.reset();
     this.movementDt=dt;
     if(this.household){
@@ -3862,6 +3869,7 @@ export class World {
       const shuttle=this.stableParts.get(this.remote.stations.get('park-badminton'),'Park shuttlecock');
       if(shuttle){shuttle.visible=this.badmintonStarted!==null&&[...this.pairStages.values()].some(p=>p.action==='parkBadminton'&&p.playing);if(shuttle.visible){const f=badmintonShuttle(this.visualSeconds-this.badmintonStarted!,this.homeTasks.get('vlad')?.pair?.badmintonWinner??this.homeTasks.get('alina')?.pair?.badmintonWinner);shuttle.position.set(f.x,f.y,f.z);shuttle.quaternion.setFromUnitVectors(this.frameDown,this.frameShuttleDirection.set(f.dx,f.dy,f.dz).normalize());}}
     }
+    const drawStarted=diagnostics.start();
     try {
       if(this.fittingStage){
         const canvas=this.canvas.getBoundingClientRect();
@@ -3869,6 +3877,7 @@ export class World {
         this.fittingStage.frame(canvas.width,canvas.height,panel?(panel.top-canvas.top)/canvas.height:.64);
         this.renderer.render(this.fittingStage.scene,this.fittingStage.camera);
       }else {this.renderer.render(this.scene, this.camera);this.finishPhoto();}
+      diagnostics.duration('draw',drawStarted);
       if(this.graphics.android && !this.graphicsChecked && now - this.graphicsStartedAt > 4000){
         const gl=this.renderer.getContext();
         const actual=gl.getContextAttributes();
@@ -3893,6 +3902,7 @@ export class World {
       }
     } catch (error) {
       this.graphicsLost = true;
+      diagnostics.event('error');
       console.error('WebGL rendering failed', error);
       showGraphicsProblem(this.canvas, 'Видеодрайвер прервал отрисовку.');
     }
@@ -3902,6 +3912,7 @@ export class World {
       this.canvas.dataset.resourceReport=JSON.stringify({place:this.place,revision:this.household?.revision,geometries:info.memory.geometries,textures:info.memory.textures,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid])});
     }
+    if(diagnostics.enabled)diagnostics.duration('frameWork',now,40);
     if(!this.graphicsLost)this.onRenderedFrame?.(now, this.renderer.info.render.calls, this.renderer.info.render.triangles,this.fittingStage?'fitting':this.place);
   };
 }

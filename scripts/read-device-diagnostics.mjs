@@ -1,0 +1,18 @@
+import {existsSync,readFileSync} from 'node:fs';
+import {join} from 'node:path';
+const [root,role='vlad']=process.argv.slice(2);
+if(!root||!['vlad','alina'].includes(role))throw Error('Usage: node scripts/read-device-diagnostics.mjs <game-data> [vlad|alina]');
+const dir=join(root,'device-diagnostics');
+const rows=[];
+for(const name of [role+'.previous.jsonl',role+'.jsonl']){
+ const p=join(dir,name);if(!existsSync(p))continue;
+ for(const line of readFileSync(p,'utf8').split(/\r?\n/)){try{rows.push(JSON.parse(line));}catch{}}
+}
+if(!rows.length){console.log('NO_DIAGNOSTICS');process.exit(0);}
+const session=rows.at(-1).session;
+const latest=rows.filter(r=>r.session===session);
+const events=latest.flatMap(r=>r.events).sort((a,b)=>a[0]-b[0]);
+const frames=events.filter(e=>e[1]==='frame');
+const slow=events.filter(e=>['gap','timerLag','frameWork','draw','sync','packet','parse','route'].includes(e[1])).sort((a,b)=>b[2]-a[2]).slice(0,40);
+const counts=Object.fromEntries([...new Set(events.map(e=>e[1]))].map(k=>[k,events.filter(e=>e[1]===k).length]));
+console.log(JSON.stringify({role,session,firstReceived:new Date(latest[0].received).toISOString(),lastReceived:new Date(latest.at(-1).received).toISOString(),batches:latest.length,events:events.length,counts,boot:events.filter(e=>['start','bootAssets','bootWorld','ready'].includes(e[1])),frames:frames.map(e=>({atMs:e[0],fps:e[2]/10,worstMs:e[3],calls:e[4],triangles:e[5]})),slow,markers:events.filter(e=>['contextLost','contextRestored','scope','quality','disconnect','error','rejection'].includes(e[1]))},null,2));

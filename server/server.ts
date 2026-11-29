@@ -1,4 +1,5 @@
 import {chooseStaticEncoding,type StaticEncoding} from './staticEncoding';
+import {DiagnosticStore} from './diagnostics';
 import {coveringById} from '../src/shared/renovation';
 import {isDogAgility,agilityCueQuality} from '../src/shared/dogAgility';
 import {autoPetAvailable,activityIdentity,rememberFull,rankFull,rankCareChoices,fullIdleChoices,type FullHistory} from '../src/shared/fullAutonomy';
@@ -167,6 +168,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (!Number.isFinite(scale) || scale <= 0 || scale > maxScale) throw new Error('Invalid task time scale');
   const files = openServerFiles(options.dataDir ?? resolve('server-data'));
   const devices = openDevices(files.dataDir);
+  const diagnostics=new DiagnosticStore(files.dataDir);
   const admittedSockets=new Map<WebSocket,{role:CharacterId;token:string}>();
   const admission=options.publicAdmission&&publicOrigin?createAdmission(publicOrigin.origin,files.access,devices,token=>{
     for(const [socket,session] of admittedSockets)if(session.token===token)socket.close(1008,'Private session expired');
@@ -1292,6 +1294,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
       if(admission&&(!admitted||!devices.verify(role,admitted.token))){socket.close(1008,'Private session expired');return;}
       if(active.get(role)!==socket)return;
+      if(message.type==='diagnostic_batch'){diagnostics.accept(role,message);return;}
       if(message.type==='game_cheat_money'||message.type==='game_cheat_needs'){
         if(message.type==='game_cheat_needs'&&typeof message.enabled!=='boolean')return;
         if(message.type==='game_cheat_money'&&!Number.isSafeInteger(state.money+100000))return;

@@ -1600,3 +1600,5 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 .connection-notice small{font-size:11px;line-height:1.35;color:#d4e4db}
 .connection-notice button{flex:none;min-height:44px;padding:8px 11px;border:1px solid #cce2d3;border-radius:11px;background:#e3f0e7;color:#284638;font-weight:800}
 .connection-notice button:disabled{opacity:.55;cursor:default}
+
+.diagnostic-indicator{position:fixed;top:max(4px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:190;pointer-events:none;background:#203d31;color:#fff;font:700 10px system-ui;padding:3px 7px;border-radius:6px;opacity:.85;}

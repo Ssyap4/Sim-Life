@@ -1,4 +1,5 @@
 import './renovation.css';
+import {diagnostics} from './core/diagnostics';
 import {version as appVersion} from '../package.json';
 import {isDogAgility,DOG_AGILITY} from './shared/dogAgility';
 import {catManualToys,type CatPlayCommand} from './shared/petToys';
@@ -820,7 +821,8 @@ function render(reset = false): void {
       beginSceneTransition(place);
       statusEl.textContent = PLACES[place].name;
     }
-    world.syncHousehold(state, active, reset, online);
+    const syncStarted=diagnostics.start();
+    try{world.syncHousehold(state, active, reset, online);}finally{diagnostics.duration('sync',syncStarted);}
     for(const role of ['vlad','alina'] as const)syncResidentLook(role);
     locationUI.refresh(state, active);
     mapBtn.setAttribute('aria-label', 'Карта района. Сейчас: ' + PLACES[place].name);
@@ -1094,6 +1096,7 @@ document.body.append(connectionNotice);
 
 const net = new LiveConnection({
   onConnectionPhase(phase){
+    if(phase==='offline'||phase==='connecting')diagnostics.event(phase);
     const show=!!active&&phase!=='ready'&&phase!=='stopped';
     connectionNotice.hidden=!show;
     app!.inert=show;
@@ -1103,6 +1106,7 @@ const net = new LiveConnection({
     }
   },
   onReady(role, household, players) {
+    diagnostics.event('ready');
     if(state&&household.householdGeneration&&state.householdGeneration!==household.householdGeneration){location.reload();return;}
     gameSettingsStatus={resetAvailable:false};
     photoSession++;photoPanel.hidden=true;
@@ -1201,6 +1205,7 @@ const net = new LiveConnection({
     world.setTimeOfDay(displayClock.read(performance.now()));
   },
   onDisconnect() {
+    diagnostics.event('disconnect');
     gameSettingsStatus={resetAvailable:false};phone.refresh();
     resetSceneTransition();
     closeCatPlay();
@@ -1917,11 +1922,16 @@ function openActions(item: ItemId): void {
 async function initializeWorld(app: HTMLDivElement): Promise<void> {
   try {
     const params = new URLSearchParams(window.location.search);
+    diagnostics.configure(batch=>net.diagnosticBatch(batch));
+    if(params.get('diagnostics')==='1')diagnostics.setEnabled(true);
+    window.addEventListener('error',()=>diagnostics.event('error'));
+    window.addEventListener('unhandledrejection',()=>diagnostics.event('rejection'));
+    document.addEventListener('visibilitychange',()=>diagnostics.visibilityChanged());
     showStatus('Загружаем 3D-мир…');
     // Overlap the bounded server handshake with all 3D asset loading.
     const previewConfig = readStartupConfig();
     const worldModule = import('./game/World');
-    const diagnostics = params.get('perf') === '1'
+    const fpsProbe = params.get('perf') === '1'
       ? await import('./game/PerformanceProbe').then(({ createPerformanceProbe }) => createPerformanceProbe(app))
       : null;
     const modelsStartedMs = performance.now();
@@ -1944,6 +1954,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
     const [{World}, characters, simbaRig] = await Promise.all([worldModule, residents, simbaModel]);
     showStatus('Обустраиваем ваш дом…');
     const modelsReadyMs = performance.now();
+    diagnostics.event('bootAssets',modelsReadyMs-modelsStartedMs,Object.keys(characters).length);
     world = new World(canvas, (id) => {
       if (id === 'vlad' || id === 'alina') openSocialActions(id);
       else if (id === 'verdell' || id === 'simba') openPetActions(id);
@@ -1960,7 +1971,8 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
         bottom: bottom.left < center ? (bottom.top - viewport.top) / viewport.height : .92,
       };
     }, characters, (now,calls,triangles,scope)=>{
-      diagnostics?.onFrame(now,calls,triangles,scope);
+      fpsProbe?.onFrame(now,calls,triangles,scope);
+      diagnostics.frame(now,calls,triangles,scope);
       finishSceneTransition(scope,calls);
     }, {
       station(id) {
@@ -2019,7 +2031,8 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
       else if(model&&(FURNITURE_BY_ID.get(model.sku)?.shape==='lamp'||furnitureActionList(model).length))openPurchasedFurnitureActions(id);
       else furnishing.selectPlaced(id);
     });
-    diagnostics?.ready(performance.now(), modelsReadyMs - modelsStartedMs,
+    diagnostics.event('bootWorld',performance.now()-modelsReadyMs);
+    fpsProbe?.ready(performance.now(), modelsReadyMs - modelsStartedMs,
       useBlender ? `${Object.keys(characters).length}/2 GLB` : 'процедурные');
     const layoutObserver = new ResizeObserver(() => {
       const topEdge=topHud.getBoundingClientRect().bottom;

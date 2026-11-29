@@ -4,6 +4,7 @@ import type { BudgetCommand } from '../shared/familyBudget';
 import type { EducationCommand } from '../shared/education';
 import type { PlaceId, Point, WorldCommand } from '../shared/locations';
 import { storeTrust } from './trusted';
+import {diagnostics} from './diagnostics';
 import type { ActionId, CharacterId, ClientPacket, GameState, ServerPacket, QueuedTask, SocialKind, TimedCommand } from '../shared/protocol';
 import type { AutonomyMode } from '../shared/autonomy';
 import type { IngredientId, RecipeId, TakeoutId } from '../shared/food';
@@ -203,11 +204,17 @@ export class LiveConnection {
   confirmPairArrival(taskId:number,group:number):boolean{return this.authorized&&this.send({type:'pair_arrival',taskId,group});}
   isReady(): boolean { return this.authorized; }
 
+  diagnosticBatch(batch:import('../shared/diagnostics').DiagnosticBatch):boolean{
+    const socket=this.socket;
+    if(!this.authorized||!socket||socket.readyState!==WebSocket.OPEN||socket.bufferedAmount>32768)return false;
+    try{socket.send(JSON.stringify(batch));return true;}catch{return false;}
+  }
   private sendAuthenticated(message: ClientPacket): boolean {
     if (!this.authorized || this.socket?.readyState !== WebSocket.OPEN) {
       this.callbacks.onError('Нет соединения с сервером');
       return false;
     }
+    if(diagnostics.enabled){if(message.type==='walk')diagnostics.event('walk');else if(message.type==='approach')diagnostics.event('approach');else diagnostics.event('action');}
     return this.send(message);
   }
 
@@ -342,9 +349,12 @@ export class LiveConnection {
     };
     socket.onmessage = (event: MessageEvent<string>) => {
       if(this.socket!==socket || this.stopped || this.suspended)return;
+      const packetStarted=diagnostics.start();
+      try{
       let packet: ServerPacket;
       try { packet = JSON.parse(event.data) as ServerPacket; }
-      catch { return; }
+      catch { diagnostics.event('error');return; }
+      diagnostics.duration('parse',packetStarted);
       if(!packet||typeof packet!=='object'||typeof packet.type!=='string')return;
       if(this.authorized)this.armSilenceWatchdog();
       if (packet.type === 'ready') {
@@ -442,6 +452,7 @@ export class LiveConnection {
           this.stop();
         }
       }
+      }finally{diagnostics.duration('packet',packetStarted);}
     };
     socket.onclose = () => {
       if(this.socket!==socket)return;

@@ -1,3 +1,4 @@
+import {diagnostics} from './core/diagnostics';
 import {createFamilyAlbumUI} from './familyAlbumUI';
 import type {AlbumCommand} from './shared/familyAlbum';
 import {createFamilyMessageUI} from './familyMessageUI';
@@ -159,7 +160,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(app==='media')return;
     if(app==='gameSettings'){
       const settings=gameSettings?.()??{resetAvailable:false};
-      const key=JSON.stringify([role,online,state.needsFrozen,settings,confirmReset,confirmCheats]);
+      const key=JSON.stringify([role,online,state.needsFrozen,settings,confirmReset,confirmCheats,diagnostics.enabled]);
       if(gameSettingsKey!==key){
         gameSettingsKey=key;const scroll=info.scrollTop;
         const control=(text:string,fn:()=>void,disabled=false)=>{const b=document.createElement('button');b.type='button';b.textContent=text;b.disabled=disabled;b.onclick=fn;return b;};
@@ -181,7 +182,15 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
         const freeze=control(state.needsFrozen?'Включить потребности':'Отключить потребности',()=>gameSettingsSend?.({type:'game_cheat_needs',enabled:!state.needsFrozen}),!gameSettingsSend);
         freeze.setAttribute('aria-pressed',String(!!state.needsFrozen));cheats.append(freeze);
         const status=document.createElement('p');status.textContent=state.needsFrozen?'Потребности обоих персонажей и питомцев заморожены на 100%.':'Потребности работают в обычном режиме.';cheats.append(status);
-        info.replaceChildren(reset,cheats);info.scrollTop=scroll;
+        const diagnostic=block('Диагностика устройства','По желанию: до 30 минут записывает FPS, зависания, этапы движка, категории игровых действий и ошибок на наш сервер. Без сообщений, кодов доступа и снимков экрана. Только для этого устройства.');
+        diagnostic.className='game-settings-card';
+        diagnostic.append(control(diagnostics.enabled?'Остановить диагностику':'Включить диагностику',()=>{
+          const next=!diagnostics.enabled;
+          diagnostics.setEnabled(next);
+
+          refresh(true);
+        }));
+        info.replaceChildren(reset,cheats,diagnostic);info.scrollTop=scroll;
       }
       refreshClock(view.clock);return;
     }
