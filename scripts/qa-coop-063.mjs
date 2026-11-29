@@ -10,7 +10,7 @@ const out='/tmp/simourhome-063-coop';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim063-coop-'));let server,browser;
 const report={},errors=[];
 try{
- const s=initialState();s.autonomy={vlad:'off',alina:'off'};openServerFiles(dir).save(s);
+ const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};openServerFiles(dir).save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:.025,
  lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});

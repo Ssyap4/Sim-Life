@@ -1,0 +1,99 @@
+name: SimOurHome 0.73 whole-game audit
+on:
+  push:
+    branches: [feat/global-audit-073]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: global-audit-073
+  cancel-in-progress: true
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Complete server suite
+        shell: bash
+        run: |
+          set -o pipefail
+          node --import tsx --test --test-concurrency=2 server/tests/*.test.ts | tee regression.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-073-regression
+          path: regression.log
+  catalog:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - shell: bash
+        run: |
+          set -o pipefail
+          npm run audit:furniture | tee furniture.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-073-catalog
+          path: furniture.log
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [startup, coop, resources, locations, flagship, dev-studio, salon, salon-business, resort, notices]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: npm run build
+      - name: Run isolated browser scenario
+        shell: bash
+        env:
+          SCENARIO: ${{ matrix.scenario }}
+        run: |
+          case "$SCENARIO" in
+            startup) node --import tsx scripts/qa-startup-063.mjs ;;
+            coop) node --import tsx scripts/qa-coop-063.mjs ;;
+            resources) SIM_STABILITY_AUDIT=1 node --import tsx scripts/qa-performance-060.mjs ;;
+            locations) SIM_LOCATION_AUDIT=1 node --import tsx scripts/qa-performance-060.mjs ;;
+            flagship) node --import tsx scripts/qa-flagship-072.mjs ;;
+            dev-studio) node --import tsx scripts/qa-dev-studio-072.mjs ;;
+            salon) node --import tsx scripts/qa-salon-072.mjs ;;
+            salon-business) node --import tsx scripts/qa-salon-business-072.mjs ;;
+            resort) node --import tsx scripts/qa-resort-070.mjs ;;
+            notices) node --import tsx scripts/qa-notices-0592.mjs ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: audit-073-${{ matrix.scenario }}
+          path: |
+            /tmp/simourhome-063-startup
+            /tmp/simourhome-063-coop
+            /tmp/simourhome-060-performance
+            /tmp/simourhome-072-careers
+            /tmp/simourhome-072-dev-studio
+            /tmp/simourhome-070-resort
+            /tmp/simourhome-0592
+          retention-days: 7
