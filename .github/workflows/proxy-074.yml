@@ -17,6 +17,9 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: npm run build
       - run: bash -n deploy/backup-offline.sh
       - name: Test actual TLS proxy and admission
         shell: bash
@@ -42,3 +45,4 @@ jobs:
           test -s "$tmp/root.crt"
           export QA_PROXY_CA="$tmp/root.crt"
           node --import tsx scripts/qa-proxy-074.mjs
+          node --import tsx scripts/qa-proxy-browser-074.mjs

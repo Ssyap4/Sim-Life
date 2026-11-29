@@ -23,6 +23,15 @@ final class OriginPolicy {
                 && effectivePort(root) == effectivePort(uri);
     }
 
+    // Android supplies a host (sometimes host:port), not a full URL.
+    // Reject a foreign challenge even if it is presented by a subresource.
+    boolean allowsAuthHost(String host) {
+        if(host==null)return false;
+        return root.getHost().equalsIgnoreCase(host) ||
+                root.getRawAuthority().equalsIgnoreCase(host) ||
+                (root.getHost()+":"+effectivePort(root)).equalsIgnoreCase(host);
+    }
+
     private static URI parse(String value) {
         try { return value == null ? null : URI.create(value); }
         catch (IllegalArgumentException ex) { return null; }

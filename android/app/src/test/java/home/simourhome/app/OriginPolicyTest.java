@@ -22,6 +22,15 @@ public class OriginPolicyTest {
         assertTrue(policy.allows("https://home.example:8443/path"));
         assertFalse(policy.allows("https://home.example/"));
     }
+    @Test public void httpAuthChallengeMustBelongToConfiguredHost() {
+        OriginPolicy policy=new OriginPolicy("https://home.example:8443/");
+        assertTrue(policy.allowsAuthHost("home.example"));
+        assertTrue(policy.allowsAuthHost("HOME.EXAMPLE:8443"));
+        for(String host:new String[]{"home.example:443","home.example.evil.test","evil@home.example",
+                "https://home.example:8443/","home.example.","evil.test",""})
+            assertFalse(host,policy.allowsAuthHost(host));
+        assertFalse(policy.allowsAuthHost(null));
+    }
     @Test public void rejectUnsafeConfiguration() {
         for(String url:new String[]{"http://home.example/","https://user@home.example/",
                 "https://home.example/path","https://home.example/?x=1","https://home.example/#fragment",

@@ -1,6 +1,10 @@
 package home.simourhome.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
+import android.text.InputType;
+import android.webkit.HttpAuthHandler;
+import android.widget.EditText;
 import android.os.Build;
 import android.os.Bundle;
 import android.graphics.Color;
@@ -38,6 +42,8 @@ public final class MainActivity extends Activity {
     private Button retry;
     private WebView web;
     private boolean failed;
+    private AlertDialog accessDialog;
+    private HttpAuthHandler accessChallenge;
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -116,6 +122,12 @@ public final class MainActivity extends Activity {
                         Collections.singletonMap("Cache-Control","no-store"),
                         new ByteArrayInputStream("Blocked origin".getBytes(StandardCharsets.UTF_8)));
             }
+            @Override public void onReceivedHttpAuthRequest(WebView view,HttpAuthHandler handler,String host,String realm) {
+                if (view!=web || !origin.allowsAuthHost(host) || isFinishing() || isDestroyed()) {
+                    handler.cancel(); return;
+                }
+                requestPrivateAccess(handler);
+            }
             @Override public void onPageStarted(WebView view,String url,android.graphics.Bitmap icon) {
                 if (!origin.allows(url)) { view.stopLoading(); showFailure("Переход за пределы домашнего сервера заблокирован."); }
             }
@@ -126,13 +138,19 @@ public final class MainActivity extends Activity {
                 if (request.isForMainFrame()) showFailure("Дом пока вне сети. Проверьте подключение к интернету.");
             }
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response) {
-                if (request.isForMainFrame() && response.getStatusCode() >= 400) showFailure("Сервер пока недоступен.");
+                if (request.isForMainFrame() && response.getStatusCode() >= 400) {
+                    if(response.getStatusCode()==401 && accessChallenge!=null)return;
+                    showFailure(response.getStatusCode()==401 ?
+                            "Для входа нужен доступ к домашнему серверу." : "Сервер пока недоступен.");
+                }
             }
             @Override public void onReceivedSslError(WebView view,SslErrorHandler handler,SslError error) {
                 handler.cancel();
+                cancelPrivateAccess();
                 showFailure("Не удалось подтвердить безопасность соединения.");
             }
             @Override public boolean onRenderProcessGone(WebView view,RenderProcessGoneDetail detail) {
+                cancelPrivateAccess();
                 root.removeView(view); view.destroy(); web=null;
                 showFailure("Графический движок остановился. Откройте дом снова.");
                 return true;
@@ -141,7 +159,59 @@ public final class MainActivity extends Activity {
         root.addView(web,0,new FrameLayout.LayoutParams(-1,-1));
     }
 
+    // Staging Basic Auth: credentials stay in the WebView's active HTTP auth
+    // session; the app never writes them to preferences or a JS bridge.
+    private void requestPrivateAccess(HttpAuthHandler handler) {
+        if (accessChallenge!=null) {
+            // No stacked dialogs or blind credential reuse for parallel requests.
+            handler.cancel();return;
+        }
+        accessChallenge=handler;
+        LinearLayout fields=new LinearLayout(this);
+        fields.setOrientation(LinearLayout.VERTICAL);
+        fields.setPadding(dp(24),dp(8),dp(24),0);
+        EditText login=new EditText(this);
+        login.setSingleLine(true);login.setHint("Имя пользователя");
+        login.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_NORMAL);
+        EditText secret=new EditText(this);
+        secret.setSingleLine(true);secret.setHint("Пароль доступа к дому");
+        secret.setInputType(InputType.TYPE_CLASS_TEXT|InputType.TYPE_TEXT_VARIATION_PASSWORD);
+        if(Build.VERSION.SDK_INT>=26){
+            login.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+            secret.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);
+        }
+        fields.addView(login);fields.addView(secret);
+        accessDialog=new AlertDialog.Builder(this).setTitle("Закрытый семейный сервер")
+                .setMessage("Введите данные доступа к серверу. Код персонажа — на следующем экране.")
+                .setView(fields).setPositiveButton("Войти",null)
+                .setNegativeButton("Отмена",(dialog,which)->{
+                    cancelPrivateAccess();showFailure("Вход в дом отменён.");
+                }).create();
+        accessDialog.setOnCancelListener(dialog->{
+            cancelPrivateAccess();showFailure("Вход в дом отменён.");
+        });
+        accessDialog.show();
+        accessDialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(v->{
+            String user=login.getText().toString().trim();
+            String password=secret.getText().toString();
+            if(user.isEmpty()||password.isEmpty()){secret.setError("Введите данные доступа");return;}
+            HttpAuthHandler pending=accessChallenge;
+            accessChallenge=null;AlertDialog dialog=accessDialog;accessDialog=null;
+            secret.setText("");login.setText("");dialog.dismiss();
+            failed=false;
+            if(pending!=null)pending.proceed(user,password);
+        });
+    }
+
+    private void cancelPrivateAccess() {
+        HttpAuthHandler pending=accessChallenge;accessChallenge=null;
+        AlertDialog dialog=accessDialog;accessDialog=null;
+        if(pending!=null)pending.cancel();
+        if(dialog!=null)dialog.dismiss();
+    }
+
     private void openHome() {
+        cancelPrivateAccess();
         if (web == null) createWeb();
         failed=false;
         message.setText(BuildConfig.HOME_ORIGIN.endsWith(".invalid/") ?
@@ -179,6 +249,7 @@ public final class MainActivity extends Activity {
         super.onResume(); if(web!=null)web.onResume();
     }
     @Override protected void onDestroy() {
+        cancelPrivateAccess();
         if(web!=null){root.removeView(web);web.destroy();web=null;}
         super.onDestroy();
     }
