@@ -280,7 +280,7 @@ function eveningGarden(parent:THREE.Group){
   parent.add(night);return night;
 }
 
-export function buildYard(scene: THREE.Scene) {
+export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   const yard = new THREE.Group();
   const plot=HOME_FLOOR,w=plot.maxX-plot.minX+.5,d=plot.maxZ-plot.minZ+.9;
   const cx=(plot.maxX+plot.minX)/2,cz=(plot.maxZ+plot.minZ)/2;
@@ -305,7 +305,7 @@ export function buildYard(scene: THREE.Scene) {
   shape(yard,[w,.065,.18],[cx,.848,plot.minZ-.24],0xb8a184,cube,false,'wood');
   for(let x=plot.minX+.8;x<plot.maxX;x+=2.1)shape(yard,[.075,.82,.17],[x,.41,plot.minZ-.24],0x927b60,cube,false,'wood');
   const grounds=new THREE.Group();grounds.name="Yard landscape";yard.add(grounds);
-  const landscape=buildYardLandscape(grounds);
+  const landscape=buildYardLandscape(grounds,volumetricGrass);
   const {parking}=HOME_YARD;
   const mini=HOME_YARD.miniParking;
   for(const dx of [-1.12,1.12])shape(yard,[.055,.006,4.32],[mini.x+dx,.017,mini.z+.08],C.paper,cube);

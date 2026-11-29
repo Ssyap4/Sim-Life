@@ -15,7 +15,7 @@ test('both solo lounge actions route through authoritative furniture presentatio
 test('lawn covers every side of house and excludes deck, driveway, interior and paths',()=>{
  for(const [x,z] of [[-12,-9],[19,-9],[0,-10],[-12,9],[19,10],[-10,15],[19,15]])assert.ok(lawnAt(x,z),x+','+z);
  for(const [x,z] of [[0,0],[12,-5],[-3.38,6.77],[HOME_YARD.parking.x,HOME_YARD.parking.z],[HOME_YARD.miniParking.x,HOME_YARD.miniParking.z],[18,10],[.48,12],[8,8.25]])assert.ok(!lawnAt(x,z),x+','+z);
- const scene=new THREE.Scene(),yard=buildYard(scene);scene.updateMatrixWorld(true);
+ const scene=new THREE.Scene(),yard=buildYard(scene,true);scene.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(yard.landscape.turfMesh);assert.ok(Math.abs(bounds.min.x-YARD_SURFACE.minX)<.001);assert.ok(Math.abs(bounds.max.z-YARD_SURFACE.maxZ)<.001);
  const sectors=yard.landscape.sectors;assert.ok(sectors.length>=12&&sectors.length<=36);
  let count=0;const m=new THREE.Matrix4(),v=new THREE.Vector3();
@@ -30,7 +30,7 @@ test('paving quads share no surface area and cover the connecting lane',()=>{
 });
 
 test('grass detail only recalculates on actual camera, quality or snow changes',()=>{
- const scene=new THREE.Scene(),yard=buildYard(scene),camera=new THREE.PerspectiveCamera(),land=yard.landscape;
+ const scene=new THREE.Scene(),yard=buildYard(scene,true),camera=new THREE.PerspectiveCamera(),land=yard.landscape;
  camera.position.set(0,8,7);
  assert.equal(land.detail(camera,false),true);const before=land.sectors.map(m=>m.count);
  assert.equal(land.detail(camera,false),false);assert.deepEqual(land.sectors.map(m=>m.count),before);
@@ -39,4 +39,30 @@ test('grass detail only recalculates on actual camera, quality or snow changes',
  assert.equal(land.detail(camera,true),true);assert.equal(land.detail(camera,true),false);
  camera.position.x+=1;assert.equal(land.detail(camera,true),true);
  assert.ok(land.sectors.every(m=>!m.matrixAutoUpdate&&m.matrixWorldAutoUpdate));
+});
+
+test('production home retains textured seasonal turf, paths and lamps with no 3D grass allocations',()=>{
+ const scene=new THREE.Scene(),yard=buildYard(scene),land=yard.landscape;
+ assert.equal(land.sectors.length,0);
+ assert.equal(scene.getObjectByName('Short 3D lawn blades'),undefined);
+ assert.ok(scene.getObjectByName('Continuous lawn surface'));
+ assert.ok(scene.getObjectByName('Continuous nonoverlapping stone paths'));
+ assert.ok(scene.getObjectByName('Flush path edge'));
+ assert.ok(scene.getObjectByName('Two courtyard fence lanterns'));
+ assert.equal(land.turfMesh.material.customProgramCacheKey(),'simlife-yard-lawn-062');
+ const reference=buildYard(new THREE.Scene(),true).landscape;
+ const camera=new THREE.PerspectiveCamera();
+ for(const [x,y,z] of [[0,8,7],[4,21,30],[-8,4,10]]){
+   camera.position.set(x,y,z);
+   for(const low of [false,true]){
+     reference.detail(camera,low);
+     const visible=reference.sectors.filter(m=>m.visible);
+     const count=visible.reduce((n,m)=>n+m.count,0);
+     assert.equal(land.detail(camera,low),false);
+     assert.equal(land.sectors.length,0);
+     console.log('YARD_GRASS_AB',JSON.stringify({camera:[x,y,z],low,sectorMeshes:visible.length,triangles:count*9,after:0}));
+   }
+ }
+ assert.equal(land.turfMesh.geometry.getAttribute('position').count,reference.turfMesh.geometry.getAttribute('position').count);
+ land.animate(10,1,3);assert.equal(land.sectors.length,0);
 });

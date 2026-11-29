@@ -32,6 +32,7 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-flagship-072.mjs
+      - run: node --import tsx scripts/qa-yard-touch-062.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

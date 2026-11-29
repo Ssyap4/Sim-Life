@@ -30,7 +30,7 @@ try{
     await canvas.evaluate((el,v)=>el.dataset.wallView=v,view);
     await page.waitForTimeout(1200);
     const report=await canvas.evaluate(el=>({view:el.dataset.wallView,...JSON.parse(el.dataset.resourceReport),grass:JSON.parse(el.dataset.yardQA).grass,lamps:el.dataset.yardLamps}));
-    assert.ok(report.grass>0);assert.equal(report.lamps,label==='night'?'on':'off');assert.ok(report.calls<450,JSON.stringify(report));
+    assert.equal(report.grass,0);assert.equal(report.lamps,label==='night'?'on':'off');assert.ok(report.calls<450,JSON.stringify(report));
     reports.push({label,...report});await page.screenshot({path:join(out,label+'-'+view+'.png')});
    }
    if(label==='day'){

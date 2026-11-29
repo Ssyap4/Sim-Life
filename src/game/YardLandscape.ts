@@ -83,7 +83,7 @@ function stoneMap(){
 
  }));
 }
-export function buildYardLandscape(parent:THREE.Group){
+export function buildYardLandscape(parent:THREE.Group,volumetricGrass=false){
  const turf=turfMap(),stone=stoneMap();
  const turfMaterial=new THREE.MeshStandardMaterial({map:turf,color:turf?0xffffff:0x779b50,roughness:.98});
  // Broad irregular tonal variation uses world coordinates, not another texture.
@@ -98,6 +98,9 @@ export function buildYardLandscape(parent:THREE.Group){
  turfMesh.name='Continuous lawn surface';turfMesh.receiveShadow=true;turfMesh.raycast=()=>{};parent.add(turfMesh);
  const path=new THREE.Mesh(surface(pavingCells(),.012,2.4),seasonalMaterial(new THREE.MeshStandardMaterial({map:stone,color:stone?0xffffff:0xb8b0a2,roughness:.87}),'paving'));path.name='Continuous nonoverlapping stone paths';path.receiveShadow=true;path.raycast=()=>{};parent.add(path);
  const border=new THREE.Mesh(surface(pavingBorderCells(pavingCells()),.013,2.4),seasonalMaterial(new THREE.MeshStandardMaterial({color:0x938775,roughness:.92}),'paving'));border.name='Flush path edge';border.receiveShadow=true;border.raycast=()=>{};parent.add(border);
+ // Production home uses the existing seasonal textured lawn alone.
+ // The former instanced blades remain available only for explicit A/B tests.
+ if(!volumetricGrass)return {sectors:[] as THREE.InstancedMesh[],turfMesh,path,animate(_seconds:number,_snow:number,_wind:number){},detail(_camera:THREE.Camera,_low:boolean){return false;}};
  // Three individually leaning blades per clump, with root-to-tip vertex colour.
  // The same mesh and material serve all sectors; no alpha texture or shadows.
  const positions:number[]=[],indices:number[]=[],pigments:number[]=[];
