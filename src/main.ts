@@ -403,6 +403,9 @@ function showUpcomingPayments(household: GameState): void {
   for(const payment of fresh)if(payment.amount!==null)notify(SERVICES[payment.id].name+' · '+formatRub(payment.amount)+' · в течение игрового дня',{title:'Скоро платёж',kind:'warning',target:'finance',key:'due:'+payment.id+':'+payment.due});
 }
 const queueExpanded=new Map<CharacterId,boolean>();
+const taskProgressNodes=new Map<CharacterId,{fill:HTMLElement;status:HTMLElement;cue:HTMLButtonElement|null;finish:HTMLButtonElement|null}>();
+const taskText=(node:HTMLElement,value:string)=>{if(node.textContent!==value)node.textContent=value;};
+const taskWidth=(node:HTMLElement,value:string)=>{if(node.style.width!==value)node.style.width=value;};
 function drawTaskPanel(): void {
   // Native details toggles are asynchronous; capture the actual DOM before rebuilding.
   for(const section of taskPanelEl.querySelectorAll<HTMLDetailsElement>('details[data-queue-role]')){
@@ -410,6 +413,7 @@ function drawTaskPanel(): void {
     if(role==='vlad'||role==='alina')queueExpanded.set(role,section.open);
   }
   taskPanelEl.replaceChildren();
+  taskProgressNodes.clear();
   taskPanelEl.hidden = tasks.size === 0 && ![...waitingTasks.values()].some(rows=>rows.length);
   for (const [role, task] of [...tasks].sort(([a],[b])=>Number(b===active)-Number(a===active))) {
     const box = document.createElement('div');
@@ -490,6 +494,7 @@ function drawTaskPanel(): void {
       }
     }
     taskPanelEl.append(box);
+    taskProgressNodes.set(role,{fill,status:secs,cue:box.querySelector<HTMLButtonElement>('[data-agility-cue]'),finish:box.querySelector<HTMLButtonElement>('[data-social-finish]')});
   }
   for(const [role, list] of [...waitingTasks].sort(([a],[b])=>Number(b===active)-Number(a===active))){
     if(!list.length)continue;
@@ -527,38 +532,38 @@ function drawTaskPanel(): void {
 }
 
 function updateTaskProgress(): void {
-  for (const [role, task] of [...tasks].sort(([a],[b])=>Number(b===active)-Number(a===active))) {
-    const card = taskPanelEl.querySelector<HTMLElement>('[data-role="' + role + '"]');
-    if (!card) continue;
+  for (const [role, task] of tasks) {
+    const nodes=taskProgressNodes.get(role);
+    if(!nodes)continue;
     const elapsed = task.since === null ? 0 : Math.min(taskNow() - task.since, task.durationMs);
-    const cue=card.querySelector<HTMLButtonElement>('[data-agility-cue]');if(cue&&active&&task.agility){const value=task.agilityFeedback?.[active],fraction=elapsed/task.durationMs;cue.disabled=value!==undefined||fraction<.08||fraction>=.9;cue.textContent=value!==undefined?(role===active?'✓ Команда · '+value+'/10':'✓ Поддержка принята'):role===active?(fraction>=.26&&fraction<=.50?'🐾 СЕЙЧАС · ':'🐾 ')+DOG_AGILITY[task.agility].cue:'🐾 Поддержать Верделла';cue.classList.toggle('cue-ready',value===undefined&&fraction>=.26&&fraction<=.50);}
-    const finish=card.querySelector<HTMLButtonElement>('[data-social-finish]');
+    const cue=nodes.cue;if(cue&&active&&task.agility){const value=task.agilityFeedback?.[active],fraction=elapsed/task.durationMs;cue.disabled=value!==undefined||fraction<.08||fraction>=.9;cue.textContent=value!==undefined?(role===active?'✓ Команда · '+value+'/10':'✓ Поддержка принята'):role===active?(fraction>=.26&&fraction<=.50?'🐾 СЕЙЧАС · ':'🐾 ')+DOG_AGILITY[task.agility].cue:'🐾 Поддержать Верделла';cue.classList.toggle('cue-ready',value===undefined&&fraction>=.26&&fraction<=.50);}
+    const finish=nodes.finish;
     if(finish)finish.disabled=task.freeRest?task.since===null:elapsed/task.durationMs<.72;
     if(task.since===null&&task.arrivalGroup!==undefined){
       const arrived=world?.hasHomeArrival(role)===true;
       const peer=role==='vlad'?'alina':'vlad';
       const waiting=arrived&&world?.hasHomeArrival(peer)===true;
-      card.querySelector<HTMLElement>('.running-task-track i')!.style.width='0%';
-      const status=card.querySelector<HTMLElement>('.task-seconds')!;
+      taskWidth(nodes.fill,'0%');
+      const status=nodes.status;
       const label=waiting?"Синхронизация":arrived?"На месте":"В пути";
       if(status.textContent!==label)status.textContent=label;
       continue;
     }
     if(task.freeRest){
-      card.querySelector<HTMLElement>('.running-task-track i')!.style.width=(Math.max(0,elapsed)/task.durationMs*100)+'%';
-      card.querySelector<HTMLElement>('.task-seconds')!.textContent=task.since===null?'В пути':elapsed>=task.durationMs?'Бонус начислен':'Бонус · '+Math.ceil((task.durationMs-elapsed)/1000)+' с';
+      taskWidth(nodes.fill,(Math.max(0,elapsed)/task.durationMs*100)+'%');
+      taskText(nodes.status,task.since===null?'В пути':elapsed>=task.durationMs?'Бонус начислен':'Бонус · '+Math.ceil((task.durationMs-elapsed)/1000)+' с');
       continue;
     }
-    card.querySelector<HTMLElement>('.running-task-track i')!.style.width =
-      (task.material ? (task.studyProgress ? task.studyProgress.elapsed / task.studyProgress.total * 100 : 0)
-        : Math.min(100, elapsed / task.durationMs * 100)) + '%';
-    card.querySelector<HTMLElement>('.task-seconds')!.textContent =
+    taskWidth(nodes.fill,(task.material ? (task.studyProgress ? task.studyProgress.elapsed / task.studyProgress.total * 100 : 0)
+        : Math.min(100, elapsed / task.durationMs * 100)) + '%');
+    taskText(nodes.status,
       task.since === null ? 'Подходит' : task.studyProgress
         ? Math.ceil(task.studyProgress.total - task.studyProgress.elapsed) + ' игр. мин'
-        : Math.max(0, Math.ceil((task.durationMs - elapsed) / 1000)) + ' с';
+        : Math.max(0, Math.ceil((task.durationMs - elapsed) / 1000)) + ' с');
   }
 }
 window.setInterval(() => {
+  if(document.hidden)return;
   if (tasks.size) updateTaskProgress();
   if(active&&world&&net.isReady()&&!document.hidden&&taskPauseStart===null){
     const own=tasks.get(active),other=active==='vlad'?'alina':'vlad',partner=tasks.get(other);

@@ -25,6 +25,11 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-transfer-075.mjs
+      - name: Paired task HUD and camera regression
+        run: |
+          SIM_COUPLE_QA_OUT=/tmp/simourhome-075-transfer/couple node --import tsx scripts/qa-038-couple.mjs sofaHands --gated
+          SIM_COUPLE_QA_OUT=/tmp/simourhome-075-transfer/couple node --import tsx scripts/qa-038-couple.mjs sofaHug android --gated
+      - run: node --import tsx scripts/qa-coop-063.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -1,3 +1,4 @@
+import {frameFurnitureEntries} from './FrameFurniture';
 import {generatedSalonClient} from '../shared/salonGenerated';
 import {salonStaffOnDuty} from '../shared/salonStaff';
 import {salonExpanded,salonStudioName,salonBefore,salonCurrentBooking,salonBookingActive,isSalonStep,salonOutcome} from '../shared/salon';
@@ -261,6 +262,7 @@ export class World {
   private petGeometry = petNavigationGeometry(this.obstacles, HOME_FLOOR);
   private furnishedGeometryKey = '';
   private furnishingModels=new Map<number,THREE.Group>();
+  private frameFurniture:[number,THREE.Group][]=[];
   private readonly stableParts=new StableModelParts();
   private readonly framePartPosition=new THREE.Vector3();
   private readonly frameShuttleDirection=new THREE.Vector3();
@@ -2206,6 +2208,7 @@ export class World {
         model.scale.y=site?site.height/.76:model.userData.originalScaleY;
       }
     });
+    this.frameFurniture=frameFurnitureEntries(this.furnishingModels);
     const notebook=preferredFurniture(placed,laptopId,item=>isNotebookDesk(item.sku));
     const notebookModel=notebook?this.furnishingModels.get(notebook.id)!:null;
     this.computerScreens.hostLaptop(notebookModel);
@@ -3367,8 +3370,8 @@ export class World {
         const mealElapsed=started===undefined?elapsed:Math.max(0,this.visualSeconds-started);
         const scale = mealServingScale(mealElapsed,foodSeconds??(this.place==='park'?PICNIC_SECONDS:undefined));
 
-        plate.getObjectByName('Indoor serving')!.scale.setScalar(scale);
-        plate.getObjectByName('Grilled serving')!.scale.setScalar(scale);
+        this.stableParts.get(plate,'Indoor serving')!.scale.setScalar(scale);
+        this.stableParts.get(plate,'Grilled serving')!.scale.setScalar(scale);
       }
       if (this.bags[id].visible) {
         if(this.place==='home'&&this.household?.world.bags[id]===0&&inHomeGrounds(actor.root.position))
@@ -3798,7 +3801,7 @@ export class World {
           else if(v.mode==='docked')body.rotation.y=0;
         }
       }
-      for(const [id,model] of this.furnishingModels){
+      for(const [id,model] of this.frameFurniture){
         const sku=model.userData.sku;
         if(sku==='hobby-workbench'){
           const keys=['buildCottage','buildCar'];
