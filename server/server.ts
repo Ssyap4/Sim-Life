@@ -1,3 +1,4 @@
+import {chooseStaticEncoding,type StaticEncoding} from './staticEncoding';
 import {coveringById} from '../src/shared/renovation';
 import {isDogAgility,agilityCueQuality} from '../src/shared/dogAgility';
 import {autoPetAvailable,activityIdentity,rememberFull,rankFull,rankCareChoices,fullIdleChoices,type FullHistory} from '../src/shared/fullAutonomy';
@@ -116,16 +117,6 @@ export interface RunningServer {
   httpServer: HttpServer;
   port: number;
   close(): Promise<void>;
-}
-function acceptsGzip(header:string|undefined):boolean {
-  if(!header)return false;
-  const entries=header.toLowerCase().split(',').map(value=>{
-    const [encoding,...parameters]=value.trim().split(';');
-    const q=parameters.find(p=>p.trim().startsWith('q='));
-    return [encoding.trim(),q===undefined?1:Number(q.trim().slice(2))] as const;
-  });
-  const explicit=entries.find(([encoding])=>encoding==='gzip');
-  return (explicit?.[1]??entries.find(([encoding])=>encoding==='*')?.[1]??0)>0;
 }
 
 const types: Record<string, string> = {
@@ -1170,8 +1161,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // precompressed JS/CSS/GLB without spending CPU on compression per request.
     const hashed=/^assets[\\/][^\\/]+-[A-Za-z0-9_-]{8}\.[a-z0-9]+$/i.test(rel);
     const compressible=hashed&&['.js','.css','.glb'].includes(extname(requested));
-    const compressed=compressible&&existsSync(requested+'.gz')&&acceptsGzip(req.headers['accept-encoding']);
-    const file=compressed?requested+'.gz':requested;
+    const variants=new Set<StaticEncoding>(['identity']);
+    if(compressible){
+      if(existsSync(requested+'.br'))variants.add('br');
+      if(existsSync(requested+'.gz'))variants.add('gzip');
+    }
+    const encoding=compressible?chooseStaticEncoding(req.headers['accept-encoding'],variants):'identity';
+    if(encoding===null){res.writeHead(406,{'vary':'Accept-Encoding','cache-control':'no-store'});res.end();return;}
+    const file=encoding==='br'?requested+'.br':encoding==='gzip'?requested+'.gz':requested;
     const size=statSync(file).size;
     const headers:Record<string,string|number>={
       'content-type': types[extname(requested)] ?? 'application/octet-stream',
@@ -1180,7 +1177,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       'content-length':size,
     };
     if(compressible)headers.vary='Accept-Encoding';
-    if(compressed)headers['content-encoding']='gzip';
+    if(encoding!=='identity')headers['content-encoding']=encoding;
     res.writeHead(200,headers);
     if(req.method==='HEAD'||!size){res.end();return;}
     const stream=createReadStream(file);

@@ -1,0 +1,76 @@
+name: SimOurHome 0.75 optimization and release readiness
+on:
+  push:
+    branches: [feat/final-optimize-075]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: final-optimize-075
+  cancel-in-progress: true
+jobs:
+  transfer:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node scripts/audit-transfer-075.mjs
+      - run: node --import tsx --test server/tests/static-encoding-075.test.ts server/tests/stability-063.test.ts server/tests/admission-074.test.ts
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-transfer-075.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transfer-075-report
+          path: /tmp/simourhome-075-transfer/
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Complete server regression (isolated fixtures)
+        shell: bash
+        run: |
+          set -o pipefail
+          node --import tsx --test --test-concurrency=2 server/tests/*.test.ts | tee regression-075.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: regression-075-report
+          path: regression-075.log
+          retention-days: 7
+  resources:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - name: Warmed scene and furniture resource lifecycle
+        run: SIM_STABILITY_AUDIT=1 node --import tsx scripts/qa-performance-060.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resources-075-report
+          path: /tmp/simourhome-060-performance/
+          retention-days: 7
