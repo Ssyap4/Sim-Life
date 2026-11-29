@@ -30,7 +30,8 @@ export function planWalk(from: FloorPoint, to: FloorPoint, obstacles: readonly F
 
 export function pointIsClear(point: FloorPoint, obstacles: readonly FloorRect[], room: FloorRect = ROOM): boolean {
   if (point.x < room.minX || point.x > room.maxX || point.z < room.minZ || point.z > room.maxZ) return false;
-  return !obstacles.some((o) => point.x >= o.minX && point.x <= o.maxX && point.z >= o.minZ && point.z <= o.maxZ);
+  for(const o of obstacles)if(point.x>=o.minX&&point.x<=o.maxX&&point.z>=o.minZ&&point.z<=o.maxZ)return false;
+  return true;
 }
 
 export function segmentIsClear(a: FloorPoint, b: FloorPoint, obstacles: readonly FloorRect[], room: FloorRect = ROOM): boolean {
@@ -40,7 +41,12 @@ export function segmentIsClear(a: FloorPoint, b: FloorPoint, obstacles: readonly
   // silently missed narrow corner crossings between sample points, so a
   // route could pass a planning check yet be blocked by frame-by-frame steps.
   // This is also cheaper than sampling dozens of points for long routes.
+  // A segment cannot intersect a rectangle outside its axis-aligned bounds.
+  // Strict comparisons preserve touching edges and the exact slab test.
+  const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x);
+  const minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
   for (const o of obstacles) {
+    if(o.maxX<minX||o.minX>maxX||o.maxZ<minZ||o.minZ>maxZ)continue;
     let enter = 0, exit = 1;
     if (Math.abs(dx) < 1e-12) {
       if (a.x < o.minX || a.x > o.maxX) continue;
@@ -100,6 +106,7 @@ export function findRoute(
   });
   const g = new Float64Array(total).fill(Infinity);
   const parent = new Int32Array(total).fill(-1);
+  const heuristic = new Float64Array(total);
   const open = new Set<number>();
   const done = new Uint8Array(total);
   const distance = (a: FloorPoint, b: FloorPoint): number => Math.hypot(a.x - b.x, a.z - b.z);
@@ -116,6 +123,7 @@ export function findRoute(
     const cost = distance(start, point);
     if (cost <= radius && segmentIsClear(start, point, obstacles, room)) {
       g[index] = cost;
+      heuristic[index] = distance(point,target);
       open.add(index);
     }
   }
@@ -128,7 +136,7 @@ export function findRoute(
     let best = -1;
     let score = Infinity;
     for (const i of open) {
-      const s = g[i] + distance(position(i), target);
+      const s = g[i] + heuristic[i];
       if (s < score) { score = s; best = i; }
     }
     if (best === -1) break;
@@ -171,6 +179,7 @@ export function findRoute(
       if (!segmentIsClear(current, p, obstacles, room)) continue;
       const cost = g[best] + distance(current, p);
       if (cost < g[next]) {
+        if(g[next]===Infinity)heuristic[next]=distance(p,target);
         g[next] = cost;
         parent[next] = best;
         open.add(next);
