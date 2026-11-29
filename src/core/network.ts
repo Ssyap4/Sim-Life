@@ -404,20 +404,7 @@ export class LiveConnection {
       if(wasReady)this.callbacks.onDisconnect();
       if (!this.stopped && !this.suspended) {
         this.callbacks.onStatus('Связь потеряна. Повторное подключение…');
-        const credential=this.credential;
-        if(credential&&'code' in credential&&credential.code==='PUBLIC-COOKIE-SESSION'){
-          // A revoked/expired browser session must return to the server login
-          // instead of endlessly retrying a WebSocket that can never open.
-          const controller=new AbortController();
-          const timer=window.setTimeout(()=>controller.abort(),5000);
-          void fetch('/health',{cache:'no-store',signal:controller.signal}).then(response=>{
-            if(this.stopped||this.suspended||this.credential!==credential||this.socket)return;
-            if(response.status===401){this.stop();location.replace('/');return;}
-            this.scheduleRetry();
-          }).catch(()=>{
-            if(!this.stopped&&!this.suspended&&this.credential===credential&&!this.socket)this.scheduleRetry();
-          }).finally(()=>window.clearTimeout(timer));
-        }else this.scheduleRetry();
+        this.scheduleRetry();
       }
     };
     socket.onerror = () => { /* onclose will handle connection failures */ };

@@ -139,7 +139,6 @@ public final class MainActivity extends Activity {
             }
             @Override public void onReceivedHttpError(WebView view,WebResourceRequest request,WebResourceResponse response) {
                 if (request.isForMainFrame() && response.getStatusCode() >= 400) {
-                    if (origin.allows(request.getUrl().toString()) && "/admission/login".equals(request.getUrl().getPath()) && (response.getStatusCode()==401||response.getStatusCode()==429))return;
                     if(response.getStatusCode()==401 && accessChallenge!=null)return;
                     showFailure(response.getStatusCode()==401 ?
                             "Для входа нужен доступ к домашнему серверу." : "Сервер пока недоступен.");

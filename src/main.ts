@@ -14,7 +14,7 @@ import {isNotebookDesk} from './shared/furniture';
 import { activeReward, rewardTime } from './shared/happiness';
 import { CAT_BLOCKED, CAT_DESCENDING, catOccupiedPerch } from './shared/catOccupancy';
 import {outfitChoices} from './shared/previewWardrobe';
-import {readStartupConfig} from './core/startup';
+import {readPreviewConfig} from './core/startup';
 import { NEARBY_TALK_TOPICS } from './shared/socialLife';
 import { isFreeLeisureRest } from './shared/leisure';
 import { createSocialOffer, showSocialMenu } from './socialUI';
@@ -113,7 +113,6 @@ let taskPauseTotal = 0;
 const taskNow = () => (taskPauseStart ?? performance.now()) - taskPauseTotal;
 let selectedRole: CharacterId = 'vlad';
 let localPreviewNoCodes=false;
-let publicAdmissionRole:CharacterId|null=null;
 
 
 const shownPayments = new Map<ServiceId, number>();
@@ -896,11 +895,6 @@ function signOut(): void {
   resetSceneTransition();
   gameAudio.setPlaying(false);
   net.forgetDevice();
-  if(publicAdmissionRole){
-    void fetch('/admission/logout',{method:'POST',credentials:'same-origin',cache:'no-store'})
-      .then(response=>{if(!response.ok)throw Error('logout');location.replace('/');})
-      .catch(()=>{authStatusEl.textContent='Не удалось завершить выход. Попробуй снова.';});
-  }
   rejectDelivery();
   active = null;
   refreshCarRide();
@@ -1858,7 +1852,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
     const params = new URLSearchParams(window.location.search);
     showStatus('Загружаем 3D-мир…');
     // Overlap the bounded server handshake with all 3D asset loading.
-    const previewConfig = readStartupConfig();
+    const previewConfig = readPreviewConfig();
     const worldModule = import('./game/World');
     const diagnostics = params.get('perf') === '1'
       ? await import('./game/PerformanceProbe').then(({ createPerformanceProbe }) => createPerformanceProbe(app))
@@ -2008,8 +2002,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
     try{
       const config=await previewConfig;
       if(config!==null){
-        localPreviewNoCodes=config.preview;
-        publicAdmissionRole=config.admittedRole;
+        localPreviewNoCodes=config;
         if(localPreviewNoCodes){
           accessInput.required=false;
           document.querySelector<HTMLLabelElement>('label[for="access-code"]')!.hidden=true;
@@ -2021,21 +2014,8 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
       }
     }catch{authStatusEl.textContent='Выбери персонажа и введи личный код';}
     document.querySelector<HTMLButtonElement>('.enter-button')!.disabled=false;
-    if(publicAdmissionRole){
-      accessInput.required=false;accessInput.hidden=true;
-      document.querySelector<HTMLLabelElement>('label[for="access-code"]')!.hidden=true;
-      document.querySelector<HTMLElement>('.remember-device')!.hidden=true;
-      document.querySelectorAll<HTMLButtonElement>('.role-option').forEach(button=>{
-        const chosen=button.dataset.role===publicAdmissionRole;
-        button.disabled=!chosen;button.classList.toggle('selected',chosen);button.setAttribute('aria-pressed',String(chosen));
-      });
-      selectedRole=publicAdmissionRole;
-      document.querySelector<HTMLButtonElement>('.enter-button')!.textContent='Вернуться домой';
-      net.login(publicAdmissionRole,'PUBLIC-COOKIE-SESSION',false);
-    }else{
-      const remembered = localPreviewNoCodes?null:trustedDevice();
-      if (remembered) net.resume(remembered.role, remembered.token);
-    }
+    const remembered = localPreviewNoCodes?null:trustedDevice();
+    if (remembered) net.resume(remembered.role, remembered.token);
   } catch (error) {
     console.error(error);
     showStatus('Не удалось открыть игру. Попробуй обновить страницу или использовать другой браузер.');
@@ -2045,7 +2025,6 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
 document.querySelector<HTMLFormElement>('#auth-form')!.addEventListener('submit', (event) => {
   event.preventDefault();
   if (!world) return;
-  if(publicAdmissionRole){net.login(publicAdmissionRole,'PUBLIC-COOKIE-SESSION',false);return;}
   const code = localPreviewNoCodes?'TEST-LOCAL-NO-CODES':accessInput.value.trim();
   if (!localPreviewNoCodes && code.length < 12) { authStatusEl.textContent = 'Введи полный код персонажа'; return; }
   net.login(selectedRole, code, rememberDevice.checked);

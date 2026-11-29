@@ -42,9 +42,8 @@ import { recordCarRide,isCarReturn } from '../src/shared/carRide';
 import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService} from '../src/shared/resort';
 import { applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
 import { openDevices } from './devices';
-import { createAdmission, ADMISSION_CODE } from './admission';
 import { clockMinutes, stationById, approachFor,placeObstacles,floorFor } from '../src/shared/locations';
-import { createServer, type IncomingMessage, type Server as HttpServer } from 'node:http';
+import { createServer, type Server as HttpServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, relative, isAbsolute } from 'node:path';
 import { timingSafeEqual } from 'node:crypto';
@@ -94,8 +93,6 @@ export interface ServerOptions {
   distDir?: string;
   /** Explicit HTTPS reverse-proxy mode; never expose the upstream listener publicly. */
   publicOrigin?: string;
-  /** Opt-in private single-code admission for public HTTPS sites. */
-  publicAdmission?: boolean;
   /** Deterministic integration test timing; slower timing requires an isolated localhost test server. */
   taskTimeScale?: number;
   socialTtlMs?: number;
@@ -155,7 +152,6 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const port = options.port ?? 3101;
   const host = options.host ?? '127.0.0.1';
   const publicOrigin = options.publicOrigin===undefined ? undefined : validatePublicOrigin(options.publicOrigin,host,options.testNoCodes===true);
-  if(options.publicAdmission&&!publicOrigin)throw new Error('Public admission requires HTTPS origin');
   // Explicit no-code previews must have separate saves and a non-production
   // port. Binding to 0.0.0.0 permits trusted home-LAN phone testing only.
   const previewNoCodes=options.testNoCodes===true &&
@@ -174,10 +170,6 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   if (!Number.isFinite(scale) || scale <= 0 || scale > maxScale) throw new Error('Invalid task time scale');
   const files = openServerFiles(options.dataDir ?? resolve('server-data'));
   const devices = openDevices(files.dataDir);
-  const admittedSockets=new Map<WebSocket,{role:CharacterId;token:string}>();
-  const admission=options.publicAdmission&&publicOrigin?createAdmission(publicOrigin.origin,files.access,devices,token=>{
-    for(const [socket,session] of admittedSockets)if(session.token===token)socket.close(1008,'Private session expired');
-  }):undefined;
   const album=openAlbum(files.dataDir);
   const distDir = resolve(options.distDir ?? resolve('dist'));
   // Fresh preview builds can start with test spending money without changing
@@ -1120,7 +1112,6 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(publicOrigin&&req.headers.host?.toLowerCase()!==publicOrigin.host){
       res.writeHead(421,{'content-type':'text/plain; charset=utf-8','cache-control':'no-store'});res.end('Unexpected host');return;
     }
-    if(admission&&admission.handle(req,res))return;
     if (req.method !== 'GET' && req.method !== 'HEAD') {
       res.writeHead(405); res.end(); return;
     }
@@ -1131,7 +1122,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (pathname === '/health') {
       res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
       res.end(JSON.stringify({ ok: true, version: 2, online: online().length,
-        testNoCodes:previewNoCodes, paused:isPaused,...(admission?{admittedRole:admission.session(req)?.role}: {}) }));
+        testNoCodes:previewNoCodes, paused:isPaused }));
       return;
     }
     if (pathname.includes('\\') || pathname.includes('\0')) {
@@ -1180,8 +1171,6 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const wss = new WebSocketServer({ noServer: true, maxPayload: 125000 });
   const heartbeat = setInterval(() => {
     for (const socket of wss.clients) {
-      const session=admittedSockets.get(socket);
-      if(admission&&(!session||!devices.verify(session.role,session.token))){socket.close(1008,'Private session expired');continue;}
       const tracked = socket as WebSocket & { isAlive?: boolean };
       if (tracked.isAlive === false) { socket.terminate(); continue; }
       tracked.isAlive = false;
@@ -1202,16 +1191,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (new URL(origin).host !== req.headers.host) { socket.destroy(); return; }
       } catch { socket.destroy(); return; }
     }
-    if(admission&&!admission.session(req)){socket.destroy();return;}
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });
-  wss.on('connection', (socket: WebSocket, req: IncomingMessage) => {
+  wss.on('connection', (socket: WebSocket) => {
     const tracked = socket as WebSocket & { isAlive?: boolean };
     tracked.isAlive = true;
     socket.on('pong', () => { tracked.isAlive = true; });
-    const admitted=admission?.session(req);
-    if(admission&&!admitted){socket.close(1008,'Private session expired');return;}
-    if(admitted){admittedSockets.set(socket,admitted);socket.once('close',()=>admittedSockets.delete(socket));}
     let role: CharacterId | null = null;
     // An unauthenticated peer must not occupy a socket indefinitely.
     const authDeadline=setTimeout(()=>socket.terminate(),15000);
@@ -1243,12 +1228,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           packet(socket, { type: 'error', reason: 'Нужна авторизация персонажа' }); return;
         }
         const requested = message.role;
-        const valid = admission
-          ? admitted?.role===requested&&devices.verify(requested,admitted.token)&&message.type==='auth'&&message.code===ADMISSION_CODE
-          : message.type === 'resume'
-            ? devices.verify(requested, message.token)
-            : typeof message.code === 'string' &&
-              (previewNoCodes&&message.code==='TEST-LOCAL-NO-CODES'||sameCode(message.code, files.access[requested]));
+        const valid = message.type === 'resume'
+          ? devices.verify(requested, message.token)
+          : typeof message.code === 'string' &&
+            (previewNoCodes&&message.code==='TEST-LOCAL-NO-CODES'||sameCode(message.code, files.access[requested]));
         if (!valid) {
           invalidLogins++;
           packet(socket, { type: 'error', reason: message.type === 'resume'
@@ -1260,9 +1243,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           packet(socket, { type: 'error', reason: 'Этот персонаж уже занят на другом устройстве' });
           return;
         }
-        if(admission&&admitted)deviceToken=admitted.token;
-        else if (message.type === 'resume') deviceToken = message.token as string;
-        if (!admission&&message.type === 'auth' && message.remember === true) {
+        if (message.type === 'resume') deviceToken = message.token as string;
+        if (message.type === 'auth' && message.remember === true) {
           try { deviceToken = devices.issue(requested); }
           catch { packet(socket, { type: 'error', reason: 'Не удалось запомнить устройство. Войди без этой опции' }); return; }
         }
@@ -1277,12 +1259,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         homeTasks.replay(socket);
         for(const id of ['vlad','alina'] as const)packet(socket,queueSnapshot(id));
         announceTime();
-        if (!admission&&deviceToken && message.type === 'auth') packet(socket, { type: 'device_token', role, token: deviceToken });
+        if (deviceToken && message.type === 'auth') packet(socket, { type: 'device_token', role, token: deviceToken });
         all({ type: 'online', online: online() });
         return;
       }
 
-      if(admission&&(!admitted||!devices.verify(role,admitted.token))){socket.close(1008,'Private session expired');return;}
       if(message.type==='album_add'||message.type==='album_get'||message.type==='album_delete'){
         try{
           if(message.type==='album_get'){const jpeg=album.get(state,message.id);if(!jpeg){packet(socket,{type:'album_error',reason:'Снимок недоступен',id:typeof message.id==='string'?message.id:undefined});return;}packet(socket,{type:'album_image',id:message.id as string,jpeg});return;}
