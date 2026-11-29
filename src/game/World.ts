@@ -2134,19 +2134,27 @@ export class World {
   }
 
   private createHome(): void {
+    let stageStarted=diagnostics.start();
+    const stage=(id:number)=>{
+      if(stageStarted!==null){diagnostics.event('homeStage',performance.now()-stageStarted,id);stageStarted=performance.now();}
+    };
     this.entryLeaf = decorateHome(this.scene);
+    stage(1);
     this.kitchenCurtains=this.scene.getObjectByName('KitchenWindowCurtains') as THREE.Group;
     if(this.kitchenCurtains)this.register('kitchenWindow',this.kitchenCurtains,points.kitchenWindow);
     this.cottageLamps=buildCottageLights(this.scene);this.renovationCeilings=buildRoomCeilings(this.scene);
     buildHomeWing(this.scene);
     this.sideWalls=buildHomeSideWalls(this.scene);
     this.renovationArt=collectRenovation(this.scene);
+    stage(2);
     this.yard = buildYard(this.scene);
+    stage(3);
     this.homeScene.add(this.festiveTree,this.festiveGarlands.root);
     this.familyCar=buildFamilyCar();
     this.scene.add(this.familyCar);
     this.trackStation(this.stationMeshes,'family-car',this.familyCar);
     this.miniCar=buildMiniCooper();this.scene.add(this.miniCar);this.trackStation(this.stationMeshes,'alina-car',this.miniCar);
+    stage(4);
     this.register('grill', this.yard.grill, points.grill);
     polishFurniture(this.yard.table,false);
     this.register('yardTable', this.yard.table, points.yardTable);
@@ -2154,6 +2162,7 @@ export class World {
       new THREE.Vector3(points.bookcase.x,0,points.bookcase.z)),
       (id,model)=>this.staticFixtureModels.set(id,model),model=>this.register('vanity',model,points.vanity));
     buildSoftRugs(this.scene,(id,model)=>this.staticFixtureModels.set(id,model));
+    stage(5);
     let desktop:THREE.Group|undefined;
     buildFurniture((id, furniture, point) => {
       batchRigidParts(furniture, true);
@@ -2174,6 +2183,7 @@ export class World {
       }
       if(Object.hasOwn(BATH_FIXTURES,id)){const holder=new THREE.Group();holder.name='Bath slot '+id;holder.add(furniture);this.bathModels.set(id as BathFixture,{holder,stock:furniture});this.register(id,holder,point);}else this.register(id, furniture, point);
     });
+    stage(6);
     this.computerScreens=new HomeComputerScreens(desktop!,this.extensions.stations.get(HOME_LAPTOP)!);
     this.computerScreens.hardwareGroup('desktop').traverse(part=>{if(part instanceof THREE.Mesh){part.userData.interactable='desk';this.interactiveMeshes.push(part);}});
     for(const device of ['desktop','laptop'] as const){
@@ -2189,8 +2199,10 @@ export class World {
     }
     this.scene.add(this.extensions.group);
     for (const [id, group] of this.extensions.stations) this.trackStation(this.stationMeshes, id, group);
+    stage(7);
     this.createPetBowls();
     this.createFurnitureParcels();
+    stage(8);
   }
 
   /** Dirty plates are lightweight, shared visual props. The authoritative

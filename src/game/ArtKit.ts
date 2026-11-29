@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries, mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
+import {diagnostics} from '../core/diagnostics';
 
 export type XYZ = [number, number, number];
 export const colors = {
@@ -17,6 +18,24 @@ export const orb = new THREE.SphereGeometry(1, 14, 10);
 export const drum = new THREE.CylinderGeometry(1, 1, 1, 20);
 export const torus = new THREE.TorusGeometry(1, 0.10, 6, 18);
 export const plane = new THREE.PlaneGeometry();
+// The exported rounded cube is an authored shared primitive. Its mesh
+// transforms are applied to private copies only. Never cache arbitrary
+// non-indexed geometry: custom art may be changed between batches.
+let indexedSoftCube:THREE.BufferGeometry|undefined;
+export function rigidBatchSource(geometry:THREE.BufferGeometry):THREE.BufferGeometry{
+ if(geometry.index)return geometry.clone();
+ if(geometry===softCube){
+  if(!indexedSoftCube){
+   const indexed=mergeVertices(softCube,1e-6);
+   // Plain BufferGeometry avoids rerunning RoundedBoxGeometry's constructor
+   // on each temporary clone. Only the exact indexed buffers are needed.
+   indexedSoftCube=new THREE.BufferGeometry().copy(indexed);
+   indexed.dispose();
+  }
+  return indexedSoftCube.clone();
+ }
+ return mergeVertices(geometry,1e-6);
+}
 type Surface = 'fabric' | 'wood' | 'metal' | 'screen' | 'ceramic' | 'skin' | 'hair' | 'fur' | 'leather';
 const roughness: Record<Surface, number> = {
   fabric: 0.94, wood: 0.71, metal: 0.43, screen: 0.33, ceramic: 0.48, skin: 0.72, hair: 0.57, fur: 0.91, leather: 0.59,
@@ -51,7 +70,9 @@ export function paintedMap(key: string, width: number, height: number,
   canvas.height = height;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
+  const started=diagnostics.start();
   paint(ctx);
+  if(started!==null&&performance.now()-started>=25)diagnostics.event('texturePaint',performance.now()-started,width,height);
   const texture = new THREE.CanvasTexture(canvas);
   texture.colorSpace = THREE.SRGBColorSpace;
   texture.anisotropy = 4;
@@ -81,6 +102,7 @@ export function batchRigidParts(parent: THREE.Object3D, bakeColors = false, stri
   // For newly batched static floors, match every material property except
   // color/vertexColors. A custom shader, map, emissive light or altered finish
   // must never be replaced by the canonical baked-color finish.
+  const started=diagnostics.start(),before=parent.children.length;
   const verified=new Map<THREE.Material,Surface|undefined>();
   const compatibleSurface=(material:THREE.Material):Surface|undefined=>{
     if(verified.has(material))return verified.get(material);
@@ -119,7 +141,7 @@ export function batchRigidParts(parent: THREE.Object3D, bakeColors = false, stri
       // Keep indexed surfaces indexed so batching doesn't repeat the vertex
       // attributes at every triangle. Coincident vertices with split normals or
       // UV seams keep their separate attributes.
-      const geometry = mesh.geometry.index ? mesh.geometry.clone() : mergeVertices(mesh.geometry, 1e-6);
+      const geometry = rigidBatchSource(mesh.geometry);
       if (surface) {
         const { r, g, b } = (mesh.material as THREE.MeshStandardMaterial).color;
         const colors = new Float32Array(geometry.getAttribute('position').count * 3);
@@ -142,6 +164,7 @@ export function batchRigidParts(parent: THREE.Object3D, bakeColors = false, stri
     parent.remove(...parts);
     parent.add(combined);
   }
+  if(started!==null&&performance.now()-started>=50)diagnostics.event('batchBuild',performance.now()-started,before,parent.children.length);
 }
 
 /** A soft tapered lock, fur tuft, or tail swept along a curved centerline. */
