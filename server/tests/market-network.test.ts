@@ -131,3 +131,38 @@ test('071 delivery rejections carry only their own sequence; unrelated errors an
   assert.equal(files.load().world.deliveries.length,1);
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('074 accepted delivery survives disconnect, reconnect and restart without replay charge',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim074-delivery-reconnect-'));
+ const files=openServerFiles(dir),seed=files.load();seed.money=100000;seed.autonomy={vlad:'off',alina:'off'};files.save(seed);
+ const start=()=>startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>0,tickMs:600000}});
+ let server=await start();
+ const sockets:WebSocket[]=[];
+ const command={type:'delivery_order',sequence:0,lines:[{id:'grocery:bread',quantity:1}]};
+ try{
+  let v=await connect(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await connect(server.port,'alina',files.access.alina);sockets.push(a);
+  const committed=next(a,p=>p.type==='snapshot'&&p.state.world.deliveries.some(d=>d.id==='D-vlad-0'));
+  v.send(JSON.stringify(command));
+  const result=await committed;assert.equal(result.type,'snapshot');
+  if(result.type!=='snapshot')throw Error('Missing committed delivery');
+  const balance=result.state.money,ledger=result.state.ledger.length;
+  assert.ok(balance<100000);assert.equal(result.state.world.sequence.vlad,1);
+  const left=next(a,p=>p.type==='online'&&p.online.length===1&&p.online[0]==='alina');
+  v.terminate();await left;
+  v=await connect(server.port,'vlad',files.access.vlad);sockets.push(v);
+  let rejection=next(v,p=>p.type==='error'&&p.deliverySequence===0);
+  v.send(JSON.stringify(command));await rejection;
+  assert.equal(files.load().money,balance);
+  assert.equal(a.readyState,WebSocket.OPEN);
+  await server.close();server=await start();
+  v=await connect(server.port,'vlad',files.access.vlad);sockets.push(v);
+  rejection=next(v,p=>p.type==='error'&&p.deliverySequence===0);
+  v.send(JSON.stringify(command));await rejection;
+  const persisted=files.load();
+  assert.equal(persisted.money,balance);
+  assert.equal(persisted.ledger.length,ledger);
+  assert.equal(persisted.world.deliveries.filter(d=>d.id==='D-vlad-0').length,1);
+  assert.equal(persisted.world.sequence.vlad,1);
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

@@ -33,7 +33,7 @@ import { HOME_FLOOR } from '../src/shared/home';
 import { nearestClearPoint, pointIsClear, segmentIsClear } from '../src/game/navigation';
 import { petNavigationGeometry } from '../src/game/PetNavigation';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { initialState, points, type CharacterId, type CharacterState, type GameState } from '../src/shared/protocol';
 import { EMPTY_MEALS, EMPTY_PANTRY, EMPTY_TAKEOUT } from '../src/shared/food';
@@ -403,13 +403,35 @@ function finishPendingReset(dataDir:string):void{
  unlinkSync(pending);
 }
 
+// Hourly/daily checkpoints are separate from the previous-write backup.
+// UTC slots make retention independent of Windows timezone and DST.
+const checkpointPattern=/^(hour|day)-(\d{4}-\d{2}-\d{2}(?:T\d{2})?)-(legacy|[a-f0-9]{32})\.json$/;
+const checkpointDir=(dataDir:string)=>join(dataDir,'household-checkpoints');
+const checkpointGeneration=(state:GameState)=>state.householdGeneration??'legacy';
+export function checkpointHousehold(dataDir:string,state:GameState,now=new Date()):void{
+ if(!isValidState(state))throw Error('Invalid household checkpoint');
+ assertGeneration(dataDir,state);
+ if(existsSync(join(dataDir,resetJournal)))throw Error('Pending household reset');
+ const root=checkpointDir(dataDir),utc=now.toISOString(),generation=checkpointGeneration(state);
+ mkdirSync(root,{recursive:true});
+ const bytes=JSON.stringify(state,null,2)+'\n';
+ for(const [kind,slot,limit] of [['hour',utc.slice(0,13),48],['day',utc.slice(0,10),30]] as const){
+  const filename=kind+'-'+slot+'-'+generation+'.json',target=join(root,filename);
+  if(!existsSync(target))atomicHouseholdFile(target,bytes);
+  const names=readdirSync(root).filter(name=>checkpointPattern.test(name)&&name.startsWith(kind+'-'));
+  // Keep the new checkpoint even if Windows clock has moved backwards.
+  const others=names.filter(name=>name!==filename).sort().reverse();
+  for(const name of others.slice(limit-1))unlinkSync(join(root,name));
+ }
+}
+
 /**
  * Explicit OFFLINE recovery only. Missing household.json deliberately means
  * a fresh household, including approved release resets; never resurrect it.
  * A valid primary is never rolled back, even if an older backup exists.
  * Preserve the corrupt bytes and leave the validated backup untouched.
  */
-export function recoverHouseholdBackup(dataDir: string): {revision:number;quarantine:string} {
+export function recoverHouseholdBackup(dataDir: string,source: 'backup'|'checkpoint'='backup'): {revision:number;quarantine:string} {
   if(existsSync(join(dataDir,resetJournal)))throw Error('Pending household reset; restart server to complete it');
   const primary=join(dataDir,'household.json');
   const backup=join(dataDir,'household.backup.json');
@@ -419,7 +441,15 @@ export function recoverHouseholdBackup(dataDir: string): {revision:number;quaran
   try{current=JSON.parse(original.toString('utf8'));}catch{/* corrupt JSON */}
   retirePainting(current);
   if(isValidState(current))throw new Error('Primary household is valid; refusing rollback');
-  const bytes=readFileSync(backup);
+  let bytes:Buffer;
+  if(source==='checkpoint'){
+    const root=checkpointDir(dataDir),generation=currentGeneration(dataDir)??'legacy';
+    const candidates=existsSync(root)?readdirSync(root).filter(name=>checkpointPattern.test(name)&&name.endsWith('-'+generation+'.json')).map(name=>{
+      try{const bytes=readFileSync(join(root,name)),state:unknown=JSON.parse(bytes.toString('utf8'));retirePainting(state);return isValidState(state)&&checkpointGeneration(state)===generation?{bytes,revision:state.revision}:undefined;}catch{return undefined;}
+    }).filter((entry):entry is {bytes:Buffer;revision:number}=>entry!==undefined).sort((a,b)=>b.revision-a.revision):[];
+    if(!candidates.length)throw Error('No valid checkpoint for current household generation');
+    bytes=candidates[0].bytes;
+  }else bytes=readFileSync(backup);
   let restored:unknown;
   try{restored=JSON.parse(bytes.toString('utf8'));}catch{throw new Error('Invalid household backup JSON');}
   retirePainting(restored);
@@ -484,6 +514,13 @@ export function openServerFiles(dataDir: string): ServerFiles {
     writeFileSync(accessPath, JSON.stringify(access, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   }
   const statePath = join(dataDir, 'household.json');
+  let lastCheckpoint='',checkpointRetryAt=0;
+  const maybeCheckpoint=(state:GameState)=>{
+    const now=new Date(),key=now.toISOString().slice(0,13)+'-'+checkpointGeneration(state);
+    if(key===lastCheckpoint||now.getTime()<checkpointRetryAt)return;
+    try{checkpointHousehold(dataDir,state,now);lastCheckpoint=key;checkpointRetryAt=0;}
+    catch(error){checkpointRetryAt=now.getTime()+60000;console.error('Household checkpoint failed:',error);}
+  };
 
   return {
     dataDir, access,
@@ -607,6 +644,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
           data.dirtyDishes === undefined || data.computerLibrary === undefined ||
           migratedSpeakers || migratedFood || recoveredCareer || migratedBags || migratedDistrict)
         this.save(household);
+      maybeCheckpoint(household);
       return household;
     },
     save(state: GameState): void {
@@ -615,13 +653,14 @@ export function openServerFiles(dataDir: string): ServerFiles {
       protectNeeds(state);
       if (!isValidState(state)) throw new Error('Refusing to save invalid household');
       const temporary = join(dataDir, 'household.tmp');
-      writeFileSync(temporary, JSON.stringify(state, null, 2) + '\n');
+      writeFileSync(temporary, JSON.stringify(state, null, 2) + '\n',{flush:true});
       // The first save of a new household must invalidate any backup from
       // before a deliberate reset. Both files then belong to the same family.
       const backupTemp=join(dataDir,'household.backup.tmp');
       copyFileSync(existsSync(statePath)?statePath:temporary,backupTemp);
       renameSync(backupTemp,join(dataDir,'household.backup.json'));
       renameSync(temporary, statePath);
+      maybeCheckpoint(state);
     },
   };
 }
