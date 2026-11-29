@@ -37,5 +37,33 @@ jobs:
         if: always()
         with:
           name: acceptance-076-mobile
-          path: /tmp/simourhome-072-careers
+          path: |
+            /tmp/simourhome-072-careers
+            /tmp/simourhome-062-yard-touch
           retention-days: 7
+
+  release-package:
+    needs: [focused, mobile]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
+      - name: Seal deployable release
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-076-release-dist
+          path: dist/
+          retention-days: 7
+          if-no-files-found: error
