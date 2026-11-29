@@ -167,14 +167,14 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
         reset.className='game-settings-card';
         const vote=settings.reset;
         if(vote){
-          const status=document.createElement('p');status.textContent=vote.from===role?'Ожидаем согласие второго игрока (до 30 секунд).':'Партнёр предлагает полностью начать заново. Подтверди только если вы оба согласны.';reset.append(status);
-          if(vote.from!==role)reset.append(control('Да, начать новую игру',()=>gameSettingsSend?.({type:'game_reset_reply',id:vote.id,accept:true})));
+          const status=document.createElement('p');status.textContent=vote.solo?'Второй игрок офлайн. Подтверди полный сброс общей семьи (до 30 секунд).':vote.from===role?'Ожидаем согласие второго игрока (до 30 секунд).':'Партнёр предлагает полностью начать заново. Подтверди только если вы оба согласны.';reset.append(status);
+          if(vote.solo?vote.from===role:vote.from!==role)reset.append(control('Да, начать новую игру',()=>gameSettingsSend?.({type:'game_reset_reply',id:vote.id,accept:true})));
           reset.append(control('Отмена',()=>gameSettingsSend?.({type:'game_reset_reply',id:vote.id,accept:false})));
         }else if(confirmReset){
-          reset.append(control('Запросить сброс всей игры',()=>{if(gameSettingsSend?.({type:'game_reset_request'})){confirmReset=false;refresh(true);}},online.length!==2||!settings.resetAvailable));
+          reset.append(control('Запросить сброс всей игры',()=>{if(gameSettingsSend?.({type:'game_reset_request'})){confirmReset=false;refresh(true);}},!settings.resetAvailable));
           reset.append(control('Не сбрасывать',()=>{confirmReset=false;refresh(true);}));
-        }else reset.append(control('Начать заново',()=>{confirmReset=true;refresh(true);},online.length!==2||!settings.resetAvailable));
-        if(online.length!==2){const p=document.createElement('p');p.textContent='Для сброса оба игрока должны быть онлайн.';reset.append(p);}
+        }else reset.append(control('Начать заново',()=>{confirmReset=true;refresh(true);},!settings.resetAvailable));
+        if(online.length===1){const p=document.createElement('p');p.textContent='Можно сбросить всю семью самостоятельно. Если партнёр подключится, потребуется новый запрос и согласие обоих.';reset.append(p);}
         const cheats=block('Читы','Для тестирования. Действуют на общее сохранение и не требуют изменения APK.');cheats.className='game-settings-card';
         cheats.append(control('Добавить 100 000 ₽',()=>{if(confirmCheats){if(gameSettingsSend?.({type:'game_cheat_money'})){confirmCheats=false;refresh(true);}}else{confirmCheats=true;refresh(true);}},!gameSettingsSend));
         if(confirmCheats){const p=document.createElement('p');p.textContent='Нажми ещё раз, чтобы подтвердить начисление.';cheats.append(p,control('Отмена',()=>{confirmCheats=false;refresh(true);}));}

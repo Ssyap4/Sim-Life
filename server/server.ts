@@ -1276,6 +1276,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         role = requested;
         if (active.size === 0) lastLifeTick = lifeNow();
         else commitLife();
+        if(resetVote?.solo)clearResetVote();
         active.set(role, socket);
         lastIntent.set(role, pauseTimers.now());
         packet(socket, { type: 'ready', role, state, online: online() });
@@ -1302,15 +1303,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         state=next;all({type:'snapshot',state});return;
       }
       if(message.type==='game_reset_request'){
-        if(!options.onResetHousehold||active.size!==2||resetVote){packet(socket,{type:'error',reason:'Для начала заново нужны оба игрока и отсутствие другого запроса'});return;}
-        resetVote={id:++resetSerial,from:role};
+        if(!options.onResetHousehold||resetInProgress||resetVote){packet(socket,{type:'error',reason:'Сброс сейчас недоступен или уже запрошен'});return;}
+        resetVote={id:++resetSerial,from:role,...(active.size===1?{solo:true}:{})};
         resetVoteTimer=setTimeout(clearResetVote,30000);
         all(settingsPacket());return;
       }
       if(message.type==='game_reset_reply'){
         if(!resetVote||message.id!==resetVote.id||typeof message.accept!=='boolean')return;
         if(!message.accept){clearResetVote();return;}
-        if(resetVote.from===role||active.size!==2||!options.onResetHousehold)return;
+        if(resetInProgress||!options.onResetHousehold)return;
+        if(resetVote.solo?(active.size!==1||resetVote.from!==role):(active.size!==2||resetVote.from===role))return;
         resetInProgress=true;clearResetVote();
         for(const who of online())packet(active.get(who)!,{type:'world_event',role:who,message:'Начинаем новую игру. Переподключение…'});
         void options.onResetHousehold().catch(error=>{console.error('Household reset failed:',error);resetInProgress=false;});

@@ -1,5 +1,5 @@
 import type {CharacterId} from './protocol';
-export type ResetVote={id:number;from:CharacterId};
+export type ResetVote={id:number;from:CharacterId;solo?:boolean};
 export type GameSettingsCommand=
  | {type:'game_cheat_money'}
  | {type:'game_cheat_needs';enabled:boolean}

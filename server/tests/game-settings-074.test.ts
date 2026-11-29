@@ -53,8 +53,8 @@ test('shared settings: persistent cheats, role-bound reset consent, archived pro
  try{
   server=await launch();
   const v=await connect('vlad');
-  v.send({type:'game_reset_request'});await v.take('error');assert.equal(resetCount,0);
-  const a=await connect('alina');await v.take('online',p=>p.online.length===2);
+  v.send({type:'game_reset_request'});const solo=await v.take('game_settings',p=>!!p.reset);assert.equal(solo.reset?.solo,true);assert.equal(resetCount,0);
+  const a=await connect('alina');await v.take('online',p=>p.online.length===2);await v.take('game_settings',p=>!p.reset);v.send({type:'game_reset_reply',id:solo.reset!.id,accept:true});assert.equal(resetCount,0);
   v.send({type:'game_cheat_money'});
   const m=await a.take('snapshot',p=>p.state.money===123750);
   assert.equal(m.state.ledger.at(-1)?.category,'test');assert.equal(files.load().money,123750);
@@ -84,5 +84,14 @@ test('shared settings: persistent cheats, role-bound reset consent, archived pro
   const v2=await connect('vlad'),a2=await connect('alina');
   assert.equal(v2.ready.state.householdGeneration,fresh.householdGeneration);
   assert.equal(a2.ready.state.money,10000);
+  a2.ws.close();await v2.take('online',p=>p.online.length===1);
+  v2.send({type:'game_cheat_money'});await v2.take('snapshot',p=>p.state.money===110000);
+  v2.send({type:'game_reset_request'});const solo2=await v2.take('game_settings',p=>p.reset?.solo===true);
+  v2.send({type:'game_reset_reply',id:solo2.reset!.id,accept:false});await v2.take('game_settings',p=>!p.reset);assert.equal(resetCount,1);
+  v2.send({type:'game_reset_request'});const solo3=await v2.take('game_settings',p=>p.reset?.solo===true);resetWork=undefined;
+  v2.send({type:'game_reset_reply',id:solo3.reset!.id,accept:true});
+  for(let i=0;i<200&&!resetWork;i++)await new Promise(r=>setTimeout(r,10));assert.ok(resetWork);await resetWork;
+  assert.equal(resetCount,2);assert.equal(JSON.parse(readFileSync(join(archive!,'household.json'),'utf8')).money,110000);
+  const v3=await connect('vlad');assert.equal(v3.ready.state.money,10000);assert.notEqual(v3.ready.state.householdGeneration,fresh.householdGeneration);
  }finally{for(const socket of sockets)socket.terminate();await server?.close();rmSync(dir,{recursive:true,force:true});}
 });

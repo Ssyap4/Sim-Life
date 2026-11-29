@@ -26,7 +26,11 @@ try{
    await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();
    await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
    await page.locator('#phone-btn').tap();await page.locator('#phone-overlay [data-phone-app=career]').tap();
-   await page.locator('#phone-overlay [data-career-tab=projects]').tap();
+   const firstTab=page.locator('#phone-overlay .career-tabs button').first();
+   await firstTab.waitFor();
+   assert.equal(await firstTab.getAttribute('data-career-tab'),'projects');
+   assert.equal(await firstTab.getAttribute('aria-current'),'page');
+   assert.equal(await firstTab.textContent(),'Профессиональная карьера');
    const panel=page.locator('#phone-overlay .career-phone');await panel.waitFor({state:'visible'});
    assert.equal(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),true);
    await page.screenshot({path:join(out,role+'-offers.png')});

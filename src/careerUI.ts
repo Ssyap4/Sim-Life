@@ -197,8 +197,8 @@ export function createCareerHUD(root: HTMLElement, send: Submit, open: () => voi
 
 export function createCareerUI(root: HTMLElement, send: Submit, education: (materialId: string) => void,
   close: () => void, vote: (enabled: boolean) => boolean, device: () => ComputerDevice = () => 'laptop', homeOrders?: {start:(id:JobId)=>boolean;leave:()=>boolean;answer:HomeAnswer}) {
-  const labels = { job:'Работа', vacancies:homeOrders?'Работа из дома':'Вакансии', inbox:'Письма', pay:'Зарплата', projects:'Свои проекты' };
-  let page: keyof typeof labels = 'job';
+  const labels = { projects:'Профессиональная карьера', job:'Работа по найму', vacancies:homeOrders?'Подработки':'Вакансии', inbox:'Письма', pay:'Зарплата' };
+  let page: keyof typeof labels = 'projects';
   let prior = '', confirmed = '';
   let clientView=false,productView=false,salonView=false,studioView=false,studioNameDraft:string|undefined;
   let expandedMarket:ProductId|undefined;
@@ -480,9 +480,9 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         section.append(card);
       }
     } else if(page==='vacancies' && homeOrders) {
-      section.append(node('h2','Работа из дома'),node('p','Разовые проекты · 3–4 игровых часа · 2 000–3 500 ₽. За заказ появятся 3–4 мини-задания с бонусом за правильный ответ.'));
+      section.append(node('h2','Подработки'),node('p','Разовые проекты · 3–4 игровых часа · 2 000–3 500 ₽. За заказ появятся 3–4 мини-задания с бонусом за правильный ответ.'));
       const hardware=electronicsModel(state,role,device());
-      if(state.world.places[role]==='dev-studio')section.append(node('small','Обычные домашние заказы доступны дома. Здесь работай через вкладку «Свои проекты».'));
+      if(state.world.places[role]==='dev-studio')section.append(node('small','Обычные домашние заказы доступны дома. Здесь работай через вкладку «Профессиональная карьера».'));
       section.append(node('small','Устройство: '+(state.world.places[role]==='dev-studio'?'Рабочая станция студии':hardware.name)+(state.world.places[role]==='dev-studio'?' · время этапа −'+devStudioSpeed(state)+'%':hardware.speed?' · время заказа −'+hardware.speed+'%':' · обычная скорость')));
       const active=state.activeShifts[role];
       if(active?.homeDevice){
@@ -492,14 +492,14 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         card.append(progress,node('p',Math.round(fraction*100)+'% · осталось '+Math.max(0,active.endsAt-Math.max(now,active.startedAt))+' мин.'),node('small','Оплата: '+(active.flagship?'при сдаче проекта':formatRub(shiftFullPay(active)))),button('Завершить досрочно · '+formatRub(shiftWage(active,state.clock)),()=>homeOrders.leave()));section.append(card);
         const quest=homeQuestCard(state,role,homeOrders.answer);if(quest)section.append(quest);
       }
-      if(state.world.places[role]==='dev-studio')section.append(block('Работа в собственной студии','Выбирай этапы в разделе «Свои проекты».'));
+      if(state.world.places[role]==='dev-studio')section.append(block('Работа в собственной студии','Выбирай этапы в разделе «Профессиональная карьера».'));
       else if(role==='vlad'&&device()!=='desktop')section.append(block('Заказы Влада доступны на ПК'));
       else for(const key of homeJobsFor(role)){
         const job=JOBS[key],card=block(job.emoji+' '+job.name,job.description);
         card.append(node('small',(hardware.speed?(Math.round(180*(100-hardware.speed)/100))+'–'+Math.round(240*(100-hardware.speed)/100)+' игровых мин.':'3–4 игровых часа')+' · 2 000–3 500 ₽'),node('small',job.stages.join(' → ')),node('small','Практика: '+homeJobSkillLabel(key)+' · '+(homeJobSkillCap(skillRank(state.education.characters[role].xp[HOME_JOB_SKILLS[key]]).level)?'до '+homeJobSkillCap(skillRank(state.education.characters[role].xp[HOME_JOB_SKILLS[key]]).level)+'% уровня':'максимальный уровень')),button('Взять заказ',()=>{if(homeOrders.start(key))close();},Boolean(active||shift||state.world.places[role]!=='home')));section.append(card);
       }
     } else if (page === 'vacancies' || !id) {
-      section.append(node('h2',homeOrders?'Основная работа':'Вакансии'));
+      section.append(node('h2',homeOrders?'Работа по найму':'Вакансии'));
       for (const career of CAREER_IDS.filter(candidate=>CAREERS[candidate].owner===role)) {
         const spec = CAREERS[career], progress = person.progress[career], rank = progress?.rank ?? 0;
         const card = block(spec.icon + ' ' + spec.title,spec.employer);
@@ -581,5 +581,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;
   }
-  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='job';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
+  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='projects';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
 }
