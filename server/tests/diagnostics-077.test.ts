@@ -21,11 +21,11 @@ test('local per-role files rotate, discard extra data, and throttle writes',asyn
  try{
   mkdirSync(folder);writeFileSync(join(folder,'vlad.jsonl'),'x'.repeat(256*1024-10));
   const store=new DiagnosticStore(dir);
-  assert.ok(store.accept('vlad',{...batch,role:'alina',text:'private payload'},10000));
+  let written=false;assert.ok(store.accept('vlad',{...batch,role:'alina',text:'private payload'},10000,()=>{written=true;}));
   assert.equal(store.accept('vlad',batch,10001),false);
   assert.ok(store.accept('alina',batch,10000));
   const v=join(folder,'vlad.jsonl'),a=join(folder,'alina.jsonl'),old=join(folder,'vlad.previous.jsonl');
-  await waitFor(()=>existsSync(old)&&existsSync(v)&&existsSync(a)&&statSync(v).size>0&&statSync(a).size>0);
+  await waitFor(()=>written&&existsSync(old)&&existsSync(v)&&existsSync(a)&&statSync(v).size>0&&statSync(a).size>0);
   const row=JSON.parse(readFileSync(v,'utf8'));assert.equal(row.role,'vlad');assert.equal(row.text,undefined);
   assert.deepEqual(row.events,batch.events);assert.equal(JSON.parse(readFileSync(a,'utf8')).role,'alina');
   let acked=false;assert.ok(store.accept('vlad',batch,13000,()=>{acked=true;}));assert.ok(acked);assert.equal(readFileSync(v,'utf8').trim().split('\n').length,1);assert.ok(statSync(old).size<=256*1024);assert.ok(statSync(v).size<4096);

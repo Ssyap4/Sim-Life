@@ -393,6 +393,7 @@ export class World {
     // Use adaptive graphics on Android Chrome and the installed WebView.
     // Emergency mode remains available after actual GPU/context failures.
     this.quality = this.graphics.safe ? 'low' : this.graphics.full ? 'high' : 'standard';
+    const rendererStarted=diagnostics.start();
     try {
       this.renderer = new THREE.WebGLRenderer({ canvas,
         antialias: this.graphics.antialias,
@@ -417,6 +418,7 @@ export class World {
       clearGraphicsProblem(canvas);
       this.refreshViewport();
     });
+    diagnostics.duration('rendererInit',rendererStarted,0);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -442,8 +444,10 @@ export class World {
     this.updatePanFeel();
     this.controls.update();
 
+    const homeStarted=diagnostics.start();
     this.createLights();
     this.createHome();
+    diagnostics.duration('homeBuild',homeStarted,0);
     this.homeViewOccluders = this.scene.children.filter(object => !(object instanceof THREE.Light));
     // District geometry is created only on the first actual trip outside.
     // No district meshes or animated neighborhood rigs belong to homeScene.
@@ -459,9 +463,11 @@ export class World {
       }
     });
     this.createDirtyDishes();
+    const actorStarted=diagnostics.start();
     const vlad = spawn('home', 'vlad'), alina = spawn('home', 'alina');
     this.actors = { vlad: new Actor('vlad', [vlad.x, vlad.z], characters.vlad), alina: new Actor('alina', [alina.x, alina.z], characters.alina) };
     this.pets = { verdell: new PetActor('verdell'), simba: new PetActor('simba',simbaRig) };
+    diagnostics.duration('actorBuild',actorStarted,0);
     this.homeScene.add(this.pets.verdell.homeToys,this.pets.simba.homeToys);
     for (const subject of [...Object.values(this.actors), ...Object.values(this.pets)]) {
       const visual = subject.root.children[0];
@@ -570,7 +576,7 @@ export class World {
         // menu or sending a walking command. No visible tap delay.
         const { clientX, clientY } = event;
         const touch=event.pointerType==='touch';
-        queueMicrotask(() => this.pick(clientX, clientY, touch));
+        queueMicrotask(() => {const started=diagnostics.start();try{this.pick(clientX, clientY, touch);}finally{diagnostics.duration('pick',started);}});
       }
     }, { capture: true });
 
@@ -813,12 +819,14 @@ export class World {
       const distance = direction.subVectors(target,frame.position).length();
       this.raycaster.set(frame.position,direction.normalize());
       this.raycaster.far = distance;
+      const rayStarted=diagnostics.start();
       const blocked = this.raycaster.intersectObjects(this.homeViewOccluders,true)
         .some(hit => {
           for (let object: THREE.Object3D | null = hit.object; object; object = object.parent)
             if (!object.visible) return false;
           return true;
         });
+      diagnostics.duration('inspectRay',rayStarted);
       this.raycaster.far = Infinity;
       if (blocked) return false;
     }
@@ -2669,6 +2677,7 @@ export class World {
     if(this.followingPlayer)this.setFollowPlayer(true);
     this.renderer.renderLists.dispose();
     this.lastSceneSwitchMs=performance.now()-switchStarted;
+    diagnostics.event('sceneBuild',this.lastSceneSwitchMs);
     this.sceneSwitches++;
   }
 
@@ -3023,17 +3032,17 @@ export class World {
       ((px-bounds.left)/bounds.width)*2-1,
       -((py-bounds.top)/bounds.height)*2+1);
     if(this.place==='home'&&!this.furnishingGhost&&this.navigation?.toyTap){this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);const target=this.raycaster.ray.intersectPlane(new THREE.Plane(THREE.Object3D.DEFAULT_UP,0),this.vector);if(target&&this.navigation.toyTap(target.x,target.z)){this.touchPulse(clientX,clientY,'select');return;}}
-    const visible=(entry:THREE.Intersection)=>{
-      for(let part:THREE.Object3D|null=entry.object;part;part=part.parent)
+    const visible=(object:THREE.Object3D)=>{
+      for(let part:THREE.Object3D|null=object;part;part=part.parent)
         if(!part.visible)return false;
       return true;
     };
-    const meshes=this.place==='home'
+    const meshes=(this.place==='home'
       ? [...this.interactiveMeshes,...this.stationMeshes,...this.subjectMeshes,...(this.household&&courierVisit(this.household.world,this.neighborMinute)?.waiting?this.neighbors.courierMeshes():[])]
-      : [...this.remoteMeshes,...this.subjectMeshes];
-    const intersections=(px:number,py:number)=>{
+      : [...this.remoteMeshes,...this.subjectMeshes]).filter(visible);
+    const intersections=(px:number,py:number):THREE.Intersection|undefined=>{
       this.raycaster.setFromCamera(ndc(px,py),this.camera);
-      return this.raycaster.intersectObjects(meshes,false).find(visible);
+      return this.raycaster.intersectObjects(meshes,false)[0];
     };
     let hit=intersections(clientX,clientY);
     // On phones the target's invisible hit zone is larger than its model.
@@ -3252,7 +3261,7 @@ export class World {
       try{
         this.adaptiveGraphics.reset();this.roadScene??=new CarRideScene();
         this.roadScene.frame(this.carRide,this.household.clock,this.canvas.width/Math.max(1,this.canvas.height));
-        this.renderer.render(this.roadScene.scene,this.roadScene.camera);
+        const carStarted=diagnostics.start();this.renderer.render(this.roadScene.scene,this.roadScene.camera);diagnostics.duration('carDraw',carStarted);
         this.onRenderedFrame?.(now,this.renderer.info.render.calls,this.renderer.info.render.triangles,'car-ride');
         return;
       }catch(error){console.warn('Car ride scene fallback',error);this.carRide=undefined;}

@@ -1,4 +1,8 @@
-﻿import * as THREE from 'three';
+import * as THREE from 'three';
+import {StaticSurfaceRay} from './StaticSurfaceRay';
+import {eachRoot,rootDirection,rootDistance,rootSurfaceKey,ROOT_SIDES,ROOT_RINGS} from './HairRootSamples';
+import bakedRoots from './hair-root-distances-078.json';
+import {diagnostics} from '../core/diagnostics';
 
 const alinaRoots=new WeakMap<THREE.BufferGeometry,THREE.BufferGeometry>();
 function attachRoots(g:THREE.BufferGeometry,hair:THREE.SkinnedMesh,head:THREE.Bone){
@@ -24,34 +28,23 @@ export function recolorAlinaScalp(hair:THREE.SkinnedMesh){
 export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:THREE.Bone,kind:'alina'|'qa'){
   const cached=kind==='alina'?alinaRoots.get(face.geometry):undefined;
   if(cached)return attachRoots(cached,hair,head);
-  const source=new THREE.Mesh(face.geometry,new THREE.MeshBasicMaterial({side:THREE.DoubleSide}));
-  const ray=new THREE.Raycaster(),center=new THREE.Vector3(0,head.position.y+.025,-.02);
+  const started=diagnostics.start();
+  const key=kind==='alina'?rootSurfaceKey(face.geometry):undefined;
+  const baked=key?bakedRoots.find(b=>b.key===key&&Math.abs(b.y-head.position.y)<1e-10):undefined;
+  let surface:StaticSurfaceRay|undefined,rootIndex=0;
+  const center=new THREE.Vector3(0,head.position.y+.025,-.02);
   const position:number[]=[],uv:number[]=[],indices:number[]=[],colors:number[]=[];
-  const sides=64,rings=20,dir=new THREE.Vector3(),p=new THREE.Vector3();
+  const sides=ROOT_SIDES,rings=ROOT_RINGS,dir=new THREE.Vector3(),p=new THREE.Vector3();
   const pigment=hair.geometry.getAttribute('color'),tint=new THREE.Color(0,0,0);
   if(pigment){for(let i=0;i<Math.min(pigment.count,704);i++){tint.r+=pigment.getX(i);tint.g+=pigment.getY(i);tint.b+=pigment.getZ(i);}const n=Math.min(pigment.count,704);tint.setRGB(tint.r/n,tint.g/n,tint.b/n);}
   face.updateWorldMatrix(true,false);head.updateWorldMatrix(true,false);
   function point(a:number,t:number){
-    const front=Math.max(0,Math.cos(a)),back=Math.max(0,-Math.cos(a));
-    // Preserve a soft, asymmetric hairline instead of a straight helmet edge.
-    const temple= Math.pow(Math.abs(Math.sin(a)),1.6)*front;
-    const edge=THREE.MathUtils.degToRad(84-(kind==='alina'?27:23)*front+12*back-3*temple+1.6*Math.sin(a*2+.4)*front);
-    const theta=Math.max(.0001,edge*t);
-    dir.set(Math.sin(theta)*Math.sin(a),Math.cos(theta),Math.sin(theta)*Math.cos(a));
-    ray.set(center,dir);
-    let hit=ray.intersectObject(source).at(-1);
-    // The exported face has a duplicated UV seam at the rear and a tiny
-    // open polar ring. Sample just to either side instead of dropping a cap vertex.
-    if(!hit){
-      const sample=new THREE.Vector3();
-      for(const [da,dt] of [[.003,0],[-.003,0],[.012,0],[-.012,0],[.003,.012],[-.003,.012],[0,-.015],[0,.025]]){
-        const angle=Math.max(.001,theta+dt);sample.set(Math.sin(angle)*Math.sin(a+da),Math.cos(angle),Math.sin(angle)*Math.cos(a+da));ray.set(center,sample);hit=ray.intersectObject(source).at(-1);if(hit)break;
-      }
-    }
-    if(!hit)throw new Error('Missing authored head surface at hair root '+kind+' '+a.toFixed(3)+' '+theta.toFixed(3));
+    const theta=rootDirection(a,t,kind,dir);
+    const distance=baked?baked.distances[rootIndex++]:rootDistance(a,theta,dir,center,ray=>(surface??=new StaticSurfaceRay(face.geometry)).farthest(ray));
+    if(distance===undefined)throw new Error('Missing authored head surface at hair root '+kind+' '+a.toFixed(3)+' '+theta.toFixed(3));
     // Keep the secondary skin-hugging surface under the original curtain.
     const clearance=kind==='alina'?.0026+.0012*(1-t):.0045+.003*(1-t);
-    p.copy(center).addScaledVector(dir,hit.distance+clearance);
+    p.copy(center).addScaledVector(dir,distance+clearance);
     head.worldToLocal(face.localToWorld(p));position.push(p.x,p.y,p.z);
     // Exported GLB flips the authored atlas V: .8-.9 is the dark root
     // pigment, while .18-.34 is the light tip (visible as a blond patch).
@@ -60,10 +53,7 @@ export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:
     uv.push((sweep+Math.PI)/(2*Math.PI),v);
     if(pigment){const shade=.96+.045*Math.cos(a*14+t*9+.7*Math.sin(a*3));colors.push(tint.r*shade,tint.g*shade,tint.b*shade);}
   }
-  try{
-    point(0,0);
-    for(let r=1;r<=rings;r++)for(let i=0;i<sides;i++)point(-Math.PI+2*Math.PI*i/sides,r/rings);
-  }finally{(source.material as THREE.Material).dispose();}
+  eachRoot(point);
   for(let i=0;i<sides;i++)indices.push(0,1+i,1+(i+1)%sides);
   for(let r=0;r<rings-1;r++)for(let i=0;i<sides;i++){
     const a=1+r*sides+i,b=1+r*sides+(i+1)%sides,c=a+sides,d=b+sides;
@@ -74,5 +64,6 @@ export function fitHairRoots(face:THREE.SkinnedMesh,hair:THREE.SkinnedMesh,head:
   if(pigment)g.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));
   g.setIndex(indices);g.computeVertexNormals();g.computeBoundingSphere();
   if(kind==='alina')alinaRoots.set(face.geometry,g);
+  if(started!==null)diagnostics.event('hairFit',performance.now()-started,baked?1:0);
   return attachRoots(g,hair,head);
 }
