@@ -365,6 +365,44 @@ function restorePet(id: PetId, saved: PetState | undefined,
   return pet;
 }
 
+// A confirmed reset is a small, replayable transaction. The journal contains
+// only the new household, never credentials. Keep a generation fence after
+// completion so neither a stale writer nor an old backup can undo the reset.
+const resetJournal='household.reset-pending.json';
+const generationFence='household.generation';
+function atomicHouseholdFile(path:string,bytes:string|Buffer):void{
+ const temporary=path+'.'+randomBytes(8).toString('hex')+'.tmp';
+ try{
+  writeFileSync(temporary,bytes,{flag:'wx',flush:true});
+  renameSync(temporary,path);
+ }finally{if(existsSync(temporary))unlinkSync(temporary);}
+}
+function currentGeneration(dataDir:string):string|undefined{
+ const path=join(dataDir,generationFence);
+ if(!existsSync(path))return undefined;
+ const generation=readFileSync(path,'utf8').trim();
+ if(!/^[a-f0-9]{32}$/.test(generation))throw Error('Invalid household generation fence');
+ return generation;
+}
+function assertGeneration(dataDir:string,state:GameState):void{
+ const expected=currentGeneration(dataDir);
+ if(expected!==undefined&&state.householdGeneration!==expected)
+  throw Error('Household generation mismatch; refusing old progress');
+}
+function finishPendingReset(dataDir:string):void{
+ const pending=join(dataDir,resetJournal);
+ if(!existsSync(pending))return;
+ const bytes=readFileSync(pending);
+ const fresh:unknown=JSON.parse(bytes.toString('utf8'));
+ if(!isValidState(fresh)||!fresh.householdGeneration)throw Error('Invalid pending household reset');
+ // This is executed before loading or saving game state, with no live server
+ // during the initial reset. Replaying a partial commit is idempotent.
+ atomicHouseholdFile(join(dataDir,'household.backup.json'),bytes);
+ atomicHouseholdFile(join(dataDir,'household.json'),bytes);
+ atomicHouseholdFile(join(dataDir,generationFence),fresh.householdGeneration+'\n');
+ unlinkSync(pending);
+}
+
 /**
  * Explicit OFFLINE recovery only. Missing household.json deliberately means
  * a fresh household, including approved release resets; never resurrect it.
@@ -372,6 +410,7 @@ function restorePet(id: PetId, saved: PetState | undefined,
  * Preserve the corrupt bytes and leave the validated backup untouched.
  */
 export function recoverHouseholdBackup(dataDir: string): {revision:number;quarantine:string} {
+  if(existsSync(join(dataDir,resetJournal)))throw Error('Pending household reset; restart server to complete it');
   const primary=join(dataDir,'household.json');
   const backup=join(dataDir,'household.backup.json');
   if(!existsSync(primary))throw new Error('No primary household; refusing to undo a deliberate reset');
@@ -385,6 +424,7 @@ export function recoverHouseholdBackup(dataDir: string): {revision:number;quaran
   try{restored=JSON.parse(bytes.toString('utf8'));}catch{throw new Error('Invalid household backup JSON');}
   retirePainting(restored);
   if(!isValidState(restored))throw new Error('Invalid household backup state');
+  assertGeneration(dataDir,restored);
   const suffix=randomBytes(8).toString('hex');
   const quarantine=join(dataDir,'household.corrupt-'+suffix+'.json');
   const temporary=join(dataDir,'household.recovery-'+suffix+'.tmp');
@@ -416,16 +456,10 @@ export function resetHouseholdOffline(dataDir:string):string{
  fresh.householdGeneration=suffix;
  if(!isValidState(fresh))throw Error('Fresh household failed validation');
  const bytes=JSON.stringify(fresh,null,2)+'\n';
- const temporary=join(dataDir,'household.reset-'+suffix+'.tmp'),backupTemp=join(dataDir,'household.reset-backup-'+suffix+'.tmp');
- try{
-  writeFileSync(temporary,bytes,{flag:'wx'});
-  writeFileSync(backupTemp,bytes,{flag:'wx'});
-  renameSync(backupTemp,backup);
-  renameSync(temporary,primary);
- }finally{
-  if(existsSync(temporary))unlinkSync(temporary);
-  if(existsSync(backupTemp))unlinkSync(backupTemp);
- }
+ // Archive must exist before recording the intent. If interrupted after
+ // this point, the next startup completes the same confirmed reset.
+ atomicHouseholdFile(join(dataDir,resetJournal),bytes);
+ finishPendingReset(dataDir);
  return archive;
 }
 
@@ -454,10 +488,18 @@ export function openServerFiles(dataDir: string): ServerFiles {
   return {
     dataDir, access,
     load(): GameState {
-      if (!existsSync(statePath)) return initialState();
+      finishPendingReset(dataDir);
+      if (!existsSync(statePath)) {
+        if(currentGeneration(dataDir)!==undefined)throw Error('Current household missing after reset; refusing silent replacement');
+        return initialState();
+      }
       const data: unknown = JSON.parse(readFileSync(statePath, 'utf8'));
       retirePainting(data);
       if (!isValidState(data)) throw new Error('Saved household is invalid. Refusing to discard player progress.');
+      assertGeneration(dataDir,data);
+      // Adopt already completed resets from older versions on their first load.
+      if(data.householdGeneration&&!currentGeneration(dataDir))
+        atomicHouseholdFile(join(dataDir,generationFence),data.householdGeneration+'\n');
       const savedFurnishing = {...(data.furnishing ?? emptyFurnishing()),
         soldFixtures:data.furnishing?.soldFixtures ?? []};
       const migratedSpeakers=migrateSpeakerMounts(savedFurnishing);
@@ -568,6 +610,8 @@ export function openServerFiles(dataDir: string): ServerFiles {
       return household;
     },
     save(state: GameState): void {
+      if(existsSync(join(dataDir,resetJournal)))throw Error('Pending household reset; refusing stale save');
+      assertGeneration(dataDir,state);
       protectNeeds(state);
       if (!isValidState(state)) throw new Error('Refusing to save invalid household');
       const temporary = join(dataDir, 'household.tmp');
