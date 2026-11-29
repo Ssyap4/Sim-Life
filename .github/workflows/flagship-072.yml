@@ -43,6 +43,7 @@ jobs:
         env:
           SALON_QA_CLIENT: care-curly
       - run: node --import tsx scripts/qa-salon-business-072.mjs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

@@ -50,6 +50,7 @@ try{
    await page.screenshot({path:join(out,role+'-working.png')});
    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'job_leave_early'})));
    await page.waitForFunction(r=>window.__qaPackets.some(p=>p.type==='job_event'&&p.role===r&&p.outcome==='left_early'),role);
+   await page.waitForFunction(r=>{const s=window.__qaPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return s&&!s.activeShifts[r];},role,{timeout:15000});
    assert.deepEqual(files.load().flagship[role].project.scores,[]);
    if(role==='alina'){
     const phone=page.locator('#phone-overlay [data-phone-close]');if(await phone.isVisible())await phone.tap();
@@ -59,8 +60,16 @@ try{
     await page.evaluate(()=>{document.querySelector('#game-canvas').dataset.parkingQA='mini';});
     await page.waitForFunction(()=>Math.abs(JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose).target[0]-17.15)<.03);
     await page.screenshot({path:join(out,'alina-mini-cooper.png')});
-    await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.parkingQA;window.__qaSocket.send(JSON.stringify({type:'approach',place:'home',station:'alina-car'}));});
-    const loc=page.locator('#location-panel');await loc.getByText('Куда поедем на Mini Cooper?',{exact:true}).waitFor({timeout:45000});await page.screenshot({path:join(out,'alina-mini-menu.png')});
+    await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.parkingQA;});
+    const loc=page.locator('#location-panel');
+    const approachCar=async(station,label)=>{
+     const marker=await page.evaluate(station=>{const n=window.__qaPackets.length;window.__qaSocket.send(JSON.stringify({type:'approach',place:'home',station}));return n;},station);
+     await page.waitForFunction(([n,station])=>window.__qaPackets.slice(n).some(p=>p.type==='error'||p.type==='world_path'&&p.role==='alina'&&p.station===station),[marker,station],{timeout:15000});
+     const reply=await page.evaluate(([n,station])=>window.__qaPackets.slice(n).find(p=>p.type==='error'||p.type==='world_path'&&p.role==='alina'&&p.station===station),[marker,station]);
+     assert.equal(reply.type,'world_path',JSON.stringify(reply));console.log('CAR_ROUTE',station,JSON.stringify(reply.path));
+     try{await loc.getByText(label,{exact:true}).waitFor({timeout:90000});}catch(e){const detail=await page.evaluate(n=>({panel:document.querySelector('#location-panel')?.textContent?.slice(0,500),hidden:document.querySelector('#location-panel')?.hidden,actor:document.querySelector('#game-canvas')?.dataset.carRouteQA,packets:window.__qaPackets.slice(n).filter(p=>p.type==='error'||p.type==='world_path'||p.type==='job_event')}),marker);console.log('CAR_ROUTE_FAILURE',station,JSON.stringify(detail));await page.screenshot({path:join(out,station+'-route-failure.png')}).catch(()=>{});throw e;}
+    };
+    await approachCar('alina-car','Куда поедем на Mini Cooper?');await page.screenshot({path:join(out,'alina-mini-menu.png')});
     const menu=()=>loc.locator('.car-destination-options button').allTextContents();
     const miniDestinations=await menu();assert.ok(miniDestinations.length>=15);
     await loc.locator('[data-car-page=lake]').tap();
@@ -69,13 +78,11 @@ try{
     await page.screenshot({path:join(out,'alina-mini-lake.png')});
     await loc.locator('[data-car-page=destinations]').tap();
     await loc.getByRole('button',{name:'Закрыть',exact:true}).tap();
-    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'approach',place:'home',station:'family-car'})));
-    await loc.getByText('Куда поедем?',{exact:true}).waitFor({timeout:45000});
+    await approachCar('family-car','Куда поедем?');
     const familyDestinations=await menu();for(const label of miniDestinations)assert.ok(familyDestinations.includes(label),label);
     await loc.locator('[data-car-page=lake]').tap();assert.deepEqual(await loc.locator('[data-lake-party=single]').allTextContents(),miniLake);assert.ok(await loc.locator('[data-lake-party=pair]').count()>0);
     await loc.getByRole('button',{name:'Закрыть',exact:true}).tap();
-    await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'approach',place:'home',station:'alina-car'})));
-    await loc.getByText('Куда поедем на Mini Cooper?',{exact:true}).waitFor({timeout:45000});
+    await approachCar('alina-car','Куда поедем на Mini Cooper?');
     await loc.getByRole('button',{name:/Студия|салон/i}).first().tap();
     await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.miniDriver==='alina'&&p.state.world.places.alina==='salon'),undefined,{timeout:30000});
     assert.equal(files.load().world.carDriver,undefined);assert.equal(files.load().world.carRides.alina.vehicle,'mini');
