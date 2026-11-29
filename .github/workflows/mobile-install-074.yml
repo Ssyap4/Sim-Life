@@ -1,0 +1,53 @@
+name: SimOurHome 0.74 mobile installation QA
+on:
+  push:
+    branches: [feat/mobile-install-074]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-install-074
+  cancel-in-progress: true
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: node --import tsx --test server/tests/mobile-shell-074.test.ts server/tests/mobile-haptics-047.test.ts
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [install, startup]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: npm run build
+      - run: |
+          case "${{ matrix.scenario }}" in
+            install) node --import tsx scripts/qa-mobile-install-074.mjs ;;
+            startup) node --import tsx scripts/qa-startup-063.mjs ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-074-${{ matrix.scenario }}
+          path: |
+            /tmp/simourhome-074-install
+            /tmp/simourhome-063-startup
+          retention-days: 7

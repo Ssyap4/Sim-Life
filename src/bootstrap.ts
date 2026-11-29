@@ -1,3 +1,5 @@
+import {registerMobileShell} from './mobileInstall';
+registerMobileShell();
 // Keep the initial cover independent of the heavy game bundle.
 void import('./main').catch(error=>{
   console.error(error);

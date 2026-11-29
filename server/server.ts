@@ -126,7 +126,7 @@ const types: Record<string, string> = {
   '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png',
   '.jpg': 'image/jpeg', '.webp': 'image/webp', '.ico': 'image/x-icon',
-  '.glb': 'model/gltf-binary', '.json': 'application/json; charset=utf-8', '.woff2': 'font/woff2',
+  '.glb': 'model/gltf-binary', '.json': 'application/json; charset=utf-8', '.webmanifest': 'application/manifest+json; charset=utf-8', '.woff2': 'font/woff2',
 };
 const sameCode = (a: string, b: string): boolean => {
   const supplied = Buffer.from(a), expected = Buffer.from(b);
@@ -1141,7 +1141,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const size=statSync(file).size;
     const headers:Record<string,string|number>={
       'content-type': types[extname(requested)] ?? 'application/octet-stream',
-      'cache-control': extname(requested)==='.html'?'no-store':hashed?'public, max-age=31536000, immutable':'public, max-age=3600',
+      'cache-control': (extname(requested)==='.html'||route==='/app.webmanifest'||route==='/mobile-shell.js')?'no-store':hashed?'public, max-age=31536000, immutable':'public, max-age=3600',
       'x-content-type-options':'nosniff',
       'content-length':size,
     };

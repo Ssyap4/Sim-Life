@@ -1,0 +1,34 @@
+import {chromium} from 'playwright';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {startServer} from '../server/server.ts';
+const out='/tmp/simourhome-074-install';mkdirSync(out,{recursive:true});
+const dir=mkdtempSync(join(tmpdir(),'sim074-install-'));
+let server,browser;const report={};
+try{
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,previewStartMoney:100000});
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+ const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+ const page=await context.newPage();const url='http://127.0.0.1:'+server.port+'/';
+ await page.goto(url,{waitUntil:'domcontentloaded'});
+ await page.locator('.enter-button:enabled').waitFor({timeout:90000});
+ await page.waitForFunction(()=>navigator.serviceWorker.controller?.scriptURL.endsWith('/mobile-shell.js'),undefined,{timeout:30000,polling:200});
+ const cdp=await context.newCDPSession(page);const result=await cdp.send('Page.getAppManifest');
+ assert.ok(result.data,'Chromium must discover the manifest');const manifest=JSON.parse(result.data);
+ assert.equal(manifest.display,'standalone');assert.equal(manifest.orientation,'portrait');assert.equal(manifest.icons.length,3);
+ assert.deepEqual(result.errors.filter(e=>e.critical),[]);
+ const icons=await page.evaluate(async()=>Promise.all(['/icons/home-180.png','/icons/home-192.png','/icons/home-512.png','/icons/home-maskable-512.png'].map(async src=>{const img=new Image();img.src=src;await img.decode();return [src,img.naturalWidth,img.naturalHeight];})));
+ assert.deepEqual(icons.map(i=>i[1]),[180,192,512,512]);assert.ok(icons.every(i=>i[1]===i[2]));
+ await page.screenshot({path:join(out,'online-menu.png')});
+ await context.setOffline(true);await page.goto(url,{waitUntil:'domcontentloaded'});await page.getByText('Дом пока вне сети.').waitFor({timeout:15000});
+ await page.screenshot({path:join(out,'offline.png')});
+ assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ assert.deepEqual(await page.evaluate(()=>caches.keys()),[]);
+ await context.setOffline(false);await page.getByRole('link',{name:'Попробовать снова'}).click();await page.locator('.enter-button:enabled').waitFor({timeout:90000});
+ await page.locator('[data-role=vlad]').click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+ await page.screenshot({path:join(out,'recovered-game.png')});
+ assert.equal((await (await page.request.get(url+'health')).json()).online,1);
+ Object.assign(report,{manifest:true,icons,offline:true,networkRecovery:true,cacheStorageEmpty:true});console.log(JSON.stringify(report));
+}finally{writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2));await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
