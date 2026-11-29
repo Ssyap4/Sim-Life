@@ -1,6 +1,8 @@
 import { defineConfig } from 'vite';
 
 export default defineConfig({
+  // Keep the installed Android shell compatible with older Chromium WebView.
+  build: { target: ['chrome100', 'safari16.4', 'firefox114'] },
   server: {
     host: '0.0.0.0',
     port: 5175,
