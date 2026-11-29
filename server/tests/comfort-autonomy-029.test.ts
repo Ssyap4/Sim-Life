@@ -75,3 +75,32 @@ test('autonomous food choices ignore expired batches and still prefer a fresh me
  assert.deepEqual(choices[0].command,{type:'eat',recipe:'omelette'});
  assert.ok(!choices.some(c=>c.command.type==='eat'&&c.command.recipe==='toast'));
 });
+
+import {evaluateTask} from '../tasks';
+import {recipeAvailability} from '../../src/shared/recipeAvailability';
+test('073 hungry tired residents use actual recipe effort, not an artificial 16 percent minimum',()=>{
+ for(const mode of ['needs','full'] as const)for(const role of ['vlad','alina'] as const){
+  const s=initialState();s.money=100000;s.autonomy[role]=mode;
+  Object.assign(s.characters[role],{hunger:5,energy:4,bladder:90,hygiene:90,fun:90,social:90,comfort:90});
+  for(const key of Object.keys(s.pantry) as (keyof typeof s.pantry)[])s.pantry[key]=0;
+  s.pantry.eggs=2;s.pantry.milk=1;
+  assert.equal(recipeAvailability(s,role,'omelette').available,true);
+  assert.equal(foodSupplyProblem(s,role),false);
+  const choice=autonomyCandidates(s,role).find(c=>c.need==='hunger');
+  assert.deepEqual(choice?.command,{type:'cook',recipe:'omelette'});
+  const before=structuredClone(s),cooked=evaluateTask(s,role,choice!.command);assert.ok(cooked.ok);
+  assert.deepEqual(s,before,'planning and validation cannot mutate household');
+  assert.equal(cooked.state.money,s.money);assert.equal(cooked.state.characters[role].energy,0);
+  assert.equal(cooked.state.meals.omelette,2);
+  assert.equal(cooked.state.pantry.eggs,0);assert.equal(cooked.state.pantry.milk,0);
+  const food=autonomyCandidates(cooked.state,role).find(c=>c.need==='hunger');
+  assert.deepEqual(food?.command,{type:'eat',recipe:'omelette'});
+  const ate=evaluateTask(cooked.state,role,food!.command);assert.ok(ate.ok);
+  assert.equal(ate.state.characters[role].hunger,70);assert.equal(ate.state.meals.omelette,1);
+  assert.equal(ate.state.money,100000);
+  s.characters[role].energy=3.9;
+  assert.equal(recipeAvailability(s,role,'omelette').available,false);
+  assert.equal(foodSupplyProblem(s,role),true);
+  assert.ok(!autonomyCandidates(s,role).some(c=>c.command.type==='cook'));
+ }
+});

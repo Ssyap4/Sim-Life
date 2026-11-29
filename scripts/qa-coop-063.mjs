@@ -8,7 +8,7 @@ import {initialState} from '../src/shared/protocol.ts';
 import {openServerFiles} from '../server/storage.ts';
 const out='/tmp/simourhome-063-coop';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim063-coop-'));let server,browser;
-const report={},errors=[];
+const report={},errors=[],pages={};
 try{
  const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};openServerFiles(dir).save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:.025,
@@ -16,14 +16,17 @@ try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  async function enter(role,width,height){
   const page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
-  page.on('pageerror',e=>errors.push(role+': '+e.message));
+  pages[role]=page;page.on('pageerror',e=>errors.push(role+': '+e.message));
   await page.addInitScript(()=>{
-   const Native=window.WebSocket;window.__qaSockets=[];window.__qaReady=0;window.__qaClock=0;
+   const Native=window.WebSocket;window.__qaSockets=[];window.__qaReady=0;window.__qaClock=0;window.__qaEvents=[];
    window.WebSocket=class extends Native{constructor(...a){super(...a);if(!this.url.includes('/sync'))return;
     window.__qaSocket=this;window.__qaSockets.push(this);
     this.addEventListener('message',e=>{
      if(window.__qaMute===this){e.stopImmediatePropagation();return;}
      const p=JSON.parse(e.data);
+     if(['task_started','task_active','task_ended','error','online','ready'].includes(p.type)){
+      window.__qaEvents.push({type:p.type,taskId:p.taskId,role:p.role,outcome:p.outcome,reason:p.reason,message:p.type==='task_ended'?p.message:undefined});if(window.__qaEvents.length>60)window.__qaEvents.shift();
+     }
      if(p.type==='ready'){window.__qaReady++;window.__qaState=p.state;window.__qaOnline=p.online;}
      if(p.type==='snapshot')window.__qaState=p.state;
      if(p.type==='online')window.__qaOnline=p.online;
@@ -42,12 +45,23 @@ try{
  await v.waitForFunction(()=>window.__qaOnline?.length===2);
  await a.waitForFunction(()=>window.__qaOnline?.length===2);
  const initial=await a.evaluate(()=>window.__qaState.revision);
+ report.initial=initial;report.phase='muting-vlad';
  await v.evaluate(()=>{window.__qaMute=window.__qaSocket;window.__qaMuteStart=performance.now();});
- await a.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'act',actionId:'alinaStudy'})));
- await a.waitForFunction(rev=>window.__qaState.revision>rev,initial,{timeout:30000});
+ report.phase='alina-study';
+ await a.evaluate(()=>{window.__qaEvents.length=0;window.__qaSocket.send(JSON.stringify({type:'act',actionId:'alinaStudy'}));});
+ // A healthy socket must actually complete the task. Do not equate any
+ // incidental state revision (or an error) with a successful action.
+ // Numeric polling also avoids depending on background-tab animation frames.
+ await a.waitForFunction(()=>window.__qaEvents.some(p=>p.type==='error'||p.type==='task_ended'&&p.role==='alina'),undefined,{timeout:60000,polling:200});
+ const event=await a.evaluate(()=>window.__qaEvents.find(p=>p.type==='error'||p.type==='task_ended'&&p.role==='alina'));
+ assert.equal(event.type,'task_ended',JSON.stringify(event));
+ assert.equal(event.outcome,'completed',JSON.stringify(event));
+ assert.ok(await a.evaluate(id=>window.__qaEvents.some(p=>p.type==='task_started'&&p.taskId===id&&p.role==='alina'),event.taskId),'matching task start');
+ await a.waitForFunction(rev=>window.__qaState.revision>rev,initial,{timeout:60000,polling:200});
  const updated=await a.evaluate(()=>window.__qaState.revision);
- await v.waitForFunction(()=>window.__qaReady===2&&window.__qaOnline?.length===2,undefined,{timeout:90000});
- await v.waitForFunction(rev=>window.__qaState.revision>=rev,updated);
+ report.updated=updated;report.phase='vlad-recovery';
+ await v.waitForFunction(()=>window.__qaReady===2&&window.__qaOnline?.length===2,undefined,{timeout:90000,polling:200});
+ await v.waitForFunction(rev=>window.__qaState.revision>=rev,updated,{timeout:60000,polling:200});
  assert.equal(await a.evaluate(()=>window.__qaSockets.length),1);
  assert.equal(await v.evaluate(()=>window.__qaSockets.length),2);
  assert.equal(await v.evaluate(()=>window.__qaMute.readyState),3);
@@ -58,4 +72,10 @@ try{
  await v.screenshot({path:join(out,'vlad-recovered.png')});await a.screenshot({path:join(out,'alina-continuous.png')});
  Object.assign(report,{initial,updated,vladRevision:await v.evaluate(()=>window.__qaState.revision),vladSockets:2,alinaSockets:1,clockPackets:await a.evaluate(()=>window.__qaClock),bothOnline:true,elapsedMs:await v.evaluate(()=>performance.now()-window.__qaMuteStart)});
  assert.deepEqual(errors,[]);console.log(JSON.stringify(report));
+}catch(error){
+ report.failure=String(error);
+ for(const [role,page] of Object.entries(pages)){
+  try{report[role]=await page.evaluate(()=>({ready:window.__qaReady,online:window.__qaOnline,revision:window.__qaState?.revision,sockets:window.__qaSockets?.map(s=>s.readyState),events:window.__qaEvents,visible:document.visibilityState}));}catch(e){report[role]=String(e);}
+ }
+ console.error('COOP_DIAGNOSTICS',JSON.stringify(report));throw error;
 }finally{writeFileSync(join(out,'report.json'),JSON.stringify({report,errors},null,2));await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

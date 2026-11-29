@@ -86,15 +86,23 @@ export function autonomyCandidates(state: GameState, role: CharacterId): AutoCho
             offer(need,{type:'eat_takeout',item},'На столе есть готовая еда.');
         if(fresh.some(batch=>batch.storage==='fridge'))
           offer(need,{type:'act',actionId:'kitchenServe'},'Достану готовую еду из холодильника.');
-        // No purchase, delivery or money spending without a player's command.
-        if(person.energy>=16)
-          for(const recipe of (Object.keys(RECIPES) as RecipeId[]).sort((a,b)=>Number(RECIPES[a].hunger<40)-Number(RECIPES[b].hunger<40)||favoritePriority(state,role,'meal',a,b))){
-            if(RECIPES[recipe].hunger<40||isCatchRecipe(recipe)||isGrillRecipe(recipe)||!recipeAvailability(state,role,recipe).available)continue;
-            offer(need,{type:'cook',recipe},'Готового нет — приготовлю из домашних продуктов.');
-          }
+        // Use the real preparation energy cost, not a second arbitrary
+        // threshold: a tired resident can still prepare a simple meal if
+        // hunger is more urgent and enough energy actually remains.
+        // Never start the grill or consume a family fishing catch on auto.
+        const cookable=(Object.keys(RECIPES) as RecipeId[]).flatMap(recipe=>{
+          if(isCatchRecipe(recipe)||isGrillRecipe(recipe))return [];
+          const availability=recipeAvailability(state,role,recipe);
+          return availability.available?[{recipe,effort:availability.effort}]:[];
+        });
+        if(person.energy<16)cookable.sort((a,b)=>a.effort-b.effort||RECIPES[b.recipe].hunger-RECIPES[a.recipe].hunger||favoritePriority(state,role,'meal',a.recipe,b.recipe));
+        else cookable.sort((a,b)=>favoritePriority(state,role,'meal',a.recipe,b.recipe));
+        for(const {recipe} of cookable.filter(c=>RECIPES[c.recipe].hunger>=40))
+          offer(need,{type:'cook',recipe},'Готового нет — приготовлю из домашних продуктов.');
         for(const recipe of meals.filter(id=>RECIPES[id].hunger<40))offer(need,{type:'eat',recipe},'Небольшой перекус.');
         for(const item of Object.keys(TAKEOUT) as TakeoutId[])if(TAKEOUT[item].hunger<40&&tableTakeout.has(item))offer(need,{type:'eat_takeout',item},'Небольшой перекус.');
-        if(person.energy>=16)for(const recipe of Object.keys(RECIPES) as RecipeId[])if(RECIPES[recipe].hunger<40&&recipeAvailability(state,role,recipe).available)offer(need,{type:'cook',recipe},'Приготовлю лёгкий перекус.');
+        for(const {recipe} of cookable.filter(c=>RECIPES[c.recipe].hunger<40))
+          offer(need,{type:'cook',recipe},'Приготовлю лёгкий перекус.');
         break;
       }
       case 'energy':

@@ -586,3 +586,22 @@ test('071 automatic sleep selects another bed while partner reserves the starter
   assert.equal(event.state.money,100000);
  }finally{await ctx.close();}
 });
+
+test('073 live autonomy cooks and eats an available meal below 16 percent energy without buying supplies',async()=>{
+ const seed=initialState();seed.money=100000;
+ seed.autonomy={vlad:'needs',alina:'off'};
+ Object.assign(seed.characters.vlad,{hunger:4,energy:13,bladder:95,hygiene:95,fun:95,comfort:95,social:95,pose:'idle'});
+ for(const key of Object.keys(seed.pantry) as (keyof typeof seed.pantry)[])seed.pantry[key]=0;
+ seed.pantry.eggs=2;seed.pantry.milk=1;
+ const ctx=await setup(seed,true,60,600,true,.05);
+ try{
+  const v=await ctx.join('vlad');
+  const cooking=waitFor(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.automatic===true&&p.command.type==='cook',8000);
+  const fed=waitFor(v,p=>p.type==='snapshot'&&p.state.characters.vlad.hunger>=50&&p.state.meals.omelette===1,15000);
+  ctx.startClock();const task=await cooking;
+  assert.ok(task.type==='task_started');assert.deepEqual(task.command,{type:'cook',recipe:'omelette'});
+  const snapshot=await fed;assert.ok(snapshot.type==='snapshot');
+  assert.equal(snapshot.state.money,100000);assert.equal(snapshot.state.pantry.eggs,0);assert.equal(snapshot.state.pantry.milk,0);
+  assert.equal(snapshot.state.meals.omelette,1);
+ }finally{await ctx.close();}
+});
