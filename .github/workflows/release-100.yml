@@ -1,0 +1,78 @@
+name: SimOurHome 1.0 release candidate
+on:
+  push:
+    branches: [release/1.0.0]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: node --test scripts/release-bundle.test.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: pet-polish-061, output: simourhome-061-pets}
+          - {scenario: coop-063, output: simourhome-063-coop}
+          - {scenario: 053-everyday, output: simlife-053-everyday}
+          - {scenario: dev-studio-072, output: simourhome-072-dev-studio}
+          - {scenario: salon-072, output: simourhome-072-careers}
+          - {scenario: notice-dock-061, output: simourhome-061-notices}
+          - {scenario: hud-0593, output: simourhome-0593}
+          - {scenario: home-leisure-082, output: simourhome-082-leisure}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-${{ matrix.scenario }}.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rc-visual-${{ matrix.scenario }}
+          path: /tmp/${{ matrix.output }}/
+          if-no-files-found: ignore
+          retention-days: 7
+  public-release:
+    needs: [regression, browser]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal deployable release
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-100-public-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

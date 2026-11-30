@@ -1,3 +1,6 @@
+# ACTIVE OWNER POLICY - 1.0 RELEASE FREEZE - 30 Nov 2026
+No new gameplay features or locations until 1.0. No artificial sequence of 0.83-0.99 releases. Brief broad review of pets, co-op, household actions, existing careers and UI; fix only confirmed defects. Prepare a single 1.0 release candidate and preserve the current production and real saves until final owner approval. See docs/RELEASE_CANDIDATE_100.md.
+
 # ACTIVE RELEASE POLICY - 30 Nov 2026 (supersedes all historical instructions below)
 Production gameplay and authorization must be preserved across every deployment, restart and rollback. Never delete or reset real saves for updates. Only an explicit in-game reset may create a new household; use separate synthetic test saves for QA. Production is D:/Sim-Life-074-admission, Node 3194, Caddy 3195, existing Tuna HTTPS. Do not use legacy port3111 or old preview deploy commands. Older release notes and policies below are historical only. Heavy browser QA belongs in cloud, not ALINA-PC.
 
