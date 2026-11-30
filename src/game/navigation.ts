@@ -35,7 +35,10 @@ export function pointIsClear(point: FloorPoint, obstacles: readonly FloorRect[],
 }
 
 export function segmentIsClear(a: FloorPoint, b: FloorPoint, obstacles: readonly FloorRect[], room: FloorRect = ROOM): boolean {
-  if (!pointIsClear(a, obstacles, room) || !pointIsClear(b, obstacles, room)) return false;
+  // Endpoints and the continuous slab test share a single obstacle scan.
+  // Keep the explicit endpoint test for sub-epsilon segments and tangencies.
+  if(a.x<room.minX||a.x>room.maxX||a.z<room.minZ||a.z>room.maxZ||
+     b.x<room.minX||b.x>room.maxX||b.z<room.minZ||b.z>room.maxZ)return false;
   const dx = b.x - a.x, dz = b.z - a.z;
   // Exact continuous 2D segment/AABB intersection. The old .12m sampling
   // silently missed narrow corner crossings between sample points, so a
@@ -47,6 +50,8 @@ export function segmentIsClear(a: FloorPoint, b: FloorPoint, obstacles: readonly
   const minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
   for (const o of obstacles) {
     if(o.maxX<minX||o.minX>maxX||o.maxZ<minZ||o.minZ>maxZ)continue;
+    if((a.x>=o.minX&&a.x<=o.maxX&&a.z>=o.minZ&&a.z<=o.maxZ)||
+       (b.x>=o.minX&&b.x<=o.maxX&&b.z>=o.minZ&&b.z<=o.maxZ))return false;
     let enter = 0, exit = 1;
     if (Math.abs(dx) < 1e-12) {
       if (a.x < o.minX || a.x > o.maxX) continue;

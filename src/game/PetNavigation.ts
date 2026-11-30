@@ -53,3 +53,19 @@ export function petTemporaryDetour(from: FloorPoint, destination: FloorPoint,
     Math.hypot(last.x - destination.x, last.z - destination.z) < .02
     ? detour : null;
 }
+
+// Used only with the immutable expanded home obstacle snapshot. A furniture
+// edit replaces that snapshot. Never cache dynamic detour blockers or routes.
+export class FailedPetRouteMemo {
+ private failed?:{from:FloorPoint;to:FloorPoint;obstacles:readonly FloorRect[];floor:FloorRect};
+ constructor(private readonly plan=planPetRoute){}
+ reset(){this.failed=undefined;}
+ attempt(from:FloorPoint,to:FloorPoint,geometry:ReturnType<typeof petNavigationGeometry>):WalkRoute|null{
+  const f=this.failed;
+  if(f&&f.obstacles===geometry.obstacles&&f.floor===geometry.floor&&
+     f.from.x===from.x&&f.from.z===from.z&&f.to.x===to.x&&f.to.z===to.z)return null;
+  const route=this.plan(from,to,geometry);
+  this.failed=route?.path.length?undefined:{from:{x:from.x,z:from.z},to:{x:to.x,z:to.z},obstacles:geometry.obstacles,floor:geometry.floor};
+  return route;
+ }
+}

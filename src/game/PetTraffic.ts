@@ -7,6 +7,7 @@ import {
 // Both pet bodies are a little wider than their feet.
 export const PET_PET_CLEARANCE = .82;
 export const PET_PERSON_CLEARANCE = .68;
+const PET_TURNS=[-.35,-.7,-1.1,-1.55,-2.0,-2.6,Math.PI,.35,.7,1.1,1.55,2.0,2.6];
 
 export function petGap(a: FloorPoint, b: FloorPoint): number {
   return Math.hypot(a.x - b.x, a.z - b.z);
@@ -45,10 +46,9 @@ export function petTrafficStep(
 
   // Side-step to the right first. Two animals meeting head-on therefore
   // sidestep to opposite sides rather than choosing the same passing lane.
-  const turns = [-.35, -.7, -1.1, -1.55, -2.0, -2.6, Math.PI,
-    .35, .7, 1.1, 1.55, 2.0, 2.6];
+
   const startGap = Math.min(Infinity, ...nearby.map(b => petGap(from, b)));
-  for (const turn of turns) {
+  for (const turn of PET_TURNS) {
     const candidate = {
       x: from.x + Math.cos(angle + turn) * step,
       z: from.z + Math.sin(angle + turn) * step,

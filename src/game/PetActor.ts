@@ -15,7 +15,7 @@ import {newPetPerformance,samplePetPerformance,PET_PERFORMANCES} from './PetPerf
 import {addPetReaction,petReactionSeconds,petReactionWeight,petSocialGesture} from './PetSocialMotion';
 import {toyPhrase} from './PetToyMotion';
 import { nearestClearPoint, pointIsClear } from './navigation';
-import { petTemporaryDetour, planPetRoute } from './PetNavigation';
+import { petTemporaryDetour, FailedPetRouteMemo } from './PetNavigation';
 import type { FloorPoint, FloorRect } from './navigation';
 import { PET_IDLE_SECONDS, choosePetIdle, petCanWelcome, petIdleWeight,
   type PetIdleContext, type PetIdleGesture } from './PetIdle';
@@ -31,6 +31,7 @@ export class PetActor {
   private turnMotion=0;
   private turnDistance=0;
   private nextCompanion=0;
+  private readonly failedCompanionRoute=new FailedPetRouteMemo();
   private companionYaw=0;
   private companionActive=false;
   private readonly performance=newPetPerformance();
@@ -432,7 +433,7 @@ export class PetActor {
       const target=this.route[0],p=this.root.position,b=traffic.otherPet;
       if((target.x-p.x)*(b.x-p.x)+(target.z-p.z)*(b.z-p.z)<=0){waiting=false;this.stuckFor=0;this.lastProgressGap=Infinity;}
     }
-    if (!waiting) this.yieldingTo = null;
+    if (!waiting){this.yieldingTo = null;this.failedCompanionRoute.reset();}
     // Two pets sometimes mutually wait when both had to stop for a human.
     // Once the person leaves, let the dog repath from his *current* spot
     // rather than following an obsolete corner waypoint. Simba keeps her
@@ -444,7 +445,7 @@ export class PetActor {
       !traffic.blockers.some(b => b !== traffic.otherPet &&
         Math.hypot(b.x - this.root.position.x, b.z - this.root.position.z) < 1.8)) {
       const goal = this.route[this.route.length - 1];
-      const fresh = planPetRoute(this.root.position, goal, traffic);
+      const fresh = this.failedCompanionRoute.attempt(this.root.position, goal, traffic);
       if (fresh?.path.length) {
         this.route = fresh.path.map(p => new THREE.Vector3(p.x, 0, p.z));
         this.yieldingTo = null;

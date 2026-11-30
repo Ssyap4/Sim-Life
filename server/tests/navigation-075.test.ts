@@ -44,3 +44,61 @@ test('075 A* retains deterministic clear routing around obstacles and unreachabl
  let p=from;for(const q of route){assert.ok(pointIsClear(q,blocks,room));assert.ok(original(p,q,blocks,room));p=q;}
  assert.equal(findRoute(from,to,[{minX:-.3,maxX:.3,minZ:-8,maxZ:8}],room),null);
 });
+
+test('single obstacle scan retains exact endpoints including microscopic displacements',()=>{
+ const room={minX:-4,maxX:4,minZ:-4,maxZ:4},obstacles=[{minX:0,maxX:1,minZ:0,maxZ:1}];
+ for(const x of [-1,-1e-13,0,1e-13,1,1+1e-13,2])for(const z of [-1,-1e-13,0,1e-13,1,1+1e-13,2]){
+  const a={x,z};
+  for(const dx of [-1,-1e-13,0,1e-13,1])for(const dz of [-1,-1e-13,0,1e-13,1]){
+   const b={x:x+dx,z:z+dz};assert.equal(segmentIsClear(a,b,obstacles,room),original(a,b,obstacles,room),JSON.stringify({a,b}));
+  }
+ }
+});
+function previous078(a: FloorPoint, b: FloorPoint, obstacles: readonly FloorRect[], room: FloorRect): boolean {
+  if (!pointIsClear(a, obstacles, room) || !pointIsClear(b, obstacles, room)) return false;
+  const dx = b.x - a.x, dz = b.z - a.z;
+  // Exact continuous 2D segment/AABB intersection. The old .12m sampling
+  // silently missed narrow corner crossings between sample points, so a
+  // route could pass a planning check yet be blocked by frame-by-frame steps.
+  // This is also cheaper than sampling dozens of points for long routes.
+  // A segment cannot intersect a rectangle outside its axis-aligned bounds.
+  // Strict comparisons preserve touching edges and the exact slab test.
+  const minX=Math.min(a.x,b.x),maxX=Math.max(a.x,b.x);
+  const minZ=Math.min(a.z,b.z),maxZ=Math.max(a.z,b.z);
+  for (const o of obstacles) {
+    if(o.maxX<minX||o.minX>maxX||o.maxZ<minZ||o.minZ>maxZ)continue;
+    let enter = 0, exit = 1;
+    if (Math.abs(dx) < 1e-12) {
+      if (a.x < o.minX || a.x > o.maxX) continue;
+    } else {
+      const t0 = (o.minX - a.x) / dx, t1 = (o.maxX - a.x) / dx;
+      enter = Math.max(enter, Math.min(t0, t1));
+      exit = Math.min(exit, Math.max(t0, t1));
+      if (enter > exit) continue;
+    }
+    if (Math.abs(dz) < 1e-12) {
+      if (a.z < o.minZ || a.z > o.maxZ) continue;
+    } else {
+      const t0 = (o.minZ - a.z) / dz, t1 = (o.maxZ - a.z) / dz;
+      enter = Math.max(enter, Math.min(t0, t1));
+      exit = Math.min(exit, Math.max(t0, t1));
+    }
+    if (enter <= exit && enter <= 1 && exit >= 0) return false;
+  }
+  return true;
+}
+
+test('short movement segment cost on the real home obstacle set',()=>{
+ const room=floorFor('home'),obstacles=placeObstacles('home'),pairs:[FloorPoint,FloorPoint][]=[];
+ for(let i=0;i<2000;i++){
+  const a={x:room.minX+(room.maxX-room.minX)*(i*73%2003)/2003,z:room.minZ+(room.maxZ-room.minZ)*(i*97%2011)/2011};
+  pairs.push([a,{x:a.x+.034,z:a.z-.027}]);
+ }
+ const run=(fn:typeof original)=>{
+  let hits=0;const start=performance.now();
+  for(let i=0;i<15;i++)for(const [a,b] of pairs)if(fn(a,b,obstacles,room))hits++;
+  return {hits,ms:performance.now()-start};
+ };
+ const before=run(previous078),after=run(segmentIsClear);assert.equal(before.hits,after.hits);
+ console.log('NAV_SHORT_COMPARE',JSON.stringify({segments:30000,obstacles:obstacles.length,before,after}));
+});

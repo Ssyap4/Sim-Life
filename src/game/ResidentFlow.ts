@@ -29,6 +29,9 @@ export function resetResidentTraffic(state: ResidentTraffic): void {
   state.bypass = undefined;
 }
 
+const STEERING_ANGLES=[.46,.74,1.01,1.25,1.53].map(a=>({cos:Math.cos(a),sin:Math.sin(a)}));
+const STEERING_FRACTIONS=[1,.55,.26];
+
 function sweep(from: FloorPoint, to: FloorPoint, body: FloorPoint, clearance: number): boolean {
   const dx = to.x - from.x, dz = to.z - from.z;
   const x = from.x - body.x, z = from.z - body.z;
@@ -145,12 +148,12 @@ export function smoothResidentTrafficStep(
   }
   // These angles always have nonnegative progress along the original
   // route, avoiding the abrupt backward steps of the old ±136° search.
-  const angles = [.46,.74,1.01,1.25,1.53];
+
   const candidate = (side:1|-1):FloorPoint|undefined => {
-    for (const angle of angles) for(const fraction of [1,.55,.26]) {
+    for (const angle of STEERING_ANGLES) for(const fraction of STEERING_FRACTIONS) {
       // Small sub-steps let a slow frame navigate around doorway corners
       // without jumping over a safe tangent and getting wedged behind a wall.
-      const cos = Math.cos(angle), sin = Math.sin(angle) * side;
+      const cos = angle.cos, sin = angle.sin * side;
       const next = {x:from.x+fraction*(dx*cos-dz*sin),z:from.z+fraction*(dx*sin+dz*cos)};
       if (passes(next,recovery) && safeStatic(next)) return next;
     }
