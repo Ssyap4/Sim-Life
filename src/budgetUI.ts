@@ -28,7 +28,7 @@ function doButton(label:string,fn:()=>boolean,disabled=false){
 /** One shared controller for phone and laptop. No local-only balances: all
  * changes go through authenticated server transactions and are refreshed by
  * the authoritative household snapshot. */
-export function renderFamilyBudget(state:GameState,send:(command:BudgetCommand)=>boolean):HTMLElement {
+export function renderFamilyBudget(state:GameState,send:(command:BudgetCommand)=>boolean,expanded=new Set<string>()):HTMLElement {
   const budget=state.savings;
   const panel=el('section','billing-service billing-family-budget');
   panel.dataset.familyBudget='true';
@@ -165,7 +165,8 @@ export function renderFamilyBudget(state:GameState,send:(command:BudgetCommand)=
     row.append(adjust);
     plan.append(row);
   }
-  panel.append(plan);
+  const fold=(key:string,label:string,body:HTMLElement)=>{const details=el('details','billing-fold');details.open=expanded.has(key);details.append(el('summary','',label),body);details.ontoggle=()=>{if(!details.isConnected)return;if(details.open)expanded.add(key);else expanded.delete(key);};return details;};
+  panel.append(fold('limits','План расходов и лимиты',plan));
 
   const history=el('div','billing-budget-history');
   history.append(el('h3','','Последние переводы'));
@@ -177,6 +178,6 @@ export function renderFamilyBudget(state:GameState,send:(command:BudgetCommand)=
     line.append(el('b','', (row.kind==='deposit'?'+':'−')+formatRub(row.amount)));
     history.append(line);
   }
-  panel.append(history);
+  panel.append(fold('transfers','Последние переводы · '+budget.history.length,history));
   return panel;
 }

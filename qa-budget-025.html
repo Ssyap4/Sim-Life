@@ -34,6 +34,8 @@ const send=command=>{commands.push(command);document.body.dataset.sent=JSON.stri
 for(const id of ['phone-content','computer-content']){
   const panel=createBillingUI(document.getElementById(id),send,send);
   panel.renderPage(state,'finance');
+  document.getElementById(id).querySelector('[data-finance-tab=savings]').click();
+  document.getElementById(id).querySelector('.billing-fold summary').click();
 }
 document.body.dataset.ready='true';
 document.body.dataset.savings=String(state.savings.balance);

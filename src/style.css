@@ -1625,3 +1625,21 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 .education-panel .education-card>small{font-size:12px;}
 .education-panel .education-compact>button{font-size:13px;}
 .study-question>small{font-size:12px;line-height:1.35;}
+
+#app .billing-nav,#app .career-project-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin-bottom:8px;}
+#app .billing-nav{grid-template-columns:repeat(3,minmax(0,1fr));}
+#app .billing-nav button,#app .career-project-nav button{min-height:44px;padding:5px;font-size:12px;line-height:1.25;white-space:normal;}
+#app .billing-nav [aria-current=page],#app .career-project-nav [aria-current=page]{background:#426753;color:#fff;border-color:#426753;}
+#app .billing-fold,#app .career-fold,#app .market-stock-section{border:1px solid #d5e0d4;border-radius:10px;padding:7px;margin:6px 0;background:#f8faf5;}
+#app .billing-fold>summary,#app .career-fold>summary,#app .market-stock-section>summary{cursor:pointer;min-height:44px;padding:9px 3px;box-sizing:border-box;font-size:13px;font-weight:750;color:#355849;}
+#app .market-tabs .market-tab{min-width:0;flex:1;min-height:44px;padding:4px;font-size:11px;white-space:normal;}
+#app .market-cart-row{grid-template-columns:minmax(0,1fr) auto;}
+#app .market-review{min-height:44px;border:0;border-radius:10px;background:#426753;color:white;padding:8px;font-weight:750;}
+#app .market-review:disabled{opacity:.5;}
+#app .market-cart-checkout .market-checkout-extra,#app .market-cart-checkout .market-checkout-capacity{display:block;}
+#app .career-compact-tabs .career-button{min-height:44px;}
+
+#app .market-cart-row .market-stepper{grid-column:2;display:flex;flex-direction:row;gap:6px;}
+#app .market-cart-row .market-product-description{display:grid;gap:3px;min-width:0;font-size:12px;overflow-wrap:anywhere;}
+#app .market-cart-row .market-adjust{min-width:44px;min-height:44px;}
+#app .market-stock-section>summary{margin:0;}

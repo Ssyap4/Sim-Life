@@ -16,7 +16,7 @@ import type { CharacterId,GameState } from './shared/protocol';
 import { qualitySuffix } from './shared/foodQuality';
 import { addReadyFood, readyFoodName, readyFoodRemaining, readyFoodTableUsage, TABLE_READY_CAPACITY } from './shared/readyFood';
 
-type Tab = 'shop' | 'stock' | 'ledger';
+type Tab = 'shop' | 'cart' | 'stock' | 'ledger';
 type Filter = 'all' | 'favorite' | 'partner' | 'ingredients' | MarketCategory;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -51,6 +51,7 @@ export function createMarketUI(
   let currentTab: Tab = 'shop';
   let category: Filter = 'all';
   let searchQuery = '';
+  let stockSections=new Set<string>();
   let lastHouseholdView = '';
   let lastRole:CharacterId|null=null;
   const cart = new Map<string, number>();let pending=false;
@@ -111,12 +112,13 @@ export function createMarketUI(
       panel.append(alert);
     }
     const tabs = el('div','market-tabs');
-    for (const [tab,label] of [['shop','🛍️ Каталог'],['stock','🥘 Запасы'],['ledger','📒 Финансы']] as const) {
-      tabs.append(button(label,()=>{currentTab=tab;redraw();},'market-tab'+(currentTab===tab?' selected':'')));
+    for (const [tab,label] of [['shop','Каталог'],['cart','Корзина · '+[...cart.values()].reduce((a,b)=>a+b,0)],['stock','Запасы'],['ledger','История']] as const) {
+      const b=button(label,()=>{currentTab=tab;redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});},'market-tab'+(currentTab===tab?' selected':''));b.dataset.marketTab=tab;b.setAttribute('aria-current',currentTab===tab?'page':'false');tabs.append(b);
     }
     panel.append(tabs);
     const scroll = el('div','market-scroll');
-    if (currentTab==='shop') {
+    if (currentTab==='shop'||currentTab==='cart') {
+      if(currentTab==='shop'){
       const filters = el('div','market-filters');
       const filtersArray: Array<[Filter,string]> = [['all','Все'],...(role?([['favorite','♥ Моё любимое'],['partner','♡ Любит партнёр'],['ingredients','Для любимых блюд']] as [Filter,string][]):[]),...Object.entries(MARKET_CATEGORIES) as Array<[MarketCategory,string]>];
       for (const [id,label] of filtersArray) {
@@ -221,11 +223,18 @@ export function createMarketUI(
       });
       scroll.append(grid);
       updateResults();
+      }else{
+        scroll.append(el('h3','market-subtitle','Проверь заказ перед оплатой'));
+        if(!cart.size)scroll.append(el('p','market-empty','Корзина пуста. Добавь товары из каталога.'),button('К покупкам',()=>{currentTab='shop';redraw();},'market-recipe-order'));
+        for(const [id,qty] of cart){const p=marketProduct(id);if(!p)continue;const row=el('div','market-product market-cart-row');row.dataset.cartProduct=id;const d=el('div','market-product-description');d.append(el('strong','',p.emoji+' '+p.name),el('small','',qty+' уп. · '+formatRub(p.price)+' за упаковку'),el('strong','market-price',formatRub(p.price*qty)));const stepper=el('div','market-stepper');stepper.append(button('−',()=>change(id,-1),'market-adjust',pending),el('span','',String(qty)),button('+',()=>change(id,1),'market-adjust',pending||qty>=10||owned(state!,p)+(qty+1)*p.quantity>limit(p)||!cartFit(id,1)));row.append(d,stepper);scroll.append(row);}
+        if(cart.size)scroll.append(button('Продолжить покупки',()=>{currentTab='shop';redraw();},'market-recipe-order'),button('Очистить корзину',()=>{if(!pending){cart.clear();redraw();}},'market-recipe-order',pending));
+      }
       const selected=[...cart.entries()].map(([id,quantity])=>({id,quantity}));
       const productsTotal = basketPrice(selected);
       const deliveryCost = selected.length ? DELIVERY_FEE : 0;
       const total = productsTotal + deliveryCost;
       const storageOkay=cartFit();
+      const limitsOkay=selected.every(l=>{const p=marketProduct(l.id);return !!p&&owned(state!,p)+l.quantity*p.quantity<=limit(p);});
       const after={clock:state.clock,pantry:{...state.pantry},meals:{...state.meals},
         takeout:{...state.takeout},readyFood:state.readyFood.map(batch=>({...batch}))};
       for(const line of selected){
@@ -247,56 +256,59 @@ export function createMarketUI(
         el('small','market-delivery-line',selected.length
           ? '🚚 Доставка: '+formatRub(deliveryCost)
           : 'Список товаров пролистывается ниже'),
-        el('small','market-checkout-extra',!storageOkay ? 'Недостаточно мест для заказа' :
+        el('small','market-checkout-extra',!limitsOkay?'Часть товаров превышает допустимый запас':!storageOkay ? 'Недостаточно мест для заказа' :
           total>state.money ? 'Не хватает '+formatRub(total-state.money) :
           'После покупки: '+formatRub(state.money-total)),
         el('small','market-checkout-capacity','🧊 '+capacity.fridge+'/'+FRIDGE_CAPACITY+' · 🗄️ '+capacity.cupboard+'/'+CUPBOARD_CAPACITY +
           ' · 🍽️ стол ' + readyFoodTableUsage(after) + '/' + TABLE_READY_CAPACITY));
-      const sendBtn=button(pending?'Отправляем…':'Оформить доставку',()=>{
+      const sendBtn=button(currentTab==='shop'?'Проверить корзину':pending?'Отправляем…':'Оформить доставку',()=>{
+        if(currentTab==='shop'){currentTab='cart';redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});return;}
         if (!pending&&sendCheckout(selected)) {
           // Freeze submitted quantities across redraws until their receipt.
           pending=true;redraw();
         }
-      },'market-order',pending||selected.length===0 || total>state.money || !storageOkay || !mobile);
+      },currentTab==='cart'?'market-order':'market-review',pending||selected.length===0 || currentTab==='cart'&&(total>state.money || !storageOkay || !limitsOkay || !mobile));
+      if(currentTab==='cart')footer.classList.add('market-cart-checkout');
       footer.append(amounts,sendBtn);
       panel.append(scroll,footer);
     } else if (currentTab==='stock') {
       const used=storageUsage(state);
       scroll.append(el('div','market-capacity','🧊 Холодильник '+used.fridge+'/'+FRIDGE_CAPACITY+' мест · 🗄️ Кухонные полки '+used.cupboard+'/'+CUPBOARD_CAPACITY+' мест'));
-      scroll.append(el('h3','market-subtitle','🎁 Подарки'));
-      for(const [id,g] of Object.entries(FAMILY_GIFTS)){if(isGift(id))scroll.append(el('div','market-stock-row',g.emoji+' '+g.label+' · получено: '+giftCount(state,id)+' · в доставке: '+pendingGifts(state,id)));}
+      const section=(id:string,title:string)=>{const box=el('details','market-stock-section');box.dataset.stockSection=id;box.open=stockSections.has(id);const label=el('summary','market-subtitle',title);box.append(label);box.addEventListener('toggle',()=>{if(!box.isConnected)return;if(box.open)stockSections.add(id);else stockSections.delete(id);});scroll.append(box);return box;};
+      const gifts=section('gifts','🎁 Подарки');
+      for(const [id,g] of Object.entries(FAMILY_GIFTS)){if(isGift(id))gifts.append(el('div','market-stock-row',g.emoji+' '+g.label+' · получено: '+giftCount(state,id)+' · в доставке: '+pendingGifts(state,id)));}
       const pantry=Object.entries(GROCERIES).filter(([id])=>state!.pantry[id as keyof GameState['pantry']]>0);
-      scroll.append(el('h3','market-subtitle','🥛 Продукты дома'));
-      if (!pantry.length) scroll.append(el('p','market-empty','Запасы пока пусты. Купи продукты в каталоге.'));
+      const groceries=section('groceries','🥛 Продукты дома · '+pantry.length);
+      if (!pantry.length) groceries.append(el('p','market-empty','Запасы пока пусты. Купи продукты в каталоге.'));
       for (const [id,p] of pantry) {
-        scroll.append(el('div','market-stock-row',p.emoji+' '+p.name+' · '+state.pantry[id as keyof GameState['pantry']]+' '+p.unit+' · '+
+        groceries.append(el('div','market-stock-row',p.emoji+' '+p.name+' · '+state.pantry[id as keyof GameState['pantry']]+' '+p.unit+' · '+
           (GROCERY_DETAILS[id as keyof typeof GROCERY_DETAILS].area==='fridge'?'🧊':'🗄️')));
       }
-      scroll.append(el('h3','market-subtitle','🍲 Готовая еда · срок 2–3 игровых дня'));
+      const fresh=section('fresh','🍲 Готовая еда · '+state.readyFood.length+' партий');
       for(const batch of [...state.readyFood].sort((a,b)=>a.expiresAt-b.expiresAt)) {
-        scroll.append(el('div','market-stock-row',
+        fresh.append(el('div','market-stock-row',
           (batch.kind==='meal'?'🍳 ':'🍕 ')+readyFoodName(batch.kind,batch.item)+qualitySuffix(batch)+' · '+batch.portions+
           ' порц. · '+(batch.storage==='fridge'?'🧊 холодильник':'🍽️ стол')+' · '+readyFoodRemaining(batch.expiresAt,state.clock)));
       }
-      scroll.append(el('h3','market-subtitle','🍳 Приготовлено дома'));
+      const cooked=section('cooked','🍳 Приготовлено дома');
       const home=Object.entries(RECIPES).filter(([id])=>state!.meals[id as keyof GameState['meals']]>0);
-      if (!home.length) scroll.append(el('p','market-empty','Ещё нет домашних блюд.'));
+      if (!home.length) cooked.append(el('p','market-empty','Ещё нет домашних блюд.'));
       for (const [id,p] of home) {
-        scroll.append(el('div','market-stock-row',p.emoji+' '+p.name+' · '+state.meals[id as keyof GameState['meals']]+' порц.'));
+        cooked.append(el('div','market-stock-row',p.emoji+' '+p.name+' · '+state.meals[id as keyof GameState['meals']]+' порц.'));
       }
-      scroll.append(el('h3','market-subtitle','🍕 Готовая еда с доставкой'));
+      const delivered=section('delivered','🍕 Еда с доставкой');
       const takeaway=Object.entries(TAKEOUT).filter(([id])=>state!.takeout[id as TakeoutId]>0);
-      if (!takeaway.length) scroll.append(el('p','market-empty','Нет заказанной готовой еды.'));
+      if (!takeaway.length) delivered.append(el('p','market-empty','Нет заказанной готовой еды.'));
       for (const [id,p] of takeaway) {
-        scroll.append(el('div','market-stock-row',p.emoji+' '+p.name+' · '+state.takeout[id as TakeoutId]+' порц.'));
+        delivered.append(el('div','market-stock-row',p.emoji+' '+p.name+' · '+state.takeout[id as TakeoutId]+' порц.'));
       }
-      scroll.append(el('h3','market-subtitle','🐾 Питомцы'));
+      const pets=section('pets','🐾 Питомцы');
       for (const [id,p] of Object.entries(PETS)) {
         const petId = id as keyof GameState['petFood'];
-        scroll.append(el('div','market-stock-row',p.emoji+' '+p.foodName+' · '+state.petFood[petId]+
+        pets.append(el('div','market-stock-row',p.emoji+' '+p.foodName+' · '+state.petFood[petId]+
           ' насыпаний · миска: '+state.petBowls[petId]+'/'+PET_BOWL_CAPACITY+' порц.'));
       }
-      scroll.append(el('h3','market-subtitle','📖 Что приготовить выгоднее'));
+      const recipes=section('recipes','📖 Что приготовить · рецепты и продукты');
       for (const [id,p] of Object.entries(RECIPES).sort(([a],[b])=>role?Number(favoriteFood(state!,role,'meal',b))-Number(favoriteFood(state!,role,'meal',a)):0)) {
         const recipeId=id as keyof GameState['meals'];
         const need=ingredientList(recipeId);
@@ -317,7 +329,7 @@ export function createMarketUI(
             category='all';currentTab='shop';redraw();
           },'market-recipe-order'));
         }
-        scroll.append(row);
+        recipes.append(row);
       }
       panel.append(scroll);
     } else {
@@ -360,7 +372,7 @@ export function createMarketUI(
   return {
     open(household) {
       state=household;lastHouseholdView=householdView(household);
-      searchQuery='';root.hidden=false;redraw();
+      searchQuery='';currentTab=pending?'cart':'shop';root.hidden=false;redraw();
     },
     refresh(household) {
       state=household;
@@ -369,7 +381,7 @@ export function createMarketUI(
       lastHouseholdView=view;redraw();
     },
     close,
-    acknowledge() {if(!pending)return;pending=false;cart.clear();redraw();},
+    acknowledge() {if(!pending)return;pending=false;cart.clear();currentTab='shop';redraw();},
     reject() {if(!pending)return;pending=false;redraw();},
   };
 }

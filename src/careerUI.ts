@@ -202,6 +202,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   const labels = { projects:'Профессиональная карьера', job:'Работа по найму', vacancies:homeOrders?'Подработки':'Вакансии', inbox:'Письма', pay:'Зарплата' };
   let page: keyof typeof labels = 'projects';
   let prior = '', confirmed = '';
+  let offerFilter:'available'|'all'='available';
+  const careerExpanded=new Set<string>();
   let clientView=false,productView=false,salonView=false,studioView=false,studioNameDraft:string|undefined;
   let expandedMarket:ProductId|undefined;
   let salonPortfolioPage=0,salonPortfolioQuery='';
@@ -210,7 +212,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
   let historyCareer: typeof CAREER_IDS[number] | undefined;
   function render(state: GameState, role: CharacterId, time: TimeStatus) {
     const person = state.careers.residents[role], shift = person.shift, id = person.contract?.career, now = gameMinutes(state.clock);
-    const signature = JSON.stringify([page,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,salonPortfolioPage,salonPortfolioQuery,expandedMarket,productChoices,customTab,genre,scale,customFeature,customPrice,customPage,portfolioFilter,portfolioSort,platform,predecessor,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
+    const signature = JSON.stringify([page,offerFilter,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,salonPortfolioPage,salonPortfolioQuery,expandedMarket,productChoices,customTab,genre,scale,customFeature,customPrice,customPage,portfolioFilter,portfolioSort,platform,predecessor,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
     if (prior === signature||salonView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-salon-portfolio-search')||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')||productView&&customTab&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-custom-product-name')) return;
     prior = signature;
@@ -224,6 +226,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       tabs.append(tab);
     }
     if(homeOrders)tabs.classList.add('home-career-tabs');
+    tabs.classList.add('career-compact-tabs');
     section.append(tabs);
     if (Object.values(state.careers.residents).some(p=>p.shift)) {
       const enabled = time.shiftVotes.includes(role);
@@ -240,10 +243,8 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       const profile=state.flagship[role],project=profile.project,active=state.activeShifts[role],workplace=state.world.places[role]==='home'||role==='vlad'&&state.world.places[role]==='dev-studio'&&!!profile.studio;
       section.append(block(role==='vlad'?(profile.studio?.name??'Разработка · фриланс'):state.salon?.owned?salonStudioName(state.salon):'Реконструкция волос',
         'Сдано проектов: '+profile.completed+' · Репутация: '+profile.reputation+'%'));
-      section.append(button(clientView?'← К проектам':'Клиенты и рекомендации',()=>{clientView=!clientView;productView=false;salonView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
-      if(role==='vlad')section.append(button(productView?'← К заказам':'Мои продукты',()=>{productView=!productView;clientView=false;salonView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
-      if(role==='alina')section.append(button(salonView?'← К заказам':'Мой салон',()=>{salonView=!salonView;clientView=false;productView=false;studioView=false;render(state,role,time);root.scrollTop=0;}));
-      if(role==='vlad')section.append(button(studioView?'← К заказам':'Моя студия',()=>{studioView=!studioView;clientView=false;productView=false;salonView=false;render(state,role,time);root.scrollTop=0;}));
+      const nav=node('nav','','career-project-nav');const sub=clientView?'clients':productView?'products':salonView?'salon':studioView?'studio':'orders';
+      for(const [key,label] of [['orders',project?'Текущий проект':'Заказы'],['clients','Клиенты и рекомендации'],...(role==='vlad'?[['products','Мои продукты'],['studio','Моя студия']]:[['salon','Мой салон']])]){const b=button(label,()=>{clientView=key==='clients';productView=key==='products';salonView=key==='salon';studioView=key==='studio';render(state,role,time);root.scrollTop=0;});b.dataset.careerSection=key;b.setAttribute('aria-current',key===sub?'page':'false');nav.append(b);}section.append(nav);
       if(studioView&&role==='vlad'){
        const d=profile.studio,g=devStudioProgress(state),q=DEV_STUDIO_REQUIREMENTS,reason=devStudioDenial(state,role,!!d),card=block(d?.name??'Путь к своей студии',d?'Собственный бренд и крупные клиентские проекты.':'Фриланс → постоянные клиенты → собственные продукты или студия → крупные проекты.');
        if(!d){card.append(node('p','Открытие студии · '+formatRub(DEV_STUDIO_PRICE)),node('small','Сдано заказов '+g.completed+'/'+q.completed+' · довольных клиентов '+g.clients+'/'+q.clients+' · репутация '+g.reputation+'/'+q.reputation+'%'),node('small','Технологии '+g.technology+'/'+q.technology+' · организация '+g.organization+'/'+q.organization),node('small','Довольный клиент: доверие от '+q.trust+'%, последняя работа от '+q.quality+'%. Без обязательного выпуска продукта и без ежемесячных платежей.'));
@@ -439,7 +440,9 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const eligible=new Set(offers.map(c=>c.id));
         const candidates=candidateContracts(state,role,now).sort((a,b)=>Number(!!followupById(b.id))-Number(!!followupById(a.id)));
         const skillProfile=state.education.characters[role];
-        for(const c of candidates){const card=block(c.title,c.client+' · '+c.brief);const f=followupById(c.id),record=clientRecord(profile,c.id);
+        const filters=node('nav','','career-project-nav');for(const [key,label] of [['available','Можно принять · '+offers.length],['all','Все · '+candidates.length]] as const){const b=button(label,()=>{offerFilter=key;render(state,role,time);});b.dataset.careerOfferFilter=key;b.setAttribute('aria-current',offerFilter===key?'page':'false');filters.append(b);}section.append(filters);
+        if(!offers.length&&candidates.length&&offerFilter==='available')section.append(block('Пока нет доступных заказов','Открой «Все», чтобы увидеть недостающие навыки и обучение.'));
+        for(const c of candidates.filter(c=>offerFilter==='all'||eligible.has(c.id))){const card=block(c.title,c.client+' · '+c.brief);const f=followupById(c.id),record=clientRecord(profile,c.id);
           if(f)card.append(node('small',f.kind==='repeat'?'↻ Повторное обращение':'★ Рекомендация от '+contractById(f.source)!.client));
           card.append(node('small',clientSpec(c.id).note));if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
           card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'));
@@ -456,8 +459,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         const locked=CONTRACTS.filter(c=>c.owner===role&&(c.unlock>profile.completed||reputationNeeded(c)>profile.reputation));
         if(locked.length){const next=locked[0];section.append(block('Следующий уровень · '+next.title,'Нужно сдать '+next.unlock+' проекта(ов)'+(reputationNeeded(next)?' · репутация '+reputationNeeded(next)+'%':'')));}
       }
-      if(!clientView&&!productView&&!salonView&&!studioView&&profile.history.length)section.append(node('h2','Портфолио'));
-      for(const h of (clientView||productView||salonView||studioView?[]:profile.history.slice(-8).reverse()))section.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));
+      if(!clientView&&!productView&&!salonView&&!studioView&&profile.history.length){const history=node('details','','career-fold');history.open=careerExpanded.has('portfolio');history.append(node('summary','Портфолио · '+profile.history.length+' записей'));history.ontoggle=()=>{if(!history.isConnected)return;if(history.open)careerExpanded.add('portfolio');else careerExpanded.delete('portfolio');};for(const h of profile.history.slice(-8).reverse())history.append(block(contractById(h.contract)!.title,h.cancelled?'Отменён · расходы '+formatRub(h.spent):'Оценка '+h.quality+'% · получено '+formatRub(h.pay)+' · прибыль '+formatRub(h.pay-h.spent)));section.append(history);}
     } else if (page === 'inbox' || page === 'pay') {
       section.append(node('h2',page==='inbox'?'Рабочая переписка':'Зарплата и премии'));
       const available = CAREER_IDS.filter(key=>person.progress[key]);
@@ -583,5 +585,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;
   }
-  return { render, open(){prior='';confirmed='';historyCareer=undefined;page='projects';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
+  return { render, open(){prior='';confirmed='';offerFilter='available';careerExpanded.clear();historyCareer=undefined;page='projects';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
 }

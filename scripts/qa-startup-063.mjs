@@ -62,6 +62,7 @@ try{
     const market=page.locator('#market-overlay');
     await market.waitFor({state:'visible'});
     await market.locator('.market-adjust:not([disabled])').filter({hasText:/^\+$/}).first().click();
+    await market.locator('[data-market-tab=cart]').tap();
     const order=market.locator('.market-order');
     assert.equal(await order.isEnabled(),true);
     await page.evaluate(()=>window.__qaHoldDelivery=true);

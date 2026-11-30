@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/mobile-polish.css"><link rel="stylesheet" href="/src/district-minimal-021.css"><link rel="stylesheet" href="/src/mobile-refinement-062.css"><style>#app .phone-info{position:fixed;inset:12px;width:auto;height:auto;background:#fffdf6;box-sizing:border-box;overflow:auto;}</style></head><body><main id="app"><div id="panel" class="phone-info"></div><div id="market" class="market-overlay" hidden></div></main><script type="module">
+import {initialState} from '/src/shared/protocol.ts';
+import {createMarketUI} from '/src/marketUI.ts';
+import {createBillingUI} from '/src/billingUI.ts';
+import {createCareerUI} from '/src/careerUI.ts';
+const state=initialState();state.money=100000;
+const panel=document.querySelector('#panel'),market=document.querySelector('#market');window.sent=[];const send=c=>{window.sent.push(c);return true;};
+const shop=createMarketUI(market,lines=>send({type:'checkout',lines}),()=>{});
+const billing=createBillingUI(panel,send,send);
+const career=createCareerUI(panel,send,id=>send({type:'education',id}),()=>{},()=>true);
+window.openMarket=()=>{panel.hidden=true;shop.open(state);};window.ack=()=>shop.acknowledge();window.reject=()=>shop.reject();
+window.openFinance=()=>{shop.close();panel.hidden=false;billing.reset();billing.renderPage(state,'finance');};
+window.refreshFinance=()=>{state.money+=100;billing.renderPage(state,'finance');};
+window.openCareer=role=>{shop.close();panel.hidden=false;career.open();career.render(state,role,{multiplier:1,shiftVotes:[],sleepers:{}});};
+window.openFinance();document.body.dataset.ready='true';
+</script></body></html>

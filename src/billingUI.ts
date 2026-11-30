@@ -27,6 +27,8 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
   sendBudget:(command:BudgetCommand)=>boolean) {
   let previous = '';
   let visibleHistory = 12;
+  let financeTab:'overview'|'savings'|'history'='overview';
+  const expanded=new Set<string>();
   let currentMessages: string[] = [];
   function button(label: string, command: ServiceCommand) {
     const control = node('button', 'billing-button', label);
@@ -45,6 +47,7 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
     return row;
   }
 
+  function fold(key:string,title:string,content:HTMLElement){const d=node('details','billing-fold');d.open=expanded.has(key);d.append(node('summary','',title),content);d.ontoggle=()=>{if(!d.isConnected)return;if(d.open)expanded.add(key);else expanded.delete(key);};return d;}
   function overview(state: GameState, now: number) {
     let minimum = 0;
     let maximum = 0;
@@ -75,21 +78,26 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
     const journal = node('section', 'billing-journal');
     journal.append(node('h3', '', 'История операций'));
     if (!state.ledger.length) journal.append(node('p', '', 'Операций пока нет.'));
-    for (const entry of [...state.ledger].reverse()) {
+    for (const entry of [...state.ledger].reverse().slice(0,visibleHistory)) {
       const actor = {vlad: 'Влад', alina: 'Алина', family: 'Семья'}[entry.actor];
       journal.append(expenseRow(entry.label, actor + ' · ' + clockLabel(entry),
         (entry.kind === 'income' ? '+' : '−') + formatRub(entry.amount),
         entry.kind === 'income' ? 'market-positive' : 'billing-amount'));
     }
+    if(state.ledger.length>visibleHistory){const more=node('button','billing-button','Показать ещё');more.type='button';more.onclick=()=>{visibleHistory+=12;renderPage(state,'finance');};journal.append(more);}
+    const tabs=node('nav','billing-nav');for(const [id,label] of [['overview','Сводка'],['savings','Копилка и план'],['history','История']] as const){const b=node('button','billing-button',label);b.type='button';b.dataset.financeTab=id;b.setAttribute('aria-current',financeTab===id?'page':'false');b.onclick=()=>{financeTab=id;renderPage(state,'finance');root.scrollTop=0;};tabs.append(b);}
+    if(financeTab==='savings')return [tabs,renderFamilyBudget(state,sendBudget,expanded)];
+    if(financeTab==='history')return [tabs,journal];
+    const savings=node('section','billing-service');savings.append(node('h3','','Накопления'),expenseRow('В копилке','Не расходуются автоматически',formatRub(state.savings.balance)));const manage=node('button','billing-button','Управлять копилкой');manage.type='button';manage.onclick=()=>{financeTab='savings';renderPage(state,'finance');root.scrollTop=0;};savings.append(manage);
     const upcoming = upcomingPayments(state.billing, now);
-    if (!upcoming.length) return [hero, renderFamilyBudget(state,sendBudget), journal];
+    if (!upcoming.length) return [tabs,hero,savings,node('p','','В ближайший игровой день платежей нет.')];
     const reminders = node('section', 'billing-journal billing-upcoming');
     reminders.append(node('h3', '', 'Платежи в ближайший игровой день'));
     for (const { id, due, amount } of upcoming) {
       const { icon, name } = SERVICES[id];
       reminders.append(expenseRow(icon + ' ' + name, dateLabel(due), amount === null ? tariff(id) : formatRub(amount)));
     }
-    return [hero, renderFamilyBudget(state,sendBudget), reminders, journal];
+    return [tabs,hero,reminders,savings];
   }
 
   function service(state: GameState, id: ServiceId, now: number) {
@@ -140,7 +148,7 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
       journal.append(expenseRow(formatRub(bill.amount), 'Начислен ' + dateLabel(bill.issuedAt) +
         ' · оплачен ' + dateLabel(bill.paidAt)));
     }
-    card.append(journal);
+    card.append(fold('paid-'+id,'Оплаченные счета · '+paid.length,journal));
     if (Math.max(paid.length,unpaid.length) > visibleHistory) {
       const more = node('button','billing-button','Показать ещё');
       more.type = 'button';
@@ -152,12 +160,13 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
 
   function renderPage(state: GameState, page: BillingApp) {
     const now = clockMinutes(state.clock);
-    const signature = JSON.stringify([page, Math.floor(now / 60), state.money, state.savings, state.billing.services, state.billing.utilityQuote, state.billing.bills.length, state.ledger.at(-1)?.id,
+    const signature = JSON.stringify([page,financeTab, Math.floor(now / 60), state.money, state.savings, state.billing.services, state.billing.utilityQuote, state.billing.bills, state.ledger.at(-1)?.id,
       visibleHistory, currentMessages]);
     if (signature === previous) return;
     previous = signature;
     const scroll = root.scrollTop;
     const focus = (document.activeElement as HTMLElement | null)?.dataset.billingAction;
+    const active=document.activeElement as HTMLInputElement|null;const inputKey=active&&root.contains(active)&&active.matches('input[data-budget-target],input[data-budget-amount],input[data-budget-limit]')?Object.keys(active.dataset).find(k=>k.startsWith('budget')):undefined;const draft=inputKey?{key:inputKey,id:active!.dataset[inputKey],value:active!.value}:undefined;
     const content = page === 'finance' ? overview(state, now) :
       (page === 'subscriptions' ? subscriptions : [page]).map(id => service(state, id, now));
     if (currentMessages.length) {
@@ -168,10 +177,11 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
     }
     root.replaceChildren(...content);
     root.scrollTop = scroll;
+    if(draft){const field=[...root.querySelectorAll<HTMLInputElement>('input')].find(e=>e.dataset[draft.key]===draft.id);if(field){field.value=draft.value;field.focus({preventScroll:true});}}
     if (focus) [...root.querySelectorAll<HTMLElement>('[data-billing-action]')]
       .find(element => element.dataset.billingAction === focus)?.focus({preventScroll: true});
   }
 
-  return { renderPage, reset() { previous = ''; visibleHistory = 12; },
+  return { renderPage, reset() { previous = ''; visibleHistory = 12; financeTab='overview';expanded.clear(); },
     setMessages(messages: string[]) { currentMessages = messages; previous = ''; } };
 }

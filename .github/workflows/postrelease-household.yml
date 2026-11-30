@@ -60,6 +60,14 @@ jobs:
       - run: node --import tsx scripts/qa-social-scroll-074.mjs
       - run: node --import tsx scripts/qa-education-postrelease.mjs
       - run: node --import tsx scripts/qa-phone-postrelease.mjs
+      - run: node --import tsx scripts/qa-inner-apps-postrelease.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: inner-apps-visual
+          path: /tmp/simourhome-inner-apps/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:
