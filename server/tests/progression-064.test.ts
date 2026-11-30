@@ -135,7 +135,9 @@ test('064 learning wish uses the current free project, not the sold desktop or a
   s.education.characters[role].xp[skill]=levelXP(5)-1;
   const goal='goal-'+skill+'-5';
   const wish=wishesFor(s,role).find(w=>w.id===goal);
-  assert.deepEqual(wish?.command,{type:'study',material:'practice:'+skill+':1:project'});
+  assert.deepEqual(wish?.command,{type:'study',material:'practice:professional:'+role+'-practice-1'});
+  const material=MATERIAL_BY_ID.get('practice:professional:'+role+'-practice-1')!;
+  assert.equal(material.channel,'practice');assert.equal(material.skill,skill);assert.equal(material.price,0);assert.ok(educationalXP(material,role,s.education.characters[role])>0);assert.equal(studyDenial(s,role,material,gameMinutes(s.clock)),undefined);
   s.education.characters[role].xp[skill]=maximumXP;
   for(let minute=0;minute<1440;minute+=180){
    s.clock.minute=minute;

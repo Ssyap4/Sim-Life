@@ -1,8 +1,9 @@
+import {DOG_STAIRS,dogStairUsable} from '../../src/shared/dogBed';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {initialState} from '../../src/shared/protocol';
 import {FURNITURE_BY_ID,FURNITURE_CATALOG,PURCHASABLE_FURNITURE} from '../../src/shared/furniture';
-import {checkFurniturePlacement,suggestFurnitureSnap} from '../../src/shared/furnishingPlacement';
+import {checkFurniturePlacement,suggestFurnitureSnap,findDogStairPlacement} from '../../src/shared/furnishingPlacement';
 import {isSurfaceDevice} from '../../src/shared/consoleCatalog';
 import {speakerSurfaces} from '../../src/shared/speakerPlacement';
 import {applyFurnishing} from '../furnishing';
@@ -71,6 +72,10 @@ test('all catalog products fit in a valid room or yard somewhere (all four rotat
   const spots=[] as Array<{x:number;z:number}>;
   for(let x=10.4;x<15;x+=.58)for(let z=-6.95;z<4.65;z+=.6)spots.push({x,z});
   for(const product of FURNITURE_CATALOG){
+    if(product.id===DOG_STAIRS){
+      const p=findDogStairPlacement(home,{id:1,sku:product.id,finish:'oak',x:0,z:0,rotation:0});assert.ok(p,'staircase must fit next to a real bed');assert.ok(checkFurniturePlacement(home,p).valid);assert.ok(dogStairUsable(home,p));
+      const stored=structuredClone(home);stored.furnishing.stored=[{id:p.id,sku:p.sku,finish:p.finish}];stored.furnishing.nextId=2;assert.ok(applyFurnishing(stored,'vlad',{type:'furniture_place',id:p.id,x:p.x,z:p.z,rotation:p.rotation},200).ok);continue;
+    }
     if(isSurfaceDevice(product.id)){
       const p=structuredClone(home);p.furnishing.placed.push({id:9,sku:'dresser-nora',finish:'oak',x:14,z:-6,rotation:0});p.furnishing.nextId=10;
       assert.ok(speakerSurfaces(p.furnishing).some(x=>x.id==='item:9'));

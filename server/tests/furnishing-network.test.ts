@@ -59,11 +59,17 @@ test('both players can edit furniture during sleep and active tasks; only affect
   const waking=next(a,p=>p.type==='time_status'&&!p.status.sleepers.vlad);
   v.send(JSON.stringify({type:'sleep_stop'}));await waking;
   const taskStart=next(a,p=>p.type==='task_started'&&p.role==='alina');
+  const arrived=next(a,p=>p.type==='task_active'&&p.role==='alina');
   a.send(JSON.stringify({type:'act',actionId:'sofaRest'}));
   const task=await taskStart;assert.equal(task.type,'task_started');
-  const finished=next(a,p=>p.type==='task_ended'&&p.role==='alina'&&p.taskId===task.taskId);
+  await arrived;
+  let prematureEnd=false;const observe=(raw:RawData)=>{const p=JSON.parse(raw.toString()) as ServerPacket;if(p.type==='task_ended'&&p.taskId===task.taskId)prematureEnd=true;};a.on('message',observe);
   const third=next(a,p=>p.type==='snapshot'&&p.state.furnishing.placed.some(i=>i.id===3));
   a.send(JSON.stringify({type:'furniture_place',id:3,x:14.4,z:-5.5,rotation:0}));await third;
+  await new Promise(resolve=>setTimeout(resolve,task.durationMs+100));
+  a.off('message',observe);assert.equal(prematureEnd,false,'unrelated furniture placement must not end indefinite rest');
+  const finished=next(a,p=>p.type==='task_ended'&&p.role==='alina'&&p.taskId===task.taskId);
+  a.send(JSON.stringify({type:'social_finish',taskId:task.taskId}));
   const ended=await finished;assert.equal(ended.type,'task_ended');assert.equal(ended.outcome,'completed');
   assert.equal(files.load().furnishing.placed.length,3);
  }finally{for(const ws of sockets)ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
