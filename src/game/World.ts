@@ -450,6 +450,7 @@ export class World {
     });
     diagnostics.duration('rendererInit',rendererStarted,0);
     attachRenderStallProbe(this.renderer.getContext(),diagnostics);
+    if(diagnostics.enabled)diagnostics.event('lightingMode',['baseline','stable','guarded','range'].indexOf(this.lightingExperiment)+1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;

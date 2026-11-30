@@ -41,7 +41,7 @@ test('near hit prunes distant dense native meshes without changing the result',(
  console.log('NEAREST_PICK_COMPARE',JSON.stringify({oldCalls,newCalls:calls,oldMs,newMs}));
  dense.geometry.dispose();mat.dispose();
 });
-test('stable light experiment preserves original thresholds and replacement behavior; release remains unchanged',()=>{
+test('stable candidate preserves original thresholds, replacement behavior and stock shaders',()=>{
  const lamps=buildCottageLights(new THREE.Scene());
  for(const amount of [0,.02,.04,.05,.5,1]){
   lamps.setLevel(amount);const original=lamps.bedroom.visible?lamps.bedroom.intensity:0;
@@ -51,7 +51,10 @@ test('stable light experiment preserves original thresholds and replacement beha
  }
  lamps.setLevel(0);assert.equal(lamps.bedroom.visible,false);
  const chunk=THREE.ShaderChunk.lights_fragment_begin;
- assert.equal(configureLightingExperiment(false,'?lightingExperiment=guarded'),'baseline');assert.equal(THREE.ShaderChunk.lights_fragment_begin,chunk);
+ assert.equal(configureLightingExperiment(false,'?lightingExperiment=guarded'),'stable');
+ assert.equal(configureLightingExperiment(false,''),'stable');
+ assert.equal(configureLightingExperiment(false,'?lightingExperiment=baseline'),'stable');
+ assert.equal(configureLightingExperiment(false,'?diagnostics=1&lightingExperiment=baseline'),'baseline');assert.equal(THREE.ShaderChunk.lights_fragment_begin,chunk);
  const patched=guardPointLightChunk(chunk);
  assert.equal(patched.replace('if ( directLight.visible ) { RE_Direct','RE_Direct').replace('material, reflectedLight ); }','material, reflectedLight );'),chunk);
  assert.throws(()=>guardPointLightChunk('different'));
@@ -59,7 +62,9 @@ test('stable light experiment preserves original thresholds and replacement beha
  assert.ok(range.includes('lightDistance >= pointLight.distance'));
  assert.ok(range.includes('light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );'));
  assert.throws(()=>rangePointLightChunk('different'));
- assert.equal(configureLightingExperiment(false,'?lightingExperiment=range'),'baseline');assert.equal(THREE.ShaderChunk.lights_pars_begin,pars);
+ assert.equal(configureLightingExperiment(false,'?lightingExperiment=range'),'stable');assert.equal(THREE.ShaderChunk.lights_pars_begin,pars);
+ assert.equal(configureLightingExperiment(false,'?diagnostics=1&lightingExperiment=range'),'range');assert.equal(THREE.ShaderChunk.lights_pars_begin,range);
+ assert.equal(configureLightingExperiment(false,''),'stable');assert.equal(THREE.ShaderChunk.lights_pars_begin,pars);assert.equal(THREE.ShaderChunk.lights_fragment_begin,chunk);
 });
 test('four warm strips are one non-clickable mesh with exactly the original triangles and world vertices',()=>{
  const yard=buildYard(new THREE.Scene());yard.night.updateMatrixWorld(true);

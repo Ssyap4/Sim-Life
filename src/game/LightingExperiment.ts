@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 export type LightingExperiment='baseline'|'stable'|'guarded'|'range';
-// QA only: compare stable point-light counts with/without skipping exactly
-// zero contributions. No change to release shaders until measured on phones.
+// Candidate 0.80: stable light counts without modifying stock shaders.
+// Diagnostic links permit controlled A/B against the original. Experimental
+// shader chunks remain explicit QA/diagnostics opt-ins.
 const original=THREE.ShaderChunk.lights_fragment_begin;
 const originalPars=THREE.ShaderChunk.lights_pars_begin;
 export function guardPointLightChunk(chunk:string):string{
@@ -25,9 +26,11 @@ export function rangePointLightChunk(chunk:string):string{
  return chunk.slice(0,start)+block.replace(anchor,'').replace(distance,distance+'\n if ( pointLight.color == vec3( 0.0 ) || ( pointLight.distance > 0.0 && lightDistance >= pointLight.distance ) ) { light.direction = vec3( 0.0, 0.0, 1.0 ); light.color = vec3( 0.0 ); light.visible = false; return; }\n '+anchor)+chunk.slice(end);
 }
 export function configureLightingExperiment(perfQA:boolean,search:string):LightingExperiment{
- if(!perfQA)return 'baseline';
- const mode=new URLSearchParams(search).get('lightingExperiment');
- if(mode==='stable')return mode;
+ const params=new URLSearchParams(search);
+ const diagnostic=perfQA||params.get('diagnostics')==='1';
+ const mode=diagnostic?params.get('lightingExperiment'):null;
+ THREE.ShaderChunk.lights_fragment_begin=original;THREE.ShaderChunk.lights_pars_begin=originalPars;
+ if(mode==='baseline'||mode==='stable')return mode;
  if(mode==='guarded'||mode==='range'){THREE.ShaderChunk.lights_fragment_begin=guardPointLightChunk(original);if(mode==='range')THREE.ShaderChunk.lights_pars_begin=rangePointLightChunk(originalPars);return mode;}
- return 'baseline';
+ return 'stable';
 }
