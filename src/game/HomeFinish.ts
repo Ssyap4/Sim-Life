@@ -16,17 +16,24 @@ export function addPassageFinish(parent:THREE.Group,p:Passage,axis:'x'|'z'){
   m.scale.set(w,h,d);m.position.set(x,y,z);m.receiveShadow=true;frame.add(m);
  };
  const half=p.width/2,h=DOOR_CLEAR_HEIGHT;
+ // Separate exposed planes, not polygonOffset: the shared wood material
+ // also belongs to furniture. The base, upright and header meet without
+ // overlapping coplanar faces. Preserve the navigable opening exactly.
+ const base=.14;
  for(const side of [-1,1]){
-  const z=side*(half+.045);
-  add(.25,h,.09,0,h/2,z,C.walnut);
-  for(const x of [-.137,.137])add(.038,h+.015,.13,x,h/2,side*(half+.065),C.oat);
-  add(.285,.14,.12,0,.07,side*(half+.06),C.walnut);
+  add(.25,h-base,.09,0,(h+base)/2,side*(half+.045),C.walnut);
+  for(const x of [-.143,.143])add(.038,h+.015-base,.13,x,(h+base)/2,side*(half+.071),C.oat);
+  add(.285,base,.12,0,base/2,side*(half+.063),C.walnut);
  }
  add(.25,.105,p.width+.18,0,h+.0525,0,C.walnut);
- for(const x of [-.137,.137])add(.038,.065,p.width+.26,x,h+.078,0,C.oat);
- // A flush transition strip and thin inlay instead of a raised step.
- add(.34,.018,p.width,0,.012,0,C.oat);
- for(const x of [-.142,.142])add(.024,.02,p.width, x,.013,0,C.walnut);
+ for(const x of [-.143,.143])add(.038,.065,p.width+.26,x,h+.078,0,C.oat);
+ // Keep the continuous threshold above both the stock wing floor (.023)
+ // and renovated wing floor (.026). Inlay consists of adjacent strips,
+ // not boxes superimposed on the same floor-facing planes.
+ const top=.035,bottom=-.005;
+ for(const [left,right,color] of [[-.17,-.154,C.oat],[-.154,-.130,C.walnut],[-.130,.130,C.oat],[.130,.154,C.walnut],[.154,.17,C.oat]]){
+  add(right-left,top-bottom,p.width,(left+right)/2,(top+bottom)/2,0,color);
+ }
  batchRigidParts(frame,true);
  frame.traverse(o=>{if(o instanceof THREE.Mesh)o.raycast=()=>{};});
  parent.add(frame);return frame;

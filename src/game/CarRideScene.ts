@@ -34,6 +34,7 @@ export class CarRideScene {
   private weather='clear';
   private rural=false;
   private key='';
+  private readonly reducedMotion=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):undefined;
   constructor(){
     const scene=this.scene;
     scene.add(this.ambient,this.sun);this.sun.position.set(-12,20,-8);
@@ -167,7 +168,7 @@ export class CarRideScene {
     for(let i=0;i<this.segments.length;i++)this.segments[i].position.z=((i*24-t*14+72)%216+216)%216-72;
     const model=mini?this.mini:this.car;model.position.y=.025+Math.sin(t*9)*.012;
     for(const child of model.children)if(child.name==='travel-wheel')child.rotation.x=t*14/(mini?.31:.43);
-    const reduced=typeof matchMedia!=='undefined'&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reduced=this.reducedMotion?.matches??false;
     const angle=reduced?-.42:-.42-2.05*(.5-.5*Math.cos(p*Math.PI));
     const nextAspect=Math.max(.35,aspect);if(this.camera.aspect!==nextAspect){this.camera.aspect=nextAspect;this.camera.updateProjectionMatrix();}
     // Horizontal FOV is much narrower in portrait; fit the entire SUV at every orbit angle.

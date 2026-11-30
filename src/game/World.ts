@@ -163,6 +163,20 @@ type Frame = { position: THREE.Vector3; target: THREE.Vector3 };
 
 export const objectNames = itemNames;
 
+const SOLAR_KEYS = [
+      {t:0,sky:0x344461,sun:.25,ambient:.94,warm:0x9fb9ef,glow:1.36},
+      {t:300,sky:0x55657f,sun:.30,ambient:1.02,warm:0xb7cbed,glow:1.18},
+      {t:365,sky:0xd29b8c,sun:1.24,ambient:1.12,warm:0xffa36b,glow:.55},
+      {t:445,sky:0xeac6a0,sun:2.05,ambient:1.46,warm:0xffc28c,glow:.15},
+      {t:625,sky:0xb1d2e2,sun:2.42,ambient:1.57,warm:0xffeed8,glow:0},
+      {t:900,sky:0xaacfe1,sun:2.46,ambient:1.63,warm:0xfff0df,glow:0},
+      {t:1050,sky:0xeac39d,sun:2.02,ambient:1.36,warm:0xffbd76,glow:.12},
+      {t:1145,sky:0xd38c86,sun:1.28,ambient:1.13,warm:0xffa36b,glow:.74},
+      {t:1230,sky:0x566382,sun:.42,ambient:1.04,warm:0x9eb7ef,glow:1.20},
+      {t:1320,sky:0x344461,sun:.25,ambient:.94,warm:0x9fb9ef,glow:1.36},
+      {t:1440,sky:0x344461,sun:.25,ambient:.94,warm:0x9fb9ef,glow:1.36},
+    ];
+
 export class World {
   scene = new THREE.Scene();
   private readonly homeScene = this.scene;
@@ -2043,19 +2057,7 @@ export class World {
     }
     // Smooth solar cycle: cool predawn, amber sunrise, clear midday, honeyed
     // golden hour and a blue twilight. No shadow maps or extra render passes.
-    const keys = [
-      {t:0,sky:0x344461,sun:.25,ambient:.94,warm:0x9fb9ef,glow:1.36},
-      {t:300,sky:0x55657f,sun:.30,ambient:1.02,warm:0xb7cbed,glow:1.18},
-      {t:365,sky:0xd29b8c,sun:1.24,ambient:1.12,warm:0xffa36b,glow:.55},
-      {t:445,sky:0xeac6a0,sun:2.05,ambient:1.46,warm:0xffc28c,glow:.15},
-      {t:625,sky:0xb1d2e2,sun:2.42,ambient:1.57,warm:0xffeed8,glow:0},
-      {t:900,sky:0xaacfe1,sun:2.46,ambient:1.63,warm:0xfff0df,glow:0},
-      {t:1050,sky:0xeac39d,sun:2.02,ambient:1.36,warm:0xffbd76,glow:.12},
-      {t:1145,sky:0xd38c86,sun:1.28,ambient:1.13,warm:0xffa36b,glow:.74},
-      {t:1230,sky:0x566382,sun:.42,ambient:1.04,warm:0x9eb7ef,glow:1.20},
-      {t:1320,sky:0x344461,sun:.25,ambient:.94,warm:0x9fb9ef,glow:1.36},
-      {t:1440,sky:0x344461,sun:.25,ambient:.94,warm:0x9fb9ef,glow:1.36},
-    ];
+    const keys=SOLAR_KEYS;
     const index = keys.findIndex(key=>key.t>=hour);
     const end = keys[Math.max(1,index)];
     const begin = keys[Math.max(0,Math.max(1,index)-1)];

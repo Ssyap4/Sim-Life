@@ -16,7 +16,7 @@ test('all eight passages retain their opening and clear a standing character',()
   const pos=mesh.geometry.getAttribute('position'),v=new THREE.Vector3();
   for(let i=0;i<pos.count;i++){
    v.fromBufferAttribute(pos,i);
-   if(v.y>.025&&v.y<DOOR_CLEAR_HEIGHT-.001)assert.ok(Math.abs(v.z)>=p.width/2-.001,'jamb intrudes into opening');
+   if(v.y>.036&&v.y<DOOR_CLEAR_HEIGHT-.001)assert.ok(Math.abs(v.z)>=p.width/2-.001,'jamb intrudes into opening');
   }
   assert.ok(new THREE.Box3().setFromObject(frame).max.y>2.3);
   assert.equal(new THREE.Raycaster(new THREE.Vector3(p.x,1.7,p.z),new THREE.Vector3(0,1,0)).intersectObject(frame,true).length,0);
@@ -45,4 +45,29 @@ test('static doorway batching preserves all triangles, world bounds and pass-thr
  assert.ok(after.min.distanceTo(bounds.min)<1e-5&&after.max.distanceTo(bounds.max)<1e-5);
  assert.equal(new THREE.Raycaster(new THREE.Vector3(-2,1.7,-3),new THREE.Vector3(0,1,0)).intersectObject(g,true).length,0);
  batchPassageFinishes(g);assert.equal(g.children[0],mesh);
+});
+test('door trim has no overlapping outward coplanar faces and clears stock and renovated wing floors',()=>{
+ const root=new THREE.Group(),frame=addPassageFinish(root,{x:0,z:0,width:1.9},'x');
+ const mesh=frame.children[0] as THREE.Mesh,g=mesh.geometry,p=g.getAttribute('position'),n=g.getAttribute('normal');
+ const index=g.index!;type Face={axis:number;sign:number;plane:number;u0:number;u1:number;v0:number;v1:number;part:number};
+ const faces:Face[]=[];
+ // Each original box contributes six quads, each represented by two
+ // triangles. Group by original box index, axis and normal direction.
+ for(let i=0;i<index.count;i+=6){
+  const vertices=Array.from({length:6},(_,j)=>index.getX(i+j));
+  const coords=(k:number)=>[p.getX(k),p.getY(k),p.getZ(k)];
+  const normal=[n.getX(vertices[0]),n.getY(vertices[0]),n.getZ(vertices[0])];
+  const axis=normal.findIndex(x=>Math.abs(x)>.99);assert.ok(axis>=0);
+  const [u,v]=[0,1,2].filter(j=>j!==axis),points=vertices.map(coords);
+  faces.push({axis,sign:Math.sign(normal[axis]),plane:points[0][axis],u0:Math.min(...points.map(a=>a[u])),u1:Math.max(...points.map(a=>a[u])),v0:Math.min(...points.map(a=>a[v])),v1:Math.max(...points.map(a=>a[v])),part:Math.floor(i/36)});
+ }
+ for(let i=0;i<faces.length;i++)for(let j=i+1;j<faces.length;j++){
+  const a=faces[i],b=faces[j];
+  if(a.part===b.part||a.axis!==b.axis||a.sign!==b.sign||Math.abs(a.plane-b.plane)>1e-6)continue;
+  const u=Math.min(a.u1,b.u1)-Math.max(a.u0,b.u0),v=Math.min(a.v1,b.v1)-Math.max(a.v0,b.v0);
+  assert.ok(u<=1e-6||v<=1e-6,'coplanar outward faces '+JSON.stringify([a,b]));
+ }
+ const threshold=faces.filter(f=>f.axis===1&&f.sign===1&&f.plane<.05);
+ assert.equal(threshold.length,5);assert.ok(threshold.every(f=>f.plane>=.0349));
+ assert.ok(threshold.every(f=>f.plane-.026>.008));
 });
