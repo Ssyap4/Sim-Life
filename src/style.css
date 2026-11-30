@@ -1687,3 +1687,7 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .market-cart-row .market-adjust{box-sizing:border-box;flex:0 0 44px;width:44px;padding:0;}
 @media(max-width:350px){#app .market-cart-row{grid-template-columns:minmax(0,1fr);}
 #app .market-cart-row .market-stepper{grid-column:1;justify-content:flex-end;}}
+
+#app .world-map{align-content:start;}
+#app .world-map-grid{align-content:start;grid-auto-rows:min-content;}
+#app .world-map-grid:has(>.action-button:only-child){grid-template-columns:1fr;}
