@@ -1,6 +1,10 @@
 # ACTIVE RELEASE POLICY - 30 Nov 2026 (supersedes all historical instructions below)
 Production gameplay and authorization must be preserved across every deployment, restart and rollback. Never delete or reset real saves for updates. Only an explicit in-game reset may create a new household; use separate synthetic test saves for QA. Production is D:/Sim-Life-074-admission, Node 3194, Caddy 3195, existing Tuna HTTPS. Do not use legacy port3111 or old preview deploy commands. Older release notes and policies below are historical only. Heavy browser QA belongs in cloud, not ALINA-PC.
 
+# ACTIVE OWNER POLICY - TEST SCOPE - 30 Nov 2026
+Run only checks relevant to changed systems during ordinary development and small polish/fix iterations. Use TypeScript checks for code changes, targeted unit/integration tests, and focused browser or visual checks when the changed behavior warrants them. Do not repeatedly run the entire regression suite for cosmetic changes or tiny adjustments. Full regression is reserved for major releases, substantial cross-system changes, or a concrete regression risk; run it in GitHub Actions, never on ALINA-PC. Reuse valid evidence from the same tested code and distinguish new checks from prior results. Keep approval, release manifest verification, preservation of production state, and safe rollback checks mandatory for every deployment. Documentation-only changes do not require a game rebuild or gameplay tests.
+
+
 # SimOurHome 0.65.0 ? approved release
 See docs/RELEASE_065.md and docs/PREVIEW_065_HOME_CARE.md. Production D:/Sim-Life port3111 PID3356, functional tag v0.65.0 971614f, clean household 10000 RUB. Preview D:/Sim-Life-065 port3158 PID9640, isolated data. 83/83 focused tests + build passed, previous cloud all green; final media visual rerun 46071662237 pending at deployment (fixture corrected). Do not claim final captures until reviewed. No new 0.66 task approved. Preserve all active owner policies below, including explicit main approval, fresh release-only gameplay reset, no heavy local QA, deferred flagship careers and hosting/mobile packaging.
 
