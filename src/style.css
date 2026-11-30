@@ -1671,3 +1671,19 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .phone-reward-shortcut{background:#fff7e3;color:#70531c;border-color:#d5bc81;white-space:nowrap;}
 #app .phone-launch-heading{flex-wrap:wrap;}
 #app .phone-info .happiness-card{margin:5px 0;}
+
+#app .travel-mode-tabs,#app .map-vehicles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;}
+#app .travel-mode-tabs button[aria-pressed=true]{background:#e2eee2;border-color:#789d81;font-weight:800;}
+#app .map-current{padding:7px 8px;border-radius:10px;background:#e8eee8;color:#354b3b;font-size:13px;font-weight:700;}
+#app .map-note{line-height:1.35;font-size:12px;}
+#app .map-vehicles .action-button{display:grid;gap:4px;text-align:left;overflow-wrap:anywhere;}
+#app .map-destination-list{display:grid;gap:5px;margin-top:6px;}
+#app .map-destination{display:grid;gap:3px;padding:7px 9px;border-radius:8px;background:rgba(255,255,255,.52);font-size:12px;}
+#app .map-destination small,#app .map-place-detail{font-weight:400;line-height:1.3;}
+#app .world-map .home-action-group>summary{min-height:44px;box-sizing:border-box;padding:10px 4px;cursor:pointer;}
+
+#app .market-cart-row{box-sizing:border-box;min-width:0;gap:6px;grid-template-columns:minmax(0,1fr) minmax(0,126px);}
+#app .market-cart-row .market-stepper{min-width:0;justify-content:space-between;gap:3px;}
+#app .market-cart-row .market-adjust{box-sizing:border-box;flex:0 0 44px;width:44px;padding:0;}
+@media(max-width:350px){#app .market-cart-row{grid-template-columns:minmax(0,1fr);}
+#app .market-cart-row .market-stepper{grid-column:1;justify-content:flex-end;}}

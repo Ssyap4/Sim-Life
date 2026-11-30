@@ -207,7 +207,7 @@ export function renderPetChoices(
     if(!rows.length)continue;
     const group=document.createElement('details');group.className='pet-wish pet-action-group';group.dataset.petGroup=label==='Забота и кормление'?'care':label==='Игры и общение'?'play':'rest';group.open=label===(wish.kind==='play'?'Игры и общение':wish.kind==='rest'||wish.kind==='sleeping'?'Отдых и привычки':'Забота и кормление');const heading=document.createElement('summary');heading.textContent=label+' · '+rows.length;group.append(heading);container.append(group);
     if(label==='Игры и общение')group.append(manual);
-    if(label==='Отдых и привычки'&&selected==='verdell'&&!hasStairs&&stairs.length&&adjustStairs){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='🐾 Подобрать место для лесенки';b.onclick=()=>adjustStairs(stairs[0].id);group.append(b);}
+    if(label==='Отдых и привычки'&&selected==='verdell'&&!hasStairs&&stairs.length&&adjustStairs&&!unavailable){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='🐾 Подобрать место для лесенки';b.onclick=()=>adjustStairs(stairs[0].id);group.append(b);}
     for(const row of rows){
     const button = document.createElement('button');
     button.type = 'button';
@@ -216,7 +216,8 @@ export function renderPetChoices(
     const title = document.createElement('strong');
     title.textContent = row.icon + ' ' + (row.action==='bedTogether'&&role==='alina'&&!hasStairs?'Уложить на кровать':PET_ACTION_NAMES[row.action]);
     const hint = document.createElement('small');
-    hint.textContent = away?'Питомец или хозяин сейчас не дома':working?'Сначала закончи смену':row.disabled?(row.action==='feed'?state.petBowls[selected]>0?'В миске уже есть корм':'Нет корма в запасе':row.hint+' · пока недоступно'):row.hint;
+    const reason=row.action==='feed'?(state.petBowls[selected]>0?'В миске уже есть корм':'Нет корма в запасе'):row.action==='loadFeeder'?(reserve>=capacity?'Бункер уже заполнен':'Нет сухого корма'):row.action==='treat'?'Лимит лакомств на сегодня исчерпан':row.action==='fishTreat'?(!freshFish(state).length?'Нет свежего улова':'Рыбное лакомство уже давали сегодня'):row.action==='bedTogether'?row.hint:row.action==='mat'&&!beds.length?'Нет установленной лежанки':row.action==='scratch'&&!petScratchers(state.furnishing).length?'Нет установленной когтеточки':row.action==='toy'&&!toys.length?'Сначала купи игрушку':stats.routine?.kind==='bath'?'Питомец купается':stats.satiety<40?'Сначала покорми питомца':stats.bladder<35?'Питомцу нужно в туалет':stats.energy<45?'Питомцу нужно отдохнуть':row.hint;
+    hint.textContent=unavailable|| (row.disabled?reason:row.hint);
     button.append(title, hint);
     button.addEventListener('click', () => send(selected, row.action));
     group.appendChild(button);

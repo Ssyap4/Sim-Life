@@ -364,7 +364,7 @@ export function createMarketUI(
     if (!product || !state) return;
     const current=cart.get(id)??0;
     const next=Math.max(0,Math.min(10,current+difference));
-    if (owned(state,product)+next*product.quantity>limit(product)) return;
+    if (difference>0&&owned(state,product)+next*product.quantity>limit(product)) return;
     if (!next) cart.delete(id); else cart.set(id,next);
     if(difference>0&&!cartFit()){if(current===0)cart.delete(id);else cart.set(id,current);return;}
     redraw();

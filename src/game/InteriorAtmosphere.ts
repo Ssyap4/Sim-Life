@@ -13,7 +13,22 @@ const profiles:Partial<Record<PlaceId,Profile>>={
  electronics:{w:17,d:10,x:2.5,z:0,y:.013,warm:0xe9f3ff,floor:0xb1c3ce,key:1.82,fill:1.50,lamps:[-3,1,5,9]},
  education:{w:12,d:10,x:0,z:0,y:.014,warm:0xffedce,floor:0xc4bda9,key:1.65,fill:1.36,lamps:[]},
 };
-export function interiorLighting(place:PlaceId){return profiles[place];}
+type LightProfile=Pick<Profile,'warm'|'floor'|'key'|'fill'>;
+/** Enclosed venues reuse the two global shadowless lights, without new geometry or point lights. */
+const venueProfiles:Partial<Record<PlaceId,LightProfile>>={
+ fitness:{warm:0xf5f8ff,floor:0xa9b8bf,key:1.85,fill:1.68},
+ clinic:{warm:0xfff8ef,floor:0xb8c6c4,key:1.80,fill:1.60},
+ grooming:{warm:0xffead9,floor:0xbca99a,key:1.72,fill:1.52},
+ salon:{warm:0xffefdf,floor:0xc2b0a7,key:1.76,fill:1.56},
+ 'dev-studio':{warm:0xecf3ff,floor:0xaab7c2,key:1.72,fill:1.56},
+ barber:{warm:0xffe6c6,floor:0xa99a8a,key:1.65,fill:1.48},
+ 'work-it':{warm:0xf4f7ff,floor:0xaab8c4,key:1.78,fill:1.54},
+ 'work-detail':{warm:0xf2f5ff,floor:0xa6b1b8,key:1.90,fill:1.56},
+ 'work-marketing':{warm:0xffeddb,floor:0xc4b3a5,key:1.74,fill:1.54},
+ 'work-clinic':{warm:0xfff8ed,floor:0xb4c4bf,key:1.82,fill:1.60},
+};
+export function interiorLighting(place:PlaceId):LightProfile|undefined{return profiles[place]??venueProfiles[place];}
+
 /** One baked contact-light atlas per older shop. Uses existing station footprints;
  * no collision meshes, new point lights, or shadow-map passes. */
 export function polishShopInterior(root:THREE.Group,place:PlaceId,resources:LocationResources){

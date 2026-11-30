@@ -2231,6 +2231,9 @@ export class World {
       this.sun.color.setHex(indoor.warm);this.sun.intensity=indoor.key;this.sun.position.set(-4,10,7);
       this.ambient.color.setHex(0xe4edf4);this.ambient.groundColor.setHex(indoor.floor);this.ambient.intensity=indoor.fill;
     }
+    // Mixed indoor/outdoor resort: keep the night sky and readable surfaces.
+    if(this.place==='resort'){this.ambient.intensity=Math.max(this.ambient.intensity,.92);this.sun.intensity=Math.max(this.sun.intensity,.58);}
+    if(this.cameraQA||this.perfQA){this.canvas.dataset.venueLight=JSON.stringify({place:this.place,key:this.sun.intensity,fill:this.ambient.intensity,night:phase==='night'||phase==='evening',shadow:this.sun.castShadow});}
     this.horizon.tint(this.scene.background as THREE.Color,this.weather.haze,current.snow);
   }
 
