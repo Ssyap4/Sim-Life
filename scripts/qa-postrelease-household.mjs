@@ -32,7 +32,7 @@ async function run(mode){
    window.__releaseArrival=p=>Native.prototype.send.call(window.__socket,JSON.stringify(p));
   });
   await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded',timeout:60000});
-  await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
+  await page.waitForFunction(()=>{const b=document.querySelector('.enter-button');return !!b&&!b.disabled&&b.getClientRects().length>0;},undefined,{timeout:70000});
     const role=mode==='bed'?'alina':'vlad';
   await page.locator('[data-role='+role+']').first().tap();
   await page.waitForFunction(role=>document.querySelector('[data-role='+role+']')?.getAttribute('aria-pressed')==='true',role);

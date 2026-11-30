@@ -143,6 +143,7 @@ const objects: readonly SocialActivity[] = [
   {id:'bedRest',title:'Полежать вместе в кровати',group:'romance',lines:['Давай полежим рядом и немного отдохнём, не засыпая.'],replies:['Хорошая идея.','Побудем рядом.'],motion:'bedRest',seconds:35,object:'bedRest'},
   {id:'teaTogether',title:'Выпить чай вместе',group:'home',lines:['Заварим по кружке чая и посидим за столом?'],replies:['Давай.','С удовольствием.'],motion:'teaTogether',seconds:35,object:'teaTogether',resource:'shared-tea',memorable:true},
   {id:'yardTea',title:'Попить чай во дворе',group:'home',lines:['Возьмём чай и посидим на свежем воздухе?'],replies:['Хорошая идея.','Давай выйдем.'],motion:'teaTogether',seconds:40,object:'yardTea',resource:'shared-tea',memorable:true},
+  {id:'coffeeTogether',title:'Выпить кофе вместе за столом',group:'home',lines:['Приготовим кофе и посидим за столом?'],replies:['Давай.','С удовольствием.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardCoffee',title:'Выпить кофе вместе на веранде',group:'home',lines:['Давай выпьем кофе за столиком на свежем воздухе и поболтаем?'],replies:['Давай, с удовольствием.','Отличная идея.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardHookah',title:'Посидеть с кальяном вдвоём',group:'fun',lines:['Посидим вместе на террасе?'],replies:['Давай.','Хорошо.'],motion:'yardHookah',seconds:45,object:'yardHookah'},
   {id:'yardRest',title:'Посидеть вместе во дворе',group:'fun',lines:['Давай немного отдохнём за столиком во дворе.'],replies:['Давай.','Хочется немного тишины.'],motion:'sitTalk',seconds:35,object:'yardRest'},
@@ -388,7 +389,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if(name==='breakfastCare'&&state.furnishing.soldFixtures?.includes('table'))return 'Для завтрака пока нужен основной обеденный стол';
   if(name==='yardCoffee'&&!sharedCoffeeOptions(state,from).length)return 'Нужны две порции кофе и свободный дневной лимит у обоих';
   if((name==='teaTogether'||name==='yardTea')&&state.pantry.tea<2)return 'Нужны две порции чая';
-  if(name==='teaTogether'&&state.furnishing.soldFixtures?.includes('table'))return 'Для чаепития пока нужен основной обеденный стол';
+  if((name==='teaTogether'||a.id==='coffeeTogether')&&state.furnishing.soldFixtures?.includes('table'))return 'Для чаепития пока нужен основной обеденный стол';
   if (name==='dishes'&&!state.dirtyDishes.table&&!state.dirtyDishes.yardTable) return 'Грязная посуда пока не накопилась';
   if (name==='unpack') return 'Покупки теперь автоматически раскладываются при возвращении домой';
   const now=gameMinutes(state.clock);

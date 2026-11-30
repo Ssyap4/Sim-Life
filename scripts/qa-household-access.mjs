@@ -32,7 +32,7 @@ async function run(mode){
   const wait=fn=>page.waitForFunction(fn,undefined,{timeout:60000,polling:150});
   const shot=name=>page.screenshot({path:join(out,name+'.png')});
   await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded',timeout:60000});
-  await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
+  await page.waitForFunction(()=>{const b=document.querySelector('.enter-button');return !!b&&!b.disabled&&b.getClientRects().length>0;},undefined,{timeout:70000});
   await page.locator('[data-role=alina]').tap();await wait(()=>document.querySelector('[data-role=alina]').getAttribute('aria-pressed')==='true');
   await page.locator('.enter-button').tap();await wait(()=>window.__packets.some(p=>p.type==='ready'&&p.role==='alina'));
   await page.locator('#auth').waitFor({state:'hidden',timeout:30000});

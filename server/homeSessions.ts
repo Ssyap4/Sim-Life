@@ -44,7 +44,7 @@ import type { Wish } from '../src/shared/wishes';
 import { gains } from './needs';
 import { familyMoments, momentReward, type FamilyMoment } from '../src/shared/familyMoments';
 import {familyAutoTopics,familyAutoLeisure,familyAutonomyReady} from '../src/shared/familyAutonomy';
-import { nearbyTalkDenial } from '../src/shared/nearbyTalk';
+import { nearbyTalkDenial,seatedTalkPoint } from '../src/shared/nearbyTalk';
 import { isNearbyTalk, needsItem, SOCIAL_BY_ID, SOCIAL_TTL_MS, socialText, contextAvailable, type SocialIntent, type SocialOffer, type SocialPhase } from '../src/shared/socialLife';
 import { parkConversation, completeTogether, cooperationDenial, pairScenes, socialDuration, socialPet, socialResource, addRelationship } from './society';
 import type { PetId } from '../src/shared/pets';
@@ -115,7 +115,7 @@ import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/co
 const isEntertainment = (c: TimedCommand) => c.type === 'movie' || c.type === 'youtube' || c.type === 'read_book' || c.type === 'free_tv' || c.type==='console_play';
 
 export function usesHomeSession(command: TimedCommand): boolean {
-  return command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
+  return command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
     (command.type === 'eat' && (isGrillRecipe(command.recipe)||!!command.drinkSeat)) || command.type === 'act' &&
     (Object.hasOwn(BATH_ACTIONS, command.actionId) ||
       ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo'].includes(command.actionId));
@@ -145,8 +145,8 @@ export function createHomeSessions(hooks: Hooks) {
            cmd.type==='vanity_care'||cmd.type==='act'&&Object.hasOwn(BATH_ACTIONS,cmd.actionId)||
            cmd.type==='furniture_use'&&Object.hasOwn(BATH_ACTIONS,cmd.action))return 'Сейчас разговор будет мешать занятию';
         const end=home.route.path.at(-1)??home.route.from;
-        positions[r]=session.freeRest&&home.furniturePose?home.furniturePose:home.pair?.stroll?sampleWalk({from:end,path:home.pair.stroll},HOME_WALK_SPEED*(now()-session.activeAt)/1000).from:end;
-      }else positions[r]=hooks.conversationPosition?hooks.conversationPosition(r):hooks.busy(r)?undefined:s.characters[r];
+        positions[r]=home.furnitureSeat&&home.furniturePose?home.furniturePose:home.pair?.stroll?sampleWalk({from:end,path:home.pair.stroll},HOME_WALK_SPEED*(now()-session.activeAt)/1000).from:s.world.places[r]==='home'&&HOME_SEATS.some(seat=>seat===home.station)?homeSeat(home.station as HomeSeat,r).position:end;
+      }else positions[r]=hooks.conversationPosition?hooks.conversationPosition(r):hooks.busy(r)?undefined:seatedTalkPoint(s,r);
     }
     return nearbyTalkDenial(s,from,positions);
   }
@@ -220,6 +220,12 @@ export function createHomeSessions(hooks: Hooks) {
     const from = { x, z };
     const walk = (origin: WalkRoute['from'], to: WalkRoute['from']) =>
       planWalk(origin, to, placeObstacles('home',hooks.state().furnishing), HOME_WORLD_FLOOR);
+    if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){
+      const station=command.type==='brew_coffee'?command.seat!:command.drinkSeat!;
+      if(station==='table'&&hooks.state().furnishing.soldFixtures?.includes('table'))return null;
+      const pickup=walk(from,command.type==='cook'?KITCHEN_WORK.tea.position:KITCHEN_WORK.coffee.position),onward=pickup&&walk(pickup.path.at(-1)??pickup.from,homeSeat(station,role).approach);
+      return pickup&&onward&&{station,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:6500};
+    }
     if(command.type==='serve_work_coffee'||command.type==='serve_work_drink'){const route=workCoffeeRoute(hooks.state(),role,command.type==='serve_work_drink');return route&&{...route,station:'workCoffee'};}
     if(command.type==='vanity_care'){if(role==='alina'&&bathCare(command.care)){const route=walk(from,BATH_FIXTURES.bathtub.approach);return route&&{route,station:'bathtub'};}if(role==='vlad'){const route=walk(from,BATH_FIXTURES.basin.approach);return route&&{route,station:'basin'};}if(role!=='alina')return null;const route=walk(from,points.vanity);return route&&{route,station:'furniture',vanityCare:command.care,furniturePose:{x:points.vanity.x-.88,y:-.28,z:points.vanity.z,yaw:-Math.PI/2},furnitureSeat:true};}
     if(command.type==='furniture_use'){
@@ -300,7 +306,7 @@ export function createHomeSessions(hooks: Hooks) {
       const route = walk(from, BATH_FIXTURES[station].approach);
       return route && { route, station };
     }
-    if(command.type==='eat'&&command.drinkSeat){const station=command.drinkSeat,state=hooks.state();if(command.furnitureId===undefined&&state.furnishing.soldFixtures?.includes(station as 'sofa'|'officeChair'))return null;
+    if(command.type==='eat'&&command.drinkSeat){const station=command.drinkSeat,state=hooks.state();if(command.furnitureId===undefined&&state.furnishing.soldFixtures?.includes(station as 'sofa'|'officeChair'|'table'))return null;
       if(command.furnitureId!==undefined){const seat=furnitureUseLocation(state,role,command.furnitureId,station==='sofa'?'sofaRest':'officeChairSit');if(!seat)return null;const pickup=walk(from,dishPickupPoint(state,role));const onward=pickup&&walk(pickup.path.at(-1)??pickup.from,seat.route.path.at(-1)??seat.route.from);return pickup&&onward&&{station:'furniture',furnitureId:seat.item.id,furniturePose:seat.pose,furnitureSeat:true,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650};}
       if(station==='officeChair'&&[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='officeChair')))return null;
       const pickup=walk(from,dishPickupPoint(state,role));const onward=pickup&&walk(pickup.path.at(-1)??pickup.from,homeSeat(station,role).approach);

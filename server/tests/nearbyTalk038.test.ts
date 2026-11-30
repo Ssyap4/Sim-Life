@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import { initialState,type ServerPacket } from '../../src/shared/protocol';
-import { nearbyTalkDenial } from '../../src/shared/nearbyTalk';
+import { nearbyTalkDenial,seatedTalkPoint } from '../../src/shared/nearbyTalk';
 import { NEARBY_TALK_TOPICS } from '../../src/shared/socialLife';
 import { gameMinutes } from '../../src/shared/life';
 import { homeSeat } from '../../src/shared/home';
@@ -100,4 +100,13 @@ test('automatic conversation obeys opt-in, mode cancellation, cooldown and never
   assert.deepEqual(r.state().happiness,before.happiness);assert.equal(r.state().money,before.money);assert.deepEqual(r.state().pantry,before.pantry);
   assert.equal(r.s.autoConversation('vlad'),false);
  }finally{r.s.dispose();}
+});
+test('opposite dining chairs use actual sitting positions, not walking approaches',()=>{
+ const s=fixture();
+ for(const role of residents)Object.assign(s.characters[role],homeSeat('table',role).approach,{pose:'sit'});
+ assert.ok(nearbyTalkDenial(s,'vlad',s.characters));
+ const positions={vlad:seatedTalkPoint(s,'vlad'),alina:seatedTalkPoint(s,'alina')};
+ assert.equal(nearbyTalkDenial(s,'vlad',positions),undefined);
+ s.characters.alina.pose='sleep';
+ assert.ok(nearbyTalkDenial(s,'vlad',positions));
 });

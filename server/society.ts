@@ -242,7 +242,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const seated:HomeSeat|undefined=
     ['tv','film','youtube','lesson','sofa','console'].includes(a.object??'')?'sofa':
     a.object==='eat'||a.object==='bring'?isGrillRecipe(p as RecipeId)?'yardTable':'table':
-    ['takeout','read','table','teaTogether'].includes(a.object??'')?'table':['yardTea','yardRest','yardCoffee','yardHookah'].includes(a.object??'')?'yardTable':undefined;
+    (a.id==='coffeeTogether'||['takeout','read','table','teaTogether'].includes(a.object??''))?'table':['yardTea','yardRest','yardCoffee','yardHookah'].includes(a.object??'')?'yardTable':undefined;
   const work:Partial<Record<CharacterId,{motion:PairMotion; destination:Point; target?:Point; stops?:Point[]}>>={};
   let seats:Partial<Record<CharacterId,HomeSeat>>=seated?{vlad:seated,alina:seated}:{};
   const table=(role:CharacterId)=>homeSeat('table',role).approach;

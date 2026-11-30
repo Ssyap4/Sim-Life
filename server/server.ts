@@ -40,6 +40,7 @@ import { rewardCommand, wishAtStart, fulfillWish } from './happiness';
 import type { Wish } from '../src/shared/wishes';
 import { protectNeeds } from '../src/shared/happiness';
 import {dogBathPlan} from '../src/shared/dogBath';
+import {seatedTalkPoint} from '../src/shared/nearbyTalk';
 import {manualDogBedPlan,chooseDogBed,dogBedSleeping} from '../src/shared/dogBed';
 import {isTrainingAction} from '../src/shared/dogTraining';
 import { recordCarRide,isCarReturn } from '../src/shared/carRide';
@@ -406,7 +407,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(walk)return sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*HOME_WALK_SPEED).from;
       const routine=leisure.get(role);
       if(routine)return leisureRoute(role,pauseTimers.now()).from;
-      return state.characters[role];
+      return seatedTalkPoint(state,role);
     },
     gameTime: () => liveGameTime(),
     now: () => pauseTimers.now(),

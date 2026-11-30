@@ -218,7 +218,7 @@ export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | 
   | { type: 'computer_video'; clip: VideoClipId; device: ComputerDevice; furnitureId?:number }
   | { type: 'cook' | 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat }
   | { type: 'eat_takeout'; item: import('./food').TakeoutId; furnitureId?:number }
-  | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink }
+  | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink; seat?:'table'|'yardTable' }
   | { type: 'pet_action'; pet: import('./pets').PetId; action: Exclude<import('./pets').PetAction, 'buyFood' | 'call' | 'perch' | 'fetch' | 'mat' | 'scratch' | 'toy' | import('./dogTraining').DogTrainingAction>; placement?:import('./dogBed').ManualDogBedPlacement };
 
 export type ClientPacket = import('./diagnostics').DiagnosticBatch | import('./gameSettings').GameSettingsCommand | import('./workCoffee').WorkDrinkCommand | import('./workCoffee').WorkCoffeeCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
@@ -256,7 +256,7 @@ export type ClientPacket = import('./diagnostics').DiagnosticBatch | import('./g
   | { type: 'sleep_start'; mode: import('./timeControl').SleepMode; furnitureId?: number }
   | { type: 'sleep_stop' }
   | { type: 'eat_takeout'; item: import('./food').TakeoutId; furnitureId?:number }
-  | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink }
+  | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink; seat?:'table'|'yardTable' }
   | { type: 'cook'; recipe: import('./food').RecipeId }
   | { type: 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat }
   | { type: 'social_offer'; kind: SocialKind }

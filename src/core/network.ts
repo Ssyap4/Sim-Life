@@ -121,11 +121,11 @@ export class LiveConnection {
   food(type: 'buy' | 'cook' | 'eat', id: IngredientId | RecipeId,furnitureId?:number,drinkSeat?:import('../shared/food').DrinkSeat): boolean {
     if (type === 'buy') return this.sendAuthenticated({ type, item: id as IngredientId });
     return this.sendAuthenticated({ type, recipe: id as RecipeId,
-      ...(type==='eat'&&furnitureId!==undefined?{furnitureId}:{}),...(type==='eat'&&drinkSeat?{drinkSeat}:{}) });
+      ...(type==='eat'&&furnitureId!==undefined?{furnitureId}:{}),...(drinkSeat?{drinkSeat}:{}) });
   }
 
   serveWorkDrink(command:import('../shared/workCoffee').WorkDrinkCommand|import('../shared/workCoffee').WorkCoffeeCommand):boolean{return this.sendAuthenticated(command);}
-  brewCoffee(blend: CoffeeBlend,drink?:CoffeeDrink): boolean {return this.sendAuthenticated({type:'brew_coffee',blend,drink});}
+  brewCoffee(blend: CoffeeBlend,drink?:CoffeeDrink,seat?:'table'|'yardTable'): boolean {return this.sendAuthenticated({type:'brew_coffee',blend,drink,seat});}
 
   startJob(job:JobId,device?:import('../shared/computer').ComputerDevice):boolean {return this.sendAuthenticated({type:'job_start',job,device});}
   answerHomeJob(nonce:string,choice:number):boolean {return this.sendAuthenticated({type:'home_job_answer',nonce,choice});}

@@ -1,7 +1,7 @@
 import {JOURNAL_FILTERS,JOURNAL_PAGE_SIZE,journalEntries,journalSummary,familyTraditions,familyHighlights,type JournalFilter} from './shared/familyJournal';
 import { familyMoments, type FamilyMomentId } from './shared/familyMoments';
 import {
-  activityItems, contextAvailable, eveningDishId, eveningDinnerAction, eveningMealName, needsItem, otherPerson, SOCIAL_ACTIVITIES, SOCIAL_BY_ID, SOCIAL_GROUPS, socialRestriction, socialText,
+  activityItems, contextAvailable, NEARBY_TALK_TOPICS, eveningDishId, eveningDinnerAction, eveningMealName, needsItem, otherPerson, SOCIAL_ACTIVITIES, SOCIAL_BY_ID, SOCIAL_GROUPS, socialRestriction, socialText,
   type SocialActivity, type SocialCommand, type SocialGroup, type SocialOffer,
 } from './shared/socialLife';
 import {isGift,giftCount} from './shared/gifts';
@@ -39,32 +39,37 @@ const contextOrder=(a:SocialActivity,state:GameState,role:CharacterId)=>{
 
 export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId,online:boolean,busy:string|undefined,
   send:SocialSend,preferred:SocialGroup='talk',activity?:string){
-  let group=preferred,expanded=activity,more=false;
+  let group=preferred,expanded=activity,more=false,query='';
   const panel=node('section','','social-menu');
+  const search=node('input','','social-search');search.type='search';search.placeholder='Найти совместное действие';search.setAttribute('aria-label','Поиск совместных действий');
+  search.addEventListener('input',()=>{query=search.value.trim().toLocaleLowerCase('ru');expanded=undefined;more=false;render();root.scrollTop=0;});
+  const content=node('div','','social-menu');panel.append(search,content);
+  const denial=(a:SocialActivity)=>!online?'Партнёр пока не в сети':busy??socialRestriction(a,state,role);
   function render(reveal?:string){
     const scroll=root.scrollTop;
     const tabs=node('nav','','social-tabs');
-    tabs.setAttribute('aria-label','Темы общения');
+    tabs.setAttribute('aria-label','Категории совместных действий');
     for(const [id,[icon,label]] of Object.entries(SOCIAL_GROUPS)){
-      const tab=button(icon+' '+label,()=>{group=id as SocialGroup;expanded=undefined;more=false;render();root.scrollTop=0;});
+      const tab=button(icon+' '+label,()=>{group=id as SocialGroup;expanded=undefined;more=false;query='';search.value='';render();root.scrollTop=0;});
       tab.dataset.socialGroup=id;
-      tab.setAttribute('aria-current',group===id?'true':'false');
+      tab.setAttribute('aria-current',!query&&group===id?'true':'false');
       tabs.append(tab);
     }
-    const list=SOCIAL_ACTIVITIES.filter(a=>a.group===group&&a.object!=='resortMedia'&&a.object!=='unpack'&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
-      (!a.context||contextAvailable(a,state,role))&&(!isGift(a.id)||giftCount(state,a.id)>0||a.id===expanded))
-      .sort((a,b)=>contextOrder(a,state,role)-contextOrder(b,state,role));
+    const list=SOCIAL_ACTIVITIES.filter(a=>(query||a.group===group)&&a.object!=='resortMedia'&&a.object!=='unpack'&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
+      (!a.context||contextAvailable(a,state,role))&&(!isGift(a.id)||giftCount(state,a.id)>0||a.id===expanded)&&(!query||a.title.toLocaleLowerCase('ru').includes(query)))
+      .sort((a,b)=>Number(!!denial(a))-Number(!!denial(b))||contextOrder(a,state,role)-contextOrder(b,state,role));
     // Opening a card must never change its position in the list. A direct
     // shortcut to an action outside the first page opens the full list.
     if(expanded&&list.findIndex(a=>a.id===expanded)>=7)more=true;
     const cards=node('div','','social-cards');
     for(const a of list.slice(0,more?list.length:7)){
-      const reason=!online?'Партнёр пока не в сети':busy??socialRestriction(a,state,role);
+      const reason=denial(a);
       const card=node('article','','social-card');
       const toggler=button(a.title,()=>{expanded=expanded===a.id?undefined:a.id;render(a.id);});
       toggler.dataset.socialAction=a.id;
       toggler.setAttribute('aria-expanded',expanded===a.id?'true':'false');
       card.append(toggler);
+      if(reason){card.dataset.unavailable='true';if(!busy&&online&&expanded!==a.id)card.append(node('small',reason,'social-reason social-card-reason'));}
       if(expanded===a.id){
         card.append(node('p',socialText(a,state,role)));
         if(reason)card.append(node('small',reason,'social-reason'));
@@ -82,7 +87,7 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
               Array.from(picker.options).some(option=>option.value===selected))picker.value=selected;
             card.append(picker);
           }
-          const offer=button(a.object?'Предложить занятие':'Предложить и дождаться ответа',()=>{
+          const offer=button('Пригласить партнёра',()=>{
             if(send({type:'social_propose',action:a.id,item:picker?.value}))root.hidden=true;
           });
           offer.dataset.socialPropose=a.id;card.append(offer);
@@ -91,9 +96,10 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
       }
       cards.append(card);
     }
-    panel.replaceChildren(tabs,...(busy||!online?[node('p',busy??'Партнёр пока не в сети','social-reason')]:[]),cards);
-    if(group==='romance')panel.append(node('p','Подарки появляются здесь после получения доставки: телефон → Доставка → Подарки.','social-reason'));
-    if(list.length>7){const toggle=button(more?'Свернуть список':'Ещё варианты',()=>{more=!more;if(!more&&list.findIndex(a=>a.id===expanded)>=7)expanded=undefined;render();});toggle.dataset.socialMore='';panel.append(toggle);}
+    content.replaceChildren(tabs,...(busy||!online?[node('p',busy??'Партнёр пока не в сети','social-reason')]:[]),node('p',query?'Найдено: '+list.length:'Доступно сейчас: '+list.filter(a=>!denial(a)).length+' из '+list.length,'social-list-info'),cards);
+    if(!list.length)cards.append(node('p','Нет подходящих действий. Попробуйте другую категорию или запрос.','social-reason'));
+    if(!query&&group==='romance')content.append(node('p','Подарки появляются здесь после получения доставки: телефон → Доставка → Подарки.','social-reason'));
+    if(list.length>7){const toggle=button(more?'Свернуть список':'Ещё варианты · '+(list.length-7),()=>{more=!more;if(!more&&list.findIndex(a=>a.id===expanded)>=7)expanded=undefined;render();});toggle.dataset.socialMore='';content.append(toggle);}
     root.scrollTop=scroll;
     if(reveal)revealAction(reveal);
   }
@@ -110,6 +116,30 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
   render();
   root.append(panel);
   if(activity)revealAction(activity);
+}
+
+/** Nearby speech is an independent overlay, not a queued joint action. */
+export function showNearbyTalkMenu(root:HTMLElement,state:GameState,role:CharacterId,send:SocialSend){
+  const panel=node('section','','social-menu nearby-talk-menu');
+  const topics=NEARBY_TALK_TOPICS.filter(a=>contextAvailable(a,state,role));
+  const groups=[['talk','Общение'],['care','Забота'],['romance','Романтика'],['fun','Шутки'],['home','Дом']] as const;
+  let group:SocialGroup='talk';
+  const tabs=node('nav','','social-tabs');tabs.setAttribute('aria-label','Темы разговора рядом');
+  const list=node('div','','social-cards');
+  function render(){
+    tabs.replaceChildren();
+    for(const [id,title] of groups){
+      const count=topics.filter(a=>a.group===id).length;
+      if(!count)continue;
+      const b=button(title+' · '+count,()=>{group=id;render();});b.dataset.nearGroup=id;b.setAttribute('aria-current',String(group===id));tabs.append(b);
+    }
+    list.replaceChildren();
+    for(const topic of topics.filter(a=>a.group===group)){
+      const b=button(topic.title,()=>{if(send({type:'social_propose',action:topic.id}))root.hidden=true;});
+      b.dataset.nearTalk=topic.id;list.append(b);
+    }
+  }
+  panel.append(tabs,list);root.append(panel);render();
 }
 
 const journalViews=new WeakMap<HTMLElement,{filter:JournalFilter;limit:number}>();

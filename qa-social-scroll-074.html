@@ -5,13 +5,14 @@
 </head><body><main id="app"><div id="actions" class="actions"></div><div id="weekends" class="phone-info weekend-phone" hidden></div></main>
 <script type="module">
 import {initialState} from '/src/shared/protocol.ts';
-import {showSocialMenu} from '/src/socialUI.ts';
+import {showSocialMenu,showNearbyTalkMenu} from '/src/socialUI.ts';
 import {createWeekendsUI} from '/src/weekendsUI.ts';
 const root=document.querySelector('#actions'),weekends=document.querySelector('#weekends'),state=initialState();
 state.money=100000;
 window.sent=[];
 const send=c=>{window.sent.push(c);return true;};
 window.openSocial=(id)=>{weekends.hidden=true;root.hidden=false;root.innerHTML='<header class="actions-head">Social<button class="close-actions">×</button></header>';showSocialMenu(root,state,'vlad',true,undefined,send,'talk',id);};
+window.openNearby=()=>{weekends.hidden=true;root.hidden=false;root.replaceChildren();showNearbyTalkMenu(root,state,'vlad',send);};
 window.openWeekends=()=>{root.hidden=true;weekends.hidden=false;createWeekendsUI(weekends,send,()=>{},()=>{}).render(state,'vlad',['vlad','alina']);};
 window.openSocial();document.body.dataset.ready='true';
 </script></body></html>

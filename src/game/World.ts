@@ -376,6 +376,8 @@ export class World {
   private festiveKey='';
   private grillCooking = false;
   private readonly otherBody = new THREE.Vector3();
+  private readonly chatBody = new THREE.Vector3();
+  private readonly chatPartnerBody = new THREE.Vector3();
   private readonly feederVisual:Partial<Record<PetId,{reserve:number;servings:number;id?:number;started?:number}>>={};
   private readonly starterBowls:Partial<Record<PetId,THREE.Group>>={};
   private readonly bowlHits:Partial<Record<PetId,THREE.Mesh>>={};
@@ -1317,6 +1319,7 @@ export class World {
         this.mediaFoodArrived.add(role);if(!this.playSofaFood(role,home))actor.watch(program === 'comedy' ? 1 : program === 'horror' ? -1 : 0);
       } else if (command.type === 'read_book' || study?.channel === 'book') actor.playDomesticActivity('read');
       else if (study?.channel === 'practice') actor.playDomesticActivity('journal');
+      else if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){actor.finishActivity();actor.playResortDrink(command.type==='cook'?0x9b6332:0x75462f,true);}
       else if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);}
       else if (station === 'yardTable' && command.type === 'eat') {
         const point=this.showMeal(role, seat.position.x, DINING_TOP, HOME_PLACEMENTS.yardTable.z + .22, command.recipe);
@@ -1336,6 +1339,10 @@ export class World {
       const carry=()=>{if(!current())return;actor.walkPath(path.slice(pickup),arrive);actor.carryHomeDrink(command.recipe);};
       const take=()=>{if(!current())return;const top=this.household?diningSurface(this.household):undefined;if(top){const target=new THREE.Vector3(top.x,top.height+.12,top.z);actor.faceTowards(target);actor.playDomesticActivity('reach',target);}else actor.playDomesticActivity('reach');this.preparations.set(role,{remaining:(home.pickupMs??650)/1000,next:carry});};
       if(pickup>0)actor.walkPath(path.slice(0,pickup),take);else take();
+    }else if((command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat)&&pickup!==undefined){
+      const carry=()=>{if(!current())return;actor.walkPath(path.slice(pickup),arrive);if(command.type==='cook')actor.carryHomeDrink(command.recipe);else actor.carryWorkCoffee();};
+      const prepare=()=>{if(!current())return;const target=new THREE.Vector3().copy(command.type==='cook'?KITCHEN_WORK.tea.target:KITCHEN_WORK.coffee.target);actor.faceTowards(target);actor.playDomesticActivity(command.type==='cook'?'tea':'coffee',target);this.preparations.set(role,{remaining:(home.pickupMs??6500)/1000,next:carry});};
+      if(pickup>0)actor.walkPath(path.slice(0,pickup),prepare);else prepare();
     }else if(station==='workCoffee'&&pickup!==undefined){
       const carry=()=>{if(!current())return;actor.walkPath(path.slice(pickup),arrive);if(command.type==='serve_work_drink')actor.carryHomeDrink(command.recipe);else actor.carryWorkCoffee();};
       const prepare=()=>{
@@ -3497,14 +3504,15 @@ export class World {
       if(venuePlay&&this.pairStages.get(id)?.playing){const game=venuePlay.game;const station=stationById('venue',venueStation(game))!;actor.setVenueFrame(game,station.center,Math.max(0,this.visualSeconds-venuePlay.started),venuePlay.match);}
       // Local, visual-only awareness for spontaneous glances. Never steer
       // people toward a pet/partner or change server gameplay state.
-      const center = actor.root.position;
+      const center = actor.bodyPosition(this.chatBody);
       const partnerId = id === 'vlad' ? 'alina' : 'vlad';
       const partner = this.actors[partnerId];
+      const partnerBody=partner.bodyPosition(this.chatPartnerBody);
       const floatSelf=this.poolMotions.get(id)?.mode==='poolFloat'?this.homeTasks.get(id)?.furniturePose:undefined;
       const floatPartner=this.poolMotions.get(partnerId)?.mode==='poolFloat'?this.homeTasks.get(partnerId)?.furniturePose:undefined;
       const partnerYaw = floatSelf&&floatPartner?THREE.MathUtils.euclideanModulo(Math.atan2(floatPartner.x-floatSelf.x,floatPartner.z-floatSelf.z)-actor.root.rotation.y+Math.PI,Math.PI*2)-Math.PI:partner.root.visible && !this.sleepingOffline.has(partnerId) &&
-        Math.hypot(partner.root.position.x - center.x, partner.root.position.z - center.z) < 2.6
-        ? relativeLookYaw(actor.root, partner.root.position) : null;
+        Math.hypot(partnerBody.x-center.x,partnerBody.z-center.z)<2.6
+        ? THREE.MathUtils.euclideanModulo(Math.atan2(partnerBody.x-center.x,partnerBody.z-center.z)-actor.root.rotation.y+Math.PI,Math.PI*2)-Math.PI : null;
       let petYaw: number | null = null;
       let petDistance = 2.5;
       for (const pet of Object.values(this.pets)) {

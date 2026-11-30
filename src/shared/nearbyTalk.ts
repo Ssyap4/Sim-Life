@@ -1,7 +1,18 @@
-import { HOME_WALLS } from './home';
+import { HOME_WALLS,homeSeat } from './home';
 import type { Point } from './locations';
 import type { CharacterId, GameState } from './protocol';
 export const TALK_RANGE=2.6;
+/** Saves store the walk approach, not the visible seated body. */
+export function seatedTalkPoint(s:GameState,role:CharacterId):Point {
+ const actor=s.characters[role];
+ if(s.world.places[role]!=='home'||actor.pose!=='sit')return actor;
+ for(const id of ['table','yardTable','sofa','officeChair'] as const){
+  if(id!=='yardTable'&&s.furnishing.soldFixtures?.includes(id))continue;
+  const seat=homeSeat(id,role);
+  if(Math.hypot(actor.x-seat.approach.x,actor.z-seat.approach.z)<.2)return seat.position;
+ }
+ return actor;
+}
 export function nearbyTalkDenial(s:GameState,from:CharacterId,positions:Partial<Record<CharacterId,Point>>):string|undefined {
  const to:CharacterId=from==='vlad'?'alina':'vlad';
  if(s.world.places[from]!==s.world.places[to])return 'Вы находитесь в разных местах';

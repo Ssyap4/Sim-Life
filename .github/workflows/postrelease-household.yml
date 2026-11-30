@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts server/tests/workCoffee053.test.ts server/tests/petTraffic.test.ts server/tests/doorway-recovery-074.test.ts
+      - run: node --import tsx --test server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts server/tests/workCoffee053.test.ts server/tests/petTraffic.test.ts server/tests/doorway-recovery-074.test.ts server/tests/nearbyTalk038.test.ts server/tests/coffee.test.ts server/tests/coffee-machines.test.ts server/tests/social.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -45,8 +45,21 @@ jobs:
           path: /tmp/${{ matrix.output }}/
           if-no-files-found: warn
           retention-days: 7
+  social-ui:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-social-scroll-074.mjs
   candidate:
-    needs: [focused, visual]
+    needs: [focused, visual, social-ui]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

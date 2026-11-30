@@ -66,12 +66,12 @@ function arrivesAt(route:WalkRoute,point:FloorPoint):boolean {
   return Math.hypot(end.x-point.x,end.z-point.z)<.035;
 }
 /** A call finds an unobstructed floor point near, but not INSIDE, the owner. */
-function ownerPetPoint(state:GameState,id:PetId,role:CharacterId,position?:FloorPoint) {
+function ownerPetPoint(state:GameState,id:PetId,role:CharacterId,position?:FloorPoint,lesson=false) {
   const actor=position??state.characters[role];
   const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
   const otherPet=state.pets[id==='verdell'?'simba':'verdell'];
   const other=otherPet.routine?.kind==='beg'&&otherPet.routine.goal?otherPet.routine.goal:otherPet.position;
-  const offsets=[[0,1],[1,0],[-1,0],[0,-1],[.8,.8],[-.8,.8],[.8,-.8],[-.8,-.8],[0,1.65],[1.65,0],[-1.65,0],[0,-1.65],[1.2,1.2],[-1.2,1.2],[1.2,-1.2],[-1.2,-1.2]];
+  const offsets=lesson?[[0,1.65],[1.65,0],[-1.65,0],[0,-1.65],[1.2,1.2],[-1.2,1.2],[1.2,-1.2],[-1.2,-1.2],[0,1],[1,0],[-1,0],[0,-1],[.8,.8],[-.8,.8],[.8,-.8],[-.8,-.8]]:[[0,1],[1,0],[-1,0],[0,-1],[.8,.8],[-.8,.8],[.8,-.8],[-.8,-.8],[0,1.65],[1.65,0],[-1.65,0],[0,-1.65],[1.2,1.2],[-1.2,1.2],[1.2,-1.2],[-1.2,-1.2]];
   for(const [dx,dz] of offsets){
     const point={x:actor.x+dx,z:actor.z+dz};
     if(!pointIsClear(point,geometry.obstacles,geometry.floor)||
@@ -117,7 +117,7 @@ function safeCatPerch(state:GameState,from:FloorPoint,nearest=false,first=0,bloc
 /** The ball must have a real two-leg route: dog -> toy -> owner.
  * A failed leg never triggers pretend fetching or rewards. */
 function dogFetchRoute(state:GameState,role:CharacterId) {
-  const near=ownerPetPoint(state,'verdell',role);
+  const near=ownerPetPoint(state,'verdell',role,undefined,true);
   if(!near)return null;
   const actor=state.characters[role];
   const offsets=[[0,2.3],[2.3,0],[-2.3,0],[0,-2.3],[1.7,1.7],[-1.7,1.7],[1.7,-1.7],[-1.7,-1.7]];
@@ -532,7 +532,7 @@ export function applyPetAction(
     const now=Math.floor(gameMinutes(next.clock));
     if(data.routine)data.position=sampleWalk(data.routine.route,Math.max(0,now-data.routine.startedAt)*PET_SPEED[id]/GAME_MINUTES_PER_REAL_SECOND).from;
     const success=random()<trainingChance(data,training);
-    const near=ownerPetPoint(next,id,role);if(!near)return {ok:false,reason:'Нет свободного места рядом с хозяином'};
+    const near=ownerPetPoint(next,id,role,undefined,true);if(!near)return {ok:false,reason:'Нет свободного места рядом с хозяином'};
     const fetch=training==='fetch'&&success?dogFetchRoute(next,role):null;if(training==='fetch'&&success&&!fetch)return {ok:false,reason:'Нет безопасного места для броска мяча'};
     const goal=fetch?.goal??near.point,route=fetch?.route??near.route;
     const yaw=Math.atan2(actor.x-goal.x,actor.z-goal.z);

@@ -1983,10 +1983,10 @@ export class Actor {
     }
 
     // Speech overlay only on the face/head: preserve utensils, hands, legs, route and furniture pose.
-    const chatActive=(!resting||this.activity==='spaRecline')&&this.activity!=='spaSwim'&&this.conversationYaw!==null&&!this.partnerGesture;
+    const chatActive=(!resting||this.activity==='spaRecline')&&this.activity!=='spaSwim'&&this.conversationYaw!==null&&(!this.partnerGesture||['teaTogether','sitTalk','yardHookah','musicTogether','listen','talk'].includes(this.partnerGesture.motion));
     this.conversationBeat=chatActive?this.conversationBeat+dt:0;
     const chat=conversationExpression(this.conversationBeat,this.conversationSpeaking,!!this.activity||this.pose==='work',this.id==='alina');
-    const chatYaw=chatActive?THREE.MathUtils.clamp(this.conversationYaw!,-.55,.55)*(this.activity||this.pose==='work'?.48:.85)*chat.focus:0;
+    const chatYaw=chatActive?THREE.MathUtils.clamp(this.conversationYaw!,-.55,.55)*(this.pose==='sit'?.95:this.activity||this.pose==='work'?.48:.85)*chat.focus:0;
     const chatNod=chatActive?chat.nod:0;
     if(chatActive)expression=Math.max(expression,chat.smile);
     const idleLook = seated || resting || this.activity || this.gesture || this.idleGesture || pair ? 0 : Math.sin(t * 0.53) ** 7;
