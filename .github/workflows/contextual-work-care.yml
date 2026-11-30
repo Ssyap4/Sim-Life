@@ -3,6 +3,9 @@ on:
   push:
     branches: [fix/contextual-work-care]
   workflow_dispatch:
+concurrency:
+  group: context-care-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
@@ -72,4 +75,68 @@ jobs:
           name: venue-light-${{ matrix.group }}
           path: /tmp/simourhome-venue-light-${{ matrix.group }}/
           if-no-files-found: warn
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node --test scripts/release-bundle.test.mjs
+  integration:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: household-access, output: simourhome-household-access}
+          - {scenario: postrelease-household, output: simourhome-postrelease-household}
+          - {scenario: car-menu-0561, output: simlife-car-menu-0561}
+          - {scenario: cat-play-069, output: simourhome-069-cat}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-${{ matrix.scenario }}.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: context-integration-${{ matrix.scenario }}
+          path: /tmp/${{ matrix.output }}/
+          if-no-files-found: warn
+          retention-days: 7
+  candidate:
+    needs: [focused, visual, venue-light, regression, integration]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: contextual-candidate-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
           retention-days: 7
