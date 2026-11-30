@@ -1,3 +1,4 @@
+import {workContext,WORK_MEAL_PRICE,workNeedHint} from './workContext';
 import {isCatchRecipe} from './lake';
 import {holidayRecipeOpen} from './recipeAvailability';
 import { RECIPES, ingredientList, isGrillRecipe, type RecipeId } from './food';
@@ -10,6 +11,8 @@ export type MiniLesson={id:string;icon:string;title:string;body:string};
 export function thoughtLessons(state:GameState,role:CharacterId):MiniLesson[]{
   const thought=thoughtFor(state,role);
   const mode=state.autonomy[role];
+  const work=workContext(state,role);
+  if(work)return [{id:'shift-care',icon:'💼',title:'Потребности во время работы',body:work.away?'Короткие перерывы входят в смену независимо от домашней автономии. Обед стоит '+WORK_MEAL_PRICE+' ₽ и оплачивается только при завершении перерыва, если хватает денег.':'Домашняя работа остаётся под твоим контролем. После заказа можно заняться потребностями.'},{id:'shift-wishes',icon:'💭',title:'Планы на потом',body:thought.need?workNeedHint(state,role,thought.need):'Во время работы домашние желания не предлагают прервать смену. Планы на после работы не дают очков сами по себе.'}];
   const general:MiniLesson={
     id:'mode',icon:'🧠',title:'Как работает самостоятельность',
     body:mode==='off'
@@ -24,7 +27,7 @@ export function thoughtLessons(state:GameState,role:CharacterId):MiniLesson[]{
   };
   const stock:MiniLesson={
     id:'stock',icon:'🛒',title:'Продукты покупает игрок',
-    body:'Доставка и супермаркет пополняют домашние запасы, но самостоятельность не оформляет заказы и не тратит семейные деньги.',
+    body:'Домашняя самостоятельность не оформляет заказы и не тратит семейные деньги. На оплачиваемой выездной смене обед по потребности учитывается отдельно в семейном бюджете.',
   };
   const generic:MiniLesson[]=[
     {id:'furniture',icon:'🛋️',title:'Каждый предмет — на своём месте',
@@ -70,5 +73,5 @@ export function thoughtStateLabel(state:GameState,role:CharacterId):string{
     : state.autonomy[role]==='full'?'✨ Можно заняться своими делами':'🌿 Спокойный момент';
 }
 export function modeShortLabel(state:GameState,role:CharacterId):string{
-  return 'Самостоятельность: '+AUTONOMY_LABELS[state.autonomy[role]];
+  const work=workContext(state,role);return work?'На работе · '+work.label:'Самостоятельность: '+AUTONOMY_LABELS[state.autonomy[role]];
 }

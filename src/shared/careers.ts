@@ -114,6 +114,7 @@ export interface CareerTask {
 export interface CareerShift {
   id: number; career: CareerId; mode: CareerMode; day: number; startedAt: number; endsAt: number; regularEnd: number;
   late: number; overtime: boolean; completed: number; missed: number; score: number; nextTaskAt: number;
+  workCare?: import("./workContext").WorkCare;
   station?: WorkStation; homeDevice?: import('./computer').ComputerDevice; task?: CareerTask;
 }
 export interface CareerResident {

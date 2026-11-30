@@ -1,3 +1,4 @@
+import {workBreakStatus} from './shared/workContext';
 import { JOBS, JOB_IDS, stageForJob, shiftWage, shiftWorkedMinutes, shiftFullPay, type JobId } from './shared/jobs';
 import { formatRub } from './shared/economy';
 import { totalGameMinutes } from './shared/jobs';
@@ -60,6 +61,7 @@ export function makeJobBoard(root:HTMLElement,
       card.append(create('strong','jobs-earnings','Отработано: '+(shiftWorkedMinutes(s,state.clock)/60).toFixed(1).replace('.',',')+
         ' ч. · при уходе сейчас: '+formatRub(shiftWage(s,state.clock))+
         ' · за полную смену: '+formatRub(shiftFullPay(s))));
+      const care=workBreakStatus(state,r);if(care)card.append(create('small','jobs-break-status',care));
       if(r===role)card.append(control('Завершить досрочно · получить '+formatRub(shiftWage(s,state.clock)),()=>{
         if(sendLeaveEarly())busy=true;draw();
       },'jobs-abort',busy));

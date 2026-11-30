@@ -1,3 +1,4 @@
+import {validWorkCare} from '../src/shared/workContext';
 import {recordEmotion} from '../src/shared/emotions';
 import {isNotebookDesk} from '../src/shared/furniture';
 import { protectNeeds } from '../src/shared/happiness';
@@ -73,7 +74,9 @@ function settle(state: GameState, role: CharacterId, now: number, early: boolean
     (bonus ? ' · премия ' + formatRub(bonus) : worked < UNPAID ? ' · первые 30 минут не оплачиваются' : '');
   journal(state, p, now, early ? 'Досрочный уход' : 'Смена завершена', explanation, { pay, bonus });
   const character = state.characters[role];
-  character.energy = clamp(character.energy - Math.round(Math.min(1, worked / duration) * 12));
+  const remainingEnergy = Math.max(0,Math.round(Math.min(1, worked / duration) * 12)-12*Math.min(worked,shift.workCare?.minutes??0,duration)/duration);
+  if(remainingEnergy>0)character.energy = clamp(character.energy - remainingEnergy);
+  if(!early)recordEmotion(state,role,'shift');
   r.shift = null;
   if (shift.mode === 'office') {
     const partnerRole = role === 'vlad' ? 'alina' : 'vlad';
@@ -90,7 +93,7 @@ function settle(state: GameState, role: CharacterId, now: number, early: boolean
 function nextTask(state: GameState, online: boolean, role: CharacterId, now: number) {
   const owner = state.careers.residents[role];
   const shift = owner.shift;
-  if (!shift || !online || shift.task || now < shift.nextTaskAt || now > shift.endsAt - 33) return;
+  if (!shift || !online || shift.task || (shift.workCare?.active?.until??0)>now || now < shift.nextTaskAt || now > shift.endsAt - 33) return;
   const p = owner.progress[shift.career]!;
   if (shift.completed + shift.missed >= taskCap(p) + Number(shift.overtime)) return;
   const id = shift.career;
@@ -468,7 +471,7 @@ export function validCareers(value: unknown): value is CareersState {
     if (shift === null) return true;
     if (!shift || shift.career !== person.contract?.career || !['office','remote'].includes(shift.mode) ||
       ![shift.id,shift.day,shift.startedAt,shift.endsAt,shift.regularEnd,shift.late,shift.completed,shift.missed,shift.score,shift.nextTaskAt].every(n=>whole(n)) ||
-      shift.endsAt <= shift.startedAt || shift.regularEnd > shift.endsAt || typeof shift.overtime !== 'boolean' ||
+      !validWorkCare(shift.workCare,shift.startedAt,shift.endsAt) || shift.endsAt <= shift.startedAt || shift.regularEnd > shift.endsAt || typeof shift.overtime !== 'boolean' ||
       shift.station && !CAREER_STATIONS.includes(shift.station)) return false;
     const t = shift.task;
     if (!t) return true;

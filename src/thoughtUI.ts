@@ -1,3 +1,4 @@
+import {workContext} from './shared/workContext';
 import type {NoticeInput} from './shared/notices';
 import { clockLabel, gameMinutes, NEED_INFO, VITAL_NEEDS, type VitalNeed } from './shared/life';
 import { thoughtFor, foodSupplyProblem } from './shared/autonomy';
@@ -144,7 +145,8 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
       alerted.set('food',minute);
       showPop('🍽️',name+' · Нет доступной еды','Нет свежих порций или доступного рецепта. Проверь продукты, кулинарию и силы.',person.hunger,true);return;
     }
-    const need=low.find(n=>person[n]>15&&person[n]<=(state.autonomy[role]==='off'?50:25)&&minute-(alerted.get('need:'+n)??-Infinity)>=90);
+    const work=workContext(state,role);
+    const need=low.find(n=>person[n]>15&&person[n]<=(work?25:state.autonomy[role]==='off'?50:25)&&minute-(alerted.get('need:'+n)??-Infinity)>=90&&!(work?.away&&work.shift.workCare?.active&&person[n]>20));
     if(need){
       alerted.set('need:'+need,minute);
       const info=NEED_INFO[need],wish=wishesFor(state,role).find(w=>w.need===need),thought=thoughtFor(state,role);
@@ -259,6 +261,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
       const button=document.createElement('button');
       button.type='button';button.className='wish-choice';
       button.classList.toggle('wish-urgent',wish.urgency==='urgent');
+      button.dataset.wishId=wish.id;button.dataset.wishStatus=wish.status??'ready';
       button.setAttribute('aria-pressed',String(wish.id===selectedWishId));
       const symbol=document.createElement('span');
       symbol.className='wish-symbol';symbol.textContent=wish.icon;
@@ -272,10 +275,10 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
     }
     wishTitle.textContent=chosen?chosen.icon+' '+chosen.title:'';
     wishNeed.textContent=chosen?.need?Math.round(state.characters[selected][chosen.need])+'%':'';
-    wishDetail.textContent=chosen?chosen.detail+' · ✨ +'+gameReward(chosen.id).points+' · 😊 +'+gameReward(chosen.id).mood+'%':'';
-    const own=selected===view.role,atHome=state.world.places[selected]==='home'||chosen?.command?.type==='local_activity'&&state.world.places[selected]==='park';
-    wishButton.disabled=!chosen?.command||!own||!atHome;
-    wishButton.textContent=!own?'Другой игрок':!atHome?'Только дома':
+    wishDetail.textContent=chosen?chosen.detail+(chosen.status?'': ' · ✨ +'+gameReward(chosen.id).points+' · 😊 +'+gameReward(chosen.id).mood+'%'):'';
+    const own=selected===view.role,atHome=state.world.places[selected]==='home'||chosen?.command?.type==='local_activity'&&['park','resort'].includes(state.world.places[selected]);
+    wishButton.disabled=!chosen?.command||!own||!atHome||!!chosen?.status;
+    wishButton.textContent=!own?'Другой игрок':chosen?.status?chosen.cta:!atHome?'Только дома':
       chosen?.command?chosen.cta:chosen?.cta??'Недоступно';
     wishFeedback.textContent=performance.now()-feedbackAt<5000?feedbackText:'';
     pinButton.classList.toggle('selected',pref.pin);

@@ -1,0 +1,10 @@
+import assert from 'node:assert/strict';import {mkdirSync} from 'node:fs';import {createServer} from 'vite';import {chromium} from 'playwright';
+const out='/tmp/simourhome-contextual-work-care';mkdirSync(out,{recursive:true});const server=await createServer({server:{host:'127.0.0.1',port:4183,strictPort:true}});let browser;
+try{await server.listen();browser=await chromium.launch();
+ for(const viewport of [{width:320,height:568},{width:390,height:844},{width:430,height:932}]){
+ const page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});const errors=[];page.on('pageerror',e=>errors.push(e.message));await page.goto('http://127.0.0.1:4183/qa-contextual-work-care.html');await page.locator('body[data-ready=true]').waitFor();await page.locator('#thought-trigger').tap();
+ assert.ok(await page.locator('[data-wish-id=work-shift]').count());assert.equal(await page.locator('[data-wish-status=ready]').count(),0);await page.locator('[data-wish-id=after-work]').tap();assert.equal(await page.locator('[data-wish-do]').isDisabled(),true);assert.ok(!(await page.locator('[data-wish-description]').innerText()).includes('✨'));await page.evaluate(()=>window.refreshWork());assert.equal(await page.locator('[data-wish-id=after-work]').getAttribute('aria-pressed'),'true');await page.screenshot({path:out+'/'+viewport.width+'-work-plan.png'});
+ await page.evaluate(()=>window.openJobs());assert.ok(await page.locator('.jobs-break-status').first().isVisible());assert.match(await page.locator('.jobs-break-status').first().innerText(),/Обеденный перерыв/);await page.screenshot({path:out+'/'+viewport.width+'-break.png'});await page.locator('.jobs-close').tap();
+ await page.evaluate(()=>window.finishWork());await page.locator('#thought-trigger').tap();assert.equal(await page.locator('[data-wish-id=work-shift]').count(),0);assert.ok(await page.locator('[data-wish-status=ready]').count()>0);await page.screenshot({path:out+'/'+viewport.width+'-home.png'});assert.deepEqual(errors,[]);await page.close();
+ }
+}finally{await browser?.close();await server.close();}

@@ -115,9 +115,11 @@ function payAndClose(source:GameState,role:CharacterId,shift:ShiftAssignment,ear
   const payment=project?.payment??(early ? shiftWage(shift,state.clock) : shiftFullPay(shift));
   const actor=state.characters[role];
   if(!project)state.money+=payment;
-  actor.energy=Math.max(0,actor.energy-Math.round(job.energyCost*fraction));
-  actor.hunger=Math.max(0,actor.hunger-Math.round(job.hungerCost*fraction));
-  actor.hygiene=Math.max(0,actor.hygiene-Math.round(job.hygieneCost*fraction));
+  const accounted=Math.min(fraction,(shift.workCare?.minutes??0)/duration);
+  // Old saves and direct settlement still pay the unprocessed portion once.
+  actor.energy=Math.max(0,actor.energy-Math.max(0,Math.round(job.energyCost*fraction)-job.energyCost*accounted));
+  actor.hunger=Math.max(0,actor.hunger-Math.max(0,Math.round(job.hungerCost*fraction)-job.hungerCost*accounted));
+  actor.hygiene=Math.max(0,actor.hygiene-Math.max(0,Math.round(job.hygieneCost*fraction)-job.hygieneCost*accounted));
   actor.mood=Math.max(0,Math.min(100,actor.mood+Math.round(3*fraction)));
   if(shift.homeDevice)actor.pose="idle";
   else state.shiftDays[role]=state.clock.day;

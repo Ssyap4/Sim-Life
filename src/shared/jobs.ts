@@ -15,6 +15,7 @@ export interface ShiftAssignment {
   flagshipSpeed?: number;
   flagshipQuality?: number;
   quests?: import("./homeJobQuests").HomeQuestRun[];
+  workCare?: import("./workContext").WorkCare;
 }
 
 

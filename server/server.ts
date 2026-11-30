@@ -1,3 +1,4 @@
+import type {WorkBreakEvent} from '../src/shared/workContext';
 import {consumableTarget} from '../src/shared/homeConsumables';
 import {chooseStaticEncoding,type StaticEncoding} from './staticEncoding';
 import {DiagnosticStore} from './diagnostics';
@@ -476,7 +477,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         Object.assign(state.characters[role], from, { pose });
       }
     }
-    const advanced=advanceLife(state, gameMinutes, online());
+    const workEvents:WorkBreakEvent[]=[];
+    const advanced=advanceLife(state, gameMinutes, online(),workEvents);
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
     expireHomeQuests(advanced);
     const productSales=settleProductSales(advanced);
@@ -530,6 +532,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const oldService=resortService(state),newService=resortService(next.state);
     state = next.state;
     all({ type: 'snapshot', state });
+    for(const event of workEvents)if(event.kind!=='toilet')all({type:'world_event',role:event.role,message:event.message});
     if(newService?.served&&(!oldService?.served||oldService.key!==newService.key))for(const role of newService.remaining)all({type:'world_event',role,message:'Лазурный берег · '+RESORT_MEALS[newService.meal].name+' подан на веранду'});
     if(productSales.length)all({type:'world_event',role:'vlad',message:productSales.join(' · ')});
     if(newFamilyEvent&&state.familyLife?.event)all({type:'billing_event',messages:['✨ '+LIFE_EVENTS[state.familyLife.event.id].title+' · Телефон → События']});

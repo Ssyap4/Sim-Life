@@ -1,3 +1,5 @@
+import {advanceExternalWork} from './workCare';
+import type {WorkBreakEvent} from '../src/shared/workContext';
 import {careBonuses} from '../src/shared/vanity';
 import {advanceSalonInbox} from '../src/shared/salonInbox';
 import {advanceSalonStaff} from '../src/shared/salonStaff';
@@ -21,7 +23,7 @@ const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n * 1_000_000)
 
 /** A pure, deterministic clock step suitable for server tests and offline-safe persistence. */
 export function advanceLife(source: GameState, gameMinutes: number,
-  online: readonly CharacterId[]): GameState {
+  online: readonly CharacterId[], workEvents:WorkBreakEvent[]=[]): GameState {
   if (!Number.isSafeInteger(gameMinutes) || gameMinutes <= 0 || gameMinutes > 60 * 24) {
     throw new Error('Invalid life clock step');
   }
@@ -31,15 +33,16 @@ export function advanceLife(source: GameState, gameMinutes: number,
   state.clock.minute = total % 1440;
   // Spend caps refresh at the exact start of each ten-day household period,
   // even when nobody opens the Finance app or buys anything that day.
+  for(const role of online)advanceFitness(state,role,gameMinutes,source.clock.day);
+  const external=advanceExternalWork(state,source,gameMinutes,online,HOURLY_DRAIN,workEvents);
   syncBudgetPeriod(state.savings,state.clock);
   const beforeDust=source.homeDust??initialDust();
   if(online.length)state.homeDust=advanceDust(beforeDust,gameMinutes);
   for (const role of online) {
-    advanceFitness(state,role,gameMinutes,source.clock.day);
     const bonuses=fitnessBonuses(state,role);
     const character = state.characters[role];
     const beforeMood=character.mood;
-    for (const need of VITAL_NEEDS) {
+    if(!external.has(role))for (const need of VITAL_NEEDS) {
       const until=activeReward(source,role,need);
       const unlocked=until?Math.max(0,Math.min(gameMinutes,(state.clock.day-1)*1440+state.clock.minute-until)):gameMinutes;
       character[need] = clamp(character[need] - HOURLY_DRAIN[need] * unlocked / 60 * (need==='energy'?bonuses.energyDrain:need==='comfort'?bonuses.comfortDrain:1));

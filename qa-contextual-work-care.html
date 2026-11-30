@@ -1,0 +1,11 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/mobile-polish.css"><link rel="stylesheet" href="/src/minimal-hud.css"><link rel="stylesheet" href="/src/glass-hud.css"><link rel="stylesheet" href="/src/mobile-refinement-062.css"></head><body><main id="app"><div id="thought-dock" class="thought-dock"></div><div id="job-board" class="jobs-overlay" hidden></div></main><script type="module">
+import {initialState} from '/src/shared/protocol.ts';import {gameMinutes} from '/src/shared/life.ts';import {createThoughtUI} from '/src/thoughtUI.ts';import {makeJobBoard} from '/src/jobsUI.ts';
+const state=initialState();state.money=100000;const now=gameMinutes(state.clock);state.activeShifts.vlad={job:'ozon',hours:12,startedAt:now-120,endsAt:now+600,targetPay:6000,workCare:{minutes:120,meals:0,active:{kind:'meal',until:now+18}}};Object.assign(state.characters.vlad,{energy:65,hunger:42,bladder:90});window.sent=[];
+const thought=createThoughtUI(document.querySelector('#thought-dock'),()=>({state,role:'vlad'}),()=>{},()=>{},(role,cmd)=>{window.sent.push({role,cmd});return true;});
+const jobs=makeJobBoard(document.querySelector('#job-board'),()=>true,()=>true,()=>true,()=>({multiplier:1,shiftVotes:[],sleepers:{}}),()=>['vlad','alina']);
+thought.onReady('vlad');thought.setPreference('pin',true);thought.refresh();
+window.finishWork=()=>{delete state.activeShifts.vlad;state.world.places.vlad='home';thought.refresh();};
+window.openJobs=()=>{thought.close();jobs.open(state,'vlad');};
+window.refreshWork=()=>{state.clock.minute++;thought.refresh();};
+document.body.dataset.ready='true';
+</script></body></html>

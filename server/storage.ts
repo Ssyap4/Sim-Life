@@ -1,3 +1,4 @@
+import {validWorkCare} from '../src/shared/workContext';
 import {isGroomAction,GROOM_SERVICES} from '../src/shared/grooming';
 import {isHomeDrink} from '../src/shared/food';
 import {validTableHistory} from '../src/shared/manualTableGames';
@@ -203,7 +204,7 @@ const isValidState = (value: unknown): value is GameState => {
     !Object.entries(activeShifts).every(([role,raw]) => {
       if (!raw || typeof raw !== 'object') return false;
       const shift=raw as Record<string, unknown>;
-      if (!isJobId(shift.job)) return false;
+      if (!isJobId(shift.job)||!validWorkCare(shift.workCare,Number(shift.startedAt),Number(shift.endsAt))) return false;
       if(isHomeJob(shift.job)){
         if(HOME_JOBS[shift.job].owner!==role||!["desktop","laptop"].includes(String(shift.homeDevice))||role==="vlad"&&shift.homeDevice!=="desktop")return false;
         if(shift.homeSpeed!==undefined&&(typeof shift.homeSpeed!=="number"||!(shift.homeDevice==="desktop"?[0,10,18,25]:[0,8,15,22]).includes(shift.homeSpeed)))return false;

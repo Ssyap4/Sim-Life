@@ -1,3 +1,5 @@
+import {workContext,workBreakStatus,workNeedHint} from './workContext';
+import {PLACES} from './locations';
 import {favoritePriority} from './foodTastes';
 import {CARE,careEffects,type CareId} from './vanity';
 import {isCatchRecipe} from './lake';
@@ -155,7 +157,7 @@ export function autonomyCandidates(state: GameState, role: CharacterId): AutoCho
 
 /** No fictional food or automatically purchased groceries. */
 export function foodSupplyProblem(state:GameState,role:CharacterId):boolean{
-  if(state.world.places[role]!=='home'||state.characters[role].hunger>50)return false;
+  if(workContext(state,role)||state.world.places[role]!=='home'||state.characters[role].hunger>50)return false;
   if(state.readyFood.some(b=>b.portions>0&&b.expiresAt>gameMinutes(state.clock)))return false;
   return !(Object.keys(RECIPES) as RecipeId[]).some(id=>
     !isCatchRecipe(id)&&!isGrillRecipe(id)&&recipeAvailability(state,role,id).available);
@@ -223,6 +225,9 @@ export function thoughtFor(state:GameState,role:CharacterId):{text:string;need?:
   const needs=VITAL_NEEDS.map(need=>({need,value:person[need]}))
     .sort((a,b)=>a.value-b.value);
   const lowest=needs[0];
+  const work=workContext(state,role),place=state.world.places[role];
+  if(work){const care=work.shift.workCare;if(care?.active)return {text:workBreakStatus(state,role)??'Небольшой рабочий перерыв.',emoji:'☕'};if(lowest.value<=50){const need=lowest.need;return {need,emoji:NEED_INFO[need].emoji,text:workNeedHint(state,role,need)};}return {text:'Сейчас главное — спокойно закончить работу. Потом можно отдохнуть.',emoji:'💼'};}
+  if(place!=='home'){if(lowest.value<=50)return {need:lowest.need,emoji:NEED_INFO[lowest.need].emoji,text:NEED_INFO[lowest.need].label+' — нужно найти подходящее место для отдыха или вернуться домой.'};return {text:'Сейчас я в месте «'+PLACES[place].name+'». Можно заняться делами здесь.',emoji:PLACES[place].icon};}
   const cycle=Math.floor(gameMinutes(state.clock)/75)+(role==='alina'?3:0);
   if(lowest.value<=50){
     const phrases=[...expressions[lowest.need][role],...THOUGHT_VARIANTS[lowest.need][role]];

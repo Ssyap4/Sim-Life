@@ -1,3 +1,4 @@
+import {workBreakStatus} from './shared/workContext';
 import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_EXPANSION_REQUIREMENTS,DEV_STUDIO_HIRE,devStudioExpansionProgress,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpDenial,devStudioHelpEffects,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment,DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
 import {SALON_STAFF,salonStaffOnDuty,type SalonStaffRole} from './shared/salonStaff';
 import {salonCashSummary} from './shared/salonFinance';
@@ -228,6 +229,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     if(homeOrders)tabs.classList.add('home-career-tabs');
     tabs.classList.add('career-compact-tabs');
     section.append(tabs);
+    const care=workBreakStatus(state,role);if(care)section.append(node('p',care,'jobs-break-status'));
     if (Object.values(state.careers.residents).some(p=>p.shift)) {
       const enabled = time.shiftVotes.includes(role);
       section.append(button((enabled?'✓ ':'')+'Согласие на скорость ×1,5',()=>vote(!enabled)));

@@ -26,6 +26,7 @@ type CompletedCommand=TimedCommand|{type:'sleep_start';mode:'half'|'full'};
 export function wishAtStart(state:GameState,role:CharacterId,command:CompletedCommand):Wish|undefined {
   const action=command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type;
   return wishesFor(state,role).find(w=>{
+    if(w.status)return false;
     // Real education sessions are valid ways to satisfy the existing personal
     // learning wishes, not just the old short desktop activity.
     if(command.type==='study'){

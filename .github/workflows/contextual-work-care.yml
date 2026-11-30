@@ -1,0 +1,40 @@
+name: Contextual work care QA
+on:
+  push:
+    branches: [fix/contextual-work-care]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --import tsx --test server/tests/contextual-work-care.test.ts server/tests/wishes-019.test.ts server/tests/lifeMoments037.test.ts server/tests/home-care-065.test.ts server/tests/family-car-wishes-029.test.ts server/tests/life.test.ts server/tests/jobs-network.test.ts server/tests/progression-064.test.ts server/tests/resort-070.test.ts server/tests/careers.test.ts server/tests/happiness-029.test.ts server/tests/time-speed.test.ts server/tests/thoughts.test.ts server/tests/player-copy-020.test.ts server/tests/home-jobs.test.ts server/tests/family-budget-025.test.ts server/tests/workCoffee053.test.ts server/tests/comfort-autonomy-029.test.ts server/tests/education-career-postrelease.test.ts
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-contextual-work-care.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: contextual-work-care-visual
+          path: /tmp/simourhome-contextual-work-care/
+          if-no-files-found: warn
+          retention-days: 7

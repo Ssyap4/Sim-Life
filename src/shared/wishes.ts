@@ -1,3 +1,5 @@
+import {workContext,workBreakStatus,workNeedHint,WORK_BREAKS} from './workContext';
+import {PLACES} from './locations';
 import {RESORT_MEDIA,resortAccess,resortService} from './resort';
 import {petAway} from './grooming';
 import {favoriteFood,favoriteBonusReady} from './foodTastes';
@@ -11,7 +13,7 @@ import { COOKING_RECIPES, COOKING_ORDER } from './cookingProgression';
 import { SOCIAL_BY_ID, socialRestriction } from './socialLife';
 import { SKILLS, skillRank } from './education';
 import { careerStudyRecommendation } from './educationCatalog';
-import { gameMinutes, NEED_INFO, type VitalNeed } from './life';
+import { gameMinutes, clockAt, dayPhase, NEED_INFO, type VitalNeed } from './life';
 import { canFurniturePerform, type FurnitureUseAction, type FurnitureUseCommand } from './furnitureUse';
 import { isSleepBed } from './bedSleep';
 import type { CharacterId, GameState, ActionId } from './protocol';
@@ -41,6 +43,7 @@ export interface Wish {
   detail:string;
   cta:string;
   command?:WishCommand;
+  status?:'later'|'info';
   urgency:'calm'|'wish'|'urgent';
 }
 
@@ -77,12 +80,43 @@ function foodWish(state:GameState,role:CharacterId):{command?:WishCommand;cta:st
     detail:'Есть ингредиенты для '+RECIPES[recipe].name.toLowerCase()+'.'};
   return {cta:'Нет продуктов',detail:'Для еды пока не хватает продуктов. Пополни запасы в телефоне.'};
 }
+function afterWorkPlan(state:GameState,role:CharacterId,phase=dayPhase(state.clock)):{id:string;icon:string;title:string}{
+ const p=state.characters[role];
+ const needsFirst=([['hunger','Поесть дома','🍲'],['energy','Выспаться','😴'],['hygiene','Принять душ','🚿']] as const).filter(([n])=>p[n]<=45).sort(([a],[b])=>p[a]-p[b]);
+ if(needsFirst.length){const [n,title,icon]=needsFirst[0];return {id:'need-'+n,title,icon};}
+ if(p.energy<=75&&furniture(state,'sofa','sofaRest')&&wishAvailable(state,role,'rest-break'))return {id:'rest-break',title:'Отдохнуть на диване',icon:'🛋️'};
+ if(role==='vlad'&&furniture(state,'desk','deskGames')&&wishAvailable(state,role,'game-break'))return {id:'game-break',title:phase==='evening'||phase==='night'?'Провести вечер за игрой':'Немного поиграть',icon:'🎮'};
+ if(role==='alina'&&!state.furnishing.soldFixtures?.includes('sofa')&&wishAvailable(state,role,'reading'))return {id:'reading',title:'Почитать любимую книгу',icon:'📖'};
+ if(furniture(state,'sofa','sofaMusic')&&wishAvailable(state,role,role==='vlad'?'favorite-music':'music-evening'))return {id:role==='vlad'?'favorite-music':'music-evening',title:'Послушать музыку',icon:'🎵'};
+ return {id:'after-work',title:'Вернуться домой и отдохнуть',icon:'🏠'};
+}
 export function wishesFor(state:GameState,role:CharacterId):Wish[]{
-  const person=state.characters[role];
-  if(state.world.places[role]==='resort'||state.world.places[role]==='grooming'){
+  const person=state.characters[role],place=state.world.places[role],work=workContext(state,role);
+  const info=(id:string,icon:string,title:string,detail:string,cta:string,status:'info'|'later'='info',need?:VitalNeed):Wish=>({id,icon,title,detail,cta,status,need,urgency:need&&person[need]<=25?'urgent':status==='later'?'calm':'wish'});
+  if(work){
+    const now=gameMinutes(state.clock),left=Math.max(0,work.shift.endsAt-now),care=work.shift.workCare;
+    const result:Wish[]=[];
+    const need=(['bladder','hunger','energy','hygiene','comfort','fun','social'] as VitalNeed[]).sort((a,b)=>person[a]-person[b]).find(n=>person[n]<=50);
+    if(need)result.push(info('work-need-'+need,emoji[need],titles[need],NEED_INFO[need].label+' · '+Math.round(person[need])+'% · '+workNeedHint(state,role,need),work.away?'В течение смены':'После работы','info',need));
+    result.push(info('work-shift','💼','Закончить '+(work.kind==='gig'&&work.away?'подработку':'текущую работу'),work.label+' · осталось '+Math.floor(left/60)+' ч '+left%60+' мин'+(work.away?' · '+workBreakStatus(state,role):''),'Работа продолжается'));
+    const plan=afterWorkPlan(state,role,dayPhase(clockAt(work.shift.endsAt)));
+    result.push(info('after-work',plan.icon,plan.title,care?.active?'Сейчас: '+WORK_BREAKS[care.active.kind].label.toLowerCase()+'. План на свободное время после смены.':'План на свободное время. Когда работа закончится, можно будет заняться этим дома.','После смены','later'));
+    return result.slice(0,3);
+  }
+  if(place==='resort'){
     const wishes:Wish[]=[];if(!resortAccess(state,role))return wishes;const service=resortService(state),film=Object.keys(RESORT_MEDIA).find(id=>id.startsWith('resortFilm-')) as import('./resort').ResortAction|undefined;
     const entries:[VitalNeed,string,WishCommand|undefined][]=[['bladder','В туалет',{type:'local_activity',station:'resort-toilet',action:'resortToilet'}],['hygiene','Принять душ',{type:'local_activity',station:'resort-shower',action:'resortShower'}],['energy','Поспать',{type:'local_activity',station:'resort-bed',action:'resortSleep'}],['comfort','Отдохнуть',{type:'local_activity',station:'resort-terrace',action:'resortRest'}],['fun','Посмотреть фильм',film?{type:'local_activity',station:'resort-media',action:film}:undefined],['hunger','Поесть на веранде',service?.served&&service.remaining.includes(role)?{type:'local_activity',station:'resort-terrace',action:service.meal==='breakfast'?'resortBreakfast':service.meal==='lunch'?'resortLunch':'resortDinner'}:undefined]];
     for(const [need,cta,command] of entries.sort((a,b)=>person[a[0]]-person[b[0]])){if(person[need]<=50&&command&&wishAvailable(state,role,'need-'+need))wishes.push({id:'need-'+need,need,icon:emoji[need],title:titles[need],detail:NEED_INFO[need].label+' · '+Math.round(person[need])+'% · в коттедже',cta,command,urgency:person[need]<=25?'urgent':'wish'});if(wishes.length>=2)break;}return wishes;
+  }
+  if(place!=='home'){
+    const wishes:Wish[]=[];
+    for(const need of [...needs].sort((a,b)=>person[a]-person[b]).filter(n=>person[n]<=50).slice(0,2)){
+      const local=need==='hunger'&&place==='cafe'?'Можно заказать еду в кафе.':need==='fun'&&place==='venue'?'Выбери развлечение в зале.':need==='comfort'&&['spa','park','lake'].includes(place)?'Можно отдохнуть здесь.':'Восполни потребность в подходящем месте или дома.';
+      wishes.push(info('away-need-'+need,emoji[need],titles[need],NEED_INFO[need].label+' · '+Math.round(person[need])+'% · '+local,'Выбрать действие на месте','info',need));
+    }
+    if(place==='park'&&state.world.dogWalker===role&&wishAvailable(state,role,'dog-walk'))wishes.push({id:'dog-walk',icon:'🐕',title:'Поиграть с Верделлом в парке',detail:'Проведи время с собакой на площадке.',cta:'К площадке',command:{type:'local_activity',action:'dog',station:'park-dog'},urgency:'calm'});
+    if(wishes.length<3){const title=place==='education'?'Освоить новый материал':place==='salon'?'Уделить внимание клиентам':place==='dev-studio'?'Продвинуться в разработке':place==='cafe'?'Приятно провести время в кафе':place==='park'?'Насладиться прогулкой':place==='lake'?'Отдохнуть на природе':'Заняться делами на месте';wishes.push(info('place-plan-'+place,PLACES[place].icon,title,PLACES[place].name+' · выбери доступное действие в заведении.','На месте'));}
+    return wishes.slice(0,3);
   }
   const sorted=[...needs].sort((a,b)=>person[a]-person[b]);
   const wishes:Wish[]=[];
@@ -164,7 +198,7 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   if(rank.next>0&&rank.next-rank.current<=15&&learningCommand)add('goal-'+personalSkill+'-'+(rank.level+1),'🏆','Новый уровень: '+SKILLS[personalSkill][1],'Достигнуть '+(rank.level+1)+' уровня навыка.','Практиковаться',learningCommand);
   if(role==='vlad'){
     add('learn-dev','💻','Освоить что-то новое','Интересно попробовать новый приём в разработке.','Учиться',learningCommand);
-    add('game-break','🎮','Вечер за игрой','Хочется отвлечься от дел и поиграть.','Поиграть',furniture(state,'desk','deskGames'));
+    add('game-break','🎮',dayPhase(state.clock)==='evening'||dayPhase(state.clock)==='night'?'Вечер за игрой':'Немного поиграть','Хочется отвлечься от дел и поиграть.','Поиграть',furniture(state,'desk','deskGames'));
     add('favorite-music','🎵','Включить любимую музыку','Немного музыки для хорошего настроения.','Послушать',furniture(state,'sofa','sofaMusic'));
   }else{
     if(state.world.places.alina==='home'){
@@ -190,7 +224,9 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   const recent=activeEmotions(state,role)[0]?.kind;
   const emotion=residentEmotion(state,role).id;
   if(person.energy>=35&&person.energy<=75&&(['shift','tense','tired'].includes(recent??emotion)||emotion==='tense'||emotion==='tired'))add('rest-break','🛋️','Немного отдохнуть','После дел хочется перевести дух.','Отдохнуть',furniture(state,'sofa','sofaRest'));
+  const afterShift=recent==='shift'?afterWorkPlan(state,role).id:undefined;
   const contextPriority=(id:string):number=>{
+    if(afterShift===id)return 10;
     if(recent==='shift'&&['rest-break','tea-break','music-evening','favorite-music'].includes(id))return 5;
     if((recent==='creativeSpark'||recent==='study'||recent==='readingMoment')&&id.startsWith('learn-'))return 5;
     if((recent==='quietMorning'||recent==='cozyEvening')&&['tea-break','together-time','reading'].includes(id))return 4;
@@ -204,8 +240,10 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
     const reason=recent==='shift'?'После работы хочется переключиться.':recent==='creativeSpark'?'Пришла интересная идея.':recent==='quietMorning'?'Приятное начало дня.':recent==='cozyEvening'?'Хочется сохранить уютный вечер.':recent==='favoritePet'?'После приятного общения с питомцем.':recent==='tidyMoment'?'Дома стало уютнее.':'Хочется продолжить интересное занятие.';
     return {...wish,detail:reason+' '+wish.detail};
   };
-  const cycle=Math.floor(gameMinutes(state.clock)/180)+(role==='alina'?1:0);
-  const ordered=plans.map((_,i)=>plans[(cycle+i)%plans.length]).sort((a,b)=>cycle%3===2?Number(b.id.startsWith('goal-'))-Number(a.id.startsWith('goal-')):wishEmotionPriority(b.id,role,emotion)+contextPriority(b.id)-wishEmotionPriority(a.id,role,emotion)-contextPriority(a.id));
+  const phase=dayPhase(state.clock),cycle=state.clock.day+(role==='alina'?1:0);
+  const phasePriority=(id:string)=>id.startsWith('goal-')?12:phase==='morning'&&['tea-break','vanity-style','vanity-skin'].includes(id)?4:phase==='day'&&(id.startsWith('learn-')||id.startsWith('cook-')||id==='cozy-home')?3:(phase==='evening'||phase==='night')&&['game-break','reading','tea-break','together-time','music-evening','favorite-music'].includes(id)?3:0;
+  const priority=(id:string)=>wishEmotionPriority(id,role,emotion)+contextPriority(id)+phasePriority(id);
+  const ordered=plans.map((_,i)=>plans[(cycle+i)%plans.length]).sort((a,b)=>priority(b.id)-priority(a.id));
   for(const plan of ordered){
     if(wishes.length>=3)break;
     if(!wishes.some(w=>JSON.stringify(w.command)===JSON.stringify(plan.command)))wishes.push(contextDetail(plan));
