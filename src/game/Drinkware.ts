@@ -1,0 +1,30 @@
+import * as THREE from 'three';
+import type {ResortDrink} from '../shared/resort';
+import {finish} from './ArtKit';
+export type GlassKind='wine'|'flute'|'tumbler'|'beer'|'cocktail'|'highball';
+export function glassKind(drink:ResortDrink):GlassKind{
+ switch(drink){case 'redWine':case 'whiteWine':return 'wine';case 'sparkling':return 'flute';case 'whisky':return 'tumbler';case 'beer':return 'beer';case 'spritz':return 'cocktail';default:return 'highball';}
+}
+const profiles:Record<GlassKind,{outline:number[][];fillY:number;grip:number[];rim:number[]}> = {
+ wine:{outline:[[0,0],[.045,0],[.046,.005],[.009,.009],[.006,.077],[.018,.081],[.042,.103],[.049,.135],[.038,.169]],fillY:.124,grip:[.006,.051,0],rim:[0,.169,-.038]},
+ flute:{outline:[[0,0],[.035,0],[.036,.005],[.006,.009],[.005,.086],[.012,.09],[.023,.116],[.025,.18],[.022,.205]],fillY:.166,grip:[.005,.052,0],rim:[0,.205,-.022]},
+ tumbler:{outline:[[0,0],[.036,0],[.041,.008],[.043,.089]],fillY:.044,grip:[.042,.039,0],rim:[0,.089,-.043]},
+ beer:{outline:[[0,0],[.037,0],[.041,.008],[.047,.083],[.043,.152]],fillY:.128,grip:[.046,.078,0],rim:[0,.152,-.043]},
+ cocktail:{outline:[[0,0],[.04,0],[.041,.005],[.006,.009],[.006,.066],[.02,.070],[.044,.096],[.049,.129],[.045,.153]],fillY:.126,grip:[.006,.042,0],rim:[0,.153,-.045]},
+ highball:{outline:[[0,0],[.032,0],[.035,.007],[.041,.139]],fillY:.106,grip:[.038,.064,0],rim:[0,.139,-.041]}
+};
+function radiusAt(points:number[][],y:number){for(let i=1;i<points.length;i++){const [r,a]=points[i-1],[R,b]=points[i];if(y<=b&&b>a)return THREE.MathUtils.lerp(r,R,(y-a)/(b-a));}return points.at(-1)![0];}
+export function buildDrinkware(kind:GlassKind,color:number){
+ const spec=profiles[kind],group=new THREE.Group(),rim=new THREE.Vector3(...spec.rim as [number,number,number]),grip=new THREE.Vector3(...spec.grip as [number,number,number]);
+ group.name='Held '+kind;
+ const glass=new THREE.MeshStandardMaterial({color:0xc9e7ea,transparent:true,opacity:.27,roughness:.2,metalness:.05,depthWrite:false,side:THREE.DoubleSide});
+ const outline=spec.outline.map(([x,y])=>new THREE.Vector2(x,y));
+ const body=new THREE.Mesh(new THREE.LatheGeometry(outline,20),glass);body.renderOrder=2;group.add(body);
+ const rimMesh=new THREE.Mesh(new THREE.TorusGeometry(Math.abs(rim.z),.0014,6,24),new THREE.MeshStandardMaterial({color:0xd9edf0,transparent:true,opacity:.64,roughness:.3,depthWrite:false}));rimMesh.rotation.x=Math.PI/2;rimMesh.position.y=rim.y;rimMesh.renderOrder=3;group.add(rimMesh);
+ const bottom=kind==='wine'?.084:kind==='flute'?.092:kind==='cocktail'?.073:.009;
+ const liquidOutline=[new THREE.Vector2(0,bottom),new THREE.Vector2(Math.max(.003,radiusAt(spec.outline,bottom)-.003),bottom),...spec.outline.filter(([,y])=>y>bottom&&y<spec.fillY).map(([x,y])=>new THREE.Vector2(Math.max(.003,x-.003),y)),new THREE.Vector2(radiusAt(spec.outline,spec.fillY)-.003,spec.fillY),new THREE.Vector2(0,spec.fillY)];
+ const fluid=new THREE.Mesh(new THREE.LatheGeometry(liquidOutline,20),finish(color,'ceramic').clone());fluid.material.roughness=.28;fluid.renderOrder=1;group.add(fluid);
+ group.visible=false;
+ return {group,grip,rim,fluid,kind};
+}
+export function disposeDrinkware(item:ReturnType<typeof buildDrinkware>){item.group.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();obj.material.dispose();}});item.group.removeFromParent();}

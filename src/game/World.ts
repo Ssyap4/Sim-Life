@@ -1,4 +1,4 @@
-import {consumableTarget,isCigarette,homeDrinkColor} from '../shared/homeConsumables';
+import {consumableTarget,isCigarette,homeDrinkColor,HOME_ALCOHOL} from '../shared/homeConsumables';
 import {frameFurnitureEntries} from './FrameFurniture';
 import {generatedSalonClient} from '../shared/salonGenerated';
 import {salonStaffOnDuty} from '../shared/salonStaff';
@@ -1588,7 +1588,7 @@ export class World {
       const actor=this.actors[role];
       const pending={arrived:false,active:arrivalGroup===undefined,start:()=>{
         if(command.seated){const seat=homeSeat(command.seat??'yardTable',role);actor.setFurniturePose('sit',new THREE.Vector3().copy(seat.position),seat.yaw);}
-        if(isCigarette(command.item))actor.playCigarette();else actor.playResortDrink(homeDrinkColor(command.item),false);
+        if(isCigarette(command.item))actor.playCigarette();else actor.playResortDrink(homeDrinkColor(command.item),false,HOME_ALCOHOL[command.item]);
       }};
       this.pendingConsumables.set(role,pending);
       const walking=this.runVerifiedPath(role,consumableTarget(role,command.seated,command.seat),()=>{
@@ -1622,7 +1622,7 @@ export class World {
           else if(command.action==='resortShower'){actor.setFurniturePose('idle',new THREE.Vector3(x,.13,z),Math.PI);actor.playDomesticActivity('shower');if(this.remote)(this.remote.root.userData.resortShowers??={})[role]=true;}else if(command.action==='resortToilet'){actor.setSpaSeat(x,z+.125,.585,0);actor.playDomesticActivity('toilet');}else if(command.action==='resortWash'||command.action==='resortTeeth'){const p=new THREE.Vector3(x,1.06,z);actor.faceTowards(p);actor.playDomesticActivity(command.action==='resortTeeth'?'teeth':'washHands',p);}
           else {const d=RESORT_ACTIONS[command.action];if(d.facility==='pets'){actor.faceTowards(new THREE.Vector3(x,0,z));actor.playDomesticActivity('reach',new THREE.Vector3(x,.26,z));if(this.remote){this.remote.root.userData.resortPetAction=command.action;this.remote.root.userData.resortPetOwner=role;}}else if(d.media){const media=resortMedia(d.media)!;actor.setFurniturePose('sit',new THREE.Vector3(x+(role==='vlad'?-.72:.72),-.14,z+1.12),Math.PI);if(media.game)actor.playConsole(media.game);else actor.watch(0);if(this.remote)this.remote.root.userData.resortMedia={id:d.media,roles:[role],started:this.visualSeconds};}
           else if(d.cook){const p=new THREE.Vector3(x,1.08,z);actor.faceTowards(p);actor.playDomesticActivity('grill',p,RESORT_GRILL[d.cook].dish);if(this.remote)(this.remote.root.userData.resortGrill??={})[role]=d.cook;}
-          else if(d.drink){actor.faceTowards(new THREE.Vector3(x,1,z));actor.playResortDrink(RESORT_DRINKS[d.drink].color,d.drink==='coffee'||d.drink==='tea');}
+          else if(d.drink){actor.faceTowards(new THREE.Vector3(x,1,z));actor.playResortDrink(RESORT_DRINKS[d.drink].color,d.drink==='coffee'||d.drink==='tea',d.drink);}
           else{actor.setFurniturePose('sit',new THREE.Vector3(x+offset,.02,z+1.12),Math.PI);const dish=d.meal?RESORT_MEAL_DISHES[d.meal][0]:d.eat?RESORT_GRILL[d.eat].dish:undefined;if(dish){if(d.meal&&this.remote)(this.remote.root.userData.resortDining??={})[role]=true;const plate=this.showMeal(role,x+offset,.872,z+.27,dish);actor.playActivity('eat',plate,dish,true);}}}
         }
         if(station.action.kind==='spa'){

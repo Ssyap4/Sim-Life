@@ -31,6 +31,8 @@ try{
   const ack=await page.waitForFunction(id=>window.__arrivals.find(p=>p.taskId===id),task.taskId,{timeout:45000}).then(h=>h.jsonValue());
   assert.equal(files.load().pantry[item],before);
   assert.equal(await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette.active),false);
+  await page.locator('#showcase-toggle').click();await page.locator('[data-showcase="vlad"]').click();
+  await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose);return q.inspected==='vlad'&&!q.moving;},undefined,{timeout:15000});
   await page.evaluate(p=>window.__release(p),ack);
   await page.waitForFunction(id=>window.__packets.some(p=>p.type==='task_active'&&p.taskId===id),task.taskId);
   return {task,before};
@@ -42,14 +44,16 @@ try{
  }
  for(const [item,seated] of [['sobranieBlue',false],['chapmanBrown',true]]){
   const {task,before}=await start(item,seated);
-  await page.waitForFunction(pose=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette;return q.active&&q.visible&&q.pose===pose&&q.raise>.8;},seated?'sit':'idle',{timeout:15000});
+  await page.waitForFunction(pose=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette;return q.active&&q.visible&&q.pose===pose&&q.raise>.98&&q.filterGap<.055;},seated?'sit':'idle',{timeout:15000});
+  const contact=await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette);report.push({item,seated,contact});
   await page.screenshot({path:join(out,item+'-raised.png')});
   const puff=await page.waitForFunction(pose=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette;return q.active&&q.pose===pose&&q.puffs>=2?q:null;},seated?'sit':'idle',{timeout:15000}).then(h=>h.jsonValue());
   report.push({item,seated,puff});await page.screenshot({path:join(out,item+'-exhale.png')});
   await finish(item,task,before);
  }
  const {task,before}=await start('homeRedWine',true,'sofa');
- await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad;return q.pose==='sit'&&q.activity==='eat';},undefined,{timeout:10000});
+ await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad;return q.pose==='sit'&&q.activity==='eat'&&q.drink.glass==='wine'&&q.drink.glassVisible&&q.drink.sip>.98&&q.drink.rimGap<.055;},undefined,{timeout:10000});
+ report.push({wine:await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.drink)});
  await page.screenshot({path:join(out,'home-wine.png')});await finish('homeRedWine',task,before);
  assert.equal(files.load().dailyAlcohol.vlad.count,1);assert.deepEqual(errors,[]);
  await page.evaluate(()=>window.__socket.send(JSON.stringify({type:'resort_trip',pass:'night',solo:true})));
