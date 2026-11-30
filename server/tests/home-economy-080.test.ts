@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {economyHomeFill,economyHomePoint} from '../../src/game/HomeEconomyLight';
+import {economyHomeFill,economyHomePoint,economyLampDistance} from '../../src/game/HomeEconomyLight';
 import {StaticHomeBatches,STATIC_PICK_LAYER} from '../../src/game/StaticHomeBatches';
 import {configureLightingExperiment} from '../../src/game/LightingExperiment';
 import {buildCottageLights} from '../../src/game/CottageLights';
@@ -13,22 +13,23 @@ import {buildFamilyCar} from '../../src/game/FamilyCarArt';
 import {buildMiniCooper} from '../../src/game/MiniCooperArt';
 import {batchRigidParts,cube,finish} from '../../src/game/ArtKit';
 import {polishFurniture} from '../../src/game/FurnitureSurfaceArt';
-test('economy mode keeps exactly one point source, with real purchased lamp and bedroom selection',()=>{
+test('economy mode keeps one world-anchored source and deterministic purchased lamp selection',()=>{
  const scene=new THREE.Scene(),room=new THREE.PointLight(0xffd5a5,0,14,2),owned=new THREE.PointLight(0xffc98d,0,5.2,2);
- scene.add(room,owned);const lamps=buildCottageLights(scene),target=new THREE.Vector3();
+ scene.add(room,owned);const lamps=buildCottageLights(scene);
  assert.equal(configureLightingExperiment(false,''),'economy');
  assert.equal(configureLightingExperiment(false,'?gfx=full'),'stable');
  assert.equal(configureLightingExperiment(false,'?diagnostics=1&lightingExperiment=stable'),'stable');
  assert.equal(configureLightingExperiment(true,'?lightingExperiment=economy'),'economy');
  for(const level of [0,.03,.5,1,0]){
-  lamps.setLevel(level,true);economyHomePoint(room,lamps.bedroom,owned,level,target);
+  lamps.setLevel(level,true);economyHomePoint(room,lamps.bedroom,owned,level);
   assert.equal(scene.getObjectsByProperty('isPointLight',true).filter(o=>o.visible).length,1);
   assert.equal(room.intensity,level>.04?level*9.5:0);
  }
- lamps.setLevel(1,true);target.copy(lamps.bedroom.position);economyHomePoint(room,lamps.bedroom,owned,1,target);
- assert.deepEqual(room.position.toArray(),lamps.bedroom.position.toArray());assert.equal(room.intensity,9);
- lamps.setReplaced(id=>id==='bedroom');economyHomePoint(room,lamps.bedroom,owned,1,target);assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);
- owned.intensity=7;owned.position.set(6,1.8,2);economyHomePoint(room,lamps.bedroom,owned,0,target);
+ lamps.setLevel(1,true);economyHomePoint(room,lamps.bedroom,owned,1);
+ assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);assert.equal(room.intensity,9.5);
+ lamps.setReplaced(id=>id==='bedroom');economyHomePoint(room,lamps.bedroom,owned,1);assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);
+ assert.ok(economyLampDistance(1.2,-2)<economyLampDistance(-6.5,-3.95));
+ owned.intensity=7;owned.position.set(6,1.8,2);economyHomePoint(room,lamps.bedroom,owned,0);
  assert.equal(room.intensity,7);assert.equal(room.distance,5.2);assert.equal(room.color.getHex(),owned.color.getHex());assert.deepEqual(room.position.toArray(),owned.position.toArray());
  assert.equal(owned.visible,false);assert.equal(owned.intensity,7);assert.equal(lamps.bedroom.visible,false);
  const ambient=new THREE.HemisphereLight(0xacccee,0x687a86,1);const original=ambient.color.clone();economyHomeFill(ambient,0);assert.equal(ambient.intensity,1);assert.ok(ambient.color.equals(original));

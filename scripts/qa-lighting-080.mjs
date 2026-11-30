@@ -70,6 +70,16 @@ try{
   }
  }
  for(const view of ['living','yard-wide']){const rows=report.filter(r=>r.view===view);for(const r of rows.slice(1))assert.deepEqual(r.camera,rows[0].camera);}
+ if(mode==='economy'){
+  const reference=report.find(r=>r.label==='night').samples[0].homePoint;
+  assert.deepEqual(reference.position,[1.2,2.65,-2]);
+  for(const row of report.filter(r=>r.label==='night'||r.label==='return-night'))for(const sample of row.samples)assert.deepEqual(sample.homePoint,reference);
+  for(const view of ['bedroom','west','east','yard-lawn','study','living','yard-wide']){
+   await canvas.evaluate((el,v)=>el.dataset.wallView=v,view);await page.waitForTimeout(1000);
+   const r=await canvas.evaluate(c=>JSON.parse(c.dataset.resourceReport));assert.deepEqual(r.homePoint,reference);assert.equal(r.lights.PointLight,1);
+   console.log('FIXED_HOME_LIGHT',JSON.stringify({view,homePoint:r.homePoint}));
+  }
+ }
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify(report));
  saveReport();

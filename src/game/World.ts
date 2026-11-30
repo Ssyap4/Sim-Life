@@ -16,7 +16,7 @@ import {isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeR
 import {syncLakeTents,syncLakeCutaway} from './LakeArt';
 import {configureLightingExperiment} from './LightingExperiment';
 import {nearestPickHit} from './NearestPickHit';
-import {economyHomeFill,economyHomePoint} from './HomeEconomyLight';
+import {economyHomeFill,economyHomePoint,economyLampDistance} from './HomeEconomyLight';
 import {StaticHomeBatches,STATIC_PICK_LAYER} from './StaticHomeBatches';
 import {withPickTriangleBlocks} from './PickTriangleBlocks';
 import {ResidentOverview,loadResidentOverview} from './ResidentOverview';
@@ -3890,21 +3890,22 @@ export class World {
       this.ownedLampGlow.intensity=0;this.ownedLampGlow.userData.id=null;
       if(this.place==='home'&&this.household){
         let nearest=Infinity;
+        const lampDistance=(x:number,z:number)=>this.lightingExperiment==='economy'?economyLampDistance(x,z):Math.hypot(x-this.controls.target.x,z-this.controls.target.z);
         if(this.renovationPreview?.spot){const p=this.renovationPreview.spot,def=FURNITURE_BY_ID.get(this.renovationPreview.sku)!;nearest=0;this.ownedLampGlow.position.set(p.x,p.y+def.height*.8,p.z);this.ownedLampGlow.intensity=9;this.ownedLampGlow.userData.id='preview';}
-        for(const [id,l] of this.renovationCeilings?.active??[]){if(l.level<=.04)continue;const distance=Math.hypot(l.x-this.controls.target.x,l.z-this.controls.target.z);if(distance>=nearest)continue;nearest=distance;this.ownedLampGlow.position.set(l.x,2.7,l.z);this.ownedLampGlow.intensity=l.level*9;this.ownedLampGlow.userData.id='ceiling:'+id;}
+        for(const [id,l] of this.renovationCeilings?.active??[]){if(l.level<=.04)continue;const distance=lampDistance(l.x,l.z);if(distance>=nearest)continue;nearest=distance;this.ownedLampGlow.position.set(l.x,2.7,l.z);this.ownedLampGlow.intensity=l.level*9;this.ownedLampGlow.userData.id='ceiling:'+id;}
         for(const p of this.household.furnishing.placed){
           const def=FURNITURE_BY_ID.get(p.sku);
           if(def?.shape!=='lamp'||p.lightMode==='off')continue;
           const level=lampLevel(p.lightMode,this.lampNight);
           if(level<=.04)continue;
-          const distance=Math.hypot(p.x-this.controls.target.x,p.z-this.controls.target.z);
+          const distance=lampDistance(p.x,p.z);
           if(distance>=nearest)continue;nearest=distance;
           this.ownedLampGlow.position.set(p.x,(this.furnishingModels.get(p.id)?.position.y??0)+def.height*.80,p.z);
           this.ownedLampGlow.intensity=level*9;this.ownedLampGlow.userData.id=p.id;
         }
       }
     }
-    if(this.place==='home'&&this.lightingExperiment==='economy')economyHomePoint(this.roomGlow,this.cottageLamps?.bedroom,this.ownedLampGlow,this.lampNight,this.controls.target);
+    if(this.place==='home'&&this.lightingExperiment==='economy')economyHomePoint(this.roomGlow,this.cottageLamps?.bedroom,this.ownedLampGlow,this.lampNight);
     if(this.cameraQA)this.canvas.dataset.ceilingQA=JSON.stringify(Object.fromEntries(this.renovationCeilings?.active??[]));
     if(this.cameraQA)this.canvas.dataset.ownedLamp=JSON.stringify({id:this.ownedLampGlow.userData.id,level:this.ownedLampGlow.intensity/9});
     if (this.place === 'home') {
@@ -4078,7 +4079,7 @@ export class World {
       }
       const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,submitted,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
-        lights,lit,lightingExperiment:this.lightingExperiment,staticBatches:this.staticHomeBatches?.report??null,residentOverview:this.residentOverview?{vlad:this.residentOverview.vlad.report,alina:this.residentOverview.alina.report}:null,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
+        lights,lit,homePoint:this.place==='home'?{position:this.roomGlow.position.toArray(),intensity:this.roomGlow.intensity,distance:this.roomGlow.distance,color:this.roomGlow.color.getHex()}:null,lightingExperiment:this.lightingExperiment,staticBatches:this.staticHomeBatches?.report??null,residentOverview:this.residentOverview?{vlad:this.residentOverview.vlad.report,alina:this.residentOverview.alina.report}:null,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
       this.canvas.dataset.resourceReport=JSON.stringify(report);
       if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }
