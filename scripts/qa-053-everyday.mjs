@@ -15,7 +15,7 @@ try{
  for(const role of ['vlad','alina'])Object.assign(s.characters[role],{hunger:95,energy:75,hygiene:95,bladder:95,fun:95,comfort:95,social:95,pose:'idle'});
  Object.assign(s.characters.vlad,points.desk);Object.assign(s.characters.alina,points.coffeeMaker);
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:1.25,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:2500,careCooldownMs:3500,leisureCooldownMs:4500}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:1,autonomyTiming:{idleMs:2500,careCooldownMs:3500,leisureCooldownMs:4500}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));

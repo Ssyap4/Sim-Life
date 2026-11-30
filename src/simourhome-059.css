@@ -213,3 +213,8 @@
 #app #message .notice-card[data-action=true]:is([data-kind=info],[data-kind=success]) .notice-link{
  margin-top:0;max-width:106px;white-space:normal;
 }
+
+/* Keep the phone/PC close controls reachable even while a live notice is visible. */
+@media (max-width:640px) and (orientation:portrait){
+ #app:has(:is(#phone-overlay,#computer-overlay):not([hidden])) #message.notice-stack{top:calc(max(10px,env(safe-area-inset-top)) + 64px);max-height:calc(60dvh - 64px)}
+}

@@ -9,7 +9,7 @@ import {startServer} from '../server/server.ts';
 const out='/tmp/simourhome-061-notices';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'notices-061-'));let browser,server;
 try{
- const s=initialState();s.autonomy={vlad:'off',alina:'off'};
+ const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  openServerFiles(dir).save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
@@ -44,5 +44,17 @@ try{
  await bell.click();await history.waitFor();assert.equal(await history.getByText('QA 061 notification',{exact:true}).count(),1);
  assert.ok(!(await bell.locator('small').isVisible()));
  await page.screenshot({path:join(out,'history-430.png')});
+ await history.locator('[data-notice-close]').click();await history.waitFor({state:'hidden'});
+ for(const [width,height] of [[320,568],[390,844]]){
+  await page.setViewportSize({width,height});
+  await page.locator('#phone-btn').tap();await page.locator('#phone-overlay').waitFor({state:'visible'});
+  await page.evaluate(width=>window.__socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'billing_event',messages:['QA phone notice '+width]})})),width);
+  const live=page.locator('#message .notice-card');await live.waitFor({state:'visible'});
+  const close=page.locator('[data-phone-close]');
+  assert.ok(!overlaps(await live.boundingBox(),await close.boundingBox()),'live notification covers phone close at '+width);
+  await page.screenshot({path:join(out,'phone-notice-'+width+'.png')});
+  await close.tap();await page.locator('#phone-overlay').waitFor({state:'hidden'});
+  if(await live.isVisible())await live.locator('.notice-close').click();
+ }
  assert.deepEqual(errors,[]);console.log('NOTICE DOCK QA OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
