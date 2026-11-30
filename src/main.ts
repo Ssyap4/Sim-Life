@@ -5,7 +5,7 @@ import {diagnostics} from './core/diagnostics';
 import {version as appVersion} from '../package.json';
 import {isDogAgility,DOG_AGILITY} from './shared/dogAgility';
 import {catManualToys,type CatPlayCommand} from './shared/petToys';
-import {activeHomeWork,otherResident,workDrinkDenial} from './shared/workCoffee';
+import {activeHomeWork,otherResident,manualWorkDrinkChoices} from './shared/workCoffee';
 import {RECIPES,isHomeDrink,type RecipeId,type DrinkSeat} from './shared/food';
 import {recipeAvailability} from './shared/recipeAvailability';
 import {createNotifications} from './notificationsUI';
@@ -1489,11 +1489,35 @@ function showActionMenu(title: string): void {
   actionsEl.scrollTop = 0;
 }
 
+function appendWorkDrinkShortcut(target:CharacterId):void{
+  if(!state||!active||!online.includes(target)||state.world.places[active]!=='home')return;
+  const shift=activeHomeWork(state,target);
+  if(!shift||shift.homeDevice!=='desktop'||shift.coffeeServed||state.furnishing.soldFixtures?.includes('desk'))return;
+  const button=document.createElement('button');button.type='button';button.className='action-button';
+  button.dataset.workDrinkShortcut='';button.textContent='☕ Принести напиток';
+  button.onclick=()=>{
+    if(!state||!active)return;
+    const giver=active;
+    showActionMenu('☕ Напиток для партнёра');
+    const choices=manualWorkDrinkChoices(state,giver);
+    const note=document.createElement('p');note.className='food-empty';
+    note.textContent=choices.length?'Выбери готовый напиток со стола или приготовь кофе. Работа партнёра не прервётся.':'Нет доступных напитков. Приготовь напиток и оставь на обеденном столе либо купи кофе. Для кофе также учитываются энергия и дневной лимит партнёра.';
+    actionsEl.append(note);
+    for(const c of choices){
+      const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.workDrinkOption=c.type==='serve_work_drink'?c.recipe:c.blend;
+      b.textContent=c.type==='serve_work_drink'?'Принести '+RECIPES[c.recipe].name:'Приготовить и принести '+(c.drink?c.drink+' · ':'')+GROCERIES[c.blend].name;
+      b.onclick=()=>{if(net.serveWorkDrink(c))actionsEl.hidden=true;};actionsEl.append(b);
+    }
+    const back=document.createElement('button');back.type='button';back.className='action-button';back.textContent='← Назад к персонажу';back.onclick=()=>openSocialActions(target);actionsEl.append(back);
+  };
+  actionsEl.append(button);
+}
 function openSocialActions(target:CharacterId,group:SocialGroup='talk',action?:string):void{
   if(!active||!state||!net.isReady()){notify('Сначала войди в дом');return;}
   if(target===active)return;
   locationUI.close();
   showActionMenu('♡ Вместе с '+names[target]);
+  appendWorkDrinkShortcut(target);
   const current=tasks.get(active),partner=tasks.get(target);
   if(world.place==='park'&&current?.paired&&partner?.paired&&current.since!==null&&partner.since!==null&&['picnic','parkSwing'].includes(SOCIAL_BY_ID.get(current.paired.action)?.object??'')&&current.paired.action===partner.paired.action){
     const note=document.createElement('p');note.textContent='Разговаривайте, не прерывая отдых.';actionsEl.append(note);
@@ -1801,6 +1825,7 @@ function openActions(item: ItemId): void {
   if (item==='bookcase') { entertainmentMenu.library(); return; }
   showActionMenu((item === 'delivery' ? itemNames.delivery : itemNames[item]) +
     (item === 'kitchen' && state ? ' · 🥚 ' + state.pantry.eggs + ' · 🍞 ' + state.pantry.bread : ''));
+  if(active&&(item==='table'||item==='kettle'||item==='kitchen'))appendWorkDrinkShortcut(otherResident(active));
   // On phone screens the cooking list must be the FIRST content after the
   // heading. General hints, washing dishes and collaboration follow below.
   if(state&&active&&(item==='kitchen'||item==='grill')){
@@ -1860,7 +1885,7 @@ function openActions(item: ItemId): void {
     actionsEl.append(together);
   }
   if(state&&active&&item==='yardTable'){for(const [id,label] of [['yardTea','Чай вдвоём'],['yardCoffee','Кофе вдвоём'],['yardRest','Отдых вдвоём'],['yardHookah','Кальян вдвоём']]){const b=document.createElement('button');b.className='action-button';b.textContent=label;b.onclick=()=>{if(active)openSocialActions(otherPerson(active),['yardRest','yardHookah'].includes(id)?'fun':'home',id);};actionsEl.append(b);}}
-  if(state&&active&&item==='table'){const shift=activeHomeWork(state,otherResident(active));if(shift&&!shift.coffeeServed){for(const recipe of Object.keys(RECIPES) as RecipeId[]){const c={type:'serve_work_drink' as const,shiftStart:shift.startedAt,recipe};if(workDrinkDenial(state,active,c))continue;const b=document.createElement('button');b.className='action-button';b.textContent='☕ Принести '+RECIPES[recipe].name+' к рабочему столу';b.onclick=()=>{if(net.serveWorkDrink(c))actionsEl.hidden=true;};actionsEl.append(b);}}}
+
   if (state && (item === 'delivery' || item === 'table' || item === 'yardTable')) {
     showFoodChoices(actionsEl, item, state, (type: FoodCommand, id) => {
       const sent = type==='store'

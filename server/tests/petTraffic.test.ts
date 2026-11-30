@@ -11,7 +11,7 @@ import { Actor } from '../../src/game/Actor';
 import { residentStepAroundBodies, RESIDENT_CLEARANCE } from '../../src/game/residentCollision';
 import { pointIsClear, segmentIsClear } from '../../src/game/navigation';
 import {
-  PET_PET_CLEARANCE, PET_PERSON_CLEARANCE,
+  PET_PET_CLEARANCE, PET_PERSON_CLEARANCE, RESIDENT_BLOCKING_PETS,
   petGap, petTrafficStep, separatePetBodies, separatePetFromFixed,
 } from '../../src/game/PetTraffic';
 
@@ -182,4 +182,17 @@ test('071 a lone home pet avoids people even when its companion is away',()=>{
   assert.ok(closest>=PET_PERSON_CLEARANCE-.002,id+' person clearance '+closest);
   assert.ok(pet.root.position.x>.6,id+' reaches goal');
  }
+});
+
+test('Simba is never included in resident blockers, Verdell retains clearance',()=>{
+ const pets={simba:{x:0,z:0},verdell:{x:3,z:3}};
+ const bodies=RESIDENT_BLOCKING_PETS.map(id=>({position:pets[id],clearance:PET_PERSON_CLEARANCE}));
+ assert.deepEqual(RESIDENT_BLOCKING_PETS,['verdell']);
+ const actor=new Actor('vlad',[-1,0]);let arrived=0,closest=Infinity;
+ actor.walkPath([new Vector3(1,0,0)],()=>arrived++);
+ for(let i=0;i<240&&!arrived;i++){
+  actor.update(1/60,(from,target)=>residentStepAroundBodies(from,target,bodies,empty,area));
+  closest=Math.min(closest,petGap(actor.root.position,pets.simba));
+ }
+ assert.equal(arrived,1);assert.ok(closest<.06);
 });

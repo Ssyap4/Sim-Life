@@ -1808,7 +1808,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         state=next;all({type:'snapshot',state});return;
       }
       const queueable=typeof message.type==='string'&&[
-        'home_consumable','clean_room','serve_work_drink','play_game','computer_video','study','local_activity','act','furniture_use',
+        'home_consumable','clean_room','serve_work_drink','serve_work_coffee','play_game','computer_video','study','local_activity','act','furniture_use',
         'brew_coffee','cook','eat','eat_takeout','movie','youtube','free_tv','read_book','console_play','vanity_care',
         'pet_action',
       ].includes(message.type)&&!(message.type==='pet_action'&&
@@ -2040,7 +2040,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
 
-      if (message.type === 'home_consumable' || message.type === 'serve_work_drink' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
+      if (message.type === 'home_consumable' || message.type === 'serve_work_drink' || message.type === 'serve_work_coffee' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
           (message.type === 'pet_action' && !(['buyFood','call','perch','fetch','mat','scratch','toy'].includes(String(message.action))||isTrainingAction(message.action)))) {
         const plan = planTask(message);
         if (!plan) { packet(socket, { type: 'error', reason: 'Неизвестное действие' }); return; }

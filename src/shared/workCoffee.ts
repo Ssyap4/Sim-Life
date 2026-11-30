@@ -6,7 +6,7 @@ import {placeObstacles} from './locations';
 import {planWalk} from '../game/navigation';
 import type {CharacterId,GameState,TimedCommand} from './protocol';
 
-import {isHomeDrink,type RecipeId} from './food';
+import {RECIPES,isHomeDrink,type RecipeId} from './food';
 import {dishPickupPoint} from './diningSurface';
 export type WorkDrinkCommand={type:'serve_work_drink';shiftStart:number;recipe:RecipeId};
 export type WorkCoffeeCommand={type:'serve_work_coffee';shiftStart:number;blend:CoffeeBlend;drink?:CoffeeDrink};
@@ -60,6 +60,16 @@ export function workCoffeeRoute(s:GameState,giver:CharacterId,prepared=false){
  const end=next&&(next.path.at(-1)??next.from);
  if(!end||Math.hypot(end.x-WORK_COFFEE_APPROACH.x,end.z-WORK_COFFEE_APPROACH.z)>.05)return null;
  return next?{route:{from:first.from,path:[...first.path,...next.path]},pickup:first.path.length,pickupMs:prepared?650:6500}:null;
+}
+/** Manual serving does not require full autonomy or the giver's needs to be high. */
+export function manualWorkDrinkChoices(s:GameState,giver:CharacterId):(WorkDrinkCommand|WorkCoffeeCommand)[]{
+ const recipient=otherResident(giver),shift=activeHomeWork(s,recipient);
+ if(!shift)return [];
+ const shiftStart=shift.startedAt;
+ const ready=(Object.keys(RECIPES) as RecipeId[]).map(recipe=>({type:'serve_work_drink' as const,shiftStart,recipe})).filter(c=>!workDrinkDenial(s,giver,c));
+ const instant=INSTANT_COFFEE.map(blend=>({type:'serve_work_coffee' as const,shiftStart,blend})).filter(c=>!workCoffeeDenial(s,giver,c));
+ const beans=BEAN_COFFEE.map(blend=>({type:'serve_work_coffee' as const,shiftStart,blend,drink:'Американо' as const})).filter(c=>!workCoffeeDenial(s,giver,c));
+ return [...ready,...instant,...beans];
 }
 export function workCoffeeChoices(s:GameState,giver:CharacterId):WorkCoffeeCommand[]{
  const other=otherResident(giver),shift=activeHomeWork(s,other),p=s.characters[giver];

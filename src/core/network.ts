@@ -124,7 +124,7 @@ export class LiveConnection {
       ...(type==='eat'&&furnitureId!==undefined?{furnitureId}:{}),...(type==='eat'&&drinkSeat?{drinkSeat}:{}) });
   }
 
-  serveWorkDrink(command:import('../shared/workCoffee').WorkDrinkCommand):boolean{return this.sendAuthenticated(command);}
+  serveWorkDrink(command:import('../shared/workCoffee').WorkDrinkCommand|import('../shared/workCoffee').WorkCoffeeCommand):boolean{return this.sendAuthenticated(command);}
   brewCoffee(blend: CoffeeBlend,drink?:CoffeeDrink): boolean {return this.sendAuthenticated({type:'brew_coffee',blend,drink});}
 
   startJob(job:JobId,device?:import('../shared/computer').ComputerDevice):boolean {return this.sendAuthenticated({type:'job_start',job,device});}

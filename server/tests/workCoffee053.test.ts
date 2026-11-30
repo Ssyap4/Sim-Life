@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {initialState,points,type GameState,type ServerPacket} from '../../src/shared/protocol';
 import {beginShift} from '../jobs';
 import {planTask,evaluateTask} from '../tasks';
-import {activeHomeWork,workCoffeeChoices,workCoffeeRoute,WORK_COFFEE_APPROACH,workCompanionChoices} from '../../src/shared/workCoffee';
+import {activeHomeWork,workCoffeeChoices,manualWorkDrinkChoices,workCoffeeRoute,WORK_COFFEE_APPROACH,workCompanionChoices} from '../../src/shared/workCoffee';
 import {coffeeCupsToday} from '../../src/shared/coffee';
 import {createHomeSessions} from '../homeSessions';
 import {gameMinutes} from '../../src/shared/life';
@@ -72,4 +72,16 @@ test('partner brings a prepared drink to an active desktop order without interru
  assert.ok(r.h.start(['alina'],plan,r.sockets.alina));r.advance(120000);assert.equal(r.state().meals.berrySmoothie,1);assert.deepEqual(r.state().activeShifts.vlad,{...before.activeShifts.vlad,coffeeServed:true,servedDrink:'berrySmoothie'});assert.equal(r.state().characters.vlad.pose,'work');assert.equal(r.state().characters.vlad.x,before.characters.vlad.x);assert.equal(r.state().money,before.money);assert.equal(evaluateTask(r.state(),'alina',cmd).ok,false);
  const dir=mkdtempSync(join(tmpdir(),'work-drink-065-'));try{const files=openServerFiles(dir);files.save(r.state());assert.equal(files.load().activeShifts.vlad?.servedDrink,'berrySmoothie');}finally{rmSync(dir,{recursive:true,force:true});}
  }finally{r.h.dispose();}
+});
+
+test('manual drink choices work with autonomy off, expose only real available drinks and disappear after delivery',()=>{
+ const s=seed();s.autonomy.alina='off';s.meals.berrySmoothie=2;addReadyFood(s,'meal','berrySmoothie',2,'table');
+ assert.deepEqual(workCoffeeChoices(s,'alina'),[]);
+ const choices=manualWorkDrinkChoices(s,'alina');
+ assert.ok(choices.some(c=>c.type==='serve_work_drink'&&c.recipe==='berrySmoothie'));
+ const coffee=choices.find(c=>c.type==='serve_work_coffee'&&c.blend==='coffeeNescafeGold');assert.ok(coffee);
+ const r=evaluateTask(s,'alina',coffee);assert.ok(r.ok);
+ assert.deepEqual(manualWorkDrinkChoices(r.state,'alina'),[]);
+ s.pantry.coffeeNescafeGold=0;s.readyFood=[];s.meals.berrySmoothie=0;
+ assert.deepEqual(manualWorkDrinkChoices(s,'alina'),[]);
 });

@@ -33,7 +33,11 @@ async function run(mode){
   });
   await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded',timeout:60000});
   await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
-  await page.locator('[data-role=alina]').first().click();await page.locator('.enter-button').click();
+    const role=mode==='bed'?'alina':'vlad';
+  await page.locator('[data-role='+role+']').first().tap();
+  await page.waitForFunction(role=>document.querySelector('[data-role='+role+']')?.getAttribute('aria-pressed')==='true',role);
+  await page.locator('.enter-button').tap();
+  await page.waitForFunction(role=>window.__packets.some(p=>p.type==='ready'&&p.role===role),role);
   await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
   await page.waitForFunction(()=>!!document.querySelector('#game-canvas')?.dataset.yardQA,undefined,{timeout:40000});
   await page.locator('#pets-btn').click();await page.locator('.pet-tab').filter({hasText:'Верделл'}).click();
@@ -44,16 +48,17 @@ async function run(mode){
    await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA);return q.pets.verdell.bed.assisted&&q.pets.verdell.bed.progress>.12;},undefined,{timeout:45000,polling:100});
    await page.screenshot({path:join(out,'02-bed-lift.png')});
    await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA);return q.pets.verdell.bed.progress>.99&&q.pets.verdell.bed.body[1]>.6;},undefined,{timeout:45000,polling:100});
-   await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=verdell]').click();
+   if(!(await page.locator('#showcase-return').isVisible())){await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=verdell]').click();}
    await page.waitForFunction(()=>{const c=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose);return c.inspected==='verdell'&&!c.moving;},undefined,{timeout:35000,polling:200});
    await page.screenshot({path:join(out,'03-bed-rest.png')});
    await page.waitForFunction(()=>window.__packets.some(p=>p.type==='task_ended'&&p.outcome==='completed'),undefined,{timeout:30000});
   }else{
    await page.locator('details').filter({hasText:'Дрессировка'}).locator('summary').click();
    await page.getByRole('button',{name:/Сидеть/}).click();
-   const ack=await page.waitForFunction(()=>window.__arrivals[0],undefined,{timeout:60000}).then(h=>h.jsonValue());
+   await page.locator('#showcase-toggle').tap();await page.locator('[data-showcase=verdell]').tap();
+   const ack=await page.waitForFunction(()=>window.__arrivals[0],undefined,{timeout:90000}).then(h=>h.jsonValue());
    assert.equal(openServerFiles(dir).load().pets.verdell.routine?.training?.awaitingArrival,true);
-   await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=verdell]').click();
+   if(!(await page.locator('#showcase-return').isVisible())){await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=verdell]').click();}
    await page.waitForFunction(()=>{const c=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose);return c.inspected==='verdell'&&!c.moving;},undefined,{timeout:35000,polling:200});
    await page.screenshot({path:join(out,'04-training-arrived.png')});
    await page.evaluate(p=>window.__releaseArrival(p),ack);
@@ -61,7 +66,7 @@ async function run(mode){
    await page.waitForTimeout(1200);await page.screenshot({path:join(out,'05-training-command.png')});
   }
   assert.deepEqual(errors,[]);report.push({mode,ok:true,visual:await page.locator('#game-canvas').getAttribute('data-yard-q-a').catch(()=>null)});
- }catch(e){if(page)await page.screenshot({path:join(out,mode+'-failure.png')}).catch(()=>{});throw e;}
+ }catch(e){if(page)console.error('HOUSEHOLD_FAILURE',await page.evaluate(()=>({qa:document.querySelector('#game-canvas')?.dataset.yardQA,packets:window.__packets?.filter(p=>['ready','snapshot','error','task_started','task_ended'].includes(p.type)).slice(-4).map(p=>p.state?{type:p.type,role:p.role,characters:p.state.characters,pets:p.state.pets}:p),arrivals:window.__arrivals?.slice(-2)})).catch(()=>null));if(page)await page.screenshot({path:join(out,mode+'-failure.png')}).catch(()=>{});throw e;}
  finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
 }
 try{await run('bed');await run('training');console.log('HOUSEHOLD VISUAL OK');}finally{writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}

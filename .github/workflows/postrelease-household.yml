@@ -17,10 +17,16 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts
+      - run: node --import tsx --test server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts server/tests/workCoffee053.test.ts server/tests/petTraffic.test.ts server/tests/doorway-recovery-074.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {scenario: postrelease-household, output: simourhome-postrelease-household}
+          - {scenario: household-access, output: simourhome-household-access}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -31,12 +37,12 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: node --import tsx scripts/qa-postrelease-household.mjs
+      - run: node --import tsx scripts/qa-${{ matrix.scenario }}.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: household-visual
-          path: /tmp/simourhome-postrelease-household/
+          name: household-visual-${{ matrix.scenario }}
+          path: /tmp/${{ matrix.output }}/
           if-no-files-found: warn
           retention-days: 7
   candidate:
