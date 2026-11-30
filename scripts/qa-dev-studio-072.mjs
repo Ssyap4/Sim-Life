@@ -17,7 +17,7 @@ for(const k of SKILL_IDS)s.education.characters.vlad.xp[k]=levelXP(6);
 for(const id of ['coffee-site','pet-bot','portfolio-web'])clientOutcome(s,'vlad',id,gameMinutes(s.clock),95,7000,0,false,false);
 s.flagship.vlad.studio={name:'Куборь Digital',foundedAt:gameMinutes(s.clock),completed:3,revenue:90000,spent:24000};
 Object.assign(s.characters.vlad,approachFor(stationById('home','family-car'),'vlad'));files.save(s);
-let clockOffset=0;const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>performance.now()+clockOffset,tickMs:600}});
+let clockOffset=0;const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>performance.now()+clockOffset,tickMs:600}});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 const errors=[];const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:1});
 try{

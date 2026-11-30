@@ -1412,3 +1412,27 @@ test('073 30 days: two established businesses share real household costs, clock,
   checkpoint();console.log('DUAL_BUSINESS_073',JSON.stringify({...stats,balance:s.money,studio,salon:cash,petSatiety:pets.map(p=>s.pets[p].satiety)}));
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
+test('081 project stage reserves a computer but never charges or starts until actual arrival',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'flagship-arrival-081-')),files=openServerFiles(dir);
+ const s=accept(fresh(),'vlad','coffee-site');s.autonomy={vlad:'off',alina:'off'};files.save(s);
+ let ms=0;const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,requireSoloArrival:true,lifeClock:{now:()=>ms,tickMs:15},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});const sockets:WebSocket[]=[];
+ try{
+  const v=await enter(server.port,'vlad',files.access.vlad),a=await enter(server.port,'alina',files.access.alina);sockets.push(v,a);
+  const mark={id:s.flagship.vlad.project!.id,stage:0,approach:2},cmd={type:'job_start',job:'vibeSite',device:'desktop',flagship:mark};
+  let started=next(v,m=>m.type==='task_started'&&m.role==='vlad');v.send(JSON.stringify(cmd));const first=await started;assert.ok(first.type==='task_started');assert.equal(first.arrivalGroup,-first.taskId);
+  const busy=next(a,m=>m.type==='error');a.send(JSON.stringify({type:'job_start',job:'wbCards',device:'desktop'}));await busy;
+  a.send(JSON.stringify({type:'pair_arrival',taskId:first.taskId,group:first.arrivalGroup}));
+  const clock=next(v,m=>m.type==='snapshot'&&gameMinutes(m.state.clock)>gameMinutes(s.clock));ms+=20000;await clock;
+  assert.equal(files.load().money,s.money);assert.equal(files.load().activeShifts.vlad,undefined);assert.equal(files.load().flagship.vlad.project!.spent,0);
+  const cancel=next(v,m=>m.type==='task_ended'&&m.taskId===first.taskId&&m.outcome==='cancelled');
+  v.send(JSON.stringify({type:'job_leave_early'}));await cancel;
+  assert.equal(files.load().money,s.money);
+  started=next(v,m=>m.type==='task_started'&&m.role==='vlad');v.send(JSON.stringify(cmd));const retry=await started;assert.ok(retry.type==='task_started');
+  v.send(JSON.stringify({type:'pair_arrival',taskId:first.taskId,group:first.arrivalGroup}));
+  const sync=next(a,m=>m.type==='snapshot'&&!!m.state.activeShifts.vlad?.flagship);
+  v.send(JSON.stringify({type:'pair_arrival',taskId:retry.taskId,group:retry.arrivalGroup}));await sync;
+  const saved=files.load();assert.equal(saved.money,s.money-450);assert.equal(saved.flagship.vlad.project!.spent,450);assert.equal(saved.activeShifts.vlad!.startedAt,gameMinutes(saved.clock));assert.equal(saved.characters.vlad.pose,'work');
+  v.send(JSON.stringify({type:'pair_arrival',taskId:retry.taskId,group:retry.arrivalGroup}));
+  assert.equal(files.load().money,s.money-450);
+ }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

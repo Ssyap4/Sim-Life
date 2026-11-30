@@ -27,7 +27,7 @@ if(returnCase){const prior={client,service,at:600,before:SALON_CLIENTS[client].b
 const hairMode={'care-first':null,'care-budget':'hairDry','care-color':'hairStraight','care-repeat':'hairCurl','care-return':'bathHairWash','care-bridal':'fancy','studio-nina':'style'}[client];
 if(hairMode)finishCare(s,hairMode);
 files.save(s);
-const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.4});
+const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:1.4});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 const errors=[],samples=[];let page;
 try{

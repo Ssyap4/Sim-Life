@@ -1810,6 +1810,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if (message.type === 'job_cancel' || message.type === 'job_leave_early') {
+        if(running.get(role)?.plan.command.type==='job_approach'){stopTask(role,'Подход к рабочему месту отменён');return;}
         // Settle all elapsed whole minutes before calculating proportional pay.
         // If the shift ended in that interval, its normal payout is definitive.
         const hadShift=!!state.activeShifts[role];
@@ -1942,6 +1943,42 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         let last=route?.from,meters=0;
         for(const point of route?.path??[]){meters+=Math.hypot(point.x-last!.x,point.z-last!.z);last=point;}
         const travel=Math.ceil(meters/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND);
+        const verified=home&&route&&last&&computerDevice(device)&&options.requireSoloArrival===true;
+        if(verified&&last&&computerDevice(device)){
+          const owner=role;
+          // Validate on a disposable clone. No wages, project expenses, work
+          // minutes or persistent shift may exist while the avatar approaches.
+          const check=beginShift(state,owner,message.job,device,0,message.flagship);
+          if(!check.ok){packet(socket,{type:'error',reason:check.reason});return;}
+          const target={x:last.x,z:last.z},place=state.world.places[owner],resource=studio?'studio-desk':computerResource(device);
+          const job=message.job,flagship=message.flagship,id=++nextTaskId,label='💻 Идёт к рабочему месту';
+          const plan:TaskPlan={command:{type:'job_approach',target,device},label,durationMs:1000,resource};
+          walkingHome.delete(owner);
+          const timer=pauseTimers.schedule(()=>{if(running.get(owner)?.id===id)stopTask(owner,'Не удалось добраться до рабочего места');},Math.max(45000,Math.ceil(meters/HOME_WALK_SPEED*1000)+30000));
+          const beginActivity=()=>{
+            const task=running.get(owner);
+            if(!task||task.id!==id||!task.waitingArrival||active.get(owner)!==socket)return;
+            commitLife();
+            if(running.get(owner)?.id!==id)return;
+            if(state.world.places[owner]!==place||(!studio&&(workReserves(otherRole(owner),resource)||homeTasks.reserved(resource)))){
+              stopTask(owner,'Рабочее место больше недоступно');return;
+            }
+            const result=beginShift(state,owner,job,device,0,flagship);
+            if(!result.ok){stopTask(owner,result.reason);return;}
+            Object.assign(result.state.characters[owner],target,{pose:'work'});
+            if(result.state.world.dogWalker===owner){result.state.world.dogWalker=null;setDogParkPosition(result.state);}
+            try{files.save(result.state);}catch{stopTask(owner,'Не удалось сохранить начало смены');return;}
+            pauseTimers.clear(task.timer);running.delete(owner);state=result.state;
+            shiftVotes.clear();lastIntent.set(owner,pauseTimers.now());
+            all({type:'task_ended',role:owner,taskId:id,outcome:'completed',message:'Персонаж приступил к работе'});
+            all({type:'job_event',role:owner,outcome:'started',message:result.message});
+            all({type:'snapshot',state});announceTime();
+          };
+          running.set(owner,{id,role:owner,plan,timer,automatic:false,waitingArrival:true,beginActivity});
+          lastIntent.set(owner,pauseTimers.now());
+          all({type:'task_started',role:owner,taskId:id,label,durationMs:1000,command:plan.command,arrivalGroup:-id});
+          return;
+        }
         const result=beginShift(state,role,message.job,device,travel,message.flagship);
         if(result.ok&&home&&last)Object.assign(result.state.characters[role],last,{pose:travel?'idle':'work'});
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}

@@ -126,7 +126,7 @@ test('Actual network cancellation and completion settle materials and pay exactl
  s=op(s,{type:'salon_rent'});s=op(s,{type:'salon_stock',sequence:s.world.sequence.alina});
  s=op(s,{type:'salon_book',client:'care-first',service:'salonLight',at:salonSlots(gameMinutes(s.clock))[0]});s=wash(s);
  s=op(s,{type:'approach',place:'salon',station:'salon-chair'});s.autonomy={vlad:'off',alina:'off'};files.save(s);
- const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,taskTimeScale:.03,lifeClock:{now:()=>0,tickMs:600000}});const sockets:WebSocket[]=[];
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,taskTimeScale:.03,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000}});const sockets:WebSocket[]=[];
  try{
   const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);const v=await enter(server.port,'vlad',files.access.vlad);sockets.push(v);
   const decision={type:'salon_decision',client:'care-first',at:s.salon!.booking!.at,choice:0,sequence:s.world.sequence.alina};
@@ -138,9 +138,18 @@ test('Actual network cancellation and completion settle materials and pay exactl
   const choiceSync=next(v,m=>m.type==='snapshot'&&m.state.salon?.booking?.decision===0);a.send(JSON.stringify(decision));await choiceSync;
   const repeatReject=next(a,m=>m.type==='error');a.send(JSON.stringify(decision));await repeatReject;
   assert.equal(files.load().salon!.booking!.decision,0);assert.equal(files.load().salon!.stock,3);
-  const synced=next(v,m=>m.type==='snapshot'&&m.state.salon?.booking?.phase===2);a.send(JSON.stringify(cmd));await synced;
+  const second=next(a,m=>m.type==='task_started'&&m.role==='alina');
+  a.send(JSON.stringify(cmd));const pending=await second;assert.ok(pending.type==='task_started');assert.equal(pending.arrivalGroup,-pending.taskId);
+  v.send(JSON.stringify({type:'pair_arrival',taskId:pending.taskId,group:pending.arrivalGroup}));
+  await new Promise(r=>setTimeout(r,2200));
+  assert.equal(files.load().salon!.booking!.phase,1);assert.equal(files.load().salon!.stock,3);assert.equal(files.load().money,s.money);
+  const synced=next(v,m=>m.type==='snapshot'&&m.state.salon?.booking?.phase===2);
+  a.send(JSON.stringify({type:'pair_arrival',taskId:pending.taskId,group:pending.arrivalGroup}));await synced;
   assert.equal(files.load().salon!.stock,2);assert.equal(files.load().money,s.money);
-  const done=next(v,m=>m.type==='snapshot'&&m.state.salon?.completed===1);a.send(JSON.stringify({...cmd,action:'salonFinish'}));await done;
+  const finishing=next(a,m=>m.type==='task_started'&&m.role==='alina');a.send(JSON.stringify({...cmd,action:'salonFinish'}));
+  const finish=await finishing;assert.ok(finish.type==='task_started');
+  const done=next(v,m=>m.type==='snapshot'&&m.state.salon?.completed===1);
+  a.send(JSON.stringify({type:'pair_arrival',taskId:finish.taskId,group:finish.arrivalGroup}));await done;
   const saved=files.load();assert.equal(saved.salon!.history[0].decision,0);assert.equal(saved.salon!.stock,2);assert.equal(saved.money,s.money+saved.salon!.history[0].pay);
   const reject=next(a,m=>m.type==='error');a.send(JSON.stringify({...cmd,action:'salonFinish'}));await reject;
   assert.equal(files.load().money,saved.money);

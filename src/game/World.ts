@@ -1581,7 +1581,7 @@ export class World {
       }
       return this.startHomeTask(role,command,home);
     }
-    if(command.type==='sleep_approach')return this.runVerifiedPath(role,command.target,()=>{});
+    if(command.type==='sleep_approach'||command.type==='job_approach')return this.runVerifiedPath(role,command.target,()=>{});
     if (command.type === 'local_activity') {
       const station = stationById(this.place, command.station);
       if (!station) return false;

@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
 import {spaTogetherTrip} from '../server/locations.ts';
 import {applyCareer} from '../server/careers.ts';
+import {applyFlagship} from '../server/flagship.ts';
 import {shiftWindow} from '../src/shared/careers.ts';
 import {clockAt} from '../src/shared/life.ts';
 import {DOG_BATH_APPROACH,DOG_BATH_OWNER} from '../src/shared/dogBath.ts';
@@ -20,7 +21,10 @@ async function run(place,command){
    const visit=spaTogetherTrip(state,'vlad','package');assert.ok(visit.ok);state=visit.state;
    state.characters.vlad.comfort=20;
   }else if(command.type==='sleep_start'){state.characters.vlad.energy=20;}
-  else if(command.type==='career_approach'){
+  else if(command.type==='job_start'){
+   const accepted=applyFlagship(state,'vlad',{type:'flagship_accept',contract:'coffee-site'});assert.ok(accepted.ok);state=accepted.state;
+   command.flagship={id:state.flagship.vlad.project.id,stage:0,approach:2};
+  }else if(command.type==='career_approach'){
    const now=shiftWindow('it',0).start;state.clock=clockAt(now);
    const hired=applyCareer(state,'vlad',{type:'career_hire',career:'it'},now);assert.ok(hired.ok);
    const shift=applyCareer(hired.state,'vlad',{type:'career_start'},now);assert.ok(shift.ok);state=shift.state;command.nonce=state.careers.residents.vlad.shift.task.nonce;
@@ -58,8 +62,12 @@ async function run(place,command){
   const ack=await page.waitForFunction(id=>window.__arrivals.find(p=>p.taskId===id),started.taskId,{timeout:40000}).then(h=>h.jsonValue());
   await page.waitForTimeout(600);
   assert.equal(await page.evaluate(id=>window.__packets.some(p=>(p.type==='task_active'||p.type==='task_ended')&&p.taskId===id),started.taskId),false);
-  if(place==='spa')assert.equal(files.load().world.spa.vlad.progress?.spaMassage,undefined);else if(command.type==='sleep_start'){assert.notEqual(files.load().characters.vlad.pose,'sleep');assert.equal(files.load().characters.vlad.energy,20);}else assert.ok(files.load().pets.verdell.cleanliness<100);
+  if(place==='spa')assert.equal(files.load().world.spa.vlad.progress?.spaMassage,undefined);else if(command.type==='sleep_start'){assert.notEqual(files.load().characters.vlad.pose,'sleep');assert.equal(files.load().characters.vlad.energy,20);}else if(command.type==='job_start'){assert.equal(files.load().activeShifts.vlad,undefined);assert.equal(files.load().money,100000);}else assert.ok(files.load().pets.verdell.cleanliness<100);
   await page.evaluate(p=>window.__releaseArrival(p),ack);
+  if(command.type==='job_start'){
+   await page.waitForFunction(()=>window.__packets.some(p=>p.type==='snapshot'&&p.state.activeShifts.vlad?.flagship));
+   assert.equal(files.load().money,99550);assert.equal(files.load().characters.vlad.pose,'work');assert.deepEqual(errors,[]);console.log('ARRIVAL_CLIENT_OK flagship');return;
+  }
   if(command.type==='sleep_start'){
    await page.waitForFunction(()=>window.__packets.some(p=>p.type==='time_status'&&p.status.sleepers.vlad==='full'));
    assert.equal(files.load().characters.vlad.pose,'sleep');assert.deepEqual(errors,[]);console.log('ARRIVAL_CLIENT_OK sleep');return;
@@ -75,4 +83,5 @@ try{
  await run('home',{type:'pet_action',pet:'verdell',action:'bathe'});
  await run('home',{type:'sleep_start',mode:'full'});
  await run('work-it',{type:'career_approach'});
+ await run('home',{type:'job_start',job:'vibeSite',device:'desktop'});
 }finally{await browser.close();}

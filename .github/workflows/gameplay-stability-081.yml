@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/soundtrack-047.test.ts server/tests/spa-048.test.ts server/tests/dog-bath-035.test.ts server/tests/dog-agility-069.test.ts server/tests/dirtyDishes.test.ts server/tests/sanitary-069.test.ts server/tests/tv-food-060.test.ts server/tests/time-speed.test.ts server/tests/bed-sleep.test.ts server/tests/careers.test.ts server/tests/careerVariety.test.ts server/tests/computers.test.ts server/tests/autonomy.test.ts
+      - run: npx tsx --test server/tests/soundtrack-047.test.ts server/tests/spa-048.test.ts server/tests/dog-bath-035.test.ts server/tests/dog-agility-069.test.ts server/tests/dirtyDishes.test.ts server/tests/sanitary-069.test.ts server/tests/tv-food-060.test.ts server/tests/time-speed.test.ts server/tests/bed-sleep.test.ts server/tests/careers.test.ts server/tests/careerVariety.test.ts server/tests/computers.test.ts server/tests/autonomy.test.ts server/tests/flagship-072.test.ts server/tests/salon-072.test.ts server/tests/home-jobs.test.ts server/tests/jobs-network.test.ts
       - run: node --test scripts/release-bundle.test.mjs
   full-regression:
     runs-on: ubuntu-24.04
@@ -45,3 +45,46 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-arrival-081.mjs
       - run: node --import tsx scripts/qa-dog-agility-069.mjs
+
+  browser-business:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        scenario: [dev-studio, salon]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-${{ matrix.scenario }}-072.mjs
+  public-release:
+    needs: [focused, full-regression, browser-arrival, browser-business]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal deployable release
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-081-public-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

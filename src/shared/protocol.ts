@@ -208,6 +208,7 @@ export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | 
   | Extract<EducationCommand, { type: 'study' }>
   | { type: 'local_activity'; action: LocalActivity; station: string }
   | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }
+  | { type:'job_approach'; target:Point; device:import('./computer').ComputerDevice }
   | { type: 'clean_room'; room: DustRoomId }
   | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice }
   | { type: 'play_game'; game: ComputerGameId; device: ComputerDevice; furnitureId?:number }
