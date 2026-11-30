@@ -16,6 +16,8 @@ import {isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeR
 import {syncLakeTents,syncLakeCutaway} from './LakeArt';
 import {configureLightingExperiment} from './LightingExperiment';
 import {nearestPickHit} from './NearestPickHit';
+import {economyHomeFill,economyHomePoint} from './HomeEconomyLight';
+import {StaticHomeBatches,STATIC_PICK_LAYER} from './StaticHomeBatches';
 import {withPickTriangleBlocks} from './PickTriangleBlocks';
 import {ResidentOverview,loadResidentOverview} from './ResidentOverview';
 import {GpuFrameProbe} from './GpuFrameProbe';
@@ -279,6 +281,10 @@ export class World {
   readonly actors: Record<CharacterId, Actor>;
   readonly pets: Record<PetId, PetActor>;
   private readonly raycaster = new THREE.Raycaster();
+  private staticHomeBatches?:StaticHomeBatches;
+  private lastStaticBatchCalls=-1;
+  private readonly staticBatchRoots:THREE.Object3D[]=[];
+  private readonly staticBatchesOff=new URLSearchParams(location.search).get('staticHomeBatches')==='off';
   private coffeeModels?:THREE.Group;
   private workCoffeeCup?:THREE.Group;
   private kitchenCurtains?:THREE.Group;
@@ -455,7 +461,7 @@ export class World {
     });
     diagnostics.duration('rendererInit',rendererStarted,0);
     attachRenderStallProbe(this.renderer.getContext(),diagnostics);
-    if(diagnostics.enabled)diagnostics.event('lightingMode',['baseline','stable','guarded','range'].indexOf(this.lightingExperiment)+1);
+    if(diagnostics.enabled)diagnostics.event('lightingMode',['baseline','stable','guarded','range','economy'].indexOf(this.lightingExperiment)+1);
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.0;
@@ -2104,6 +2110,11 @@ export class World {
     this.roomGlow.intensity=stableHome&&lampLevel<=.04?0:lampLevel*12;
     this.roomGlow.visible=stableHome||lampLevel>.04;
     this.cottageLamps?.setLevel(lampLevel,stableHome);this.syncRenovationLights();
+    if(this.place==='home'&&this.lightingExperiment==='economy'){
+      economyHomeFill(this.ambient,lampLevel);
+      if(this.cottageLamps)this.cottageLamps.bedroom.visible=false;
+      this.ownedLampGlow.visible=false;
+    }
     if(this.yard?.night)this.yard.night.visible=this.place==='home'&&(hour>=1135||hour<375);
     const solarAngle=(hour-360)/720*Math.PI;
     this.sun.position.set(-2.6+Math.cos(solarAngle)*6,
@@ -2130,6 +2141,7 @@ export class World {
     this.roomGlow.castShadow = false;
     this.scene.add(this.roomGlow,this.ownedLampGlow);
     this.ownedLampGlow.castShadow=false;
+    if(this.lightingExperiment==='economy')this.ownedLampGlow.visible=false;
     // Broad daylight illuminates faces from the open side facing the home camera.
     const sun = this.sun;
     sun.position.set(-2.6, 9, 5.5);
@@ -2147,6 +2159,7 @@ export class World {
   private register(id: ItemId, group: THREE.Group, point: Point): void {
     this.scene.add(group);
     if(isStaticFurnitureId(id))this.staticFixtureModels.set(id,group);
+    if(['sofa','bed','officeChair','table','desk','tv','bookcase','vanity'].includes(id))this.staticBatchRoots.push(group);
     this.itemPoints.set(id, new THREE.Vector3(point.x, 0, point.z));
     group.traverse((part) => {
       if (part instanceof THREE.Mesh) {
@@ -2166,7 +2179,8 @@ export class World {
     this.kitchenCurtains=this.scene.getObjectByName('KitchenWindowCurtains') as THREE.Group;
     if(this.kitchenCurtains)this.register('kitchenWindow',this.kitchenCurtains,points.kitchenWindow);
     this.cottageLamps=buildCottageLights(this.scene);this.renovationCeilings=buildRoomCeilings(this.scene);
-    buildHomeWing(this.scene);
+    const wing=buildHomeWing(this.scene);
+    this.staticBatchRoots.push(this.entryLeaf.parent!,wing);
     this.sideWalls=buildHomeSideWalls(this.scene);
     this.renovationArt=collectRenovation(this.scene);
     stage(2);
@@ -2225,6 +2239,9 @@ export class World {
     stage(7);
     this.createPetBowls();
     this.createFurnitureParcels();
+    this.staticBatchRoots.push(this.yard.night.parent!,this.familyCar,this.miniCar);
+    for(const id of ['nightstandLeft','nightstandRight','rugLiving','rugWork','rugSleep'] as const){const root=this.staticFixtureModels.get(id);if(root)this.staticBatchRoots.push(root);}
+    this.raycaster.layers.enable(STATIC_PICK_LAYER);
     stage(8);
   }
 
@@ -3887,6 +3904,7 @@ export class World {
         }
       }
     }
+    if(this.place==='home'&&this.lightingExperiment==='economy')economyHomePoint(this.roomGlow,this.cottageLamps?.bedroom,this.ownedLampGlow,this.lampNight,this.controls.target);
     if(this.cameraQA)this.canvas.dataset.ceilingQA=JSON.stringify(Object.fromEntries(this.renovationCeilings?.active??[]));
     if(this.cameraQA)this.canvas.dataset.ownedLamp=JSON.stringify({id:this.ownedLampGlow.userData.id,level:this.ownedLampGlow.intensity/9});
     if (this.place === 'home') {
@@ -3982,6 +4000,10 @@ export class World {
       model.update(this.camera,this.canvas.clientHeight,overviewEnabled&&this.place==='home'&&!this.fittingStage&&!this.inspected&&!this.photoRequest);
       if(diagnostics.enabled&&before!==model.isFar){const r=model.report;diagnostics.event('residentDetail',role==='vlad'?1:2,Number(r.far),r.full,r.current);}
     }
+    const batchEnabled=this.perfQA?this.canvas.dataset.qaStaticBatches==='on':!!this.viewport?.compact&&!this.graphics.full&&!this.cameraQA&&!this.staticBatchesOff;
+    if(batchEnabled&&this.household&&!this.staticHomeBatches&&this.place==='home')this.staticHomeBatches=new StaticHomeBatches(this.homeScene,this.staticBatchRoots);
+    this.staticHomeBatches?.update(batchEnabled&&this.place==='home'&&!this.fittingStage&&!this.inspected&&!this.renovationPreview&&!this.photoRequest&&this.camera.position.distanceTo(this.controls.target)>22);
+    if(this.staticHomeBatches&&diagnostics.enabled){const r=this.staticHomeBatches.report;if(r.savedCalls!==this.lastStaticBatchCalls){this.lastStaticBatchCalls=r.savedCalls;diagnostics.event('staticBatch',r.savedCalls,r.active,r.sourceMeshes,r.batches);}}
     const drawStarted=diagnostics.start();
     const qaDrawStarted=this.perfQA?performance.now():0;
     try {
@@ -4056,7 +4078,7 @@ export class World {
       }
       const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,submitted,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
-        lights,lit,lightingExperiment:this.lightingExperiment,residentOverview:this.residentOverview?{vlad:this.residentOverview.vlad.report,alina:this.residentOverview.alina.report}:null,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
+        lights,lit,lightingExperiment:this.lightingExperiment,staticBatches:this.staticHomeBatches?.report??null,residentOverview:this.residentOverview?{vlad:this.residentOverview.vlad.report,alina:this.residentOverview.alina.report}:null,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
       this.canvas.dataset.resourceReport=JSON.stringify(report);
       if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }

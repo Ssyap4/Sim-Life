@@ -93,7 +93,7 @@ export function buildYardLandscape(parent:THREE.Group,volumetricGrass=false){
    float tone=sin(lawnXZ.x*.76+sin(lawnXZ.y*.44)*1.8)*sin(lawnXZ.y*.89+lawnXZ.x*.23);
    diffuseColor.rgb*=mix(vec3(.86,.91,.85),vec3(1.09,1.10,.99),tone*.5+.5);`);
  };
- seasonalMaterial(turfMaterial,'lawn');turfMaterial.customProgramCacheKey=()=> 'simlife-yard-lawn-062';
+ seasonalMaterial(turfMaterial,'lawn');turfMaterial.customProgramCacheKey=()=> 'simlife-yard-lawn-080';
  const turfMesh=new THREE.Mesh(surface([YARD_SURFACE],-.008,5),turfMaterial);
  turfMesh.name='Continuous lawn surface';turfMesh.receiveShadow=true;turfMesh.raycast=()=>{};parent.add(turfMesh);
  const path=new THREE.Mesh(surface(pavingCells(),.012,2.4),seasonalMaterial(new THREE.MeshStandardMaterial({map:stone,color:stone?0xffffff:0xb8b0a2,roughness:.87}),'paving'));path.name='Continuous nonoverlapping stone paths';path.receiveShadow=true;path.raycast=()=>{};parent.add(path);

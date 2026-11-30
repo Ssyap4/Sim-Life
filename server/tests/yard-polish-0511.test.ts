@@ -49,7 +49,7 @@ test('production home retains textured seasonal turf, paths and lamps with no 3D
  assert.ok(scene.getObjectByName('Continuous nonoverlapping stone paths'));
  assert.ok(scene.getObjectByName('Flush path edge'));
  assert.ok(scene.getObjectByName('Two courtyard fence lanterns'));
- assert.equal(land.turfMesh.material.customProgramCacheKey(),'simlife-yard-lawn-062');
+ assert.equal(land.turfMesh.material.customProgramCacheKey(),'simlife-yard-lawn-080');
  const reference=buildYard(new THREE.Scene(),true).landscape;
  const camera=new THREE.PerspectiveCamera();
  for(const [x,y,z] of [[0,8,7],[4,21,30],[-8,4,10]]){

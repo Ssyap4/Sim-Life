@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {economyHomeFill,economyHomePoint} from '../../src/game/HomeEconomyLight';
+import {StaticHomeBatches,STATIC_PICK_LAYER} from '../../src/game/StaticHomeBatches';
+import {configureLightingExperiment} from '../../src/game/LightingExperiment';
+import {buildCottageLights} from '../../src/game/CottageLights';
+import {buildFurniture,buildPersonalFurniture,buildSoftRugs} from '../../src/game/InteriorArt';
+import {decorateHome} from '../../src/game/HomeStyling';
+import {buildHomeWing} from '../../src/game/HomeWing';
+import {buildYard} from '../../src/game/YardArt';
+import {buildFamilyCar} from '../../src/game/FamilyCarArt';
+import {buildMiniCooper} from '../../src/game/MiniCooperArt';
+import {batchRigidParts,cube,finish} from '../../src/game/ArtKit';
+import {polishFurniture} from '../../src/game/FurnitureSurfaceArt';
+test('economy mode keeps exactly one point source, with real purchased lamp and bedroom selection',()=>{
+ const scene=new THREE.Scene(),room=new THREE.PointLight(0xffd5a5,0,14,2),owned=new THREE.PointLight(0xffc98d,0,5.2,2);
+ scene.add(room,owned);const lamps=buildCottageLights(scene),target=new THREE.Vector3();
+ assert.equal(configureLightingExperiment(false,''),'economy');
+ assert.equal(configureLightingExperiment(false,'?gfx=full'),'stable');
+ assert.equal(configureLightingExperiment(false,'?diagnostics=1&lightingExperiment=stable'),'stable');
+ assert.equal(configureLightingExperiment(true,'?lightingExperiment=economy'),'economy');
+ for(const level of [0,.03,.5,1,0]){
+  lamps.setLevel(level,true);economyHomePoint(room,lamps.bedroom,owned,level,target);
+  assert.equal(scene.getObjectsByProperty('isPointLight',true).filter(o=>o.visible).length,1);
+  assert.equal(room.intensity,level>.04?level*9.5:0);
+ }
+ lamps.setLevel(1,true);target.copy(lamps.bedroom.position);economyHomePoint(room,lamps.bedroom,owned,1,target);
+ assert.deepEqual(room.position.toArray(),lamps.bedroom.position.toArray());assert.equal(room.intensity,9);
+ lamps.setReplaced(id=>id==='bedroom');economyHomePoint(room,lamps.bedroom,owned,1,target);assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);
+ owned.intensity=7;owned.position.set(6,1.8,2);economyHomePoint(room,lamps.bedroom,owned,0,target);
+ assert.equal(room.intensity,7);assert.equal(room.distance,5.2);assert.equal(room.color.getHex(),owned.color.getHex());assert.deepEqual(room.position.toArray(),owned.position.toArray());
+ assert.equal(owned.visible,false);assert.equal(owned.intensity,7);assert.equal(lamps.bedroom.visible,false);
+ const ambient=new THREE.HemisphereLight(0xacccee,0x687a86,1);const original=ambient.color.clone();economyHomeFill(ambient,0);assert.equal(ambient.intensity,1);assert.ok(ambient.color.equals(original));
+ economyHomeFill(ambient,1);assert.equal(ambient.intensity,1.19);assert.ok(!ambient.color.equals(original));
+});
+test('static render batches preserve original vertices and pick identity and restore on changes',()=>{
+ const scene=new THREE.Scene(),a=new THREE.Group(),b=new THREE.Group();a.position.set(1,0,0);b.position.set(3,0,0);
+ const ma=new THREE.Mesh(cube,finish(0xaabbcc,'wood')),mb=new THREE.Mesh(cube,ma.material);ma.position.y=.5;mb.position.y=.5;
+ a.add(ma);b.add(mb);scene.add(a,b);scene.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(1,.5,5),new THREE.Vector3(0,0,-1));ray.layers.enable(STATIC_PICK_LAYER);
+ const expected=ray.intersectObjects([ma,mb],false)[0];const batches=new StaticHomeBatches(scene,[a,b]);
+ batches.update(true);assert.equal(batches.report.savedCalls,1);assert.equal(ma.layers.mask,2);
+ const proxy=scene.children.find(o=>o.name==='Static home render batch') as THREE.Mesh;
+ assert.ok(proxy.visible);assert.equal(proxy.geometry.index!.count,cube.index!.count*2);
+ const p=proxy.geometry.getAttribute('position'),src=cube.getAttribute('position');
+ for(let i=0;i<p.count;i++)assert.ok(new THREE.Vector3().fromBufferAttribute(p,i).distanceTo(new THREE.Vector3().fromBufferAttribute(src,i%src.count).applyMatrix4(i<src.count?ma.matrixWorld:mb.matrixWorld))<1e-6);
+ assert.equal(ray.intersectObjects([ma,mb,proxy],false)[0].object,expected.object);
+ b.visible=false;batches.update(true);assert.equal(proxy.visible,false);assert.equal(ma.layers.mask,1);
+ b.visible=true;batches.update(true);assert.ok(proxy.visible);mb.position.x=.2;batches.update(true);assert.equal(proxy.visible,false);assert.equal(mb.layers.mask,1);
+ mb.position.x=0;batches.update(true);assert.ok(proxy.visible);batches.update(false);assert.equal(ma.layers.mask,1);
+});
+test('audited home roots save static draw calls without changing authored source triangle counts',()=>{
+ const scene=new THREE.Scene(),roots:THREE.Object3D[]=[];
+ const entry=decorateHome(scene);roots.push(entry.parent!,buildHomeWing(scene));const yard=buildYard(scene);roots.push(yard.night.parent!);
+ const a=buildFamilyCar(),b=buildMiniCooper();scene.add(a,b);roots.push(a,b);
+ buildPersonalFurniture(scene,model=>{scene.add(model);roots.push(model);},(_id,model)=>roots.push(model),model=>{scene.add(model);roots.push(model);});
+ buildSoftRugs(scene,(_id,model)=>roots.push(model));
+ buildFurniture((id,model)=>{batchRigidParts(model,true);polishFurniture(model,false);scene.add(model);if(['sofa','bed','officeChair','table','desk','tv'].includes(id))roots.push(model);});
+ const start=performance.now(),batches=new StaticHomeBatches(scene,roots);batches.update(true);
+ console.log('STATIC_HOME_BATCH_COMPARE',JSON.stringify({...batches.report,buildMs:performance.now()-start}));
+ assert.ok(batches.report.savedCalls>=10,JSON.stringify(batches.report));batches.update(false);assert.equal(batches.report.savedCalls,0);
+ for(const root of roots)root.traverse(o=>assert.equal(o.layers.mask,1));
+});

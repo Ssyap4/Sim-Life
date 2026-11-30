@@ -9,7 +9,7 @@ import {addPassageFinish,batchPassageFinishes} from './HomeFinish';
 
 // A future-ready three-room wing. The established rooms, props, action anchors,
 // and old wall coordinates are deliberately left alone.
-export function buildHomeWing(scene: THREE.Scene): void {
+export function buildHomeWing(scene: THREE.Scene): THREE.Group {
   const wing = new THREE.Group();
   const add = (w: number, h: number, d: number, x: number, y: number, z: number,
     color: number, material: Parameters<typeof finish>[1] = 'wood') => {
@@ -68,5 +68,5 @@ export function buildHomeWing(scene: THREE.Scene): void {
   batchPassageFinishes(wing);
   batchRigidParts(wing, true);
   freezeLocalTransforms(wing);
-  scene.add(wing);
+  scene.add(wing);return wing;
 }

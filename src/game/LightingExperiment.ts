@@ -1,8 +1,8 @@
 import * as THREE from 'three';
-export type LightingExperiment='baseline'|'stable'|'guarded'|'range';
-// Candidate 0.80: stable light counts without modifying stock shaders.
-// Diagnostic links permit controlled A/B against the original. Experimental
-// shader chunks remain explicit QA/diagnostics opt-ins.
+export type LightingExperiment='baseline'|'stable'|'guarded'|'range'|'economy';
+// Mobile/default uses one stable point-light slot. Explicit full graphics and
+// existing camera QA keep the original three-light reference; diagnostic links
+// permit controlled A/B. Experimental shader chunks remain explicit opt-ins.
 const original=THREE.ShaderChunk.lights_fragment_begin;
 const originalPars=THREE.ShaderChunk.lights_pars_begin;
 export function guardPointLightChunk(chunk:string):string{
@@ -30,7 +30,7 @@ export function configureLightingExperiment(perfQA:boolean,search:string):Lighti
  const diagnostic=perfQA||params.get('diagnostics')==='1';
  const mode=diagnostic?params.get('lightingExperiment'):null;
  THREE.ShaderChunk.lights_fragment_begin=original;THREE.ShaderChunk.lights_pars_begin=originalPars;
- if(mode==='baseline'||mode==='stable')return mode;
+ if(mode==='baseline'||mode==='stable'||mode==='economy')return mode;
  if(mode==='guarded'||mode==='range'){THREE.ShaderChunk.lights_fragment_begin=guardPointLightChunk(original);if(mode==='range')THREE.ShaderChunk.lights_pars_begin=rangePointLightChunk(originalPars);return mode;}
- return 'stable';
+ return perfQA||params.get('cameraQA')==='1'||params.get('gfx')==='full'?'stable':'economy';
 }

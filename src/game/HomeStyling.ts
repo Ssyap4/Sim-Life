@@ -141,7 +141,7 @@ function entryDoor(home: THREE.Group) {
   for(const yy of [.27,1.93])shape(door,cube,[.06,.10,.045],[-half+.025,yy,.045],0x8e8067,'metal');
   shape(door,cube,[.075,.15,.018],[half-.20,1.04,.038],0x806848,'metal');
   const glass = new THREE.Mesh(plane, new THREE.MeshBasicMaterial({
-    color: 0xafcfbf, transparent: true, opacity: .17, depthWrite: false, side: THREE.DoubleSide,
+    color: 0xafcfbf, transparent: true, opacity: .17, depthWrite: false, side: THREE.DoubleSide, forceSinglePass:true,
   }));
   glass.scale.set(width - .09, 2.13, 1);
   glass.position.y = 1.14;
@@ -217,7 +217,7 @@ export function decorateHome(scene: THREE.Scene): THREE.Group {
   for(const y of [-.66,0,.66])shape(sash,softCube,[.84,.055,.075],[-.44,y,0],C.paper,'wood');
   shape(sash,softCube,[.038,.15,.055],[-.79,-.04,.06],C.brass,'metal');
   const glass=new THREE.Mesh(new THREE.PlaneGeometry(.78,1.27),new THREE.MeshBasicMaterial({color:0xb3cfc4,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
-  glass.position.x=-.44;sash.add(glass);curtains.add(sash);
+  glass.position.x=-.44;sash.add(glass);batchRigidParts(sash,true);curtains.add(sash);
   const windowHit=new THREE.Mesh(new THREE.BoxGeometry(1.80,1.48,.025),new THREE.MeshBasicMaterial({visible:false,transparent:true,opacity:0,depthWrite:false}));
   windowHit.name='Kitchen window touch surface';windowHit.position.set(wx,2.04,wz+.30);curtains.add(windowHit);
   home.add(curtains);

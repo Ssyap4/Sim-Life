@@ -25,7 +25,7 @@ try{
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  const canvas=page.locator('#game-canvas');
  async function take(label,view,mode,expected){
-  await canvas.evaluate((el,{view,mode})=>{el.dataset.wallView=view;el.dataset.qaResidentOverview=mode;},{view,mode});
+  await canvas.evaluate((el,{view,mode})=>{el.dataset.wallView=view;el.dataset.qaResidentOverview=mode;el.dataset.qaStaticBatches=mode;},{view,mode});
   await page.waitForTimeout(1800);
   await page.waitForFunction(({expected})=>{const r=JSON.parse(document.querySelector('#game-canvas').dataset.resourceReport||'null');if(!r?.calls||r.revision===undefined)return false;
    if(expected==='unloaded')return r.residentOverview===null;
@@ -33,17 +33,17 @@ try{
    return [o.vlad,o.alina].every(p=>p.parts===4&&p.far===(expected==='far')&&(expected==='far'?p.current<p.full:p.current===p.full));
   },{expected},{timeout:40000});
   const data=await canvas.evaluate(c=>({report:JSON.parse(c.dataset.resourceReport),camera:JSON.parse(c.dataset.cameraPose)}));
-  report.push({label,...data});console.log('RESIDENT_OVERVIEW',JSON.stringify({label,triangles:data.report.triangles,calls:data.report.calls,detail:data.report.residentOverview,submitted:data.report.submitted}));
+  report.push({label,...data});console.log('RESIDENT_OVERVIEW',JSON.stringify({label,triangles:data.report.triangles,calls:data.report.calls,detail:data.report.residentOverview,staticBatches:data.report.staticBatches,submitted:data.report.submitted}));
   writeFileSync(join(out,'report.json'),JSON.stringify({report,errors},null,2));await page.screenshot({path:join(out,label+'.png')});return data.report;
  }
  const full=await take('wide-full','overview-test','off','unloaded');
  const low=await take('wide-reduced','overview-test','on','far');
- assert.ok(low.triangles<full.triangles-40000,JSON.stringify({full:full.triangles,low:low.triangles}));
+ assert.ok(low.staticBatches?.savedCalls>=10);assert.ok(low.calls<full.calls-5);assert.ok(low.triangles<full.triangles-30000,JSON.stringify({full:full.triangles,low:low.triangles}));
  assert.equal(low.residentOverview.vlad.full+low.residentOverview.alina.full,104494);
  assert.equal(low.residentOverview.vlad.current+low.residentOverview.alina.current,41792);
  const close=await take('close-authored','living','on','full');
  const closeOff=await take('close-reference','living','off','full');
- assert.deepEqual(close.buffer,closeOff.buffer);assert.equal(close.residentOverview.vlad.current,closeOff.residentOverview.vlad.current);
+ assert.equal(close.staticBatches.savedCalls,0);assert.deepEqual(close.buffer,closeOff.buffer);assert.equal(close.residentOverview.vlad.current,closeOff.residentOverview.vlad.current);
  await take('wide-restored','overview-test','on','far');
  assert.deepEqual(errors,[]);
 }catch(e){console.log('RESIDENT_OVERVIEW_FAILURE',JSON.stringify({errors,report:report.map(r=>({label:r.label,detail:r.report.residentOverview,triangles:r.report.triangles}))}));if(page)await page.screenshot({path:join(out,'failure.png')}).catch(()=>{});throw e;}

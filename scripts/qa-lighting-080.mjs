@@ -15,7 +15,7 @@ const day=Array.from({length:360},(_,i)=>i+1).find(day=>{
  return weather.every(w=>w.kind==='clear'&&w.snow===0&&w.wind===weather[0].wind&&w.season===weather[0].season);
 });
 assert.ok(day,'same clear weather, season, ground and wind in all phases');
-const mode=process.env.LIGHTING_EXPERIMENT??'baseline';assert.ok(['baseline','stable','guarded','range'].includes(mode));
+const mode=process.env.LIGHTING_EXPERIMENT??'baseline';assert.ok(['baseline','stable','guarded','range','economy'].includes(mode));
 const coldNight=process.env.LIGHTING_COLD_NIGHT==='1';
 const out='/tmp/simourhome-080-lighting'+(mode==='baseline'?'':'-'+mode)+(coldNight?'-cold-night':'');mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'lighting-080-'));let browser,server;
@@ -42,7 +42,7 @@ try{
  boot={menuMs:menuReady-navigationStarted,enterMs:performance.now()-enterStarted,totalMs:performance.now()-navigationStarted,report:bootReport};
  console.log('LIGHTING_BOOT',JSON.stringify({mode,coldNight,...boot}));saveReport();
  assert.ok(bootReport.calls>0&&bootReport.revision!==undefined);
- if(coldNight){assert.ok(Math.abs(bootReport.lightMinute-gameMinutes({day,minute:1320}))<2);await page.screenshot({path:join(out,'cold-night.png')});assert.deepEqual(errors,[]);saveReport();}
+ if(coldNight){if(mode==='economy')assert.equal(bootReport.lights.PointLight,1);assert.ok(Math.abs(bootReport.lightMinute-gameMinutes({day,minute:1320}))<2);await page.screenshot({path:join(out,'cold-night.png')});assert.deepEqual(errors,[]);saveReport();}
  else {
  let baseline;
  for(const view of ['living','yard-wide']){
@@ -60,7 +60,7 @@ try{
    const cadence=await page.evaluate(()=>new Promise(resolve=>{let previous=0;const times=[];function sample(t){if(previous)times.push(t-previous);previous=t;if(times.length<12)requestAnimationFrame(sample);else{times.sort((a,b)=>a-b);resolve({medianMs:times[6],p90Ms:times[10],maxMs:times[11]});}}requestAnimationFrame(sample);}));
    const camera=await canvas.evaluate(c=>JSON.parse(c.dataset.cameraPose));
    for(const r of [first,...samples]){
-    assert.equal(r.lightMinute,expected);assert.equal(r.weather,'clear');assert.equal(r.quality,'high');assert.equal(r.lightingExperiment,mode);if(mode!=='baseline')assert.equal(r.lights.PointLight,3);assert.ok(r.calls>0&&r.triangles>0&&r.programs>0);
+    assert.equal(r.lightMinute,expected);assert.equal(r.weather,'clear');assert.equal(r.quality,'high');assert.equal(r.lightingExperiment,mode);if(mode==='economy')assert.equal(r.lights.PointLight,1);else if(mode!=='baseline')assert.equal(r.lights.PointLight,3);assert.ok(r.calls>0&&r.triangles>0&&r.programs>0);
     assert.ok(Number.isFinite(r.cpuFrameMs)&&r.cpuFrameMs>=0);
     baseline??=r.buffer;assert.deepEqual(r.buffer,baseline);
    }
