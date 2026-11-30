@@ -33,7 +33,7 @@ export interface PetRoutine {
   fetchPoint?: FloorPoint;
   fetchPickupDistance?: number;
   /** Installed real pet furniture; invalid after sale or repositioning. */
-  dogBed?: {bed:import('./bedSleep').SleepBedId;joined:boolean};
+  dogBed?: {bed:import('./bedSleep').SleepBedId;joined:boolean;assisted?:true;awaitingPlacement?:boolean};
   equipment?: import('./petFurniture').PetEquipmentRef;
   manualToy?:{owner:'vlad'|'alina';point:FloorPoint};
   training?:import('./dogTraining').TrainingAttempt;

@@ -263,7 +263,7 @@ const isValidState = (value: unknown): value is GameState => {
           routine.target===0&&point(routine.goal)) &&
         (routine.training===undefined?routine.kind!=='train':id==='verdell'&&validTrainingAttempt(routine.training)&&routine.target===0&&point(routine.goal)&&(routine.kind==='train'||routine.kind==='fetch'&&routine.training.command==='fetch'&&routine.training.success)) &&
         (routine.kind==='event'?validEvent(routine.event,id)&&routine.target<2&&point(routine.goal):routine.event===undefined) &&
-        (routine.kind==='bedTogether'?id==='verdell'&&!!routine.equipment&&!!routine.dogBed&&typeof routine.dogBed.joined==='boolean'&&(routine.dogBed.bed==='starter'||Number.isSafeInteger(routine.dogBed.bed)&&routine.dogBed.bed>0)&&point(routine.goal):routine.dogBed===undefined) &&
+        (routine.kind==='bedTogether'?id==='verdell'&&!!routine.dogBed&&(routine.dogBed.assisted===true?!routine.equipment:!!routine.equipment&&routine.dogBed.assisted===undefined)&&(routine.dogBed.awaitingPlacement===undefined||routine.dogBed.assisted===true&&typeof routine.dogBed.awaitingPlacement==='boolean')&&typeof routine.dogBed.joined==='boolean'&&(routine.dogBed.bed==='starter'||Number.isSafeInteger(routine.dogBed.bed)&&routine.dogBed.bed>0)&&point(routine.goal):routine.dogBed===undefined) &&
         (routine.kind!=='bath'||id==='verdell'&&routine.target===0&&point(routine.goal)) &&
         (routine.kind!=='beg'||routine.target<2&&point(routine.goal)) &&
         (routine.kind!=='scratch'||routine.equipment!==undefined) &&

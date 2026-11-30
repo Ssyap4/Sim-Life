@@ -11,6 +11,7 @@ import {
 import type { GameState } from './shared/protocol';
 import { catPerchCandidates } from './shared/CatPerches';
 import {petBeds,petScratchers} from './shared/petFurniture';
+import {dogBedSites} from './shared/dogBed';
 import { petWish } from './shared/petWishes';
 
 /** Small touch-friendly family panel driven by persistent server state. */
@@ -21,6 +22,7 @@ export function renderPetChoices(
   choose: (id: PetId) => void,
   send: (id: PetId, action: PetAction) => boolean,
   manualPlay?:()=>void,
+  role?:import('./shared/protocol').CharacterId,
 ): void {
   const tabs = document.createElement('div');
   tabs.className = 'pet-tabs';
@@ -135,6 +137,7 @@ export function renderPetChoices(
 
   if(selected==='verdell'){
     const box=document.createElement('details');box.className='pet-wish';const heading=document.createElement('summary');heading.textContent='🎓 Дрессировка · '+DOG_COMMANDS.filter(c=>commandSkill(stats,c).xp===100).length+'/7 освоено';box.appendChild(heading);
+    if(stats.routine?.training){const note=document.createElement('p');note.className='pet-note';note.textContent=stats.routine.training.awaitingArrival?'Верделл идёт к хозяину — тренировка ещё не началась.':'Верделл выполняет команду: '+DOG_COMMAND_NAMES[stats.routine.training.command];box.appendChild(note);box.open=true;}
     if(stats.lastTraining){const last=document.createElement('p');last.className='pet-note';last.textContent='Последняя команда: '+DOG_COMMAND_NAMES[stats.lastTraining.command]+' — '+(stats.lastTraining.success?'получилось!':'ещё учится');box.appendChild(last);}
     for(const c of DOG_COMMANDS){const skill=commandSkill(stats,c),b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.disabled=!!stats.routine?.training||stats.energy<40||stats.satiety<45||stats.bladder<45;const name=document.createElement('strong');name.textContent=DOG_COMMAND_NAMES[c]+' · '+skill.xp+'%';const hint=document.createElement('small');hint.textContent=trainingLevel(skill.xp)+' · '+skill.successes+'/'+skill.attempts+' успешно';b.append(name,hint);b.addEventListener('click',()=>send(selected,('train-'+c) as DogTrainingAction));box.appendChild(b);}
     container.appendChild(box);
@@ -155,7 +158,8 @@ export function renderPetChoices(
     { action: 'brush', icon: '🪮', hint: 'Уход за шерстью и привязанность', disabled: false },
 
   ];
-  if(selected==='verdell')actions.unshift({action:stats.routine?.kind==='bedTogether'?'leaveBed':'bedTogether',icon:'🛏️',hint:'Мягкая лесенка у кровати · Верделл отдыхает рядом с вами',disabled:stats.routine?.kind!=='bedTogether'&&!state.furnishing.placed.some(i=>i.sku==='pet-bed-stairs')});
+  const hasStairs=state.furnishing.placed.some(i=>dogBedSites(state,i).length>0);
+  if(selected==='verdell')actions.unshift({action:stats.routine?.kind==='bedTogether'?'leaveBed':'bedTogether',icon:'🛏️',hint:stats.routine?.dogBed?.awaitingPlacement?'Алина и Верделл идут к кровати':role==='alina'&&!hasStairs?'Алина поднимет Верделла на кровать · лесенка не нужна':'Мягкая лесенка у кровати · Верделл отдыхает рядом с вами',disabled:!!stats.routine?.dogBed?.awaitingPlacement||stats.routine?.kind!=='bedTogether'&&role!=='alina'&&!hasStairs});
   if(capacity)actions.unshift({action:'loadFeeder',icon:'🥣',hint:'Загрузить сухой корм в бункер · '+reserve+'/'+capacity,disabled:reserve>=capacity||dryRefills(state,selected)<=0});
   // These are new server-owned routes, not copies of the existing pet/play actions.
   actions.unshift({
@@ -198,7 +202,7 @@ export function renderPetChoices(
     button.className = 'food-action pet-action';
     button.disabled = row.disabled;
     const title = document.createElement('strong');
-    title.textContent = row.icon + ' ' + PET_ACTION_NAMES[row.action];
+    title.textContent = row.icon + ' ' + (row.action==='bedTogether'&&role==='alina'&&!hasStairs?'Уложить на кровать':PET_ACTION_NAMES[row.action]);
     const hint = document.createElement('small');
     hint.textContent = row.hint;
     button.append(title, hint);

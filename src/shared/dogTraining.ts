@@ -4,7 +4,7 @@ export type DogCommand=typeof DOG_COMMANDS[number];
 export type DogTrainingAction=`train-${DogCommand}`;
 export const DOG_COMMAND_NAMES:Record<DogCommand,string>={sit:'Сидеть',lie:'Лежать',paw:'Дай лапу',beg:'Зайка',bark:'Голос',fetch:'Апорт',stay:'Место'};
 export interface CommandSkill {xp:number;attempts:number;successes:number}
-export interface TrainingAttempt {command:DogCommand;success:boolean;role:'vlad'|'alina';yaw:number;practice:boolean}
+export interface TrainingAttempt {command:DogCommand;success:boolean;role:'vlad'|'alina';yaw:number;practice:boolean;awaitingArrival?:boolean}
 export function isDogCommand(x:unknown):x is DogCommand{return DOG_COMMANDS.includes(x as DogCommand);}
 export function trainingCommand(action:unknown):DogCommand|undefined {const c=typeof action==='string'&&action.startsWith('train-')?action.slice(6):undefined;return isDogCommand(c)?c:undefined;}
 export const isTrainingAction=(action:unknown):action is DogTrainingAction=>!!trainingCommand(action);
@@ -26,5 +26,5 @@ export function validTraining(p:PetState,id:string){
  (p.lastTraining===undefined||!!p.lastTraining&&isDogCommand(p.lastTraining.command)&&typeof p.lastTraining.success==='boolean');
 }
 export function validTrainingAttempt(t:unknown):t is TrainingAttempt{
- const a=t as TrainingAttempt;return !!a&&isDogCommand(a.command)&&typeof a.success==='boolean'&&['vlad','alina'].includes(a.role)&&Number.isFinite(a.yaw)&&Math.abs(a.yaw)<=Math.PI+.001&&typeof a.practice==='boolean';
+ const a=t as TrainingAttempt;return !!a&&isDogCommand(a.command)&&typeof a.success==='boolean'&&['vlad','alina'].includes(a.role)&&Number.isFinite(a.yaw)&&Math.abs(a.yaw)<=Math.PI+.001&&typeof a.practice==='boolean'&&(a.awaitingArrival===undefined||typeof a.awaitingArrival==='boolean');
 }

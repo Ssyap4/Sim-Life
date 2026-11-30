@@ -40,6 +40,7 @@ import { rewardCommand, wishAtStart, fulfillWish } from './happiness';
 import type { Wish } from '../src/shared/wishes';
 import { protectNeeds } from '../src/shared/happiness';
 import {dogBathPlan} from '../src/shared/dogBath';
+import {manualDogBedPlan,chooseDogBed,dogBedSleeping} from '../src/shared/dogBed';
 import {isTrainingAction} from '../src/shared/dogTraining';
 import { recordCarRide,isCarReturn } from '../src/shared/carRide';
 import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService} from '../src/shared/resort';
@@ -63,7 +64,7 @@ import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
 import { checkout } from './market';
 import { applyFurnishing,layoutBlock,routeHitsLayout,settleLayout } from './furnishing';
-import { applyCatPlay,applyPetAction, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
+import { applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
 import { leisureDurationMs, planLeisure, urgentHomeAction } from './home';
 import { autonomyCandidates, fullLeisureCandidates, urgentPhysicalNeed, AUTONOMY_MODES } from '../src/shared/autonomy';
 import { homeHabitCommands } from '../src/shared/personalityHabits';
@@ -504,6 +505,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     for(const pet of ['simba','verdell'] as const) if(homeTasks.reserved('pet:'+pet))occupiedPets.add(pet);
     const diners=homeTasks.diners();
     for(const [role,task] of running)if(task.plan.command.type==='eat'||task.plan.command.type==='eat_takeout'){const r=diningLocation(next.state,role,task.plan.command.furnitureId)?.route;diners.set(role,r?(r.path.at(-1)??r.from):homeSeat('table',role).approach);}
+    const lessonOwner=next.state.pets.verdell.routine?.training?.role;
+    if(lessonOwner&&(!active.has(lessonOwner)||running.has(lessonOwner)||homeTasks.busy(lessonOwner)||sleepers.has(lessonOwner)||walkingHome.has(lessonOwner)||leisure.has(lessonOwner)))pausePetRoutine(next.state,'verdell',clockMinutes(next.state.clock));
     runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners);
     if(online().length)advancePetHealth(next.state,gameMinutes);
     applyLifeMoments(next.state,clockMinutes(state.clock),[...active.keys()].filter(role=>
@@ -582,7 +585,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(state.world.places[role]!=='home'||!inHomeGrounds(state.characters[role])||sleepers.has(role)||
         running.has(role)||homeTasks.busy(role)||(queuedTasks.get(role)?.length??0)>0||state.activeShifts[role]||
         state.careers.residents[role].shift||storageOpen.has(role)||
-        walkingHome.has(role)||
+        walkingHome.has(role)||state.pets.verdell.routine?.training?.role===role||
         now-(lastIntent.get(role)??now)<(mode==='off'?legacyIdleMs:idleAutonomyMs))continue;
       // Off means the exact existing 0.16 background routine, not a frozen
       // resident: rare idle walks and rescue only when a vital need reaches 8%.
@@ -756,7 +759,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // Full autonomy on both devices is permission for lightweight, free
     // companionship only. Never seize a manual task or queued command.
     if((['vlad','alina'] as const).every(r=>active.has(r)&&state.autonomy[r]==='full'&&
-      !sleepers.has(r)&&!storageOpen.has(r)&&!walkingHome.has(r)&&(queuedTasks.get(r)?.length??0)===0&&
+      !sleepers.has(r)&&!storageOpen.has(r)&&!walkingHome.has(r)&&state.pets.verdell.routine?.training?.role!==r&&(queuedTasks.get(r)?.length??0)===0&&
       now-(lastIntent.get(r)??now)>=idleAutonomyMs&&(!running.has(r)||running.get(r)?.automatic)&&(!homeTasks.busy(r)||homeTasks.automatic(r)))){
       const from:CharacterId=Math.floor(clockMinutes(state.clock)/125)%2===0?'vlad':'alina';
       if(homeTasks.autoConversation(familyAutoInitiator(state,from)))return;
@@ -843,7 +846,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     pauseTimers.clear(task.timer);
     if(task.spaTimer)pauseTimers.clear(task.spaTimer);
     running.delete(role);
-    if(task.plan.command.type==='pet_action'&&task.plan.command.action==='bathe'){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
+    if(task.plan.command.type==='pet_action'&&(task.plan.command.action==='bathe'||task.plan.command.action==='bedTogether')){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
     if(task.plan.fitnessProgram)clearQueue(role);
     all({ type: 'task_ended', role, taskId: task.id, outcome: 'cancelled', message: reason });
   };
@@ -867,8 +870,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     walkingHome.delete(role);
     if(workReserves(otherRole(role),plan.resource)){if(!automatic) packet(socket,{type:"error",reason:"Компьютер занят работой второго персонажа"});return;}
     const bath=plan.command.type==='pet_action'&&plan.command.action==='bathe';
+    const assisted=plan.command.type==='pet_action'&&plan.command.action==='bedTogether';
+    const bedPlacement=assisted?manualDogBedPlan(state,role):null;
+    if(assisted&&(!bedPlacement||state.pets.verdell.routine?.kind==='bedTogether')){if(!automatic)packet(socket,{type:'error',reason:'Нет свободного подхода к двуспальной кровати'});return;}
+    if(bedPlacement&&plan.command.type==='pet_action')plan={...plan,command:{...plan.command,placement:bedPlacement.placement}};
     const dogCare=plan.command.type==='pet_action'&&plan.command.pet==='verdell';
-    if(dogCare&&([...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell'&&(bath||t.plan.command.action==='bathe'))||bath&&homeTasks.reserved('pet:verdell'))){if(!automatic) packet(socket,{type:'error',reason:'Верделл сейчас занят'});return;}
+    if(dogCare&&([...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell'&&(bath||assisted||t.plan.command.action==='bathe'||t.plan.command.action==='bedTogether'))||(bath||assisted)&&homeTasks.reserved('pet:verdell'))){if(!automatic) packet(socket,{type:'error',reason:'Верделл сейчас занят'});return;}
     const occupied = plan.resource && [...running.values()].find(task => task.plan.resource === plan.resource);
     if ((plan.resource && homeTasks.reserved(plan.resource)) || (plan.command.type==='local_activity'&&
         plan.command.action==='unpack'&&homeTasks.reserved('shopping'))) {
@@ -899,7 +906,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // A long walk through the room must not consume the entire activity timer.
     // This estimates travel conservatively without calculating a second path.
     const cleaningRoute=plan.command.type==='clean_room'?dustRoute(state,role,plan.command.room):null;
-    const destination = plan.command.type==='home_consumable'?consumableTarget(role,plan.command.seated,plan.command.seat):cleaningRoute?(cleaningRoute.path.at(-1)??cleaningRoute.from):plan.command.type === 'local_activity'
+    const destination = bedPlacement?bedPlacement.placement.owner:plan.command.type==='home_consumable'?consumableTarget(role,plan.command.seated,plan.command.seat):cleaningRoute?(cleaningRoute.path.at(-1)??cleaningRoute.from):plan.command.type === 'local_activity'
       ? approachFor(stationById(state.world.places[role], plan.command.station)!, role)
       : plan.command.type === 'act' ? plan.command.actionId in KITCHEN_ACTIONS
         ? KITCHEN_WORK[KITCHEN_ACTIONS[plan.command.actionId as keyof typeof KITCHEN_ACTIONS]].position
@@ -933,7 +940,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const gymTravelMs=fitnessRoute?.ok&&fitnessRoute.path?.length?Math.ceil(pathLengthForTalk({from:position,path:fitnessRoute.path})/HOME_WALK_SPEED*1000)+1000:0;
     const duration = fitnessRoute?.ok?activityMs+gymTravelMs:cleaningRoute?activityMs+Math.ceil(pathLengthForTalk(cleaningRoute)/HOME_WALK_SPEED*1000)+2000:bathRoute?plan.durationMs+bathRoute.travelMs+5000:personalCare ? activityMs + travelBudgetMs
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
-    const arrivalGate=options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -946,10 +953,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // Revalidate against the freshest household snapshot, so two simultaneous
       // players cannot create food, rewards or inventory from stale resources.
       const support=current.agility?{cue:current.agility.cue,helper:current.agility.helper&&state.world.places[current.agility.helper]==='park'?current.agility.helper:undefined}:undefined;
-      const result = evaluateTask(state, role, plan.command,false,support);
+      const bedRoutine=state.pets.verdell.routine;
+      const result = assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
       if (!result.ok) {
         if(plan.fitnessProgram)clearQueue(role);
-        if(bath){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
+        if(bath||assisted){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
         all({ type: 'task_ended', role, taskId: id, outcome: 'failed', message: result.reason });
         return;
       }
@@ -991,7 +999,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const arrivalTimeoutMs=Math.max(45000,Math.round(duration*scale)+30000);
     const timer=arrivalGate?pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до места действия. Попробуйте ещё раз.');},arrivalTimeoutMs):pauseTimers.schedule(completeTask,durationMs);
     let startSpaProgress:(()=>void)|undefined;
-    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.agility)task.agility.start=pauseTimers.now();task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
+    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
     const cmd=plan.command,place=state.world.places[role];
@@ -1031,6 +1039,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       task.spaTimer=pauseTimers.schedule(tick,Math.max(50,Math.round((travel+5000)*scale)));
       };
       if(!arrivalGate)startSpaProgress();
+    }
+    if(bedPlacement){
+      const p=manualDogBedPlan(state,role,bedPlacement.placement),now=Math.floor(liveGameTime());
+      if(!p){stopTask(role,'Проход к кровати занят');return;}
+      const dog=state.pets.verdell;
+      dog.routine={kind:'bedTogether',target:0,startedAt:now,until:now+Math.ceil((arrivalTimeoutMs+durationMs)/1000*GAME_MINUTES_PER_REAL_SECOND)+2,route:p.route,goal:p.site.approach,dogBed:{bed:p.site.bed,assisted:true,awaitingPlacement:arrivalGate,joined:dogBedSleeping(state,p.site.bed)}};
+      state.revision++;all({type:'snapshot',state});
     }
     if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil((durationMs+(arrivalGate?arrivalTimeoutMs:0))/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
     all({ type: 'task_started', role, taskId: id, label: plan.label,
@@ -1499,6 +1514,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         socket.close(1000, 'Signed out');
         return;
       }
+      if(message.type==='dog_training_arrival'){
+        if(isPaused||active.get(role)!==socket||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role))return;
+        const next=structuredClone(state);
+        if(confirmDogTrainingArrival(next,role,message.startedAt,message.command,message.point,liveGameTime())){try{files.save(next);}catch{return;}state=next;all({type:'snapshot',state});}
+        return;
+      }
       if(message.type==='pair_arrival'){const task=running.get(role);if(task?.waitingArrival&&task.id===message.taskId&&message.group===-task.id&&active.get(role)===socket)task.beginActivity?.();else homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
       if(message.type==='table_throw'||message.type==='table_pull'){homeTasks.tableInput(role,socket,message);return;}
       if(message.type==='pool_shot'){homeTasks.poolInput(role,socket,message);return;}
@@ -1767,7 +1788,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           return;
         }
       }
+      if(message.type==='pet_action'&&isTrainingAction(message.action)&&(walkingHome.has(role)||leisure.has(role)||sleepers.has(role)||running.has(role)||homeTasks.busy(role))){packet(socket,{type:'error',reason:'Сначала закончи текущее действие, затем позови Верделла'});return;}
       if(message.type==='pet_action'&&['bedTogether','leaveBed'].includes(String(message.action))){
+        if(message.pet==='verdell'&&[...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.action==='bedTogether')){packet(socket,{type:'error',reason:'Алина сейчас укладывает Верделла'});return;}
+        if(message.pet==='verdell'&&message.action==='bedTogether'&&role==='alina'&&!chooseDogBed(state,role)){
+          const plan=planTask(message);if(plan)submitTimed(role,socket,plan);return;
+        }
+        if(state.pets.verdell.routine?.dogBed?.awaitingPlacement){packet(socket,{type:'error',reason:'Алина сейчас укладывает Верделла'});return;}
         const result=applyPetAction(state,role,String(message.pet),String(message.action),catReserved);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}
@@ -1781,7 +1808,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         state=next;all({type:'snapshot',state});return;
       }
       const queueable=typeof message.type==='string'&&[
-        'home_consumable','play_game','computer_video','study','local_activity','act','furniture_use',
+        'home_consumable','clean_room','serve_work_drink','play_game','computer_video','study','local_activity','act','furniture_use',
         'brew_coffee','cook','eat','eat_takeout','movie','youtube','free_tv','read_book','console_play','vanity_care',
         'pet_action',
       ].includes(message.type)&&!(message.type==='pet_action'&&
@@ -2034,7 +2061,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
                 item: typeof message.item === 'string' ? message.item : '' })
             : applyPetAction(state, role,
                 typeof message.pet === 'string' ? message.pet : '',
-                typeof message.action === 'string' ? message.action : '',catReserved);
+                typeof message.action === 'string' ? message.action : '',catReserved,Math.random,options.requireSoloArrival===true);
         if (!result.ok) { packet(socket, { type: 'error', reason: result.reason }); return; }
         try { files.save(result.state); }
         catch (error) {

@@ -201,6 +201,7 @@ export class LiveConnection {
 
   social(command:SocialCommand):boolean {return this.sendAuthenticated(command);}
   offerSocial(kind: SocialKind): boolean { return this.sendAuthenticated({ type: 'social_offer', kind }); }
+  confirmDogTrainingArrival(startedAt:number,command:import('../shared/dogTraining').DogCommand,point:{x:number;z:number}):boolean{return this.sendAuthenticated({type:'dog_training_arrival',startedAt,command,point});}
   confirmPairArrival(taskId:number,group:number):boolean{return this.authorized&&this.send({type:'pair_arrival',taskId,group});}
   isReady(): boolean { return this.authorized; }
 

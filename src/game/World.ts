@@ -105,7 +105,7 @@ import type { CharacterModel } from './CharacterArt';
 import { PetActor } from './PetActor';
 import type { SimbaRig } from './SimbaRig';
 import { currentCatPerch } from '../shared/CatPerches';
-import {dogBedSites,currentDogBed} from '../shared/dogBed';
+import {dogBedSites,currentDogBed,currentAssistedDogBed} from '../shared/dogBed';
 import {currentPetEquipment,petScratchPoint} from '../shared/petFurniture';
 import { PET_PERSON_CLEARANCE, separatePetBodies } from './PetTraffic';
 import { petNavigationGeometry } from './PetNavigation';
@@ -351,6 +351,11 @@ export class World {
   private readonly gatedWalks=new Map<CharacterId,WalkStall>();
   private readonly pendingConsumables=new Map<CharacterId,{arrived:boolean;active:boolean;start:()=>void}>();
   hasHomeArrival(role:CharacterId):boolean{return this.homeArrived.has(role);}
+  dogTrainingArrival(role:CharacterId){
+    const r=this.household?.pets.verdell.routine,t=r?.training,g=r?.goal,dog=this.pets.verdell,owner=this.actors[role];
+    if(this.place!=='home'||!r||!t?.awaitingArrival||t.role!==role||!g||!owner.root.visible||!dog.trainingArrivalReady(g)||Math.hypot(owner.root.position.x-g.x,owner.root.position.z-g.z)>1.95)return undefined;
+    return {startedAt:r.startedAt,command:t.command,point:{x:dog.root.position.x,z:dog.root.position.z}};
+  }
   private readonly mediaFoodArrived = new Set<CharacterId>();
   private readonly mediaFoodStarted = new Map<CharacterId,number>();
   private readonly hobbyWorks=new Map<CharacterId,{id:number;action:string;start:number}>();
@@ -1891,6 +1896,12 @@ export class World {
         if (motion) this.actors[role].playDomesticActivity(motion);
       });
     }
+    if(command.type==='pet_action'&&command.action==='bedTogether'&&command.placement){
+      const p=command.placement,actor=this.actors[role],dog=this.pets.verdell;
+      const wait=()=>{if(!current())return;if(Math.hypot(actor.root.position.x-p.owner.x,actor.root.position.z-p.owner.z)>.15||!dog.trainingArrivalReady(p.approach)){this.preparations.set(role,{remaining:.25,next:wait});return;}
+        if(!arrived())return;actor.faceTowards(new THREE.Vector3(p.approach.x,0,p.approach.z));actor.playPetActivity('bedTogether',(target:THREE.Vector3)=>dog.coatContact(target));};
+      return this.walkTo(role,p.owner,wait);
+    }
     if (command.type === 'pet_action') return this.performPet(role, command.pet, command.action, command.action==='bathe'?current:arrived,arrived);
     if (command.type === 'eat_takeout') return this.performFood(role, 'eat', arrived,command.furnitureId,command.item);
     if (command.type === 'cook') return this.prepareFood(role, command.recipe, current);
@@ -3108,7 +3119,7 @@ export class World {
       // A brief local clearance walk must not be reset by life snapshots.
       const candidate = state.pets[id].routine;
       if(pet.doorwayYielding()&&pet.root.visible&&(!candidate||candidate.kind==='wander'||candidate.kind==='sleep'))continue;
-      const dogSite=candidate?.kind==='bedTogether'&&candidate.dogBed&&candidate.equipment?currentDogBed(state,candidate.equipment.id,candidate.dogBed.bed):undefined;
+      const dogSite=candidate?.kind==='bedTogether'&&candidate.dogBed?(candidate.dogBed.assisted&&candidate.goal?currentAssistedDogBed(state,candidate.dogBed.bed,candidate.goal):candidate.equipment?currentDogBed(state,candidate.equipment.id,candidate.dogBed.bed):undefined):undefined;
       const routine = candidate && (candidate.kind==='perch' &&
         (!candidate.perch||!currentCatPerch(state.furnishing,candidate.perch)) ||
         candidate.equipment&&!currentPetEquipment(state.furnishing,candidate.equipment)||candidate.kind==='bedTogether'&&!dogSite)
@@ -3122,13 +3133,16 @@ export class World {
         }
         continue;
       }
-      const routineKey=routine.kind+':'+routine.startedAt+':'+routine.until+':' +
+      const routineKey=routine.kind+':'+routine.startedAt+':'+(routine.training?'lesson:'+routine.training.command+':'+routine.training.role:routine.until)+':' +
         (routine.perch?.key??'')+':'+(routine.goal?.x??'')+':'+(routine.goal?.z??'')+
         ':'+(routine.equipment?.id??'')+':'+(routine.manualToy?.owner??'')+':'+routine.target+
-        (routine.kind==='eat'?':'+station.point.x+':'+station.point.z+':'+station.yaw:'');
-      if (this.petRoutines.get(id) === routineKey) continue;
+        (routine.kind==='eat'?':'+station.point.x+':'+station.point.z+':'+station.yaw:'')+(routine.dogBed?.assisted?':assisted:'+Boolean(routine.dogBed.awaitingPlacement):'');
+      if (this.petRoutines.get(id) === routineKey){if(routine.training)pet.syncTraining(routine.training);continue;}
       this.petRoutines.set(id, routineKey);
-      const distance = Math.max(0, clockMinutes(state.clock) - routine.startedAt) * PET_SPEED[id] / GAME_MINUTES_PER_REAL_SECOND;
+      let distance = Math.max(0, clockMinutes(state.clock) - routine.startedAt) * PET_SPEED[id] / GAME_MINUTES_PER_REAL_SECOND;
+      // A pending lesson must visibly traverse its original route. Do not fast-forward
+      // to the expected position just because the network/render was delayed.
+      if(routine.training?.awaitingArrival||routine.dogBed?.awaitingPlacement)distance=0;
       const route = sampleWalk(routine.route, distance);
       pet.syncGround(route.from.x,route.from.z);
       const scratchPoint=routine.kind==='scratch'&&routine.equipment?petScratchPoint(routine.equipment):undefined;
@@ -3183,7 +3197,7 @@ export class World {
           point:routine.fetchPoint,
           pickupRemaining:Math.max(0,(routine.fetchPickupDistance??0)-distance),
         }:undefined,!!bed,supportHeight,scratchPoint,
-        routine.startedAt,routine.kind==='toy'?routine.target:undefined,routine.training,routine.event,dogSite,routine.manualToy?.point);
+        routine.startedAt,routine.kind==='toy'?routine.target:undefined,routine.training,routine.event,routine.dogBed?.awaitingPlacement?undefined:dogSite,routine.manualToy?.point);
     }
   }
 
@@ -3991,7 +4005,7 @@ export class World {
       if(this.yard.landscape.sectors.length)this.yard.landscape.animate(this.visualSeconds,this.yardSnow,this.weather.visualKind==='storm'?2.4:this.weather.visualKind==='rain'?1.5:1);
       if(this.yard.landscape.sectors.length)this.yard.landscape.detail(this.camera,this.quality==='low');
     }
-    if(this.cameraQA){this.canvas.dataset.carRouteQA=JSON.stringify({place:this.place,alina:this.actors.alina.root.position.toArray(),vlad:this.actors.vlad.root.position.toArray(),paused:this.paused});this.canvas.dataset.devStudioTeamQA=JSON.stringify(this.place==='dev-studio'?{expanded:!!this.remote?.root.userData.devStudioExpanded,employees:this.remote?.root.userData.devStudioTeamQA}:null);this.canvas.dataset.devStudioEquipmentQA=JSON.stringify(this.place==='dev-studio'?Object.fromEntries((['desk','rack'] as const).map(f=>[f,this.remote?.stations.get('studio-'+f)?.getObjectByName('studio-upgrade-'+f)?.visible===true])):null);this.canvas.dataset.salonStudioQA=JSON.stringify(this.remote?.root.userData.salonStudioQA??null);this.canvas.dataset.salonEquipmentQA=JSON.stringify(this.remote?.root.userData.salonEquipmentQA??null);this.canvas.dataset.salonModelQA=JSON.stringify(this.remote?.root.userData.salonModelQA??null);this.canvas.dataset.salonStaffQA=JSON.stringify(this.remote?.root.userData.salonStaffQA??null);this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove||!!this.heldReframe,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),cigarette:this.actors[r].cigaretteQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
+    if(this.cameraQA){this.canvas.dataset.carRouteQA=JSON.stringify({place:this.place,alina:this.actors.alina.root.position.toArray(),vlad:this.actors.vlad.root.position.toArray(),paused:this.paused});this.canvas.dataset.devStudioTeamQA=JSON.stringify(this.place==='dev-studio'?{expanded:!!this.remote?.root.userData.devStudioExpanded,employees:this.remote?.root.userData.devStudioTeamQA}:null);this.canvas.dataset.devStudioEquipmentQA=JSON.stringify(this.place==='dev-studio'?Object.fromEntries((['desk','rack'] as const).map(f=>[f,this.remote?.stations.get('studio-'+f)?.getObjectByName('studio-upgrade-'+f)?.visible===true])):null);this.canvas.dataset.salonStudioQA=JSON.stringify(this.remote?.root.userData.salonStudioQA??null);this.canvas.dataset.salonEquipmentQA=JSON.stringify(this.remote?.root.userData.salonEquipmentQA??null);this.canvas.dataset.salonModelQA=JSON.stringify(this.remote?.root.userData.salonModelQA??null);this.canvas.dataset.salonStaffQA=JSON.stringify(this.remote?.root.userData.salonStaffQA??null);this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove||!!this.heldReframe,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA(),bed:this.pets[id].bedPlacementQA()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),cigarette:this.actors[r].cigaretteQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
     if(this.place==='home')this.renovationCeilings?.camera(this.camera.position,this.controls.target,this.renovationPreview);
     if(this.visualSeconds-this.lampStamp>.25||this.place!=='home'){
       this.lampStamp=this.visualSeconds;

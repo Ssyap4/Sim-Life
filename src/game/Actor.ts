@@ -1033,7 +1033,7 @@ export class Actor {
     this.seatBlend = THREE.MathUtils.lerp(this.seatBlend,seated?1:0,1-Math.exp(-dt*(walking?18:9)));
     const weightTransfer = this.seatBlend*(1-this.seatBlend)*4;
     const transfer=seatTransfer(this.seatBlend,seated);
-    const care = this.activity === 'pet' || this.activity === 'brush' || this.activity === 'feed'||this.activity==='treat'||this.activity==='bathe';
+    const care = this.activity === 'pet' || this.activity === 'brush' || this.activity === 'feed'||this.activity==='treat'||this.activity==='bathe'||this.activity==='bedTogether';
     const breath = Math.sin(t * (asleep ? 1.35 : 1.85));
     let lean = this.pose === 'work' ? 0.26 : this.activity === 'cook' ? 0.14 : care ? 0.48 : 0;
     if (this.pose === 'sit' && !this.activity) lean = -0.08;
@@ -1457,6 +1457,8 @@ export class Actor {
           expression = .17;
           break;
         }
+        case 'bedTogether':
+          crouch=.55*(1-THREE.MathUtils.smoothstep(a,.5,2.4));lean=.55*(1-THREE.MathUtils.smoothstep(a,1,3.8));gaze=.35;expression=.25;leftY=rightY=-.55;leftZ=rightZ=.37;break;
         case 'play':
           expression = 0.42;
           leftY = -0.29 + Math.sin(a * 5) * 0.11;
@@ -2132,6 +2134,13 @@ export class Actor {
         .015+.035*Math.sin(a*2.5),.10+.012*Math.sin(a*5.2),-.03),alpha);
       this.aimHand(1,this.handDirection.set(0,-.5,-1)
         .applyAxisAngle(up,this.root.rotation.y),alpha);
+    } else if(this.petContact&&this.activity==='bedTogether'){
+      if(typeof this.petContact==='function')this.petContact(this.target);else this.target.copy(this.petContact);
+      const blend=Math.min(1,alpha*3)*(1-THREE.MathUtils.smoothstep(a,1.65,2.1));
+      for(const hand of [0,1] as const){
+        this.toolSurface.copy(this.target);this.toolSurface.x+=(hand===0?-.13:.13)*Math.cos(this.root.rotation.y);this.toolSurface.z-=(hand===0?-.13:.13)*Math.sin(this.root.rotation.y);this.toolSurface.y-=.11;
+        this.reach(hand,this.toolSurface,blend,.5);this.aimHand(hand,this.handDirection.set(0,-.28,1).applyAxisAngle(up,this.root.rotation.y),blend);
+      }
     } else if (this.petContact && (this.activity === 'brush' || this.activity === 'pet' || this.activity === 'feed' || this.activity === 'play'||this.activity==='treat'||this.activity==='bathe')) {
       // Follow the actual animal's saved position; strokes travel across the
       // coat rather than moving a hand in place beside the standing resident.

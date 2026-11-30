@@ -578,6 +578,8 @@ window.setInterval(() => {
   if(document.hidden)return;
   if (tasks.size) updateTaskProgress();
   if(active&&world&&net.isReady()&&!document.hidden&&taskPauseStart===null){
+    const lesson=world.dogTrainingArrival(active);
+    if(lesson)net.confirmDogTrainingArrival(lesson.startedAt,lesson.command,lesson.point);
     const own=tasks.get(active),other=active==='vlad'?'alina':'vlad',partner=tasks.get(other);
     if(own?.arrivalGroup!==undefined&&own.since===null&&!own.arrivalSent&&world.hasHomeArrival(active)&&(own.arrivalGroup<0||partner?.arrivalGroup===own.arrivalGroup&&world.hasHomeArrival(other))){
       own.arrivalSent=net.confirmPairArrival(own.taskId,own.arrivalGroup);
@@ -1561,7 +1563,7 @@ function openPetActions(pet: PetId | null = null): void {
         statusEl.textContent = 'Ухаживаем за питомцем…';
       }
       return sent;
-    },openCatPlay);
+    },openCatPlay,active);
 }
 
 function openPetBowlActions(pet: PetId): void {

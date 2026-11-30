@@ -44,7 +44,7 @@ import { applyAction } from './logic';
 import { electronicsModel } from "../src/shared/electronics";
 import { applyFoodAction, applyTakeoutMeal } from './food';
 import { cookingSeconds } from '../src/shared/cookingProgression';
-import { applyPetAction } from './pets';
+import { applyPetAction, assistedDogBedResult } from './pets';
 
 import {DUST_ROOMS,isDustRoom,initialDust} from '../src/shared/homeDust';
 import {dustRoute} from '../src/shared/dustRoute';
@@ -215,15 +215,15 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
   if (command.type === 'pet_action') {
     if (typeof command.pet !== 'string' || !own(PETS, command.pet) ||
         typeof command.action !== 'string' ||
-        !['feed', 'play', 'pet', 'brush','treat','fishTreat','bathe','loadFeeder'].includes(command.action)) return null;
+        !['feed', 'play', 'pet', 'brush','treat','fishTreat','bathe','loadFeeder','bedTogether'].includes(command.action)) return null;
     const pet = command.pet as PetId;
     const action = command.action as CareAction;
     if(action==='fishTreat'&&pet!=='simba')return null;
-    if(action==='bathe'&&pet!=='verdell')return null;
+    if((action==='bathe'||action==='bedTogether')&&pet!=='verdell')return null;
     return {
       command: { type: 'pet_action', pet, action },
       label: PET_ACTION_NAMES[action] + ': ' + PETS[pet].name,
-      durationMs: action==='bathe'?DOG_BATH_SECONDS*1000:action === 'play' ? 9_000 : (action==='treat'||action==='fishTreat')?6_000:5_000,
+      durationMs: action==='bedTogether'?5000:action==='bathe'?DOG_BATH_SECONDS*1000:action === 'play' ? 9_000 : (action==='treat'||action==='fishTreat')?6_000:5_000,
       resource: action==='bathe'?'bathtub':'pet:' + pet,
     };
   }
@@ -374,7 +374,7 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
     if(result.ok&&loc)Object.assign(result.state.characters[role],loc.route.path.at(-1)??loc.route.from,{pose:'work'});
     return result;
   }
-  if (command.type === 'pet_action') return applyPetAction(state, role, command.pet, command.action);
+  if (command.type === 'pet_action') return command.action==='bedTogether'&&command.placement?assistedDogBedResult(state,role,command.placement):applyPetAction(state, role, command.pet, command.action);
   if (command.type==='eat'||command.type==='eat_takeout'){
     if(command.type==='eat'&&command.drinkSeat){if(!isHomeDrink(command.recipe)||!isDrinkSeat(command.drinkSeat)||state.world.places[role]!=='home'||(command.furnitureId===undefined&&state.furnishing.soldFixtures?.includes(command.drinkSeat as 'sofa'|'officeChair')))return {ok:false,reason:'Место для напитка недоступно'};const seat=command.furnitureId===undefined?null:furnitureUseLocation(state,role,command.furnitureId,command.drinkSeat==='sofa'?'sofaRest':'officeChairSit');if(command.furnitureId!==undefined&&!seat)return {ok:false,reason:'Место для напитка недоступно'};const result=applyFoodAction(state,role,{type:'eat',recipe:command.recipe,drinkSeat:command.drinkSeat});if(result.ok&&seat)Object.assign(result.state.characters[role],seat.route.path.at(-1)??seat.route.from,{pose:'sit'});return result;}
     const purchased=command.furnitureId!==undefined||state.furnishing.soldFixtures?.includes('table');

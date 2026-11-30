@@ -48,6 +48,9 @@ export class PetActor {
   private bathElapsed=0;
   setBath(active:boolean){if(this.id!=='verdell')return;if(active&&!this.bathActive)this.bathElapsed=0;this.bathActive=active;}
   audioMotion(){return {routine:this.routine,settled:this.settled,walking:this.route.length>0,training:this.training,toy:this.toyIndex===undefined?undefined:this.toys[this.toyIndex]?.kind,reaction:this.reaction};}
+  syncTraining(t:import('../shared/dogTraining').TrainingAttempt){if(this.training?.awaitingArrival&&!t.awaitingArrival)this.settled=0;this.training=t;}
+  bedPlacementQA(){this.root.updateMatrixWorld(true);return {progress:this.dogBedProgress,assisted:!!this.dogBed?.assisted,body:this.root.children[0].getWorldPosition(new THREE.Vector3()).toArray(),walking:this.route.length>0};}
+  trainingArrivalReady(goal:FloorPoint):boolean{return this.root.visible&&!this.route.length&&!this.dogBedProgress&&!this.dogBedLeaving&&!this.reaction&&this.settled>.12&&Math.hypot(this.root.position.x-goal.x,this.root.position.z-goal.z)<.12&&(this.routine!=='fetch'||this.fetchPickedUp);}
   get bathPhase(){return this.bathLift<.95?'lift':this.bathElapsed<6?'wet':this.bathElapsed<16?'soap':'rinse';}
   private event:import('../shared/petPreferences').PetEvent|undefined;
   private training:import('../shared/dogTraining').TrainingAttempt|undefined;
@@ -580,7 +583,7 @@ export class PetActor {
       const yaw=this.dogBed.climbYaw;
       this.root.rotation.y+=Math.atan2(Math.sin(yaw-this.root.rotation.y),Math.cos(yaw-this.root.rotation.y))*(1-Math.exp(-dt*9));
     }
-    if(this.dogBedProgress>0&&this.dogBedProgress<1){pace=.7*THREE.MathUtils.smoothstep(this.dogBedProgress,0,.10)*(1-THREE.MathUtils.smoothstep(this.dogBedProgress,.78,1));travel+=this.dogBedProgress*2;}
+    if(this.dogBedProgress>0&&this.dogBedProgress<1){pace=(this.dogBed?.assisted?THREE.MathUtils.smoothstep(this.dogBedProgress,.5,.56):1)*.7*THREE.MathUtils.smoothstep(this.dogBedProgress,0,.10)*(1-THREE.MathUtils.smoothstep(this.dogBedProgress,.78,1));travel+=this.dogBedProgress*2;}
     this.clock += dt;
     if (this.hungerMarker?.visible) {
       this.hungerMarker.position.y = (this.id === 'verdell' ? 1.43 : 1.44) + Math.sin(this.clock * 3.1) * 0.045;
@@ -654,7 +657,7 @@ export class PetActor {
     const watching = this.idleGesture === 'observe' ? idleWeight : 0;
     const foodLook = this.idleGesture === 'hungryLook' ? idleWeight : 0;
     const playBow = this.idleGesture === 'playBow' ? idleWeight : 0;
-    const command=this.id==='verdell'&&this.routine==='train'&&!this.route.length?this.training:undefined;
+    const command=this.id==='verdell'&&this.routine==='train'&&!this.route.length&&!this.training?.awaitingArrival?this.training:undefined;
     const commandWeight=command?Math.min(1,this.settled*2):0;const trained=command?.success?commandWeight:0;
     const sit=trained*(command?.command==='sit'||command?.command==='paw'?1:0);const lie=trained*(command?.command==='lie'?1:0);
     const bark=trained*(command?.command==='bark'?Math.max(0,Math.sin(this.settled*8))**2:0);

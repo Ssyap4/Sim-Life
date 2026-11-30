@@ -1,7 +1,7 @@
 import {petAway} from '../src/shared/grooming';
 import {weatherAt} from '../src/shared/weather';
 import {freshFish} from '../src/shared/lake';
-import {chooseDogBed,currentDogBed,dogBedSleeping} from '../src/shared/dogBed';
+import {chooseDogBed,currentDogBed,dogBedSleeping,currentAssistedDogBed,manualDogBedPlan,type ManualDogBedPlacement} from '../src/shared/dogBed';
 import { HOUSE_ENTRY } from '../src/shared/home';
 import {discoverFurniture,furniturePreference,housePreferenceKey,type PetEvent} from '../src/shared/petPreferences';
 import {feedingStation,feedingOwnerPoint,loadFeeder,dispenseFeeder,dryRefills,feederReserve} from '../src/shared/petFeeders';
@@ -179,6 +179,28 @@ function findScratcher(state:GameState,explore=false) {
   return null;
 }
 
+/** A lesson belongs to a stationary trainer and a reachable nearby goal. */
+export function dogTrainingOwnerReady(state:GameState,routine:PetRoutine):boolean {
+  const t=routine.training,g=routine.goal;if(!t||!g)return false;
+  const owner=state.characters[t.role],geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+  return state.world.places[t.role]==='home'&&owner.pose==='idle'&&
+    Math.hypot(owner.x-g.x,owner.z-g.z)<1.95&&
+    pointIsClear(g,geometry.obstacles,geometry.floor);
+}
+/** The same client-owned arrival contract as resident tasks: no lesson time
+ * or XP can be earned until the real rendered dog has reached its goal. */
+export function confirmDogTrainingArrival(state:GameState,role:CharacterId,startedAt:unknown,command:unknown,point:unknown,now=gameMinutes(state.clock)):boolean{
+  const p=state.pets.verdell,r=p.routine,t=r?.training,g=r?.goal,q=point as Partial<FloorPoint>|undefined;
+  if(!r||!t?.awaitingArrival||t.role!==role||r.startedAt!==startedAt||t.command!==command||!g||!q||
+    typeof q.x!=='number'||typeof q.z!=='number'||!Number.isFinite(q.x)||!Number.isFinite(q.z)||
+    Math.hypot(q.x-g.x,q.z-g.z)>.12||now>=r.until||!dogTrainingOwnerReady(state,r)||
+    p.satiety<20||p.energy<15||p.bladder<18||petAway(state,'verdell'))return false;
+  delete t.awaitingArrival;
+  p.position={...g};
+  r.until=Math.ceil(now)+(t.command==='stay'?23:14);
+  state.revision++;
+  return true;
+}
 /** Called on the clock's isolated state. Routes are cosmetic, supplies are authoritative. */
 export function runPetRoutines(state: GameState, minutes: number, now: number,
   occupied: ReadonlySet<PetId>, random = Math.random, blocked?:(site:CatPerch)=>boolean, diners:ReadonlyMap<CharacterId,FloorPoint>=new Map()): void {
@@ -198,18 +220,18 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       .some(item=>item.id===pet.favoriteBedId))delete pet.favoriteBedId;
     if (previous) pet.position = sampleWalk(previous.route, (now - previous.startedAt) * PET_SPEED[id] / GAME_MINUTES_PER_REAL_SECOND).from;
     if ((id === 'verdell' && state.world.dogWalker) || occupied.has(id)||petAway(state,id)) {
-      if(!(id==='verdell'&&occupied.has(id)&&pet.routine?.kind==='bath'))delete pet.routine;
+      if(!(id==='verdell'&&occupied.has(id)&&(pet.routine?.kind==='bath'||pet.routine?.kind==='bedTogether'&&pet.routine.dogBed?.assisted)))delete pet.routine;
       continue;
     }
     // Furniture can be moved/sold while Simba is up on it: abandon that
     // contact immediately. Never let an obsolete surface survive the tick.
     if(id==='verdell'&&previous?.kind==='bedTogether'&&previous.dogBed){
-      const site=previous.equipment&&currentPetEquipment(state.furnishing,previous.equipment)&&currentDogBed(state,previous.equipment.id,previous.dogBed.bed);
+      const site=previous.dogBed.assisted&&previous.goal?currentAssistedDogBed(state,previous.dogBed.bed,previous.goal):previous.equipment&&currentPetEquipment(state.furnishing,previous.equipment)&&currentDogBed(state,previous.equipment.id,previous.dogBed.bed);
       const asleep=dogBedSleeping(state,previous.dogBed.bed);
       const hungry=pet.satiety<=40&&state.petBowls[id]>0||pet.bladder<=35||pet.satiety<20;
       if(site&&asleep)previous.dogBed.joined=true;
-      if(site&&!hungry&&(asleep||!previous.dogBed.joined&&previous.until>now)){
-        if(Math.hypot(pet.position.x-site.approach.x,pet.position.z-site.approach.z)<.04&&asleep)
+      if(site&&!hungry&&!previous.dogBed.awaitingPlacement&&(asleep||!previous.dogBed.joined&&previous.until>now)){
+        if(Math.hypot(pet.position.x-site.approach.x,pet.position.z-site.approach.z)<.04)
           pet.energy=clamp(pet.energy+minutes*.25);
         continue;
       }
@@ -234,14 +256,14 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       (previous?.kind!=='beg'||previous.until<=now)?ownerPetPoint(state,id,diningOwner!,diners.get(diningOwner!)):null;
     const invalidBeg=previous?.kind==='beg'&&(!wantBeg||!diners.has(previous.target===0?'vlad':'alina'));
     const invalidBowl=previous?.kind==='eat'&&(()=>{const target=previous.goal??petDestination(id,previous);return Math.hypot(target.x-station.goal.x,target.z-station.goal.z)>.035;})();
-    const invalidTraining=previous?.training&&(state.world.places[previous.training.role]!=='home'||!previous.goal||!pointIsClear(previous.goal,petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR).obstacles,HOME_FLOOR));
+    const invalidTraining=previous?.training&&!dogTrainingOwnerReady(state,previous);
     const invalidEvent=previous?.kind==='event'&&(previous.event==='welcome'||previous.event==='blink')&&(state.world.places[previous.target===0?'vlad':'alina']!=='home'||!previous.goal||Math.hypot(state.characters[previous.target===0?'vlad':'alina'].x-previous.goal.x,state.characters[previous.target===0?'vlad':'alina'].z-previous.goal.z)>2.4);
     const urgentInterrupt=previous && ['come','fetch','perch','scratch','toy','train','event'].includes(previous.kind) &&
       (pet.satiety<20||pet.energy<15||pet.bladder<18);
     if (previous && previous.until > now && !invalidPerch && !invalidEquipment && !invalidToy && !invalidBeg && !invalidTraining && !invalidBowl && !invalidEvent && !begRoute && !urgentInterrupt &&
         !(previous.kind === 'eat' && state.petBowls[id] === 0)) continue;
     if(previous?.training){
-      if(id==='verdell'&&!invalidTraining&&!urgentInterrupt&&previous.until<=now&&previous.goal&&Math.hypot(pet.position.x-previous.goal.x,pet.position.z-previous.goal.z)<.08)finishTraining(pet,previous.training);
+      if(id==='verdell'&&!previous.training.awaitingArrival&&!invalidTraining&&!urgentInterrupt&&previous.until<=now&&previous.goal&&Math.hypot(pet.position.x-previous.goal.x,pet.position.z-previous.goal.z)<.08)finishTraining(pet,previous.training);
     }else if (previous?.kind === 'eat' && !invalidBowl && state.petBowls[id] > 0&&(!station.item||Math.hypot(pet.position.x-station.goal.x,pet.position.z-station.goal.z)<.08)) {
       // The bowl — not a packet in household storage — pays for each meal.
       state.petBowls[id]--;
@@ -307,6 +329,16 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
         const picked=safeCatPerch(state,pet.position,false,Math.floor(random()*houses.length),
           site=>!site.entry||!prefer&&site.entry!==entry||Boolean(blocked?.(site)),prefer);
         if(picked){chosenPerch=picked.site;chosenRoute=picked.route;kind='perch';target=0;}
+      }
+    }
+    if(kind==='sleep'&&id==='verdell'&&previous?.kind!=='bedTogether'&&pet.satiety>=40&&pet.bladder>=35){
+      const sleeper=(['alina','vlad'] as const).find(r=>state.world.places[r]==='home'&&state.characters[r].pose==='sleep');
+      const chosen=(sleeper||random()<.45)&&chooseDogBed(state,sleeper??'alina');
+      if(chosen){
+        const {site,route}=chosen,stairs=state.furnishing.placed.find(i=>i.id===site.stairs)!;
+        const travel=Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.verdell);
+        pet.routine={kind:'bedTogether',target:0,startedAt:now,until:now+travel+90,route,goal:site.approach,equipment:petEquipmentRef(stairs),dogBed:{bed:site.bed,joined:dogBedSleeping(state,site.bed)}};
+        continue;
       }
     }
     if(kind==='sleep'){
@@ -427,13 +459,27 @@ export function applyCatPlay(source:GameState,role:CharacterId,toyId:unknown,dir
  }
  return {ok:false,reason:'В эту сторону мало места. Выбери другое направление или свободную площадку'};
 }
+/** Validate the same placement at task start and completion. The server
+ * only publishes the mattress routine after both participants arrive. */
+export function assistedDogBedResult(source:GameState,role:CharacterId,placement:ManualDogBedPlacement):PetResult{
+ const pet=source.pets.verdell,plan=manualDogBedPlan(source,role,placement);
+ if(!plan||source.world.dogWalker||petAway(source,'verdell'))return {ok:false,reason:'Нет свободного подхода к двуспальной кровати'};
+ if(pet.satiety<40||pet.bladder<35||pet.energy<15||pet.routine?.kind==='eat'||pet.routine?.kind==='toilet'||pet.routine?.training)return {ok:false,reason:'Сначала позаботься о потребностях Верделла'};
+ const next=structuredClone(source),dog=next.pets.verdell,now=Math.floor(gameMinutes(next.clock)),site=plan.site;
+ const old=dog.routine;
+ if(!old?.dogBed?.assisted||old.dogBed.bed!==site.bed||old.dogBed.awaitingPlacement){
+   dog.routine={kind:'bedTogether',target:0,startedAt:now,until:now+90,route:{from:site.approach,path:[]},goal:site.approach,dogBed:{bed:site.bed,joined:dogBedSleeping(next,site.bed),assisted:true}};
+ }
+ dog.position={...site.approach};Object.assign(next.characters[role],placement.owner,{pose:'idle'});next.revision++;
+ return {ok:true,state:next,message:'Алина уложила Верделла на кровать'};
+}
 /** Pets are family members. No real-time health penalties or forced purchases. */
 export function applyPetAction(
   source: GameState,
   role: CharacterId,
   pet: string,
   action: string,
-  blocked?:(site:CatPerch)=>boolean, random=Math.random,
+  blocked?:(site:CatPerch)=>boolean, random=Math.random, requireTrainingArrival=false,
 ): PetResult {
   if (!PET_IDS.some((id) => id === pet)) return { ok: false, reason: 'Неизвестный питомец' };
   const training=trainingCommand(action);
@@ -491,8 +537,8 @@ export function applyPetAction(
     const goal=fetch?.goal??near.point,route=fetch?.route??near.route;
     const yaw=Math.atan2(actor.x-goal.x,actor.z-goal.z);
     const travel=Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED[id]);
-    data.routine={kind:fetch?'fetch':'train',target:0,route,goal,startedAt:now,until:now+travel+(training==='stay'?23:14),...(fetch??{}),training:{command:training,success,role,yaw,practice:true}};
-    next.revision++;return {ok:true,state:next,message:'Верделл тренирует команду «'+DOG_COMMAND_NAMES[training]+'»'};
+    data.routine={kind:fetch?'fetch':'train',target:0,route,goal,startedAt:now,until:now+travel+(requireTrainingArrival?45:training==='stay'?23:14),...(fetch??{}),training:{command:training,success,role,yaw,practice:true,...(requireTrainingArrival?{awaitingArrival:true}:{})}};
+    next.revision++;return {ok:true,state:next,message:(requireTrainingArrival?'Верделл идёт к хозяину: ':'Верделл тренирует команду «')+DOG_COMMAND_NAMES[training]+(requireTrainingArrival?'':'»')};
   }
   // Commands are issued while the player stays put. They MUST NOT call
   // petCarePoint / teleport the human beside the animal.

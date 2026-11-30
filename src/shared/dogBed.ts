@@ -1,12 +1,12 @@
 import type {GameState,CharacterId} from './protocol';
-import {bedPose,isSleepBed,type SleepBedId} from './bedSleep';
+import {bedPose,isSleepBed,bedCapacity,type SleepBedId} from './bedSleep';
 import {FURNITURE_BY_ID,type PlacedFurniture} from './furniture';
 import {HOME_PLACEMENTS,HOME_FLOOR} from './home';
 import {placeObstacles} from './locations';
-import {pointIsClear,type FloorPoint} from '../game/navigation';
+import {pointIsClear,planWalk,type FloorPoint} from '../game/navigation';
 import {petNavigationGeometry,planPetRoute} from '../game/PetNavigation';
 export const DOG_STAIRS='pet-bed-stairs';
-export type DogBedSite={bed:SleepBedId;stairs:number;approach:FloorPoint;steps:{x:number;y:number;z:number}[];rest:{x:number;y:number;z:number};yaw:number;climbYaw:number;height:number};
+export type DogBedSite={bed:SleepBedId;stairs:number;approach:FloorPoint;steps:{x:number;y:number;z:number}[];rest:{x:number;y:number;z:number};yaw:number;climbYaw:number;height:number;assisted?:true};
 const delta=(x:number,z:number,yaw:number)=>({x:x*Math.cos(yaw)+z*Math.sin(yaw),z:-x*Math.sin(yaw)+z*Math.cos(yaw)});
 export function dogBedSites(s:GameState,stair:PlacedFurniture):DogBedSite[]{
  if(stair.sku!==DOG_STAIRS)return [];
@@ -44,6 +44,48 @@ export function dogBedSites(s:GameState,stair:PlacedFurniture):DogBedSite[]{
   sites.push({bed,stairs:stair.id,approach,steps,rest,yaw:pose.yaw+Math.PI,climbYaw:yaw+Math.PI,height});
  }
  return sites;
+}
+export type ManualDogBedPlacement={bed:SleepBedId;approach:FloorPoint;owner:FloorPoint};
+/** At the foot of a double bed the dog has a ground approach and the owner
+ * a separate standing lane. The lift is not an autonomous staircase. */
+function assistedSites(s:GameState,bed:SleepBedId){
+ const pose=bedPose(s,'alina',bed),item=bed==='starter'?undefined:s.furnishing.placed.find(i=>i.id===bed);
+ if(!pose||item&&bedCapacity(item)!==2)return [];
+ const info=item?FURNITURE_BY_ID.get(item.sku):undefined;
+ const center=item??HOME_PLACEMENTS.bed,length=info?.depth??2.70,width=info?.width??2.68;
+ const height=bed==='starter'?.91:pose.y-.11;
+ const world=(x:number,z:number)=>{const p=delta(x,z,pose.yaw);return {x:center.x+p.x,z:center.z+p.z};};
+ const rest={...world(0,length*.27),y:height};
+ const obstacles=placeObstacles('home',s.furnishing),geometry=petNavigationGeometry(obstacles,HOME_FLOOR);
+ const out:{site:DogBedSite;placement:ManualDogBedPlacement}[]=[];
+ if(s.pets.simba.routine?.perch?.key===(bed==='starter'?'starter:bed':'placed:'+bed))return out;
+ for(const side of [1,-1])for(const extra of [.45,.58,.70]){
+  const approach=world(side*Math.min(.44,width*.20),length/2+extra);
+  const owner=world(side*Math.min(1.19,width*.44),length/2+.31);
+  if(!pointIsClear(approach,geometry.obstacles,geometry.floor)||!pointIsClear(owner,obstacles,HOME_FLOOR))continue;
+  const gap=Math.hypot(owner.x-approach.x,owner.z-approach.z);
+  if(gap<.68||gap>1.05)continue;
+  const entry=world(side*Math.min(.78,width*.34),length*.44);
+  const steps=[{...approach,y:height+.17},{...entry,y:height+.17},{...rest,y:height},rest];
+  out.push({site:{bed,stairs:0,assisted:true,approach,steps,rest,yaw:pose.yaw+Math.PI,climbYaw:pose.yaw+Math.PI,height},placement:{bed,approach,owner}});
+ }
+ return out;
+}
+const matches=(a:FloorPoint,b:FloorPoint)=>Math.hypot(a.x-b.x,a.z-b.z)<.025;
+export function currentAssistedDogBed(s:GameState,bed:SleepBedId,approach:FloorPoint){
+ return assistedSites(s,bed).find(x=>matches(x.site.approach,approach))?.site;
+}
+export function manualDogBedPlan(s:GameState,role:CharacterId,requested?:ManualDogBedPlacement){
+ if(role!=='alina'||s.world.places[role]!=='home')return null;
+ const beds:SleepBedId[]=requested?[requested.bed]:[...(s.furnishing.soldFixtures?.includes('bed')?[]:['starter' as const]),...s.furnishing.placed.filter(i=>isSleepBed(i)&&bedCapacity(i)===2).map(i=>i.id)];
+ const obstacles=placeObstacles('home',s.furnishing),geometry=petNavigationGeometry(obstacles,HOME_FLOOR),actor=s.characters.alina;
+ const sites=beds.flatMap(b=>assistedSites(s,b)).filter(x=>!requested||matches(x.placement.approach,requested.approach)&&matches(x.placement.owner,requested.owner));
+ sites.sort((a,b)=>Number(dogBedSleeping(s,b.site.bed))-Number(dogBedSleeping(s,a.site.bed))||Math.hypot(actor.x-a.placement.owner.x,actor.z-a.placement.owner.z)-Math.hypot(actor.x-b.placement.owner.x,actor.z-b.placement.owner.z));
+ for(const {site,placement} of sites){
+  const route=planPetRoute(s.pets.verdell.position,site.approach,geometry),ownerRoute=planWalk(actor,placement.owner,obstacles,HOME_FLOOR);
+  if(route&&ownerRoute&&route.path.length<=60&&matches(route.path.at(-1)??route.from,site.approach)&&matches(ownerRoute.path.at(-1)??ownerRoute.from,placement.owner))return {site,placement,route,ownerRoute};
+ }
+ return null;
 }
 export function currentDogBed(s:GameState,stairs:number,bed:SleepBedId){
  const item=s.furnishing.placed.find(i=>i.id===stairs);

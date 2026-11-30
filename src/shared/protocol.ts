@@ -219,11 +219,12 @@ export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | 
   | { type: 'cook' | 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat }
   | { type: 'eat_takeout'; item: import('./food').TakeoutId; furnitureId?:number }
   | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink }
-  | { type: 'pet_action'; pet: import('./pets').PetId; action: Exclude<import('./pets').PetAction, 'buyFood' | 'call' | 'perch' | 'fetch' | 'mat' | 'scratch' | 'toy' | import('./dogTraining').DogTrainingAction> };
+  | { type: 'pet_action'; pet: import('./pets').PetId; action: Exclude<import('./pets').PetAction, 'buyFood' | 'call' | 'perch' | 'fetch' | 'mat' | 'scratch' | 'toy' | import('./dogTraining').DogTrainingAction>; placement?:import('./dogBed').ManualDogBedPlacement };
 
 export type ClientPacket = import('./diagnostics').DiagnosticBatch | import('./gameSettings').GameSettingsCommand | import('./workCoffee').WorkDrinkCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
   | { type: 'happiness_buy' | 'happiness_activate'; reward: RewardId }
   | { type: 'pair_arrival'; taskId:number; group:number }
+  | { type: 'dog_training_arrival'; startedAt:number; command:import('./dogTraining').DogCommand; point:Point }
   | { type: 'movie_invite'; genre: MediaGenre; food?:import('./food').MediaFood; selection?:import('./mediaCatalog').MediaSelection }
   | { type: 'movie_reply'; inviteId: number; accept: boolean }
   | { type: 'movie_withdraw'; inviteId: number }
