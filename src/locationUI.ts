@@ -339,7 +339,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           solo(destination);
         });
         const section=(key:string,label:string)=>fold('car-'+key,label,false);
-        const quick=element('div','car-shortcuts');quick.append(destinationButton('market'),destinationButton('cafe'),destinationButton('park'));options.append(quick);
+        const quick=element('div','car-shortcuts');
+        for(const [destination,label] of [['market','Продукты'],['cafe','Кафе'],['park','Парк']] as const){
+          const shortcut=button(PLACES[destination].icon+' '+label,()=>solo(destination));
+          shortcut.setAttribute('aria-label',PLACES[destination].name);
+          shortcut.dataset.carShortcut=destination;quick.append(shortcut);
+        }
+        options.append(quick);
         const lake=button('🏕️ Лесное озеро ›',()=>{carPage='lake';draw();panel.scrollTop=0;});lake.dataset.carPage='lake';options.append(lake);
         if(!mini){const resort=button('🏝️ Лазурный берег ›',()=>{carPage='resort';draw();panel.scrollTop=0;});resort.dataset.carPage='resort';options.append(resort);}
         const shopping=section('shopping','🛍️ Покупки и дела');for(const destination of ['clothing','electronics','petshop','buildshop'] as const)shopping.append(destinationButton(destination));

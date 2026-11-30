@@ -43,15 +43,26 @@ try {
     await check('.happiness-card small',12); await check('.happiness-actions button',13,44); await fit('#rewards'); await shot('rewards');
     await page.evaluate(()=>window.openCar('alina',true));
     await check('.car-shortcuts button',12,44); await fit('#location-panel'); await shot('car');
+    for(const destination of ['market','cafe','park']){
+      await page.evaluate(()=>window.openCar('alina',true));
+      await page.locator('[data-car-shortcut='+destination+']').tap();
+      const sent=await page.evaluate(()=>window.sent.at(-1));
+      assert.equal(sent.place,destination);assert.equal(sent.car,'mini');
+    }
     await page.evaluate(()=>window.openPet('verdell'));
     await check('.pet-action-group summary',14,44); await fit('#actions'); await shot('pet');
     await page.evaluate(()=>window.openMapQA());
     await check('.world-map-grid .action-button',13,44); await fit('#map'); await shot('map');
     await open('qa-inner-apps-postrelease');
     await page.evaluate(()=>window.openMarket());
-    await check('.market-description strong',14); await check('.market-adjust',18,44); await fit('.market-scroll'); await shot('market');
+    await check('.market-description strong',14); await check('.market-adjust',18,44); await fit('.market-scroll');
+    assert.ok(await page.locator('.market-card').evaluate(e=>e.clientHeight>=innerHeight*.85-2),'standalone market has sufficient height');
+    assert.ok(await page.locator('.market-scroll').evaluate(e=>e.clientHeight>=140),'catalog needs a usable scroll area');
+    await shot('market');
     await page.evaluate(()=>window.openCareer('vlad'));
-    await check('.career-project-nav button',12,44); await fit('#panel'); await shot('career');
+    await check('.career-project-nav button',12,44); await fit('#panel');
+    if(viewport.width<=380)assert.equal(await page.locator('.career-tabs').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
+    await shot('career');
     assert.deepEqual(errors,[]);
     await page.close();
     console.log('READABILITY_OK',engine.name(),viewport.width,viewport.height);
