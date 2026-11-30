@@ -135,6 +135,7 @@ export function watchElectronicsModels(group:THREE.Object3D,listener:VariantMode
 }
 export function electronicsVariants(kind:ElectronicsKind){
  const group=new THREE.Group(),models=new Map<ElectronicsId,THREE.Group>(),listeners:VariantModelListener[]=[];
+ let current:ElectronicsId|undefined;
  function select(id:ElectronicsId){
   if(ELECTRONICS[id]?.kind!==kind)throw Error('Incorrect electronics category '+id);
   let selected=models.get(id);
@@ -142,7 +143,7 @@ export function electronicsVariants(kind:ElectronicsKind){
    selected=buildElectronicsModel(id);models.set(id,selected);group.add(selected);
    for(const listener of listeners)listener(selected);
   }
-  for(const [key,m] of models)m.visible=key===id;
+  if(current!==id){for(const [key,m] of models)m.visible=key===id;current=id;}
   return selected;
  }
  selectors.set(group,{select,listeners});

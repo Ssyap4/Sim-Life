@@ -28,7 +28,7 @@ import { LandscapeHorizon } from './LandscapeHorizon';
 import {weatherAt} from '../shared/weather';
 import {applySeason} from './SeasonalPalette';
 import { WeatherArt } from './WeatherArt';
-import {isNotebookDesk,workstationLayout} from '../shared/furniture';
+import {isNotebookDesk,workstationLayout,furnishingGeometryKey} from '../shared/furniture';
 import { installedElectronics } from '../shared/electronics';
 import { gameAudio } from './GameAudio';
 import { cafeSeatAt } from '../shared/locations';
@@ -2767,7 +2767,7 @@ export class World {
     const changed = place !== this.place;
     this.localRole = role;
     this.household = state;
-    this.renovationArt?.apply(state.world.renovation,this.renovationPreview);this.syncRenovationLights();this.syncBathModels();
+    this.renovationArt?.apply(state.world.renovation,this.renovationPreview);this.syncBathModels();
     if(this.cameraQA){this.canvas.dataset.renovationInstalled=JSON.stringify(state.world.renovation?.surfaces??{});this.canvas.dataset.renovationModes=JSON.stringify(state.world.renovation?.lights??{});}
     // One delivered cup lives on the actual desk while that same order is active.
     const worker=(['vlad','alina'] as const).find(id=>state.activeShifts[id]?.homeDevice==='desktop'&&state.activeShifts[id]?.coffeeServed);
@@ -2787,7 +2787,7 @@ export class World {
     }
     const coffee=installedElectronics(state,role,'coffee');
     if(this.coffeeModels?.children[0])selectElectronicsVariant(this.coffeeModels.children[0],coffee);
-    const furnishingKey = JSON.stringify([state.furnishing?.placed ?? [],state.furnishing?.soldFixtures??[]]);
+    const furnishingKey = furnishingGeometryKey(state.furnishing);
     if(furnishingKey!==this.furnishedGeometryKey){
       const previousObstacles=[...this.obstacles];
       this.furnishedGeometryKey=furnishingKey;

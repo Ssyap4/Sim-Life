@@ -24,7 +24,7 @@ export class DustArt{
  sync(dust:HomeDust=initialDust()){
   this.layers.forEach((layer,i)=>{
    const value=dust[DUST_ROOMS[i].id]/DUST_MAX;
-   layer.visible=value>=.25;layer.material.opacity=Math.max(0,(value-.2)*.4);
+   const visible=value>=.25,opacity=Math.max(0,(value-.2)*.4);if(layer.visible!==visible)layer.visible=visible;if(layer.material.opacity!==opacity)layer.material.opacity=opacity;
   });
  }
 }

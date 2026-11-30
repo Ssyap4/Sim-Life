@@ -352,6 +352,12 @@ export function furnishingObstacles(state:Pick<FurnishingState,'placed'>):FloorR
   return state.placed.filter(item=>!isSurfaceDevice(item.sku)&&!FURNITURE_BY_ID.get(item.sku)?.walkable)
     .map(item=>furnitureFootprint(item,.30));
 }
+/** Only collision inputs. Finishes, mounted accessories and lamp modes
+ * must not invalidate expanded pet obstacles or trigger position recovery. */
+export function furnishingGeometryKey(state?:FurnishingState):string{
+ return JSON.stringify([(state?.placed??[]).filter(item=>!isSurfaceDevice(item.sku)&&!FURNITURE_BY_ID.get(item.sku)?.walkable)
+  .map(item=>[item.sku,item.x,item.z,item.rotation%2]),state?.soldFixtures??[]]);
+}
 export function isValidFurnishing(raw:unknown):raw is FurnishingState {
   if(!raw||typeof raw!=='object')return false;
   const state=raw as Partial<FurnishingState>;

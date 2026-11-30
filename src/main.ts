@@ -750,8 +750,9 @@ function renderClock(): void {
   const season = weatherTemperature(weather.temp)+' · '+date.season + ' · год ' + date.year +
     (speed > 1 ? ' · ×' + speed.toLocaleString('ru-RU') : '');
   clockTime.title = fullDate+' · '+WEATHER_INFO[weather.kind].name+' · '+weatherTemperature(weather.temp)+' · ветер '+weather.wind+' м/с';
-  clockFull.textContent = icon + ' ' + fullDate;
-  clockCompact.textContent = icon+' '+compactDate;
+  const fullText=icon+' '+fullDate,compactText=icon+' '+compactDate;
+  if(clockFull.textContent!==fullText)clockFull.textContent=fullText;
+  if(clockCompact.textContent!==compactText)clockCompact.textContent=compactText;
   if (clockSeason.textContent !== season) clockSeason.textContent = season;
   phone.refreshClock(clock);
 }
@@ -832,7 +833,7 @@ function render(reset = false): void {
     const illPets=PET_IDS.filter(id=>!!petHealth(state!,id).illness);
     const concern = new Set([...criticalPets,...hungryPets,...illPets]).size;
     const alert = petsBtn.querySelector<HTMLElement>('.pet-alert')!;
-    alert.textContent = String(concern);
+    if(alert.textContent!==String(concern))alert.textContent=String(concern);
     alert.hidden = concern === 0;
     petsBtn.classList.toggle('pets-urgent', criticalPets.length > 0||illPets.length>0);
     petsBtn.title = illPets.length?'Недомогание: '+illPets.map(id=>PETS[id].name).join(', '):criticalPets.length ? 'Сильно голодны: ' + criticalPets.map(id => PETS[id].name).join(', ')

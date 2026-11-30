@@ -161,10 +161,14 @@ export class PetActor {
     }
   }
 
+  private toyClearance?:{obstacles:readonly FloorRect[];floor:FloorRect;clear:boolean[]};
   setHomeToyAvailability(obstacles:readonly FloorRect[],floor:FloorRect,owned:readonly string[]=[]):void{
+    if(!this.toyClearance||this.toyClearance.obstacles!==obstacles||this.toyClearance.floor!==floor){
+      this.toyClearance={obstacles,floor,clear:this.toys.map((toy,i)=>pointIsClear(toy,obstacles,floor)&&pointIsClear(homeToyApproach(this.id,i),obstacles,floor))};
+    }
     for(let i=0;i<this.toys.length;i++){
       const model=this.homeToys.children[i],toy=this.toys[i];
-      if(model)model.visible='manual' in toy&&toy.manual?i===this.toyIndex&&!!this.manualToyPoint&&owned.includes(toy.id):(!('id' in toy)||owned.includes(toy.id))&&pointIsClear(toy,obstacles,floor)&&pointIsClear(homeToyApproach(this.id,i),obstacles,floor);
+      if(model)model.visible='manual' in toy&&toy.manual?i===this.toyIndex&&!!this.manualToyPoint&&owned.includes(toy.id):(!('id' in toy)||owned.includes(toy.id))&&this.toyClearance.clear[i];
     }
   }
   manualToyContact(target:THREE.Vector3){if(!this.manualToyPoint||this.toyIndex===undefined)return;const toy=this.toys[this.toyIndex],model=this.homeToys.children[this.toyIndex];if(!('manual' in toy)||!toy.manual||!model?.visible)return;model.getWorldPosition(target);target.y+=toy.manual==='wand'?.20:toy.manual==='laser'?.015:.07;return toy.manual;}
