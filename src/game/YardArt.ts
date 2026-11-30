@@ -270,9 +270,10 @@ function eveningGarden(parent:THREE.Group){
   // Warm white ambience after dusk: baked pool and emissive strips, no shadow lights.
   const warm=paintedMap('lounge-warm-pool-v3',128,128,ctx=>{const g=ctx.createRadialGradient(64,64,5,64,64,64);g.addColorStop(0,'rgba(255,222,167,.62)');g.addColorStop(.55,'rgba(255,199,123,.32)');g.addColorStop(1,'rgba(255,199,123,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);});
   if(warm){const pool=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({map:warm,transparent:true,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.scale.set(4.5,3.0,1);pool.position.set(-3.38,.023,6.77);pool.raycast=()=>{};night.add(pool);}
-  const stripMat=new THREE.MeshBasicMaterial({color:0xffdfac});
-  for(const z of [5.29,8.15]){const strip=new THREE.Mesh(cube,stripMat);strip.name='Warm evening strip';strip.position.set(-3.38,2.40,z);strip.scale.set(4.50,.022,.028);strip.raycast=()=>{};night.add(strip);}
-  for(const x of [-5.65,-1.11]){const strip=new THREE.Mesh(cube,stripMat);strip.position.set(x,2.40,6.72);strip.scale.set(.028,.022,2.86);strip.raycast=()=>{};night.add(strip);}
+  const stripMat=new THREE.MeshBasicMaterial({color:0xffdfac}),strips=new THREE.Group();
+  for(const z of [5.29,8.15]){const strip=new THREE.Mesh(cube,stripMat);strip.name='Warm evening strip';strip.position.set(-3.38,2.40,z);strip.scale.set(4.50,.022,.028);strips.add(strip);}
+  for(const x of [-5.65,-1.11]){const strip=new THREE.Mesh(cube,stripMat);strip.position.set(x,2.40,6.72);strip.scale.set(.028,.022,2.86);strips.add(strip);}
+  batchRigidParts(strips);for(const strip of [...strips.children]){strip.name='Warm evening strip';strip.raycast=()=>{};night.add(strip);}
   const glowCore=new THREE.MeshBasicMaterial({color:0xffd49a});
   const glass=new THREE.InstancedMesh(softCube,glowCore,YARD_WARM_LAMPS.length);glass.name='Lit lantern glass';glass.raycast=()=>{};const transform=new THREE.Object3D();
   for(const [i,p] of YARD_WARM_LAMPS.entries()){transform.position.set(p.x,1.24,p.z);transform.scale.set(.234,.286,.234);transform.updateMatrix();glass.setMatrixAt(i,transform.matrix);}

@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {withPickVertexCache} from '../../src/game/PickVertexCache';
+import {nearestPickHit} from '../../src/game/NearestPickHit';
 function skin(){
  const geometry=new THREE.PlaneGeometry(2,2,32,32),n=geometry.getAttribute('position').count;
  const indices=new Uint16Array(n*4),weights=new Float32Array(n*4);
@@ -29,6 +30,9 @@ test('exact skin hits are preserved across all touch rays with fewer vertex tran
  console.log('PICK_VERTEX_COMPARE',JSON.stringify({oldCalls,newCalls:calls,oldMs,newMs}));
  bone.position.x+=.1;mesh.updateMatrixWorld(true);mesh.computeBoundingSphere();
  assert.deepEqual(withPickVertexCache([mesh],cast),cast());
+ const nativeHits=cast().map(h=>h[0]);
+ const nearestHits=withPickVertexCache([mesh],()=>[-.7,-.4,-.1,0,.1,.4,.7,1.1,1.3].map(x=>{ray.set(new THREE.Vector3(x,.23,5),new THREE.Vector3(0,0,-1));const h=nearestPickHit(ray,[mesh]);return h&&{distance:h.distance,point:h.point.toArray(),face:h.faceIndex,uv:h.uv?.toArray()};}));
+ assert.deepEqual(nearestHits,nativeHits);
  assert.throws(()=>withPickVertexCache([mesh],()=>{throw Error('abort');}),/abort/);
  assert.equal(mesh.getVertexPosition,original);
  mesh.geometry.dispose();(mesh.material as THREE.Material).dispose();

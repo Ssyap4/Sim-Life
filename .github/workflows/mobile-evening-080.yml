@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/lake-054.test.ts server/tests/water-fire-0562.test.ts server/tests/mobile-touch-020.test.ts server/tests/pick-vertex-079.test.ts server/tests/rigid-batching-078.test.ts server/tests/renovation-069.test.ts server/tests/adaptive-graphics-076.test.ts
+      - run: npx tsx --test server/tests/mobile-evening-080.test.ts server/tests/cottage-lights-037.test.ts server/tests/lounge-polish-050.test.ts server/tests/yard-polish-0511.test.ts server/tests/diagnostics-077.test.ts server/tests/lake-054.test.ts server/tests/water-fire-0562.test.ts server/tests/mobile-touch-020.test.ts server/tests/pick-vertex-079.test.ts server/tests/rigid-batching-078.test.ts server/tests/renovation-069.test.ts server/tests/adaptive-graphics-076.test.ts
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -31,7 +31,10 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-point-light-080.mjs
       - run: node --import tsx scripts/qa-lighting-080.mjs
+      - run: node --import tsx scripts/qa-yard-touch-062.mjs
+      - run: node --import tsx scripts/qa-cozy-gifts-069.mjs
       - run: node --import tsx scripts/qa-car-055.mjs lake
         env:
           SIM_ARTIFACT_ONLY: '1'
@@ -41,7 +44,34 @@ jobs:
           name: mobile-evening-080-visuals
           path: |
             /tmp/simourhome-080-lighting
+            /tmp/simourhome-062-yard-touch
             /tmp/simlife-car-055-lake
+          if-no-files-found: ignore
+  lighting-experiments:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [stable, guarded]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-lighting-080.mjs
+        env:
+          LIGHTING_EXPERIMENT: ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-evening-080-${{ matrix.mode }}
+          path: /tmp/simourhome-080-lighting-${{ matrix.mode }}
           if-no-files-found: ignore
   full-regression:
     runs-on: ubuntu-24.04

@@ -54,7 +54,8 @@ export function buildCottageLights(scene:THREE.Scene){
  const bedroom=new THREE.PointLight(0xffc48c,0,11,2);
  bedroom.position.set(-6.5,2.55,-3.95);bedroom.castShadow=false;bedroom.visible=false;group.add(bedroom);
  const ceilingBatch=new THREE.Group(),poolBatch=new THREE.Group();group.add(ceilingBatch);glows.add(poolBatch);
- let last='',amount=0,bedroomReplaced=false;
+ let last='',amount=0,bedroomReplaced=false,stableLight=false;
+ function updateBedroom(){const lit=!bedroomReplaced&&amount>.04;bedroom.visible=stableLight||lit;bedroom.intensity=bedroomReplaced||stableLight&&!lit?0:amount*10;}
  const sources=new Set<THREE.BufferGeometry>([cube,drum,softCube,...[...originalPools.values()].map(m=>m.geometry)]);
  function rebuild(has:(id:RoomId)=>boolean){
   const replaced=(Object.keys(ceilingAnchors) as RoomId[]).filter(has);const key=replaced.join(',')||'stock';if(key===last)return;last=key;
@@ -63,13 +64,13 @@ export function buildCottageLights(scene:THREE.Scene){
   const poolGeos:THREE.BufferGeometry[]=[];for(const [id,p] of originalPools)if(!has(id)){p.updateMatrix();poolGeos.push(p.geometry.clone().applyMatrix4(p.matrix));}
   if(poolGeos.length){const geo=mergeGeometries(poolGeos);poolGeos.forEach(g=>g.dispose());if(geo)poolBatch.add(new THREE.Mesh(geo,glowMat));}
   batchRigidParts(ceilingBatch);for(const g of [ceilingBatch,poolBatch])g.traverse(o=>{if(o instanceof THREE.Mesh)o.raycast=()=>{};});
-  bedroomReplaced=has('bedroom');bedroom.visible=!bedroomReplaced&&amount>.04;bedroom.intensity=bedroomReplaced?0:amount*10;
+  bedroomReplaced=has('bedroom');updateBedroom();
  }
  rebuild(()=>false);scene.add(group);
- return {group,bedroom,setReplaced:rebuild,setLevel(level:number){
-  amount=THREE.MathUtils.clamp(level,0,1);
+ return {group,bedroom,setReplaced:rebuild,setLevel(level:number,stable=false){
+  stableLight=stable;amount=THREE.MathUtils.clamp(level,0,1);
   diffuser.emissiveIntensity=amount*1.25;
   glowMat.opacity=amount*.79;glows.visible=amount>.04;
-  bedroom.intensity=bedroomReplaced?0:amount*10;bedroom.visible=!bedroomReplaced&&amount>.04;
+  updateBedroom();
  }};
 }

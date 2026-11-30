@@ -15,7 +15,8 @@ const day=Array.from({length:360},(_,i)=>i+1).find(day=>{
  return weather.every(w=>w.kind==='clear'&&w.snow===0&&w.wind===weather[0].wind&&w.season===weather[0].season);
 });
 assert.ok(day,'same clear weather, season, ground and wind in all phases');
-const out='/tmp/simourhome-080-lighting';mkdirSync(out,{recursive:true});
+const mode=process.env.LIGHTING_EXPERIMENT??'baseline';assert.ok(['baseline','stable','guarded'].includes(mode));
+const out='/tmp/simourhome-080-lighting'+(mode==='baseline'?'':'-'+mode);mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'lighting-080-'));let browser,server;
 const report=[],errors=[];
 try{
@@ -32,7 +33,7 @@ try{
    if(window.__qaOverrideClock&&e.isTrusted&&typeof e.data==='string'&&JSON.parse(e.data).type==='clock_sync')e.stopImmediatePropagation();
   });}}
  };});
- await page.goto('http://127.0.0.1:'+server.port+'/?perfQA=1&cameraQA=1&sideWallsQA=1&gfx=full',{waitUntil:'domcontentloaded',timeout:60000});
+ await page.goto('http://127.0.0.1:'+server.port+'/?perfQA=1&cameraQA=1&sideWallsQA=1&gfx=full&lightingExperiment='+mode,{waitUntil:'domcontentloaded',timeout:60000});
  await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  const canvas=page.locator('#game-canvas');
@@ -48,18 +49,19 @@ try{
    const first=await canvas.evaluate(c=>JSON.parse(c.dataset.firstLightFrame));
    const samples=[];
    for(let i=0;i<3;i++){await page.waitForTimeout(700);samples.push(await canvas.evaluate(c=>JSON.parse(c.dataset.resourceReport)));}
+   const cadence=await page.evaluate(()=>new Promise(resolve=>{let previous=0;const times=[];function sample(t){if(previous)times.push(t-previous);previous=t;if(times.length<24)requestAnimationFrame(sample);else{times.sort((a,b)=>a-b);resolve({medianMs:times[12],p90Ms:times[21],maxMs:times[23]});}}requestAnimationFrame(sample);}));
    const camera=await canvas.evaluate(c=>JSON.parse(c.dataset.cameraPose));
    for(const r of [first,...samples]){
-    assert.equal(r.lightMinute,expected);assert.equal(r.weather,'clear');assert.equal(r.quality,'high');assert.ok(r.calls>0&&r.triangles>0&&r.programs>0);
+    assert.equal(r.lightMinute,expected);assert.equal(r.weather,'clear');assert.equal(r.quality,'high');assert.equal(r.lightingExperiment,mode);if(mode!=='baseline')assert.equal(r.lights.PointLight,3);assert.ok(r.calls>0&&r.triangles>0&&r.programs>0);
     assert.ok(Number.isFinite(r.cpuFrameMs)&&r.cpuFrameMs>=0);
     baseline??=r.buffer;assert.deepEqual(r.buffer,baseline);
    }
-   report.push({view,label,clock:expected,first,samples,camera:{eye:camera.eye,target:camera.target}});
+   report.push({view,label,clock:expected,first,samples,cadence,camera:{eye:camera.eye,target:camera.target}});
    await page.screenshot({path:join(out,view+'-'+label+'.png')});
   }
  }
  for(const view of ['living','yard-wide']){const rows=report.filter(r=>r.view===view);for(const r of rows.slice(1))assert.deepEqual(r.camera,rows[0].camera);}
  assert.deepEqual(errors,[]);
  console.log(JSON.stringify(report));
- writeFileSync(join(out,'report.json'),JSON.stringify({day,weather:phases.map(([,minute])=>weatherAt({day,minute})),report},null,2));
+ writeFileSync(join(out,'report.json'),JSON.stringify({mode,day,weather:phases.map(([,minute])=>weatherAt({day,minute})),report},null,2));
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

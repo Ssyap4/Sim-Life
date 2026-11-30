@@ -14,6 +14,8 @@ import {interiorLighting} from './InteriorAtmosphere';
 import {updateWater} from './WaterArt';
 import {isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeRestAction,isLakeCareAction,isLakeLeisureAction,lakeSwimFrame,LAKE_FIRE_SEAT_OFFSET,lakeCampFor,lakeSleepAnchor} from '../shared/lake';
 import {syncLakeTents,syncLakeCutaway} from './LakeArt';
+import {configureLightingExperiment} from './LightingExperiment';
+import {nearestPickHit} from './NearestPickHit';
 import {WORK_COFFEE_DROP} from '../shared/workCoffee';
 import {isVenueGame,venueStation} from '../shared/venue';
 import {fitnessExercise,fitnessBarItem} from '../shared/fitness';
@@ -2039,6 +2041,7 @@ export class World {
 
   private qaLightMinute?:number;
   private qaRenderedLightMinute?:number;
+  private readonly lightingExperiment=configureLightingExperiment(this.perfQA,location.search);
   setTimeOfDay(minute: number): void {
     if(this.cameraQA||this.perfQA)this.qaLightMinute=minute;
     const clock=clockAt(Math.max(0,minute));
@@ -2084,9 +2087,10 @@ export class World {
     if(this.scene.fog)this.scene.fog.color.copy(sky);
     const lampLevel=this.place==='home'?THREE.MathUtils.clamp(mix(begin.glow,end.glow)/1.36,0,1):0;
     this.lampNight=lampLevel;
-    this.roomGlow.intensity=lampLevel*12;
-    this.roomGlow.visible=lampLevel>.04;
-    this.cottageLamps?.setLevel(lampLevel);this.syncRenovationLights();
+    const stableHome=this.place==='home'&&this.lightingExperiment!=='baseline';
+    this.roomGlow.intensity=stableHome&&lampLevel<=.04?0:lampLevel*12;
+    this.roomGlow.visible=stableHome||lampLevel>.04;
+    this.cottageLamps?.setLevel(lampLevel,stableHome);this.syncRenovationLights();
     if(this.yard?.night)this.yard.night.visible=this.place==='home'&&(hour>=1135||hour<375);
     const solarAngle=(hour-360)/720*Math.PI;
     this.sun.position.set(-2.6+Math.cos(solarAngle)*6,
@@ -3090,18 +3094,28 @@ export class World {
       -((py-bounds.top)/bounds.height)*2+1);
     if(this.place==='home'&&!this.furnishingGhost&&this.navigation?.toyTap){this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);const target=this.raycaster.ray.intersectPlane(new THREE.Plane(THREE.Object3D.DEFAULT_UP,0),this.vector);if(target&&this.navigation.toyTap(target.x,target.z)){this.touchPulse(clientX,clientY,'select');return;}}
 
+    const setupStarted=diagnostics.start();
     const meshes=(this.place==='home'
       ? [...this.interactiveMeshes,...this.stationMeshes,...this.subjectMeshes,...(this.household&&courierVisit(this.household.world,this.neighborMinute)?.waiting?this.neighbors.courierMeshes():[])]
       : [...this.remoteMeshes,...this.subjectMeshes]).filter(visibleRayTarget);
+    const stage=(start:number|null,kind:number,rays=0)=>{if(start!==null){const ms=performance.now()-start;if(ms>=8)diagnostics.event('pickStage',ms,kind,meshes.length,rays);}};
+    stage(setupStarted,1);
+    let rays=0;
     const intersections=(px:number,py:number):THREE.Intersection|undefined=>{
+      rays++;
       this.raycaster.setFromCamera(ndc(px,py),this.camera);
-      return this.raycaster.intersectObjects(meshes,false)[0];
+      return nearestPickHit(this.raycaster,meshes);
     };
+    const cacheStarted=diagnostics.start();
     const hit=withPickVertexCache(meshes,()=>{
+    stage(cacheStarted,2);
+    const exactStarted=diagnostics.start();
     let hit=intersections(clientX,clientY);
+    stage(exactStarted,3,1);
     // On phones the target's invisible hit zone is larger than its model.
     // Extra ray casts run only if the exact tap missed, never every frame.
     if(!hit&&touch&&!this.furnishingGhost){
+      const fallbackStarted=diagnostics.start();
       let nearest: { hit:THREE.Intersection;score:number }|null=null;
       for(const [ox,oy] of [[-9,0],[9,0],[0,-9],[0,9],
         [-13,-13],[13,-13],[-13,13],[13,13]]){
@@ -3119,10 +3133,13 @@ export class World {
       hit=nearest?.hit;
       // Put the ray back on the actual finger location for walking.
       this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);
+      stage(fallbackStarted,4,rays-1);
     }
 
     return hit;
     });
+    const dispatchStarted=diagnostics.start();
+    try{
     const furnitureId:unknown=hit?.object.userData.furnitureId;
     if(this.place==='home'&&typeof furnitureId==='number'){
       this.touchPulse(clientX,clientY,'select');
@@ -3160,6 +3177,7 @@ export class World {
         this.navigation?.pondTap?.();
       }
     }
+    }finally{stage(dispatchStarted,5,rays);}
   }
 
   private residentDistrictFrame(point:Point,compact:boolean):Frame {
@@ -3984,7 +4002,7 @@ export class World {
       this.scene.traverseVisible(o=>{if(o instanceof THREE.Light){lights[o.type]=(lights[o.type]??0)+1;if(o.intensity>0)lit[o.type]=(lit[o.type]??0)+1;}});
       const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
-        lights,lit,weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
+        lights,lit,lightingExperiment:this.lightingExperiment,weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
       this.canvas.dataset.resourceReport=JSON.stringify(report);
       if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }
