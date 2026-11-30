@@ -83,8 +83,24 @@ try{
  await page.getByText('Согласовано: '+decision.title,{exact:true}).waitFor({state:'visible',timeout:15000});
  await page.locator('#location-panel').getByRole('button',{name:SALON_SERVICES[service].name,exact:true}).tap();
  await capture(service,'hands','02-care');await capture(service,'brush','03-brush');await waitSnapshot(2);
- await send({type:'local_activity',station:'salon-chair',action:'salonFinish'});
- await capture('salonFinish','dryer','04-dryer');await capture('salonFinish','brush','05-style');await waitSnapshot(3);
+ // The finish task is only 14 game-action seconds. Set the close camera
+ // before starting, then sample each real tool phase without two redundant
+ // camera transitions/screenshot round trips per phase on software WebGL.
+ // Preserve the original task duration, arrival gate and outcome assertions.
+ await page.evaluate(()=>{document.querySelector('#game-canvas').dataset.salonPortraitQA='contact';document.querySelector('#location-panel').style.visibility='hidden';});
+ try{
+  await send({type:'local_activity',station:'salon-chair',action:'salonFinish'});
+  for(const [tool,name] of [['dryer','04-dryer'],['brush','05-style']]){
+   const qa=await page.waitForFunction(tool=>{
+    const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.cameraPose),a=JSON.parse(el.dataset.yardQA).actors.alina.salon,m=JSON.parse(el.dataset.salonModelQA??'null');
+    return q.eye.every((n,i)=>Math.abs(n-[3.5,1.98,-2.34][i])<.025)&&a.step==='salonFinish'&&a.tool===tool&&a.held&&Number.isFinite(a.error)&&a.error<.09?{motion:a,model:m}:null;
+   },tool,{timeout:20000}).then(h=>h.jsonValue());
+   assert.equal(qa.model?.model,'blender');assert.equal(qa.model?.client,client);
+   samples.push({step:'salonFinish',tool,...qa.motion,model:qa.model});
+   await page.screenshot({path:join(out,name+'-contact.png')});
+  }
+ }finally{await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.salonPortraitQA;document.querySelector('#location-panel').style.visibility='';});}
+ await waitSnapshot(3);
  await page.waitForFunction(client=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.salonModelQA??'null');return q?.client===client&&q.model==='blender'&&q.phase===3;},client,{timeout:10000});
  await page.screenshot({path:join(out,'06-result.png')});
  await portrait('front','07-after-face');await portrait('back','08-after-hair');

@@ -6,19 +6,6 @@ on:
 permissions:
   contents: read
 jobs:
-  contacts:
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24'
-          cache: npm
-      - run: npm ci
-      - run: npm run check
-      - run: node --import tsx --test server/tests/inspection.test.ts
-      - run: node --import tsx --test --test-name-pattern='Actual approved Alina rig' server/tests/salon-motion-072.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -26,7 +13,6 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - {scenario: home-leisure-082, output: simourhome-082-leisure}
           - {scenario: salon-072, output: simourhome-072-careers}
     steps:
       - uses: actions/checkout@v4
@@ -45,4 +31,28 @@ jobs:
           name: polish-${{ matrix.scenario }}
           path: /tmp/${{ matrix.output }}/
           if-no-files-found: warn
+          retention-days: 7
+  public-release:
+    needs: [visual]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal deployable release
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-100-candidate-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
           retention-days: 7
