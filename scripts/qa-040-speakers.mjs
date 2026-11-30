@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -20,7 +21,7 @@ try{
  await page.locator('.enter-button').waitFor({timeout:60000});await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await page.waitForTimeout(2000);await page.screenshot({path:join(out,'devices-home.jpg'),type:'jpeg',quality:85});
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=speakers]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'speakers','click');
  const info=page.locator('.phone-info'),card=info.locator('article').filter({hasText:'Яндекс Станция 3'});
  assert.ok(await card.count());assert.ok(await info.locator('article').filter({hasText:'Apple HomePod'}).count());
  await card.getByLabel('Жанр музыки').selectOption('house');

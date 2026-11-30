@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -44,7 +45,7 @@ try{
  await send(v,{type:'approach',place:'buildshop',station:'build-exit'});
  await snap(v,()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.places.vlad==='home'&&p.state.world.renovation?.samples.length===10));
  await v.locator('#car-ride').waitFor({state:'hidden',timeout:30000});
- async function open(p){await p.locator('#phone-btn').tap();await p.locator('[data-phone-app=renovation]').tap();await panel(p).locator('[data-renovation-room]').waitFor();}
+ async function open(p){await p.locator('#phone-btn').tap();await openPhoneApp(p,'renovation','tap');await panel(p).locator('[data-renovation-room]').waitFor();}
  async function choose(p,room,kind,sku){await panel(p).locator('[data-renovation-room]').selectOption(room);await panel(p).locator('[data-renovation-kind='+kind+']').tap();await panel(p).locator('[data-renovation-sku]').selectOption(sku);}
  await open(v);await choose(v,'bedroom','wall','wall-linen-sage');
  await panel(v).locator('[data-renovation-preview]').tap();

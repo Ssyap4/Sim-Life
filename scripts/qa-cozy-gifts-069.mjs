@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -31,7 +32,7 @@ try{
  await lampTap(a,'off');for(const p of [v,a])await expectLamp(p,null,0);
  for(const p of [v,a])await focus(p,2);await shot(v,'cozy-sofa-390');await shot(a,'cozy-sofa-320');
  for(const p of [v,a])await p.locator('#game-canvas').evaluate(c=>delete c.dataset.cozyView);
- await v.locator('#phone-btn').tap();await v.locator('[data-phone-app=relationship]').tap();
+ await v.locator('#phone-btn').tap();await openPhoneApp(v,'relationship','tap');
  await v.locator('[data-gift-shortcut]').tap();await v.locator('[data-social-action=giftBear]').waitFor();await shot(v,'gift-menu-390');
  for(const p of [v,a])await p.locator('#game-canvas').evaluate(c=>{c.dataset.cozyGiftView='1';window.__giftPhases={};const watch=new MutationObserver(()=>{try{const d=JSON.parse(c.dataset.yardQA||'{}');for(const r of ['vlad','alina']){const g=d.actors?.[r]?.care?.gift;if(g?.id==='giftBear'&&g.visible)window.__giftPhases[r]=true;}}catch{}});watch.observe(c,{attributes:true,attributeFilter:['data-yard-q-a','data-yard-qa']});});
  await v.bringToFront();await v.locator('[data-social-propose=giftBear]').tap();await a.bringToFront();await a.locator('[data-social-reply="0"]').tap({timeout:35000});

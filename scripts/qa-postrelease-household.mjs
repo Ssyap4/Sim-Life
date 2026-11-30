@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -42,7 +43,11 @@ async function run(mode){
   await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
   await page.waitForFunction(()=>!!document.querySelector('#game-canvas')?.dataset.yardQA,undefined,{timeout:40000});
   if(mode==='stairs'){
-   await page.locator('#phone-btn').tap();await page.locator('[data-phone-app=furnishing]').tap();
+   await page.locator('#phone-btn').tap();
+   assert.equal(await page.locator('.phone-folder').count(),6);await page.screenshot({path:join(out,'09-phone-home.png')});
+   await page.locator('[data-phone-folder=work]').tap();await page.screenshot({path:join(out,'10-phone-work.png')});
+   await openPhoneApp(page,'education','tap');await page.locator('[data-education-scope=career]').waitFor();await page.locator('[data-phone-back]').tap();assert.ok(await page.locator('[data-phone-app=jobs]').isVisible());
+   await page.locator('[data-phone-back]').tap();await openPhoneApp(page,'furnishing','tap');
    await page.locator('#furnishing-overlay [data-tab=storage]').tap();
    await page.locator('[data-furniture-id=999]').getByRole('button',{name:/Разместить/}).tap();
    const placement=page.locator('#furnishing-placement');await placement.waitFor({state:'visible'});

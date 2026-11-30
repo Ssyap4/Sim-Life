@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {recordRecipe,recordCatch} from '../src/shared/personalCollections.ts';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
@@ -22,7 +23,7 @@ try{
  await page.locator('.enter-button').waitFor({timeout:60000});
  await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=relationship]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'relationship','click');
  await page.getByRole('button',{name:'Семейный дневник ↓'}).click();
  const journal=page.locator('.family-journal');
  assert.equal(await journal.locator('.journal-list article').count(),12);
@@ -41,11 +42,11 @@ try{
  await heritage.getByText('Наши прогулки',{exact:false}).waitFor();
  await heritage.locator('article').filter({hasText:'Наши прогулки'}).getByText('Уже стало вашей традицией',{exact:true}).waitFor();
  await heritage.scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'traditions.png')});
- await page.locator('[data-phone-back]').click();await page.locator('[data-phone-app=weekends]').click();
+ await page.locator('[data-phone-back]').click();await openPhoneApp(page,'weekends','click');
  await page.locator('[data-weekend-preset=date]').click();
  await page.locator('[data-weekend-pick=dance]').waitFor();
  await page.locator('[data-weekend-propose]').scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'new-plans.png')});
- await page.locator('[data-phone-back]').click();await page.locator('[data-phone-app=profiles]').click();
+ await page.locator('[data-phone-back]').click();await openPhoneApp(page,'profiles','click');
  const profile=page.locator('.resident-profile');
  for(const width of [320,390,430]){
   await page.setViewportSize({width,height:width===320?568:width===390?844:932});
@@ -58,7 +59,7 @@ try{
    await page.screenshot({path:join(out,'profile-'+id+'-'+width+'.png')});
   }
  }
- await page.locator('[data-phone-back]').click();await page.locator('[data-phone-app=autonomy]').click();
+ await page.locator('[data-phone-back]').click();await openPhoneApp(page,'autonomy','click');
  assert.equal(await page.locator('.autonomy-phone-card').count(),2);
  assert.equal(await page.locator('[data-autonomy=alina]').count(),0);
  await page.locator('.autonomy-phone-card').nth(1).getByRole('button',{name:'Открыть профиль'}).click();

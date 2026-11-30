@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts server/tests/workCoffee053.test.ts server/tests/petTraffic.test.ts server/tests/doorway-recovery-074.test.ts server/tests/nearbyTalk038.test.ts server/tests/coffee.test.ts server/tests/coffee-machines.test.ts server/tests/social.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/furniture-coop-postrelease.test.ts server/tests/furniture-functionality-network.test.ts server/tests/sharedActivities038.test.ts server/tests/educationCurriculum.test.ts server/tests/education-career-postrelease.test.ts server/tests/wishes-019.test.ts server/tests/emotions037.test.ts server/tests/personalities-027-v3.test.ts
+      - run: node --import tsx --test server/tests/phone-launcher-postrelease.test.ts server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts server/tests/workCoffee053.test.ts server/tests/petTraffic.test.ts server/tests/doorway-recovery-074.test.ts server/tests/nearbyTalk038.test.ts server/tests/coffee.test.ts server/tests/coffee-machines.test.ts server/tests/social.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/furniture-coop-postrelease.test.ts server/tests/furniture-functionality-network.test.ts server/tests/sharedActivities038.test.ts server/tests/educationCurriculum.test.ts server/tests/education-career-postrelease.test.ts server/tests/wishes-019.test.ts server/tests/emotions037.test.ts server/tests/personalities-027-v3.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -59,6 +59,14 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-social-scroll-074.mjs
       - run: node --import tsx scripts/qa-education-postrelease.mjs
+      - run: node --import tsx scripts/qa-phone-postrelease.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: phone-ui-visual
+          path: /tmp/simourhome-phone-ui/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

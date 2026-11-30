@@ -78,6 +78,7 @@ import './glass-hud.css';
 import './weekends.css';
 import './family-life.css';
 import './mobile-refinement-062.css';
+import './phone-launcher.css';
 import type { World } from './game/World';
 import { LiveConnection } from './core/network';
 import { GameClockDisplay } from './core/gameClock';

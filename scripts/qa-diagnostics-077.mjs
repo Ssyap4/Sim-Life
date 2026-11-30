@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,existsSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -41,7 +42,7 @@ try{
  assert.ok(rows.every(r=>r.role==='vlad'&&r.events.length<=48));
  if(process.env.REQUIRE_GL_PROBE==='1')assert.ok(rows.some(r=>r.events.some(e=>e[1]==='glProbe'&&e[2]>0)),'WebGL probe not installed: '+JSON.stringify(rows.flatMap(r=>r.events).filter(e=>['glProbe','bufferDrop','glStall'].includes(e[1]))));
  if(process.env.REQUIRE_BAKED_ROOTS==='1')assert.ok(rows.some(r=>r.events.some(e=>e[1]==='hairFit'&&e[3]===1)),'Prepared hair root path did not run');
- await page.locator('#phone-btn').tap();await page.locator('#phone-overlay [data-phone-app=gameSettings]').tap();
+ await page.locator('#phone-btn').tap();await openPhoneApp(page,'gameSettings','tap');
  await page.getByRole('button',{name:'Остановить диагностику',exact:true}).tap();
  await page.locator('.diagnostic-indicator').waitFor({state:'detached'});
  assert.equal(new URL(page.url()).searchParams.has('diagnostics'),false);

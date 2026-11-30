@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -26,7 +27,7 @@ try{for(const place of ['clinic','work-clinic']){
   await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
   await page.waitForTimeout(2600);await page.screenshot({path:join(out,place+'.jpg'),type:'jpeg',quality:90});
   assert.ok(await page.locator('#needs-toggle').evaluate(e=>e.classList.contains('health-alert')));
-  await page.locator('#phone-btn').click();await page.locator('[data-phone-app=health]').click();
+  await page.locator('#phone-btn').click();await openPhoneApp(page,'health','click');
   const info=page.locator('.phone-info');assert.ok(await info.getByText('Моё здоровье').isVisible());assert.equal(await info.getByRole('button',{name:'Записать к ветеринару'}).count(),2);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await page.screenshot({path:join(out,place+'-phone.jpg'),type:'jpeg',quality:90});assert.deepEqual(errors,[]);
  }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

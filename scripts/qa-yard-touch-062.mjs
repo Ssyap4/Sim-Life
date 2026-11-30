@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -48,13 +49,13 @@ try{
     for(const [width,height] of [[320,568],[360,780],[390,844],[430,932]]){
      await page.setViewportSize({width,height});await page.waitForTimeout(500);
      for(const b of [up,reset]){if(await b.isVisible()){const bb=await b.boundingBox();assert.ok(bb.width>=43&&bb.height>=43);}}
-     await phone.tap();await page.locator('[data-phone-app=profiles]').tap();
+     await phone.tap();await openPhoneApp(page,'profiles','tap');
      assert.equal(await up.isVisible(),false);assert.equal(await reset.isVisible(),false);
      const tabs=page.locator('.profile-tabs').first();assert.ok(await tabs.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
      await page.screenshot({path:join(out,'phone-'+width+'.png')});
      await page.locator('[data-phone-close]').tap();
     }
-    await page.setViewportSize({width:390,height:844});await phone.tap();await page.locator('[data-phone-app=profiles]').tap();
+    await page.setViewportSize({width:390,height:844});await phone.tap();await openPhoneApp(page,'profiles','tap');
     const tab=page.locator('[data-profile-role=alina]'),box=await tab.boundingBox();assert.ok(box);
     await tab.evaluate(el=>el.dataset.heldQa='original');
     const cdp=await page.context().newCDPSession(page);

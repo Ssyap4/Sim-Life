@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
@@ -17,18 +18,18 @@ try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const errors=[];
  async function login(role,width,height){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});pages.push(p);p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.port+'/',{waitUntil:'domcontentloaded',timeout:60000});await p.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:70000});await p.locator('[data-role='+role+']').first().click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});return p;}
- async function open(p){await p.locator('#phone-btn').click();await p.locator('[data-phone-app=messages]').click();await p.locator('.family-chat').waitFor();}
+ async function open(p){await p.locator('#phone-btn').click();await openPhoneApp(p,'messages','click');await p.locator('.family-chat').waitFor();}
  async function send(p,text){await p.getByRole('textbox',{name:'Сообщение',exact:true}).fill(text);await p.getByRole('button',{name:'Отправить',exact:true}).click();await p.locator('.chat-bubble.mine').getByText(text,{exact:true}).waitFor();await p.waitForFunction(()=>document.querySelector('.family-chat-compose textarea').value==='');}
  async function shot(p,name){for(let i=0;i<8;i++){const close=p.locator('.notice-close').first();if(!await close.isVisible())break;await close.evaluate(el=>el.click());}assert.ok(await p.locator('.family-chat').evaluate(el=>el.scrollWidth<=el.clientWidth+1));const bytes=await p.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:75});const b=bytes.toString('base64');for(let i=0;i<b.length;i+=3000)console.log('QA_IMAGE '+name+' '+b.slice(i,i+3000));}
  const v=await login('vlad',390,844);await open(v);await send(v,'Алин, захвати по дороге молоко ♡');
- const a=await login('alina',320,568);await a.locator('#phone-btn').click();await a.locator('[data-chat-unread]').getByText('1',{exact:true}).waitFor();await a.locator('[data-phone-app=messages]').click();await a.locator('.chat-bubble.theirs').getByText('Алин, захвати по дороге молоко ♡',{exact:true}).waitFor();await v.getByText('Прочитано',{exact:false}).waitFor();
+ const a=await login('alina',320,568);await a.locator('#phone-btn').click();await a.locator('[data-chat-unread]').getByText('1',{exact:true}).waitFor();await openPhoneApp(a,'messages','click');await a.locator('.chat-bubble.theirs').getByText('Алин, захвати по дороге молоко ♡',{exact:true}).waitFor();await v.getByText('Прочитано',{exact:false}).waitFor();
  await send(a,'Хорошо! Буду дома скоро :)');
  await v.locator('.chat-bubble.theirs').getByText('Хорошо! Буду дома скоро :)',{exact:true}).waitFor();
  assert.equal(messagesFor(files.load()).items.length,2);
- await a.getByRole('textbox',{name:'Сообщение',exact:true}).fill('Черновик');await a.locator('[data-phone-back]').click();await a.locator('[data-phone-app=messages]').click();assert.equal(await a.getByRole('textbox',{name:'Сообщение',exact:true}).inputValue(),'Черновик');
+ await a.getByRole('textbox',{name:'Сообщение',exact:true}).fill('Черновик');await a.locator('[data-phone-back]').click();await openPhoneApp(a,'messages','click');assert.equal(await a.getByRole('textbox',{name:'Сообщение',exact:true}).inputValue(),'Черновик');
  await shot(v,'vlad-390');await shot(a,'alina-320');assert.deepEqual(errors,[]);
  console.log('Two mobile clients: chat, offline delivery, receipt, draft passed');
- await v.locator('[data-phone-back]').click();await v.locator('[data-phone-app=album]').click();await v.getByRole('button',{name:'📷 Сделать фото',exact:true}).click();
+ await v.locator('[data-phone-back]').click();await openPhoneApp(v,'album','click');await v.getByRole('button',{name:'📷 Сделать фото',exact:true}).click();
  await v.locator('.photo-mode').waitFor({state:'visible'});await v.getByRole('button',{name:'📷 Снять',exact:true}).click();
  await v.getByRole('textbox',{name:'Подпись к фото'}).waitFor();
  const picture=v.locator('.family-album img').first();
@@ -38,7 +39,7 @@ try{
  await v.getByRole('textbox',{name:'Подпись к фото'}).fill('Наш первый кадр');
  await v.getByRole('button',{name:'Сохранить в альбом',exact:true}).click();
  await v.locator('.album-tile').getByText('Наш первый кадр',{exact:true}).waitFor();assert.equal(albumFor(files.load()).length,1);
- await a.locator('[data-phone-back]').click();await a.locator('[data-phone-app=album]').click();await a.locator('.album-tile').getByText('Наш первый кадр',{exact:true}).click();
+ await a.locator('[data-phone-back]').click();await openPhoneApp(a,'album','click');await a.locator('.album-tile').getByText('Наш первый кадр',{exact:true}).click();
  await a.locator('.family-album img').waitFor();assert.equal(await a.locator('.family-album img').getAttribute('src'),stats.src);
  assert.equal(await a.getByText('Удалить мой снимок',{exact:true}).count(),0);
  for(const [p,name] of [[a,'album-alina-320'],[v,'album-vlad-390']]){

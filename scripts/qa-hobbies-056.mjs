@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -31,7 +32,7 @@ try{
   await page.waitForFunction(({action,activity})=>window.__packets.some(p=>p.type==='snapshot'&&p.state.familyLife?.hobbies.vlad[activity]?.unique.includes(action)),{action,activity},{timeout:75000});
   assert.ok(files.load().familyLife.hobbies.vlad[activity].unique.includes(action));assert.equal(files.load().familyLife.displayWorks[String(id)],action);await page.waitForTimeout(800);await shot('hobby-finished-'+activity);
  }
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=hobbies]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'hobbies','click');
  await page.getByText('В коллекции',{exact:true}).first().waitFor();await shot('hobby-collection');
  assert.deepEqual(errors,[]);console.log('Remaining hobby task completed, animated, and persisted in personal collection');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

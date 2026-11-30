@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -23,7 +24,7 @@ try{
  await page.locator('.enter-button').waitFor({timeout:60000});await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await page.waitForTimeout(2600);await page.screenshot({path:join(out,'club.jpg'),type:'jpeg',quality:90});
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=fitness]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'fitness','click');
  const info=page.locator('.phone-info');assert.equal(await info.getByRole('button',{name:/Лёгкое кардио/}).count(),1);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  assert.ok(await info.getByRole('button',{name:/Лёгкое кардио/}).evaluate(el=>el.getBoundingClientRect().height>=40));

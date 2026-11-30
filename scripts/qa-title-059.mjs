@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -42,11 +43,14 @@ try{
    if(secure)await page.locator('#access-code').fill(files.access.alina);
    await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
    await page.locator('#phone-btn').click();
-   assert.equal(await page.locator('.phone-group-title').count(),6);
+   assert.equal(await page.locator('[data-phone-folder]:not([data-phone-folder=all])').count(),6);
+   assert.equal(await page.locator('[data-phone-app]').count(),6);
+   await page.locator('[data-phone-folder=all]').click();
    const appIds=await page.locator('[data-phone-app]').evaluateAll(els=>els.map(e=>e.dataset.phoneApp));
-   assert.equal(appIds.length,28);assert.equal(new Set(appIds).size,28);
+   assert.equal(appIds.length,34);assert.equal(new Set(appIds).size,34);
+   await page.locator('[data-phone-back]').click();
    await shot('phone');
-   await page.locator('[data-phone-app=audio]').click();
+   await openPhoneApp(page,'audio','click');
    assert.ok(await page.locator('.phone-info').isVisible());assert.ok(!(await page.locator('.phone-grid').isVisible()));
    await page.locator('[data-phone-back]').click();assert.ok(await page.locator('.phone-grid').isVisible());
    assert.deepEqual(errors,[]);console.log('TITLEQA_OK',name,fit);

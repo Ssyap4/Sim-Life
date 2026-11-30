@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -21,12 +22,12 @@ try{
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await page.waitForTimeout(2200);
  await page.screenshot({path:join(out,'dusty-home.jpg'),type:'jpeg',quality:84});
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=home]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'home','click');
  const info=page.locator('.phone-info');assert.equal(await info.locator('progress').count(),10);
  assert.ok((await info.innerText()).includes('25%'));assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
  await page.screenshot({path:join(out,'dust-phone.jpg'),type:'jpeg',quality:85});
  await info.getByRole('button',{name:'Убрать комнату'}).first().click();
- await page.waitForTimeout(6000);await page.locator('#phone-btn').click();await page.locator('[data-phone-app=home]').click();
+ await page.waitForTimeout(6000);await page.locator('#phone-btn').click();await openPhoneApp(page,'home','click');
  assert.equal(await info.locator('progress').first().getAttribute('value'),'100');
  await page.screenshot({path:join(out,'after-cleaning.jpg'),type:'jpeg',quality:85});assert.deepEqual(errors,[]);
 }finally{await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

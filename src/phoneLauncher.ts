@@ -1,0 +1,61 @@
+import type {BillingApp} from './billingUI';
+export type App = 'gameSettings' | 'renovation' | 'media' | 'album' | 'messages' | 'holidays' | 'hobbies' | 'events' | 'weekends' | 'spa' | 'barber' | 'consoles' | 'health' | 'fitness' | 'speakers' | 'home' | 'audio' | 'feed' | 'furnishing' | 'delivery' | 'jobs' | 'calendar' | 'family' | 'pets' | 'education' | 'career' | 'relationship' | 'profiles' | 'autonomy' | BillingApp;
+export const apps: Record<App,[string,string]> = {
+  gameSettings:['⚙','Настройки игры'],
+  media:['🎬','Медиатека'],
+  album:['📷','Фотоальбом'],
+  messages:['💬','Переписка'],
+  weekends:['📅','Наши планы'],
+  holidays:['🎉','Праздники'],hobbies:['🎨','Хобби'],events:['✨','События'],
+  consoles:['🎮','Игровые консоли'],
+  spa:['♨️','SPA Лагуна'],
+  barber:['💈','BRO'],
+  health:['🏥','Добрый доктор'],
+  fitness:['🏋️','PULSE Fitness'],
+  speakers:['🔊','Умные колонки'],
+  home:['🏠','Чистота дома'],renovation:['🛠️','Ремонт'],
+  feed:['📲','Лента'],
+  audio:['🔊','Звук'],
+  finance:['💳','Финансы'], subscriptions:['📺','Подписки'], internet:['🌐','Интернет'],
+  utilities:['🏠','ЖКХ'], mobile:['📱','Мобильная связь'],
+  furnishing:['🛋️','Мебель и дом'],delivery:['🛍️','Доставка'],jobs:['🧰','Подработки'],calendar:['📅','Календарь'],
+  family:['❤️','Семья'],pets:['🐾','Питомцы'],education:['🎓','Обучение и курсы'],
+  career:['💼','Работа и карьера'],relationship:['♥','Мы вместе'],
+  profiles:['👤','Профили'],
+  autonomy:['🧠','Жизнь и привычки'],
+};
+
+export const PHONE_QUICK:readonly App[]=['messages','career','education','delivery','finance','furnishing'];
+export const PHONE_FOLDERS=[
+ {id:'family',icon:'❤️',title:'Семья',hint:'Близкие, питомцы, привычки',ids:['family','messages','relationship','profiles','pets','album','autonomy']},
+ {id:'home',icon:'🏠',title:'Дом и покупки',hint:'Доставка, мебель, ремонт',ids:['delivery','furnishing','renovation','home','speakers']},
+ {id:'work',icon:'💼',title:'Работа и учёба',hint:'Карьера, курсы, подработки',ids:['career','education','jobs']},
+ {id:'leisure',icon:'🎬',title:'Досуг и планы',hint:'Календарь, кино, игры',ids:['weekends','calendar','holidays','events','hobbies','media','consoles','feed']},
+ {id:'health',icon:'🌿',title:'Здоровье и уход',hint:'Врач, спорт, SPA, BRO',ids:['health','fitness','spa','barber']},
+ {id:'settings',icon:'⚙️',title:'Счета и настройки',hint:'Бюджет, связь, звук',ids:['finance','utilities','internet','mobile','subscriptions','audio','gameSettings']},
+] as const satisfies readonly {id:string;icon:string;title:string;hint:string;ids:readonly App[]}[];
+export type FolderId=typeof PHONE_FOLDERS[number]['id']|'all';
+const short:Partial<Record<App,string>>={gameSettings:'Настройки игры',career:'Карьера',education:'Обучение',furnishing:'Мебель',delivery:'Доставка еды',relationship:'Отношения',autonomy:'Привычки',family:'Семья дома',pets:'Питомцы',home:'Чистота',consoles:'Консоли',feed:'Лента новостей',barber:'Парикмахерская BRO',health:'Врач',fitness:'Фитнес',spa:'SPA',mobile:'Связь',finance:'Финансы',weekends:'Наши планы'};
+const aliases:Partial<Record<App,string>>={delivery:'еда продукты заказать пицца роллы магазин покупки курьер',finance:'деньги бюджет расходы доходы банк счета',utilities:'счета оплата коммуналка свет вода',internet:'счета оплата вайфай wifi',mobile:'счета оплата телефон тариф',subscriptions:'счета оплата netflix youtube подписка',education:'курсы навыки учеба обучение экзамен практика сертификат реконструкция кодинг',career:'работа зарплата бизнес салон студия разработка',jobs:'заработок такси склад курьер работа',furnishing:'покупки кровать диван лесенка склад расстановка интерьер',renovation:'обои пол стены лампы ванна ремонт строительство',home:'уборка пыль робот пылесос',speakers:'музыка колонка будильник',audio:'музыка громкость звук',gameSettings:'настройки сброс читы диагностика fps',pets:'собака кот верделл симба корм',family:'статус потребности семья',messages:'чат сообщение написать партнеру',relationship:'отношения вместе любовь совместные действия',profiles:'персонаж навыки коллекции вкусы',autonomy:'автономия режим привычки мысли',calendar:'дата день расписание урок смена',weekends:'поездка отдых планы свидание',holidays:'праздник день рождения новый год',events:'события история',hobbies:'увлечения хобби',media:'фильм сериал кино телевизор ютуб netflix',consoles:'игра ps5 nintendo приставка',health:'врач больница клиника питомцы здоровье',fitness:'спорт зал тренировки',spa:'бассейн сауна массаж',barber:'стрижка волосы уход',album:'фотографии снимки фото',feed:'новости лента'};
+export function phoneSearch(query:string):App[]{const norm=(s:string)=>s.toLowerCase().replace(/ё/g,'е').trim();const terms=norm(query).split(/\s+/).filter(Boolean);return PHONE_FOLDERS.flatMap(g=>g.ids).filter(id=>{const hay=norm([apps[id][1],short[id],aliases[id]].filter(Boolean).join(' '));return terms.every(t=>hay.includes(t));});}
+export function phoneFolderFor(id:App){return PHONE_FOLDERS.find(g=>(g.ids as readonly App[]).includes(id))?.id;}
+export function createPhoneLauncher(root:HTMLElement,open:(id:App)=>void,changed:()=>void){
+ let folder:FolderId|null=null,unread=0;
+ root.classList.add('phone-launcher');
+ const el=<K extends keyof HTMLElementTagNameMap>(tag:K,cls='',label='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=label;return n;};
+ const searchRow=el('div','phone-search-row'),search=el('input');search.type='search';search.placeholder='Найти приложение';search.setAttribute('aria-label','Поиск приложений');search.dataset.phoneSearch='';search.autocomplete='off';search.enterKeyHint='search';
+ const clear=el('button','phone-search-clear','×');clear.type='button';clear.setAttribute('aria-label','Очистить поиск');clear.hidden=true;searchRow.append(search,clear);
+ const content=el('div','phone-launch-content');root.replaceChildren(searchRow,content);
+ const label=(title:string)=>el('h3','phone-group-title',title);
+ function badge(kind:'chatUnread'|'phoneFolderUnread'){const b=el('b','chat-unread');b.dataset[kind]='';b.hidden=!unread;b.textContent=String(unread);b.setAttribute('aria-label','Непрочитанных сообщений: '+unread);return b;}
+ function tile(id:App,quick=false){const b=el('button','phone-app-tile');b.type='button';b.dataset.phoneApp=id;b.setAttribute('aria-label',apps[id][1]);b.append(el('span','phone-app-icon',apps[id][0]),el('strong','phone-app-label',quick?(short[id]??apps[id][1]):apps[id][1]));if(id==='messages')b.append(badge('chatUnread'));b.onclick=()=>{search.blur();open(id);};return b;}
+ function render(resetScroll=false){
+  const q=search.value.trim();clear.hidden=!search.value;content.replaceChildren();
+  if(q||folder){const group=PHONE_FOLDERS.find(g=>g.id===folder);const ids=q?phoneSearch(q):group?[...group.ids]:phoneSearch('');content.append(label(q?'Найдено: '+ids.length:group?.title??'Все приложения'));const list=el('div','phone-app-list');for(const id of ids)list.append(tile(id));content.append(list);if(!ids.length)content.append(el('p','phone-empty','Ничего не найдено. Попробуй другое слово.'));}
+  else{const top=el('div','phone-launch-heading');top.append(label('Быстрый доступ'));const all=el('button','phone-all-apps','Все '+phoneSearch('').length);all.type='button';all.dataset.phoneFolder='all';all.onclick=()=>{folder='all';render(true);changed();};top.append(all);const quick=el('div','phone-quick-grid');for(const id of PHONE_QUICK)quick.append(tile(id,true));content.append(top,quick,label('Разделы'));const folders=el('div','phone-folder-grid');for(const g of PHONE_FOLDERS){const b=el('button','phone-folder');b.type='button';b.dataset.phoneFolder=g.id;b.append(el('span','phone-folder-icon',g.icon),el('strong','phone-folder-title',g.title),el('small','phone-folder-hint',g.hint),el('small','phone-folder-count',g.ids.length+' прил.'));if(g.id==='family')b.append(badge('phoneFolderUnread'));b.onclick=()=>{folder=g.id;render(true);changed();};folders.append(b);}content.append(folders);}
+  if(resetScroll)root.scrollTop=0;
+ }
+ search.addEventListener('input',()=>{render(true);changed();});search.addEventListener('search',()=>{render(true);changed();});clear.onclick=()=>{search.value='';render(true);changed();search.focus();};
+ render();
+ return {reset(){folder=null;search.value='';render(true);},back(){if(search.value){search.value='';render(true);return true;}if(folder){folder=null;render(true);return true;}return false;},hasContext:()=>!!folder||!!search.value,title:()=>search.value.trim()?'Поиск':PHONE_FOLDERS.find(g=>g.id===folder)?.title??(folder==='all'?'Все приложения':''),setUnread(count:number){if(unread===count)return;unread=count;for(const b of root.querySelectorAll<HTMLElement>('[data-chat-unread],[data-phone-folder-unread]')){b.hidden=!count;b.textContent=String(count);b.setAttribute('aria-label','Непрочитанных сообщений: '+count);}},resume(){search.blur();}};
+}

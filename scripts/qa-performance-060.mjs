@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -50,7 +51,7 @@ try{
  }
  const first=await sample('home','home-initial');assert.equal(first.models.length,2);
  if(process.env.SIM_STABILITY_AUDIT==='1'){
-  const open=async()=>{await page.locator('#phone-btn').tap();await page.locator('[data-phone-app=furnishing]').tap();await page.locator('#furnishing-overlay').waitFor({state:'visible'});};
+  const open=async()=>{await page.locator('#phone-btn').tap();await openPhoneApp(page,'furnishing','tap');await page.locator('#furnishing-overlay').waitFor({state:'visible'});};
   await open();
   const search=page.locator('#furnishing-overlay input[type=search]');
   for(const q of ['стол','кровать','диван',''])await search.fill(q);

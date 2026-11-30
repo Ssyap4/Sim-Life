@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -32,7 +33,7 @@ try{
  await page.locator('.enter-button').waitFor({timeout:60000});
  await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
- const open=async()=>{await page.locator('#phone-btn').tap();await page.locator('[data-phone-app=weekends]').tap();await page.locator('.weekend-intro').waitFor();};
+ const open=async()=>{await page.locator('#phone-btn').tap();await openPhoneApp(page,'weekends','tap');await page.locator('.weekend-intro').waitFor();};
  await open();await shot('01-presets');
  await page.locator('[data-weekend-preset=active]').tap();
  assert.match(await page.locator('.weekend-cost').innerText(),/2[\s\u00a0\u202f]?700/);

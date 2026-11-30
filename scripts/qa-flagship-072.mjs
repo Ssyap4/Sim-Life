@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -25,7 +26,7 @@ try{
    await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded'});
    await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();
    await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
-   await page.locator('#phone-btn').tap();await page.locator('#phone-overlay [data-phone-app=career]').tap();
+   await page.locator('#phone-btn').tap();await openPhoneApp(page,'career','tap');
    const firstTab=page.locator('#phone-overlay .career-tabs button').first();
    await firstTab.waitFor();
    assert.equal(await firstTab.getAttribute('data-career-tab'),'projects');

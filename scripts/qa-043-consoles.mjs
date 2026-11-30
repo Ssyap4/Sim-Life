@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -31,7 +32,7 @@ try{for(const place of ['electronics','home']){
   await page.locator('.enter-button').waitFor({timeout:60000});await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
   await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
   await page.waitForTimeout(2600);await page.screenshot({path:join(out,place+'.jpg'),type:'jpeg',quality:90});
-  await page.locator('#phone-btn').click();await page.locator('[data-phone-app=consoles]').click();
+  await page.locator('#phone-btn').click();await openPhoneApp(page,'consoles','click');
   const info=page.locator('.phone-info');assert.ok(await info.getByText('PlayStation 5',{exact:true}).isVisible());assert.equal(await info.getByRole('button',{name:/UFC 6/}).count(),1);
   if(place==='home'){assert.ok(await info.getByRole('button',{name:/UFC 6.*В библиотеке/}).isDisabled());assert.ok(await info.getByRole('button',{name:/Mortal Kombat/}).isEnabled());}
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));await page.screenshot({path:join(out,place+'-phone.jpg'),type:'jpeg',quality:90});assert.deepEqual(errors,[]);

@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -33,7 +34,7 @@ try{
  async function shot(p,name,log=true){for(let i=0;i<5;i++){const n=p.locator('.notice-close').first();if(!await n.isVisible())break;await n.evaluate(el=>el.click());}const path=join(out,name+'.jpg');await p.screenshot({path,type:'jpeg',quality:75,timeout:20000});if(log){const b64=readFileSync(path).toString('base64');for(let i=0;i<b64.length;i+=4000)console.log('SANITARY_IMAGE '+name+' '+(i/4000)+' '+b64.slice(i,i+4000));}}
  const focus=(p,on)=>canvas(p).evaluate((c,slot)=>{if(slot)c.dataset.sanitaryFocus=slot;else delete c.dataset.sanitaryFocus;},on?slot:null);
  const readModels=p=>canvas(p).evaluate(c=>JSON.parse(c.dataset.sanitaryModels||'{}'));
- async function open(p){await focus(p,false);await p.locator('#phone-btn').tap();await p.locator('[data-phone-app=renovation]').tap();await panel(p).locator('[data-renovation-room]').waitFor();}
+ async function open(p){await focus(p,false);await p.locator('#phone-btn').tap();await openPhoneApp(p,'renovation','tap');await panel(p).locator('[data-renovation-room]').waitFor();}
  async function choose(p,sku){await panel(p).locator('[data-renovation-room]').selectOption(room);await panel(p).locator('[data-renovation-kind=sanitary]').tap();await panel(p).locator('[data-renovation-sku]').selectOption(sku);}
  const close=p=>panel(p).locator('.close-actions').tap();
  let previous=null,balance=s.money;const baselines={};

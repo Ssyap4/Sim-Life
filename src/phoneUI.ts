@@ -49,40 +49,8 @@ import {FITNESS_PASSES,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fi
 
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleInstalled,consoleGames,consoleLibrary,type ConsoleSku,type ConsoleCommand} from './shared/consoleCatalog';
 import {SPA_PASSES,SPA_ACTIVITIES,type SpaCommand} from './shared/spa';
-type App = 'gameSettings' | 'renovation' | 'media' | 'album' | 'messages' | 'holidays' | 'hobbies' | 'events' | 'weekends' | 'spa' | 'barber' | 'consoles' | 'health' | 'fitness' | 'speakers' | 'home' | 'audio' | 'feed' | 'furnishing' | 'delivery' | 'jobs' | 'calendar' | 'family' | 'pets' | 'education' | 'career' | 'relationship' | 'profiles' | 'autonomy' | BillingApp;
+import {apps,createPhoneLauncher,type App} from './phoneLauncher';
 const billingApps = new Set<App>(['finance','subscriptions','utilities','internet','mobile']);
-const apps: Record<App,[string,string]> = {
-  gameSettings:['⚙','Настройки игры'],
-  media:['🎬','Медиатека'],
-  album:['📷','Фотоальбом'],
-  messages:['💬','Переписка'],
-  weekends:['📅','Наши планы'],
-  holidays:['🎉','Праздники'],hobbies:['🎨','Хобби'],events:['✨','События'],
-  consoles:['🎮','Игровые консоли'],
-  spa:['♨️','SPA Лагуна'],
-  barber:['💈','BRO'],
-  health:['🏥','Добрый доктор'],
-  fitness:['🏋️','PULSE Fitness'],
-  speakers:['🔊','Умные колонки'],
-  home:['🏠','Чистота дома'],renovation:['🛠️','Ремонт'],
-  feed:['📲','Лента'],
-  audio:['🔊','Звук'],
-  finance:['💳','Финансы'], subscriptions:['📺','Подписки'], internet:['🌐','Интернет'],
-  utilities:['🏠','ЖКХ'], mobile:['📱','Мобильная связь'],
-  furnishing:['🛋️','Мебель и дом'],delivery:['🛍️','Доставка'],jobs:['🧰','Подработки'],calendar:['📅','Календарь'],
-  family:['❤️','Семья'],pets:['🐾','Питомцы'],education:['🎓','Обучение и курсы'],
-  career:['💼','Работа и карьера'],relationship:['♥','Мы вместе'],
-  profiles:['👤','Профили'],
-  autonomy:['🧠','Жизнь и привычки'],
-};
-const phoneGroups:readonly {label:string;ids:readonly App[]}[]=[
- {label:'Семья и дом',ids:['family','messages','album','profiles','relationship','pets','autonomy','home','furnishing','renovation','speakers']},
- {label:'Планы и досуг',ids:['calendar','weekends','holidays','hobbies','events','media','consoles','feed']},
- {label:'Работа и развитие',ids:['career','jobs','education']},
- {label:'Магазины и услуги',ids:['delivery','fitness','health','barber','spa']},
- {label:'Бюджет и связь',ids:['finance','utilities','internet','mobile','subscriptions']},
- {label:'Настройки',ids:['gameSettings','audio']},
-];
 
 type View = {state:GameState;role:CharacterId;online:CharacterId[];time:TimeStatus;clock:GameClock};
 
@@ -97,7 +65,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
     <header class="phone-header">
-      <button type="button" data-phone-back aria-label="На главный экран телефона" hidden>‹</button>
+      <button type="button" data-phone-back aria-label="Назад" hidden>‹</button>
       <div><strong data-phone-owner></strong><small data-phone-clock></small></div>
       <button type="button" data-phone-close aria-label="Закрыть телефон">×</button>
     </header>
@@ -155,8 +123,8 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(root.hidden||!view) return;
     const {state,role,online,time}=view;
     root.dataset.owner=role;
-    owner.textContent=names[role]+(app?' · '+apps[app][1]:'');
-    const unread=unreadMessages(state,role).length;const badge=grid.querySelector<HTMLElement>('[data-chat-unread]');if(badge){badge.hidden=!unread;badge.textContent=String(unread);}
+    owner.textContent=names[role]+(app?' · '+apps[app][1]:launcher.title()?' · '+launcher.title():'');
+    launcher.setUnread(unreadMessages(state,role).length);
     if(app==='media')return;
     if(app==='gameSettings'){
       const settings=gameSettings?.()??{resetAvailable:false};
@@ -533,7 +501,8 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if (next === 'education') education.open(educationView, room, materialId,skillId);
     if (next === 'career') career.open();
     root.hidden=false;
-    back.hidden=!next;
+    back.hidden=!next&&!launcher.hasContext();
+    if(!next)launcher.resume();
     grid.hidden=Boolean(next);
     info.hidden=next!=='gameSettings'&&next!=='album'&&next!=='messages'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
     billing.reset();
@@ -555,23 +524,10 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     refresh(true);
   }
 
-  function close() { clearRefresh();closeApps(); root.hidden=true; app=null; }
-  for(const group of phoneGroups){
-    const heading=document.createElement('div');heading.className='phone-group-title';heading.textContent=group.label;grid.append(heading);
-    for(const id of group.ids){
-    const [icon,title]=apps[id];
-    const button=document.createElement('button');
-    button.type='button';
-    const tile=document.createElement('span');
-    tile.textContent=icon;
-    button.append(tile,document.createTextNode(title));
-    button.dataset.phoneApp=id;
-    if(id==='messages'){const badge=document.createElement('b');badge.dataset.chatUnread='';badge.className='chat-unread';badge.hidden=true;button.append(badge);}
-    button.addEventListener('click',()=>show(id as App));
-    grid.append(button);
-    }
-  }
-  back.addEventListener('click',()=>show(null));
+  function close() { clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;closeApps(); root.hidden=true; app=null; }
+  const launcher=createPhoneLauncher(grid,id=>show(id),()=>{back.hidden=!launcher.hasContext();refresh(true);});
+  function goBack(){if(app!==null){show(null);return;}if(launcher.back()){back.hidden=!launcher.hasContext();refresh(true);}else close();}
+  back.addEventListener('click',goBack);
   closeButton.addEventListener('click',close);
   root.addEventListener('click',event=>{if(event.target===root) close();});
   // The existing apps own their own close buttons. Return to the icon grid.
@@ -579,15 +535,15 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if ((app==='delivery'&&delivery.hidden)||(app==='jobs'&&jobs.hidden)) show(null);
   });
   for(const section of [delivery,jobs]) observer.observe(section,{attributes:true,attributeFilter:['hidden']});
-  return { open(next: App | null = null) {show(next);closeButton.focus();},
-    openSpeaker(id:number){show('speakers');info.querySelector('[data-speaker-id="'+id+'"]')?.scrollIntoView({block:'start'});},
+  return { open(next: App | null = null) {launcher.reset();show(next);closeButton.focus();},
+    openSpeaker(id:number){if(root.hidden)launcher.reset();show('speakers');info.querySelector('[data-speaker-id="'+id+'"]')?.scrollIntoView({block:'start'});},
     openAutonomyHistory(){
-      show('autonomy');
+      if(root.hidden)launcher.reset();show('autonomy');
       info.querySelector<HTMLElement>('[data-thought-history-anchor]')?.scrollIntoView({block:'start'});
       closeButton.focus();
     },
     close,
-    back(){if(app!==null)show(null);else close();},
+    back:goBack,
     refresh,refreshClock,
     photoDraft(jpeg:string){const view=read();if(view){album.draft(jpeg,view.role);show('album');}},
     albumImage:(id:string,jpeg:string)=>album.receive(id,jpeg),
@@ -595,7 +551,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     messagingOpen:()=>app==='messages'&&!root.hidden,
     messageRejected:()=>chat.reject(),
     refreshRelationship() { if(app==='relationship')refresh(); },
-    openEducation(view: EducationView, room?: string,skillId?:import('./shared/education').SkillId) { show('education', view, room,undefined,skillId); closeButton.focus(); },
+    openEducation(view: EducationView, room?: string,skillId?:import('./shared/education').SkillId) { if(root.hidden)launcher.reset();show('education', view, room,undefined,skillId); closeButton.focus(); },
     educationMessage(message: string) {
       if (app !== 'education' || root.hidden) return false;
       education.feedback(message); refresh(); return true;

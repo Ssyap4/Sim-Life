@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
@@ -25,7 +26,7 @@ try{
  await page.goto('http://127.0.0.1:'+server.port+'/',{waitUntil:'domcontentloaded',timeout:60000});
  await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:70000});
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=profiles]').click();await page.locator('[data-profile-collection=taste]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'profiles','click');await page.locator('[data-profile-collection=taste]').click();
  const profile=page.locator('.resident-profile');
  await profile.getByRole('button',{name:'Показать весь ассортимент'}).click();
  await profile.getByRole('searchbox').fill('омлет');
@@ -48,7 +49,7 @@ try{
  await page.locator('[data-profile-role=alina]').click();await profile.getByText('Чёрный чай',{exact:false}).waitFor();assert.equal(await profile.locator('.taste-favorite').count(),0);
  await profile.getByText('Капучино',{exact:false}).waitFor();await profile.getByText('Латте',{exact:false}).waitFor();
  const partner=await page.screenshot({path:join(out,'partner.jpg'),type:'jpeg',quality:75});const encoded=partner.toString('base64');for(let i=0;i<encoded.length;i+=3000)console.log('QA_IMAGE partner '+encoded.slice(i,i+3000));
- await page.locator('[data-phone-back]').click();await page.locator('[data-phone-app=delivery]').click();
+ await page.locator('[data-phone-back]').click();await openPhoneApp(page,'delivery','click');
  const market=page.locator('.market-card').filter({visible:true});
  await market.getByRole('button',{name:'♡ Любит партнёр',exact:true}).click();
  const chocolate=market.locator('.market-product').filter({hasText:'Молочный шоколад'});

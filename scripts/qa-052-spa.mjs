@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -31,7 +32,7 @@ try{
  const shot=(p,name)=>p.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
  const send=(p,cmd)=>p.evaluate(c=>window.__qaSocket.send(JSON.stringify(c)),cmd);
  await v.waitForTimeout(1600);await shot(v,'01-spa-overview');
- await v.locator('#phone-btn').click();await v.locator('[data-phone-app=spa]').click();assert.ok(await v.getByText('SPA «Лагуна»',{exact:true}).isVisible());await shot(v,'02-phone');await v.locator('[data-phone-close]').click();
+ await v.locator('#phone-btn').click();await openPhoneApp(v,'spa','click');assert.ok(await v.getByText('SPA «Лагуна»',{exact:true}).isVisible());await shot(v,'02-phone');await v.locator('[data-phone-close]').click();
  async function task(p,role,action,station){
   await send(p,{type:'local_activity',action,station});
   await p.waitForFunction(({role,action})=>window.__qaMessages.some(m=>m.type==='task_started'&&m.role===role&&m.command?.action===action),{role,action},{timeout:20000});

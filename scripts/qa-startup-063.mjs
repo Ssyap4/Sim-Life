@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -57,7 +58,7 @@ try{
    await page.locator('#phone-btn').tap();await page.locator('#phone-overlay').waitFor({state:'visible'});
    await page.screenshot({path:join(out,'reconnected-'+width+'.png')});
    if(width===390){
-    await page.locator('#phone-overlay [data-phone-app=delivery]').click();
+    await openPhoneApp(page,'delivery','click');
     const market=page.locator('#market-overlay');
     await market.waitFor({state:'visible'});
     await market.locator('.market-adjust:not([disabled])').filter({hasText:/^\+$/}).first().click();

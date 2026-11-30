@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync,readFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -30,10 +31,10 @@ try{
   await page.waitForFunction(()=>document.querySelector('canvas[data-holiday-tree]')?.dataset.holidayTree==='true',undefined,{timeout:30000});
   await shot('04-winter-home');
   await page.locator('canvas[data-holiday-tree]').evaluate(c=>c.dataset.holidayView='tree');await page.waitForTimeout(1000);await shot('05-winter-tree');
-  await page.locator('#phone-btn').click();await page.locator('[data-phone-app=holidays]').click();await page.getByText('31.12 · Можно праздновать!',{exact:true}).waitFor();await shot('06-new-year');
+  await page.locator('#phone-btn').click();await openPhoneApp(page,'holidays','click');await page.getByText('31.12 · Можно праздновать!',{exact:true}).waitFor();await shot('06-new-year');
   assert.deepEqual(errors,[]);console.log('Winter decorations visible in actual home scene');
  }else if(goal){
-  await page.locator('#phone-btn').click();await page.locator('[data-phone-app=events]').click();await page.getByRole('button',{name:'Приготовить дома',exact:true}).click();await page.getByText('В процессе',{exact:true}).waitFor();await shot('07-context-pending');
+  await page.locator('#phone-btn').click();await openPhoneApp(page,'events','click');await page.getByRole('button',{name:'Приготовить дома',exact:true}).click();await page.getByText('В процессе',{exact:true}).waitFor();await shot('07-context-pending');
   assert.equal(openServerFiles(dir).load().familyLife.event.status,'accepted');
   buddy.send(JSON.stringify({type:'cook',recipe:'omelette'}));
   await page.getByText('Выполнено',{exact:true}).waitFor({timeout:60000});await shot('08-context-complete');
@@ -41,13 +42,13 @@ try{
   assert.ok(buddyPackets.some(p=>p.type==='task_ended'&&p.role==='alina'&&p.outcome==='completed'&&p.message.includes('Событие выполнено')));assert.deepEqual(errors,[]);console.log('Context event accepted by Vlad and completed by real cooking of Alina');
  }else{
  await page.locator('#phone-btn').click();
- await page.locator('[data-phone-app=holidays]').click();await page.getByText('Семейные праздники',{exact:false}).first().waitFor();
+ await openPhoneApp(page,'holidays','click');await page.getByText('Семейные праздники',{exact:false}).first().waitFor();
  const anniversary=page.locator('.family-life-phone article').filter({has:page.getByText('Годовщина отношений',{exact:true})}).last();
  await anniversary.locator('input').fill('25');await anniversary.locator('select').selectOption('3');await anniversary.getByRole('button',{name:'Сохранить'}).click();
  await page.getByText('25.03 · Можно праздновать!',{exact:true}).waitFor();await shot('01-holidays');
- await page.locator('[data-phone-back]').click();await page.locator('[data-phone-app=hobbies]').click();
+ await page.locator('[data-phone-back]').click();await openPhoneApp(page,'hobbies','click');
  await page.getByText('Занятий: 1',{exact:false}).waitFor();await shot('02-hobbies');
- await page.locator('[data-phone-back]').click();await page.locator('[data-phone-app=events]').click();
+ await page.locator('[data-phone-back]').click();await openPhoneApp(page,'events','click');
  await page.getByRole('button',{name:'Получить 350 ₽'}).waitFor();await shot('03-event');
  await page.getByRole('button',{name:'Получить 350 ₽'}).click();await page.getByText('Принято',{exact:true}).waitFor();
  const snapshot=buddyPackets.findLast(p=>p.type==='snapshot'&&p.state.familyLife?.event?.status==='accepted');

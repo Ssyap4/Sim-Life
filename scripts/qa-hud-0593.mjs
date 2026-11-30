@@ -1,3 +1,4 @@
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -30,7 +31,7 @@ try{
  await q.locator('summary').click();await inject(packet);assert.ok(await q.locator('.queued-task-row').first().isVisible());
  await page.screenshot({path:join(out,'01-queue.png')});
  await inject({...packet,tasks:[]});
- await page.locator('#phone-btn').click();await page.locator('[data-phone-app=furnishing]').click();
+ await page.locator('#phone-btn').click();await openPhoneApp(page,'furnishing','click');
  const root=page.locator('#furnishing-overlay');await root.waitFor();
  const group=root.getByLabel('Тип мебели');await group.selectOption('sofa');assert.equal(await root.locator('.furnish-group-title').count(),1);
  await root.getByRole('button',{name:'По бюджету'}).click();assert.equal(await root.getByRole('button',{name:'По бюджету'}).getAttribute('aria-pressed'),'true');
