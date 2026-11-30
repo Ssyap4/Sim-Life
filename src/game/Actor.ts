@@ -112,6 +112,11 @@ export class Actor {
   }
   private startHeldMotion(){this.heldClock={elapsed:0,last:performance.now()};}
   hasHeldMotion(){return this.smoking||!!this.drinkware;}
+  heldInspectionBounds(){
+    const head=this.rig.head.getWorldPosition(new THREE.Vector3());
+    // Frame the face, forearms and held prop instead of the full standing figure.
+    return new THREE.Box3(head.clone().add(new THREE.Vector3(-.34,-.67,-.34)),head.clone().add(new THREE.Vector3(.34,.20,.34)));
+  }
   private glassSip=0;
   private glassGap=0;
   private cigaretteGap=0;

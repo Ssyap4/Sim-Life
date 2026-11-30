@@ -786,7 +786,8 @@ export class World {
     subjectRoot.updateWorldMatrix(true, true);
     this.followSubject = subjectRoot.children[0];
     this.followSubject.getWorldPosition(this.followPoint);
-    const bounds = new THREE.Box3().setFromObject(this.followSubject, true);
+    const heldView=person&&this.actors[subject].hasHeldMotion();
+    const bounds = heldView?this.actors[subject].heldInspectionBounds():new THREE.Box3().setFromObject(this.followSubject, true);
     // When Simba perches on a real sofa/bed, the old inspection angle can
     // sit behind the tall backrest: only the tip of his tail is visible.
     // Favor a view from the validated FLOOR approach (the open seat/front).
@@ -833,7 +834,7 @@ export class World {
     const catalogAngle=catalogSeat?new THREE.Vector3(.38,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const handheld=person&&['read','phone','scrollPhone'].includes(this.actors[subject].audioMotion().activity??'');
     const handheldAngle=handheld?new THREE.Vector3(.40,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
-    const heldAngle=person&&this.actors[subject].hasHeldMotion()?new THREE.Vector3(.58,.30,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
+    const heldAngle=heldView?new THREE.Vector3(.42,.36,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const angle = heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
       ? new THREE.Vector3(
           perch.approach.x-perch.surface.x,.65,
@@ -847,7 +848,7 @@ export class World {
       // Both humans AND small pets need a clear line of sight. In particular,
       // a low Spitz behind the dining table otherwise shows just two ears.
       // Try alternate azimuths before a mildly raised view of the same model.
-      const directions = bathView ? [[-1,1.4,-.16],[-.65,1.4,-.8],[.35,1.5,-1],[-1,1.8,.15]] : careView ? [[.32,1.05,1],[.25,1.2,-1],[-.15,1.3,-1],[.9,1.5,.4]] : person
+      const directions = heldView ? [[.20,.32,1],[-.38,.40,1],[.85,.45,1],[-.85,.45,1],[.4,.85,1],[-.4,.85,1]].map(d=>new THREE.Vector3(...d).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y).toArray()) : bathView ? [[-1,1.4,-.16],[-.65,1.4,-.8],[.35,1.5,-1],[-1,1.8,.15]] : careView ? [[.32,1.05,1],[.25,1.2,-1],[-.15,1.3,-1],[.9,1.5,.4]] : person
         ? [[-.66,.20,1],[.98,.30,.50],[-1,.38,.31],[.50,.55,-1]]
         : [[-.92,.43,.24],[.90,.55,.35],[-.8,.65,-.7],[.7,.85,-.6],
           [-.68,1.15,.3],[.45,1.30,1]];

@@ -49,3 +49,28 @@ jobs:
           name: home-leisure-082-visuals
           path: /tmp/simourhome-082-leisure/
           if-no-files-found: ignore
+
+  public-release:
+    needs: [focused, full-regression, browser-leisure]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal deployable release
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: simourhome-082-public-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
