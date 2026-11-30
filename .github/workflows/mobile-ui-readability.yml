@@ -1,0 +1,61 @@
+name: Mobile UI readability QA
+on:
+  push:
+    branches: [fix/mobile-ui-readability]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: readability-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: phone, script: qa-phone-postrelease.mjs, out: simourhome-phone-ui }
+          - { name: inner-apps, script: qa-inner-apps-postrelease.mjs, out: simourhome-inner-apps }
+          - { name: education, script: qa-education-postrelease.mjs, out: simourhome-education-ui }
+          - { name: interactions, script: qa-interactions-postrelease.mjs, out: simourhome-interactions }
+          - { name: wishes, script: qa-wishes-menus.mjs, out: simourhome-wishes-menus }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/${{ matrix.script }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readability-${{ matrix.name }}
+          path: /tmp/${{ matrix.out }}/
+  typography:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node --import tsx scripts/qa-mobile-ui-readability.mjs ${{ matrix.engine }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: readability-${{ matrix.engine }}
+          path: /tmp/simourhome-readability-${{ matrix.engine }}/

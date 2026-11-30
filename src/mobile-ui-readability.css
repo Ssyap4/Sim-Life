@@ -1,0 +1,128 @@
+/* Post-release mobile UI typography. Keep the approved glass HUD and scene
+   rendering untouched; only improve the readable, interactive surfaces. */
+#app {
+  --ui-copy: 14px;
+  --ui-detail: 12px;
+
+
+  --readability-muted: #52685a;
+  --ui-tap: 44px;
+}
+#app :is(.phone-info,.actions,.location-panel,.world-map,.market-card,.jobs-card) {
+  font-size: var(--ui-copy);
+  line-height: 1.4;
+}
+#app :is(.phone-info,.actions,.location-panel,.world-map,.market-card,.jobs-card) :is(button,summary) {
+  touch-action: manipulation;
+}
+#app :is(.phone-info,.actions,.location-panel,.world-map,.market-card,.jobs-card,.computer-window-body) :is(input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea) {
+  font-size: 16px; max-width: 100%; min-width: 0;
+}
+#app :is(.action-button,.food-action,.pet-action,.career-button,.billing-button,.education-button,.social-button,.market-order,.market-review) {
+  font-size: 13px;
+  line-height: 1.3;
+  min-height: var(--ui-tap);
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+#app :is(.actions,.location-panel,.phone-info,.world-map) :is(.home-action-group,.pet-action-group,.pet-info,.career-fold,.billing-fold,.market-stock-section) > summary {
+  font-size: 14px; line-height: 1.3;
+  min-height: var(--ui-tap); overflow-wrap: anywhere;
+}
+#app :is(.action-button,.food-action,.pet-action,.career-card,.billing-row,.education-card,.social-card,.happiness-card,.map-destination,.salon-case) small {
+  font-size: var(--ui-detail);
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+}
+#app :is(.action-menu-link,.home-action-group) .action-button small,
+#app .action-menu-link small {
+  color: var(--readability-muted); font-size: var(--ui-detail); line-height: 1.4;
+}
+#app :is(.pet-note,.pet-wish p,.pet-wish small,.pet-wish-preview span,.need-hint,.market-hint,.market-empty,.jobs-intro,.jobs-active small,.social-hint,.map-note,.map-place-detail) {
+  font-size: var(--ui-detail); line-height: 1.45; color: var(--readability-muted);
+}
+#app :is(.pet-wish strong,.happiness-card strong,.market-description strong,.market-ledger-description strong,.jobs-active>strong,.salon-case>strong) {
+  font-size: 14px; line-height: 1.3; overflow-wrap: anywhere;
+}
+#app :is(.pet-meter,.need-row,.need-value) {
+  font-size: 12px; line-height: 1.3; font-variant-numeric: tabular-nums;
+}
+#app .need-row { grid-template-columns: minmax(88px,116px) minmax(28px,1fr) 38px; gap: 6px; }
+#app .pet-meter span { white-space: normal; overflow-wrap: anywhere; }
+#app .happiness-actions button { min-height:44px; font-size:13px; line-height:1.3; }
+#app :is(.market-description small,.market-title small,.market-summary small,.market-ledger-description small,.jobs-title small,.jobs-active p) {
+  font-size: 12px; line-height:1.4; color:var(--readability-muted); overflow-wrap:anywhere;
+}
+#app :is(.market-price,.market-summary strong,.market-ledger-row b,.billing-amount,.reward-balance) {
+  font-variant-numeric: tabular-nums; font-size: 14px;
+}
+#app .market-product { min-width:0; padding:8px; gap:6px; }
+#app .market-adjust { min-height:44px; min-width:44px; font-size:18px; }
+#app .market-filter { min-height:44px; font-size:12px; }
+#app .market-tabs .market-tab { font-size:12px; line-height:1.25; overflow-wrap:anywhere; }
+#app .market-cart-row .market-product-description { font-size:13px; line-height:1.35; }
+#app .phone-launcher .phone-group-title { font-size:14px; }
+#app .phone-launcher .phone-app-label,
+#app .phone-launcher .phone-folder-title { font-size:13px; line-height:1.3; }
+#app .phone-launcher :is(.phone-folder-hint,.phone-folder-count) { font-size:12px; line-height:1.3; color:var(--readability-muted); }
+#app .phone-launcher .phone-folder { min-height:84px; align-content:start; font-size:13px; }
+#app .phone-launcher .phone-app-tile { min-height:64px; }
+#app .phone-launcher :is(.phone-folder,.phone-app-tile) { min-width:0; }
+#app .phone-launcher .phone-all-apps { font-size:13px; }
+#app .phone-header div { min-width:0; }
+#app .phone-header strong { overflow-wrap:anywhere; line-height:1.25; }
+#app .phone-header button { flex-shrink:0; }
+#app :is(.billing-row,.career-card,.education-card,.map-destination,.social-card,.happiness-card) { min-width:0; overflow-wrap:anywhere; }
+#app .billing-nav button,#app .career-project-nav button,#app .car-shortcuts button {
+  font-size:13px; line-height:1.25;
+}
+#app .education-panel .education-card>small { font-size:12px; line-height:1.4; }
+#app .world-map-grid small { font-size:12px; line-height:1.35; }
+#app :is(.market-scroll,.jobs-scroll,.phone-info,.actions,.location-panel,.world-map,.computer-window-body) {
+  overscroll-behavior-y: contain; scroll-padding-block: 8px 16px;
+}
+#app :is(.market-card,.jobs-card,.phone-case,.computer-case) { min-width:0; }
+#app :is(.close-actions,.thought-footer button) { min-height:44px; min-width:44px; }
+#app .life-pop-copy strong { font-size:13px; line-height:1.3; }
+#app .life-pop-copy small { font-size:12px; line-height:1.3; }
+#app .life-pop button { min-height:44px; min-width:44px; }
+@media(max-width:350px) {
+  #app .market-product { grid-template-columns:26px minmax(0,1fr); padding:7px; }
+  #app .market-product-icon { font-size:22px; }
+  #app .phone-launcher .phone-folder { padding:7px 5px; gap:3px 4px; }
+  #app .phone-launcher .phone-folder-hint { overflow-wrap:anywhere; }
+  #app .billing-nav button,#app .career-project-nav button,#app .car-shortcuts button { font-size:12px; }
+}
+
+/* Secondary sheets and actual action labels, not just container font sizes. */
+#app .food-recipe-card .food-action strong,#app .food-action strong { font-size:14px; line-height:1.3; }
+#app .food-recipe-card .food-action small,#app .food-action small { font-size:12px; line-height:1.4; }
+#app .food-recipe-card summary { min-height:44px; font-size:13px; line-height:1.3; }
+#app .thought-panel .wish-name { font-size:12px; line-height:1.25; }
+#app .thought-panel .wish-detail-heading strong { font-size:14px; line-height:1.3; }
+#app .thought-panel :is(.wish-detail p,.thought-phrase,.thought-need,.wish-feedback) { font-size:12px; line-height:1.4; }
+#app .thought-panel :is(.thought-more,.wish-do,.thought-switch button) { font-size:13px; min-height:44px; }
+#app .thought-panel .wish-choice { min-height:64px; }
+#app .thought-panel .thought-heading-actions button { min-height:44px; min-width:44px; }
+#app .skills-sheet :is(.skills-name,.skills-level,.skills-head small,.skills-recipe-list small) { font-size:12px; line-height:1.3; }
+#app .skills-sheet .skills-item { min-height:56px; }
+#app .skills-sheet .skills-level { font-variant-numeric:tabular-nums; }
+#app .furnish-card-copy strong { font-size:14px; line-height:1.3; overflow-wrap:anywhere; }
+#app .furnish-card-copy :is(small,.furnish-style),#app .renovation-product small { font-size:12px; line-height:1.35; }
+#app :is(.furnish-button,.furnish-card-actions button,.furnish-tabs button,.furnish-placebox button) { min-height:44px; font-size:13px; white-space:normal; overflow-wrap:anywhere; }
+#app .furnish-filters :is(input,select) { font-size:16px; min-height:44px; }
+#app .furnish-head button { min-height:44px; min-width:44px; }
+#app .computer-window-body .computer-action strong { font-size:14px; line-height:1.3; }
+#app .computer-window-body .computer-action small { font-size:12px; line-height:1.4; }
+#app .computer-window-body .computer-action { min-height:44px; min-width:0; overflow-wrap:anywhere; }
+#app .notice-body small { font-size:12px; }
+#app #message .notice-body strong,#app .running-task-top strong { font-size:13px; }
+#app .running-task-top .task-seconds { font-size:12px; font-variant-numeric:tabular-nums; }
+#app .notice-history-panel .notice-body p { font-size:13px; line-height:1.4; }
+#app .phone-info article { margin-bottom:7px; padding:10px; }
+#app .phone-info p { line-height:1.4; }
+@media(max-width:350px) {
+  #app .thought-panel .wish-list { gap:4px; }
+  #app .skills-sheet .skills-list { grid-template-columns: minmax(0,1fr); }
+  #app .furnish-card-actions button { font-size:12px; }
+}
