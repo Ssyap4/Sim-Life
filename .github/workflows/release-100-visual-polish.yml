@@ -15,6 +15,7 @@ jobs:
         include:
           - {scenario: salon-072, output: simourhome-072-careers}
           - {scenario: notice-dock-061, output: simourhome-061-notices}
+          - {scenario: pet-polish-061, output: simourhome-061-pets}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

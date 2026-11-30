@@ -17,7 +17,7 @@ try{
  for(const mode of ['floor','meals','perch']){
   const dir=mkdtempSync(join(tmpdir(),'pets-061-'));let server,page;
   try{
-   const s=initialState();s.clock.minute=780;s.autonomy={vlad:'off',alina:'off'};
+   const s=initialState();s.money=100000;s.clock.minute=780;s.autonomy={vlad:'off',alina:'off'};
    const now=gameMinutes(s.clock);
    for(const id of ['verdell','simba']){
     const pet=s.pets[id],station=feedingStation(s.furnishing,id);
@@ -37,7 +37,10 @@ try{
    for(const id of mode==='perch'?['simba']:['verdell','simba']){
     await page.locator('#showcase-toggle').click();
     await page.locator('[data-showcase='+id+']').click();
-    await page.waitForTimeout(2800);
+    await page.waitForFunction(id=>{
+     const camera=JSON.parse(document.querySelector('#game-canvas')?.dataset.cameraPose??'null');
+     return camera?.inspected===id&&!camera.moving;
+    },id,{timeout:35000,polling:200});
     await page.screenshot({path:join(out,mode+'-'+id+'.png')});
     await page.locator('#showcase-return').click();
    }
