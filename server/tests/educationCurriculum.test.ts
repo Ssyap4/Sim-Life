@@ -7,11 +7,11 @@ import { ACTIVE_MATERIAL_COUNT, ARCHIVED_MATERIAL_COUNT, MATERIALS, MATERIAL_BY_
   TOPICS, studyQuestion, studyQuestions } from '../../src/shared/educationCatalog';
 import { applyEducation, studyDenial, validEducation } from '../education';
 
-test('Public catalogue has 356 meaningful choices while 135 retired IDs remain loadable', () => {
-  assert.equal(ACTIVE_MATERIAL_COUNT, 356);
-  assert.equal(MATERIALS.length, 356);
+test('Public catalogue has 368 meaningful choices while 135 retired IDs remain loadable', () => {
+  assert.equal(ACTIVE_MATERIAL_COUNT, 368);
+  assert.equal(MATERIALS.length, 368);
   assert.equal(ARCHIVED_MATERIAL_COUNT, 135);
-  assert.equal(MATERIAL_BY_ID.size, 491);
+  assert.equal(MATERIAL_BY_ID.size, 503);
   assert.equal(new Set(MATERIALS.map(item => item.id)).size, MATERIALS.length);
   assert.ok(MATERIALS.every(item => !item.retired));
   for (const skill of SKILL_IDS) {

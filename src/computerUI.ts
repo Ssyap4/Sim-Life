@@ -175,7 +175,7 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
   const act=(action:ActionId)=>{if(callbacks.act(action,device))close();};
   const career=createCareerUI(content,command=>
     callbacks.career(command.type==='career_approach'?{...command,device}:command),
-    id=>openEducation('academy',id),close,callbacks.vote,()=>device,{start:id=>callbacks.homeJob(id,device),leave:callbacks.leaveJob,answer:callbacks.answerHomeJob});
+    id=>openEducation(MATERIAL_BY_ID.get(id)?.channel??'academy',id),close,callbacks.vote,()=>device,{start:id=>callbacks.homeJob(id,device),leave:callbacks.leaveJob,answer:callbacks.answerHomeJob});
   const education=createEducationUI(content,command=>{
     if(command.type==='study' && MATERIAL_BY_ID.get(command.material)?.channel==='academy')
       return callbacks.education({...command,computer:device});
@@ -204,7 +204,7 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
     if(next){
       appTitle.textContent=apps.find(row=>row[0]===next)?.[2]??nestedAppTitles[next]??'';
       if(next==='career'||next==='mail')career.open();
-      if(next==='study')education.open('academy');
+      if(next==='study')education.open('overview');
       if(next==='shop') {
         const view=currentView();
         if(view){content.append(shopRoot);shop.open(view.state);}

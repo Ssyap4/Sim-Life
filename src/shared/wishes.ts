@@ -9,8 +9,8 @@ import { residentEmotion,wishEmotionPriority,PERSONALITIES,activeEmotions } from
 import { RECIPES,TAKEOUT, ingredientList, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { COOKING_RECIPES, COOKING_ORDER } from './cookingProgression';
 import { SOCIAL_BY_ID, socialRestriction } from './socialLife';
-import { SKILLS, skillRank, educationalXP } from './education';
-import { MATERIALS } from './educationCatalog';
+import { SKILLS, skillRank } from './education';
+import { careerStudyRecommendation } from './educationCatalog';
 import { gameMinutes, NEED_INFO, type VitalNeed } from './life';
 import { canFurniturePerform, type FurnitureUseAction, type FurnitureUseCommand } from './furnitureUse';
 import { isSleepBed } from './bedSleep';
@@ -156,7 +156,7 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   // Use the real free practice at the current tier, not a repeatedly used
   // short desktop action. No purchase, travel or career starts automatically.
   const practice=state.world.places[role]==='home'&&!state.furnishing.soldFixtures?.includes('table')
-    ? MATERIALS.find(m=>m.skill===personalSkill&&m.channel==='practice'&&!m.price&&educationalXP(m,role,profile)>0)
+    ? careerStudyRecommendation(role,profile,personalSkill,true)
     : undefined;
   const learningCommand:WishCommand|undefined=rank.level>=20||state.world.places[role]!=='home'?undefined:practice
     ?{type:'study',material:practice.id}:!state.furnishing.soldFixtures?.includes('desk')

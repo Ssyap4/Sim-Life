@@ -50,7 +50,7 @@ import type { NeedEffects } from './shared/homeLife';
 import { skillRank, type StudyMaterial } from './shared/education';
 import { createSkillsPanel } from './skillsHUD';
 import './skillsHUD.css';
-import { MATERIAL_BY_ID, studyQuestion } from './shared/educationCatalog';
+import { MATERIAL_BY_ID, studyQuestion, studyQuestions } from './shared/educationCatalog';
 import type { EducationView } from './educationUI';
 import { createCareerHUD } from './careerUI';
 import { CAREERS } from './shared/careers';
@@ -451,7 +451,10 @@ function drawTaskPanel(): void {
       form.className = 'study-question';
       const title = document.createElement('strong');
       title.textContent = question ? question.prompt : 'Задание';
+      if(task.material){const description=document.createElement('small');description.textContent='Тема: '+task.material.title+' · '+task.material.description;form.append(description);}
+      if(task.material&&state&&active){const profile=state.education.characters[active],questions=studyQuestions(task.material,profile.enrollments[task.material.id]?.attended??profile.studied[task.material.id]?.completions??0);const idx=task.question?questions.indexOf(task.question):-1;const counter=document.createElement('small');counter.textContent=idx>=0?'Вопрос '+(idx+1)+' из '+questions.length:'Все вопросы пройдены · завершите занятие';form.append(counter);}
       form.append(title);
+      if(task.answer){const status=document.createElement('small');status.setAttribute('role','status');status.textContent=task.answer.message;form.append(status);}
       for (const [choice, label] of (question?.choices ?? []).entries()) {
         const option = document.createElement('button');
         option.type = 'button';
@@ -460,12 +463,6 @@ function drawTaskPanel(): void {
         option.dataset.answer = String(choice);
         option.addEventListener('click', () => net.education({ type: 'education_answer', taskId: task.taskId, choice }));
         form.append(option);
-      }
-      if (task.answer) {
-        const status = document.createElement('small');
-        status.setAttribute('role', 'status');
-        status.textContent = task.answer.message;
-        form.append(status);
       }
       box.append(form);
     }
@@ -1034,7 +1031,7 @@ function startPhotoMode(){if(!active||!world||shownRide)return;phone.close();act
 photoCancel.onclick=()=>{photoSession++;photoPanel.hidden=true;phone.open('album');};
 photoShoot.onclick=async()=>{if(!active||!world||photoShoot.disabled)return;const session=photoSession,r=active,place=state?.world.places[r];photoShoot.disabled=true;const jpeg=await world.capturePhoto();if(session!==photoSession)return;photoShoot.disabled=false;if(active!==r||state?.world.places[r]!==place||!jpeg){notify('Не удалось снять кадр. Попробуй ещё раз.');return;}photoPanel.hidden=true;phone.photoDraft(jpeg);};
 const skillsPanel = createSkillsPanel(document.querySelector<HTMLElement>('#skills-overlay')!,
-  () => state && active ? {state, role:active} : null);
+  () => state && active ? {state, role:active} : null,skill=>active&&skill===(active==='alina'?'practical':'technology')?openEducation('practice'):openEducation('overview',undefined,skill));
 skillsBtn.addEventListener('click',()=>{
   photoSession++;photoPanel.hidden=true;
   toggleNeeds(false); actionsEl.hidden=true; phone.close(); computer.close(); skillsPanel.open();
@@ -1082,10 +1079,10 @@ const computer = createComputerUI(document.querySelector<HTMLElement>('#computer
   foodFavorite:(kind,item,on)=>net.favoriteFood(kind,item,on),
   furnishing:()=>furnishing.open(),
 });
-function openEducation(view: EducationView, room?: string) {
+function openEducation(view: EducationView, room?: string,skill?:import('./shared/education').SkillId) {
   actionsEl.hidden = true;
   locationUI.close();
-  phone.openEducation(view, room);
+  phone.openEducation(view, room,skill);
 }
 const entertainmentMenu = homeLifeMenu(actionsEl,showActionMenu,command=>net.entertainment(command),(genre,food,selection)=>food||genre==='youtube'||selection?net.inviteMovie(genre,food,selection):net.social({type:'social_propose',action:'film',item:genre}),
   () => state, () => active, where => phone.open(where), openEducation,id=>net.social({type:'social_propose',action:'consoleTogether',item:id}),()=>phone.open('consoles'),(kind,item,on)=>net.favoriteFood(kind,item,on),command=>net.mediaMark(command));

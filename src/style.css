@@ -1609,3 +1609,13 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 .social-card[data-unavailable=true]>button:first-child{background:#f4f1e9;color:#746b5e;}
 .social-card .social-card-reason{padding:0 8px 5px;}
 .nearby-talk-menu .social-cards>button{text-align:left;min-height:44px;}
+
+.education-scope{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:5px;}
+.education-scope button{min-height:44px;}
+.education-compact{gap:4px;padding:7px;}
+.education-compact>button{text-align:left;overflow-wrap:anywhere;min-height:44px;}
+.education-compact>.education-card{border:0;padding:5px 2px;background:transparent;}
+.education-panel .education-hero p{margin:0;}
+
+.education-card>summary{cursor:pointer;min-height:44px;padding:8px 2px;font-weight:750;color:#35524a;box-sizing:border-box;}
+.education-card[open]>summary{border-bottom:1px solid #e4dfcf;}

@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/mobile-ux-020.css">
+<style>#app #learning{position:fixed;left:8px;right:8px;top:50px;bottom:40px;width:auto;overflow-y:auto;background:#fffdf5;overscroll-behavior:contain;}</style></head>
+<body><main id="app"><div id="learning" class="phone-info"></div></main><script type="module">
+import {initialState} from '/src/shared/protocol.ts';
+import {createEducationUI} from '/src/educationUI.ts';
+const root=document.querySelector('#learning'),state=initialState();state.money=100000;
+window.sent=[];const ui=createEducationUI(root,c=>{window.sent.push(c);return true;},()=>{},()=>true);
+window.openLearning=(role,view,material,skill)=>{ui.open(view,undefined,material,skill);ui.render(state,role);};
+window.openLearning('alina');document.body.dataset.ready='true';
+</script></body></html>

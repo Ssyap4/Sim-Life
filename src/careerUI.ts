@@ -12,7 +12,6 @@ import {hairCase,hairAnswer,hairDenial,hairEffects,HAIR_TOPICS,HAIR_TOPIC_LABELS
 import {devModule,devTests,devEffects,devActionDenial,type DevAction} from './shared/devWorkspace';
 import {SPECIALIZATIONS,isSpecialty} from './shared/professionalSpecialties';
 import {projectSkillNeeds,missingProjectCertificates,PROJECT_REQUIREMENTS,decisionSkillNeed,projectSkillEffects} from './shared/flagshipSkills';
-import {PROFESSIONAL_MATERIALS} from './shared/professionalEducation';
 import {APPROACHES,CONTRACTS,availableContracts,candidateContracts,contractById,reputationNeeded,stageApproaches,pendingIncident,chosenIncident,type Approach} from './shared/flagship';
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
@@ -25,7 +24,7 @@ import { CAREERS, CAREER_IDS, CLINIC_MODULES, DETAIL_SERVICES, nextCareerShift, 
 import { CAREER_STORIES, WORK_CHECKS, WORK_EVENT_BY_ID } from './shared/careerCatalog';
 import { promotionNeeds } from './shared/careerPromotion';
 import { educationalXP, missingKnowledge, skillRank } from './shared/education';
-import { MATERIAL_BY_ID, PROGRAMS, MATERIALS } from './shared/educationCatalog';
+import { MATERIAL_BY_ID, PROGRAMS,careerStudyRecommendation } from './shared/educationCatalog';
 import { clockAt, clockLabel, gameMinutes, timeLabel } from './shared/life';
 import { formatRub } from './shared/economy';
 import type { CharacterId, GameState } from './shared/protocol';
@@ -248,7 +247,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       if(studioView&&role==='vlad'){
        const d=profile.studio,g=devStudioProgress(state),q=DEV_STUDIO_REQUIREMENTS,reason=devStudioDenial(state,role,!!d),card=block(d?.name??'Путь к своей студии',d?'Собственный бренд и крупные клиентские проекты.':'Фриланс → постоянные клиенты → собственные продукты или студия → крупные проекты.');
        if(!d){card.append(node('p','Открытие студии · '+formatRub(DEV_STUDIO_PRICE)),node('small','Сдано заказов '+g.completed+'/'+q.completed+' · довольных клиентов '+g.clients+'/'+q.clients+' · репутация '+g.reputation+'/'+q.reputation+'%'),node('small','Технологии '+g.technology+'/'+q.technology+' · организация '+g.organization+'/'+q.organization),node('small','Довольный клиент: доверие от '+q.trust+'%, последняя работа от '+q.quality+'%. Без обязательного выпуска продукта и без ежемесячных платежей.'));
-        for(const [skill,level,need] of [['technology',g.technology,q.technology],['organization',g.organization,q.organization]] as const)if(level<need&&!homeOrders){const p=state.education.characters.vlad,m=PROFESSIONAL_MATERIALS.find(m=>m.skill===skill&&m.min<=level&&level<m.max&&educationalXP(m,role,p)>0)??MATERIALS.find(m=>m.skill===skill&&m.channel==='academy'&&!m.price&&m.min<=level&&level<m.max&&educationalXP(m,role,p)>0);if(m)card.append(button('Учиться · '+m.title,()=>education(m.id)));}
+        for(const [skill,level,need] of [['technology',g.technology,q.technology],['organization',g.organization,q.organization]] as const)if(level<need&&!homeOrders){const p=state.education.characters.vlad,m=careerStudyRecommendation(role,p,skill);if(m)card.append(button('Учиться · '+m.title,()=>education(m.id)));}
        }else{card.append(node('p','Крупных проектов сдано '+d.completed+' · Выручка '+formatRub(d.revenue)),node('small','Вложения '+formatRub(d.spent)+' · финансовый итог '+formatRub(d.revenue-d.spent)));}
        const input=node('input','','salon-studio-name');input.type='text';input.maxLength=64;input.autocomplete='off';input.dataset.devStudioName='';input.setAttribute('aria-label','Название студии разработки');input.value=studioNameDraft??d?.name??DEV_STUDIO_DEFAULT;
        const canWork=!!homeOrders&&device()==='desktop'&&!reason,action=button(d?'Сохранить название':'Открыть студию · '+formatRub(DEV_STUDIO_PRICE),()=>{const name=normalizeDevStudioName(input.value);if(!name)return;if(send(d?{type:'studio_rename',name,expectedName:d.name}:{type:'studio_open',name})){studioNameDraft=undefined;input.blur();action.disabled=true;}},true);
@@ -273,7 +272,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
         card.append(node('small','Покупка и оснащение — на ресепшене.'));
        }else card.append(node('p','Авторские программы доступны '+g.signatureCount+'/4. Подбирай их по пожеланиям и бюджету клиентки.'));
        for(const need of g.needs){card.append(node('small',SKILLS[need.skill][1]+' '+need.level+'/'+need.need+' ур.'));const skillProfile=state.education.characters.alina;
-        const material=PROFESSIONAL_MATERIALS.find(m=>m.skill===need.skill&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0)??MATERIALS.find(m=>m.skill===need.skill&&m.channel==='academy'&&!m.price&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0);
+        const material=careerStudyRecommendation(role,skillProfile,need.skill);
         if(material&&!homeOrders)card.append(button('Учиться · '+material.title,()=>education(material.id)));
        }section.append(card);
        if(owned){const requests=block('Новые заявки',salonRequestList(state).length+' · сохранённых контактов '+(p?.inbox?.accepted.length??0));requests.append(node('small','Обращения можно просмотреть и сохранить на ресепшене. Запись не создаётся автоматически.'));section.append(requests);}
@@ -445,7 +444,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
           card.append(node('small',clientSpec(c.id).note));if(record)card.append(node('small',clientTier(record)+' · Доверие '+record.trust+'%'));
           card.append(node('p',formatRub(c.pay)+' · '+c.days+' дн. · '+c.stages.length+' этапа'));
           for(const need of projectSkillNeeds(skillProfile,c.id)){card.append(node('small',(need.level>=need.need?'✓ ':'🔒 ')+need.label+' '+need.level+'/'+need.need+' ур.'));
-            if(need.level<need.need){const material=PROFESSIONAL_MATERIALS.find(m=>m.skill===need.skill&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0)??MATERIALS.find(m=>m.skill===need.skill&&m.channel==='academy'&&!m.price&&m.min<=need.level&&need.level<m.max&&educationalXP(m,role,skillProfile)>0);
+            if(need.level<need.need){const material=careerStudyRecommendation(role,skillProfile,need.skill);
               if(material)card.append(button('Учиться · '+material.title,()=>education(material.id)));
             }
           }

@@ -522,7 +522,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     }
   }
 
-  function show(next: App | null, educationView?: EducationView, room?: string, materialId?: string) {
+  function show(next: App | null, educationView?: EducationView, room?: string, materialId?: string, skillId?:import('./shared/education').SkillId) {
     if(next==='renovation'){close();openRenovation?.();return;}
     if(next==='media'){close();openMedia?.();return;}
     if(next==='furnishing'){close();openFurnishing();return;}
@@ -530,7 +530,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if (!view) return;
     clearRefresh();closeApps();
     audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
-    if (next === 'education') education.open(educationView, room, materialId);
+    if (next === 'education') education.open(educationView, room, materialId,skillId);
     if (next === 'career') career.open();
     root.hidden=false;
     back.hidden=!next;
@@ -595,7 +595,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     messagingOpen:()=>app==='messages'&&!root.hidden,
     messageRejected:()=>chat.reject(),
     refreshRelationship() { if(app==='relationship')refresh(); },
-    openEducation(view: EducationView, room?: string) { show('education', view, room); closeButton.focus(); },
+    openEducation(view: EducationView, room?: string,skillId?:import('./shared/education').SkillId) { show('education', view, room,undefined,skillId); closeButton.focus(); },
     educationMessage(message: string) {
       if (app !== 'education' || root.hidden) return false;
       education.feedback(message); refresh(); return true;

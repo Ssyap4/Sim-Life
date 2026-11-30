@@ -1,6 +1,8 @@
+import {CAREER_MATERIALS,CAREER_QUESTIONS,careerMaterialOwner} from './careerCurriculum';
 import { SKILL_IDS, SKILLS, type KnowledgeRequirement, type LearningChannel, type SkillId, type StudyMaterial } from './education';
 import {SPECIALTY_MATERIALS,SPECIALTY_QUESTIONS,SPECIALIZATIONS,isSpecialty,specialtyPrepared} from './professionalSpecialties';
-import type {EducationProfile} from './education';
+import {educationalXP,type EducationProfile} from './education';
+import type {CharacterId} from './protocol';
 import {PROFESSIONAL_MATERIALS,PROFESSIONAL_QUESTIONS} from './professionalEducation';
 import { CHALLENGES } from './educationChallenges';
 
@@ -136,7 +138,7 @@ for (const [program, spec] of Object.entries(PROGRAMS)) {
     description: spec.description + ' Разбор готового примера помогает быстрее пройти итоговое упражнение.',
     channel: 'academy', skill, min: 4, max: 8, minutes: pacedMinutes('academy', 11, 2700), xp: 150, price: 2700, question: skill + ':1', program });
 }
-materials.push(...PROFESSIONAL_MATERIALS,...SPECIALTY_MATERIALS);
+materials.push(...PROFESSIONAL_MATERIALS,...SPECIALTY_MATERIALS,...CAREER_MATERIALS);
 export const MATERIALS: readonly StudyMaterial[] = materials;
 export const MATERIAL_BY_ID: ReadonlyMap<string, StudyMaterial> =
   new Map([...archivedMaterials, ...materials].map(item => [item.id, item]));
@@ -163,6 +165,7 @@ export const GOAL_NAMES: Record<string, string> = {
 // Each skill has five themes and four different checks per theme.
 const originalAnswers = [0, 1, 2, 0, 1] as const;
 export function studyQuestion(id: string) {
+  if(Object.hasOwn(CAREER_QUESTIONS,id))return CAREER_QUESTIONS[id];
   if(id.startsWith('professional:'))return Object.hasOwn(PROFESSIONAL_QUESTIONS,id)?PROFESSIONAL_QUESTIONS[id]:Object.hasOwn(SPECIALTY_QUESTIONS,id)?SPECIALTY_QUESTIONS[id]:undefined;
   const [skill, tierRaw, variantRaw = '0'] = id.split(':');
   const tier = Number(tierRaw), variant = Number(variantRaw);
@@ -180,6 +183,7 @@ export const COURSE_STAGES = ['Теория и вводный случай', 'П
 export function studyQuestions(item: StudyMaterial, lesson = 0): string[] {
   if (!item.question) return [];
   const key = item.question;
+  if(key.startsWith('professional:')&&item.channel==='practice')return Array.from({length:3},(_,i)=>key+':'+((i+lesson)%3));
   if(key.startsWith('professional:'))return item.channel==='exam'?[key+':0',key+':1',key+':2']:item.channel==='center'?[key+':'+lesson*2,key+':'+(lesson*2+1)]:[key+':0',key+':1'];
   if (item.channel === 'exam') return [`${item.skill}:2:1`, `${item.skill}:3:2`, `${item.skill}:4:3`];
   if (item.channel === 'center') {
@@ -192,4 +196,10 @@ export function studyQuestions(item: StudyMaterial, lesson = 0): string[] {
   if (item.channel === 'academy')
     return item.price ? [key + ':2', key + ':3'] : [key + ':0', key + ':1'];
   return [];
+}
+
+/** Career links must never send a salon owner to a software lesson (or vice versa). */
+export function careerStudyRecommendation(role:CharacterId,profile:EducationProfile,skill:SkillId,practiceOnly=false){
+ const eligible=MATERIALS.filter(m=>m.skill===skill&&!m.price&&(practiceOnly?m.channel==='practice':['academy','practice'].includes(m.channel))&&educationalXP(m,role,profile)>0);
+ return eligible.filter(m=>careerMaterialOwner(m)===role).sort((a,b)=>Number(!!profile.studied[b.id]?.minutes)-Number(!!profile.studied[a.id]?.minutes)||Number(!!profile.studied[a.id]?.completions)-Number(!!profile.studied[b.id]?.completions)||Number(b.channel==='academy')-Number(a.channel==='academy'))[0]??eligible.find(m=>!careerMaterialOwner(m));
 }
