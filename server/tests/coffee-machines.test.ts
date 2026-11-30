@@ -13,7 +13,7 @@ import {brewCoffee} from '../coffee';
 import {planTask,evaluateTask} from '../tasks';
 import {openServerFiles} from '../storage';
 import {buildFurniture} from '../../src/game/InteriorArt';
-import {buildElectronicsModel} from '../../src/game/ElectronicsArt';
+import {buildElectronicsModel,selectElectronicsVariant} from '../../src/game/ElectronicsArt';
 
 const ids=['coffeeBasic','coffeeCapsule','coffeePremium'] as const;
 test('three shared appliance purchases cost real money, replace the old unit, and persist',()=>{
@@ -61,9 +61,13 @@ test('home countertop variants use the same geometry as showroom, and keep kettl
  let coffee:THREE.Group|undefined,kettle:THREE.Group|undefined;
  buildFurniture((id,group)=>{if(id==='coffeeMaker')coffee=group;if(id==='kettle')kettle=group;});
  assert.ok(coffee&&kettle);
- coffee.updateMatrixWorld(true);kettle.updateMatrixWorld(true);const variants=coffee.children[0];assert.equal(variants.children.filter(m=>m.visible).length,1);
+ coffee.updateMatrixWorld(true);kettle.updateMatrixWorld(true);const variants=coffee.children[0];assert.equal(variants.children.filter(m=>m.visible).length,1);assert.equal(variants.children.length,1);
  for(const id of ids){
-  const model=variants.children.find(m=>m.userData.electronicsId===id)!;assert.ok(model);
+  // Household models are lazy since 0.78. Select the installed appliance
+  // before measuring its actual countertop footprint.
+  const model=selectElectronicsVariant(variants,id);assert.ok(model);
+  assert.equal(model.userData.electronicsId,id);
+  assert.equal(variants.children.filter(m=>m.visible).length,1);
   model.updateMatrixWorld(true);
   const local=new THREE.Box3().setFromObject(buildElectronicsModel(id));
   const box=new THREE.Box3().setFromObject(model);
