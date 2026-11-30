@@ -16,6 +16,8 @@ import {isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeR
 import {syncLakeTents,syncLakeCutaway} from './LakeArt';
 import {configureLightingExperiment} from './LightingExperiment';
 import {nearestPickHit} from './NearestPickHit';
+import {withPickTriangleBlocks} from './PickTriangleBlocks';
+import {ResidentOverview,loadResidentOverview} from './ResidentOverview';
 import {GpuFrameProbe} from './GpuFrameProbe';
 import {WORK_COFFEE_DROP} from '../shared/workCoffee';
 import {isVenueGame,venueStation} from '../shared/venue';
@@ -375,11 +377,14 @@ export class World {
   private readonly cameraQA = new URLSearchParams(location.search).get('cameraQA')==='1';
   private readonly staticBaselineQA=this.cameraQA&&new URLSearchParams(location.search).get('staticBaselineQA')==='1';
   private readonly perfQA = new URLSearchParams(location.search).get('perfQA')==='1';
+  private readonly overviewOff=new URLSearchParams(location.search).get('residentOverview')==='off';
   private lastPerfReport=0;
   private lastHomeLightReport=-Infinity;
   private lastHomeLightPhase:ReturnType<typeof dayPhase>|null=null;
   private lastHomeLightQuality='';
   private gpuFrameProbe?:GpuFrameProbe;
+  private residentOverview?:Record<CharacterId,ResidentOverview>;
+  private overviewStarted=false;
   private lastSceneSwitchMs=0;
   private sceneSwitches=0;
   private readonly manualPairAnchor = new THREE.Vector3();
@@ -3115,7 +3120,7 @@ export class World {
       return nearestPickHit(this.raycaster,meshes);
     };
     const cacheStarted=diagnostics.start();
-    const hit=withPickVertexCache(meshes,()=>{
+    const hit=withPickVertexCache(meshes,()=>withPickTriangleBlocks(meshes,()=>{
     stage(cacheStarted,2);
     const exactStarted=diagnostics.start();
     let hit=intersections(clientX,clientY);
@@ -3145,7 +3150,7 @@ export class World {
     }
 
     return hit;
-    });
+    }));
     const dispatchStarted=diagnostics.start();
     try{
     const furnitureId:unknown=hit?.object.userData.furnitureId;
@@ -3842,7 +3847,7 @@ export class World {
 
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){
       const v=this.canvas.dataset.wallView;
-      const view=v==='yard-close'?{target:[-4.1,.55,7.8],eye:[-2.4,3.8,12.9]}:v==='yard-parking'?{target:[13.6,.5,9.3],eye:[16.9,5.1,15.2]}:v==='yard-lawn'?{target:[-9.4,.15,9.2],eye:[-7.9,2.1,12.6]}:v==='yard-wide'?{target:[4,.15,9],eye:[4,21,30]}:v==='west'?{target:[-5,1,-1],eye:[-21,8,7]}:v==='east'?{target:[11,1,-1],eye:[26,8,7]}:v==='front'?{target:[3,0,-1],eye:[3,21,24]}:v==='bedroom'?{target:[-7,1,-4],eye:[-13,3,-.4]}:v==='study'?{target:[7.2,1.1,-5.5],eye:[4.8,4.7,.0]}:v==='wing'?{target:[12.6,1,-1.7],eye:[19,7,5.4]}:v==='passages'?{target:[-4.35,1,.2],eye:[.2,3.8,5.8]}:v==='kitchen'?{target:[2.04,1.47,-6.8],eye:[2.0,2.7,-2.8]}:v==='bath'?{target:[8.25,1.10,.5],eye:[5.5,2.9,2.8]}:v==='basin'?{target:[5.98,1.30,-.44],eye:[6.05,2.55,2.2]}:v==='wc'?{target:[-8.3,.6,3.6],eye:[-5.8,2.3,4.3]}:v==='living'?{target:[-2.36,.70,1.65],eye:[.6,3.2,-2.8]}:v==='bed-detail'?{target:[-6.97,.80,-5.7],eye:[-4.9,3.0,-2.6]}:undefined;
+      const view=v==='overview-test'?{target:[3,.1,1],eye:[3,25,32]}:v==='yard-close'?{target:[-4.1,.55,7.8],eye:[-2.4,3.8,12.9]}:v==='yard-parking'?{target:[13.6,.5,9.3],eye:[16.9,5.1,15.2]}:v==='yard-lawn'?{target:[-9.4,.15,9.2],eye:[-7.9,2.1,12.6]}:v==='yard-wide'?{target:[4,.15,9],eye:[4,21,30]}:v==='west'?{target:[-5,1,-1],eye:[-21,8,7]}:v==='east'?{target:[11,1,-1],eye:[26,8,7]}:v==='front'?{target:[3,0,-1],eye:[3,21,24]}:v==='bedroom'?{target:[-7,1,-4],eye:[-13,3,-.4]}:v==='study'?{target:[7.2,1.1,-5.5],eye:[4.8,4.7,.0]}:v==='wing'?{target:[12.6,1,-1.7],eye:[19,7,5.4]}:v==='passages'?{target:[-4.35,1,.2],eye:[.2,3.8,5.8]}:v==='kitchen'?{target:[2.04,1.47,-6.8],eye:[2.0,2.7,-2.8]}:v==='bath'?{target:[8.25,1.10,.5],eye:[5.5,2.9,2.8]}:v==='basin'?{target:[5.98,1.30,-.44],eye:[6.05,2.55,2.2]}:v==='wc'?{target:[-8.3,.6,3.6],eye:[-5.8,2.3,4.3]}:v==='living'?{target:[-2.36,.70,1.65],eye:[.6,3.2,-2.8]}:v==='bed-detail'?{target:[-6.97,.80,-5.7],eye:[-4.9,3.0,-2.6]}:undefined;
       if(view){this.controls.target.set(...view.target as [number,number,number]);this.camera.position.set(...view.eye as [number,number,number]);this.camera.lookAt(this.controls.target);}
     }
     if(this.cameraQA&&this.place==='lake'&&new URLSearchParams(location.search).get('lakeQA')==='1'){
@@ -3962,6 +3967,21 @@ export class World {
       const shuttle=this.stableParts.get(this.remote.stations.get('park-badminton'),'Park shuttlecock');
       if(shuttle){shuttle.visible=this.badmintonStarted!==null&&[...this.pairStages.values()].some(p=>p.action==='parkBadminton'&&p.playing);if(shuttle.visible){const f=badmintonShuttle(this.visualSeconds-this.badmintonStarted!,this.homeTasks.get('vlad')?.pair?.badmintonWinner??this.homeTasks.get('alina')?.pair?.badmintonWinner);shuttle.position.set(f.x,f.y,f.z);shuttle.quaternion.setFromUnitVectors(this.frameDown,this.frameShuttleDirection.set(f.dx,f.dy,f.dz).normalize());}}
     }
+    // Distant resident silhouettes use the same animated vertices with a
+    // precomputed reduced index. Close-up, inspection, fitting and photos
+    // always use the authored full detail. No simplification runs on phones.
+    const overviewEnabled=this.perfQA?this.canvas.dataset.qaResidentOverview==='on':!!this.viewport?.compact&&!this.graphics.full&&!this.cameraQA&&!(diagnostics.enabled&&this.overviewOff);
+    if(this.household&&overviewEnabled&&!this.overviewStarted){
+      this.overviewStarted=true;void loadResidentOverview().then(data=>{
+        this.residentOverview={vlad:new ResidentOverview(this.actors.vlad.root),alina:new ResidentOverview(this.actors.alina.root)};
+        for(const role of ['vlad','alina'] as const)this.residentOverview[role].setIndices(data[role]);
+      }).catch(()=>{/* Optional detail asset: retain full models on failure. */});
+    }
+    if(this.residentOverview)for(const role of ['vlad','alina'] as const){
+      const model=this.residentOverview[role],before=model.isFar;
+      model.update(this.camera,this.canvas.clientHeight,overviewEnabled&&this.place==='home'&&!this.fittingStage&&!this.inspected&&!this.photoRequest);
+      if(diagnostics.enabled&&before!==model.isFar){const r=model.report;diagnostics.event('residentDetail',role==='vlad'?1:2,Number(r.far),r.full,r.current);}
+    }
     const drawStarted=diagnostics.start();
     const qaDrawStarted=this.perfQA?performance.now():0;
     try {
@@ -4017,9 +4037,26 @@ export class World {
       this.homeScene.traverse(o=>{if(typeof o.userData.electronicsId==='string'&&o.name==='Device '+o.userData.electronicsId)devices.push({id:o.userData.electronicsId,selected:o.visible});});
       const lights:Record<string,number>={},lit:Record<string,number>={};
       this.scene.traverseVisible(o=>{if(o instanceof THREE.Light){lights[o.type]=(lights[o.type]??0)+1;if(o.intensity>0)lit[o.type]=(lit[o.type]??0)+1;}});
-      const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,
+      const submitted:Record<string,{calls:number;triangles:number}>={};
+      if(this.place==='home'&&!this.fittingStage){
+        const list=this.renderer.renderLists.get(this.scene,0);
+        for(const item of [...list.opaque,...list.transparent,...list.transmissive]){
+          if(!(item.object instanceof THREE.Mesh)||!item.geometry)continue;
+          let kind='other';for(let p:THREE.Object3D|null=item.object;p&&p!==this.scene;p=p.parent){
+            if(p===this.actors.vlad.root||p===this.actors.alina.root){kind='residents';break;}
+            if(p===this.pets.verdell.root||p===this.pets.simba.root){kind='pets';break;}
+            if(p===this.familyCar||p===this.miniCar){kind='cars';break;}
+            if(p===this.yard.night||p===this.yard.night.parent){kind='yard';break;}
+          }
+          const g=item.geometry,group=item.group as unknown as {start:number;count:number}|null,available=g.index?.count??g.getAttribute('position').count;
+          const count=Math.max(0,Math.min(available,g.drawRange.start+g.drawRange.count,group?group.start+group.count:available)-Math.max(g.drawRange.start,group?.start??0));
+          const passes=item.material.transparent&&item.material.side===THREE.DoubleSide&&!item.material.forceSinglePass?2:1;
+          const row=submitted[kind]??={calls:0,triangles:0};row.calls+=passes;row.triangles+=Math.floor(count/3)*passes*(item.object instanceof THREE.InstancedMesh?item.object.count:1);
+        }
+      }
+      const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,submitted,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
-        lights,lit,lightingExperiment:this.lightingExperiment,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
+        lights,lit,lightingExperiment:this.lightingExperiment,residentOverview:this.residentOverview?{vlad:this.residentOverview.vlad.report,alina:this.residentOverview.alina.report}:null,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
       this.canvas.dataset.resourceReport=JSON.stringify(report);
       if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }

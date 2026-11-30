@@ -38,3 +38,13 @@ test('manual safe and full profiles remain authoritative; pixel tiers unchanged'
  assert.equal(worldPixelRatio(true,2,1.2,true,'high',{full:false,maxPixelRatio:1.5}),1.26);
  assert.equal(worldPixelRatio(true,2,1.2,true,'low',{full:false,maxPixelRatio:1.5}),.88);
 });
+
+test('repeated failed home promotions back off without delaying a first recovery',()=>{
+ const c=new AdaptiveGraphics();let q=feed(c,'standard',16.5,540);
+ assert.equal(q,'high');q=feed(c,q,23,60);assert.equal(q,'standard');
+ q=feed(c,q,16.5,600);assert.equal(q,'standard');
+ q=feed(c,q,16.5,1300);assert.equal(q,'high');
+ q=feed(c,q,23,60);assert.equal(q,'standard');
+ q=feed(c,q,16.5,2200);assert.equal(q,'standard');
+ q=feed(c,q,16.5,1500);assert.equal(q,'high');
+});

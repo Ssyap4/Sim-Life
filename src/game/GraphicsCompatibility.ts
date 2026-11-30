@@ -36,11 +36,14 @@ export class AdaptiveGraphics {
   private slowMs=0;
   private goodMs=0;
   private scope='';
+  private promotionAge=Infinity;
+  private homeRecoveryMs=8000;
   reset():void {this.duration=0;this.frames=0;this.slowMs=0;this.goodMs=0;}
   update(sample:number|null,profile:{safe:boolean;full:boolean},current:GraphicsQuality,scope:string):GraphicsQuality {
-    if(scope!==this.scope){this.scope=scope;this.reset();}
+    if(scope!==this.scope){this.scope=scope;this.promotionAge=Infinity;this.reset();}
     if(profile.safe||profile.full){this.reset();return profile.safe?'low':'high';}
     if(sample===null||!Number.isFinite(sample)||sample<=0){this.reset();return current;}
+    this.promotionAge+=Math.min(sample,150);
     this.duration+=Math.min(sample,150);this.frames++;
     if(this.duration<500)return current;
     const elapsed=this.duration,mean=elapsed/this.frames;
@@ -50,10 +53,13 @@ export class AdaptiveGraphics {
     this.slowMs=overloaded?this.slowMs+elapsed:0;
     this.goodMs=recovered?this.goodMs+elapsed:0;
     if(this.slowMs>=1000&&current!=='low'){
+      if(scope==='home'&&this.promotionAge<30000)this.homeRecoveryMs=Math.min(60000,Math.max(30000,this.homeRecoveryMs*2));
+      this.promotionAge=Infinity;
       this.reset();return current==='high'&&mean<=28?'standard':'low';
     }
-    if(this.goodMs>=8000&&current!=='high'){
-      this.reset();return current==='low'?'standard':'high';
+    if(current==='high'&&this.promotionAge>=45000&&Number.isFinite(this.promotionAge)){this.homeRecoveryMs=8000;this.promotionAge=Infinity;}
+    if(this.goodMs>=(scope==='home'?this.homeRecoveryMs:8000)&&current!=='high'){
+      this.promotionAge=0;this.reset();return current==='low'?'standard':'high';
     }
     return current;
   }

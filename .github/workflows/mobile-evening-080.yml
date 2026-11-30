@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/calendar.test.ts server/tests/gpu-frame-probe-080.test.ts server/tests/mobile-evening-080.test.ts server/tests/cottage-lights-037.test.ts server/tests/lounge-polish-050.test.ts server/tests/yard-polish-0511.test.ts server/tests/diagnostics-077.test.ts server/tests/lake-054.test.ts server/tests/water-fire-0562.test.ts server/tests/mobile-touch-020.test.ts server/tests/pick-vertex-079.test.ts server/tests/rigid-batching-078.test.ts server/tests/renovation-069.test.ts server/tests/adaptive-graphics-076.test.ts
+      - run: npx tsx --test server/tests/calendar.test.ts server/tests/resident-overview-080.test.ts server/tests/pick-blocks-080.test.ts server/tests/gpu-frame-probe-080.test.ts server/tests/mobile-evening-080.test.ts server/tests/cottage-lights-037.test.ts server/tests/lounge-polish-050.test.ts server/tests/yard-polish-0511.test.ts server/tests/diagnostics-077.test.ts server/tests/lake-054.test.ts server/tests/water-fire-0562.test.ts server/tests/mobile-touch-020.test.ts server/tests/pick-vertex-079.test.ts server/tests/rigid-batching-078.test.ts server/tests/renovation-069.test.ts server/tests/adaptive-graphics-076.test.ts
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -82,6 +82,27 @@ jobs:
           path: |
             /tmp/simourhome-080-lighting-${{ matrix.mode }}
             /tmp/simourhome-080-lighting-${{ matrix.mode }}-cold-night
+          if-no-files-found: ignore
+  resident-overview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node scripts/generate-resident-overview-080.mjs && git diff --exit-code -- src/assets/characters/overview-indices.json
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-resident-overview-080.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-evening-080-resident-overview
+          path: /tmp/simourhome-080-overview
           if-no-files-found: ignore
   full-regression:
     runs-on: ubuntu-24.04
