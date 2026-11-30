@@ -359,6 +359,7 @@ export class World {
   private readonly dirtyVisuals: Record<DishStation, THREE.Mesh[]> = { table: [], yardTable: [] };
   private readonly taskSequence = { vlad: 0, alina: 0 };
   private inspected: CharacterId | PetId | null = null;
+  private activityFocused = false;
   private careReframe:CharacterId|null=null;
   private heldReframe:CharacterId|null=null;
   private readonly careElapsed=new Map<CharacterId,number>();
@@ -427,7 +428,8 @@ export class World {
     characters: Partial<Record<CharacterId, CharacterModel>> = {},
     private readonly onRenderedFrame?: (nowMs: number, drawCalls: number, triangles: number, scope: string) => void,
     private readonly navigation?: { station(id: string): void; ground(x: number, z: number): void;
-      dismissTap?: () => boolean; pondTap?: () => void; toyTap?: (x:number,z:number)=>boolean; toyDragActive?:()=>boolean }, simbaRig?: SimbaRig) {
+      dismissTap?: () => boolean; pondTap?: () => void; toyTap?: (x:number,z:number)=>boolean; toyDragActive?:()=>boolean;
+      onActivityFocus?: (focused: boolean) => void }, simbaRig?: SimbaRig) {
     this.scene.background = new THREE.Color(0xc0c7ad);
     this.scene.fog = new THREE.Fog(0xc0c7ad, 125, 171);
 
@@ -610,7 +612,8 @@ export class World {
         event.stopPropagation();
         return;
       }
-      if ((this.followingPlayer || this.followingPair) && (event.buttons || event.pointerType === 'touch')) this.setFollowPlayer(false);
+      if ((this.followingPlayer || this.followingPair || this.activityFocused) &&
+          (event.buttons || event.pointerType === 'touch')) this.setFollowPlayer(false);
       if(diagnostics.enabled&&(event.buttons||event.pointerType==='touch')&&performance.now()-lastCameraDiagnostic>500){lastCameraDiagnostic=performance.now();diagnostics.event('camera');}
       if (motion.twistRadians)
         this.controls.rotateLeft(-motion.twistRadians);
@@ -636,7 +639,7 @@ export class World {
     const cancel = (event: PointerEvent) => {releaseToy(event.pointerId);gate.cancel(event.pointerId);};
     this.canvas.addEventListener('pointercancel', cancel, { capture: true });
     this.canvas.addEventListener('wheel', () => {
-      if (this.followingPlayer || this.followingPair) this.setFollowPlayer(false);
+      if (this.followingPlayer || this.followingPair || this.activityFocused) this.setFollowPlayer(false);
     }, { passive: true });
     this.canvas.addEventListener('lostpointercapture', cancel);
     window.addEventListener('blur', () => gate.reset());
@@ -649,6 +652,7 @@ export class World {
 
   adjustCameraHeight(direction: 1|-1, seconds: number): void {
     if(this.fittingStage)return;
+    this.setActivityFocus(false);
     if(!this.manualCameraHeight && this.followingPair)this.manualPairAnchor.copy(this.pairCameraTarget);
     this.heldReframe=null;
     this.manualCameraHeight=true;
@@ -672,6 +676,7 @@ export class World {
   }
 
   setFollowPlayer(enabled: boolean): void {
+    this.setActivityFocus(false);
     if(enabled)this.manualCameraHeight=false;
     this.followingPair = false;
     this.followingPlayer = enabled;
@@ -689,6 +694,12 @@ export class World {
   }
 
   toggleFollowPlayer(): void { this.setFollowPlayer(!this.followingPlayer); }
+
+  private setActivityFocus(focused: boolean): void {
+    if (this.activityFocused === focused) return;
+    this.activityFocused = focused;
+    this.navigation?.onActivityFocus?.(focused);
+  }
 
   /** Explicit, one-tap close-up for shared actions. Never steals the free camera automatically. */
   private updatePairFrame():void{
@@ -722,16 +733,24 @@ export class World {
     this.updatePairFrame();
     this.followingPair=true;
     this.cameraMove={target:this.pairCameraTarget.clone(),position:this.pairCameraEye.clone()};
+    this.setActivityFocus(true);
     return true;
   }
 
-  focusSoloLounge():boolean{if(this.place!=='home'||this.homeTasks.get(this.localRole)?.station!=='yardTable')return false;this.showcase(this.localRole);return true;}
+  focusSoloLounge():boolean{
+    if(this.place!=='home'||this.homeTasks.get(this.localRole)?.station!=='yardTable')return false;
+    this.showcase(this.localRole);
+    this.setActivityFocus(true);
+    return true;
+  }
   focusSalonActivity(id:string):boolean{
     if(this.place!=='salon'||!['salon-chair','salon-wash'].includes(id))return false;
     const station=stationById('salon',id)!;this.setFollowPlayer(false);this.inspected=null;this.neighborhoodView=false;this.manualCameraHeight=false;this.updateViewLens();
     const wash=id==='salon-wash',target=new THREE.Vector3(station.center.x,wash?.86:1.04,station.center.z-(wash?.54:.19));
     const direction=new THREE.Vector3(.97,.49,.60).normalize();this.controls.minDistance=2.0;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;
-    this.cameraMove={target,position:target.clone().addScaledVector(direction,wash?4.7:4.9)};return true;
+    this.cameraMove={target,position:target.clone().addScaledVector(direction,wash?4.7:4.9)};
+    this.setActivityFocus(true);
+    return true;
   }
   focusSpaActivity(id:string):boolean{const station=stationById('spa',id);return this.place==='spa'&&!!station&&this.focusVenueStation(station);}
   focusVenueStation(station:Station):boolean{
@@ -745,6 +764,7 @@ export class World {
     const distance=ufc?12.4:bowling?18.0:station.id.startsWith('spa-massage')?12.6:station.id==='spa-pool'?18.2:station.id==='spa-jacuzzi'?10.5:9.6;
     this.controls.minDistance=3.4;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;
     this.cameraMove={target,position:target.clone().addScaledVector(direction,distance)};
+    this.setActivityFocus(true);
     return true;
   }
   setActive(id: CharacterId): void {
@@ -766,6 +786,7 @@ export class World {
     this.fittingStage.rotate(angle);
   }
   showcase(subject: CharacterId | PetId | null): void {
+    if (!subject || subject !== this.inspected) this.setActivityFocus(false);
     this.heldReframe=null;
     this.manualCameraHeight=false;
     this.followingPair=false;
@@ -942,6 +963,7 @@ export class World {
 
   /** One deliberate, predictable camera reset at any location. */
   resetCamera():void {
+    this.setActivityFocus(false);
     this.manualCameraHeight=false;
     this.followingPair=false;
     if (this.followingPlayer) this.setFollowPlayer(false);
@@ -2741,6 +2763,7 @@ export class World {
   }
 
   private switchPlace(place: PlaceId): void {
+    this.setActivityFocus(false);
     const switchStarted=performance.now();
     this.followingPair=false;
     this.previewRenovation();

@@ -61,6 +61,11 @@ try{
  async function capture(step,tool,name){
   await page.waitForFunction(({step,tool})=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.yardQA)return false;const q=JSON.parse(el.dataset.yardQA).actors.alina.salon;return q?.step===step&&q.tool===tool&&Number.isFinite(q.error)&&q.error<.09;},{step,tool},{timeout:20000});
   const focus=page.locator('[data-focus-shared]');await focus.tap();await page.waitForFunction(({step,tool})=>{const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.cameraPose),a=JSON.parse(el.dataset.yardQA).actors.alina.salon;const x=step==='salonWash'?-3.6:1.8,z=step==='salonWash'?-3.34:-1.89;return q.place==='salon'&&!q.moving&&Math.abs(q.target[0]-x)<.15&&Math.abs(q.target[2]-z)<.15&&Math.hypot(...q.eye.map((v,i)=>v-q.target[i]))<5.4&&a?.step===step&&a.tool===tool;},{step,tool},{timeout:20000});
+  if(step==='salonWash'){
+   await page.evaluate(()=>window.__qaSocket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'billing_event',messages:['QA salon close-up notification']})})));
+   assert.equal(await page.locator('#message .notice-card:is([data-kind=info],[data-kind=success])').count(),0,
+    'routine notifications must stay off a user-selected activity close-up');
+  }
   const qa=await page.locator('#game-canvas').evaluate(el=>({motion:JSON.parse(el.dataset.yardQA).actors.alina.salon,model:JSON.parse(el.dataset.salonModelQA??'null')}));assert.equal(qa.model?.model,'blender');assert.equal(qa.model?.client,client);samples.push({step,tool,...qa.motion,model:qa.model});await page.screenshot({path:join(out,name+'.png')});
   const view=step==='salonWash'?'wash':'contact',eye=view==='wash'?[-2.15,1.90,-2.62]:[3.5,1.98,-2.34];
   await page.evaluate(v=>{document.querySelector('#game-canvas').dataset.salonPortraitQA=v;document.querySelector('#location-panel').style.visibility='hidden';},view);

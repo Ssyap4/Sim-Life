@@ -76,6 +76,21 @@ try{
  await page.locator('#showcase-return').tap();
  await live.getByText('QA inspection notification',{exact:true}).waitFor({timeout:15000});
  await drain();
+ await page.setViewportSize({width:320,height:568});
+ for(const [panel,open,close] of [
+  ['needs','#needs-toggle',page.locator('#needs-close')],
+  ['skills','#skills-btn',page.locator('#skills-overlay').getByRole('button',{name:/Закрыть/})],
+ ]){
+  const message='QA '+panel+' notification';
+  await inject(message);
+  await live.getByText(message,{exact:true}).waitFor();
+  await page.locator(open).tap();
+  await live.waitFor({state:'hidden'});
+  await page.screenshot({path:join(out,panel+'-clear-320.png')});
+  await close.tap();
+  await live.getByText(message,{exact:true}).waitFor();
+  await drain();
+ }
  await bell.click();await history.waitFor();
  assert.equal(await history.getByText('QA inspection notification',{exact:true}).count(),1);
  assert.equal(await history.getByText('QA phone notice 390',{exact:true}).count(),1);
