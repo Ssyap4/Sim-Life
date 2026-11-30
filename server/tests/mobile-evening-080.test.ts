@@ -2,11 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {nearestPickHit} from '../../src/game/NearestPickHit';
-import {guardPointLightChunk,configureLightingExperiment} from '../../src/game/LightingExperiment';
+import {guardPointLightChunk,rangePointLightChunk,configureLightingExperiment} from '../../src/game/LightingExperiment';
 import {buildCottageLights} from '../../src/game/CottageLights';
 import {buildYard} from '../../src/game/YardArt';
 import {buildFurniture} from '../../src/game/InteriorArt';
 import {cube} from '../../src/game/ArtKit';
+import {decorateHome} from '../../src/game/HomeStyling';
+import {visibleRayTarget} from '../../src/game/VisibleRayTargets';
 
 const hitKey=(h:THREE.Intersection|undefined)=>h&&({object:h.object.uuid,distance:h.distance,point:h.point.toArray(),face:h.faceIndex,uv:h.uv?.toArray(),instance:h.instanceId});
 test('nearest pick matches native intersections for home furniture, ties, layers, transforms, and finite ray limits',()=>{
@@ -53,6 +55,11 @@ test('stable light experiment preserves original thresholds and replacement beha
  const patched=guardPointLightChunk(chunk);
  assert.equal(patched.replace('if ( directLight.visible ) { RE_Direct','RE_Direct').replace('material, reflectedLight ); }','material, reflectedLight );'),chunk);
  assert.throws(()=>guardPointLightChunk('different'));
+ const pars=THREE.ShaderChunk.lights_pars_begin,range=rangePointLightChunk(pars);
+ assert.ok(range.includes('lightDistance >= pointLight.distance'));
+ assert.ok(range.includes('light.color *= getDistanceAttenuation( lightDistance, pointLight.distance, pointLight.decay );'));
+ assert.throws(()=>rangePointLightChunk('different'));
+ assert.equal(configureLightingExperiment(false,'?lightingExperiment=range'),'baseline');assert.equal(THREE.ShaderChunk.lights_pars_begin,pars);
 });
 test('four warm strips are one non-clickable mesh with exactly the original triangles and world vertices',()=>{
  const yard=buildYard(new THREE.Scene());yard.night.updateMatrixWorld(true);
@@ -67,4 +74,19 @@ test('four warm strips are one non-clickable mesh with exactly the original tria
  const attr=mesh.geometry.getAttribute('position');assert.equal(attr.count,expected.length);
  for(let i=0;i<attr.count;i++)assert.ok(new THREE.Vector3().fromBufferAttribute(attr,i).applyMatrix4(mesh.matrixWorld).distanceTo(new THREE.Vector3(...expected[i] as [number,number,number]))<1e-6);
  assert.equal(new THREE.Raycaster(new THREE.Vector3(-3.38,6,5.29),new THREE.Vector3(0,-1,0)).intersectObject(mesh).length,0);
+});
+
+test('invisible window target remains pickable and pane uses one draw pass',()=>{
+ const scene=new THREE.Scene();decorateHome(scene);scene.updateMatrixWorld(true);
+ const hit=scene.getObjectByName('Kitchen window touch surface') as THREE.Mesh;
+ assert.ok(hit&&hit.visible&&visibleRayTarget(hit));assert.equal((hit.material as THREE.Material).visible,false);
+ const center=hit.getWorldPosition(new THREE.Vector3());
+ const ray=new THREE.Raycaster(center.clone().add(new THREE.Vector3(0,0,3)),new THREE.Vector3(0,0,-1));
+ assert.equal(nearestPickHit(ray,[hit])?.object,hit);
+ const sash=scene.getObjectByName('WindowSash')!;
+ const pane=sash.children.find(o=>o instanceof THREE.Mesh&&(o.material as THREE.Material).transparent) as THREE.Mesh;
+ assert.ok(pane);assert.equal((pane.material as THREE.Material).forceSinglePass,true);
+ const yardScene=new THREE.Scene();buildYard(yardScene);
+ const roof=yardScene.getObjectByName('Lounge transparent roof') as THREE.Mesh;
+ assert.equal((roof.material as THREE.Material).forceSinglePass,true);
 });

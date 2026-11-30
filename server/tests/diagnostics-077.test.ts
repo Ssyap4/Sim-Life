@@ -14,7 +14,7 @@ const delay=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 async function waitFor(fn:()=>boolean){for(let i=0;i<200;i++){if(fn())return;await delay(10);}throw Error('Timed out waiting for diagnostics');}
 test('strict bounded telemetry contains only fixed categories and numeric fields',()=>{
  assert.ok(validDiagnosticBatch(batch));
- assert.ok(validDiagnosticBatch({...batch,events:[[1234,'pickStage',543,4,270,8],[4234,'homeLight',4,80,540000,3]]}));
+ assert.ok(validDiagnosticBatch({...batch,events:[[1234,'pickStage',543,4,270,8],[4234,'homeLight',4,80,540000,3],[4500,'gpuFrame',12000,4,3,540000],[4501,'gpuProbe',1,0,0,0]]}));
  for(const bad of [{...batch,events:[]},{...batch,events:Array(49).fill(batch.events[0])},{...batch,events:[[1,'password',0,0,0,0]]},{...batch,events:[[1,'gap','private',0,0,0]]},{...batch,events:[[1,'gap',Infinity,0,0,0]]},{...batch,events:[[1,'gap',0,0,0,0,'extra']]},{...batch,seq:-1}])assert.equal(validDiagnosticBatch(bad),false);
 });
 test('local per-role files rotate, discard extra data, and throttle writes',async()=>{

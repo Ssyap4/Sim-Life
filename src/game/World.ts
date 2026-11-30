@@ -16,6 +16,7 @@ import {isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeR
 import {syncLakeTents,syncLakeCutaway} from './LakeArt';
 import {configureLightingExperiment} from './LightingExperiment';
 import {nearestPickHit} from './NearestPickHit';
+import {GpuFrameProbe} from './GpuFrameProbe';
 import {WORK_COFFEE_DROP} from '../shared/workCoffee';
 import {isVenueGame,venueStation} from '../shared/venue';
 import {fitnessExercise,fitnessBarItem} from '../shared/fitness';
@@ -378,6 +379,7 @@ export class World {
   private lastHomeLightReport=-Infinity;
   private lastHomeLightPhase:ReturnType<typeof dayPhase>|null=null;
   private lastHomeLightQuality='';
+  private gpuFrameProbe?:GpuFrameProbe;
   private lastSceneSwitchMs=0;
   private sceneSwitches=0;
   private readonly manualPairAnchor = new THREE.Vector3();
@@ -432,7 +434,7 @@ export class World {
       throw error;
     }
     canvas.addEventListener('webglcontextlost', event => {
-      diagnostics.event('contextLost');
+      diagnostics.event('contextLost');this.gpuFrameProbe?.reset();
       event.preventDefault(); // permit the browser to restore the context
       this.graphicsLost = true;
       showGraphicsProblem(canvas, 'Графический контекст был потерян.');
@@ -2044,8 +2046,10 @@ export class World {
 
   private qaLightMinute?:number;
   private qaRenderedLightMinute?:number;
+  private qaRequestedLightMinute?:number;
   private readonly lightingExperiment=configureLightingExperiment(this.perfQA,location.search);
   setTimeOfDay(minute: number): void {
+    if(this.perfQA&&this.qaRequestedLightMinute!==undefined)minute=this.qaRequestedLightMinute;
     if(this.cameraQA||this.perfQA)this.qaLightMinute=minute;
     const clock=clockAt(Math.max(0,minute));
     const current=weatherAt(clock);
@@ -2413,7 +2417,7 @@ export class World {
         mesh.userData.interactable='dirtyDishes';
         this.interactiveMeshes.push(mesh);
         residue.userData.interactable='dirtyDishes';this.interactiveMeshes.push(residue);
-        const touch=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,1,12),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+        const touch=new THREE.Mesh(new THREE.CylinderGeometry(1.55,1.55,1,12),new THREE.MeshBasicMaterial({visible:false,transparent:true,opacity:0,depthWrite:false}));
         touch.position.y=.55;touch.userData.interactable='dirtyDishes';mesh.add(touch);this.interactiveMeshes.push(touch);
       }
     }
@@ -3335,6 +3339,7 @@ export class World {
     const coffeeDt=dt>0?Math.min(elapsedMs/1000,1):0;
     this.lastFrame = now;
     if (document.hidden) return;
+    if(this.perfQA){const raw=this.canvas.dataset.qaLightOverride;const requested=raw===undefined?undefined:Number(raw);if(requested!==undefined&&Number.isFinite(requested)&&requested>=0&&requested!==this.qaRequestedLightMinute){this.qaRequestedLightMinute=requested;this.setTimeOfDay(requested);}}
     if(this.carRide&&Date.now()<this.carRide.endsAt&&this.household){
       try{
         this.adaptiveGraphics.reset();this.roadScene??=new CarRideScene();
@@ -3964,7 +3969,15 @@ export class World {
         const panel=document.querySelector('.clothes-fitting-panel')?.getBoundingClientRect();
         this.fittingStage.frame(canvas.width,canvas.height,panel?(panel.top-canvas.top)/canvas.height:.64);
         this.renderer.render(this.fittingStage.scene,this.fittingStage.camera);
-      }else {this.renderer.render(this.scene, this.camera);this.finishPhoto();}
+      }else {
+        if(diagnostics.enabled){
+          this.gpuFrameProbe??=new GpuFrameProbe(this.renderer.getContext() as WebGL2RenderingContext,(us,phase,quality,pixels)=>diagnostics.event('gpuFrame',us,phase,quality,pixels),supported=>diagnostics.event('gpuProbe',Number(supported)));
+          const phase=this.place==='home'&&this.lastDayPhase?['night','morning','day','evening'].indexOf(this.lastDayPhase)+1:0;
+          this.gpuFrameProbe.begin(now,true,phase,this.quality==='low'?1:this.quality==='standard'?2:3,this.canvas.width*this.canvas.height);
+        }else if(this.gpuFrameProbe){this.gpuFrameProbe.begin(now,false,0,0,0);this.gpuFrameProbe=undefined;}
+        try{this.renderer.render(this.scene,this.camera);}finally{this.gpuFrameProbe?.end();}
+        this.finishPhoto();
+      }
       diagnostics.duration('draw',drawStarted);
       if(this.graphics.android && !this.graphicsChecked && now - this.graphicsStartedAt > 4000){
         const gl=this.renderer.getContext();
@@ -4005,7 +4018,7 @@ export class World {
       this.scene.traverseVisible(o=>{if(o instanceof THREE.Light){lights[o.type]=(lights[o.type]??0)+1;if(o.intensity>0)lit[o.type]=(lit[o.type]??0)+1;}});
       const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
-        lights,lit,lightingExperiment:this.lightingExperiment,weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
+        lights,lit,lightingExperiment:this.lightingExperiment,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
       this.canvas.dataset.resourceReport=JSON.stringify(report);
       if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }

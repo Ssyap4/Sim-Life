@@ -2,7 +2,7 @@ import {chromium} from 'playwright';
 import {resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {guardPointLightChunk} from '../src/game/LightingExperiment.ts';
+import {guardPointLightChunk,rangePointLightChunk} from '../src/game/LightingExperiment.ts';
 
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader']});
 try{
@@ -17,11 +17,12 @@ try{
   return route.fulfill({status:404});
  });
  await page.goto('http://lighting-qa.local/');
- const report=await page.evaluate(async({original,guarded})=>{
+ const report=await page.evaluate(async({original,guarded,originalPars,rangePars})=>{
   const T=await import('/three.module.js');
   const W=192,H=144;
   function render(mode,night){
-   T.ShaderChunk.lights_fragment_begin=mode==='guarded'?guarded:original;
+   T.ShaderChunk.lights_fragment_begin=mode==='guarded'||mode==='range'?guarded:original;
+   T.ShaderChunk.lights_pars_begin=mode==='range'?rangePars:originalPars;
    const renderer=new T.WebGLRenderer({antialias:false});renderer.setSize(W,H,false);
    const target=new T.WebGLRenderTarget(W,H,{depthBuffer:true});
    const scene=new T.Scene();scene.background=new T.Color(0x263645);
@@ -42,14 +43,14 @@ try{
   const rows=[];
   for(const night of [false,true]){
    const base=render('baseline',night);
-   for(const mode of ['stable','guarded']){
+   for(const mode of ['stable','guarded','range']){
     const next=render(mode,night);let max=0,changed=0,sum=0;
     for(let i=0;i<base.data.length;i++){const d=Math.abs(base.data[i]-next.data[i]);max=Math.max(max,d);if(d)changed++;sum+=d;}
     rows.push({night,mode,max,changed,mean:sum/base.data.length,programs:next.programs});
    }
   }
-  T.ShaderChunk.lights_fragment_begin=original;return rows;
- },{original:THREE.ShaderChunk.lights_fragment_begin,guarded:guardPointLightChunk(THREE.ShaderChunk.lights_fragment_begin)});
+  T.ShaderChunk.lights_fragment_begin=original;T.ShaderChunk.lights_pars_begin=originalPars;return rows;
+ },{original:THREE.ShaderChunk.lights_fragment_begin,guarded:guardPointLightChunk(THREE.ShaderChunk.lights_fragment_begin),originalPars:THREE.ShaderChunk.lights_pars_begin,rangePars:rangePointLightChunk(THREE.ShaderChunk.lights_pars_begin)});
  console.log('POINT_LIGHT_PIXEL_COMPARE',JSON.stringify(report));
  for(const r of report){assert.ok(r.max<=2&&r.mean<=.05,JSON.stringify(r));assert.ok(r.programs>0);}
  assert.deepEqual(errors,[]);

@@ -328,7 +328,7 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   for(const z of [5.27,8.17])shape(canopy,[4.64,.055,.055],[-3.38,2.46,z],graphite,cube,false,'metal');
   for(const x of [-5.65,-1.11])shape(canopy,[.055,.065,2.95],[x,2.46,6.72],graphite,cube,false,'metal');
   // Single lightweight pane, no reflection/refraction or shadow pass.
-  const glass=new THREE.Mesh(new THREE.PlaneGeometry(4.51,2.86),new THREE.MeshBasicMaterial({color:0xc2dde2,transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide}));
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(4.51,2.86),new THREE.MeshBasicMaterial({color:0xc2dde2,transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
   glass.name='Lounge transparent roof';glass.rotation.x=-Math.PI/2;glass.position.set(-3.38,2.475,6.72);glass.castShadow=false;glass.receiveShadow=false;glass.raycast=()=>{};canopy.add(glass);
   for(const x of [-4.14,-2.62]){const seam=shape(canopy,[.013,.018,2.86],[x,2.476,6.72],0xb6c4c6,cube,false,'metal');seam.material=new THREE.MeshStandardMaterial({color:0xb6c4c6,transparent:true,opacity:.25,depthWrite:false,roughness:.65});}
   canopy.traverse(o=>{o.raycast=()=>{};});batchRigidParts(canopy,true);yard.add(canopy);

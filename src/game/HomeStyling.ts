@@ -216,10 +216,10 @@ export function decorateHome(scene: THREE.Scene): THREE.Group {
   for(const x of [-.84,-.04])shape(sash,softCube,[.052,1.34,.075],[x,0,0],C.paper,'wood');
   for(const y of [-.66,0,.66])shape(sash,softCube,[.84,.055,.075],[-.44,y,0],C.paper,'wood');
   shape(sash,softCube,[.038,.15,.055],[-.79,-.04,.06],C.brass,'metal');
-  const glass=new THREE.Mesh(new THREE.PlaneGeometry(.78,1.27),new THREE.MeshBasicMaterial({color:0xb3cfc4,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide}));
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(.78,1.27),new THREE.MeshBasicMaterial({color:0xb3cfc4,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
   glass.position.x=-.44;sash.add(glass);curtains.add(sash);
-  const windowHit=new THREE.Mesh(new THREE.BoxGeometry(1.80,1.48,.025),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
-  windowHit.position.set(wx,2.04,wz+.30);curtains.add(windowHit);
+  const windowHit=new THREE.Mesh(new THREE.BoxGeometry(1.80,1.48,.025),new THREE.MeshBasicMaterial({visible:false,transparent:true,opacity:0,depthWrite:false}));
+  windowHit.name='Kitchen window touch surface';windowHit.position.set(wx,2.04,wz+.30);curtains.add(windowHit);
   home.add(curtains);
   // Separate washable sage tile cladding behind the cooking zone.
   panel(home,[COUNTER.x+.15,1.31,HOUSE.minZ+.137],[5.79,2.50],kitchenAccent(),0xa4bfb0);

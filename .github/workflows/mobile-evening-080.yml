@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/calendar.test.ts server/tests/mobile-evening-080.test.ts server/tests/cottage-lights-037.test.ts server/tests/lounge-polish-050.test.ts server/tests/yard-polish-0511.test.ts server/tests/diagnostics-077.test.ts server/tests/lake-054.test.ts server/tests/water-fire-0562.test.ts server/tests/mobile-touch-020.test.ts server/tests/pick-vertex-079.test.ts server/tests/rigid-batching-078.test.ts server/tests/renovation-069.test.ts server/tests/adaptive-graphics-076.test.ts
+      - run: npx tsx --test server/tests/calendar.test.ts server/tests/gpu-frame-probe-080.test.ts server/tests/mobile-evening-080.test.ts server/tests/cottage-lights-037.test.ts server/tests/lounge-polish-050.test.ts server/tests/yard-polish-0511.test.ts server/tests/diagnostics-077.test.ts server/tests/lake-054.test.ts server/tests/water-fire-0562.test.ts server/tests/mobile-touch-020.test.ts server/tests/pick-vertex-079.test.ts server/tests/rigid-batching-078.test.ts server/tests/renovation-069.test.ts server/tests/adaptive-graphics-076.test.ts
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -57,7 +57,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [stable, guarded]
+        mode: [stable, guarded, range]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
