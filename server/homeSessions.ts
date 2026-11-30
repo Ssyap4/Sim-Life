@@ -307,7 +307,7 @@ export function createHomeSessions(hooks: Hooks) {
       return route && { route, station };
     }
     if(command.type==='eat'&&command.drinkSeat){const station=command.drinkSeat,state=hooks.state();if(command.furnitureId===undefined&&state.furnishing.soldFixtures?.includes(station as 'sofa'|'officeChair'|'table'))return null;
-      if(command.furnitureId!==undefined){const seat=furnitureUseLocation(state,role,command.furnitureId,station==='sofa'?'sofaRest':'officeChairSit');if(!seat)return null;const pickup=walk(from,dishPickupPoint(state,role));const onward=pickup&&walk(pickup.path.at(-1)??pickup.from,seat.route.path.at(-1)??seat.route.from);return pickup&&onward&&{station:'furniture',furnitureId:seat.item.id,furniturePose:seat.pose,furnitureSeat:true,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650};}
+      if(command.furnitureId!==undefined){const seat=station==='table'?diningLocation(state,role,command.furnitureId):furnitureUseLocation(state,role,command.furnitureId,station==='sofa'?'sofaRest':'officeChairSit');if(!seat||station==='table'&&(!('seated' in seat)||!seat.seated))return null;const pickup=walk(from,dishPickupPoint(state,role));const onward=pickup&&walk(pickup.path.at(-1)??pickup.from,seat.route.path.at(-1)??seat.route.from);return pickup&&onward&&{station:'furniture',furnitureId:seat.item.id,furniturePose:seat.pose,furnitureSeat:true,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650};}
       if(station==='officeChair'&&[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='officeChair')))return null;
       const pickup=walk(from,dishPickupPoint(state,role));const onward=pickup&&walk(pickup.path.at(-1)??pickup.from,homeSeat(station,role).approach);
       return pickup&&onward&&{station,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650};}
@@ -534,7 +534,14 @@ export function createHomeSessions(hooks: Hooks) {
     if (denial) { if (!automatic) error(initiator, denial); return; }
     const soloFloat=roles.length===1&&command.type==='furniture_use'&&command.action==='poolFloat';
     const resource = soloFloat?plan.resource+':float:'+roles[0]:plan.resource;
-    const occupant = [...sessions.values()].find(session => resource&&(session.plan.resource===resource||(!soloFloat&&session.plan.resource?.startsWith(resource+':float:'))||(soloFloat&&session.plan.resource===plan.resource&&session.participants.some(p=>p.packet.home?.pair?.item!=='poolFloat'||p.role===roles[0]))));
+    const shareSeat=(session:Session)=>{
+      const other=session.plan.command;
+      if(roles.length!==1||session.participants.length!==1||session.participants[0].role===roles[0]||command.type!=='furniture_use'||other.type!=='furniture_use'||command.furnitureId!==other.furnitureId||command.action!==other.action)return false;
+      if(command.action==='sofaRest'){const item=hooks.state().furnishing.placed.find(i=>i.id===command.furnitureId),spec=item&&FURNITURE_BY_ID.get(item.sku);return !!spec&&['sofa','corner'].includes(spec.shape)&&spec.width>=1.8;}
+      if(command.action==='tableRest'){const a=diningLocation(hooks.state(),roles[0],command.furnitureId),b=diningLocation(hooks.state(),session.participants[0].role,command.furnitureId);return !!a?.seated&&!!b?.seated&&'chairId' in a&&'chairId' in b&&a.chairId!==b.chairId;}
+      return false;
+    };
+    const occupant = [...sessions.values()].find(session => !shareSeat(session)&&resource&&(session.plan.resource===resource||(!soloFloat&&session.plan.resource?.startsWith(resource+':float:'))||(soloFloat&&session.plan.resource===plan.resource&&session.participants.some(p=>p.packet.home?.pair?.item!=='poolFloat'||p.role===roles[0]))));
     if ((occupant && (automatic || !occupant.participants[0].packet.automatic)) ||
         (resource !== null && hooks.resourceBusy(resource))) {
       if (!automatic) error(initiator, 'Это место сейчас занято вторым игроком');
@@ -761,7 +768,7 @@ export function createHomeSessions(hooks: Hooks) {
       const id=home.furnitureId;
       const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah'].includes(command.action);
       const hookah=command?.type==='act'&&command.actionId==='yardHookahSolo'||command?.type==='together'&&command.action==='yardHookah';
-      const tableRest=command?.type==='act'&&command.actionId==='tableRest'||command?.type==='furniture_use'&&command.action==='tableRest';
+      const tableRest=command?.type==='act'&&['tableRest','sofaRest'].includes(command.actionId)||command?.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
       if(!fixed&&!tableRest&&id===undefined)return error(socket,'Место отдыха недоступно');
       // Credit a bounded fraction of the existing reward for actual seated time.
       const strength=restStrength(s);
@@ -821,16 +828,19 @@ export function createHomeSessions(hooks: Hooks) {
       if(!a)return error(socket,'Неизвестное совместное занятие');
       if('moment' in message&&typeof message.moment!=='string')return error(socket,'Неверный семейный момент');
       if(message.manual!==undefined&&(message.manual!==true||!['venueBowling','venueHockey','venueBilliards','venueJenga','leisureTogether'].includes(a.id)))return error(socket,'Ручной режим пока недоступен');
-      const cmd:SocialIntent={type:'together',action:a.id,...(message.manual===true?{manual:true}:{}),
+      if(message.furnitureId!==undefined&&(!Number.isSafeInteger(message.furnitureId)||Number(message.furnitureId)<1))return error(socket,'Неверный предмет мебели');
+      const cmd:SocialIntent={type:'together',action:a.id,...(message.furnitureId!==undefined?{furnitureId:Number(message.furnitureId)}:{}),...(message.manual===true?{manual:true}:{}),
         item:cook?.command.recipe??(needsItem(a)&&typeof message.item==='string'?message.item:undefined),
         ...(typeof message.moment==='string'?{moment:message.moment}:{})};
       const reason=near?cooperationDenial(hooks.state(),role,cmd):parkSession?(contextAvailable(a,hooks.state(),role)?undefined:'Тема пока не подходит к ситуации'):cooperationDenial(hooks.state(),role,cmd);
       if(reason)return error(socket,reason);
-      const resource=socialResource(a,cmd.item);
+      const resource=socialResource(a,cmd.item,cmd.furnitureId);
       if(!cook&&resource&&(reserved(resource)||hooks.resourceBusy(resource)))return error(socket,'Объект уже используется');
       const ttl=hooks.socialTtlMs??SOCIAL_TTL_MS;
       const story=cmd.moment?familyMoments(hooks.state(),role).find(m=>m.id===cmd.moment):undefined;
-      const offer:SocialOffer={id:++nextInviteId,from:role,action:a.id,title:cmd.manual?(a.id==='leisureTogether'?'Дартс':a.title)+' · ручная партия':cook?'Помочь с готовкой':story?.title??a.title,
+      const targetFurniture=hooks.state().furnishing.placed.find(i=>i.id===cmd.furnitureId||(a.object==='leisure'&&String(i.id)===cmd.item));
+      const furnitureLabel=targetFurniture&&FURNITURE_BY_ID.get(targetFurniture.sku)?.name;
+      const offer:SocialOffer={id:++nextInviteId,from:role,action:a.id,title:cmd.manual?(a.id==='leisureTogether'?'Дартс':a.title)+' · ручная партия':cook?'Помочь с готовкой':(story?.title??a.title)+(furnitureLabel?' · '+furnitureLabel:''),
         text:cmd.manual?(a.id==='leisureTogether'?'Пять раундов по три броска, дома бесплатно.':a.id==='venueJenga'?'Вытаскивайте бруски по очереди. 450 ₽ за завершённую партию.':a.id==='venueBilliards'?'Девять шаров, каждый забитый приносит очко. 850 ₽ за завершённую партию.':a.id==='venueHockey'?'До 7 голов или 90 секунд. 650 ₽ за завершённую партию.':'Пять фреймов, каждый бросает сам. 1200 ₽ за завершённую партию.'):cook?'Я могу подготовить продукты или помочь с подачей. Присоединиться?':story?.description??socialText(a,hooks.state(),role),
         replies:cook?['Да, продолжим вместе.','Да, мне пригодится помощь с подачей.']:a.replies,expiresAt:now()+ttl,remainingMs:ttl};
       socialInvite={offer,command:cmd,cookTask:cook?.id,parkSession,timer:schedule(()=>closeSocial('expired','Время ответа истекло'),ttl)};
@@ -863,7 +873,7 @@ export function createHomeSessions(hooks: Hooks) {
     const reason=cooperationDenial(hooks.state(),offer.from,command);
     if(reason)return closeSocial('interrupted',reason);
     const a=SOCIAL_BY_ID.get(offer.action)!;
-    const plan={command,label:a.title,durationMs:socialDuration(a,command,hooks.state()),resource:socialResource(a,command.item)};
+    const plan={command,label:a.title,durationMs:socialDuration(a,command,hooks.state()),resource:socialResource(a,command.item,command.furnitureId)};
     if(cookTask){
       if(!pairScenes(hooks.state(),role,command))return closeSocial('interrupted','У столешницы нет двух свободных подходов');
       cancel(role,'Готовка продолжится вдвоём',cookTask);
@@ -927,7 +937,7 @@ export function createHomeSessions(hooks: Hooks) {
         for(const participant of [...session.participants]){
           const id=participant.packet.home?.furnitureId;
           const fixed=command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command.type==='together'&&['yardRest','yardHookah'].includes(command.action);
-          const tableRest=command.type==='act'&&command.actionId==='tableRest'||command.type==='furniture_use'&&command.action==='tableRest';
+          const tableRest=command.type==='act'&&['tableRest','sofaRest'].includes(command.actionId)||command.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
           const invalid=tableRest?!!taskAccessError(hooks.state(),command):!fixed&&(id===undefined||!hooks.state().furnishing.placed.some(i=>i.id===id&&(i.sku==='oasis-terrace'||i.sku==='oasis-pool')));
           if(hooks.state().world.places[participant.role]!=='home'||invalid)
             cancel(participant.role,'Место отдыха недоступно');

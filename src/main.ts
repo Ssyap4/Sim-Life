@@ -18,14 +18,14 @@ import { activeReward, rewardTime } from './shared/happiness';
 import { CAT_BLOCKED, CAT_DESCENDING, catOccupiedPerch } from './shared/catOccupancy';
 import {outfitChoices} from './shared/previewWardrobe';
 import {readStartupConfig} from './core/startup';
-import { isFreeLeisureRest } from './shared/leisure';
-import { createSocialOffer, showSocialMenu, showNearbyTalkMenu } from './socialUI';
+import { isFreeLeisureRest,LEISURE,leisureAction } from './shared/leisure';
+import { createSocialOffer, showSocialMenu, showNearbyTalkMenu, showObjectSocialMenu, type ObjectSocialChoice } from './socialUI';
 import { familyMoments } from './shared/familyMoments';
 import { residentEmotion } from './shared/emotions';
 import { AUTONOMY_LABELS, AUTONOMY_MODES, thoughtFor, type AutonomyMode } from './shared/autonomy';
 import {  SOCIAL_BY_ID, activityItems,socialRestriction, otherPerson, type SocialGroup, type SocialIntent } from './shared/socialLife';
 import { taskAccessError } from './shared/serviceAccess';
-import { isSleepBed } from './shared/bedSleep';
+import { isSleepBed,bedCapacity } from './shared/bedSleep';
 import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, type FurnitureUseAction } from './shared/furnitureUse';
 import { FURNITURE_BY_ID } from './shared/furniture';
 import { PLACES, stationById, cafeSeatAt, type PlaceId } from './shared/locations';
@@ -1511,14 +1511,14 @@ function appendWorkDrinkShortcut(target:CharacterId):void{
   };
   actionsEl.append(button);
 }
-function appendQuickTalk(target:CharacterId){
+function appendQuickTalk(target:CharacterId,returnTo?:()=>void){
   if(!state||!active||!online.includes(target)||state.world.places[active]!==state.world.places[target]||[active,target].some(r=>state!.characters[r].pose==='sleep'||state!.activeShifts[r]||state!.careers.residents[r].shift))return;
   const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.quickTalk='';b.textContent='💬 Разговор рядом · не прерывает занятие';
   b.onclick=()=>{
     if(!state||!active)return;
     const me=active;showActionMenu('💬 Разговор с партнёром');
     const hint=document.createElement('p');hint.className='food-empty';hint.textContent='Разговор не отменяет еду, напиток, отдых и другие совместимые действия. Нужно находиться рядом.';actionsEl.append(hint);
-    const back=document.createElement('button');back.type='button';back.className='action-button';back.textContent='← Все совместные действия';back.onclick=()=>openSocialActions(target);actionsEl.append(back);
+    const back=document.createElement('button');back.type='button';back.className='action-button';back.textContent=returnTo?'← Назад к предмету':'← Все совместные действия';back.onclick=returnTo??(()=>openSocialActions(target));actionsEl.append(back);
     showNearbyTalkMenu(actionsEl,state,me,command=>net.social(command));
   };actionsEl.append(b);
 }
@@ -1651,6 +1651,24 @@ function addBedSleepActions(furnitureId?:number):void{
     : '⏩ Ускорение ×2 / ×3 включается автоматически при начале сна.';
   actionsEl.append(guide);
 }
+const SOFA_TOGETHER:readonly ObjectSocialChoice[]=[
+ {action:'sofaTalk',section:'Общение'},{action:'musicTogether',section:'Общение'},{action:'sofaMassage',section:'Нежность'},{action:'sofaLean',section:'Нежность'},{action:'sofaHands',section:'Нежность'},{action:'sofaHug',section:'Нежность'},{action:'cuddle',section:'Нежность'},{action:'sofaKiss',section:'Нежность'},
+ {action:'tv',section:'Экран'},{action:'film',section:'Экран'},{action:'youtube',section:'Экран'},{action:'consoleTogether',section:'Экран'},{action:'lesson',section:'Экран'}
+];
+const TABLE_TOGETHER:readonly ObjectSocialChoice[]=[{action:'eat'},{action:'takeout'},{action:'teaTogether'},{action:'coffeeTogether'},{action:'read'},{action:'eveningPlan'}];
+const BED_TOGETHER:readonly ObjectSocialChoice[]=[{action:'bedRest'},{action:'breakfastBed'}];
+function appendObjectSocial(title:string,choices:readonly ObjectSocialChoice[],back:()=>void,furnitureId?:number){
+ if(!state||!active||!choices.length)return;
+ const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.objectSocial='';b.textContent='♡ '+title;
+ b.onclick=()=>{
+  if(!state||!active)return;
+  showActionMenu('♡ '+title);
+  const note=document.createElement('p');note.className='social-list-info';note.textContent='Выберите занятие. Оно начнётся после согласия партнёра.';actionsEl.append(note);
+  const goBack=document.createElement('button');goBack.className='action-button';goBack.textContent='← Назад к предмету';goBack.onclick=back;actionsEl.append(goBack);
+  showObjectSocialMenu(actionsEl,state,active,online.includes(otherPerson(active)),tasks.has(active)||tasks.has(otherPerson(active)),choices,command=>net.social(command),furnitureId);
+ };
+ actionsEl.append(b);
+}
 function openPurchasedBedActions(id:number):void{
   if(!state||!active||!net.isReady())return;
   const item=state.furnishing.placed.find(row=>row.id===id);
@@ -1664,6 +1682,7 @@ function openPurchasedBedActions(id:number):void{
     ?'Двуспальная: Влад и Алина могут отдыхать одновременно.'
     :'Одно спальное место: второй персонаж должен выбрать другую кровать.';
   actionsEl.append(note);
+  if(bedCapacity(item)===2)appendObjectSocial('Вместе в кровати',BED_TOGETHER,()=>openPurchasedBedActions(id),id);
   addBedSleepActions(id);
   const edit=document.createElement('button');
   edit.type='button';edit.className='action-button';
@@ -1693,6 +1712,12 @@ function openPurchasedFurnitureActions(id:number):void{
   detail.className='food-empty';
   detail.textContent='Действия доступны на этом предмете в его текущем расположении.';
   actionsEl.append(detail);
+  const back=()=>openPurchasedFurnitureActions(id);
+  if(['sofa','corner','armchair','chair','bench','ottoman','stool','table','leisure'].includes(info.shape))appendQuickTalk(otherPerson(active),back);
+  if(['sofa','corner'].includes(info.shape)&&info.width>=1.8)appendObjectSocial('Вместе на диване',SOFA_TOGETHER,back,id);
+  if(info.shape==='table'&&info.height>=.63)appendObjectSocial('Вместе за столом',TABLE_TOGETHER,back,id);
+  const leisure=leisureAction(item.sku);
+  if(leisure&&LEISURE[leisure].paired){const choices:ObjectSocialChoice[]=[{action:'leisureTogether',item:String(id),label:LEISURE[leisure].label+' вдвоём'}];if(item.sku==='oasis-pool')choices.push({action:'poolSwimTogether',item:String(id)});if(item.sku==='leisure-darts')choices.push({action:'leisureTogether',item:String(id),manual:true,label:'Ручная партия · 15 бросков'});appendObjectSocial('Заняться вдвоём',choices,back);}
   const send=(action:FurnitureUseAction,extra?:{book?:import('./shared/homeLife').BookId;genre?:import('./shared/homeLife').Genre})=>{
     const ok=net.furnitureUse({type:'furniture_use',furnitureId:id,action,...extra});
     if(ok)actionsEl.hidden=true;
@@ -1717,13 +1742,14 @@ function openPurchasedFurnitureActions(id:number):void{
   };
   for(const action of (isNotebookDesk(item.sku)?[]:supported)){
     const b=document.createElement('button');
-    b.type='button';b.className='action-button';b.textContent=FURNITURE_ACTIONS[action];
+    b.type='button';b.className='action-button';b.textContent=action==='sofaRest'||action==='tableRest'?FURNITURE_ACTIONS[action]+' · до команды «Встать»':FURNITURE_ACTIONS[action];
     b.addEventListener('click',()=>action==='movie'?chooseMovie():action==='read_book'?chooseBook():send(action));
     actionsEl.append(b);
   }
   if(item.sku==='leisure-darts'&&supported.includes('dartsGame')){const b=document.createElement('button');b.type='button';b.className='action-button';b.textContent='🎯 Играть вручную вдвоём · 15 бросков';b.disabled=!online.includes(otherPerson(active));b.onclick=()=>{if(net.social({type:'social_propose',action:'leisureTogether',item:String(id),manual:true}))actionsEl.hidden=true;};actionsEl.append(b);const history=state.dartsHistory??[];if(history.length){const p=document.createElement('p');p.className='food-empty';p.textContent='Победы · Влад '+history.filter(r=>r.vlad>r.alina).length+' : '+history.filter(r=>r.alina>r.vlad).length+' Алина';actionsEl.append(p);}}
   if(['sofa','corner','armchair','chair','bench','ottoman','stool'].includes(info.shape))appendReadyDrinks(info.shape==='sofa'||info.shape==='corner'?'sofa':'officeChair',id);
   if(info.shape==='table'&&info.height>=.63){
+    appendReadyDrinks('table',id);
     showFoodChoices(actionsEl,'table',state,(type:FoodCommand,recipe)=>{
       const ok=type==='store'
         ? net.world({type:'ready_food_move',kind:'meal',item:recipe})
@@ -1900,18 +1926,17 @@ function openActions(item: ItemId): void {
     actionsEl.appendChild(note);
   }
 
-  if(active&&['kitchen','table','yardTable','grill','sofa','tv','bookcase'].includes(item)){
-    const together=document.createElement('button');
-    together.type='button';together.className='action-button';
-    together.textContent='♡ Предложить сделать вместе';
-    together.addEventListener('click',()=>{
-      if(!active)return;
-      const id=item==='kitchen'?'cook':item==='grill'?'grill':item==='yardTable'?'yardRest':item==='table'?'eat':item==='sofa'?'sofaTalk':item==='tv'?'tv':'read';
-      openSocialActions(otherPerson(active),item==='sofa'?'care':item==='tv'?'fun':'home',id);
-    });
-    actionsEl.append(together);
+  if(state&&active){
+    const back=()=>openActions(item);
+    if(['sofa','table','yardTable','officeChair'].includes(item))appendQuickTalk(otherPerson(active),back);
+    if(item==='sofa')appendObjectSocial('Вместе на диване',SOFA_TOGETHER,back);
+    if(item==='tv')appendObjectSocial('Смотреть и играть вдвоём',SOFA_TOGETHER.filter(c=>['tv','film','youtube','consoleTogether','lesson'].includes(c.action)),back);
+    if(item==='table')appendObjectSocial('Вместе за столом',TABLE_TOGETHER.filter(c=>!['teaTogether','coffeeTogether'].includes(c.action)),back);
+    if(item==='yardTable')appendObjectSocial('Отдых во дворе вдвоём',[{action:'yardRest'},{action:'yardHookah'}],back);
+    if(item==='bed')appendObjectSocial('Вместе в кровати',BED_TOGETHER,back);
+    if(item==='kitchen')appendObjectSocial('Готовить и убирать вдвоём',[{action:'cook'},{action:'dishes'},{action:'serve'},{action:'breakfastCare'}],back);
+    if(item==='grill')appendObjectSocial('Готовить на гриле вдвоём',[{action:'grill'}],back);
   }
-  if(state&&active&&item==='yardTable'){for(const [id,label] of [['yardTea','Чай вдвоём'],['yardCoffee','Кофе вдвоём'],['yardRest','Отдых вдвоём'],['yardHookah','Кальян вдвоём']]){const b=document.createElement('button');b.className='action-button';b.textContent=label;b.onclick=()=>{if(active)openSocialActions(otherPerson(active),['yardRest','yardHookah'].includes(id)?'fun':'home',id);};actionsEl.append(b);}}
 
   if (state && (item === 'delivery' || item === 'table' || item === 'yardTable')) {
     showFoodChoices(actionsEl, item, state, (type: FoodCommand, id) => {
@@ -1961,7 +1986,8 @@ function openActions(item: ItemId): void {
     }
   }
   if(state&&active&&['sofa','officeChair'].includes(item))appendReadyDrinks(item as DrinkSeat);
-  if (item==='tv'||item==='sofa') entertainmentMenu.television();
+  if(item==='sofa'){const sit=document.createElement('button');sit.className='action-button';sit.textContent='🛋️ Отдохнуть до команды «Встать»';sit.onclick=()=>{if(net.perform('sofaRest'))actionsEl.hidden=true;};actionsEl.append(sit);}
+  if(item==='tv'||item==='sofa'){const media=document.createElement('button');media.type='button';media.className='action-button';media.textContent='📺 Телевизор, кино и игры';media.onclick=()=>{showActionMenu('📺 Телевизор');const back=document.createElement('button');back.className='action-button';back.textContent='← Назад';back.onclick=()=>openActions(item);actionsEl.append(back);entertainmentMenu.television();};actionsEl.append(media);}
   if (item === 'table') {
     const study = document.createElement('button');
     study.type = 'button';
@@ -1978,7 +2004,7 @@ function openActions(item: ItemId): void {
   }
   for (const [actionId, definition] of Object.entries(ACTIONS)) {
     if (definition.item !== item) continue;
-    if (['bedSleep','bedNap','sofaMovie','sofaRead','watchTv','tvMusic','kitchenDishes','kitchenTea'].includes(actionId)) continue;
+    if (['bedSleep','bedNap','sofaRest','sofaMovie','sofaRead','watchTv','tvMusic','kitchenDishes','kitchenTea'].includes(actionId)) continue;
     if ('role' in definition && definition.role !== active) continue;
     const button = document.createElement('button');
     button.type = 'button';

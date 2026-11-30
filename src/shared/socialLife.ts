@@ -60,7 +60,7 @@ export function eveningSelection(item:string) {
 import { LEISURE, leisureAction } from './leisure';
 import { FURNITURE_BY_ID } from './furniture';
 import { bedCapacity } from './bedSleep';
-import { furnitureUseLocation } from './furnitureUse';
+import { furnitureUseLocation,diningLocation } from './furnitureUse';
 import {CONSOLE_GAMES,consoleLibrary,consolePlayError} from './consoleCatalog';
 import {petAway} from './grooming';
 import {RESORT_MEDIA,resortMedia,resortAccess} from './resort';
@@ -202,9 +202,9 @@ export const SOCIAL_ACTIVITIES = [...resortActivities,...venueActivities,...gift
 export const SOCIAL_BY_ID = new Map(SOCIAL_ACTIVITIES.map(a=>[a.id,a]));
 export const CAFE_TALK_TOPICS=objects.filter(a=>a.object==='cafeTalk');
 export const SOCIAL_TTL_MS = 30_000;
-export type SocialIntent = { type:'together'; action:string; manual?:boolean; item?:string; moment?:string };
+export type SocialIntent = { type:'together'; action:string; manual?:boolean; item?:string; moment?:string; furnitureId?:number };
 export type SocialCommand =
-  | {type:'social_propose';action:string;manual?:boolean;item?:string;moment?:string}
+  | {type:'social_propose';action:string;manual?:boolean;item?:string;moment?:string;furnitureId?:number}
   | {type:'social_reply';inviteId:number;choice:number|null}
   | {type:'social_withdraw';inviteId:number}
   | {type:'social_finish';taskId:number};
@@ -352,7 +352,22 @@ export function activityItems(a:SocialActivity,state:GameState,from:CharacterId)
     default:return [];
   }
 }
-export function socialRestriction(a:SocialActivity,state:GameState,from:CharacterId,individual=false):string|undefined {
+/** Select an installed object without silently using the starter fixture. */
+export function socialFurnitureKind(a:SocialActivity):'sofa'|'table'|'bed'|undefined{
+ if(a.object==='sofa'||['tv','film','youtube','lesson','console'].includes(a.object??''))return 'sofa';
+ if(a.object==='bedRest'||a.object==='breakfastBed')return 'bed';
+ if(a.id==='coffeeTogether'||['eat','takeout','read','table','teaTogether'].includes(a.object??''))return 'table';
+}
+export function socialFurnitureDenial(a:SocialActivity,state:GameState,id:number):string|undefined{
+ const kind=socialFurnitureKind(a),item=state.furnishing.placed.find(i=>i.id===id),spec=item&&FURNITURE_BY_ID.get(item.sku);
+ if(!kind||!item||!spec)return 'Выбранная мебель недоступна';
+ if(kind==='sofa')return ['sofa','corner'].includes(spec.shape)&&spec.width>=1.8?undefined:'Нужен диван на двоих';
+ if(kind==='bed')return spec.shape==='bed'&&bedCapacity(item)===2?undefined:'Нужна двуспальная кровать';
+ const v=diningLocation(state,'vlad',id),al=diningLocation(state,'alina',id);
+ return v?.seated&&al?.seated&&'chairId' in v&&'chairId' in al&&v.chairId!==al.chairId?undefined:'Поставьте два доступных стула у этого стола';
+}
+export function socialRestriction(a:SocialActivity,state:GameState,from:CharacterId,individual=false,furnitureId?:number):string|undefined {
+  if(furnitureId!==undefined){const reason=socialFurnitureDenial(a,state,furnitureId);if(reason)return reason;}
   const to=otherPerson(from),place=state.world.places[from];
   if (!individual&&place!==state.world.places[to]) return 'Сначала встретьтесь в одной локации';
   if ((individual?[from]:[from,to]).some(role=>state.activeShifts[role]||state.careers.residents[role].shift||state.characters[role].pose==='sleep'))
@@ -389,7 +404,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if(name==='breakfastCare'&&state.furnishing.soldFixtures?.includes('table'))return 'Для завтрака пока нужен основной обеденный стол';
   if(name==='yardCoffee'&&!sharedCoffeeOptions(state,from).length)return 'Нужны две порции кофе и свободный дневной лимит у обоих';
   if((name==='teaTogether'||name==='yardTea')&&state.pantry.tea<2)return 'Нужны две порции чая';
-  if((name==='teaTogether'||a.id==='coffeeTogether')&&state.furnishing.soldFixtures?.includes('table'))return 'Для чаепития пока нужен основной обеденный стол';
+  if((name==='teaTogether'||a.id==='coffeeTogether')&&furnitureId===undefined&&state.furnishing.soldFixtures?.includes('table')&&!state.furnishing.placed.some(i=>!socialFurnitureDenial(a,state,i.id)))return 'Нужен обеденный стол с двумя стульями';
   if (name==='dishes'&&!state.dirtyDishes.table&&!state.dirtyDishes.yardTable) return 'Грязная посуда пока не накопилась';
   if (name==='unpack') return 'Покупки теперь автоматически раскладываются при возвращении домой';
   const now=gameMinutes(state.clock);
@@ -397,7 +412,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if (name==='film'&&!serviceAvailable(state.billing,'netflix',now)) return 'Нужна подписка Netflix';
   if (name==='youtube'&&!serviceAvailable(state.billing,'youtube',now)) return 'Нужна подписка YouTube Premium';
   if (needsItem(a)&&!(individual&&(name==='eat'||name==='takeout'))&&!activityItems(a,state,from).length) return 'Нет подходящих запасов, материалов или свободного питомца';
-  if(a.object==='sofa'&&state.furnishing.soldFixtures?.includes('sofa')&&!state.furnishing.placed.some(item=>{const model=FURNITURE_BY_ID.get(item.sku);return model&&(model.shape==='sofa'||model.shape==='corner')&&model.width>=1.8;}))return 'Нужен диван на двоих';
+  if(socialFurnitureKind(a)==='sofa'&&state.furnishing.soldFixtures?.includes('sofa')&&!state.furnishing.placed.some(item=>{const model=FURNITURE_BY_ID.get(item.sku);return model&&(model.shape==='sofa'||model.shape==='corner')&&model.width>=1.8;}))return 'Нужен диван на двоих';
   if(a.object==='bedRest'&&state.furnishing.soldFixtures?.includes('bed')&&!state.furnishing.placed.some(item=>bedCapacity(item)===2))return 'Нужна двуспальная кровать';
   if (isContact(a.motion)&&[from,to].some(role=>state.characters[role].energy<11||state.characters[role].bladder<8))
     return 'Сначала лучше заняться самочувствием';

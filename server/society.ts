@@ -1,3 +1,4 @@
+import {addDirtyDish} from '../src/shared/dirtyDishes';
 import {resortMedia,resortAccess} from '../src/shared/resort';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
 import {FAMILY_MEMORY_LIMIT} from '../src/shared/familyJournal';
@@ -16,9 +17,9 @@ import {brewCoffee} from './coffee';
 import { badmintonWinner } from '../src/shared/badminton';
 import { picnicPortions } from '../src/shared/picnic';
 import { LEISURE, leisureAction } from '../src/shared/leisure';
-import { furnitureUseLocation } from '../src/shared/furnitureUse';
+import { furnitureUseLocation,diningLocation } from '../src/shared/furnitureUse';
 import { cafeSeatAt } from '../src/shared/locations';
-import { activityItems, eveningDinnerAction, eveningDishId, eveningMealName, eveningSelection, needsItem, otherPerson, SOCIAL_BY_ID, socialRestriction,
+import { activityItems, eveningDinnerAction, eveningDishId, eveningMealName, eveningSelection, needsItem, otherPerson, SOCIAL_BY_ID, socialRestriction,socialFurnitureKind,socialFurnitureDenial,
   type PairMotion, type PairPresentation, type Relationship, type SocialActivity, type SocialIntent } from '../src/shared/socialLife';
 import { familyMoments, momentDenial, momentReward } from '../src/shared/familyMoments';
 import { HOME_PLACEMENTS, GRILL_WORK, homeSeat, KITCHEN_WORK, LIBRARY_APPROACH } from '../src/shared/home';
@@ -75,7 +76,8 @@ export function cooperationDenial(state:GameState,from:CharacterId,command:Socia
   if (!a) return 'Неизвестное совместное занятие';
   if(command.manual&&!['venueBowling','venueHockey','venueBilliards','venueJenga','leisureTogether'].includes(command.action))return 'Ручной режим пока недоступен';
   if(command.manual&&command.action==='leisureTogether'&&!state.furnishing.placed.some(i=>String(i.id)===command.item&&i.sku==='leisure-darts'))return 'Для ручного дартса нужна установленная мишень';
-  const restriction=socialRestriction(a,state,from,individual);
+  const restriction=socialRestriction(a,state,from,individual,command.furnitureId);
+  if(command.furnitureId!==undefined&&a.object==='eat'&&isGrillRecipe(command.item as RecipeId))return 'Готовые блюда с гриля подаются во дворе';
   if(restriction) return restriction;
   // Early individual finishing of a legitimately accepted shared meal happens
   // after the first portion is consumed, when the original two-portion trigger
@@ -98,7 +100,7 @@ export function cooperationDenial(state:GameState,from:CharacterId,command:Socia
 }
 
 const petActions:Record<string,Exclude<PetAction,'buyFood'|'call'|'perch'|'fetch'|'mat'|'scratch'|'toy'|import('../src/shared/dogTraining').DogTrainingAction>>={petPlay:'play',petFeed:'feed',petPet:'pet',petBrush:'brush'};
-export function socialResource(a:SocialActivity,item?:string) { return a.object==='leisure'?'furniture:'+item:petActions[a.id]?'pet:'+item:a.resource??null; }
+export function socialResource(a:SocialActivity,item?:string,furnitureId?:number) { return a.object==='leisure'?'furniture:'+item:petActions[a.id]?'pet:'+item:a.resource??(furnitureId!==undefined?'furniture:'+furnitureId:null); }
 import {CONSOLE_GAMES,isConsoleGame,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
 import { pairedCookingSeconds } from '../src/shared/cookingProgression';
 export function socialDuration(a:SocialActivity,command:SocialIntent,state?:GameState){
@@ -141,6 +143,8 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const a=SOCIAL_BY_ID.get(command.action)!;
   const place=state.world.places[from],obstacles=placeObstacles(place,state.furnishing),floor=floorFor(place);
   const to=otherPerson(from),p=command.item;
+  const kind=socialFurnitureKind(a),chosen=command.furnitureId;
+  if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;
   if(a.object==='resortMedia'){
     const d=resortMedia(a.id),station=stationById('resort','resort-media');if(!d?.paired||!station||!resortAccess(state,from)||!resortAccess(state,to))return null;const homes={} as Record<CharacterId,HomePresentation>,match=d.game?newConsoleMatch(true,from):undefined;
     for(const role of ['vlad','alina'] as const){const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);if(!route)return null;const x=station.center.x,z=station.center.z;homes[role]={route,station:'furniture',furnitureSeat:true,furniturePose:{x:x+(role==='vlad'?-.72:.72),y:-.14,z:z+1.12,yaw:Math.PI},consoleMatch:match,pair:{motion:'resortMedia',place,from,item:a.id,target:{x,z}}};}return homes;
@@ -167,7 +171,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   }
   if(a.object==='breakfastBed'){
     if(place!=='home')return null;
-    const candidates=[...(state.furnishing.soldFixtures?.includes('bed')?[]:[undefined]),...state.furnishing.placed.filter(i=>bedCapacity(i)===2).map(i=>i.id)];
+    const candidates=chosen!==undefined?[chosen]:[...(state.furnishing.soldFixtures?.includes('bed')?[]:[undefined]),...state.furnishing.placed.filter(i=>bedCapacity(i)===2).map(i=>i.id)];
     const kitchen=planWalk(state.characters[from],KITCHEN_WORK.stove.position,obstacles,floor);if(!kitchen)return null;
     for(const id of candidates){const chosen=selectSleepBed(state,to,id);if(!chosen.ok||chosen.bed.capacity!==2)continue;const bed=chosen.bed,yaw=bed.pose.yaw;
       const shift=(x:number,z:number)=>({x:bed.pose.x+x*Math.cos(yaw)+z*Math.sin(yaw),z:bed.pose.z-x*Math.sin(yaw)+z*Math.cos(yaw)});
@@ -179,7 +183,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   }
   if(a.object==='bedRest'){
     if(place!=='home')return null;
-    const candidates=state.furnishing.soldFixtures?.includes('bed')?state.furnishing.placed.filter(item=>bedCapacity(item)===2).map(item=>item.id):[undefined];
+    const candidates=chosen!==undefined?[chosen]:state.furnishing.soldFixtures?.includes('bed')?state.furnishing.placed.filter(item=>bedCapacity(item)===2).map(item=>item.id):[undefined];
     for(const id of candidates){
       const v=selectSleepBed(state,'vlad',id),al=selectSleepBed(state,'alina',id);
       if(!v.ok||!al.ok||v.bed.id!==al.bed.id||v.bed.capacity!==2)continue;
@@ -205,8 +209,9 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
     const ratio=gap>spacing?(gap-spacing)/(2*gap):0;
     return {...own,x:own.x+(other.x-own.x)*ratio,z:own.z+(other.z-own.z)*ratio};
   };
-  if(a.object==='sofa'&&state.furnishing.soldFixtures?.includes('sofa')){
+  if(kind==='sofa'&&(chosen!==undefined||state.furnishing.soldFixtures?.includes('sofa'))){
     for(const item of state.furnishing.placed){
+      if(chosen!==undefined&&item.id!==chosen)continue;
       const spec=FURNITURE_BY_ID.get(item.sku);
       if(!spec||!['sofa','corner'].includes(spec.shape)||spec.width<1.8)continue;
       const v=furnitureUseLocation(state,'vlad',item.id,'sofaRest'),al=furnitureUseLocation(state,'alina',item.id,'sofaRest');
@@ -221,11 +226,35 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
           .filter(p=>pointIsClear(p,obstacles,floor)).map(p=>planWalk(state.characters[role],p,obstacles,floor))];
         return options.filter((r):r is NonNullable<typeof r>=>!!r);
       };
-      const build=(l:typeof v,route:typeof v.route):HomePresentation=>({route,station:'furniture',furnitureId:item.id,furniturePose:intimateSeat?compactSeat(l.pose,l===v?al.pose:v.pose):l.pose,furnitureSeat:true,pair:{motion:a.motion,place,from}});
+      const match=a.object==='console'&&isConsoleGame(p)&&CONSOLE_GAMES[p].mode==='versus'?newConsoleMatch(true,from):undefined;
+      const program:Program|undefined=a.object==='tv'?'broadcast':a.object==='film'?p as Genre:a.object==='youtube'?YOUTUBE[state.relationship.recent.length%YOUTUBE.length]:a.object==='lesson'?'lesson':undefined;
+      const build=(l:typeof v,route:typeof v.route):HomePresentation=>({route,station:'furniture',furnitureId:item.id,furniturePose:intimateSeat?compactSeat(l.pose,l===v?al.pose:v.pose):l.pose,furnitureSeat:true,program,consoleGame:a.object==='console'&&isConsoleGame(p)?p:undefined,consoleMatch:match,lesson:a.object==='lesson'?p:undefined,pair:{motion:a.motion,place,from,item:p}});
       for(const vr of routes('vlad',v))for(const ar of routes('alina',al)){
         const ve=vr.path.at(-1)??vr.from,ae=ar.path.at(-1)??ar.from;
         if(Math.hypot(ve.x-ae.x,ve.z-ae.z)>=RESIDENT_CLEARANCE)return {vlad:build(v,vr),alina:build(al,ar)};
       }
+    }
+    return null;
+  }
+  if(kind==='table'&&!(a.object==='eat'&&isGrillRecipe(p as RecipeId))&&(chosen!==undefined||state.furnishing.soldFixtures?.includes('table'))){
+    const tables=chosen!==undefined?[chosen]:state.furnishing.placed.map(i=>i.id);
+    for(const id of tables){
+      if(socialFurnitureDenial(a,state,id))continue;
+      const v=diningLocation(state,'vlad',id),al=diningLocation(state,'alina',id);
+      if(!v?.seated||!al?.seated||!('chairId' in v)||!('chairId' in al)||v.chairId===al.chairId)continue;
+      const ve=v.route.path.at(-1)??v.route.from,ae=al.route.path.at(-1)??al.route.from;
+      if(Math.hypot(ve.x-ae.x,ve.z-ae.z)<RESIDENT_CLEARANCE)continue;
+      const homes={} as Record<CharacterId,HomePresentation>;
+      for(const [role,loc] of [['vlad',v],['alina',al]] as const){
+        let route=loc.route,pickup:number|undefined;
+        if(a.object==='read'){
+          const first=planWalk(state.characters[role],LIBRARY_APPROACH,obstacles,floor),second=first&&planWalk(first.path.at(-1)??first.from,loc.route.path.at(-1)??loc.route.from,obstacles,floor);
+          if(!first||!second)break;
+          route={from:first.from,path:[...first.path,...second.path]};pickup=first.path.length;
+        }
+        homes[role]={route,station:'furniture',furnitureId:id,furniturePose:loc.pose,furnitureSeat:true,pickup,pickupMs:pickup!==undefined?600:undefined,pair:{motion:a.motion,place,from,item:p,carry:a.object==='read'?'book':undefined}};
+      }
+      if(homes.vlad&&homes.alina)return homes;
     }
     return null;
   }
@@ -474,8 +503,8 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
       }
       break;
     }
-    case 'eat':rejected=each({type:'eat',recipe:id as RecipeId});break;
-    case 'takeout':rejected=each({type:'eat_takeout',item:id as keyof GameState["takeout"]});break;
+    case 'eat':rejected=each({type:'eat',recipe:id as RecipeId,...(homes[from]?.furnitureId!==undefined?{furnitureId:homes[from].furnitureId}:{})});break;
+    case 'takeout':rejected=each({type:'eat_takeout',item:id as keyof GameState["takeout"],...(homes[from]?.furnitureId!==undefined?{furnitureId:homes[from].furnitureId}:{})});break;
     case 'bring':rejected=run(to,{type:'eat',recipe:id as RecipeId});break;
     case 'serve': {
       expireReadyFood(state);
@@ -555,13 +584,14 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
         if(!result.ok)return result;
         state=result.state;
         change(state,role,{fun:5,comfort:5});
+        addDirtyDish(state.dirtyDishes,a.id==='coffeeTogether'?'table':'yardTable');
       }
       break;
     }
     case 'teaTogether':case 'yardTea':{
       if(state.pantry.tea<roles.length)return fail('Закончился чай');
       state.pantry.tea-=roles.length;
-      for(const role of roles)change(state,role,{fun:8,energy:3,mood:4,comfort:4});
+      for(const role of roles){change(state,role,{fun:8,energy:3,mood:4,comfort:4});addDirtyDish(state.dirtyDishes,a.id==='teaTogether'?'table':'yardTable');}
       break;
     }
     case 'yardHookah':break;

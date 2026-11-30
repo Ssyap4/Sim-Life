@@ -44,6 +44,14 @@ try{
   assert.ok(topicId.startsWith('nearTalk:'));
   await topic.tap();
   assert.equal(await page.evaluate(()=>window.sent.at(-1).action),topicId);
+  await page.evaluate(()=>window.openFurniture());
+  await page.locator('[data-object-social-section]').nth(1).tap();
+  await page.locator('[data-object-social-action=sofaHug]').tap();
+  const furnitureInvite=page.locator('[data-object-social-invite=sofaHug]');
+  await furnitureInvite.scrollIntoViewIfNeeded();
+  await furnitureInvite.tap();
+  assert.equal(await page.evaluate(()=>window.sent.at(-1).furnitureId),37);
+  assert.equal(await page.evaluate(()=>window.sent.at(-1).action),'sofaHug');
   await page.evaluate(()=>window.openWeekends());
   await page.locator('[data-weekend-preset=custom]').tap();
   const pick=page.locator('[data-weekend-pick=hookah]');

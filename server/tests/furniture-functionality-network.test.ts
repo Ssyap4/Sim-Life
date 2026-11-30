@@ -46,13 +46,17 @@ test('two-player sofa use has a real route/reward and selling it cancels only it
   const a=await joinServer(server.port,'alina',files.access.alina);
   sockets.push(v,a);
   const start=next(v,p=>p.type==='task_started'&&p.command.type==='furniture_use');
+  const arrived=next(v,p=>p.type==='task_active'&&p.role==='vlad');
   v.send(JSON.stringify({type:'furniture_use',furnitureId:1,action:'sofaRest'}));
   const packet=await start;
   assert.equal(packet.type,'task_started');
   assert.equal(packet.home?.station,'furniture');
   assert.equal(packet.home?.furnitureId,1);
   assert.equal(packet.home?.furnitureSeat,true);
+  await arrived;
+  await new Promise(resolve=>setTimeout(resolve,packet.durationMs+100));
   const finished=next(v,p=>p.type==='task_ended'&&p.outcome==='completed');
+  v.send(JSON.stringify({type:'social_finish',taskId:packet.taskId}));
   assert.equal((await finished).type,'task_ended');
   const saved=files.load();
   assert.ok(saved.characters.vlad.energy>35);
@@ -114,4 +118,24 @@ test('two players see bought-table eating rather than invisible old dining table
   await server.close();
   rmSync(dir,{recursive:true,force:true});
  }
+});
+
+test('network invitation preserves selected furniture for both players',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-life-selected-sofa-')),files=openServerFiles(dir);
+ const s=files.load();s.money=100000;s.furnishing.soldFixtures=['sofa'];s.furnishing.placed=[{id:37,sku:'sofa-luna',finish:'sage',x:-2.36,z:2.02,rotation:0}];s.furnishing.nextId=38;
+ files.save(s);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.04});
+ const sockets:WebSocket[]=[];
+ try{
+  const v=await joinServer(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await joinServer(server.port,'alina',files.access.alina);sockets.push(a);
+  const offer=next(a,p=>p.type==='social_pending');
+  v.send(JSON.stringify({type:'social_propose',action:'sofaHug',furnitureId:37}));
+  const pending=await offer;assert.equal(pending.type,'social_pending');assert.match(pending.offer.title,/Луна/);
+  const started=Promise.all(['vlad','alina'].map(role=>next(v,p=>p.type==='task_started'&&p.role===role&&p.command.type==='together')));
+  a.send(JSON.stringify({type:'social_reply',inviteId:pending.offer.id,choice:0}));
+  const packets=await started;
+  for(const p of packets){assert.equal(p.type,'task_started');assert.equal(p.command.type,'together');assert.equal(p.command.furnitureId,37);assert.equal(p.home?.furnitureId,37);}
+  const [first,second]=packets;assert.equal(first.type,'task_started');assert.equal(second.type,'task_started');assert.notDeepEqual(first.home?.furniturePose,second.home?.furniturePose);
+ }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });

@@ -131,3 +131,29 @@ test('manual table rest stays seated for conversations and pays the existing rew
   r.finish('alina');
  }finally{r.s.dispose();}
 });
+
+test('manual sofa rest keeps both residents seated and never grants endless bonuses',()=>{
+ const r=rig(true);try{
+  const cmd={type:'act' as const,actionId:'sofaRest' as const};
+  for(const role of ['vlad','alina'] as const)Object.assign(r.state().characters[role],homeSeat('sofa',role).approach);
+  for(const role of ['vlad','alina'] as const)assert.ok(r.s.start([role],planTask(cmd)!,r.sockets[role]));
+  r.advance(10000);r.invite('nearTalk:day');r.advance(600000);
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  const paid=r.state().characters.vlad.comfort;assert.ok(Math.abs(paid-32)<1e-8);
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));assert.equal(r.state().characters.vlad.comfort,paid);
+  r.finish('alina');
+ }finally{r.s.dispose();}
+});
+
+test('two solo rests share a purchased wide sofa without reserving the same seat',()=>{
+ const r=rig(true);try{
+  const s=r.state();s.furnishing.soldFixtures=['sofa'];s.furnishing.placed=[{id:1,sku:'sofa-luna',finish:'oak',x:-2.36,z:2.02,rotation:0}];
+  const cmd={type:'furniture_use' as const,furnitureId:1,action:'sofaRest' as const};
+  for(const role of ['vlad','alina'] as const){const loc=furnitureUseLocation(s,role,1,'sofaRest')!;Object.assign(s.characters[role],loc.route.path.at(-1)??loc.route.from);assert.ok(r.s.start([role],planTask(cmd)!,r.sockets[role]));}
+  r.advance(60000);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  r.invite('nearTalk:day');r.advance(40000);
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  r.finish('vlad');assert.ok(r.s.busy('alina'));r.finish('alina');
+ }finally{r.s.dispose();}
+});

@@ -4,6 +4,7 @@ import {
   activityItems, contextAvailable, NEARBY_TALK_TOPICS, eveningDishId, eveningDinnerAction, eveningMealName, needsItem, otherPerson, SOCIAL_ACTIVITIES, SOCIAL_BY_ID, SOCIAL_GROUPS, socialRestriction, socialText,
   type SocialActivity, type SocialCommand, type SocialGroup, type SocialOffer,
 } from './shared/socialLife';
+import {isGrillRecipe,type RecipeId} from './shared/food';
 import {isGift,giftCount} from './shared/gifts';
 import { clockAt, clockLabel, gameMinutes } from './shared/life';
 import { names, type CharacterId, type GameState } from './shared/protocol';
@@ -140,6 +141,38 @@ export function showNearbyTalkMenu(root:HTMLElement,state:GameState,role:Charact
     }
   }
   panel.append(tabs,list);root.append(panel);render();
+}
+
+/** A furniture menu never opens the full relationship catalogue. */
+export type ObjectSocialChoice={action:string;label?:string;item?:string;manual?:true;section?:string};
+export function showObjectSocialMenu(root:HTMLElement,state:GameState,role:CharacterId,online:boolean,busy:boolean,choices:readonly ObjectSocialChoice[],send:SocialSend,furnitureId?:number){
+ const panel=node('section','','social-menu object-social-menu');
+ const cards=node('div','','social-cards');let selected=-1;
+ const sections=[...new Set(choices.map(c=>c.section).filter((v):v is string=>!!v))];let section=sections[0];const tabs=node('nav','','social-tabs');tabs.setAttribute('aria-label','Разделы действий на мебели');
+ function render(){
+  cards.replaceChildren();tabs.replaceChildren();
+  for(const name of sections){const b=button(name,()=>{section=name;selected=-1;render();});b.dataset.objectSocialSection=name;b.setAttribute('aria-current',String(section===name));tabs.append(b);}
+  choices.forEach((choice,index)=>{
+   if(choice.section&&choice.section!==section)return;
+   const a=SOCIAL_BY_ID.get(choice.action);if(!a)return;
+   const options=activityItems(a,state,role).filter(o=>choice.item===undefined||o.id===choice.item).filter(o=>furnitureId===undefined||a.object!=='eat'||!isGrillRecipe(o.id as RecipeId));
+   const reason=!online?'Партнёр не в сети':busy?'Сначала завершите текущие занятия':socialRestriction(a,state,role,false,furnitureId)??(needsItem(a)&&!options.length?'Нет подходящих запасов или предметов':undefined);
+   const card=node('article','','social-card');
+   const b=button(choice.label??a.title,()=>{selected=selected===index?-1:index;render();if(selected===index){const card=cardFor(index),invite=card?.querySelector<HTMLElement>('[data-object-social-invite]');(card&&card.getBoundingClientRect().height>root.clientHeight-12?invite??card:card)?.scrollIntoView({block:'nearest'});}});
+   b.dataset.objectSocialAction=choice.action;b.setAttribute('aria-expanded',String(selected===index));card.dataset.objectIndex=String(index);card.append(b);
+   if(reason){card.dataset.unavailable='true';card.append(node('small',reason,'social-reason social-card-reason'));}
+   if(selected===index&&!reason){
+    card.append(node('p',socialText(a,state,role)));
+    const picker=needsItem(a)&&choice.item===undefined?node('select'):undefined;
+    if(picker){picker.setAttribute('aria-label','Выбор для приглашения');for(const opt of options){const o=node('option',opt.label);o.value=opt.id;picker.append(o);}card.append(picker);}
+    const invite=button('Пригласить партнёра',()=>{if(send({type:'social_propose',action:a.id,item:choice.item??picker?.value,...(choice.manual?{manual:true}:{}),...(furnitureId!==undefined?{furnitureId}:{})}))root.hidden=true;});
+    invite.dataset.objectSocialInvite=a.id;card.append(invite);
+   }
+   cards.append(card);
+  });
+ }
+ function cardFor(index:number){return cards.querySelector<HTMLElement>('[data-object-index="'+index+'"]');}
+ if(sections.length>1)panel.append(tabs);panel.append(cards);root.append(panel);render();
 }
 
 const journalViews=new WeakMap<HTMLElement,{filter:JournalFilter;limit:number}>();

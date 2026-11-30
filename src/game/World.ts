@@ -1537,6 +1537,13 @@ export class World {
         actor.playDomesticActivity('reach',focus?.setY(.95));break;
       case 'unpack':actor.playDomesticActivity('tidy');break;
       case 'eat':{
+        const table=home.furnitureId!==undefined&&this.household?.furnishing.placed.find(i=>i.id===home.furnitureId);
+        if(table&&home.furniturePose){
+          const info=FURNITURE_BY_ID.get(table.sku)!;const yaw=table.rotation*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw);
+          const dx=home.furniturePose.x-table.x,dz=home.furniturePose.z-table.z,near=servingOffset(info.width,info.depth,dx*c-dz*s,dx*s+dz*c);
+          const plate=this.showMeal(role,table.x+near.x*c+near.z*s,info.height+.025,table.z-near.x*s+near.z*c,pair.item as RecipeId|TakeoutId);
+          actor.playActivity('eat',plate,pair.item as RecipeId);break;
+        }
         if(pair.seat){
           const seat=homeSeat(pair.seat,role).position;
           const x=pair.seat==='yardTable'?seat.x:seat.x+(role==='vlad'?-.56:.56);
