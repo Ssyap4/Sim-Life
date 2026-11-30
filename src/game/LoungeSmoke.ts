@@ -24,7 +24,7 @@ export class LoungeSmoke extends THREE.Group{
    const puff=new THREE.Sprite(material);puff.visible=false;puff.raycast=()=>{};this.puffs.push(puff);this.add(puff);
   }
  }
- updateExhale(age:number,mouth:THREE.Vector3,forward:THREE.Vector3){
+ updateExhale(age:number,mouth:THREE.Vector3,forward:THREE.Vector3,sizeFactor=1){
   this.visible=age>=0&&age<3.7;
   if(!this.visible)return;
   // Convert the live mouth location and direction to this actor's local space.
@@ -36,8 +36,8 @@ export class LoungeSmoke extends THREE.Group{
    puff.position.copy(this.origin).addScaledVector(this.direction,.055+t*.34);
    puff.position.y+=t*.18+.035*Math.sin(t*2+i);
    puff.position.x+=Math.sin(i*2.4+t*2)*t*.065;
-   const size=.11+t*.23+(i%3)*.035;puff.scale.set(size*1.12,size,1);
-   puff.material.opacity=.76*fade;puff.material.rotation=i*1.7+t*.27;
+   const size=(.11+t*.23+(i%3)*.035)*sizeFactor;puff.scale.set(size*1.12,size,1);
+   puff.material.opacity=.76*fade*Math.sqrt(sizeFactor);puff.material.rotation=i*1.7+t*.27;
   }
  }
  get activePuffs(){return this.visible?this.puffs.filter(p=>p.visible).length:0;}

@@ -833,7 +833,8 @@ export class World {
     const catalogAngle=catalogSeat?new THREE.Vector3(.38,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const handheld=person&&['read','phone','scrollPhone'].includes(this.actors[subject].audioMotion().activity??'');
     const handheldAngle=handheld?new THREE.Vector3(.40,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
-    const angle = loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
+    const heldAngle=person&&this.actors[subject].hasHeldMotion()?new THREE.Vector3(.58,.30,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
+    const angle = heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
       ? new THREE.Vector3(
           perch.approach.x-perch.surface.x,.65,
           perch.approach.z-perch.surface.z)
@@ -3290,6 +3291,7 @@ export class World {
   setPaused(value: boolean): void {
     if(value)stopUfcHighlight();
     const now=performance.now();
+    for(const actor of Object.values(this.actors))actor.syncHeldMotion(now,this.paused);
     for(const stage of this.pairStages.values())if(stage.giftClock)advanceActiveVisualClock(stage.giftClock,now,this.paused);
     const groom=this.remote?.root.userData.groomAction;if(groom?.clock)groom.elapsed=advanceActiveVisualClock(groom.clock,now,this.paused);const salon=this.remote?.root.userData.salonAction;if(salon?.clock)salon.elapsed=advanceActiveVisualClock(salon.clock,now,this.paused);
     this.paused = value;
@@ -3523,6 +3525,7 @@ export class World {
       const sanitaryDt=sanitaryActive&&!this.paused&&Number.isFinite(elapsedMs)&&elapsedMs>=0?Math.max(dt,Math.min(elapsedMs/1000,.20)):dt;
       const sanitaryPhase=this.sanitaryPhase.get(id);
       if(sanitaryPhase){const elapsed=Math.max(0,(now-sanitaryPhase.last)/1000);sanitaryPhase.last=now;if(!this.paused)sanitaryPhase.elapsed+=elapsed;if(sanitaryActive&&!this.paused)actor.syncSanitaryElapsed(Math.max(0,sanitaryPhase.elapsed-sanitaryDt));}
+      actor.syncHeldMotion(now,this.paused,sanitaryDt);
       actor.update(sanitaryDt,this.steering[id],timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
       this.recoverPairWalk(id,coffeeDt);
       // The ceramic plate stays while its food gets smaller with each bite.

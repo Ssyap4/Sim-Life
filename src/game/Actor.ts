@@ -1,3 +1,4 @@
+import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
 import {buildDrinkware,disposeDrinkware,glassKind} from './Drinkware';
 import type {ResortDrink} from '../shared/resort';
 import {salonFrame,salonPose} from './SalonMotion';
@@ -104,6 +105,13 @@ export class Actor {
   private readonly mealBite=new THREE.Mesh(orb,finish(0xc69b61,'ceramic'));
   private resortDrinkTint:number|undefined;
   private drinkware?:ReturnType<typeof buildDrinkware>;
+  private heldClock?:ActiveVisualClock;
+  /** A slow rendered frame must not stretch a sip/exhale beyond the server task. */
+  syncHeldMotion(now:number,paused:boolean,dt=0){
+    if(this.heldClock)this.activityTime=Math.max(0,advanceActiveVisualClock(this.heldClock,now,paused)-dt);
+  }
+  private startHeldMotion(){this.heldClock={elapsed:0,last:performance.now()};}
+  hasHeldMotion(){return this.smoking||!!this.drinkware;}
   private glassSip=0;
   private glassGap=0;
   private cigaretteGap=0;
@@ -117,10 +125,10 @@ export class Actor {
   private readonly heldOffset=new THREE.Vector3();
   private readonly heldMouth=new THREE.Vector3();
   private readonly heldPoint=new THREE.Vector3();
-  private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;}
+  private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;}
   playResortDrink(color:number,hot:boolean,drink?:ResortDrink){
     this.playActivity('eat',undefined,hot?'blackTeaCup':'mintLemonade',true);this.resortDrinkTint=color;
-    if(!hot&&drink){this.drinkware=buildDrinkware(glassKind(drink),color);this.rig.wrists[1].add(this.drinkware.group);}
+    if(!hot&&drink){this.drinkware=buildDrinkware(glassKind(drink),color);this.rig.wrists[1].add(this.drinkware.group);this.startHeldMotion();}
   }
   /** Solve the wrist from the actual prop grip and desired mouth contact. */
   private gripHeld(group:THREE.Group,center:THREE.Vector3,rotation:THREE.Quaternion,grip:THREE.Vector3,palm:THREE.Vector3,hand:THREE.Vector3){
@@ -173,8 +181,8 @@ export class Actor {
   private workCoffeeTarget?:THREE.Vector3;
   private readonly cigarette=new THREE.Group();
   private smoking=false;
-  playCigarette(){this.finishActivity();this.activityTime=0;this.smoking=true;}
-  cigaretteQA(){return {active:this.smoking,visible:this.cigarette.visible,puffs:this.smoking?this.loungeSmoke.activePuffs:0,pose:this.pose,raise:this.smoking?hookahPhase(this.activityTime,true).raise:0,filterGap:this.smoking?this.cigaretteGap:null};}
+  playCigarette(){this.finishActivity();this.activityTime=0;this.smoking=true;this.startHeldMotion();}
+  cigaretteQA(){return {active:this.smoking,visible:this.cigarette.visible,puffs:this.smoking?this.loungeSmoke.activePuffs:0,pose:this.pose,raise:this.smoking?hookahPhase(this.activityTime,true).raise:0,filterGap:this.smoking?this.cigaretteGap:null,elapsed:this.smoking?this.activityTime:0};}
   private readonly loungeMouthpiece=new THREE.Group();
   private readonly loungeHose=new LoungeHose();
   private readonly loungeSmoke=new LoungeSmoke();
@@ -2398,7 +2406,7 @@ export class Actor {
       this.hoseStart.lerp(this.heldGoal,raise);
       this.gripHeld(this.cigarette,this.hoseStart,this.heldRotation,this.heldPoint.set(0,0,.033),this.heldPalm.set(.010,-.078,.020),this.handDirection.set(.18,-.9+raise*.55,.36+raise*.45));
       this.cigaretteGap=this.cigarette.localToWorld(this.heldPoint.set(0,0,0)).distanceTo(this.loungeMouth);
-      this.loungeSmoke.updateExhale(exhale,this.loungeMouth,this.loungeForward);
+      this.loungeSmoke.updateExhale(exhale,this.loungeMouth,this.loungeForward,.68);
     }else if(!hookah)this.loungeSmoke.visible=false;
     this.teaCup.visible=drinking&&!this.drinkware||pair?.motion==='teaTogether'||this.workCoffeeCarrying;
     if(this.teaCup.visible){const liquid=this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>;const recipe=this.carriedDrink??(drinking?this.diningDish as RecipeId:undefined),cold=['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(recipe??'');this.teaCup.getObjectByName('Cold glass')!.visible=cold;this.teaCup.getObjectByName('Drink handle')!.visible=!cold;this.teaCup.getObjectByName('Drink vessel')!.visible=!cold;liquid.position.y=cold?.062:.0415;liquid.material.color.setHex(drinking&&this.resortDrinkTint!==undefined?this.resortDrinkTint:recipe?HOME_DRINK_COLORS[recipe]??0x9b6332:0x9b6332);}
