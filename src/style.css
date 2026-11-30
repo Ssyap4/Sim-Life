@@ -1658,3 +1658,16 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 
 #app .wish-list [data-wish-status=later] .wish-name::after{content:' · потом';font-size:.85em;font-weight:600;opacity:.72;}
 #app .jobs-break-status{display:block;color:#41644d;font-weight:650;line-height:1.35;padding:6px 0;}
+
+#app .reward-balance{font-size:15px;font-weight:800;padding:8px;color:#70531c;background:#fff7e3;border-radius:10px;}
+#app .pet-action-group,#app .pet-info{grid-column:1/-1;min-width:0;}
+#app .pet-action-group>summary,#app .pet-info>summary{min-height:44px;display:list-item;padding:10px 0;box-sizing:border-box;font-size:13px;font-weight:750;cursor:pointer;}
+#app .pet-action-group .pet-action{width:100%;margin-top:5px;text-align:left;}
+#app .car-destination-options>.home-action-group,#app .car-shortcuts{grid-column:1/-1;min-width:0;}
+#app .car-shortcuts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;}
+#app .car-shortcuts button{min-width:0;white-space:normal;overflow-wrap:anywhere;min-height:52px;font-size:12px;}
+#app .car-destination-options>.home-action-group .action-button{width:100%;margin-top:4px;}
+
+#app .phone-reward-shortcut{background:#fff7e3;color:#70531c;border-color:#d5bc81;white-space:nowrap;}
+#app .phone-launch-heading{flex-wrap:wrap;}
+#app .phone-info .happiness-card{margin:5px 0;}

@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/contextual-work-care.test.ts server/tests/wish-variety-postrelease.test.ts server/tests/wishes-019.test.ts server/tests/lifeMoments037.test.ts server/tests/home-care-065.test.ts server/tests/family-car-wishes-029.test.ts server/tests/life.test.ts server/tests/jobs-network.test.ts server/tests/progression-064.test.ts server/tests/resort-070.test.ts server/tests/careers.test.ts server/tests/happiness-029.test.ts server/tests/time-speed.test.ts server/tests/thoughts.test.ts server/tests/player-copy-020.test.ts server/tests/home-jobs.test.ts server/tests/family-budget-025.test.ts server/tests/workCoffee053.test.ts server/tests/comfort-autonomy-029.test.ts server/tests/education-career-postrelease.test.ts
+      - run: node --import tsx --test server/tests/contextual-work-care.test.ts server/tests/wish-variety-postrelease.test.ts server/tests/wishes-menus-postrelease.test.ts server/tests/phone-launcher-postrelease.test.ts server/tests/lake-054.test.ts server/tests/spa-048.test.ts server/tests/pets.test.ts server/tests/petCommands-028.test.ts server/tests/verdell-bed.test.ts server/tests/car-ride-055.test.ts server/tests/pet-toys-035.test.ts server/tests/pet-feeders-035.test.ts server/tests/wishes-019.test.ts server/tests/lifeMoments037.test.ts server/tests/home-care-065.test.ts server/tests/family-car-wishes-029.test.ts server/tests/life.test.ts server/tests/jobs-network.test.ts server/tests/progression-064.test.ts server/tests/resort-070.test.ts server/tests/careers.test.ts server/tests/happiness-029.test.ts server/tests/time-speed.test.ts server/tests/thoughts.test.ts server/tests/player-copy-020.test.ts server/tests/home-jobs.test.ts server/tests/family-budget-025.test.ts server/tests/workCoffee053.test.ts server/tests/comfort-autonomy-029.test.ts server/tests/education-career-postrelease.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -31,6 +31,15 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-contextual-work-care.mjs
+      - run: node --import tsx scripts/qa-wishes-menus.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wishes-menus-visual
+          path: /tmp/simourhome-wishes-menus/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

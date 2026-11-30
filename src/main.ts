@@ -980,7 +980,7 @@ const thoughts=createThoughtUI(document.querySelector<HTMLElement>('#thought-doc
   ()=>phone.openAutonomyHistory(),
   (role,command)=>{
     if(!active||!state||active!==role)return false;
-    if(command.type==='local_activity'){const place=state.world.places[role];return (place==='park'&&command.station==='park-dog'||place==='resort'&&command.station.startsWith('resort-'))&&net.world({type:'approach',place,station:command.station});}
+    if(command.type==='local_activity'){const place=state.world.places[role];return place!=='home'&&!!stationById(place,command.station)&&net.world({type:'approach',place,station:command.station});}
     if(state.world.places[role]!=='home')return false;
     if(command.type==='together')return net.social({type:'social_propose',action:command.action});
     if(command.type==='vanity_care'||command.type==='read_book')return net.entertainment(command);
@@ -994,6 +994,7 @@ const thoughts=createThoughtUI(document.querySelector<HTMLElement>('#thought-doc
     if(command.type==='act')return net.perform(command.actionId);
     if(command.type==='furniture_use')return net.furnitureUse(command);
     if(command.type==='cook'||command.type==='eat')return net.food(command.type,command.recipe,undefined,command.drinkSeat);
+    if(command.type==='brew_coffee')return net.brewCoffee(command.blend,command.drink,command.seat);
     if(command.type==='eat_takeout')return net.eatTakeout(command.item);
     if(command.type==='pet_action')return net.petAction(command.pet,command.action);
     return false;

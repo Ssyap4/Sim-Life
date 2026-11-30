@@ -22,7 +22,7 @@ try{
  const panel=page.locator('#location-panel'),lake=panel.locator('[data-car-page=lake]'),back=panel.locator('[data-car-page=destinations]');
  const shot=async(name)=>{const p=join(out,name+'.jpg');await page.screenshot({path:p,type:'jpeg',quality:70,timeout:15000});const b64=readFileSync(p).toString('base64');for(let i=0;i<b64.length;i+=6000)console.log('MENUQA_IMAGE '+name+' '+(i/6000)+' '+b64.slice(i,i+6000));};
  const open=async()=>{await send({type:'approach',place:'home',station:'family-car'});await lake.waitFor({timeout:45000});};
- const checkFit=async()=>{assert.equal(await panel.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);assert.equal(await panel.locator('.action-button').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().width>0&&b.getBoundingClientRect().height>=43)),true);};
+ const checkFit=async()=>{assert.equal(await panel.evaluate(el=>el.scrollWidth>el.clientWidth+1),false);assert.equal(await panel.locator('.action-button:visible').evaluateAll(bs=>bs.every(b=>b.getBoundingClientRect().width>0&&b.getBoundingClientRect().height>=43)),true);};
  await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded',timeout:60000});
  await page.locator('.enter-button').waitFor({timeout:60000});
  await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});

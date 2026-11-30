@@ -18,7 +18,7 @@ try{
   await back.tap();assert.equal(await page.locator('.phone-folder').count(),6);
   await search.fill('лесенка');assert.equal(await page.locator('[data-phone-app]').count(),1);await shot('search');await page.locator('[data-phone-app=furnishing]').tap();await back.tap();assert.equal(await search.inputValue(),'лесенка');
   await back.tap();await search.fill('неизвестно');assert.equal(await page.locator('[data-phone-app]').count(),0);assert.ok(await page.getByText('Ничего не найдено.').isVisible());await page.locator('.phone-search-clear').tap();assert.equal(await page.locator('.phone-folder').count(),6);
-  await page.locator('[data-phone-folder=all]').tap();assert.equal(await page.locator('[data-phone-app]').count(),34);
+  await page.locator('[data-phone-folder=all]').tap();assert.equal(await page.locator('[data-phone-app]').count(),35);
   assert.ok(await page.locator('.phone-grid').evaluate(e=>e.scrollWidth<=e.clientWidth+2));await back.tap();
   await page.evaluate(()=>window.unread(0));assert.equal(await page.locator('[data-chat-unread]').isVisible(),false);await page.locator('[data-phone-folder=family]').tap();assert.equal(await page.locator('[data-chat-unread]').isVisible(),false);
   assert.ok(await page.locator('.phone-grid button:visible').evaluateAll(els=>els.every(e=>e.getBoundingClientRect().height>=44)));

@@ -201,6 +201,23 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
     render();
     scheduleClose();
   }
+  function renderRewards(target:HTMLElement,state:GameState,selected:CharacterId,owner:CharacterId){
+    const happiness=state.happiness[selected];target.replaceChildren();
+      const summary=document.createElement('div');summary.className='reward-balance';summary.textContent='✨ '+happiness.points.toLocaleString('ru-RU')+' очков счастья · исполнено '+happiness.count+' желаний';const note=document.createElement('small');note.textContent='Купленные награды хранятся до активации. Баланс личный.';target.append(summary,note);
+      for(const id of REWARD_IDS){
+        const reward=REWARDS[id],stock=happiness.stock[id]??0,until=activeReward(state,selected,id);
+        const card=document.createElement('article');card.className='happiness-card';card.dataset.rewardId=id;
+        const title=document.createElement('strong');title.textContent=reward.icon+' '+reward.title;
+        const desc=document.createElement('small');desc.textContent=reward.description+' При активации: 100%.';
+        const status=document.createElement('small');status.textContent='В запасе: '+stock+(until?' · Активно: '+rewardTime(until-gameMinutes(state.clock)):'');
+        const actions=document.createElement('div');actions.className='happiness-actions';
+        const buy=document.createElement('button');buy.type='button';buy.textContent='Купить · '+reward.price+' ✨';buy.disabled=selected!==owner||happiness.points<reward.price||stock>=99;
+        buy.onclick=()=>{if(rewardAction('happiness_buy',id))buy.disabled=true;};
+        const use=document.createElement('button');use.type='button';use.textContent=until?'Действует':'Активировать';use.disabled=selected!==owner||!stock||!!until;
+        use.onclick=()=>{if(rewardAction('happiness_activate',id))use.disabled=true;};
+        actions.append(buy,use);card.append(title,desc,status,actions);target.append(card);
+      }
+  }
   function render(){
     const view=read();
     if(!view||!viewer)return;
@@ -233,7 +250,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
       button.setAttribute('aria-pressed',String(selectedButton));
     }
     const happiness=state.happiness[selected];
-    shopToggle.textContent='✨ '+happiness.points.toLocaleString('ru-RU')+' · '+(shopOpen?'К желаниям':'Магазин счастья ›');
+    shopToggle.textContent='✨ '+happiness.points.toLocaleString('ru-RU')+' · '+(shopOpen?'К желаниям':'Награды за желания ›');
     shop.hidden=!shopOpen;
     wishList.hidden=shopOpen;
     const detailPanel=root.querySelector<HTMLElement>('.wish-detail')!;
@@ -241,20 +258,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
     if(shopOpen){
       phrase.hidden=true;need.hidden=true;
       shop.replaceChildren();
-      const summary=document.createElement('small');summary.textContent='Исполнено желаний: '+happiness.count+' · Награды хранятся до активации.';shop.append(summary);
-      for(const id of REWARD_IDS){
-        const reward=REWARDS[id],stock=happiness.stock[id]??0,until=activeReward(state,selected,id);
-        const card=document.createElement('article');card.className='happiness-card';
-        const title=document.createElement('strong');title.textContent=reward.icon+' '+reward.title;
-        const desc=document.createElement('small');desc.textContent=reward.description+' При активации: 100%.';
-        const status=document.createElement('small');status.textContent='В запасе: '+stock+(until?' · Активно: '+rewardTime(until-gameMinutes(state.clock)):'');
-        const actions=document.createElement('div');actions.className='happiness-actions';
-        const buy=document.createElement('button');buy.type='button';buy.textContent='Купить · '+reward.price+' ✨';buy.disabled=selected!==view.role||happiness.points<reward.price;
-        buy.onclick=()=>{if(rewardAction('happiness_buy',id))buy.disabled=true;};
-        const use=document.createElement('button');use.type='button';use.textContent=until?'Действует':'Активировать';use.disabled=selected!==view.role||!stock||!!until;
-        use.onclick=()=>{if(rewardAction('happiness_activate',id))use.disabled=true;};
-        actions.append(buy,use);card.append(title,desc,status,actions);shop.append(card);
-      }
+      renderRewards(shop,state,selected,view.role);
     }
     wishList.replaceChildren();
     for(const wish of wishes){
@@ -275,8 +279,8 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
     }
     wishTitle.textContent=chosen?chosen.icon+' '+chosen.title:'';
     wishNeed.textContent=chosen?.need?Math.round(state.characters[selected][chosen.need])+'%':'';
-    wishDetail.textContent=chosen?chosen.detail+(chosen.status?'': ' · ✨ +'+gameReward(chosen.id).points+' · 😊 +'+gameReward(chosen.id).mood+'%'):'';
-    const own=selected===view.role,atHome=state.world.places[selected]==='home'||chosen?.command?.type==='local_activity'&&['park','resort'].includes(state.world.places[selected]);
+    wishDetail.textContent=chosen?chosen.detail+(chosen.status||!chosen.command?'': ' · ✨ +'+gameReward(chosen.id).points+' · 😊 +'+gameReward(chosen.id).mood+'%'):'';
+    const own=selected===view.role,atHome=state.world.places[selected]==='home'||chosen?.command?.type==='local_activity';
     wishButton.disabled=!chosen?.command||!own||!atHome||!!chosen?.status;
     wishButton.textContent=!own?'Другой игрок':chosen?.status?chosen.cta:!atHome?'Только дома':
       chosen?.command?chosen.cta:chosen?.cta??'Недоступно';
@@ -370,6 +374,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
     reset(){
       dismissPop();close();root.hidden=true;viewer=null;feedbackText='';
     },
+    renderRewards,
     history(id:CharacterId):readonly ThoughtRecord[]{return histories[id];},
     preferences():ThoughtPreferences{return {...pref};},
     setPreference:updatePref,

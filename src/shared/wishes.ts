@@ -1,7 +1,11 @@
 import {BOOKS,type BookId} from './homeLife';
 import {taskAccessError} from './serviceAccess';
 import {workContext,workBreakStatus,workNeedHint,WORK_BREAKS} from './workContext';
-import {PLACES} from './locations';
+import {PLACES,stationById,type LocalActivity} from './locations';
+import {lakeAccess,lakeCanSwim,FISH_ACTIONS,type LakeFishAction} from './lake';
+import {spaDenial,type SpaAction} from './spa';
+import {fitnessAccess,fitnessProfile,fitnessExercise} from './fitness';
+import {INSTANT_COFFEE,BEAN_COFFEE,coffeeMachineTier,coffeeCupsToday,COFFEE_CUPS_PER_DAY,type CoffeeBlend,type CoffeeDrink} from './coffee';
 import {RESORT_MEDIA,resortAccess,resortService} from './resort';
 import {petAway} from './grooming';
 import {favoriteFood,favoriteBonusReady} from './foodTastes';
@@ -30,8 +34,8 @@ export type WishCommand =
   | {type:'study';material:string}
   | {type:'together';action:'sofaTalk'|'yardRest'|'musicTogether'|'nearTalk:careLook'|'teaTogether'|'yardTea'|'cuddle'|'bedRest'}
   | {type:'read_book';book:BookId}
-  | {type:'local_activity';action:'dog';station:'park-dog'}
-  | {type:'local_activity';action:import('./resort').ResortAction;station:`resort-${string}`}
+  | {type:'local_activity';action:LocalActivity;station:string}
+  | {type:'brew_coffee';blend:CoffeeBlend;drink?:CoffeeDrink;seat?:'table'|'yardTable'}
   | {type:'cook'|'eat';recipe:RecipeId;drinkSeat?:'table'|'yardTable'}
   | {type:'eat_takeout';item:TakeoutId}
   | {type:'pet_action';pet:PetId;action:'pet'|'play'|'brush'|'feed'}
@@ -106,7 +110,9 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   if(place==='resort'){
     const wishes:Wish[]=[];if(!resortAccess(state,role))return wishes;const service=resortService(state),film=Object.keys(RESORT_MEDIA).find(id=>id.startsWith('resortFilm-')) as import('./resort').ResortAction|undefined;
     const entries:[VitalNeed,string,WishCommand|undefined][]=[['bladder','В туалет',{type:'local_activity',station:'resort-toilet',action:'resortToilet'}],['hygiene','Принять душ',{type:'local_activity',station:'resort-shower',action:'resortShower'}],['energy','Поспать',{type:'local_activity',station:'resort-bed',action:'resortSleep'}],['comfort','Отдохнуть',{type:'local_activity',station:'resort-terrace',action:'resortRest'}],['fun','Посмотреть фильм',film?{type:'local_activity',station:'resort-media',action:film}:undefined],['hunger','Поесть на веранде',service?.served&&service.remaining.includes(role)?{type:'local_activity',station:'resort-terrace',action:service.meal==='breakfast'?'resortBreakfast':service.meal==='lunch'?'resortLunch':'resortDinner'}:undefined]];
-    for(const [need,cta,command] of entries.sort((a,b)=>person[a[0]]-person[b[0]])){if(person[need]<=50&&command&&wishAvailable(state,role,'need-'+need))wishes.push({id:'need-'+need,need,icon:emoji[need],title:titles[need],detail:NEED_INFO[need].label+' · '+Math.round(person[need])+'% · в коттедже',cta,command,urgency:person[need]<=25?'urgent':'wish'});if(wishes.length>=2)break;}return wishes;
+    for(const [need,cta,command] of entries.sort((a,b)=>person[a[0]]-person[b[0]])){if(person[need]<=50&&command&&wishAvailable(state,role,'need-'+need))wishes.push({id:'need-'+need,need,icon:emoji[need],title:titles[need],detail:NEED_INFO[need].label+' · '+Math.round(person[need])+'% · в коттедже',cta,command,urgency:person[need]<=25?'urgent':'wish'});if(wishes.length>=2)break;}
+    if(wishes.length<3&&person.energy>=45&&person.hunger>=35){const action=person.comfort<65||role==='alina'?'resortJacuzzi':'resortPool';const id='holiday-'+action;if(wishAvailable(state,role,id))wishes.push({id,icon:action==='resortPool'?'🏊':'♨️',title:action==='resortPool'?'Поплавать в большом бассейне':'Отдохнуть в джакузи',detail:'Отдых входит в аренду коттеджа.',cta:'К месту отдыха',command:{type:'local_activity',action,station:action==='resortPool'?'resort-pool':'resort-jacuzzi'},urgency:'calm'});}
+    return wishes;
   }
   if(place!=='home'){
     const wishes:Wish[]=[];
@@ -115,6 +121,39 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
       wishes.push(info('away-need-'+need,emoji[need],titles[need],NEED_INFO[need].label+' · '+Math.round(person[need])+'% · '+local,'Выбрать действие на месте','info',need));
     }
     if(place==='park'&&state.world.dogWalker===role&&wishAvailable(state,role,'dog-walk'))wishes.push({id:'dog-walk',icon:'🐕',title:'Поиграть с Верделлом в парке',detail:'Проведи время с собакой на площадке.',cta:'К площадке',command:{type:'local_activity',action:'dog',station:'park-dog'},urgency:'calm'});
+    const local=(id:string,icon:string,title:string,detail:string,action:LocalActivity,station:string,need?:VitalNeed)=>{if((wishes.length<3||need&&wishes.some(w=>w.need===need))&&stationById(place,station)&&wishAvailable(state,role,id)){const w:Wish={id,icon,title,detail,cta:'К месту занятия',command:{type:'local_activity',action,station},urgency:need&&person[need]<=25?'urgent':need?'wish':'calm',need};const at=need?wishes.findIndex(x=>x.need===need):-1;if(at>=0)wishes[at]=w;else wishes.push(w);}};
+    if(place==='park'){
+      if(person.comfort<=50)local('need-comfort','🪑','Посидеть под соснами','Отдохнуть на скамейке в парке.','rest','park-bench','comfort');
+      if(person.energy>=40&&person.hunger>=30&&person.fun<85)local('park-badminton','🏸','Поиграть в бадминтон','Немного движения на свежем воздухе.','badminton','park-badminton');
+      local('park-swing','🌿','Покачаться на качелях','Спокойный отдых под навесом.','swing','park-swing');
+    }
+    if(place==='lake'&&lakeAccess(state,role)){
+      const visit=state.world.lake?.[role];
+      if(person.bladder<=50)local('need-bladder','🚽','Сходить в туалет','На территории есть санузел.','lakeToilet','lake-toilet','bladder');
+      if(person.hygiene<=50)local('need-hygiene','🧼','Умыться','На территории есть умывальник.','lakeWash','lake-wash','hygiene');
+      const fishing=Object.keys(FISH_ACTIONS).find(a=>FISH_ACTIONS[a as LakeFishAction]===visit?.rod) as LakeFishAction|undefined;
+      if(role==='vlad'&&fishing&&!visit?.catch&&person.energy>=35&&person.hunger>=25)local('lake-fishing','🎣','Порыбачить на озере','Снасть уже арендована. Можно попробовать поймать рыбу.',fishing,'lake-pier');
+      if(lakeCanSwim(state)&&person.energy>=50&&person.hunger>=35)local('lake-swim','🏊','Поплавать в озере','Погода подходит для купания.','lakeSwim','lake-swim');
+      local('lake-view','🌲','Полюбоваться озером','Посидеть у воды, отдохнуть от суеты.','lakeView','lake-view');
+    }
+    if(place==='spa'){
+      const suffix=role==='vlad'?'v':'a';
+      const choices: [SpaAction,string,string,string][]=[['spaShower','spa-shower-'+suffix,'Принять душ','🚿'],['spaLounge','spa-lounge-'+suffix,'Отдохнуть на лежаке','🪑'],['spaJacuzzi','spa-jacuzzi','Расслабиться в джакузи','♨️'],['spaPool','spa-pool','Поплавать в бассейне','🏊']];
+      if(person.hygiene>50)choices.shift();
+      for(const [a,station,title,icon] of choices)if(!spaDenial(state,role,a))local('spa-'+a,icon,title,'Доступная процедура в рамках текущего посещения.',a,station);
+    }
+    if(place==='fitness'&&fitnessAccess(state,role)){
+      const p=fitnessProfile(state,role),suffix=role==='vlad'?'v':'a';
+      if(person.bladder<=50)local('need-bladder','🚽','Сходить в туалет','В клубе есть санузел.','fitnessToilet','fitness-toilet-'+suffix,'bladder');
+      if(person.hygiene<=50)local('need-hygiene','🚿','Принять душ','Освежиться после тренировки.','fitnessShower','fitness-shower-'+suffix,'hygiene');
+      if(person.energy>=40&&person.hunger>=40&&(p.trainingDay!==state.clock.day||(p.dailyGain??0)<8)){
+        const facility=role==='alina'?'mat':'treadmill',exercise=fitnessExercise(facility)!;
+        if(p.fatigue+exercise.fatigue<=85)local('fitness-personal','🏋️',role==='alina'?'Сделать растяжку':'Немного кардио','Доступная тренировка в оплаченном клубе.','fitnessTrain',role==='alina'?'fitness-mat-a':'fitness-treadmill-a');
+      }
+    }
+    if(place==='cafe'){
+      const order=state.world.cafe[role];if(order&&(order.pickedUp||order.table&&order.readyAt<=gameMinutes(state.clock))){const station=order.table??'cafe-left';local('cafe-meal','🍽️','Поесть в кафе','Заказ уже готов, осталось сесть за столик.','dine',station,person.hunger<=50?'hunger':undefined);}
+    }
     if(wishes.length<3){const title=place==='education'?'Освоить новый материал':place==='salon'?'Уделить внимание клиентам':place==='dev-studio'?'Продвинуться в разработке':place==='cafe'?'Приятно провести время в кафе':place==='park'?'Насладиться прогулкой':place==='lake'?'Отдохнуть на природе':'Заняться делами на месте';wishes.push(info('place-plan-'+place,PLACES[place].icon,title,PLACES[place].name+' · выбери доступное действие в заведении.','На месте'));}
     return wishes.slice(0,3);
   }
@@ -224,6 +263,14 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   }
   const books:BookId[]=role==='alina'?['pride','comrades','flowers','master','express','potter']:['martian','dune','orwell','holmes','treasure','eightyDays'];
   const book=books[(state.clock.day-1)%books.length];
+  if(phaseNow==='morning'&&person.energy>=30&&person.energy<90&&coffeeCupsToday(state,role)<COFFEE_CUPS_PER_DAY){const tier=coffeeMachineTier(state,role),beans=tier&&BEAN_COFFEE.find(b=>state.pantry[b]>0),instant=INSTANT_COFFEE.find(b=>state.pantry[b]>0);const blend=beans||instant;if(blend)add('morning-coffee','☕','Начать день с кофе','Есть кофе в запасе, дневной лимит не исчерпан.','Приготовить кофе',{type:'brew_coffee',blend,...(beans?{drink:role==='alina'?'Латте' as const:'Американо' as const}:{}),seat:state.furnishing.soldFixtures?.includes('table')?'yardTable':'table'});}
+  if(phaseNow==='morning'&&person.energy>=60&&person.hunger>=50)add('morning-stretch','🌅','Сделать утреннюю зарядку','Немного размяться перед началом дня.','Размяться',{type:'act',actionId:'bedStretch'});
+  if(phaseNow==='morning'&&person.hygiene<90)add('morning-teeth','🪥','Почистить зубы','Начать день со свежести.','Почистить зубы',{type:'act',actionId:'bathTeeth'});
+  if(person.energy>=40&&person.comfort<85)add('fresh-air','🌿','Посидеть на веранде','Немного тишины на свежем воздухе.','Отдохнуть',{type:'act',actionId:'yardLounge'});
+  if(person.energy>=45&&phaseNow==='day')add('personal-plan','📒',role==='vlad'?'Обдумать планы на день':'Спланировать свои дела','Спокойно записать и обдумать ближайшие дела.','Спланировать',furniture(state,'table','tablePlan'));
+  if(person.energy>=35&&person.comfort<80&&phaseNow==='morning')add('make-bed','🛏️','Заправить кровать','Начать день с порядка в спальне.','Заправить',{type:'act',actionId:'bedMake'});
+  if(role==='vlad'&&person.energy>=55&&person.fun<90)add('tech-video','📺','Посмотреть интересную передачу','Небольшой перерыв перед следующими делами.','Смотреть',{type:'act',actionId:'watchTv'});
+  if(role==='alina'&&person.energy>=50&&phaseNow==='day')add('client-practice','📋','Потренироваться общаться с клиентами','Хочется увереннее вести консультации.','Практиковаться',furniture(state,'desk','alinaConsult'));
   if(!state.furnishing.soldFixtures?.includes('sofa'))add('reading','📖','Почитать «'+BOOKS[book][0]+'»','Хочется немного времени с книгой.','Почитать',{type:'read_book',book});
   if(role==='alina'&&person.energy>=45&&person.hygiene<85&&person.comfort<85&&(phaseNow==='evening'||phaseNow==='night'))add('bath-relax','🛁','Устроить спокойный вечер с ванной','Пенная ванна поможет расслабиться после дел.','Принять ванну',{type:'act',actionId:'bathFoam'});
   if(state.characters[role].energy>=35) {
@@ -256,11 +303,12 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   };
   const phase=dayPhase(state.clock),cycle=state.clock.day+(role==='alina'?1:0);
   const phasePriority=(id:string)=>id.startsWith('goal-')?12:phase==='morning'&&['tea-break','vanity-style','vanity-skin'].includes(id)?4:phase==='day'&&(id.startsWith('learn-')||id.startsWith('cook-')||id==='cozy-home')?3:(phase==='evening'||phase==='night')&&['game-break','reading','tea-break','together-time','music-evening','favorite-music'].includes(id)?3:0;
-  const priority=(id:string)=>wishEmotionPriority(id,role,emotion)+contextPriority(id)+phasePriority(id)+(id.startsWith('pet-feed-')?9:0)+(id==='bath-relax'?4:0)+(id==='together-time'&&person.social<75?3:0);
+  const priority=(id:string)=>wishEmotionPriority(id,role,emotion)+contextPriority(id)+phasePriority(id)+(id.startsWith('pet-feed-')?9:0)+(id==='bath-relax'?4:0)+(id.startsWith('morning-')?4:0)+(id==='fresh-air'&&person.comfort<75?3:0)+(id==='client-practice'&&person.energy>=65?2:0)+(id==='together-time'&&person.social<75?3:0);
   const ordered=plans.map((_,i)=>plans[(cycle+i)%plans.length]).sort((a,b)=>priority(b.id)-priority(a.id));
   for(const plan of ordered){
     if(wishes.length>=3)break;
     if(!wishes.some(w=>JSON.stringify(w.command)===JSON.stringify(plan.command)))wishes.push(contextDetail(plan));
   }
+  if(!pressing.length&&person.energy>=65&&person.hunger>=65&&person.bladder>=65&&state.clock.day%4===0&&phase==='day'&&recent!=='shift'&&state.money>=800&&!wishes.some(w=>w.id.startsWith('goal-')||w.id.startsWith('pet-feed-'))){const plan=role==='vlad'?'Съездить на рыбалку':'Выбраться на природу';const future=info('trip-idea','🌲',plan,'План на свободный день. Выбери поездку в автомобиле, когда будет удобно.','На свободное время','later');if(wishes.length<3)wishes.push(future);else wishes[2]=future;}
   return wishes.slice(0,3);
 }

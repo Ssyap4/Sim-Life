@@ -27,6 +27,8 @@ export function wishAtStart(state:GameState,role:CharacterId,command:CompletedCo
   const action=command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type;
   return wishesFor(state,role).find(w=>{
     if(w.status)return false;
+    if(w.command?.type==='local_activity')return command.type==='local_activity'&&command.action===w.command.action&&command.station===w.command.station;
+    if(w.command?.type==='brew_coffee')return command.type==='brew_coffee'&&command.blend===w.command.blend&&command.drink===w.command.drink&&(!w.command.seat||command.seat===w.command.seat);
     // Real education sessions are valid ways to satisfy the existing personal
     // learning wishes, not just the old short desktop activity.
     if(command.type==='study'){

@@ -26,7 +26,7 @@ try{
  const v=await login('vlad',390,844);await focusSimba(v);
  const a=await login('alina',320,568);await focusSimba(a);
  await v.bringToFront();
- await v.locator('#pets-btn').click();await v.locator('.pet-tab').filter({hasText:'Симба'}).click();await v.locator('[data-cat-play=open]').click();
+ await v.locator('#pets-btn').click();await v.locator('.pet-tab').filter({hasText:'Симба'}).click();const games=v.locator('[data-pet-group=play]');if(!await games.evaluate(e=>e.open))await games.locator('summary').click();await v.locator('[data-cat-play=open]').click();
  const controls=v.locator('#cat-play-controls');await controls.waitFor();assert.equal(await controls.locator('option').count(),4);
  await controls.locator('[data-cat-direction='+direction+']').click();await v.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.pets.simba.routine?.manualToy?.owner==='vlad'));
  for(const t of ['cat-wand','cat-string-mouse','cat-laser','cat-bell-ball']){

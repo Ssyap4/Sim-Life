@@ -88,7 +88,7 @@ try{
     await loc.locator('[data-car-page=lake]').tap();assert.deepEqual(await loc.locator('[data-lake-party=single]').allTextContents(),miniLake);assert.ok(await loc.locator('[data-lake-party=pair]').count()>0);
     await loc.getByRole('button',{name:'Закрыть',exact:true}).tap();
     await approachCar('alina-car','Куда поедем на Mini Cooper?');
-    await loc.getByRole('button',{name:/Студия|салон/i}).first().tap();
+    await loc.locator('details[data-location-section=car-business] summary').tap();await loc.getByRole('button',{name:/Студия|салон/i}).first().tap();
     await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.miniDriver==='alina'&&p.state.world.places.alina==='salon'),undefined,{timeout:30000});
     assert.equal(files.load().world.carDriver,undefined);assert.equal(files.load().world.carRides.alina.vehicle,'mini');
     await page.locator('#car-ride').waitFor({state:'hidden',timeout:30000});

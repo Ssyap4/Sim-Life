@@ -1,3 +1,5 @@
+import {petAway} from './shared/grooming';
+import {workContext} from './shared/workContext';
 import {freshFish} from './shared/lake';
 import {FURNITURE_REACTIONS} from './shared/petPreferences';
 import {FURNITURE_BY_ID} from './shared/furniture';
@@ -65,15 +67,15 @@ export function renderPetChoices(
   description.className = 'pet-note';
   description.textContent = pet.species + ' · запас: ' + state.petFood[selected] + ' насыпаний' +
     ' · миска: ' + state.petBowls[selected] + '/' + PET_BOWL_CAPACITY + ' порций';
-  container.appendChild(description);
+  const detailsInfo=document.createElement('details');detailsInfo.className='pet-wish pet-info';const infoTitle=document.createElement('summary');infoTitle.textContent='Запасы, мебель и любимые игрушки';detailsInfo.append(infoTitle,description);
   const station=feedingStation(state.furnishing,selected),reserve=feederReserve(stats).length,capacity=station.model?.capacity??0;
-  if(station.model||reserve){const note=document.createElement('p');note.className='pet-note';note.textContent=(station.model?.name??'Обычная миска')+(capacity?' · бункер '+reserve+'/'+capacity+' · автоподача':reserve?' · в запасе бункера '+reserve:'');container.appendChild(note);}
+  if(station.model||reserve){const note=document.createElement('p');note.className='pet-note';note.textContent=(station.model?.name??'Обычная миска')+(capacity?' · бункер '+reserve+'/'+capacity+' · автоподача':reserve?' · в запасе бункера '+reserve:'');detailsInfo.appendChild(note);}
   const food=nextPetFood(stats),bowl=petFoodProduct(stats.bowlFood);
-  if(food||bowl||stats.foodPreferences){const note=document.createElement('p');note.className='pet-note';note.textContent=[bowl?'В миске: '+bowl.name:'',food?'Следующее насыпание: '+food.name:'',...Object.entries(stats.foodPreferences??{}).map(([id,value])=>petFoodProduct(id)?.name+': '+FOOD_REACTIONS[value])].filter(Boolean).join(' · ');container.appendChild(note);}
+  if(food||bowl||stats.foodPreferences){const note=document.createElement('p');note.className='pet-note';note.textContent=[bowl?'В миске: '+bowl.name:'',food?'Следующее насыпание: '+food.name:'',...Object.entries(stats.foodPreferences??{}).map(([id,value])=>petFoodProduct(id)?.name+': '+FOOD_REACTIONS[value])].filter(Boolean).join(' · ');detailsInfo.appendChild(note);}
   if(state.petFood[selected]+reserve===0){
     const note=document.createElement('p');note.className='pet-note';
     note.textContent='Корм закончился. Купи его в зоомагазине, супермаркете или закажи доставку продуктов.';
-    container.appendChild(note);
+    detailsInfo.appendChild(note);
   }
   const beds=petBeds(state.furnishing,selected);
   const petFurniture=document.createElement('p');
@@ -81,11 +83,11 @@ export function renderPetChoices(
   const favorite=beds.some(item=>item.id===stats.favoriteBedId);
   petFurniture.textContent='🏡 Лежанки: '+beds.length+(favorite?' · есть любимая':'')+
     (selected==='simba'?' · когтеточки: '+petScratchers(state.furnishing).length:'');
-  container.appendChild(petFurniture);
+  detailsInfo.appendChild(petFurniture);
   const installed=new Set(state.furnishing.placed.map(i=>i.sku));const known=Object.entries(stats.furniturePreferences??{}).filter(([key])=>installed.has(key.split(':')[0]));
-  if(known.length){const details=document.createElement('details');details.className='pet-wish';const title=document.createElement('summary');title.textContent='🏡 Предпочтения мебели · '+known.length;details.append(title);for(const [key,value] of known){const [sku,entry]=key.split(':'),p=document.createElement('p');p.className='pet-note';p.textContent=(FURNITURE_BY_ID.get(sku)?.name??sku)+(entry==='inside'?' · внутри':entry==='jump'?' · крыша':'')+' — '+FURNITURE_REACTIONS[value];details.append(p);}container.append(details);}
+  if(known.length){const details=document.createElement('details');details.className='pet-wish';const title=document.createElement('summary');title.textContent='🏡 Предпочтения мебели · '+known.length;details.append(title);for(const [key,value] of known){const [sku,entry]=key.split(':'),p=document.createElement('p');p.className='pet-note';p.textContent=(FURNITURE_BY_ID.get(sku)?.name??sku)+(entry==='inside'?' · внутри':entry==='jump'?' · крыша':'')+' — '+FURNITURE_REACTIONS[value];details.append(p);}detailsInfo.append(details);}
   const toys=toysFor(selected).filter(p=>toyOwned(stats,p.id));
-  if(toys.length){const note=document.createElement('p');note.className='pet-note';note.textContent='🧸 Игрушки: '+toys.map(p=>p.name+' · '+(stats.toyPreferences?.[p.id]===undefined?'ещё не играл':TOY_REACTIONS[stats.toyPreferences[p.id]])).join('; ');container.appendChild(note);}
+  if(toys.length){const note=document.createElement('p');note.className='pet-note';note.textContent='🧸 Игрушки: '+toys.map(p=>p.name+' · '+(stats.toyPreferences?.[p.id]===undefined?'ещё не играл':TOY_REACTIONS[stats.toyPreferences[p.id]])).join('; ');detailsInfo.appendChild(note);}
   const wish = petWish(state, selected);
   const thoughts = document.createElement('section');
   thoughts.className = 'pet-wish' + (wish.urgent ? ' pet-wish-urgent' : '');
@@ -134,16 +136,22 @@ export function renderPetChoices(
     line.append(legend, track);
     status.appendChild(line);
   }
-  container.appendChild(status);
+  const statsBox=document.createElement('details');statsBox.className='pet-wish pet-info';const statsSummary=document.createElement('summary');statsSummary.textContent='Потребности · сытость '+Math.round(stats.satiety)+'% · радость '+Math.round(stats.happiness)+'%';statsBox.append(statsSummary,status);container.append(statsBox);
 
+  const away=petAway(state,selected)||selected==='verdell'&&!!state.world.dogWalker||!!role&&state.world.places[role]!=='home';
+  const working=!!role&&!!workContext(state,role);
+  const unavailable=away?'Питомец или хозяин сейчас не дома':working?'Сначала закончи смену':'';
+  if(unavailable){const notice=document.createElement('p');notice.className='pet-note';notice.textContent=unavailable;container.append(notice);}
+  const training=document.createDocumentFragment();
   if(selected==='verdell'){
     const box=document.createElement('details');box.className='pet-wish';const heading=document.createElement('summary');heading.textContent='🎓 Дрессировка · '+DOG_COMMANDS.filter(c=>commandSkill(stats,c).xp===100).length+'/7 освоено';box.appendChild(heading);
     if(stats.routine?.training){const note=document.createElement('p');note.className='pet-note';note.textContent=stats.routine.training.awaitingArrival?'Верделл идёт к хозяину — тренировка ещё не началась.':'Верделл выполняет команду: '+DOG_COMMAND_NAMES[stats.routine.training.command];box.appendChild(note);box.open=true;}
     if(stats.lastTraining){const last=document.createElement('p');last.className='pet-note';last.textContent='Последняя команда: '+DOG_COMMAND_NAMES[stats.lastTraining.command]+' — '+(stats.lastTraining.success?'получилось!':'ещё учится');box.appendChild(last);}
-    for(const c of DOG_COMMANDS){const skill=commandSkill(stats,c),b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.disabled=!!stats.routine?.training||stats.energy<40||stats.satiety<45||stats.bladder<45;const name=document.createElement('strong');name.textContent=DOG_COMMAND_NAMES[c]+' · '+skill.xp+'%';const hint=document.createElement('small');hint.textContent=trainingLevel(skill.xp)+' · '+skill.successes+'/'+skill.attempts+' успешно';b.append(name,hint);b.addEventListener('click',()=>send(selected,('train-'+c) as DogTrainingAction));box.appendChild(b);}
-    container.appendChild(box);
+    for(const c of DOG_COMMANDS){const skill=commandSkill(stats,c),b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.disabled=!!unavailable||!!stats.routine?.training||stats.energy<40||stats.satiety<45||stats.bladder<45;const name=document.createElement('strong');name.textContent=DOG_COMMAND_NAMES[c]+' · '+skill.xp+'%';const hint=document.createElement('small');hint.textContent=unavailable||trainingLevel(skill.xp)+' · '+skill.successes+'/'+skill.attempts+' успешно'+(b.disabled?' · сейчас нужно восстановить силы или дождаться завершения тренировки':'');b.append(name,hint);b.addEventListener('click',()=>send(selected,('train-'+c) as DogTrainingAction));box.appendChild(b);}
+    training.append(box);
   }
-  if(selected==='simba'&&manualPlay){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.dataset.catPlay='open';const name=document.createElement('strong');name.textContent='🎯 Играть с Симбой самостоятельно';const hint=document.createElement('small');hint.textContent=toys.some(t=>t.manual)?'Выбери игрушку и управляй ею на полу':'Удочка, мышка, лазер и мячик продаются в зоомагазине';b.append(name,hint);b.onclick=manualPlay;container.append(b);}
+  const manual=document.createDocumentFragment();
+  if(selected==='simba'&&manualPlay){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.dataset.catPlay='open';const name=document.createElement('strong');name.textContent='🎯 Играть с Симбой самостоятельно';const hint=document.createElement('small');hint.textContent=toys.some(t=>t.manual)?'Выбери игрушку и управляй ею на полу':'Удочка, мышка, лазер и мячик продаются в зоомагазине';b.append(name,hint);b.disabled=!!unavailable||!toys.some(t=>t.manual);b.onclick=manualPlay;manual.append(b);}
   const actions: Array<{ action: PetAction; icon: string; hint: string; disabled: boolean }> = [
     {
       action: 'feed', icon: '🥣',
@@ -153,7 +161,7 @@ export function renderPetChoices(
     {
       action: 'play', icon: '🎾',
       hint: 'Радость и дружба · немного энергии игрока',
-      disabled: stats.satiety < 8,
+      disabled: stats.satiety < 8 || !!role&&state.characters[role].energy<5,
     },
     { action: 'pet', icon: '❤️', hint: 'Ласка, настроение и доверие', disabled: false },
     { action: 'brush', icon: '🪮', hint: 'Уход за шерстью и привязанность', disabled: false },
@@ -195,22 +203,24 @@ export function renderPetChoices(
     ['Отдых и привычки',['mat','bedTogether','leaveBed','perch','scratch']],
   ];
   for(const [label,ids] of groups){
-    const rows=actions.filter(row=>ids.includes(row.action));
+    const rows=ids.flatMap(id=>actions.filter(row=>row.action===id));
     if(!rows.length)continue;
-    const heading=document.createElement('div');heading.className='menu-section-label';heading.textContent=label;container.append(heading);
-    if(label==='Отдых и привычки'&&selected==='verdell'&&!hasStairs&&stairs.length&&adjustStairs){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='🐾 Подобрать место для лесенки';b.onclick=()=>adjustStairs(stairs[0].id);container.append(b);}
+    const group=document.createElement('details');group.className='pet-wish pet-action-group';group.dataset.petGroup=label==='Забота и кормление'?'care':label==='Игры и общение'?'play':'rest';group.open=label===(wish.kind==='play'?'Игры и общение':wish.kind==='rest'||wish.kind==='sleeping'?'Отдых и привычки':'Забота и кормление');const heading=document.createElement('summary');heading.textContent=label+' · '+rows.length;group.append(heading);container.append(group);
+    if(label==='Игры и общение')group.append(manual);
+    if(label==='Отдых и привычки'&&selected==='verdell'&&!hasStairs&&stairs.length&&adjustStairs){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='🐾 Подобрать место для лесенки';b.onclick=()=>adjustStairs(stairs[0].id);group.append(b);}
     for(const row of rows){
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'food-action pet-action';
-    button.disabled = row.disabled;
+    button.dataset.petAction=row.action;button.disabled = row.disabled||!!unavailable;
     const title = document.createElement('strong');
     title.textContent = row.icon + ' ' + (row.action==='bedTogether'&&role==='alina'&&!hasStairs?'Уложить на кровать':PET_ACTION_NAMES[row.action]);
     const hint = document.createElement('small');
-    hint.textContent = row.hint;
+    hint.textContent = away?'Питомец или хозяин сейчас не дома':working?'Сначала закончи смену':row.disabled?(row.action==='feed'?state.petBowls[selected]>0?'В миске уже есть корм':'Нет корма в запасе':row.hint+' · пока недоступно'):row.hint;
     button.append(title, hint);
     button.addEventListener('click', () => send(selected, row.action));
-    container.appendChild(button);
+    group.appendChild(button);
     }
   }
+  container.append(training,detailsInfo);
 }

@@ -57,6 +57,7 @@ async function run(mode){
    await page.locator('[data-furnish-close]').tap();await page.screenshot({path:join(out,'07-stairs-installed.png')});
   }
   await page.locator('#pets-btn').click();await page.locator('.pet-tab').filter({hasText:'Верделл'}).click();
+  if(mode==='bed'||mode==='stairs'){const rest=page.locator('[data-pet-group=rest]');if(!await rest.evaluate(e=>e.open))await rest.locator('summary').tap();}
   if(mode==='bed'){
    const button=page.getByRole('button',{name:/Уложить на кровать/});await button.scrollIntoViewIfNeeded();
    await page.screenshot({path:join(out,'01-bed-menu.png')});await button.click();

@@ -85,7 +85,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let cafeTopicsOpen=false;
   let cafeMenuGroup:'all'|'meals'|'drinks'|'snacks'='all';
   let openSections=new Set<string>();
-  let carPage:'destinations'|'lake'='destinations';
+  let carPage:'destinations'|'lake'|'resort'='destinations';
   let entrance: { station: string; dog: boolean; onward?: PlaceId } | null = null;
   const clothesCart=new Set<string>();
   let fittingLook:string|null=null;
@@ -205,7 +205,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const header = element('div', 'actions-head');
     const mini=station.id==='alina-car';
     if(station.action.kind==='car'&&(mini?place.world.miniDriver||role!=='alina':place.world.carDriver))carPage='destinations';
-    const title = element('strong', '', station.action.kind==='car'&&carPage==='lake'?PLACES.lake.name:station.name);
+    const title = element('strong', '', station.action.kind==='car'&&carPage!=='destinations'?PLACES[carPage].name:station.name);
     const closeButton = element('button', 'close-actions', '×');
     closeButton.type = 'button';
     closeButton.setAttribute('aria-label', 'Закрыть');
@@ -219,7 +219,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const oldService=salonReception?panel.querySelector<HTMLSelectElement>('select[aria-label=Услуга]')?.value:undefined;
     const oldSlot=salonReception?panel.querySelector<HTMLSelectElement>('select[aria-label="Время записи"]')?.value:undefined;
     panel.dataset.salonDraw=station.id;
-    if(station.action.kind==='car'&&carPage==='lake'){
+    if(station.action.kind==='car'&&carPage!=='destinations'){
       const back=button('← Назад',()=>{carPage='destinations';draw();panel.scrollTop=0;});
       back.classList.add('car-menu-back');back.dataset.carPage='destinations';header.append(back);
     }
@@ -314,29 +314,34 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
           group.append(choices);options.append(group);
         }
+      }else if(carPage==='resort'){
+        options.append(element('small','car-menu-note','Выбери длительность и состав отдыха на Лазурном берегу.'));
+        if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES)){
+          const group=element('section','car-lake-pass');group.dataset.resortPass=id;group.append(element('strong','car-menu-heading',p.name+' · '+formatRub(p.price)));
+          const choices=element('div','car-lake-choices');
+          for(const [party,label] of [['solo','Один'],['pair','Вдвоём'],['pets','Вдвоём с питомцами']] as const){const entry=button('',()=>{if(send({type:'resort_trip',pass:id as ResortPass,...(party==='solo'?{solo:true}:party==='pets'?{pets:true}:{})}))close();},place.money<p.price);entry.dataset.resortParty=party;entry.append(element('strong','',label),element('small','',formatRub(p.price)));choices.append(entry);}group.append(choices);options.append(group);
+        }
       }else{
         options.append(element('small','car-menu-note',mini?'Куда поедем на Mini Cooper?':'Куда поедем?'));
-        const heading=(label:string)=>options.append(element('strong','car-menu-heading',label));
         const destinationButton=(destination:Extract<WorldCommand,{type:'car_travel'}>['place'])=>button(PLACES[destination].icon+' '+PLACES[destination].name,()=>{
           solo(destination);
         });
-        heading('Город');
-        for(const destination of ['market','cafe','park','clothing','electronics','petshop','buildshop','industrial'] as const)options.append(destinationButton(destination));
-        heading('Отдых');
-        if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES))options.append(button('🏝️ Лазурный берег · '+p.name+' одному · '+formatRub(p.price),()=>{if(send({type:'resort_trip',pass:id as ResortPass,solo:true}))close();},place.money<p.price));
-        if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES))options.append(button('🏝️ Лазурный берег · '+p.name+' вдвоём · '+formatRub(p.price),()=>{if(send({type:'resort_trip',pass:id as ResortPass}))close();},place.money<p.price));
-        if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES))options.append(button('🐾 Лазурный берег · '+p.name+' с питомцами · '+formatRub(p.price),()=>{if(send({type:'resort_trip',pass:id as ResortPass,pets:true}))close();},place.money<p.price));
-        const lake=button('🏕️ Лесное озеро ›',()=>{carPage='lake';draw();panel.scrollTop=0;});
-        lake.dataset.carPage='lake';options.append(lake);
-        if(!mini)options.append(button('🎳 PLAY ARENA вдвоём',()=>{if(send({type:'venue_trip'}))close();}));
-        options.append(button('♨️ SPA · один · '+formatRub(SPA_PASSES.single.price),()=>{solo('spa');},place.money<SPA_PASSES.single.price));
-        if(!mini)for(const pass of ['pair','package'] as const)options.append(button(SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price),()=>{if(send({type:'spa_trip',pass}))close();},place.money<SPA_PASSES[pass].price));
-        heading('Здоровье и уход');
-        options.append(destinationButton('fitness'));if(!mini)options.append(button('🏋️ PULSE вдвоём',()=>{if(send({type:'fitness_trip'}))close();}));options.append(destinationButton('clinic'));if(!mini)options.append(button('🏥 В клинику вместе',()=>{if(send({type:'clinic_trip'}))close();}));
-        if(role==='vlad'){options.append(destinationButton('barber'));if(place.flagship.vlad.studio){heading('Мой бизнес');options.append(button('💻 '+place.flagship.vlad.studio.name,()=>{if(send({type:'car_travel',place:'dev-studio'}))close();}));}}else {heading('Мой бизнес');options.append(destinationButton('salon'));}
-        heading('С питомцами');
-        for(const pet of ['verdell','simba'] as const)options.append(button('🐾 Пушистый люкс · '+(pet==='verdell'?'Верделл':'Симба'),()=>{solo('grooming',{pet});},petBusy(pet)));
-        for(const pet of ['verdell','simba'] as const)options.append(button('🐾 В «Лапа и хвост» · '+(pet==='verdell'?'Верделл':'Симба'),()=>{solo('work-clinic',{pet});},petBusy(pet)));
+        const section=(key:string,label:string)=>fold('car-'+key,label,false);
+        const quick=element('div','car-shortcuts');quick.append(destinationButton('market'),destinationButton('cafe'),destinationButton('park'));options.append(quick);
+        const lake=button('🏕️ Лесное озеро ›',()=>{carPage='lake';draw();panel.scrollTop=0;});lake.dataset.carPage='lake';options.append(lake);
+        if(!mini){const resort=button('🏝️ Лазурный берег ›',()=>{carPage='resort';draw();panel.scrollTop=0;});resort.dataset.carPage='resort';options.append(resort);}
+        const shopping=section('shopping','🛍️ Покупки и дела');for(const destination of ['clothing','electronics','petshop','buildshop','industrial'] as const)shopping.append(destinationButton(destination));
+        const leisure=section('leisure','🎳 Отдых и развлечения');
+        if(!mini)leisure.append(button('🎳 PLAY ARENA вдвоём',()=>{if(send({type:'venue_trip'}))close();}));
+        leisure.append(button('♨️ SPA · один · '+formatRub(SPA_PASSES.single.price),()=>{solo('spa');},place.money<SPA_PASSES.single.price));
+        if(!mini)for(const pass of ['pair','package'] as const)leisure.append(button(SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price),()=>{if(send({type:'spa_trip',pass}))close();},place.money<SPA_PASSES[pass].price));
+        const health=section('health','🌿 Здоровье и уход');
+        health.append(destinationButton('fitness'));if(!mini)health.append(button('🏋️ PULSE вдвоём',()=>{if(send({type:'fitness_trip'}))close();}));health.append(destinationButton('clinic'));if(!mini)health.append(button('🏥 В клинику вместе',()=>{if(send({type:'clinic_trip'}))close();}));
+        const business=section('business','💼 Работа и бизнес');
+        if(role==='vlad'){health.append(destinationButton('barber'));if(place.flagship.vlad.studio)business.append(button('💻 '+place.flagship.vlad.studio.name,()=>{if(send({type:'car_travel',place:'dev-studio'}))close();}));else business.append(element('small','','Собственная студия пока не открыта.'));}else business.append(destinationButton('salon'));
+        const petTrips=section('pets','🐾 Поездки с питомцами');
+        for(const pet of ['verdell','simba'] as const)petTrips.append(button('🐾 Пушистый люкс · '+(pet==='verdell'?'Верделл':'Симба'),()=>{solo('grooming',{pet});},petBusy(pet)));
+        for(const pet of ['verdell','simba'] as const)petTrips.append(button('🐾 В «Лапа и хвост» · '+(pet==='verdell'?'Верделл':'Симба'),()=>{solo('work-clinic',{pet});},petBusy(pet)));
         if(mini)options.append(element('small','car-menu-note','Парные поездки, PLAY ARENA и Лазурный берег доступны на семейном автомобиле.'));
       }
     } else if(station.action.kind==='career'&&place.world.vetVisit?.owner===role){

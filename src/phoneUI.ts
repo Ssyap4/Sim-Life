@@ -126,6 +126,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     owner.textContent=names[role]+(app?' · '+apps[app][1]:launcher.title()?' · '+launcher.title():'');
     launcher.setUnread(unreadMessages(state,role).length);
     if(app==='media')return;
+    if(app==='rewards'){const scroll=info.scrollTop;thoughts.renderRewards(info,state,role,role);info.scrollTop=scroll;refreshClock(view.clock);return;}
     if(app==='gameSettings'){
       const settings=gameSettings?.()??{resetAvailable:false};
       const key=JSON.stringify([role,online,state.needsFrozen,settings,confirmReset,confirmCheats,diagnostics.enabled]);
@@ -336,6 +337,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       const intro=block('🧠 Живая повседневность',
         '«Выключена» оставляет спокойную повседневность: редкие прогулки и помощь лишь при крайней необходимости. Другие режимы дают больше самостоятельности. Твои команды всегда главнее; покупки и рабочие смены остаются под твоим контролем.');
       intro.classList.add('autonomy-phone-intro');
+      const rewards=document.createElement('button');rewards.type='button';rewards.textContent='✨ Награды за желания · '+state.happiness[role].points;rewards.onclick=()=>show('rewards');intro.append(rewards);
       const cards=(['vlad','alina'] as const).map(id=>{
         const current=block(names[id]+' · '+AUTONOMY_LABELS[state.autonomy[id]],'');
         current.classList.add('autonomy-phone-card');
@@ -504,7 +506,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     back.hidden=!next&&!launcher.hasContext();
     if(!next)launcher.resume();
     grid.hidden=Boolean(next);
-    info.hidden=next!=='gameSettings'&&next!=='album'&&next!=='messages'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
+    info.hidden=next!=='rewards'&&next!=='gameSettings'&&next!=='album'&&next!=='messages'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
     billing.reset();
     info.scrollTop=0;
     if(next==='audio'){

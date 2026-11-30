@@ -47,7 +47,7 @@ try{
    assert.equal(await page.locator('[data-phone-app]').count(),6);
    await page.locator('[data-phone-folder=all]').click();
    const appIds=await page.locator('[data-phone-app]').evaluateAll(els=>els.map(e=>e.dataset.phoneApp));
-   assert.equal(appIds.length,34);assert.equal(new Set(appIds).size,34);
+   assert.equal(appIds.length,35);assert.equal(new Set(appIds).size,35);
    await page.locator('[data-phone-back]').click();
    await shot('phone');
    await openPhoneApp(page,'audio','click');
