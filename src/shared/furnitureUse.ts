@@ -18,7 +18,7 @@ export const FURNITURE_ACTIONS = {
   sofaScroll:'Полистать ленту',
   officeChairSit:'Посидеть',
   tableRest:'Посидеть за столом',
-  tableTalk:'Поговорить за столом',
+  tableTalk:'Пообщаться в переписке',
   tablePlan:'Спланировать день',
   deskJournal:'Записать мысли',
   deskGames:'Поиграть за компьютером',
@@ -235,4 +235,13 @@ export function diningLocation(state:GameState,role:CharacterId,requestedId?:num
     return {...use,seated:false};
   }
   return null;
+}
+
+/** The drink action requires an actual reachable seat, not just an installed table. */
+export function readyDrinkSeatDenial(state:GameState,role:CharacterId,seat:import('./food').DrinkSeat,id?:number):string|undefined{
+ if(state.world.places[role]!=='home')return 'Напитки и мебель находятся дома';
+ if(id===undefined)return state.furnishing.soldFixtures?.includes(seat as 'sofa'|'officeChair'|'table')?'Предмет продан — выбери установленную мебель':undefined;
+ if(seat==='table'){const target=diningLocation(state,role,id);return !target?'Освободи подход к столу':!target.seated?'Поставь рядом стул лицом к столу':undefined;}
+ if(seat==='yardTable')return 'Выбери место во дворе';
+ return furnitureUseLocation(state,role,id,seat==='sofa'?'sofaRest':'officeChairSit')?undefined:'Освободи подход к месту для сидения';
 }

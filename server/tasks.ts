@@ -275,7 +275,7 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
         action==='youtube'?'youtube':'netflix',clockMinutes(state.clock));
       if(denial)return {ok:false,reason:denial};
     }
-    if((action==='sofaCall'||action==='sofaScroll') && !serviceAvailable(state.billing,'mobile',clockMinutes(state.clock)))
+    if((action==='sofaCall'||action==='sofaScroll'||action==='tableTalk') && !serviceAvailable(state.billing,'mobile',clockMinutes(state.clock)))
       return {ok:false,reason:SERVICE_MESSAGES.mobile};
     if(['deskGames','vladStudy','alinaStudy','vladOrder','alinaConsult'].includes(action)&&
       !serviceAvailable(state.billing,'internet',clockMinutes(state.clock)))

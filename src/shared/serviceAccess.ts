@@ -16,6 +16,9 @@ export function taskAccessError(state: GameState, command: TimedCommand): string
   if(command.type==='furniture_use'){
     const selected=furnitureSource(state,command.furnitureId,command.action);
     if(!selected.ok)return selected.reason;
+    if(command.action==='movie'||command.action==='youtube')return mediaAccessError(state.billing,command.action==='movie'?'netflix':'youtube',now);
+    if(['sofaCall','sofaScroll','tableTalk'].includes(command.action)&&!serviceAvailable(state.billing,'mobile',now))return SERVICE_MESSAGES.mobile;
+    if(['deskGames','vladStudy','alinaStudy','vladOrder','alinaConsult'].includes(command.action)&&!serviceAvailable(state.billing,'internet',now))return SERVICE_MESSAGES.computer;
   }
   if(command.type==='act'){
     const item=ACTIONS[command.actionId]?.item;

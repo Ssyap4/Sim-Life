@@ -1,3 +1,6 @@
+import {taskAccessError} from '../../src/shared/serviceAccess';
+import {SERVICE_MESSAGES} from '../../src/shared/services';
+import {readyDrinkSeatDenial} from '../../src/shared/furnitureUse';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
@@ -44,4 +47,21 @@ test('one-person bed and unrelated furniture cannot receive a pair invitation',(
  const a=SOCIAL_BY_ID.get('bedRest')!;
  assert.ok(socialFurnitureDenial(a,s,1));assert.equal(socialFurnitureDenial(a,s,2),undefined);assert.ok(socialFurnitureDenial(a,s,3));
  assert.ok(cooperationDenial(s,'vlad',{type:'together',action:'petPlay',item:'simba',furnitureId:2}));
+});
+
+test('ready drink availability explains missing chairs without rejecting normal standing meals',()=>{
+ const s=seed();s.furnishing.placed=[item(1,'table-haven',2.39,-2.22)];s.meals.blackTeaCup=1;addReadyFood(s,'meal','blackTeaCup',1,'table');
+ assert.ok(readyDrinkSeatDenial(s,'vlad','table',1));
+ assert.equal(evaluateTask(s,'vlad',{type:'eat',recipe:'blackTeaCup',drinkSeat:'table',furnitureId:1}).ok,false);
+ s.furnishing.placed.push(item(2,'chair-mellow',2.39,-.91,2));
+ assert.equal(readyDrinkSeatDenial(s,'vlad','table',1),undefined);
+ assert.ok(evaluateTask(s,'vlad',{type:'eat',recipe:'blackTeaCup',drinkSeat:'table',furnitureId:1}).ok);
+ assert.ok(readyDrinkSeatDenial(s,'vlad','table',999));
+});
+
+test('purchased furniture media and messaging use the same subscription checks as starter furniture',()=>{
+ const s=seed();s.furnishing.placed=[item(1,'table-haven',2.39,-2.22),item(2,'chair-mellow',2.39,-.91,2),item(3,'sofa-luna',-2.36,2.02)];s.billing.services.mobile.paidUntil=0;
+ const talk={type:'furniture_use' as const,furnitureId:1,action:'tableTalk' as const};
+ assert.equal(taskAccessError(s,talk),SERVICE_MESSAGES.mobile);assert.deepEqual(evaluateTask(s,'vlad',talk),{ok:false,reason:SERVICE_MESSAGES.mobile});
+ const movie={type:'furniture_use' as const,furnitureId:3,action:'movie' as const,genre:'comedy' as const};assert.equal(taskAccessError(s,movie),SERVICE_MESSAGES.netflix);assert.equal(evaluateTask(s,'vlad',movie).ok,false);
 });

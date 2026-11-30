@@ -14,7 +14,7 @@ import type {NoticeInput} from './shared/notices';
 import {isResortWaterAction} from './shared/resort';
 import {residentLook} from './shared/lake';
 import {CARE,careScore,careEffects,careRole,homeCare,bathCare,type CareId} from './shared/vanity';
-import {isNotebookDesk} from './shared/furniture';
+import {isNotebookDesk,RETIRED_DINING} from './shared/furniture';
 import { activeReward, rewardTime } from './shared/happiness';
 import { CAT_BLOCKED, CAT_DESCENDING, catOccupiedPerch } from './shared/catOccupancy';
 import {outfitChoices} from './shared/previewWardrobe';
@@ -27,7 +27,7 @@ import { AUTONOMY_LABELS, AUTONOMY_MODES, thoughtFor, type AutonomyMode } from '
 import {  SOCIAL_BY_ID, activityItems,socialRestriction, otherPerson, type SocialGroup, type SocialIntent } from './shared/socialLife';
 import { taskAccessError } from './shared/serviceAccess';
 import { isSleepBed,bedCapacity } from './shared/bedSleep';
-import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, type FurnitureUseAction } from './shared/furnitureUse';
+import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, readyDrinkSeatDenial,diningLocation, type FurnitureUseAction } from './shared/furnitureUse';
 import { FURNITURE_BY_ID } from './shared/furniture';
 import { PLACES, stationById, cafeSeatAt, type PlaceId } from './shared/locations';
 import { formatRub } from './shared/economy';
@@ -1690,7 +1690,7 @@ function openPurchasedBedActions(id:number):void{
   edit.addEventListener('click',()=>{actionsEl.hidden=true;furnishing.selectPlaced(id);});
   actionsEl.append(edit);
 }
-function openPurchasedFurnitureActions(id:number):void{
+function openPurchasedFurnitureActions(id:number,section:'main'|'food'|'drinks'='main'):void{
   if(!state||!active||!net.isReady())return;
   const item=state.furnishing.placed.find(row=>row.id===id);
   if(!item)return;
@@ -1713,6 +1713,9 @@ function openPurchasedFurnitureActions(id:number):void{
   detail.textContent='Действия доступны на этом предмете в его текущем расположении.';
   actionsEl.append(detail);
   const back=()=>openPurchasedFurnitureActions(id);
+  if(section!=='main')actionLink('← Назад к предмету',back);
+  if(section==='drinks'){appendReadyDrinks('table',id,true);return;}
+  if(section==='main'){
   if(['sofa','corner','armchair','chair','bench','ottoman','stool','table','leisure'].includes(info.shape))appendQuickTalk(otherPerson(active),back);
   if(['sofa','corner'].includes(info.shape)&&info.width>=1.8)appendObjectSocial('Вместе на диване',SOFA_TOGETHER,back,id);
   if(info.shape==='table'&&info.height>=.63)appendObjectSocial('Вместе за столом',TABLE_TOGETHER,back,id);
@@ -1742,16 +1745,23 @@ function openPurchasedFurnitureActions(id:number):void{
       actionsEl.append(b);
     }
   };
+  const tableSeat=info.shape==='table'&&info.height>=.63?diningLocation(state,active,id):undefined;
   for(const action of (isNotebookDesk(item.sku)?[]:supported)){
     const b=document.createElement('button');
     b.type='button';b.className='action-button';b.textContent=action==='sofaRest'||action==='tableRest'?FURNITURE_ACTIONS[action]+' · до команды «Встать»':FURNITURE_ACTIONS[action];
+    const denial=taskAccessError(state,{type:'furniture_use',furnitureId:id,action})??(['tableRest','tableTalk','tablePlan'].includes(action)&&!RETIRED_DINING.some(p=>p.id===item.sku)&&!tableSeat?.seated?(tableSeat?'Поставь рядом стул лицом к столу':'Освободи подход к столу'):undefined);
+    if(denial){b.disabled=true;b.classList.add('action-menu-link');const why=document.createElement('small');why.textContent=denial;b.append(why);}
     b.addEventListener('click',()=>action==='movie'?chooseMovie():action==='read_book'?chooseBook():send(action));
     actionsEl.append(b);
   }
   if(item.sku==='leisure-darts'&&supported.includes('dartsGame')){const b=document.createElement('button');b.type='button';b.className='action-button';b.textContent='🎯 Играть вручную вдвоём · 15 бросков';b.disabled=!online.includes(otherPerson(active));b.onclick=()=>{if(net.social({type:'social_propose',action:'leisureTogether',item:String(id),manual:true}))actionsEl.hidden=true;};actionsEl.append(b);const history=state.dartsHistory??[];if(history.length){const p=document.createElement('p');p.className='food-empty';p.textContent='Победы · Влад '+history.filter(r=>r.vlad>r.alina).length+' : '+history.filter(r=>r.alina>r.vlad).length+' Алина';actionsEl.append(p);}}
   if(['sofa','corner','armchair','chair','bench','ottoman','stool'].includes(info.shape))appendReadyDrinks(info.shape==='sofa'||info.shape==='corner'?'sofa':'officeChair',id);
   if(info.shape==='table'&&info.height>=.63){
-    appendReadyDrinks('table',id);
+    actionLink('☕ Готовые напитки',()=>openPurchasedFurnitureActions(id,'drinks'),'Взять со стола и выпить здесь');
+    actionLink('🍽️ Готовая еда',()=>openPurchasedFurnitureActions(id,'food'),'Домашние блюда и доставка');
+  }
+  }
+  if(section==='food'&&info.shape==='table'&&info.height>=.63){
     showFoodChoices(actionsEl,'table',state,(type:FoodCommand,recipe)=>{
       const ok=type==='store'
         ? net.world({type:'ready_food_move',kind:'meal',item:recipe})
@@ -1768,6 +1778,7 @@ function openPurchasedFurnitureActions(id:number):void{
       if(ok)actionsEl.hidden=true;
       return ok;
     },active!, (kind,item,on)=>net.favoriteFood(kind,item,on));
+    return;
   }
   if(info.shape==='desk'){
     const pc=document.createElement('button');
@@ -1818,9 +1829,9 @@ function appendTableDrinkMenu(seat:'table'|'yardTable'){
     const back=document.createElement('button');back.className='action-button';back.textContent='← Назад к столу';back.onclick=()=>openActions(seat);actionsEl.append(back);
   };actionsEl.append(open);
 }
-function appendReadyDrinks(seat:DrinkSeat,furnitureId?:number){if(!state||!active)return;
+function appendReadyDrinks(seat:DrinkSeat,furnitureId?:number,showEmpty=false){if(!state||!active)return;
     const drinks=new Map<RecipeId,number>();for(const batch of state.readyFood){if(batch.kind==='meal'&&batch.storage==='table'&&batch.portions>0&&batch.expiresAt>gameMinutes(state.clock)&&isHomeDrink(batch.item)){const id=batch.item as RecipeId;drinks.set(id,(drinks.get(id)??0)+batch.portions);}}
-    if(drinks.size){const heading=document.createElement('p');heading.className='food-empty';heading.textContent='Готовые напитки · взять со стола';actionsEl.append(heading);for(const [id,count] of drinks){const b=document.createElement('button');b.className='action-button';b.textContent=RECIPES[id].emoji+' '+RECIPES[id].name+' · '+count+' порц.';b.onclick=()=>{if(net.food('eat',id,furnitureId,seat))actionsEl.hidden=true;};actionsEl.append(b);}}
+    if(drinks.size){const heading=document.createElement('p');heading.className='food-empty';heading.textContent='Готовые напитки · взять со стола';actionsEl.append(heading);const denial=readyDrinkSeatDenial(state,active,seat,furnitureId);for(const [id,count] of drinks){actionLink(RECIPES[id].emoji+' '+RECIPES[id].name+' · '+count+' порц.',()=>{if(net.food('eat',id,furnitureId,seat))actionsEl.hidden=true;},denial,!!denial);}}else if(showEmpty){const note=document.createElement('p');note.className='food-empty';note.textContent='На столе нет свежих напитков. Приготовь чай или кофе на кухне.';actionsEl.append(note);}
   }
 
 function openComputer(device:import('./shared/computer').ComputerDevice,furnitureId?:number):void {
