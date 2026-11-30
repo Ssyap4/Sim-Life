@@ -45,7 +45,7 @@ export function wishAtStart(state:GameState,role:CharacterId,command:CompletedCo
     if(w.need==='energy')return command.type==='sleep_start'||['bedSleep','bedNap','sofaRest'].includes(action);
     if(w.need==='hygiene')return (command.type==='vanity_care'&&bathCare(command.care))||['bathShower','bathSoak','bathFoam','bathWash','bathTeeth'].includes(action);
     if(w.id==='dog-walk')return command.type==='local_activity'&&command.action==='dog';
-    if(w.id==='together-time')return command.type==='together'&&(['sofaTalk','yardRest','musicTogether','breakfastCare','breakfastBed','yardCoffee','teaTogether','yardTea','bedRest','cuddle'].includes(command.action)||command.action.startsWith('nearTalk:'));
+    if(w.id==='together-time')return command.type==='together'&&(['sofaTalk','yardRest','musicTogether','breakfastCare','breakfastBed','yardCoffee','coffeeTogether','teaTogether','yardTea','bedRest','cuddle'].includes(command.action)||command.action.startsWith('nearTalk:'));
     if(w.id==='game-break'&&(command.type==='play_game'||action==='deskGames'))return true;
     if(w.id==='reading'&&(command.type==='read_book'||action==='read_book'||action==='sofaRead'))return true;
     const c=w.command;
@@ -61,7 +61,8 @@ export function wishAtStart(state:GameState,role:CharacterId,command:CompletedCo
   });
 }
 export function fulfillWish(state:GameState,role:CharacterId,wish:Wish|undefined,before:GameState):string {
-  if(!wish||!wishAvailable(state,role,wish.id))return '';
+  if(!wish||wish.status||!wishAvailable(state,role,wish.id))return '';
+  if(wish.id.startsWith('pet-feed-')){const c=wish.command;if(c?.type!=='pet_action'||c.action!=='feed'||state.petBowls[c.pet]<=before.petBowls[c.pet])return '';}
   if(wish.id==='favorite-meal'){
     const c=wish.command;if(!c||(c.type!=='eat'&&c.type!=='eat_takeout'))return '';
     const consumed=c.type==='eat_takeout'?state.takeout[c.item]<before.takeout[c.item]:state.meals[c.recipe]<before.meals[c.recipe];
