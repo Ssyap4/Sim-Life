@@ -351,7 +351,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     shelf('meat', 'Мясо', 4.39, -3.63, ['meat']),
     shelf('produce', 'Овощи и фрукты', -4.37, -0.92, ['vegetables', 'fruit']),
     shelf('pantry', 'Бакалея', 0, -0.92, ['pantry']),
-    shelf('drinks', 'Напитки', 4.39, -0.92, ['drinks']),
+    shelf('drinks', 'Напитки и табачные изделия', 4.39, -0.92, ['drinks','tobacco']),
     shelf('ready', 'Готовая еда', -4.37, 1.79, ['takeout']),
     shelf('pet-shelf', 'Для питомцев', 4.39, 1.79, ['pets']),
     site('checkout', 'Касса', 0, 1.83, 1.50, 0.72, { kind: 'checkout' }),
@@ -515,6 +515,7 @@ export function initialWorld(): WorldState {
 }
 export type LocalActivity = import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
 export type WorldCommand =
+  | import('./homeConsumables').HomeConsumableCommand
   | import('./resort').ResortCommand
   | import('./venue').VenueCommand
   | import('./lake').LakeCommand

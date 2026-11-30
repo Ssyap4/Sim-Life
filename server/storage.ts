@@ -108,6 +108,8 @@ const isValidState = (value: unknown): value is GameState => {
   if (state.version !== 2 || !Number.isSafeInteger(state.revision) ||
       !Number.isSafeInteger(state.money) || state.money! < 0 ||
       !state.pantry || !state.characters) return false;
+  if(state.lastCigaretteAt!==undefined&&(!Number.isSafeInteger(state.lastCigaretteAt)||state.lastCigaretteAt<0))return false;
+  if(state.dailyAlcohol!==undefined&&(!state.dailyAlcohol||typeof state.dailyAlcohol!=='object'||Array.isArray(state.dailyAlcohol)||!Object.entries(state.dailyAlcohol).every(([role,e])=>['vlad','alina'].includes(role)&&!!e&&Number.isSafeInteger(e.day)&&e.day>=1&&Number.isSafeInteger(e.count)&&e.count>=0&&e.count<=3)))return false;
   if(state.needsFrozen!==undefined&&typeof state.needsFrozen!=='boolean')return false;
   if(state.householdGeneration!==undefined&&(typeof state.householdGeneration!=='string'||!/^[a-f0-9]{32}$/.test(state.householdGeneration)))return false;
   if(state.weekends!==undefined&&!validWeekendState(state.weekends))return false;

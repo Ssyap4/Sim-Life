@@ -126,6 +126,10 @@ export class Actor {
   private workCoffeeCarrying=false;
   private carriedDrink?:RecipeId;
   private workCoffeeTarget?:THREE.Vector3;
+  private readonly cigarette=new THREE.Group();
+  private smoking=false;
+  playCigarette(){this.finishActivity();this.activityTime=0;this.smoking=true;}
+  cigaretteQA(){return {active:this.smoking,visible:this.cigarette.visible,puffs:this.smoking?this.loungeSmoke.activePuffs:0,pose:this.pose,raise:this.smoking?hookahPhase(this.activityTime,true).raise:0};}
   private readonly loungeMouthpiece=new THREE.Group();
   private readonly loungeHose=new LoungeHose();
   private readonly loungeSmoke=new LoungeSmoke();
@@ -444,6 +448,9 @@ export class Actor {
     const hoseHandle=(r:number,length:number,z:number,color:number)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,length,10),finish(color,'metal'));m.rotation.x=Math.PI/2;m.position.z=z;this.loungeMouthpiece.add(m);};
     hoseHandle(.015,.115,0,0x29383c);hoseHandle(.009,.065,.09,0x849396);hoseHandle(.012,.021,.129,0x344c50);hoseHandle(.014,.032,-.070,0x465b60);
     this.loungeMouthpiece.position.set(0,-.050,.024);this.loungeMouthpiece.visible=false;this.rig.wrists[1].add(this.loungeMouthpiece);this.root.add(this.loungeSmoke);
+    const cigarettePart=(length:number,z:number,color:number)=>{const mesh=new THREE.Mesh(new THREE.CylinderGeometry(.004,.004,length,8),finish(color));mesh.rotation.x=Math.PI/2;mesh.position.z=z;this.cigarette.add(mesh);};
+    cigarettePart(.021,.012,0xcba16f);cigarettePart(.057,.051,0xeee9dc);cigarettePart(.003,.081,0x8e5141);
+    this.cigarette.position.set(0,-.025,.027);this.cigarette.visible=false;this.rig.wrists[1].add(this.cigarette);
     this.loungeHose.frustumCulled=false;this.loungeHose.visible=false;this.root.add(this.loungeHose);
     const frameMat=finish(id==='vlad'?0x31495e:0x8b425e,'metal'),gripMat=finish(0x25282b,'fabric'),stringMat=finish(0xe8e7db,'fabric');
     const rod=(radius:number,length:number,z:number,mat:THREE.Material)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,length,10),mat);m.rotation.x=Math.PI/2;m.position.z=z;this.racket.add(m);};
@@ -536,6 +543,7 @@ export class Actor {
   private homeWorkStyle:import("../shared/jobs").JobId|undefined;
   setHomeWorkStyle(style:import("../shared/jobs").JobId){this.homeWorkStyle=style;}
   setPose(pose: Pose): void {
+    this.smoking=false;this.cigarette.visible=false;
     this.clearWorkCoffee();
     this.clearVanity();
     this.hideGamepad();
@@ -658,6 +666,7 @@ export class Actor {
   }
 
   finishActivity(): void {
+    this.smoking=false;this.cigarette.visible=false;
     this.clearWorkCoffee();
     this.clearVenueProp();
     this.clearVanity();
@@ -2331,7 +2340,22 @@ export class Actor {
       this.hoseLowB.set(this.hoseEnd.x,.08,HOME_PLACEMENTS.yardTable.z+.64+side*.06);
       this.loungeHose.updatePath(this.root.worldToLocal(this.hoseStart),this.root.worldToLocal(this.hoseLowA),this.root.worldToLocal(this.hoseLowB),this.root.worldToLocal(this.hoseEnd));
     }
-    if(!hookah)this.loungeSmoke.visible=false;
+    this.cigarette.visible=this.smoking;
+    if(this.smoking){
+      const {raise,exhale}=hookahPhase(a,true);
+      this.rig.head.localToWorld(this.loungeMouth.set(0,-.132,.155));
+      this.rig.head.localToWorld(this.loungeForward.set(0,-.132,1.155));this.loungeForward.sub(this.loungeMouth).normalize();
+      const rest=this.bodyPosition(this.hoseStart).add(this.handDirection.set(.24,.79,.25).applyAxisAngle(up,this.root.rotation.y));
+      const wristGoal=this.loungeGrip.copy(this.loungeMouth).addScaledVector(this.loungeForward,.050);wristGoal.y-=.025;
+      this.reach(1,rest.lerp(wristGoal,raise),alpha,.35);
+      this.aimHand(1,this.handDirection.set(.08,-.78+.48*raise,.65-.5*raise).applyAxisAngle(up,this.root.rotation.y),alpha);
+      this.root.updateMatrixWorld(true);this.cigarette.getWorldPosition(this.loungeGrip);
+      this.loungeAxis.copy(this.loungeForward).multiplyScalar(-1);this.loungeAxis.y+=.36;this.loungeAxis.normalize();
+      this.loungeAxis.lerp(this.hoseEnd.copy(this.loungeGrip).sub(this.loungeMouth).normalize(),raise).normalize();
+      this.rig.wrists[1].getWorldQuaternion(this.loungeRotation).invert();
+      this.cigarette.quaternion.setFromUnitVectors(forwardAxis,this.loungeAxis.applyQuaternion(this.loungeRotation));
+      this.loungeSmoke.updateExhale(exhale,this.loungeMouth,this.loungeForward);
+    }else if(!hookah)this.loungeSmoke.visible=false;
     this.teaCup.visible=drinking||pair?.motion==='teaTogether'||this.workCoffeeCarrying;
     if(this.teaCup.visible){const liquid=this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>;const recipe=this.carriedDrink??(drinking?this.diningDish as RecipeId:undefined),cold=['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(recipe??'');this.teaCup.getObjectByName('Cold glass')!.visible=cold;this.teaCup.getObjectByName('Drink handle')!.visible=!cold;this.teaCup.getObjectByName('Drink vessel')!.visible=!cold;liquid.position.y=cold?.062:.0415;liquid.material.color.setHex(drinking&&this.resortDrinkTint!==undefined?this.resortDrinkTint:recipe?HOME_DRINK_COLORS[recipe]??0x9b6332:0x9b6332);}
     if(drinking){const phase=a%7,sip=THREE.MathUtils.smoothstep(phase,1.3,2.4)*(1-THREE.MathUtils.smoothstep(phase,3.8,5));this.bodyPosition(this.cupCenter).add(this.cupHandleOffset.set(.15,.80,.29).applyAxisAngle(up,this.root.rotation.y));const mouth=this.rig.head.localToWorld(this.cupGripDirection.set(.025,-.18,.19));this.gripCup(this.cupCenter.lerp(mouth,sip),1);}

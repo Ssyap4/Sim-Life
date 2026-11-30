@@ -1,3 +1,4 @@
+import {consumableTarget} from '../src/shared/homeConsumables';
 import {chooseStaticEncoding,type StaticEncoding} from './staticEncoding';
 import {DiagnosticStore} from './diagnostics';
 import {coveringById} from '../src/shared/renovation';
@@ -149,7 +150,7 @@ function validatePublicOrigin(value:string,host:string,noCodes:boolean):URL {
 /** Legacy visual actions with an explicit final arrival callback on the client.
  * Other location-specific simulations retain their current protocol until audited. */
 export function requiresLegacyHomeArrival(command:import('../src/shared/protocol').TimedCommand):boolean{
- return command.type==='act'||command.type==='play_game'||command.type==='computer_video'||command.type==='brew_coffee'||command.type==='clean_room'||command.type==='eat'||command.type==='eat_takeout'||command.type==='pet_action';
+ return command.type==='home_consumable'||command.type==='act'||command.type==='play_game'||command.type==='computer_video'||command.type==='brew_coffee'||command.type==='clean_room'||command.type==='eat'||command.type==='eat_takeout'||command.type==='pet_action';
 }
 
 export async function startServer(options: ServerOptions = {}): Promise<RunningServer> {
@@ -898,7 +899,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // A long walk through the room must not consume the entire activity timer.
     // This estimates travel conservatively without calculating a second path.
     const cleaningRoute=plan.command.type==='clean_room'?dustRoute(state,role,plan.command.room):null;
-    const destination = cleaningRoute?(cleaningRoute.path.at(-1)??cleaningRoute.from):plan.command.type === 'local_activity'
+    const destination = plan.command.type==='home_consumable'?consumableTarget(role,plan.command.seated,plan.command.seat):cleaningRoute?(cleaningRoute.path.at(-1)??cleaningRoute.from):plan.command.type === 'local_activity'
       ? approachFor(stationById(state.world.places[role], plan.command.station)!, role)
       : plan.command.type === 'act' ? plan.command.actionId in KITCHEN_ACTIONS
         ? KITCHEN_WORK[KITCHEN_ACTIONS[plan.command.actionId as keyof typeof KITCHEN_ACTIONS]].position
@@ -1780,7 +1781,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         state=next;all({type:'snapshot',state});return;
       }
       const queueable=typeof message.type==='string'&&[
-        'play_game','computer_video','study','local_activity','act','furniture_use',
+        'home_consumable','play_game','computer_video','study','local_activity','act','furniture_use',
         'brew_coffee','cook','eat','eat_takeout','movie','youtube','free_tv','read_book','console_play','vanity_care',
         'pet_action',
       ].includes(message.type)&&!(message.type==='pet_action'&&
@@ -1841,6 +1842,17 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(message.type==='resort_trip'&&message.pets===true&&PET_IDS.some(id=>homeTasks.reserved('pet:'+id)||[...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet===id))){packet(socket,{type:'error',reason:'Питомец занят'});return;}
         const partner=otherRole(role),otherSocket=active.get(partner),now=pauseTimers.now();
         const available=(r:CharacterId)=>state.world.places[r]==='home'&&!running.has(r)&&!homeTasks.busy(r)&&!sleepers.has(r)&&!(queuedTasks.get(r)?.length)&&!state.activeShifts[r]&&!state.careers.residents[r].shift&&state.world.dogWalker!==r;
+        if(message.type==='resort_trip'&&message.solo!==undefined&&typeof message.solo!=='boolean'){packet(socket,{type:'error',reason:'Выбери вариант поездки'});return;}
+        if(message.type==='resort_trip'&&message.solo===true){
+          if(!available(role)){packet(socket,{type:'error',reason:'Нужно быть дома и свободным'});return;}
+          const result=resortTogetherTrip(state,role,message.pass as ResortPass,message.pets===true,true);
+          if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+          recordCarRide(state,result.state,[role]);
+          try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить поездку'});return;}
+          fitnessTripOffer=undefined;walkingHome.delete(role);stopLeisure(role);closeStorage(role);clearQueue(role);
+          lastIntent.set(role,now+(result.state.world.carRides?.[role]?.endsAt??Date.now())-Date.now());
+          state=result.state;all({type:'snapshot',state});all({type:'world_event',role,message:result.message});return;
+        }
         if(!otherSocket||state.world.carDriver||!available(role)||!available(partner)){fitnessTripOffer=undefined;packet(socket,{type:'error',reason:'Для поездки вдвоём оба игрока должны быть дома, онлайн и свободны'});return;}
         if(!fitnessTripOffer||fitnessTripOffer.expires<now||fitnessTripOffer.from===role||fitnessTripOffer.destination!==destination||!!fitnessTripOffer.pets!==(message.type==='resort_trip'&&message.pets===true)||!!fitnessTripOffer.dog!==(message.type==='lake_trip'&&message.dog===true)){
           fitnessTripOffer={from:role,expires:now+60000,destination,pets:message.type==='resort_trip'&&message.pets===true,dog:message.type==='lake_trip'&&message.dog===true};
@@ -2001,7 +2013,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
 
-      if (message.type === 'serve_work_drink' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
+      if (message.type === 'home_consumable' || message.type === 'serve_work_drink' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
           (message.type === 'pet_action' && !(['buyFood','call','perch','fetch','mat','scratch','toy'].includes(String(message.action))||isTrainingAction(message.action)))) {
         const plan = planTask(message);
         if (!plan) { packet(socket, { type: 'error', reason: 'Неизвестное действие' }); return; }

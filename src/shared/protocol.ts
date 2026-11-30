@@ -67,6 +67,8 @@ export interface CharacterState extends Needs {
 import {initialDust,type HomeDust,type DustRoomId} from './homeDust';
 export interface GameState {
   needsFrozen?:boolean;
+  lastCigaretteAt?:number;
+  dailyAlcohol?:Partial<Record<CharacterId,{day:number;count:number}>>;
   householdGeneration?:string;
   consoleLibrary?: import('./consoleCatalog').ConsoleGameId[];
   health?: import('./health').HealthState;
@@ -209,6 +211,7 @@ export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | 
   | { type: 'local_activity'; action: LocalActivity; station: string }
   | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }
   | { type:'job_approach'; target:Point; device:import('./computer').ComputerDevice }
+  | import('./homeConsumables').HomeConsumableCommand
   | { type: 'clean_room'; room: DustRoomId }
   | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice }
   | { type: 'play_game'; game: ComputerGameId; device: ComputerDevice; furnitureId?:number }

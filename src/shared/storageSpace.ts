@@ -7,6 +7,15 @@ export const CUPBOARD_CAPACITY = 42; // dry-goods shelf slots
 export type StorageArea = 'fridge' | 'cupboard';
 
 export const GROCERY_DETAILS: Record<IngredientId,{area:StorageArea;description:string}> = {
+  homeBeer: {"area": "fridge", "description": "Пиво · 0,5 л"},
+  homeRedWine: {"area": "cupboard", "description": "Красное вино · 0,75 л"},
+  homeWhiteWine: {"area": "cupboard", "description": "Белое вино · 0,75 л"},
+  homeSparkling: {"area": "fridge", "description": "Игристое · 0,75 л"},
+  homeWhisky: {"area": "cupboard", "description": "Виски · 0,5 л"},
+  homeMojito: {"area": "fridge", "description": "Мохито · готовый напиток"},
+  homeSpritz: {"area": "fridge", "description": "Спритц · готовый напиток"},
+  sobranieBlue: {"area": "cupboard", "description": "Sobranie Blue · 20 шт."},
+  chapmanBrown: {"area": "cupboard", "description": "Chapman Brown · 20 шт."},
   greenTea:{"area":"cupboard","description":"Зелёный чай · 25 пакетиков"},
   fruitTea:{"area":"cupboard","description":"Фруктовый чай · 20 пакетиков"},
   cocoa:{"area":"cupboard","description":"Какао · 10 порций"},

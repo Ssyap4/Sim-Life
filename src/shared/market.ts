@@ -2,7 +2,7 @@ import { GROCERIES, TAKEOUT, GROCERY_CATEGORIES,isShopSnack, type IngredientId, 
 import { PETS, type PetId } from './pets';
 import {FAMILY_GIFTS} from './gifts';
 
-export type MarketCategory = 'dairy' | 'bakery' | 'meat' | 'vegetables' | 'pantry' | 'fruit' | 'fish' | 'grill' | 'drinks' | 'sweets' | 'takeout' | 'pets' | 'gifts';
+export type MarketCategory = 'dairy' | 'bakery' | 'meat' | 'vegetables' | 'pantry' | 'fruit' | 'fish' | 'grill' | 'drinks' | 'tobacco' | 'sweets' | 'takeout' | 'pets' | 'gifts';
 export interface MarketProduct {
   id: string;
   stockKey: string;

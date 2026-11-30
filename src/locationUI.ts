@@ -1,3 +1,4 @@
+import {isHomeConsumable,isCigarette,cigaretteCraving,homeAlcoholCount} from './shared/homeConsumables';
 import {DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_EXPANSION_REQUIREMENTS,DEV_STUDIO_HIRE,devStudioExpansionProgress,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpDenial,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment} from './shared/devStudio';
 import {pendingIncident,chosenIncident,contractById,type FlagshipCommand} from './shared/flagship';
 import {decisionSkillNeed} from './shared/flagshipSkills';
@@ -317,6 +318,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         heading('Город');
         for(const destination of ['market','cafe','park','clothing','electronics','petshop','buildshop','industrial'] as const)options.append(destinationButton(destination));
         heading('Отдых');
+        if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES))options.append(button('🏝️ Лазурный берег · '+p.name+' одному · '+formatRub(p.price),()=>{if(send({type:'resort_trip',pass:id as ResortPass,solo:true}))close();},place.money<p.price));
         if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES))options.append(button('🏝️ Лазурный берег · '+p.name+' вдвоём · '+formatRub(p.price),()=>{if(send({type:'resort_trip',pass:id as ResortPass}))close();},place.money<p.price));
         if(!mini)for(const [id,p] of Object.entries(RESORT_PASSES))options.append(button('🐾 Лазурный берег · '+p.name+' с питомцами · '+formatRub(p.price),()=>{if(send({type:'resort_trip',pass:id as ResortPass,pets:true}))close();},place.money<p.price));
         const lake=button('🏕️ Лесное озеро ›',()=>{carPage='lake';draw();panel.scrollTop=0;});
@@ -659,7 +661,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if (station.action.kind === 'shelf') {
         const { categories } = station.action;
         const products = MARKET_PRODUCTS.filter(p => station.id === 'drinks'
-          ? p.category==='drinks'||p.stockKey === 'tea' || p.stockKey.startsWith('coffee') || p.stockKey.startsWith('beans') : categories.includes(p.category));
+          ? p.category==='drinks'||p.category==='tobacco'||p.stockKey === 'tea' || p.stockKey.startsWith('coffee') || p.stockKey.startsWith('beans') : categories.includes(p.category));
         const missing=favoriteRecipeIngredients(place,role);
         for (const product of products.sort((a,b)=>Number(favoriteProduct(place,role,b))-Number(favoriteProduct(place,role,a))||Number(missing.has(b.stockKey))-Number(missing.has(a.stockKey)))) options.append(productRow(product.id));
         options.append(element('small', '', 'Выбранные товары оплачиваются на кассе.'));
@@ -764,6 +766,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         () => { ingredient = id; draw(); }));
       if (!ingredients.length) options.append(element('small', '', 'Здесь пока ничего нет.'));
       if (ingredient) {
+        if(isHomeConsumable(ingredient)){
+          const item=ingredient,smoke=isCigarette(item),denied=smoke&&role!=='vlad';
+          options.append(element('strong','',''+GROCERIES[item].name+' · остаток '+place.pantry[item]+' '+GROCERIES[item].unit));
+          if(smoke)options.append(element('small','','Тяга Влада: '+cigaretteCraving(place)+'%'));
+          for(const seated of [false,true])options.append(button((smoke?'Покурить':'Выпить')+(seated?' сидя во дворе':' стоя во дворе'),()=>{close();send({type:'home_consumable',item,seated});},denied||place.pantry[item]<1||!smoke&&homeAlcoholCount(place,role)>=3));
+        }else{
         options.append(element('strong', '', 'Рецепты с продуктом: ' + GROCERIES[ingredient].name));
         let count = 0;
         for (const [id, recipe] of Object.entries(RECIPES) as [RecipeId, typeof RECIPES[RecipeId]][]) {
@@ -774,6 +782,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
             !needed.every(([item, qty]) => place.pantry[item] >= qty)));
         }
         if (!count) options.append(element('small', '', 'Для этого продукта пока нет рецепта.'));
+        }
       }
       }
     } else if (kind === 'parcel'||kind==='courier') {

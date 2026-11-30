@@ -74,11 +74,20 @@ export const GROCERIES = {
   cookieCrumbs:{"name":"Песочное печенье · 200 г","emoji":"🍪","price":145,"quantity":4,"unit":"порц.","category":"sweets"},
   iceCreamBase:{"name":"Ванильное мороженое · 500 г","emoji":"🍨","price":350,"quantity":5,"unit":"порц.","category":"sweets"},
   darkChocolate: { name:'Тёмный шоколад · 200 г', emoji:'🍫', price:280, quantity:4, unit:'порц.', category:'pantry' },
+  homeBeer: {"name":"Пиво · 0,5 л","emoji":"🍺","price":150,"quantity":1,"unit":"порц.","category":"drinks"},
+  homeRedWine: {"name":"Красное вино · 0,75 л","emoji":"🍷","price":790,"quantity":5,"unit":"бок.","category":"drinks"},
+  homeWhiteWine: {"name":"Белое вино · 0,75 л","emoji":"🥂","price":790,"quantity":5,"unit":"бок.","category":"drinks"},
+  homeSparkling: {"name":"Игристое · 0,75 л","emoji":"🥂","price":990,"quantity":5,"unit":"бок.","category":"drinks"},
+  homeWhisky: {"name":"Виски · 0,5 л","emoji":"🥃","price":1490,"quantity":10,"unit":"порц.","category":"drinks"},
+  homeMojito: {"name":"Мохито · готовый напиток","emoji":"🍹","price":260,"quantity":1,"unit":"порц.","category":"drinks"},
+  homeSpritz: {"name":"Спритц · готовый напиток","emoji":"🍹","price":290,"quantity":1,"unit":"порц.","category":"drinks"},
+  sobranieBlue: {"name":"Sobranie Blue · 20 шт.","emoji":"🚬","price":310,"quantity":20,"unit":"шт.","category":"tobacco"},
+  chapmanBrown: {"name":"Chapman Brown · 20 шт.","emoji":"🚬","price":300,"quantity":20,"unit":"шт.","category":"tobacco"},
 } as const;
 export type IngredientId = keyof typeof GROCERIES;
 export type Pantry = Record<IngredientId, number>;
 export const GROCERY_CATEGORIES = {
-  drinks:'Напитки и чай', sweets:'Сладости и перекусы', dairy:'Молочные и яйца', bakery:'Хлеб', meat:'Мясо и колбаса',
+  tobacco:'Табачные изделия', drinks:'Напитки и чай', sweets:'Сладости и перекусы', dairy:'Молочные и яйца', bakery:'Хлеб', meat:'Мясо и колбаса',
   vegetables:'Овощи', pantry:'Крупы и бакалея', fruit:'Фрукты', fish:'Рыба и морепродукты', grill:'Для мангала',
 } as const;
 

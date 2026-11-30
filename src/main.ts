@@ -1,3 +1,5 @@
+import {cigaretteCraving,CIGARETTES,HOME_ALCOHOL,isCigarette,homeAlcoholCount,type HomeConsumable} from './shared/homeConsumables';
+import {GROCERIES} from './shared/food';
 import './renovation.css';
 import {diagnostics} from './core/diagnostics';
 import {version as appVersion} from '../package.json';
@@ -642,6 +644,13 @@ function renderNeeds(): void {
       percent.textContent = value + '%';
       row.append(label, track, percent);
       group.append(row);
+    }
+    if(role==='vlad'){
+      const value=cigaretteCraving(state),row=document.createElement('div'),label=document.createElement('span'),track=document.createElement('div'),fill=document.createElement('i'),percent=document.createElement('span');
+      row.className='need-row';row.title='Личная привычка. Тяга постепенно проходит, если не курить.';
+      label.textContent='🚬 Тяга';track.className='need-track';fill.style.width=value+'%';
+      if(value>=70)fill.classList.add('need-low');else if(value>=35)fill.classList.add('need-mid');
+      track.append(fill);percent.className='need-value';percent.textContent=value+'%';row.append(label,track,percent);group.append(row);
     }
     const urgent = char.bladder < LOW_BLADDER ? 'bladder' : VITAL_NEEDS.find(need => char[need] < 35);
     if (urgent) {
@@ -1875,6 +1884,19 @@ function openActions(item: ItemId): void {
 
   }
   if (item === 'bed' && state && active) addBedSleepActions();
+  if(state&&active&&(item==='yardTable'||item==='table'||item==='sofa')){
+    const seat=item;
+    const stocked=[...Object.keys(HOME_ALCOHOL),...(active==='vlad'&&seat==='yardTable'?CIGARETTES:[])] as HomeConsumable[];
+    for(const id of stocked.filter(id=>state!.pantry[id]>0)){
+      const smoke=isCigarette(id);
+      for(const seated of seat==='yardTable'?[true,false]:[true]){
+        const b=document.createElement('button');b.className='action-button';
+        b.textContent=(smoke?'Покурить: ':'Выпить: ')+GROCERIES[id].name.split(' · ')[0]+' · '+(seated?'сидя':'стоя')+' · '+state.pantry[id]+' '+GROCERIES[id].unit;
+        b.disabled=!smoke&&homeAlcoholCount(state,active)>=3;
+        b.onclick=()=>{if(net.world({type:'home_consumable',item:id,seated,seat}))actionsEl.hidden=true;};actionsEl.append(b);
+      }
+    }
+  }
   if(state&&active&&['sofa','yardTable','officeChair'].includes(item))appendReadyDrinks(item as DrinkSeat);
   if (item==='tv'||item==='sofa') entertainmentMenu.television();
   if (item === 'table') {
