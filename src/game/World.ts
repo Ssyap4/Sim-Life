@@ -2038,6 +2038,7 @@ export class World {
   }
 
   private qaLightMinute?:number;
+  private qaRenderedLightMinute?:number;
   setTimeOfDay(minute: number): void {
     if(this.cameraQA||this.perfQA)this.qaLightMinute=minute;
     const clock=clockAt(Math.max(0,minute));
@@ -2438,12 +2439,15 @@ export class World {
   }
 
   private trackStation(target: THREE.Object3D[], id: string, object: THREE.Group): void {
-    object.traverse(part => {
+    const track=(root:THREE.Object3D)=>root.traverse(part => {
       if (part instanceof THREE.Mesh) {
         part.userData.station = id;
         target.push(part);
       }
     });
+    track(object);
+    // Lake rental and grill models are constructed only when needed.
+    if(object.userData.ensureTent||object.userData.fire?.userData.onFoodAdded)object.userData.trackAddedPart=track;
   }
 
   private currentObstacles() {
@@ -3932,6 +3936,7 @@ export class World {
       if(shuttle){shuttle.visible=this.badmintonStarted!==null&&[...this.pairStages.values()].some(p=>p.action==='parkBadminton'&&p.playing);if(shuttle.visible){const f=badmintonShuttle(this.visualSeconds-this.badmintonStarted!,this.homeTasks.get('vlad')?.pair?.badmintonWinner??this.homeTasks.get('alina')?.pair?.badmintonWinner);shuttle.position.set(f.x,f.y,f.z);shuttle.quaternion.setFromUnitVectors(this.frameDown,this.frameShuttleDirection.set(f.dx,f.dy,f.dz).normalize());}}
     }
     const drawStarted=diagnostics.start();
+    const qaDrawStarted=this.perfQA?performance.now():0;
     try {
       if(this.fittingStage){
         const canvas=this.canvas.getBoundingClientRect();
@@ -3968,13 +3973,20 @@ export class World {
       console.error('WebGL rendering failed', error);
       showGraphicsProblem(this.canvas, 'Видеодрайвер прервал отрисовку.');
     }
-    if(this.perfQA&&now-this.lastPerfReport>=500){
+    const qaLightChanged=this.perfQA&&this.qaLightMinute!==this.qaRenderedLightMinute;
+    if(this.perfQA&&(qaLightChanged||now-this.lastPerfReport>=500)){
+      const qaEnd=performance.now();
       this.lastPerfReport=now;
       const info=this.renderer.info;
       const devices:{id:string;selected:boolean}[]=[];
       this.homeScene.traverse(o=>{if(typeof o.userData.electronicsId==='string'&&o.name==='Device '+o.userData.electronicsId)devices.push({id:o.userData.electronicsId,selected:o.visible});});
-      this.canvas.dataset.resourceReport=JSON.stringify({place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,
-        calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid])});
+      const lights:Record<string,number>={},lit:Record<string,number>={};
+      this.scene.traverseVisible(o=>{if(o instanceof THREE.Light){lights[o.type]=(lights[o.type]??0)+1;if(o.intensity>0)lit[o.type]=(lit[o.type]??0)+1;}});
+      const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,
+        calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
+        lights,lit,weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
+      this.canvas.dataset.resourceReport=JSON.stringify(report);
+      if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }
     if(diagnostics.enabled)diagnostics.duration('frameWork',now,40);
     if(!this.graphicsLost)this.onRenderedFrame?.(now, this.renderer.info.render.calls, this.renderer.info.render.triangles,this.fittingStage?'fitting':this.place);

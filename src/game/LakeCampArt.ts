@@ -122,8 +122,9 @@ export function buildCampFire(resources:Resources,includeFood=true){
  for(let i=0;i<11;i++){const x=(i-5)*.084;rod(g,[x,.58,-.39],[x,.58,.39],.009,steel);}
  rod(g,[-.49,.58,-.4],[.49,.58,-.4],.021,steel);rod(g,[-.49,.58,.4],[.49,.58,.4],.021,steel);
  batchRigidParts(g,true);
- const food=new Map<string,THREE.Group>();if(includeFood)for(const kind of ['fish','soup','sausages','marshmallow','potato','foil','skewers'] as const){const model=buildCampFood(kind);model.position.y=.58;model.visible=false;g.add(model);food.set(kind,model);}
- g.userData.setFood=(kind?:string)=>{for(const [id,m] of food)m.visible=id===kind;};
+ const food=new Map<string,THREE.Group>();
+ const foodKinds=['fish','soup','sausages','marshmallow','potato','foil','skewers'] as const;
+ g.userData.setFood=(kind?:string)=>{const sku=includeFood?foodKinds.find(id=>id===kind):undefined;if(sku&&!food.has(sku)){const model=buildCampFood(sku);model.position.y=.58;g.add(model);food.set(sku,model);g.userData.onFoodAdded?.(model);}for(const [id,m] of food)m.visible=id===sku;};
  const active=new THREE.Group();active.name='Campfire active';g.add(active);active.visible=false;
  // Three narrow intersecting flame curtains: feathered orange edges and pointed, dancing tongues.
  const flames=Array.from({length:3},(_,i)=>{

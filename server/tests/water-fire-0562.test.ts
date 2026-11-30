@@ -39,5 +39,9 @@ test('park uses same flame shader, embers, smoke and light without unused lake f
  assert.equal(active.children.filter(x=>x instanceof THREE.InstancedMesh).length,1);
  park.userData.setLit(true);park.userData.animate(4);assert.equal(active.visible,true);assert.equal(flame.material.uniforms.time.value,4);
  park.userData.setLit(false);assert.equal(active.visible,false);
+ assert.equal(lake.children.length,park.children.length);
+ for(const kind of ['fish','soup','sausages','marshmallow','potato','foil','skewers']){lake.userData.setFood(kind);park.userData.setFood(kind);assert.equal(lake.getObjectByName('Camp food '+kind)?.visible,true);assert.equal(park.getObjectByName('Camp food '+kind),undefined);}
  assert.equal(lake.children.length-park.children.length,7);
+ const fish=lake.getObjectByName('Camp food fish');lake.userData.setFood('fish');assert.equal(lake.getObjectByName('Camp food fish'),fish);assert.equal(fish?.visible,true);assert.equal(lake.getObjectByName('Camp food skewers')?.visible,false);
+ lake.userData.setFood();assert.equal(fish?.visible,false);
 });

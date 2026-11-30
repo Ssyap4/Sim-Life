@@ -78,7 +78,16 @@ test('every station has a reachable approach, and the water is excluded from wal
 });
 test('club has all actual station meshes and only the rented tent becomes visible',()=>{
  const scene=createLocation('lake');
- try{assert.equal(scene.stations.size,STATIONS.lake.length);syncLakeTents(scene.stations,{vlad:{pass:'night',until:1000,tent:'family',pitch:'lake-pitch-2'}});
+ try{assert.equal(scene.stations.size,STATIONS.lake.length);
+ for(const g of scene.stations.values())if(g.userData.tents)assert.equal(g.userData.tents.size,0);
+ const pitch=scene.stations.get('lake-pitch-2')!,models=pitch.userData.tents as Map<string,THREE.Group>;
+ const added:THREE.Group[]=[];pitch.userData.trackAddedPart=(model:THREE.Group)=>added.push(model);
+ const visit={vlad:{pass:'night' as const,until:1000,tent:'family' as const,pitch:'lake-pitch-2'}};syncLakeTents(scene.stations,visit);
+ const family=models.get('family')!;assert.deepEqual(added,[family]);
+ assert.equal(models.size,1);assert.equal(family.position.z,-.13);syncLakeTents(scene.stations,visit);assert.equal(models.get('family'),family);
+ syncLakeTents(scene.stations,undefined);assert.equal(family.visible,false);
+ syncLakeTents(scene.stations,{vlad:{...visit.vlad,tent:'basic'}});assert.equal(models.size,2);assert.equal(family.visible,false);assert.equal(models.get('basic')?.visible,true);
+ syncLakeTents(scene.stations,visit);assert.equal(models.get('family'),family);assert.equal(models.get('basic')?.visible,false);assert.deepEqual(added,[family,models.get('basic')]);
  for(const [id,g] of scene.stations){if(!g.userData.tents)continue;const visible=[...g.userData.tents.values()].filter((m:any)=>m.visible);assert.equal(visible.length,id==='lake-pitch-2'?1:0);}
  scene.animate?.(1);scene.setNight(true);
  }finally{scene.dispose();}
@@ -112,10 +121,11 @@ test('four tents differ in dimensions, food props are real geometry and fire onl
  for(let i=1;i<sizes.length;i++){assert.ok(sizes[i].x>sizes[i-1].x);assert.ok(sizes[i].y>sizes[i-1].y);}
  for(const k of ['fish','soup','sausages','marshmallow'] as const)assert.ok(new THREE.Box3().setFromObject(buildCampFood(k)).getSize(new THREE.Vector3()).length()>.15);
  const scene=createLocation('lake');try{
- const fire=scene.stations.get('lake-fire-1')!.userData.fire;
+ const station=scene.stations.get('lake-fire-1')!,fire=station.userData.fire;
+ const added:THREE.Group[]=[];station.userData.trackAddedPart=(model:THREE.Group)=>added.push(model);
  const visit={vlad:{pass:'night' as const,until:1000,tent:'basic' as const,pitch:'lake-pitch-1',fire:true}};
  syncLakeTents(scene.stations,visit,900);assert.equal(fire.getObjectByName('Campfire active').visible,true);
- fire.userData.setFood('sausages');assert.equal(fire.getObjectByName('Camp food sausages').visible,true);
+ fire.userData.setFood('sausages');assert.equal(fire.getObjectByName('Camp food sausages').visible,true);fire.userData.setFood('sausages');assert.deepEqual(added,[fire.getObjectByName('Camp food sausages')]);
  fire.userData.setFood();assert.equal(fire.getObjectByName('Camp food sausages').visible,false);
  scene.animate?.(1.7);syncLakeTents(scene.stations,visit,1000);assert.equal(fire.getObjectByName('Campfire active').visible,false);
  }finally{scene.dispose();}
@@ -191,7 +201,7 @@ test('occupied tent cutaway hides only the roof and restores it without changing
  syncLakeTents(scene.stations,visit,0);const models=scene.stations.get('lake-pitch-2')!.userData.tents;
  const model=models.get('summit');assert.ok(model.visible);assert.ok(model.userData.shell.visible);
  syncLakeCutaway(scene.stations,new Set(['lake-pitch-2']));assert.equal(model.userData.shell.visible,false);assert.ok(model.visible);assert.ok(model.children.some((c:THREE.Object3D)=>c!==model.userData.shell&&c.visible));
- syncLakeCutaway(scene.stations,new Set());assert.ok(model.userData.shell.visible);assert.equal(models.get('basic').visible,false);
+ syncLakeCutaway(scene.stations,new Set());assert.ok(model.userData.shell.visible);assert.equal(models.has('basic'),false);
  }finally{scene.dispose();}
 });
 

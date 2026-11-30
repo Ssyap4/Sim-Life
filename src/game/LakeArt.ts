@@ -38,10 +38,11 @@ export function lakeStation(s:Station,resources:Resources){
    box(g,[4.10,.035,3.55],[0,.018,0],0xb8aa81,softCube);
    for(const x of [-1.95,1.95])for(const z of [-1.65,1.65])box(g,[.08,.32,.08],[x,.16,z],wood);
    const models=new Map<LakeTent,THREE.Group>();
-   for(const id of Object.keys(LAKE_TENTS) as LakeTent[]){const t=buildLakeTent(id,resources);t.position.z=-.13;t.visible=false;g.add(t);models.set(id,t);}
+   // Construct only the rented model; retain at most four variants per pitch until scene disposal.
    g.userData.tents=models;
+   g.userData.ensureTent=(id:LakeTent)=>{let t=models.get(id);if(!t&&Object.hasOwn(LAKE_TENTS,id)){t=buildLakeTent(id,resources);t.position.z=-.13;t.visible=false;g.add(t);models.set(id,t);g.userData.trackAddedPart?.(t);}return t;};
   }else if(s.action.facility==='fire'){
-   const fire=buildCampFire(resources);g.add(fire);g.userData.fire=fire;
+   const fire=buildCampFire(resources);g.add(fire);g.userData.fire=fire;fire.userData.onFoodAdded=(model:THREE.Group)=>g.userData.trackAddedPart?.(model);
    // Low logs and small side table around the stone fire pit.
    for(const side of [-1,1]){box(g,[.38,.10,.74],[side*LAKE_FIRE_SEAT_OFFSET,.35,0],wood,softCube);for(const dz of [-.26,.26])box(g,[.19,.32,.11],[side*LAKE_FIRE_SEAT_OFFSET,.17,dz],0x72583d);}
    box(g,[.40,.07,.45],[1.36,.48,-.76],wood);for(const dx of [-.13,.13])for(const dz of [-.16,.16])box(g,[.05,.44,.05],[1.36+dx,.23,-.76+dz],wood);
@@ -77,7 +78,7 @@ export function lakeStation(s:Station,resources:Resources){
 }
 export function syncLakeTents(stations:Map<string,THREE.Group>,visits:LakeState|undefined,now=0){
  for(const [id,g] of stations){const models=g.userData.tents as Map<LakeTent,THREE.Group>|undefined;if(!models){const fire=g.userData.fire as THREE.Group|undefined;if(fire){const v=Object.values(visits??{}).find(v=>v.pitch===id.replace('lake-fire-','lake-pitch-'));fire.userData.setLit(!!v?.fire&&v.until>now);}continue;}
- const visit=Object.values(visits??{}).find(v=>v.pitch===id);for(const [sku,m] of models)m.visible=visit?.tent===sku;}
+ const visit=Object.values(visits??{}).find(v=>v.pitch===id);if(visit?.tent)g.userData.ensureTent(visit.tent);for(const [sku,m] of models)m.visible=visit?.tent===sku;}
 }
 // An irregular lake footprint with a narrow western bank and curved far shore.
 function lakeEdge(v:number){
