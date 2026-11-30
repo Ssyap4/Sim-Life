@@ -55,6 +55,14 @@ test('display calendar covers every actual date without altering the simulated d
   assert.equal(displayDate({day:33,minute:576}).day,25);
   assert.equal(displayDate({day:34,minute:432}).day,4);
 });
+test('routine snapshots cannot rewind visual dusk, but advancing and resetting still work',()=>{
+ const display=new GameClockDisplay();display.reset(1134,0);display.sync({minutes:1134,multiplier:1},0);
+ assert.equal(display.readForSnapshot(1134,3000),1135.5);
+ assert.equal(display.readForSnapshot(1134,3100),1135.55);
+ assert.equal(display.readForSnapshot(1140,3100),1140);
+ assert.equal(display.read(3100),1135.55); // presentation helper never changes server/display state
+ display.reset(480,4000);assert.equal(display.readForSnapshot(480,4000),480);
+});
 test('Server pause samples freeze the display immediately, including a small network correction',()=>{
  const display=new GameClockDisplay();
  display.reset(100,0);display.sync({minutes:100,multiplier:3},0);

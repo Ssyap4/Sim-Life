@@ -375,6 +375,9 @@ export class World {
   private readonly staticBaselineQA=this.cameraQA&&new URLSearchParams(location.search).get('staticBaselineQA')==='1';
   private readonly perfQA = new URLSearchParams(location.search).get('perfQA')==='1';
   private lastPerfReport=0;
+  private lastHomeLightReport=-Infinity;
+  private lastHomeLightPhase:ReturnType<typeof dayPhase>|null=null;
+  private lastHomeLightQuality='';
   private lastSceneSwitchMs=0;
   private sceneSwitches=0;
   private readonly manualPairAnchor = new THREE.Vector3();
@@ -2769,7 +2772,7 @@ export class World {
     }
   }
 
-  syncHousehold(state: GameState, role: CharacterId, reset = false, online: CharacterId[] = [role]): void {
+  syncHousehold(state: GameState, role: CharacterId, reset = false, online: CharacterId[] = [role],visualMinute=gameMinutes(state.clock)): void {
     const previous = this.household;
     const place = state.world.places[role];
     const changed = place !== this.place;
@@ -2818,7 +2821,7 @@ export class World {
     if(place==='salon'&&this.remote){this.remote.root.userData.salonOwned=!!state.salon?.owned;this.remote.root.userData.salonExpanded=salonExpanded(state.salon);this.remote.root.userData.salonStudioName=salonStudioName(state.salon);this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;this.remote.root.userData.salonDuty={administrator:salonStaffOnDuty(state.salon,'administrator',state.clock.day),assistant:salonStaffOnDuty(state.salon,'assistant',state.clock.day)};const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonPreload=b&&salonBookingActive(state)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:salonBefore(state,b.client)}:undefined;this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,profile:generatedSalonClient(state.salon?.generated,last.client),score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
     if(place==='lake'&&this.remote)syncLakeTents(this.remote.stations,state.world.lake,gameMinutes(state.clock));
-    this.setTimeOfDay(gameMinutes(state.clock));
+    this.setTimeOfDay(visualMinute);
     for (const id of ['vlad', 'alina'] as const) {
       // Both clients animate from the same authoritative household needs.
       this.actors[id].showLakeCatch(place==='lake'&&state.world.places[id]==='lake'?state.world.lake?.[id]?.catch:undefined);
@@ -4006,7 +4009,14 @@ export class World {
       this.canvas.dataset.resourceReport=JSON.stringify(report);
       if(qaLightChanged){this.qaRenderedLightMinute=this.qaLightMinute;this.canvas.dataset.firstLightFrame=JSON.stringify(report);}
     }
-    if(diagnostics.enabled)diagnostics.duration('frameWork',now,40);
+    if(diagnostics.enabled){
+      if(!this.graphicsLost&&this.place==='home'&&!this.fittingStage&&this.lastDayPhase&&
+         (now-this.lastHomeLightReport>=3000||this.lastDayPhase!==this.lastHomeLightPhase||this.quality!==this.lastHomeLightQuality)){
+        this.lastHomeLightReport=now;this.lastHomeLightPhase=this.lastDayPhase;this.lastHomeLightQuality=this.quality;
+        diagnostics.event('homeLight',['night','morning','day','evening'].indexOf(this.lastDayPhase)+1,this.lampNight*100,this.canvas.width*this.canvas.height,this.quality==='low'?1:this.quality==='standard'?2:3);
+      }
+      diagnostics.duration('frameWork',now,40);
+    }
     if(!this.graphicsLost)this.onRenderedFrame?.(now, this.renderer.info.render.calls, this.renderer.info.render.triangles,this.fittingStage?'fitting':this.place);
   };
 }

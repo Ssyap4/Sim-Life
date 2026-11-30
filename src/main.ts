@@ -823,7 +823,7 @@ function render(reset = false): void {
       statusEl.textContent = PLACES[place].name;
     }
     const syncStarted=diagnostics.start();
-    try{world.syncHousehold(state, active, reset, online);}finally{diagnostics.duration('sync',syncStarted);}
+    try{world.syncHousehold(state, active, reset, online,displayClock.readForSnapshot(gameMinutes(state.clock),performance.now()));}finally{diagnostics.duration('sync',syncStarted);}
     for(const role of ['vlad','alina'] as const)syncResidentLook(role);
     locationUI.refresh(state, active);
     mapBtn.setAttribute('aria-label', 'Карта района. Сейчас: ' + PLACES[place].name);

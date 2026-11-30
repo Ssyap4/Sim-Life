@@ -32,5 +32,12 @@ export class GameClockDisplay {
     return this.minutes + elapsed * this.speed + this.correction * Math.min(elapsed / time, 1);
   }
 
+  // A routine snapshot may lag the live display by several seconds. Never
+  // rewind the visual solar cycle to it; an authoritative forward jump still
+  // takes effect immediately. Reconnect/new household resets the display.
+  readForSnapshot(savedMinutes: number, now: number): number {
+    return Math.max(savedMinutes, this.read(now));
+  }
+
   pause(now: number): void { this.reset(this.read(now), now); }
 }
