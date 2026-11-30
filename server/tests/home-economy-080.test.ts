@@ -13,7 +13,7 @@ import {buildFamilyCar} from '../../src/game/FamilyCarArt';
 import {buildMiniCooper} from '../../src/game/MiniCooperArt';
 import {batchRigidParts,cube,finish} from '../../src/game/ArtKit';
 import {polishFurniture} from '../../src/game/FurnitureSurfaceArt';
-test('economy mode keeps one world-anchored source and deterministic purchased lamp selection',()=>{
+test('economy mode disables all home point lights while retaining cosmetic fixture state',()=>{
  const scene=new THREE.Scene(),room=new THREE.PointLight(0xffd5a5,0,14,2),owned=new THREE.PointLight(0xffc98d,0,5.2,2);
  scene.add(room,owned);const lamps=buildCottageLights(scene);
  assert.equal(configureLightingExperiment(false,''),'economy');
@@ -22,18 +22,18 @@ test('economy mode keeps one world-anchored source and deterministic purchased l
  assert.equal(configureLightingExperiment(true,'?lightingExperiment=economy'),'economy');
  for(const level of [0,.03,.5,1,0]){
   lamps.setLevel(level,true);economyHomePoint(room,lamps.bedroom,owned,level);
-  assert.equal(scene.getObjectsByProperty('isPointLight',true).filter(o=>o.visible).length,1);
-  assert.equal(room.intensity,level>.04?level*9.5:0);
+  assert.equal(scene.getObjectsByProperty('isPointLight',true).filter(o=>o.visible).length,0);
+  assert.equal(room.intensity,0);
  }
  lamps.setLevel(1,true);economyHomePoint(room,lamps.bedroom,owned,1);
- assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);assert.equal(room.intensity,9.5);
+ assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);assert.equal(room.intensity,0);
  lamps.setReplaced(id=>id==='bedroom');economyHomePoint(room,lamps.bedroom,owned,1);assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);
  assert.ok(economyLampDistance(1.2,-2)<economyLampDistance(-6.5,-3.95));
  owned.intensity=7;owned.position.set(6,1.8,2);economyHomePoint(room,lamps.bedroom,owned,0);
- assert.equal(room.intensity,7);assert.equal(room.distance,5.2);assert.equal(room.color.getHex(),owned.color.getHex());assert.deepEqual(room.position.toArray(),owned.position.toArray());
+ assert.equal(room.intensity,0);assert.equal(room.visible,false);assert.deepEqual(room.position.toArray(),[1.2,2.65,-2]);
  assert.equal(owned.visible,false);assert.equal(owned.intensity,7);assert.equal(lamps.bedroom.visible,false);
  const ambient=new THREE.HemisphereLight(0xacccee,0x687a86,1);const original=ambient.color.clone();economyHomeFill(ambient,0);assert.equal(ambient.intensity,1);assert.ok(ambient.color.equals(original));
- economyHomeFill(ambient,1);assert.equal(ambient.intensity,1.19);assert.ok(!ambient.color.equals(original));
+ economyHomeFill(ambient,1);assert.equal(ambient.intensity,1.42);assert.ok(!ambient.color.equals(original));
 });
 test('static render batches preserve original vertices and pick identity and restore on changes',()=>{
  const scene=new THREE.Scene(),a=new THREE.Group(),b=new THREE.Group();a.position.set(1,0,0);b.position.set(3,0,0);

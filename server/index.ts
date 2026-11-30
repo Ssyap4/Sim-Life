@@ -10,7 +10,7 @@ const testNoCodes=process.env.SIM_LIFE_TEST_NO_CODES==='1';
 let current:RunningServer|undefined,stopping=false,resetting=false;
 async function launch():Promise<RunningServer>{
  return startServer({port,host,dataDir,distDir:resolve('dist'),testNoCodes,
-  starterPetFurniture:true,requirePairArrival:true,publicOrigin:process.env.SIM_LIFE_PUBLIC_ORIGIN,
+  starterPetFurniture:true,requirePairArrival:true,requireSoloArrival:true,publicOrigin:process.env.SIM_LIFE_PUBLIC_ORIGIN,
   publicAdmission:process.env.SIM_LIFE_PUBLIC_ADMISSION==='1',
   previewStartMoney:testNoCodes?100_000:undefined,onResetHousehold:reset});
 }

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 export type LightingExperiment='baseline'|'stable'|'guarded'|'range'|'economy';
-// Mobile/default uses one stable point-light slot. Explicit full graphics and
+// Mobile/default uses decorative-only home lighting. Explicit full graphics and
 // existing camera QA keep the original three-light reference; diagnostic links
 // permit controlled A/B. Experimental shader chunks remain explicit opt-ins.
 const original=THREE.ShaderChunk.lights_fragment_begin;

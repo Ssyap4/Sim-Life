@@ -11,7 +11,7 @@ import {createHomeSessions} from '../homeSessions';
 import {planTask} from '../tasks';
 import {applyTvFood} from '../food';
 
-function rig(portions=2,connected=true,requirePairArrival=false){
+function rig(portions=2,connected=true,requirePairArrival=false,requireSoloArrival=false){
   let state=initialState(),now=0,id=0;
   if(connected)for(const service of ['netflix','youtube'] as const){
     const r=applyServiceCommand(state,'vlad',{type:'service_connect',service});
@@ -24,7 +24,7 @@ function rig(portions=2,connected=true,requirePairArrival=false){
   const sockets={vlad:{readyState:WebSocket.OPEN} as WebSocket,alina:{readyState:WebSocket.OPEN} as WebSocket};
   const packets:ServerPacket[]=[];
   const timers=new Map<ReturnType<typeof setTimeout>,{at:number;cb:()=>void}>();
-  const s=createHomeSessions({requirePairArrival,state:()=>state,save:next=>{state=next;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),socket:r=>sockets[r],busy:()=>false,prepare:()=>{},nextId:()=>++id,timeScale:1,gameTime:()=>gameMinutes(state.clock),now:()=>now,resourceBusy:()=>false,
+  const s=createHomeSessions({requirePairArrival,requireSoloArrival,state:()=>state,save:next=>{state=next;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),socket:r=>sockets[r],busy:()=>false,prepare:()=>{},nextId:()=>++id,timeScale:1,gameTime:()=>gameMinutes(state.clock),now:()=>now,resourceBusy:()=>false,
     schedule:(cb,ms)=>{const h=++id as unknown as ReturnType<typeof setTimeout>;timers.set(h,{at:now+ms,cb});return h;},clearTimer:h=>{timers.delete(h);}});
   const advance=(ms:number)=>{const end=now+ms;while(true){const next=[...timers.entries()].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;timers.delete(next[0]);now=next[1].at;next[1].cb();}now=end;};
   const arrive=()=>{const next=[...timers.values()].sort((a,b)=>a.at-b.at)[0];assert.ok(next);advance(next.at-now);assert.ok(packets.some(p=>p.type==='task_active'));};
@@ -347,5 +347,24 @@ test('074 closing socket during final arrival cannot strand a pair or consume fo
   assert.equal(r.s.busy('vlad'),false);assert.equal(r.s.busy('alina'),false);
   assert.equal(r.state().takeout.pizzaCheese,2);
   assert.equal(r.packets.filter(p=>p.type==='task_ended'&&p.outcome==='cancelled').length,2);
+ }finally{r.s.dispose();}
+});
+
+test('solo arrival barrier starts only after the owner arrives and preserves food on timeout',()=>{
+ const r=rig(2,true,true,true);
+ try{
+  const plan=planTask({type:'movie',genre:'comedy',food:'pizzaCheese'})!;
+  assert.ok(r.s.start(['vlad'],plan,r.sockets.vlad));
+  const p=r.packets.find(p=>p.type==='task_started');assert.ok(p?.type==='task_started');assert.equal(p.arrivalGroup,-p.taskId);
+  r.advance(15000);assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  r.s.confirmArrival('vlad',r.sockets.alina,p.taskId,p.arrivalGroup);
+  r.s.confirmArrival('vlad',r.sockets.vlad,p.taskId,p.taskId);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,0);
+  r.s.confirmArrival('vlad',r.sockets.vlad,p.taskId,p.arrivalGroup);
+  r.s.confirmArrival('vlad',r.sockets.vlad,p.taskId,p.arrivalGroup);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,1);
+  r.advance(89999);assert.equal(r.state().takeout.pizzaCheese,2);r.advance(1);assert.equal(r.state().takeout.pizzaCheese,1);
+  r.advance(30000);assert.ok(r.s.start(['vlad'],plan,r.sockets.vlad));
+  r.advance(120000);assert.equal(r.state().takeout.pizzaCheese,1);assert.ok(r.packets.some(p=>p.type==='task_ended'&&p.outcome==='cancelled'));
  }finally{r.s.dispose();}
 });

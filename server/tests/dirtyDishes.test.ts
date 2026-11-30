@@ -192,3 +192,31 @@ test('Two online residents share one washing job, one reward and persistent clea
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('Production solo arrival barrier: dishes and another domestic action never complete while walking', async () => {
+ const dir=mkdtempSync(join(tmpdir(),'simlife-solo-arrival-'));
+ const files=openServerFiles(dir),s=initialState();
+ s.dirtyDishes={table:2,yardTable:1};s.autonomy={vlad:'off',alina:'off'};files.save(s);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.01,requireSoloArrival:true});
+ let vlad:WebSocket|undefined,alina:WebSocket|undefined;
+ try{
+  vlad=await joinHousehold(server.port,'vlad',files.access.vlad);
+  alina=await joinHousehold(server.port,'alina',files.access.alina);
+  const observed:ServerPacket[]=[];vlad.on('message',raw=>observed.push(JSON.parse(raw.toString())));
+  for(const actionId of ['kitchenDishes','kitchenWash'] as const){
+   const started=packetWhen(vlad,p=>p.type==='task_started'&&p.command.type==='act'&&p.command.actionId===actionId);
+   vlad.send(JSON.stringify({type:'act',actionId}));const p=await started;assert.ok(p.type==='task_started');assert.equal(p.arrivalGroup,-p.taskId);
+   alina.send(JSON.stringify({type:'pair_arrival',taskId:p.taskId,group:p.arrivalGroup}));
+   vlad.send(JSON.stringify({type:'pair_arrival',taskId:p.taskId+1,group:p.arrivalGroup}));
+   await new Promise(r=>setTimeout(r,700));
+   assert.ok(!observed.some(x=>(x.type==='task_active'||x.type==='task_ended')&&x.taskId===p.taskId));
+   if(actionId==='kitchenDishes')assert.equal(dishCount(files.load().dirtyDishes),3);
+   const active=packetWhen(vlad,x=>x.type==='task_active'&&x.taskId===p.taskId);
+   const done=packetWhen(vlad,x=>x.type==='task_ended'&&x.taskId===p.taskId);
+   vlad.send(JSON.stringify({type:'pair_arrival',taskId:p.taskId,group:p.arrivalGroup}));
+   vlad.send(JSON.stringify({type:'pair_arrival',taskId:p.taskId,group:p.arrivalGroup}));
+   await active;const end=await done;assert.ok(end.type==='task_ended'&&end.outcome==='completed');assert.equal(observed.filter(x=>x.type==='task_active'&&x.taskId===p.taskId).length,1);
+   if(actionId==='kitchenDishes')assert.equal(dishCount(files.load().dirtyDishes),0);
+  }
+ }finally{vlad?.terminate();alina?.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

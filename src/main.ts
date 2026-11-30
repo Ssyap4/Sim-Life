@@ -461,7 +461,7 @@ function drawTaskPanel(): void {
     }
     if(task.agility&&active&&state?.world.places[active]==='park'){const cue=document.createElement('button');cue.type='button';cue.className='task-focus agility-cue';cue.dataset.agilityCue='';cue.textContent=role===active?'🐾 '+DOG_AGILITY[task.agility].cue:'🐾 Поддержать Верделла';cue.onclick=()=>{if(net.agilityCue(task.taskId))cue.disabled=true;};box.append(cue);}
     if (role === active) {
-      if(task.soloLounge&&task.since!==null&&world?.place==='home'||(task.paired||task.arrivalGroup!==undefined)&&(world?.place==='home'||world?.place==='venue')||task.spaStation&&world?.place==='spa'||task.salonStation&&world?.place==='salon'){
+      if(task.soloLounge&&task.since!==null&&world?.place==='home'||(task.paired||task.arrivalGroup!==undefined&&task.arrivalGroup>0)&&(world?.place==='home'||world?.place==='venue')||task.spaStation&&world?.place==='spa'||task.salonStation&&world?.place==='salon'){
         const focus=document.createElement('button');
         focus.type='button';focus.className='task-focus';focus.dataset.focusShared='';
         focus.textContent='🎥 К действию';
@@ -543,7 +543,7 @@ function updateTaskProgress(): void {
     if(task.since===null&&task.arrivalGroup!==undefined){
       const arrived=world?.hasHomeArrival(role)===true;
       const peer=role==='vlad'?'alina':'vlad';
-      const waiting=arrived&&world?.hasHomeArrival(peer)===true;
+      const waiting=arrived&&(task.arrivalGroup<0||world?.hasHomeArrival(peer)===true);
       taskWidth(nodes.fill,'0%');
       const status=nodes.status;
       const label=waiting?"Синхронизация":arrived?"На месте":"В пути";
@@ -568,7 +568,7 @@ window.setInterval(() => {
   if (tasks.size) updateTaskProgress();
   if(active&&world&&net.isReady()&&!document.hidden&&taskPauseStart===null){
     const own=tasks.get(active),other=active==='vlad'?'alina':'vlad',partner=tasks.get(other);
-    if(own?.arrivalGroup!==undefined&&own.since===null&&!own.arrivalSent&&partner?.arrivalGroup===own.arrivalGroup&&world.hasHomeArrival(active)&&world.hasHomeArrival(other)){
+    if(own?.arrivalGroup!==undefined&&own.since===null&&!own.arrivalSent&&world.hasHomeArrival(active)&&(own.arrivalGroup<0||partner?.arrivalGroup===own.arrivalGroup&&world.hasHomeArrival(other))){
       own.arrivalSent=net.confirmPairArrival(own.taskId,own.arrivalGroup);
     }
   }
@@ -1273,7 +1273,7 @@ const net = new LiveConnection({
     else world.closeStorage(role);
   },
   onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects, arrivalGroup) {
-    tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup, since: home ? null : taskNow(),
+    tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup, since: home||arrivalGroup!==undefined ? null : taskNow(),
       agility:command.type==='local_activity'&&isDogAgility(command.action)?command.action:undefined,lakeSwim:command.type==='local_activity'&&command.action==='lakeSwim',resortWater:command.type==='local_activity'&&isResortWaterAction(command.action),soloLounge:command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId),pool:['poolFloat','poolSwim'].includes(command.type==='furniture_use'?command.action:home?.pair?.item??''),freeRest:!automatic&&isFreeLeisureRest(command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item),paired: command.type==='together'?command:undefined, salonStation:command.type==='local_activity'&&command.action.startsWith('salon')?command.station:undefined,spaStation:command.type==='local_activity'&&command.action.startsWith('spa')?command.station:undefined, isCooking:command.type==='cook',namedMedia:command.type==='movie'&&!!command.selection, question: home?.question, material: command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined });
     if(role===active&&command.type==='together'){actionsEl.hidden=true;phone.close();}
     if (role === active && command.type === 'study') phone.close();
@@ -1281,6 +1281,7 @@ const net = new LiveConnection({
     syncResidentLook(role);
     const animated = world.startTimedAction(role, command, home,arrivalGroup);
     statusEl.textContent = names[role] + ': ' + label;
+    if(!animated&&role===active&&arrivalGroup!==undefined)net.cancelTask(taskId);
     if (!animated && role === active) notify('Действие началось на сервере, путь анимации пока недоступен');
   },
   onTaskQueue(role, queued){

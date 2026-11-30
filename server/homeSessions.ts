@@ -93,6 +93,7 @@ type Hooks = {
   pausePet?(pet:PetId):void;
   socialTtlMs?:number;
   requirePairArrival?:boolean;
+  requireSoloArrival?:boolean;
 };
 
 const readingSeats: HomeSeat[] = HOME_SEATS.filter(seat => seat !== 'officeChair');
@@ -597,8 +598,8 @@ export function createHomeSessions(hooks: Hooks) {
     const freeRest=!automatic&&participants.every(p=>isFreeLeisureRest(command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:p.packet.home?.pair?.item));
     const restDuration=freeRest?Math.max(15,Math.round(FREE_REST_SECONDS*1000*hooks.timeScale)):duration;
     if(freeRest)for(const p of participants){p.packet.durationMs=restDuration;p.packet.effects=freeRestReward(restAction(command,p.packet.home));}
-    const gate=hooks.requirePairArrival===true&&participants.length===2;
-    if(gate)for(const p of participants)p.packet.arrivalGroup=participants[0].packet.taskId;
+    const gate=participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true;
+    if(gate)for(const p of participants)p.packet.arrivalGroup=participants.length===1?-p.packet.taskId:participants[0].packet.taskId;
     const activate=()=>{
         if(session.activeAt!==null||participants.some(p=>sessions.get(p.role)!==session||hooks.socket(p.role)!==p.socket||p.socket.readyState!==WebSocket.OPEN))return;
         if(session.arrivalReady&&session.arrivalReady.size!==participants.length)return;

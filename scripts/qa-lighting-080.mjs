@@ -42,7 +42,7 @@ try{
  boot={menuMs:menuReady-navigationStarted,enterMs:performance.now()-enterStarted,totalMs:performance.now()-navigationStarted,report:bootReport};
  console.log('LIGHTING_BOOT',JSON.stringify({mode,coldNight,...boot}));saveReport();
  assert.ok(bootReport.calls>0&&bootReport.revision!==undefined);
- if(coldNight){if(mode==='economy')assert.equal(bootReport.lights.PointLight,1);assert.ok(Math.abs(bootReport.lightMinute-gameMinutes({day,minute:1320}))<2);await page.screenshot({path:join(out,'cold-night.png')});assert.deepEqual(errors,[]);saveReport();}
+ if(coldNight){if(mode==='economy')assert.equal(bootReport.lights.PointLight??0,0);assert.ok(Math.abs(bootReport.lightMinute-gameMinutes({day,minute:1320}))<2);await page.screenshot({path:join(out,'cold-night.png')});assert.deepEqual(errors,[]);saveReport();}
  else {
  let baseline;
  for(const view of ['living','yard-wide']){
@@ -60,7 +60,7 @@ try{
    const cadence=await page.evaluate(()=>new Promise(resolve=>{let previous=0;const times=[];function sample(t){if(previous)times.push(t-previous);previous=t;if(times.length<12)requestAnimationFrame(sample);else{times.sort((a,b)=>a-b);resolve({medianMs:times[6],p90Ms:times[10],maxMs:times[11]});}}requestAnimationFrame(sample);}));
    const camera=await canvas.evaluate(c=>JSON.parse(c.dataset.cameraPose));
    for(const r of [first,...samples]){
-    assert.equal(r.lightMinute,expected);assert.equal(r.weather,'clear');assert.equal(r.quality,'high');assert.equal(r.lightingExperiment,mode);if(mode==='economy')assert.equal(r.lights.PointLight,1);else if(mode!=='baseline')assert.equal(r.lights.PointLight,3);assert.ok(r.calls>0&&r.triangles>0&&r.programs>0);
+    assert.equal(r.lightMinute,expected);assert.equal(r.weather,'clear');assert.equal(r.quality,'high');assert.equal(r.lightingExperiment,mode);if(mode==='economy')assert.equal(r.lights.PointLight??0,0);else if(mode!=='baseline')assert.equal(r.lights.PointLight,3);assert.ok(r.calls>0&&r.triangles>0&&r.programs>0);
     assert.ok(Number.isFinite(r.cpuFrameMs)&&r.cpuFrameMs>=0);
     baseline??=r.buffer;assert.deepEqual(r.buffer,baseline);
    }
@@ -76,7 +76,7 @@ try{
   for(const row of report.filter(r=>r.label==='night'||r.label==='return-night'))for(const sample of row.samples)assert.deepEqual(sample.homePoint,reference);
   for(const view of ['bedroom','west','east','yard-lawn','study','living','yard-wide']){
    await canvas.evaluate((el,v)=>el.dataset.wallView=v,view);await page.waitForTimeout(1000);
-   const r=await canvas.evaluate(c=>JSON.parse(c.dataset.resourceReport));assert.deepEqual(r.homePoint,reference);assert.equal(r.lights.PointLight,1);
+   const r=await canvas.evaluate(c=>JSON.parse(c.dataset.resourceReport));assert.deepEqual(r.homePoint,reference);assert.equal(r.lights.PointLight??0,0);
    console.log('FIXED_HOME_LIGHT',JSON.stringify({view,homePoint:r.homePoint}));
   }
  }

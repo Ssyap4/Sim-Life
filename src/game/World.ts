@@ -1663,13 +1663,14 @@ export class World {
     }
     const sequence = ++this.taskSequence[role];
     const current = () => sequence === this.taskSequence[role];
+    const arrived=()=>{if(!current())return false;this.homeArrived.add(role);return true;};
     if (command.type === 'play_game' || command.type === 'computer_video') {
       const device=command.device,scene:ComputerScene=command.type==='play_game'
         ? {mode:'game',role,game:command.game}
         : {mode:'video',role,clip:command.clip};
       this.computerScreens.task(role,device,scene);
       const begin=()=>{
-        if(!current())return;
+        if(!arrived())return;
         if(device==='laptop')this.laptopPose(role);
         else this.applyFurniturePose(role,'desk','work');
         if(command.type==='play_game')this.actors[role].playDomesticActivity('games');
@@ -1683,7 +1684,7 @@ export class World {
         if(!place)return false;
         const destination=place.route.path.at(-1)??place.route.from;
         return this.walkTo(role,destination,()=>{
-          if(!current())return;
+          if(!arrived())return;
           const pose=place.pose;
           this.actors[role].setFurniturePose('work',
             new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw,this.placedDeskKeys(place.item.id));
@@ -1698,7 +1699,7 @@ export class World {
     if (command.type === 'brew_coffee') {
       const work = KITCHEN_WORK.coffee;
       return this.walkTo(role, work.position, () => {
-        if (!current()) return;
+        if (!arrived()) return;
         const target = new THREE.Vector3().copy(work.target);
         this.actors[role].faceTowards(target);
         this.actors[role].playDomesticActivity('coffee', target);
@@ -1707,7 +1708,7 @@ export class World {
     if(command.type==='clean_room'){
       const route=this.household&&dustRoute(this.household,role,command.room);
       const point=route&&(route.path.at(-1)??route.from);if(!point)return false;
-      return this.walkTo(role,point,()=>{if(!current())return;this.actors[role].playDomesticActivity('tidy',new THREE.Vector3(point.x+.4,.35,point.z));});
+      return this.walkTo(role,point,()=>{if(!arrived())return;this.actors[role].playDomesticActivity('tidy',new THREE.Vector3(point.x+.4,.35,point.z));});
     }
     if (command.type === 'act') {
       const def = ACTIONS[command.actionId];
@@ -1718,7 +1719,7 @@ export class World {
         this.computerScreens.task(role,command.computer??'desktop',{mode,role,...(mode==='game'?{game:GAME_BY_ID.keys().next().value}: {})});
       }
       if(command.actionId==='curtainsOpen'||command.actionId==='curtainsClose'||command.actionId==='windowOpen'||command.actionId==='windowClose'){
-        return this.walkTo(role,points.kitchenWindow,()=>{if(!current())return;const target=new THREE.Vector3(-3.12,1.67,-7.28);this.actors[role].faceTowards(target);this.actors[role].playDomesticActivity('reach',target);});
+        return this.walkTo(role,points.kitchenWindow,()=>{if(!arrived())return;const target=new THREE.Vector3(-3.12,1.67,-7.28);this.actors[role].faceTowards(target);this.actors[role].playDomesticActivity('reach',target);});
       }
       if (command.actionId === 'kitchenServe') {
         if (!this.household?.readyFood.some(batch=>batch.storage==='fridge' &&
@@ -1733,7 +1734,7 @@ export class World {
             if(!current())return;
             actor.carryFoodContainer();
             void this.walkTo(role,homeSeat('table',role).approach,()=>{
-              if(!current())return;
+              if(!arrived())return;
               actor.hideFoodContainer();
               actor.faceTowards(new THREE.Vector3(HOME_PLACEMENTS.table.x,.9,HOME_PLACEMENTS.table.z));
               actor.playDomesticActivity('tidy');
@@ -1755,7 +1756,7 @@ export class World {
             if(!current())return;
             actor.carryFoodContainer();
             void this.walkTo(role,fridge.approach,()=>{
-              if(!current())return;
+              if(!arrived())return;
               actor.hideFoodContainer();
               actor.faceTowards(new THREE.Vector3(fridge.center.x,.93,fridge.center.z));
               actor.playDomesticActivity('tidy');
@@ -1774,7 +1775,7 @@ export class World {
           if (!current()) return false;
           if (index >= stops.length) {
             return this.walkTo(role, sink.position, () => {
-              if (!current()) return;
+              if (!arrived()) return;
               const target = new THREE.Vector3().copy(sink.target);
               actor.faceTowards(target);
               actor.playDomesticActivity('dishes', target);
@@ -1798,7 +1799,7 @@ export class World {
         const motion = KITCHEN_ACTIONS[command.actionId as keyof typeof KITCHEN_ACTIONS];
         const work = KITCHEN_WORK[motion];
         return this.walkTo(role, work.position, () => {
-          if (!current()) return;
+          if (!arrived()) return;
           const target = new THREE.Vector3().copy(work.target);
           this.actors[role].faceTowards(target);
           this.actors[role].playDomesticActivity(motion, target);
@@ -1806,22 +1807,22 @@ export class World {
       }
       if (def.item === 'desk' && command.computer === 'laptop') {
         return this.walkTo(role,(this.household?laptopApproach(this.household,role):stationById('home',HOME_LAPTOP)!.approach),() => {
-          if (!current()) return;
+          if (!arrived()) return;
           this.laptopPose(role);
           const motion = DOMESTIC_MOTIONS[command.actionId];
           if (motion) this.actors[role].playDomesticActivity(motion);
         });
       }
       return this.perform(role, def.item, def.pose, () => {
-        if (!current()) return;
+        if (!arrived()) return;
         const motion = DOMESTIC_MOTIONS[command.actionId];
         if (motion) this.actors[role].playDomesticActivity(motion);
       });
     }
-    if (command.type === 'pet_action') return this.performPet(role, command.pet, command.action, current);
-    if (command.type === 'eat_takeout') return this.performFood(role, 'eat', current,command.furnitureId,command.item);
+    if (command.type === 'pet_action') return this.performPet(role, command.pet, command.action, command.action==='bathe'?current:arrived);
+    if (command.type === 'eat_takeout') return this.performFood(role, 'eat', arrived,command.furnitureId,command.item);
     if (command.type === 'cook') return this.prepareFood(role, command.recipe, current);
-    return command.type === 'eat' && this.performFood(role, command.type, current,command.furnitureId,command.recipe);
+    return command.type === 'eat' && this.performFood(role, command.type, arrived,command.furnitureId,command.recipe);
   }
 
   private prepareFood(role: CharacterId, recipe: RecipeId, current: () => boolean): boolean {
@@ -2112,8 +2113,7 @@ export class World {
     this.cottageLamps?.setLevel(lampLevel,stableHome);this.syncRenovationLights();
     if(this.place==='home'&&this.lightingExperiment==='economy'){
       economyHomeFill(this.ambient,lampLevel);
-      if(this.cottageLamps)this.cottageLamps.bedroom.visible=false;
-      this.ownedLampGlow.visible=false;
+      economyHomePoint(this.roomGlow,this.cottageLamps?.bedroom,this.ownedLampGlow,lampLevel);
     }
     if(this.yard?.night)this.yard.night.visible=this.place==='home'&&(hour>=1135||hour<375);
     const solarAngle=(hour-360)/720*Math.PI;
@@ -2141,7 +2141,7 @@ export class World {
     this.roomGlow.castShadow = false;
     this.scene.add(this.roomGlow,this.ownedLampGlow);
     this.ownedLampGlow.castShadow=false;
-    if(this.lightingExperiment==='economy')this.ownedLampGlow.visible=false;
+    if(this.lightingExperiment==='economy'){this.roomGlow.visible=false;this.ownedLampGlow.visible=false;}
     // Broad daylight illuminates faces from the open side facing the home camera.
     const sun = this.sun;
     sun.position.set(-2.6, 9, 5.5);
@@ -2503,7 +2503,7 @@ export class World {
     // can walk to a refuge; neither body is pushed through furniture.
     // Sweep against both animals and the other resident simultaneously, so
     // avoiding Simba cannot steer the player through Verdell (or Alina).
-    if (this.place === 'home') for (const id of PET_IDS) {
+    if (this.place === 'home'&&!this.gatedWalks.has(role)) for (const id of PET_IDS) {
       const pet = this.pets[id].root;
       if (pet.visible && this.pets[id].isGroundTrafficBody()) bodies.push({
         position: { x: pet.position.x, z: pet.position.z },
@@ -3333,7 +3333,7 @@ export class World {
   private recoverPairWalk(role:CharacterId,dt:number):void{
     const stall=this.gatedWalks.get(role);
     if(!stall||this.homeArrived.has(role)){this.gatedWalks.delete(role);return;}
-    if(dt<=0||this.paused||!this.homeTasks.has(role)||this.preparations.has(role))return;
+    if(dt<=0||this.paused||this.preparations.has(role))return;
     const actor=this.actors[role],target=actor.walkingTarget(),goal=actor.walkingDestination();
     if(!target||!goal)return;
     if(!walkStalled(stall,actor.root.position,target,dt))return;

@@ -101,6 +101,7 @@ export interface ServerOptions {
   /** Deterministic integration test timing; slower timing requires an isolated localhost test server. */
   taskTimeScale?: number;
   requirePairArrival?:boolean;
+  requireSoloArrival?:boolean;
   onResetHousehold?:()=>Promise<void>;
   socialTtlMs?: number;
   /** Localhost-only, separate-save convenience mode for private previews. */
@@ -143,6 +144,12 @@ function validatePublicOrigin(value:string,host:string,noCodes:boolean):URL {
     ![url.origin,url.origin+'/'].includes(value))
     throw new Error('Expected canonical HTTPS origin without path or credentials');
   return url;
+}
+
+/** Legacy visual actions with an explicit final arrival callback on the client.
+ * Other location-specific simulations retain their current protocol until audited. */
+export function requiresLegacyHomeArrival(command:import('../src/shared/protocol').TimedCommand):boolean{
+ return command.type==='act'||command.type==='play_game'||command.type==='computer_video'||command.type==='brew_coffee'||command.type==='clean_room'||command.type==='eat'||command.type==='eat_takeout'||command.type==='pet_action'&&!['bathe','buyFood'].includes(command.action);
 }
 
 export async function startServer(options: ServerOptions = {}): Promise<RunningServer> {
@@ -231,7 +238,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
   const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string }>();
   const storageOpen = new Map<CharacterId, string>();
-  interface RunningTask { agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number }
+  interface RunningTask { agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
   const pathLengthForTalk=(route:WalkRoute)=>route.path.reduce((sum,p,i)=>{const prev=route.path[i-1]??route.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0);
   // Only the owner can enqueue. Each queue is per resident, in memory, and
@@ -385,14 +392,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return !!device&&computerResource(device)===resource;
   };
   const homeTasks = createHomeSessions({
-    requirePairArrival:options.requirePairArrival===true,
+    requirePairArrival:options.requirePairArrival===true,requireSoloArrival:options.requireSoloArrival===true,
     state: () => state, save(next) { files.save(next); state = next; },
     all, send: packet, socket: role => active.get(role),
     busy: role => running.has(role) || sleepers.has(role) || Boolean(state.activeShifts[role] || state.careers.residents[role].shift),
     conversationPosition(role){
       if(sleepers.has(role)||storageOpen.has(role)||state.activeShifts[role]||state.careers.residents[role].shift)return undefined;
       const task=running.get(role);
-      if(task)return task.talkSpot&&task.talkAt!==undefined&&pauseTimers.now()>=task.talkAt?task.talkSpot:undefined;
+      if(task)return !task.waitingArrival&&task.talkSpot&&task.talkAt!==undefined&&pauseTimers.now()>=task.talkAt?task.talkSpot:undefined;
       const walk=walkingHome.get(role);
       if(walk)return sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*HOME_WALK_SPEED).from;
       const routine=leisure.get(role);
@@ -943,11 +950,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const gymTravelMs=fitnessRoute?.ok&&fitnessRoute.path?.length?Math.ceil(pathLengthForTalk({from:position,path:fitnessRoute.path})/HOME_WALK_SPEED*1000)+1000:0;
     const duration = fitnessRoute?.ok?activityMs+gymTravelMs:cleaningRoute?activityMs+Math.ceil(pathLengthForTalk(cleaningRoute)/HOME_WALK_SPEED*1000)+2000:bathRoute?plan.durationMs+bathRoute.travelMs+5000:personalCare ? activityMs + travelBudgetMs
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
-    const durationMs = Math.max(15, Math.round(duration * scale));
+    const arrivalGate=options.requireSoloArrival===true&&state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command);
+    const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok)state=fitnessRoute.state;
     const id = ++nextTaskId;
     const wish=automatic?undefined:wishAtStart(state,role,plan.command);
-    const timer = pauseTimers.schedule(() => {
+    const completeTask = () => {
       const current = running.get(role);
       if (!current || current.id !== id || active.get(role) !== socket) return;
       if(current.spaTimer)pauseTimers.clear(current.spaTimer);
@@ -996,7 +1004,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       all({ type: 'snapshot', state });
       if(plan.command.type==='local_activity'&&isLakeFishAction(plan.command.action)&&!state.world.lake?.[role]?.catch&&active.get(role)===socket)beginTask(role,socket,plan,automatic);
-    }, durationMs);
+    };
+    const timer=arrivalGate?pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до места действия. Попробуйте ещё раз.');},Math.max(45000,Math.round(duration*scale)+30000)):pauseTimers.schedule(completeTask,durationMs);
+    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;task.timer=pauseTimers.schedule(completeTask,durationMs);all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
     const cmd=plan.command,place=state.world.places[role];
@@ -1016,7 +1026,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     else if(cmd.type==='local_activity'&&['dine','rest','swing'].includes(cmd.action))talkSpot=destination;
     const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing),floorFor(place));
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
-    running.set(role, { id, role, plan, timer, automatic,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt });
+    running.set(role, { id, role, plan, timer, automatic,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
       const a:SpaAction=cmd.action,task=running.get(role)!,begin=pauseTimers.now()+gymTravelMs*scale,base=state.world.spa?.[role]?.progress?.[a]??0;
       const tick=()=>{
@@ -1034,7 +1044,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
     if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil(durationMs/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
     all({ type: 'task_started', role, taskId: id, label: plan.label,
-      durationMs, command: plan.command, automatic, effects: gains(state,validation.state,role) });
+      durationMs, command: plan.command, automatic, arrivalGroup:arrivalGate?-id:undefined,effects: gains(state,validation.state,role) });
   };
   /** Sleep is an authentic, long-running action: the next queued command
    * waits for recovery or explicit waking, just like other completed tasks. */
@@ -1475,7 +1485,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         socket.close(1000, 'Signed out');
         return;
       }
-      if(message.type==='pair_arrival'){homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
+      if(message.type==='pair_arrival'){const task=running.get(role);if(task?.waitingArrival&&task.id===message.taskId&&message.group===-task.id&&active.get(role)===socket)task.beginActivity?.();else homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
       if(message.type==='table_throw'||message.type==='table_pull'){homeTasks.tableInput(role,socket,message);return;}
       if(message.type==='pool_shot'){homeTasks.poolInput(role,socket,message);return;}
       if(message.type==='hockey_move'){homeTasks.hockeyInput(role,socket,message);return;}
