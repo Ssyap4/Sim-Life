@@ -1,4 +1,5 @@
 import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
+import {deskHandRotation} from './DeskHandPose';
 import {buildDrinkware,disposeDrinkware,glassKind} from './Drinkware';
 import type {ResortDrink} from '../shared/resort';
 import {salonFrame,salonPose} from './SalonMotion';
@@ -115,7 +116,7 @@ export class Actor {
   heldInspectionBounds(){
     const head=this.rig.head.getWorldPosition(new THREE.Vector3());
     // Frame the face, forearms and held prop instead of the full standing figure.
-    return new THREE.Box3(head.clone().add(new THREE.Vector3(-.34,-.67,-.34)),head.clone().add(new THREE.Vector3(.34,.20,.34)));
+    return new THREE.Box3(head.clone().add(new THREE.Vector3(-.39,-.72,-.39)),head.clone().add(new THREE.Vector3(.39,.32,.39)));
   }
   private glassSip=0;
   private glassGap=0;
@@ -2061,7 +2062,12 @@ export class Actor {
           .applyAxisAngle(up, this.root.rotation.y));
         this.reach(i, this.target, alpha);
         // Fingers point toward the input surface, not back toward the body.
-        this.aimHand(i, this.handDirection.set(0,-.27,1).applyAxisAngle(up,this.root.rotation.y),alpha);
+        if(teaching||listening)this.aimHand(i,this.handDirection.set(0,-.27,1).applyAxisAngle(up,this.root.rotation.y),alpha);
+        else{
+          this.rig.elbows[i].getWorldQuaternion(this.parentRotation).invert();
+          deskHandRotation(this.root.rotation.y,.15,this.aimRotation).premultiply(this.parentRotation);
+          this.rig.wrists[i].quaternion.slerp(this.aimRotation,alpha);
+        }
       }
     } else if (stirring) {
       // Alternate preparation, pan work and plating by recipe rather than

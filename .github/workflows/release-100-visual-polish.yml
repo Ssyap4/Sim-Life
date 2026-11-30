@@ -6,6 +6,18 @@ on:
 permissions:
   contents: read
 jobs:
+  contacts:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test server/tests/desk-hand-pose.test.ts server/tests/inspection.test.ts server/tests/notices-0592.test.ts
+      - run: node --import tsx --test --test-name-pattern='Both physical studio employees' server/tests/flagship-072.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
@@ -15,6 +27,8 @@ jobs:
         include:
           - {scenario: notice-dock-061, output: simourhome-061-notices}
           - {scenario: 053-everyday, output: simlife-053-everyday}
+          - {scenario: dev-studio-072, output: simourhome-072-dev-studio}
+          - {scenario: home-leisure-082, output: simourhome-082-leisure}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

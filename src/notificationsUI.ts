@@ -2,7 +2,7 @@ import {NoticeQueue,noticeDuration,type Notice,type NoticeInput,type NoticeTarge
 const icons={info:'ℹ',success:'✓',warning:'!',urgent:'!'};
 export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HTMLButtonElement,navigate:(target:NoticeTarget)=>void){
  const queue=new NoticeQueue();
- let current:Notice|undefined,timer:number|undefined,suspended=false;
+ let current:Notice|undefined,timer:number|undefined,suspended=false,quiet=false;
  const cancelTimer=()=>{window.clearTimeout(timer);timer=undefined;};
  const refreshBell=()=>{bell.querySelector('small')!.textContent=queue.unread>9?'9+':String(queue.unread);bell.querySelector('small')!.hidden=!queue.unread;};
  const button=(label:string,action:()=>void)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;};
@@ -26,7 +26,8 @@ export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HT
   for(const n of queue.history)list.append(card(n,false));
  }
  function schedule(){cancelTimer();if(current&&!suspended&&!document.hidden&&history.hidden)timer=window.setTimeout(dismiss,noticeDuration(current));}
- function pump(){if(current||suspended||document.hidden||!history.hidden)return;current=queue.take();root.replaceChildren();if(!current)return;root.append(card(current,true));schedule();}
+ const routine=(n:Notice)=>n.kind==='info'||n.kind==='success';
+ function pump(){if(current||suspended||document.hidden||!history.hidden||quiet&&queue.pending[0]&&routine(queue.pending[0]))return;current=queue.take();root.replaceChildren();if(!current)return;root.append(card(current,true));schedule();}
  function dismiss(){cancelTimer();current=undefined;root.replaceChildren();pump();}
  function close(){history.hidden=true;root.hidden=false;bell.setAttribute('aria-expanded','false');schedule();pump();}
  function open(){history.hidden=false;root.hidden=true;bell.setAttribute('aria-expanded','true');queue.read();refreshBell();cancelTimer();renderHistory();}
@@ -40,7 +41,11 @@ export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HT
   refreshBell();
   if(current&&queue.outranks(n,current)){queue.requeue(current);cancelTimer();current=undefined;root.replaceChildren();}
   pump();
-  },setSuspended(value:boolean){
+  },setQuiet(value:boolean){
+  if(quiet===value)return;quiet=value;
+  if(quiet&&current&&routine(current)){queue.requeue(current);current=undefined;cancelTimer();root.replaceChildren();}
+  pump();
+ },setSuspended(value:boolean){
   if(suspended===value)return;
   suspended=value;
   if(value){

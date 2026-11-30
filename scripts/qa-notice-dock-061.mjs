@@ -45,16 +45,39 @@ try{
  assert.ok(!(await bell.locator('small').isVisible()));
  await page.screenshot({path:join(out,'history-430.png')});
  await history.locator('[data-notice-close]').click();await history.waitFor({state:'hidden'});
+ const live=page.locator('#message .notice-card');
+ const inject=message=>page.evaluate(message=>window.__socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'billing_event',messages:[message]})})),message);
+ const drain=async()=>{for(let i=0;i<20&&await live.isVisible();i++)await live.locator('.notice-close').click();};
+ await drain();
  for(const [width,height] of [[320,568],[390,844]]){
   await page.setViewportSize({width,height});
   await page.locator('#phone-btn').tap();await page.locator('#phone-overlay').waitFor({state:'visible'});
-  await page.evaluate(width=>window.__socket.dispatchEvent(new MessageEvent('message',{data:JSON.stringify({type:'billing_event',messages:['QA phone notice '+width]})})),width);
-  const live=page.locator('#message .notice-card');await live.waitFor({state:'visible'});
+  const text='QA phone notice '+width;
+  await inject(text);
+  await live.waitFor({state:'hidden'});
+  await page.screenshot({path:join(out,'phone-clear-'+width+'.png')});
+  await inject('Задолженность за интернет QA '+width);
+  await live.waitFor({state:'visible'});
+  assert.equal(await live.getAttribute('data-kind'),'warning');
   const close=page.locator('[data-phone-close]');
-  assert.ok(!overlaps(await live.boundingBox(),await close.boundingBox()),'live notification covers phone close at '+width);
-  await page.screenshot({path:join(out,'phone-notice-'+width+'.png')});
+  assert.ok(!overlaps(await live.boundingBox(),await close.boundingBox()),'warning covers phone close at '+width);
+  await page.screenshot({path:join(out,'phone-warning-'+width+'.png')});
+  await live.locator('.notice-close').click();
+  await live.waitFor({state:'hidden'});
   await close.tap();await page.locator('#phone-overlay').waitFor({state:'hidden'});
-  if(await live.isVisible())await live.locator('.notice-close').click();
+  await live.getByText(text,{exact:true}).waitFor({timeout:15000});
+  await page.screenshot({path:join(out,'phone-deferred-'+width+'.png')});
+  await drain();
  }
+ await page.locator('#showcase-toggle').tap();await page.locator('[data-showcase=vlad]').tap();
+ await inject('QA inspection notification');
+ await live.waitFor({state:'hidden'});
+ await page.screenshot({path:join(out,'inspection-clear.png')});
+ await page.locator('#showcase-return').tap();
+ await live.getByText('QA inspection notification',{exact:true}).waitFor({timeout:15000});
+ await drain();
+ await bell.click();await history.waitFor();
+ assert.equal(await history.getByText('QA inspection notification',{exact:true}).count(),1);
+ assert.equal(await history.getByText('QA phone notice 390',{exact:true}).count(),1);
  assert.deepEqual(errors,[]);console.log('NOTICE DOCK QA OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

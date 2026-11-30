@@ -290,6 +290,12 @@ const notifications=createNotifications(messageEl,document.querySelector<HTMLEle
   actionsEl.hidden=true;locationUI.close();computer.close();phone.close();
   if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else phone.open(target);
 });
+const noticePhone=document.querySelector<HTMLElement>('#phone-overlay')!,noticeComputer=document.querySelector<HTMLElement>('#computer-overlay')!;
+const syncNoticeQuiet=()=>notifications.setQuiet(app.classList.contains('inspecting')||!noticePhone.hidden||!noticeComputer.hidden);
+const noticeLayoutObserver=new MutationObserver(syncNoticeQuiet);
+noticeLayoutObserver.observe(app,{attributes:true,attributeFilter:['class']});
+for(const overlay of [noticePhone,noticeComputer])noticeLayoutObserver.observe(overlay,{attributes:true,attributeFilter:['hidden']});
+syncNoticeQuiet();
 const authEl = document.querySelector<HTMLElement>('#auth')!;
 const authStatusEl = document.querySelector<HTMLElement>('#auth-status')!;
 const accessInput = document.querySelector<HTMLInputElement>('#access-code')!;

@@ -3,6 +3,7 @@ import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import type {DevStudioSpecialist} from '../shared/devStudio';
 import {releaseSalonAsset} from './SalonNPC';
 import {fitHairRoots} from './HairRoots';
+import {deskHandRotation} from './DeskHandPose';
 const designs={
  frontend:{name:'Михаил',index:5,url:new URL('../assets/neighbors/neighbor-06.glb',import.meta.url).href,x:2.35,scale:.90,top:0x355d78,bottom:0x363e49,hair:0x392f2a},
  qa:{name:'Дарья',index:6,url:new URL('../assets/neighbors/neighbor-07.glb',import.meta.url).href,x:4.45,scale:.95,top:0xc2aa92,bottom:0x3e4c5a,hair:0x6a4835},
@@ -60,10 +61,11 @@ export function createDevStudioEmployee(asset:GLTF,id:DevStudioSpecialist){
  const soleOffset=limbs[0].ankle.getWorldPosition(new THREE.Vector3()).y-soleY(),floor=.029;
  for(const l of limbs){const upper=l.knee.position.length()*design.scale,lower=l.ankle.position.length()*design.scale,dy=.625-(floor+soleOffset),dz=.38,d=Math.hypot(dy,dz),a=Math.atan2(dz,dy);const bend=Math.acos(THREE.MathUtils.clamp((d*d-upper*upper-lower*lower)/(2*upper*lower),-1,1));const lead=Math.acos(THREE.MathUtils.clamp((upper*upper+d*d-lower*lower)/(2*upper*d),-1,1));l.thigh.rotation.x=-a-lead;l.knee.rotation.x=bend;l.ankle.rotation.x=-(l.thigh.rotation.x+bend);}
  const sole=soleY();
+ const wristWorld=new THREE.Quaternion(),wristParent=new THREE.Quaternion();
  let last=-Infinity;const report={source:'neighbor-'+String(design.index+1).padStart(2,'0')+'.glb',shaped,scalpVertices:scalp.length,lockCount:groups.length-1,meshes:skins.length,contact:0,feet:0,sole,mode:'typing' as 'typing'|'mouse'|'reading',mouseWeight:0};
  const update=(seconds:number,working=false)=>{if(seconds-last<.075&&seconds>=last)return;last=seconds;const cycle=((seconds+(id==='qa'?3.1:0))%12+12)%12,mouse=THREE.MathUtils.smoothstep(cycle,5.8,6.6)*(1-THREE.MathUtils.smoothstep(cycle,9.0,9.8)),reading=THREE.MathUtils.smoothstep(cycle,10.0,10.5)*(1-THREE.MathUtils.smoothstep(cycle,11.3,12));report.mode=mouse>.5?'mouse':reading>.5?'reading':'typing';report.mouseWeight=mouse;
  head.rotation.x=.075+.026*Math.sin(seconds*.74)-reading*.045;head.rotation.y=.035*Math.sin(seconds*.45+(id==='qa'?1.7:0))-.055*mouse;root.updateMatrixWorld(true);let error=0;
-  limbs.forEach((l,i)=>{const t=seconds*(working?9:5)+i*1.8,typing=(1-reading)*(i===1?1-mouse:1),target=new THREE.Vector3(design.x+(i===0?.135:-.135)+.012*Math.sin(t*.7)*typing,.954+.012*Math.max(0,Math.sin(t))*typing,2.15+.15+.013*Math.cos(t)*typing);if(i===1)target.lerp(new THREE.Vector3(design.x-.34+.010*Math.sin(seconds*2.6),.966,2.15+.19+.009*Math.cos(seconds*2)),mouse);error=Math.max(error,solveArm(l.arm,l.elbow,l.wrist,target));});
+  limbs.forEach((l,i)=>{const t=seconds*(working?9:5)+i*1.8,typing=(1-reading)*(i===1?1-mouse:1),target=new THREE.Vector3(design.x+(i===0?.135:-.135)+.012*Math.sin(t*.7)*typing,.954+.012*Math.max(0,Math.sin(t))*typing,2.15+.15+.013*Math.cos(t)*typing);if(i===1)target.lerp(new THREE.Vector3(design.x-.34+.010*Math.sin(seconds*2.6),.966,2.15+.19+.009*Math.cos(seconds*2)),mouse);error=Math.max(error,solveArm(l.arm,l.elbow,l.wrist,target));l.elbow.getWorldQuaternion(wristParent).invert();l.wrist.quaternion.copy(deskHandRotation(root.rotation.y,.15,wristWorld).premultiply(wristParent));});
   root.updateMatrixWorld(true);report.contact=error;report.feet=Math.min(...limbs.map(l=>l.ankle.getWorldPosition(new THREE.Vector3()).y));
   const weights=face.morphTargetInfluences!,dict=face.morphTargetDictionary!,phase=(seconds+(id==='qa'?1.4:0))%4.7;weights[dict.CloseLids]=phase<.2?Math.sin(phase/.2*Math.PI):0;if(dict.Smile!==undefined)weights[dict.Smile]=.06;
  };
