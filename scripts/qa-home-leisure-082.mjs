@@ -38,6 +38,22 @@ try{
   await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose);return q.inspected==='vlad'&&!q.moving;},undefined,{timeout:15000});
   return {task,before};
  }
+ // Save the real rendered frame, then reject a near-uniform central view.
+ // The actor and contact packets alone cannot detect an embedded camera.
+ async function capture(name){
+  const shot=await page.screenshot({path:join(out,name+'.png')});
+  const image=await page.evaluate(async data=>{
+   const img=new Image();img.src='data:image/png;base64,'+data;await img.decode();
+   const c=document.createElement('canvas');c.width=64;c.height=64;
+   const ctx=c.getContext('2d',{willReadFrequently:true});
+   ctx.drawImage(img,img.width*.18,img.height*.25,img.width*.64,img.height*.40,0,0,64,64);
+   const p=ctx.getImageData(0,0,64,64).data,bins=new Map();
+   for(let i=0;i<p.length;i+=4){const k=(p[i]>>4)*256+(p[i+1]>>4)*16+(p[i+2]>>4);bins.set(k,(bins.get(k)||0)+1);}
+   return {dominant:Math.max(...bins.values())/(64*64),colors:bins.size,camera:JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose)};
+  },shot.toString('base64'));
+  report.push({frame:name,...image});
+  assert.ok(image.dominant<.8,'Obstructed or near-uniform rendered portrait '+name+' '+JSON.stringify(image));
+ }
  async function finish(item,task,before){
   await page.waitForFunction(id=>window.__packets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='completed'),task.taskId,{timeout:60000});
   assert.equal(files.load().pantry[item],before-1);
@@ -48,15 +64,15 @@ try{
   await page.waitForFunction(pose=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette;return q.active&&q.visible&&q.pose===pose&&q.raise>.98&&q.filterGap<.055;},seated?'sit':'idle',{timeout:25000});
   const contact=await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette);report.push({item,seated,contact});
   console.log('CIGARETTE_CONTACT',JSON.stringify({item,contact}));
-  await page.screenshot({path:join(out,item+'-raised.png')});
+  await capture(item+'-raised');
   const puff=await page.waitForFunction(pose=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.cigarette;return q.active&&q.pose===pose&&q.puffs>=2?q:null;},seated?'sit':'idle',{timeout:30000}).then(h=>h.jsonValue());
-  report.push({item,seated,puff});console.log('CIGARETTE_EXHALE',JSON.stringify({item,puff}));await page.screenshot({path:join(out,item+'-exhale.png')});
+  report.push({item,seated,puff});console.log('CIGARETTE_EXHALE',JSON.stringify({item,puff}));await capture(item+'-exhale');
   await finish(item,task,before);
  }
  const {task,before}=await start('homeRedWine',true,'sofa');
  await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad;return q.pose==='sit'&&q.activity==='eat'&&q.drink.glass==='wine'&&q.drink.glassVisible&&q.drink.sip>.98&&q.drink.rimGap<.055;},undefined,{timeout:20000});
  report.push({wine:await page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors.vlad.drink)});
- await page.screenshot({path:join(out,'home-wine.png')});await finish('homeRedWine',task,before);
+ await capture('home-wine');await finish('homeRedWine',task,before);
  assert.equal(files.load().dailyAlcohol.vlad.count,1);assert.deepEqual(errors,[]);
  await page.evaluate(()=>window.__socket.send(JSON.stringify({type:'resort_trip',pass:'night',solo:true})));
  await page.waitForFunction(()=>window.__packets.some(p=>p.type==='snapshot'&&p.state.world.places.vlad==='resort'),undefined,{timeout:15000});

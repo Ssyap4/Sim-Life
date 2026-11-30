@@ -113,6 +113,10 @@ export class Actor {
   }
   private startHeldMotion(){this.heldClock={elapsed:0,last:performance.now()};}
   hasHeldMotion(){return this.smoking||!!this.drinkware;}
+  heldInspectionReady(){
+    return this.hasHeldMotion()&&this.activityTime>=1&&
+      (this.pose!=='sit'||this.seatBlend>.98&&this.figureBase.distanceToSquared(this.poseOffset)<.000625);
+  }
   heldInspectionBounds(){
     const head=this.rig.head.getWorldPosition(new THREE.Vector3());
     // Frame the face, forearms and held prop instead of the full standing figure.
@@ -244,10 +248,28 @@ export class Actor {
   private animateSalon(){
     if(!this.salonStep)return;const f=salonFrame(this.salonStep,this.activityTime),prop=this.vanityProp;this.salonContactError=0;
     if(prop){prop.visible=f.tool!=='hands';for(const c of prop.children)c.visible=c.name===f.tool;}
-    for(const hand of [0,1] as const){const p=hand===0?f.left:f.right,offset=hand===0||f.tool==='hands'?.055:f.tool==='brush'?.155:.173;
-      this.careGoal.set(p.x,p.y,p.z);this.toolAxis.set(hand===0?.12:-.12,-.17,1).normalize();this.target.copy(this.careGoal).addScaledVector(this.toolAxis,-offset);
-      this.reach(hand,this.target,1,.62);this.aimHand(hand,this.handDirection.copy(this.toolAxis),1);this.rig.wrists[hand].updateWorldMatrix(true,false);
-      this.salonContactError=Math.max(this.salonContactError,this.rig.wrists[hand].localToWorld(this.toolTip.set(0,-offset,0)).distanceTo(this.careGoal));
+    const wash=this.salonStep==='salonWash';
+    for(const hand of [0,1] as const){const p=hand===0?f.left:f.right,bare=hand===0||f.tool==='hands',offset=bare?.055:f.tool==='brush'?.155:.173;
+      this.careGoal.set(p.x,p.y,p.z);
+      if(bare){
+        // Palm surface follows the hair; the fingers stroke down the back
+        // of the head rather than stabbing straight into the scalp.
+        this.toolAxis.set(hand===0?.12:-.12,wash?-.32:-.72,wash?1:.70).normalize();
+        this.careDirection.copy(this.toolAxis).negate();
+        this.basisZ.set(0,wash?-1:0,wash?0:1);
+        this.basisZ.addScaledVector(this.careDirection,-this.basisZ.dot(this.careDirection)).normalize();
+        this.basisX.crossVectors(this.careDirection,this.basisZ).normalize();
+        this.toolHandRotation.setFromRotationMatrix(this.rotationBasis.makeBasis(this.basisX,this.careDirection,this.basisZ));
+        this.target.copy(this.careGoal).sub(this.toolOffset.set(0,-offset,.018).applyQuaternion(this.toolHandRotation));
+        this.reach(hand,this.target,1,.48);
+        this.rig.elbows[hand].getWorldQuaternion(this.parentRotation).invert();
+        this.rig.wrists[hand].quaternion.copy(this.parentRotation).multiply(this.toolHandRotation);
+      }else{
+        this.toolAxis.set(-.12,-.17,1).normalize();this.target.copy(this.careGoal).addScaledVector(this.toolAxis,-offset);
+        this.reach(hand,this.target,1,.48);this.aimHand(hand,this.handDirection.copy(this.toolAxis),1);
+      }
+      this.rig.wrists[hand].updateWorldMatrix(true,false);
+      this.salonContactError=Math.max(this.salonContactError,this.rig.wrists[hand].localToWorld(this.toolTip.set(0,-offset,bare?.018:0)).distanceTo(this.careGoal));
     }
   }
   private vanityKind?:import('../shared/vanity').CareId;

@@ -118,7 +118,7 @@ import { decorateHome } from './HomeStyling';
 import {buildHomeSideWalls} from './HomeSideWalls';
 import { batchRigidParts, cube, softCube, drum, finish } from './ArtKit';
 import { FittingStage } from './FittingStage';
-import { inspectionFrame, type ViewBand } from './InspectionFrame';
+import { inspectionFrame, inspectionSegmentBlocked, type ViewBand } from './InspectionFrame';
 import { portraitHomeFrame, renderProfile, overviewZoomLimit, pairViewDistance } from './HomeFrame';
 import { buildFurniture, buildPersonalFurniture, buildSoftRugs } from './InteriorArt';
 import { buildFurnishingModel, createPlacementGhost } from './FurnishingArt';
@@ -360,6 +360,7 @@ export class World {
   private readonly taskSequence = { vlad: 0, alina: 0 };
   private inspected: CharacterId | PetId | null = null;
   private careReframe:CharacterId|null=null;
+  private heldReframe:CharacterId|null=null;
   private readonly careElapsed=new Map<CharacterId,number>();
   private readonly sanitaryPhase=new Map<CharacterId,{elapsed:number;last:number}>();
   private readonly sanitaryArrivals=new Map<CharacterId,{home:HomePresentation;goal:THREE.Vector3;arrive:()=>void;activeAt?:number}>();
@@ -588,6 +589,7 @@ export class World {
     const toyPoint=(e:PointerEvent)=>{const b=this.canvas.getBoundingClientRect();this.raycaster.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1),this.camera);const p=this.raycaster.ray.intersectPlane(new THREE.Plane(THREE.Object3D.DEFAULT_UP,0),this.vector);if(p)this.navigation?.toyTap?.(p.x,p.z);};
     const releaseToy=(id:number)=>{if(toyPointer!==id)return false;toyPointer=null;if(this.canvas.hasPointerCapture(id))this.canvas.releasePointerCapture(id);return true;};
     this.canvas.addEventListener('pointerdown', event => {
+      this.heldReframe=null;
       if(this.place==='home'&&!this.furnishingGhost&&this.navigation?.toyDragActive?.()&&event.isPrimary&&event.button===0){toyPointer=event.pointerId;this.canvas.setPointerCapture(event.pointerId);toyPoint(event);event.stopImmediatePropagation();event.preventDefault();return;}
       const touch = event.pointerType === 'touch';
       gate.down(contact(event));
@@ -648,6 +650,7 @@ export class World {
   adjustCameraHeight(direction: 1|-1, seconds: number): void {
     if(this.fittingStage)return;
     if(!this.manualCameraHeight && this.followingPair)this.manualPairAnchor.copy(this.pairCameraTarget);
+    this.heldReframe=null;
     this.manualCameraHeight=true;
     this.cameraMove=null;
     this.neighborhoodView=false;
@@ -763,6 +766,7 @@ export class World {
     this.fittingStage.rotate(angle);
   }
   showcase(subject: CharacterId | PetId | null): void {
+    this.heldReframe=null;
     this.manualCameraHeight=false;
     this.followingPair=false;
     if (this.followingPlayer) this.setFollowPlayer(false);
@@ -787,6 +791,7 @@ export class World {
     this.followSubject = subjectRoot.children[0];
     this.followSubject.getWorldPosition(this.followPoint);
     const heldView=person&&this.actors[subject].hasHeldMotion();
+    if(heldView&&person&&!this.actors[subject].heldInspectionReady())this.heldReframe=subject;
     const bounds = heldView?this.actors[subject].heldInspectionBounds():new THREE.Box3().setFromObject(this.followSubject, true);
     // When Simba perches on a real sofa/bed, the old inspection angle can
     // sit behind the tall backrest: only the tip of his tail is visible.
@@ -834,7 +839,9 @@ export class World {
     const catalogAngle=catalogSeat?new THREE.Vector3(.38,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const handheld=person&&['read','phone','scrollPhone'].includes(this.actors[subject].audioMotion().activity??'');
     const handheldAngle=handheld?new THREE.Vector3(.40,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
-    const heldAngle=heldView?new THREE.Vector3(.42,.36,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
+    const heldSeated=heldView&&person&&this.actors[subject].audioMotion().pose==='sit';
+    const heldYard=heldSeated&&person&&this.actors[subject].bodyPosition(new THREE.Vector3()).z>HOME_PLACEMENTS.yardTable.z-.8;
+    const heldAngle=heldView?new THREE.Vector3(heldYard?.95:.42,heldSeated?.62:.36,heldYard?.24:1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const angle = heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
       ? new THREE.Vector3(
           perch.approach.x-perch.surface.x,.65,
@@ -844,39 +851,50 @@ export class World {
     const band = this.viewBand(true);
     const frame = (direction: THREE.Vector3) => inspectionFrame(bounds,direction,this.camera.fov,this.camera.aspect,band);
     this.cameraMove = frame(angle);
-    if (this.place === 'home' && !perch && !this.canSeeCharacter(bounds,this.cameraMove)) {
+    // Held actions may sit down after the task starts. Check the actual
+    // seated portrait and current furnishing transforms, not the walking pose.
+    const heldOccluders=heldView&&this.place==='home'
+      ? (this.scene.updateMatrixWorld(true),visibleOccluders([...this.homeViewOccluders,...this.furnishingModels.values()])):undefined;
+    const clear=(candidate:Frame,headOnly=false)=>this.canSeeCharacter(bounds,candidate,heldOccluders,headOnly);
+    if (this.place === 'home' && !perch && !clear(this.cameraMove)) {
       // Both humans AND small pets need a clear line of sight. In particular,
       // a low Spitz behind the dining table otherwise shows just two ears.
       // Try alternate azimuths before a mildly raised view of the same model.
-      const directions = heldView ? [[.20,.32,1],[-.38,.40,1],[.85,.45,1],[-.85,.45,1],[.4,.85,1],[-.4,.85,1]].map(d=>new THREE.Vector3(...d).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y).toArray()) : bathView ? [[-1,1.4,-.16],[-.65,1.4,-.8],[.35,1.5,-1],[-1,1.8,.15]] : careView ? [[.32,1.05,1],[.25,1.2,-1],[-.15,1.3,-1],[.9,1.5,.4]] : person
+      const directions = heldView ? [[.95,.62,.24],[-.95,.62,.24],[.85,.85,.7],[-.85,.85,.7],[.20,.55,1],[-.38,.55,1],[.4,1.3,1],[-.4,1.3,1],[1,.85,-.35],[-1,.85,-.35],[.25,1.6,-1],[-.25,1.6,-1]].map(d=>new THREE.Vector3(...d).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y).toArray()) : bathView ? [[-1,1.4,-.16],[-.65,1.4,-.8],[.35,1.5,-1],[-1,1.8,.15]] : careView ? [[.32,1.05,1],[.25,1.2,-1],[-.15,1.3,-1],[.9,1.5,.4]] : person
         ? [[-.66,.20,1],[.98,.30,.50],[-1,.38,.31],[.50,.55,-1]]
         : [[-.92,.43,.24],[.90,.55,.35],[-.8,.65,-.7],[.7,.85,-.6],
           [-.68,1.15,.3],[.45,1.30,1]];
+      let selected=false;
       for (const direction of directions) {
         const alternative=frame(new THREE.Vector3(...direction));
-        if (!this.canSeeCharacter(bounds,alternative)) continue;
+        if (!clear(alternative)) continue;
         this.cameraMove=alternative;
+        selected=true;
         break;
+      }
+      // A low table may legitimately cover the torso. At least preserve a
+      // clear face instead of falling back to an entirely obstructed camera.
+      if(heldView&&!selected){
+        for(const direction of directions){
+          const alternative=frame(new THREE.Vector3(...direction));
+          if(!clear(alternative,true))continue;
+          this.cameraMove=alternative;break;
+        }
       }
     }
   }
 
-  private canSeeCharacter(bounds: THREE.Box3, frame: Frame): boolean {
+  private canSeeCharacter(bounds: THREE.Box3, frame: Frame,heldOccluders?:THREE.Object3D[],headOnly=false): boolean {
     const point = bounds.getCenter(new THREE.Vector3());
     const eye = point.clone();
     eye.y = THREE.MathUtils.lerp(bounds.min.y,bounds.max.y,.82);
     const side = new THREE.Vector3().subVectors(frame.position,frame.target)
       .cross(THREE.Object3D.DEFAULT_UP).normalize().multiplyScalar(.16);
-    const direction = new THREE.Vector3();
-    const candidates=visibleOccluders(this.homeViewOccluders);
-    for (const target of [eye, point.clone().add(side), point.sub(side)]) {
-      const distance = direction.subVectors(target,frame.position).length();
-      this.raycaster.set(frame.position,direction.normalize());
-      this.raycaster.far = distance;
+    const candidates=heldOccluders??visibleOccluders(this.homeViewOccluders);
+    for (const target of headOnly?[eye]:[eye, point.clone().add(side), point.sub(side)]) {
       const rayStarted=diagnostics.start();
-      const blocked = this.raycaster.intersectObjects(candidates,false).length>0;
+      const blocked=inspectionSegmentBlocked(this.raycaster,frame.position,target,candidates,!!heldOccluders);
       diagnostics.duration('inspectRay',rayStarted);
-      this.raycaster.far = Infinity;
       if (blocked) return false;
     }
     return true;
@@ -1591,6 +1609,7 @@ export class World {
       const pending={arrived:false,active:arrivalGroup===undefined,start:()=>{
         if(command.seated){const seat=homeSeat(command.seat??'yardTable',role);actor.setFurniturePose('sit',new THREE.Vector3().copy(seat.position),seat.yaw);}
         if(isCigarette(command.item))actor.playCigarette();else actor.playResortDrink(homeDrinkColor(command.item),false,HOME_ALCOHOL[command.item]);
+        if(this.inspected===role)this.heldReframe=role;
       }};
       this.pendingConsumables.set(role,pending);
       const walking=this.runVerifiedPath(role,consumableTarget(role,command.seated,command.seat),()=>{
@@ -3773,6 +3792,11 @@ export class World {
       door.rotation.y = THREE.MathUtils.damp(door.rotation.y, open ? -1.53 : 0, 11, dt);
     }
     if(this.careReframe){const role=this.careReframe,actor=this.actors[role],motion=actor.audioMotion();if(this.inspected!==role||!this.homeTasks.has(role)||!['vanity','bath'].includes(motion.activity??''))this.careReframe=null;else if(motion.activityTime>=1.15){this.careReframe=null;this.showcase(role);}}
+    if(this.heldReframe){
+      const role=this.heldReframe,actor=this.actors[role];
+      if(this.inspected!==role||!actor.hasHeldMotion()||this.manualCameraHeight)this.heldReframe=null;
+      else if(actor.heldInspectionReady()){this.heldReframe=null;this.showcase(role);}
+    }
     if (this.followSubject) {
       this.followSubject.getWorldPosition(this.followDelta);
       this.followDelta.sub(this.followPoint).multiplyScalar(1 - Math.exp(-dt * 10));
@@ -3904,9 +3928,9 @@ export class World {
     }
     if(this.cameraQA&&this.place==='salon'&&this.canvas.dataset.salonPortraitQA){
       const view=this.canvas.dataset.salonPortraitQA;
-      if(view==='front'||view==='back'||view==='wash'){
-        const target=view==='wash'?[-3.6,1.04,-3.36]:[1.8,1.37,-1.66];
-        const eye=view==='wash'?[-2.15,1.90,-2.62]:view==='front'?[2.36,1.52,-.54]:[2.62,1.62,-2.58];
+      if(view==='front'||view==='back'||view==='wash'||view==='contact'){
+        const target=view==='wash'?[-3.6,1.04,-3.36]:view==='contact'?[1.8,1.40,-1.94]:[1.8,1.37,-1.66];
+        const eye=view==='wash'?[-2.15,1.90,-2.62]:view==='contact'?[3.5,1.98,-2.34]:view==='front'?[2.36,1.52,-.54]:[2.62,1.62,-2.58];
         this.controls.target.set(...target as [number,number,number]);this.camera.position.set(...eye as [number,number,number]);this.camera.lookAt(this.controls.target);
       }
     }
@@ -3944,7 +3968,7 @@ export class World {
       if(this.yard.landscape.sectors.length)this.yard.landscape.animate(this.visualSeconds,this.yardSnow,this.weather.visualKind==='storm'?2.4:this.weather.visualKind==='rain'?1.5:1);
       if(this.yard.landscape.sectors.length)this.yard.landscape.detail(this.camera,this.quality==='low');
     }
-    if(this.cameraQA){this.canvas.dataset.carRouteQA=JSON.stringify({place:this.place,alina:this.actors.alina.root.position.toArray(),vlad:this.actors.vlad.root.position.toArray(),paused:this.paused});this.canvas.dataset.devStudioTeamQA=JSON.stringify(this.place==='dev-studio'?{expanded:!!this.remote?.root.userData.devStudioExpanded,employees:this.remote?.root.userData.devStudioTeamQA}:null);this.canvas.dataset.devStudioEquipmentQA=JSON.stringify(this.place==='dev-studio'?Object.fromEntries((['desk','rack'] as const).map(f=>[f,this.remote?.stations.get('studio-'+f)?.getObjectByName('studio-upgrade-'+f)?.visible===true])):null);this.canvas.dataset.salonStudioQA=JSON.stringify(this.remote?.root.userData.salonStudioQA??null);this.canvas.dataset.salonEquipmentQA=JSON.stringify(this.remote?.root.userData.salonEquipmentQA??null);this.canvas.dataset.salonModelQA=JSON.stringify(this.remote?.root.userData.salonModelQA??null);this.canvas.dataset.salonStaffQA=JSON.stringify(this.remote?.root.userData.salonStaffQA??null);this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),cigarette:this.actors[r].cigaretteQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
+    if(this.cameraQA){this.canvas.dataset.carRouteQA=JSON.stringify({place:this.place,alina:this.actors.alina.root.position.toArray(),vlad:this.actors.vlad.root.position.toArray(),paused:this.paused});this.canvas.dataset.devStudioTeamQA=JSON.stringify(this.place==='dev-studio'?{expanded:!!this.remote?.root.userData.devStudioExpanded,employees:this.remote?.root.userData.devStudioTeamQA}:null);this.canvas.dataset.devStudioEquipmentQA=JSON.stringify(this.place==='dev-studio'?Object.fromEntries((['desk','rack'] as const).map(f=>[f,this.remote?.stations.get('studio-'+f)?.getObjectByName('studio-upgrade-'+f)?.visible===true])):null);this.canvas.dataset.salonStudioQA=JSON.stringify(this.remote?.root.userData.salonStudioQA??null);this.canvas.dataset.salonEquipmentQA=JSON.stringify(this.remote?.root.userData.salonEquipmentQA??null);this.canvas.dataset.salonModelQA=JSON.stringify(this.remote?.root.userData.salonModelQA??null);this.canvas.dataset.salonStaffQA=JSON.stringify(this.remote?.root.userData.salonStaffQA??null);this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove||!!this.heldReframe,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),cigarette:this.actors[r].cigaretteQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
     if(this.place==='home')this.renovationCeilings?.camera(this.camera.position,this.controls.target,this.renovationPreview);
     if(this.visualSeconds-this.lampStamp>.25||this.place!=='home'){
       this.lampStamp=this.visualSeconds;

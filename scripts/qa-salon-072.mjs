@@ -62,6 +62,12 @@ try{
   await page.waitForFunction(({step,tool})=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.yardQA)return false;const q=JSON.parse(el.dataset.yardQA).actors.alina.salon;return q?.step===step&&q.tool===tool&&Number.isFinite(q.error)&&q.error<.09;},{step,tool},{timeout:20000});
   const focus=page.locator('[data-focus-shared]');await focus.tap();await page.waitForFunction(({step,tool})=>{const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.cameraPose),a=JSON.parse(el.dataset.yardQA).actors.alina.salon;const x=step==='salonWash'?-3.6:1.8,z=step==='salonWash'?-3.34:-1.89;return q.place==='salon'&&!q.moving&&Math.abs(q.target[0]-x)<.15&&Math.abs(q.target[2]-z)<.15&&Math.hypot(...q.eye.map((v,i)=>v-q.target[i]))<5.4&&a?.step===step&&a.tool===tool;},{step,tool},{timeout:20000});
   const qa=await page.locator('#game-canvas').evaluate(el=>({motion:JSON.parse(el.dataset.yardQA).actors.alina.salon,model:JSON.parse(el.dataset.salonModelQA??'null')}));assert.equal(qa.model?.model,'blender');assert.equal(qa.model?.client,client);samples.push({step,tool,...qa.motion,model:qa.model});await page.screenshot({path:join(out,name+'.png')});
+  const view=step==='salonWash'?'wash':'contact',eye=view==='wash'?[-2.15,1.90,-2.62]:[3.5,1.98,-2.34];
+  await page.evaluate(v=>{document.querySelector('#game-canvas').dataset.salonPortraitQA=v;document.querySelector('#location-panel').style.visibility='hidden';},view);
+  try{
+   await page.waitForFunction(({eye,step,tool})=>{const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.cameraPose),a=JSON.parse(el.dataset.yardQA).actors.alina.salon;return q.eye.every((n,i)=>Math.abs(n-eye[i])<.025)&&a.step===step&&a.tool===tool;},{eye,step,tool},{timeout:20000});
+   await page.screenshot({path:join(out,name+'-contact.png')});
+  }finally{await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.salonPortraitQA;document.querySelector('#location-panel').style.visibility='';});}
  }
  await send({type:'local_activity',station:'salon-wash',action:'salonWash'});await capture('salonWash','hands','01-wash');await waitSnapshot(1);
  await send({type:'approach',place:'salon',station:'salon-chair'});

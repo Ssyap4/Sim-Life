@@ -27,3 +27,20 @@ export function inspectionFrame(bounds: THREE.Box3, direction: THREE.Vector3,
   target.addScaledVector(up, -middle * distance * tanY);
   return { target, position: target.clone().addScaledVector(distanceAxis, distance) };
 }
+
+// A front-facing mesh can hide the camera inside a solid wall: the outgoing
+// ray misses its back face. Inspect the same segment in both directions,
+// without mutating shared render materials or adding per-frame raycasts.
+export function inspectionSegmentBlocked(ray:THREE.Raycaster,from:THREE.Vector3,to:THREE.Vector3,objects:THREE.Object3D[],bothWays=false):boolean{
+  const delta=new THREE.Vector3().subVectors(to,from),length=delta.length();
+  if(length<.0001)return false;
+  const previous=ray.far;
+  ray.far=length;
+  try{
+    ray.set(from,delta.normalize());
+    if(ray.intersectObjects(objects,false).length)return true;
+    if(!bothWays)return false;
+    ray.set(to,delta.negate());
+    return ray.intersectObjects(objects,false).length>0;
+  }finally{ray.far=previous;}
+}

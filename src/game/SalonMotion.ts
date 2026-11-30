@@ -4,7 +4,7 @@ export const SALON_RECLINE=-1.05;
 export const salonPose=(wash:boolean)=>{
  const x=wash?-3.6:1.8,z=wash?-2.8:-1.7,y=.70,tilt=wash?SALON_RECLINE:0;
  const head={x,y:y+.73*Math.cos(tilt)-.04*Math.sin(tilt),z:z+.73*Math.sin(tilt)+.04*Math.cos(tilt)};
- return {x,y,z,tilt,head,stylist:{x,y:0,z:head.z-(wash?.54:.46)},yaw:0};
+ return {x,y,z,tilt,head,stylist:{x,y:0,z:head.z-(wash?.54:.52)},yaw:0};
 };
 export function salonFrame(step:SalonStep,seconds:number){
  const wash=step==='salonWash',pose=salonPose(wash),cycle=Math.max(0,seconds)%8;

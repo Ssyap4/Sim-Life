@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as THREE from 'three';
-import { inspectionFrame } from '../../src/game/InspectionFrame';
+import { inspectionFrame, inspectionSegmentBlocked } from '../../src/game/InspectionFrame';
 
 test('inspection fits standing and low silhouettes between the active HUD panels', () => {
   const shapes = [
@@ -31,4 +31,18 @@ test('inspection fits standing and low silhouettes between the active HUD panels
       }
     }
   }
+});
+
+test('held inspection rejects a camera embedded in a front-facing solid',()=>{
+  const geometry=new THREE.BoxGeometry(1,1,1),material=new THREE.MeshBasicMaterial();
+  const wall=new THREE.Mesh(geometry,material),ray=new THREE.Raycaster();
+  wall.updateMatrixWorld(true);
+  try{
+    const embedded=new THREE.Vector3(0,0,0),face=new THREE.Vector3(0,0,2);
+    ray.far=9;
+    assert.equal(inspectionSegmentBlocked(ray,embedded,face,[wall]),false);
+    assert.equal(inspectionSegmentBlocked(ray,embedded,face,[wall],true),true);
+    assert.equal(inspectionSegmentBlocked(ray,new THREE.Vector3(2,0,0),face,[wall],true),false);
+    assert.equal(ray.far,9);assert.equal(material.side,THREE.FrontSide);
+  }finally{geometry.dispose();material.dispose();}
 });
