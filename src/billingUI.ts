@@ -47,7 +47,7 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
     return row;
   }
 
-  function fold(key:string,title:string,content:HTMLElement){const d=node('details','billing-fold');d.open=expanded.has(key);d.append(node('summary','',title),content);d.ontoggle=()=>{if(!d.isConnected)return;if(d.open)expanded.add(key);else expanded.delete(key);};return d;}
+  function fold(key:string,title:string,content:HTMLElement){const d=node('details','billing-fold');d.dataset.billingFold=key;d.open=expanded.has(key);d.append(node('summary','',title),content);d.ontoggle=()=>{if(!d.isConnected)return;if(d.open)expanded.add(key);else expanded.delete(key);};return d;}
   function overview(state: GameState, now: number) {
     let minimum = 0;
     let maximum = 0;
@@ -165,6 +165,7 @@ export function createBillingUI(root: HTMLElement, send: (command: ServiceComman
     if (signature === previous) return;
     previous = signature;
     const scroll = root.scrollTop;
+    for(const d of root.querySelectorAll<HTMLDetailsElement>('details[data-billing-fold]')){const key=d.dataset.billingFold!;if(d.open)expanded.add(key);else expanded.delete(key);}
     const focus = (document.activeElement as HTMLElement | null)?.dataset.billingAction;
     const active=document.activeElement as HTMLInputElement|null;const inputKey=active&&root.contains(active)&&active.matches('input[data-budget-target],input[data-budget-amount],input[data-budget-limit]')?Object.keys(active.dataset).find(k=>k.startsWith('budget')):undefined;const draft=inputKey?{key:inputKey,id:active!.dataset[inputKey],value:active!.value}:undefined;
     const content = page === 'finance' ? overview(state, now) :

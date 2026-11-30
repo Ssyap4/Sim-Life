@@ -61,7 +61,7 @@ export function showFoodChoices(
     const chance=document.createElement("small");chance.className="food-cooking-skill";
     const [bad,average,good,perfect]=foodQualityChances(skill.level);
     chance.textContent="Шансы качества еды: плохое "+bad+"% · среднячок "+average+"% · хорошее "+good+"% · идеальное "+perfect+"% · Напитки: 85% хорошее / 15% идеальное";
-    container.append(chance);
+    const quality=document.createElement('details');quality.className='home-action-group food-quality-details';const summary=document.createElement('summary');summary.textContent='Подробнее о качестве еды';quality.append(summary,chance);container.append(quality);
     // On a phone, dozens of long ingredient lists were making recipes
     // impossible to browse. Keep availability visible; reveal composition on tap.
     const recipes=COOKING_ORDER
@@ -81,7 +81,7 @@ export function showFoodChoices(
     const results=document.createElement('div');
     // Direct child cards participate in the shared two-column action grid.
     results.className='food-recipe-results';
-    let currentFilter:'all'|'available'|'locked'|'favorite'|'partner'='all';
+    let currentFilter:'all'|'available'|'locked'|'favorite'|'partner'='available';
     const favorites=new Set(recipes.filter(r=>favoriteFood(state,role,'meal',r.id)).map(r=>r.id));
     const category=document.createElement('select');category.setAttribute('aria-label','Категория рецептов');for(const [v,label] of [['all','Все рецепты'],['meal','Основные блюда'],['drink','Напитки'],['dessert','Выпечка и десерты']]){const o=document.createElement('option');o.value=v;o.textContent=label;category.append(o);}category.hidden=location==='grill';category.addEventListener('change',renderRecipes);
     const buttons=([
@@ -115,7 +115,7 @@ export function showFoodChoices(
       if(!visible.length){
         const empty=document.createElement('p');
         empty.className='food-empty food-recipe-empty';
-        empty.textContent='Ничего не найдено. Попробуй другое название или открой «Все рецепты».';
+        empty.textContent='Нет подходящих рецептов. Выбери «Все», чтобы увидеть недостающие продукты и уровни.';
         results.append(empty);
       }
       for(const {id,recipe,availability} of visible){
@@ -146,7 +146,7 @@ export function showFoodChoices(
         card.append(cook);if(favorite){const view={...state,foodTastes:{...state.foodTastes,[role]:{favorites:[...favorites].map(x=>'meal:'+x)}}};card.append(tasteButton(view,role,'meal',id,favorite,on=>{if(on)favorites.add(id);else favorites.delete(id);renderRecipes();}));}card.append(details);results.append(card);
       }
     }
-    search.addEventListener('input',renderRecipes);
+    search.addEventListener('input',()=>{if(search.value.trim()&&currentFilter==='available')currentFilter='all';renderRecipes();});
     renderRecipes();
   } else {
     const now=gameMinutes(state.clock);

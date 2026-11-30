@@ -1,3 +1,4 @@
+import {isGrillRecipe} from './shared/food';
 import {cigaretteCraving,CIGARETTES,HOME_ALCOHOL,isCigarette,homeAlcoholCount,type HomeConsumable} from './shared/homeConsumables';
 import {GROCERIES} from './shared/food';
 import './renovation.css';
@@ -1723,6 +1724,7 @@ function openPurchasedFurnitureActions(id:number):void{
   };
   const chooseMovie=()=>{
     showActionMenu('🎬 Выбери жанр фильма');
+    actionLink('← Назад к предмету',back);
     for(const [genre,label] of Object.entries(GENRES) as [import('./shared/homeLife').Genre,string][]){
       const b=document.createElement('button');
       b.type='button';b.className='action-button';b.textContent=label;
@@ -1732,6 +1734,7 @@ function openPurchasedFurnitureActions(id:number):void{
   };
   const chooseBook=()=>{
     showActionMenu('📚 Выбери книгу');
+    actionLink('← Назад к предмету',back);
     for(const [book,details]of Object.entries(BOOKS) as [import('./shared/homeLife').BookId,readonly [string,string,string,number,string]][]){
       const b=document.createElement('button');
       b.type='button';b.className='action-button';b.textContent=details[0];
@@ -1837,9 +1840,10 @@ function openDirtyDishes():void{
   const note=document.createElement('p');note.className='food-empty';note.textContent='Грязных тарелок: '+count+'. Персонаж соберёт посуду и помоет её у раковины.';actionsEl.append(note);
   const wash=document.createElement('button');wash.className='action-button';wash.textContent='🫧 Собрать и помыть · '+count+' шт.';wash.disabled=!count;wash.onclick=()=>{if(net.perform('kitchenDishes'))actionsEl.hidden=true;};actionsEl.append(wash);
 }
+function actionLink(label:string,click:()=>void,detail?:string,disabled=false){const b=document.createElement('button');b.type='button';b.className='action-button action-menu-link';b.disabled=disabled;if(detail){const strong=document.createElement('strong');strong.textContent=label;const small=document.createElement('small');small.textContent=detail;b.append(strong,small);}else b.textContent=label;b.onclick=click;actionsEl.append(b);return b;}
 function appendAlinaCare(title:string,ids:CareId[],allowWeaker=false){
   if(!state)return;
-  const heading=document.createElement('p');heading.className='food-empty';heading.textContent=title;actionsEl.append(heading);
+  const group=document.createElement('details');group.className='home-action-group';const heading=document.createElement('summary');heading.textContent=title+' · '+ids.length;group.append(heading);actionsEl.append(group);
   const effects=careEffects(state);
   for(const id of ids){
     const d=CARE[id],old=effects.find(e=>CARE[e.id].group===d.group);
@@ -1848,10 +1852,10 @@ function appendAlinaCare(title:string,ids:CareId[],allowWeaker=false){
     const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.care=id;
     b.textContent=d.label+' · '+d.seconds+' сек. · '+(delta?'+'+delta+'%':weaker?'Эффект уже сильнее':old?'Обновить эффект':'Без прибавки')+' · '+d.hours+' ч.';
     b.disabled=weaker&&!allowWeaker;
-    b.onclick=()=>{if(net.entertainment({type:'vanity_care',care:id}))actionsEl.hidden=true;};actionsEl.append(b);
+    b.onclick=()=>{if(net.entertainment({type:'vanity_care',care:id}))actionsEl.hidden=true;};group.append(b);
   }
 }
-function openActions(item: ItemId): void {
+function openActions(item: ItemId,section:'main'|'cook'|'drinks'|'chores'|'food'='main'): void {
   locationUI.close();
   if (!active || !net.isReady()) {
     notify('Сначала войди в дом');
@@ -1875,17 +1879,32 @@ function openActions(item: ItemId): void {
   if (item==='bookcase') { entertainmentMenu.library(); return; }
   showActionMenu((item === 'delivery' ? itemNames.delivery : itemNames[item]) +
     (item === 'kitchen' && state ? ' · 🥚 ' + state.pantry.eggs + ' · 🍞 ' + state.pantry.bread : ''));
-  if(active&&(item==='table'||item==='kettle'||item==='kitchen'))appendWorkDrinkShortcut(otherResident(active));
-  if(state&&active&&(item==='table'||item==='yardTable'))appendTableDrinkMenu(item);
+  if(section!=='main')actionLink('← Назад к предмету',()=>openActions(item));
+  if(item==='kitchen'&&state&&active&&section==='main'){
+    const count=dishCount(state.dirtyDishes);
+    actionLink('🍳 Приготовить еду',()=>openActions(item,'cook'),'Рецепты, продукты и кулинарный навык');
+    actionLink('☕ Чай и кофе',()=>openActions(item,'drinks'),'Горячие напитки из запасов');
+    actionLink('🧽 Посуда и порядок',()=>openActions(item,'chores'),count?'Грязная посуда: '+count+' шт.':'Грязной посуды нет');
+    appendWorkDrinkShortcut(otherResident(active));
+    appendObjectSocial('Готовить и убирать вдвоём',[{action:'cook'},{action:'dishes'},{action:'serve'},{action:'breakfastCare'}],()=>openActions(item));
+    return;
+  }
+  if(active&&(item==='table'||item==='kettle'))appendWorkDrinkShortcut(otherResident(active));
+  if(state&&active&&(item==='table'||item==='yardTable')&&section==='main')appendTableDrinkMenu(item);
   // On phone screens the cooking list must be the FIRST content after the
   // heading. General hints, washing dishes and collaboration follow below.
-  if(state&&active&&(item==='kitchen'||item==='grill')){
+  if(state&&active&&(item==='kitchen'&&section==='cook'||item==='grill')){
     showFoodChoices(actionsEl,item,state,(type:FoodCommand,id)=>{
       if(type==='store')return false;
       const sent=net.food(type,id);
       if(sent){actionsEl.hidden=true;statusEl.textContent='Обрабатываем действие…';}
       return sent;
     },active,(kind,item,on)=>net.favoriteFood(kind,item,on));
+    if(item==='kitchen')return;
+  }
+  if(item==='kitchen'&&section==='drinks'&&state&&active){
+    actionLink('🍵 Заварить чай и оставить на столе',()=>{if(net.food('cook','blackTeaCup'))actionsEl.hidden=true;},recipeAvailability(state,active,'blackTeaCup').available?'Готовый напиток появится на столе':(recipeAvailability(state,active,'blackTeaCup') as {reason?:string}).reason,!recipeAvailability(state,active,'blackTeaCup').available);
+    showCoffeeChoices(actionsEl,state,active,(blend,drink)=>{const sent=net.brewCoffee(blend,drink);if(sent)actionsEl.hidden=true;return sent;},(kind,item,on)=>net.favoriteFood(kind,item,on));return;
   }
   if(item==='basin'&&state&&active==='vlad'){const note=document.createElement('p');note.textContent='Ухоженность '+careScore(state,'vlad')+'% · необязательные процедуры';actionsEl.append(note);for(const id of (Object.keys(CARE) as CareId[]).filter(id=>careRole(id)==='vlad'&&homeCare(id))){const d=CARE[id],b=document.createElement('button');b.className='action-button';const old=careEffects(state,'vlad').find(e=>CARE[e.id].group===d.group);b.textContent=d.label+' · '+(old?'Обновить':'+'+d.points+'%')+' · '+d.hours+' ч.';b.onclick=()=>{if(net.entertainment({type:'vanity_care',care:id}))actionsEl.hidden=true;};actionsEl.append(b);}}
   if(item==='bathtub'&&state&&active==='alina'){
@@ -1925,7 +1944,7 @@ function openActions(item: ItemId): void {
     actionsEl.appendChild(note);
   }
 
-  if(state&&active){
+  if(state&&active&&section==='main'){
     const back=()=>openActions(item);
     if(['sofa','table','yardTable','officeChair'].includes(item))appendQuickTalk(otherPerson(active),back);
     if(item==='sofa')appendObjectSocial('Вместе на диване',SOFA_TOGETHER,back);
@@ -1933,11 +1952,14 @@ function openActions(item: ItemId): void {
     if(item==='table')appendObjectSocial('Вместе за столом',TABLE_TOGETHER.filter(c=>!['teaTogether','coffeeTogether'].includes(c.action)),back);
     if(item==='yardTable')appendObjectSocial('Отдых во дворе вдвоём',[{action:'yardRest'},{action:'yardHookah'}],back);
     if(item==='bed')appendObjectSocial('Вместе в кровати',BED_TOGETHER,back);
-    if(item==='kitchen')appendObjectSocial('Готовить и убирать вдвоём',[{action:'cook'},{action:'dishes'},{action:'serve'},{action:'breakfastCare'}],back);
     if(item==='grill')appendObjectSocial('Готовить на гриле вдвоём',[{action:'grill'}],back);
   }
 
-  if (state && (item === 'delivery' || item === 'table' || item === 'yardTable')) {
+  if(state&&(item==='table'||item==='yardTable')&&section==='main'){
+    const now=gameMinutes(state.clock),portions=state.readyFood.filter(b=>b.storage==='table'&&b.expiresAt>now&&(item==='yardTable'?b.kind==='meal'&&isGrillRecipe(b.item as RecipeId):b.kind==='takeout'||b.kind==='meal'&&!isGrillRecipe(b.item as RecipeId))).reduce((n,b)=>n+b.portions,0);
+    actionLink('🍽️ Готовая еда',()=>openActions(item,'food'),portions?'На столе '+portions+' порц.':'На столе нет свежих блюд');
+  }
+  if (state && (item === 'delivery' || (item === 'table' || item === 'yardTable')&&section==='food')) {
     showFoodChoices(actionsEl, item, state, (type: FoodCommand, id) => {
       const sent = type==='store'
         ? net.world({type:'ready_food_move',kind:'meal',item:id})
@@ -1950,7 +1972,7 @@ function openActions(item: ItemId): void {
     }, active,(kind,item,on)=>net.favoriteFood(kind,item,on));
   }
 
-  if ((item === 'kitchen' || item === 'coffeeMaker') && state && active) {
+  if (item === 'coffeeMaker' && state && active) {
     showCoffeeChoices(actionsEl, state, active, (blend,drink) => {
       const sent = net.brewCoffee(blend,drink);
       if (sent) { actionsEl.hidden = true; statusEl.textContent = '☕ Готовим кофе…'; }
@@ -1958,7 +1980,7 @@ function openActions(item: ItemId): void {
     },(kind,item,on)=>net.favoriteFood(kind,item,on));
   }
 
-  if (item === 'table' && state) {
+  if (item === 'table' && state&&section==='food') {
     showTakeoutChoices(actionsEl,state,(id)=>{
       const sent=net.eatTakeout(id);
       if(sent) actionsEl.hidden=true;
@@ -1970,6 +1992,7 @@ function openActions(item: ItemId): void {
     },active??undefined,(kind,item,on)=>net.favoriteFood(kind,item,on));
 
   }
+  if(section==='food')return;
   if (item === 'bed' && state && active) addBedSleepActions();
   if(state&&active&&(item==='yardTable'||item==='table'||item==='sofa')){
     const seat=item;
@@ -2003,7 +2026,7 @@ function openActions(item: ItemId): void {
   }
   for (const [actionId, definition] of Object.entries(ACTIONS)) {
     if (definition.item !== item) continue;
-    if (['bedSleep','bedNap','sofaRest','sofaMovie','sofaRead','watchTv','tvMusic','kitchenDishes','kitchenTea'].includes(actionId)) continue;
+    if (['bedSleep','bedNap','sofaRest','sofaMovie','sofaRead','watchTv','tvMusic','kitchenTea'].includes(actionId)) continue;
     if ('role' in definition && definition.role !== active) continue;
     const button = document.createElement('button');
     button.type = 'button';
@@ -2016,7 +2039,7 @@ function openActions(item: ItemId): void {
     button.textContent = actionId === 'kitchenDishes' && state
       ? definition.label + ' · ' + dishCount(state.dirtyDishes) + ' шт.' :
       actionId==='kitchenLeftovers' ? definition.label+' · '+freshTable+' на столе' :
-      actionId==='kitchenServe' ? definition.label+' · '+freshFridge+' в холодильнике' : definition.label;
+      actionId==='kitchenServe' ? definition.label+' · '+freshFridge+' в холодильнике' : actionId==='tableRest'?'☕ Посидеть за столом · до команды «Встать»':definition.label;
     if (actionId === 'kitchenDishes') button.disabled = !state || dishCount(state.dirtyDishes) === 0;
     if(actionId==='windowOpen'||actionId==='windowClose')button.disabled=!state||Boolean(state.kitchenWindowOpen)===(actionId==='windowOpen');
     if(actionId==='curtainsOpen'||actionId==='curtainsClose')button.disabled=!state||Boolean(state.kitchenCurtainsClosed)===(actionId==='curtainsClose');

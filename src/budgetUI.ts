@@ -165,7 +165,7 @@ export function renderFamilyBudget(state:GameState,send:(command:BudgetCommand)=
     row.append(adjust);
     plan.append(row);
   }
-  const fold=(key:string,label:string,body:HTMLElement)=>{const details=el('details','billing-fold');details.open=expanded.has(key);details.append(el('summary','',label),body);details.ontoggle=()=>{if(!details.isConnected)return;if(details.open)expanded.add(key);else expanded.delete(key);};return details;};
+  const fold=(key:string,label:string,body:HTMLElement)=>{const details=el('details','billing-fold');details.dataset.billingFold=key;details.open=expanded.has(key);details.append(el('summary','',label),body);details.ontoggle=()=>{if(!details.isConnected)return;if(details.open)expanded.add(key);else expanded.delete(key);};return details;};
   panel.append(fold('limits','План расходов и лимиты',plan));
 
   const history=el('div','billing-budget-history');

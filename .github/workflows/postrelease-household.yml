@@ -61,6 +61,15 @@ jobs:
       - run: node --import tsx scripts/qa-education-postrelease.mjs
       - run: node --import tsx scripts/qa-phone-postrelease.mjs
       - run: node --import tsx scripts/qa-inner-apps-postrelease.mjs
+      - run: node --import tsx scripts/qa-interactions-postrelease.mjs
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: interactions-visual
+          path: /tmp/simourhome-interactions/
+          if-no-files-found: warn
+          retention-days: 7
       - uses: actions/upload-artifact@v4
         if: always()
         with:

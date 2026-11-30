@@ -1643,3 +1643,15 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .market-cart-row .market-product-description{display:grid;gap:3px;min-width:0;font-size:12px;overflow-wrap:anywhere;}
 #app .market-cart-row .market-adjust{min-width:44px;min-height:44px;}
 #app .market-stock-section>summary{margin:0;}
+
+#app .action-menu-link{display:grid;gap:4px;grid-column:1/-1;min-height:44px;}
+#app .action-menu-link small{font-size:11px;line-height:1.35;font-weight:600;color:#627969;}
+#app .home-action-group{grid-column:1/-1;border:1px solid #d5e0d4;border-radius:10px;padding:5px 8px;background:#f8faf5;min-width:0;}
+#app .home-action-group>summary{cursor:pointer;min-height:44px;box-sizing:border-box;padding:10px 0;font-weight:750;font-size:12px;color:#405b48;}
+#app .home-action-group>.action-button{width:100%;margin-bottom:5px;}
+
+#app .world-station-options>.home-action-group{display:block;}
+#app .world-station-options>.home-action-group .action-button{display:grid;gap:3px;}
+#app .cafe-menu-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+#app .cafe-menu-tabs [aria-pressed=true]{background:#426753;color:#fff;}
+#app .home-action-group .action-button small{font-weight:600;line-height:1.35;}

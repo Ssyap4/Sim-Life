@@ -1,0 +1,16 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/src/style.css"><link rel="stylesheet" href="/src/mobile-polish.css"><link rel="stylesheet" href="/src/mobile-refinement-062.css"><style>#app .actions,#app .location-panel{position:fixed;inset:12px;width:auto;max-height:none;overflow:auto;box-sizing:border-box;}</style></head><body><main id="app"><div id="actions" class="actions"></div><div id="station" class="location-panel" hidden></div><div id="map" hidden></div></main><script type="module">
+import {initialState} from '/src/shared/protocol.ts';
+import {showFoodChoices} from '/src/foodMenu.ts';
+import {createLocationUI} from '/src/locationUI.ts';
+import {STATIONS,approachFor} from '/src/shared/locations.ts';
+import {RECIPES,isGrillRecipe} from '/src/shared/food.ts';
+import {recipeAvailability,holidayRecipeOpen} from '/src/shared/recipeAvailability.ts';
+const state=initialState();state.money=100000;const actions=document.querySelector('#actions'),panel=document.querySelector('#station');
+const mock=new Proxy({}, {get:()=>()=>{}});window.sent=[];
+const ui=createLocationUI(panel,document.querySelector('#map'),()=>mock,c=>{window.sent.push(c);return true;},id=>window.sent.push({type:'cook',id}),()=>{},()=>{},()=>true,()=>{});
+window.openFood=()=>{ui.close();actions.hidden=false;actions.replaceChildren();showFoodChoices(actions,'kitchen',state,(type,id)=>{window.sent.push({type,id});return true;},'alina');};
+window.openCafe=()=>{actions.hidden=true;state.world.places.alina='cafe';const station=STATIONS.cafe.find(s=>s.action.kind==='dine');Object.assign(state.characters.alina,approachFor(station,'alina'),{pose:'sit'});ui.refresh(state,'alina');ui.visit(station);};
+window.locked=Object.keys(RECIPES).find(id=>!isGrillRecipe(id)&&holidayRecipeOpen(state,id)&&!recipeAvailability(state,'alina',id).available);
+window.lockedName=RECIPES[window.locked]?.name;
+window.openFood();document.body.dataset.ready='true';
+</script></body></html>

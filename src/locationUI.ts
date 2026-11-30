@@ -1,3 +1,4 @@
+import {recipeAvailability,holidayRecipeOpen} from './shared/recipeAvailability';
 import {isHomeConsumable,isCigarette,cigaretteCraving,homeAlcoholCount} from './shared/homeConsumables';
 import {DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_EXPANSION_REQUIREMENTS,DEV_STUDIO_HIRE,devStudioExpansionProgress,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpDenial,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment} from './shared/devStudio';
 import {pendingIncident,chosenIncident,contractById,type FlagshipCommand} from './shared/flagship';
@@ -82,6 +83,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let pending: number | null = null;
   let cafeChoice: CafeItem | null = null;
   let cafeTopicsOpen=false;
+  let cafeMenuGroup:'all'|'meals'|'drinks'|'snacks'='all';
+  let openSections=new Set<string>();
   let carPage:'destinations'|'lake'='destinations';
   let entrance: { station: string; dog: boolean; onward?: PlaceId } | null = null;
   const clothesCart=new Set<string>();
@@ -100,7 +103,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (current?.action.kind === 'fridge' || current?.action.kind === 'cupboard') send({ type: 'close_storage' });
     current = null;
     cafeChoice=null;
-    cafeTopicsOpen=false;
+    cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();
     carPage='destinations';
     panel.hidden = true;
     panel.replaceChildren();
@@ -208,6 +211,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     closeButton.setAttribute('aria-label', 'Закрыть');
     closeButton.addEventListener('click', close);
     const y = panel.scrollTop;
+    if(panel.dataset.salonDraw===station.id)for(const d of panel.querySelectorAll<HTMLDetailsElement>('details[data-location-section]')){const key=station.id+':'+d.dataset.locationSection;if(d.open){openSections.add(key);openSections.delete('closed:'+key);}else{openSections.delete(key);openSections.add('closed:'+key);}}
     const teamOpen=panel.querySelector<HTMLDetailsElement>('details[data-dev-studio-team]')?.open===true;
     const salonReception=station.id==='salon-reception'&&panel.dataset.salonDraw==='salon-reception';
     const openSalon=new Set(salonReception?Array.from(panel.querySelectorAll<HTMLDetailsElement>('details[data-salon-section][open]')).map(d=>d.dataset.salonSection):[]);
@@ -222,6 +226,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     header.append(title, closeButton);
     panel.replaceChildren(header);
     const options = element('div', 'world-station-options');
+    const fold=(key:string,label:string,initial=false)=>{const id=station.id+':'+key,d=element('details','home-action-group');d.dataset.locationSection=key;d.open=openSections.has(id)||initial&&!openSections.has('closed:'+id);d.append(element('summary','',label));d.ontoggle=()=>{if(!d.isConnected)return;if(d.open){openSections.add(id);openSections.delete('closed:'+id);}else{openSections.delete(id);openSections.add('closed:'+id);}};options.append(d);return d;};
     const now = clockMinutes(place.clock);
     const kind = station.action.kind;
     const local = (label: string, action: LocalActivity) =>
@@ -360,9 +365,11 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       options.append(element('small','',access?'Билет действует ещё '+Math.ceil((visit!.until-now)/60)+' ч.':'Билет закончился'));
       if(visit?.catch){const fish=visit.catch;options.append(element('strong','','Улов: '+fishLabel(fish)+' · '+['Обычная','Крупная','Редкая'][LAKE_FISH[fish.species].tier]));options.append(button('Забрать улов',()=>{if(send({type:'lake_catch',keep:true}))close();},freshFish(place).length>=12||fish.expires<=now));options.append(button('Отпустить рыбу',()=>{if(send({type:'lake_catch',keep:false}))close();}));if(visit.rod&&station.action.facility==='fish'&&access){const again=Object.keys(FISH_ACTIONS).find(k=>FISH_ACTIONS[k as LakeFishAction]===visit.rod) as LakeFishAction;options.append(button('Забрать и продолжить',()=>{if(send({type:'lake_catch',keep:true,again,station:station.id}))close();},freshFish(place).length>=12||fish.expires<=now),button('Отпустить и продолжить',()=>{if(send({type:'lake_catch',keep:false,again,station:station.id}))close();}));}}
       if(station.action.facility==='rental'){
-        for(const [id,p] of Object.entries(LAKE_TENTS))options.append(button(p.name+' · '+formatRub(p.price),()=>{if(send({type:'lake_rent',category:'tent',item:id as LakeTent}))close();},!access||place.money<p.price||Object.values(place.world.lake??{}).some(v=>!!v.tent)));
-        options.append(button(visit?.bait?'Прикормка активна · +8 п.п. к редкой рыбе':'Прикормка на весь визит · '+formatRub(LAKE_BAIT.price),()=>{if(send({type:'lake_buy_bait'}))close();},!access||!!visit?.bait||place.money<LAKE_BAIT.price));
-        for(const [id,p] of Object.entries(LAKE_RODS))options.append(button(p.name+' · '+formatRub(p.price),()=>{if(send({type:'lake_rent',category:'rod',item:id as LakeRod}))close();},!access||place.money<p.price||!!visit?.rod));
+        const tents=fold('tents','⛺ Палатки',true);
+        for(const [id,p] of Object.entries(LAKE_TENTS))tents.append(button(p.name+' · '+formatRub(p.price),()=>{if(send({type:'lake_rent',category:'tent',item:id as LakeTent}))close();},!access||place.money<p.price||Object.values(place.world.lake??{}).some(v=>!!v.tent)));
+        const tackle=fold('tackle','🎣 Снасти и прикормка',true);
+        tackle.append(button(visit?.bait?'Прикормка активна · +8 п.п. к редкой рыбе':'Прикормка на весь визит · '+formatRub(LAKE_BAIT.price),()=>{if(send({type:'lake_buy_bait'}))close();},!access||!!visit?.bait||place.money<LAKE_BAIT.price));
+        for(const [id,p] of Object.entries(LAKE_RODS))tackle.append(button(p.name+' · '+formatRub(p.price),()=>{if(send({type:'lake_rent',category:'rod',item:id as LakeRod}))close();},!access||place.money<p.price||!!visit?.rod));
       }else if(station.action.facility==='pitch'){options.append(button('Выбрать площадку',()=>{if(send({type:'lake_pitch',station:station.id}))close();},!access||!visit?.tent||!!visit?.pitch||Object.values(place.world.lake??{}).some(v=>v.pitch===station.id)));const camp=lakeCampFor(place,station.id);if(camp?.tent){options.append(element('strong','',LAKE_TENTS[camp.tent].name));for(const action of ['lakeNap','lakeSleep'] as const)options.append(button(LAKE_REST[action].name+' · '+LAKE_REST[action].seconds+' сек.',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!access||action==='lakeSleep'&&(visit?.pass==='day'||camp.pass==='day')));}}
       else if(station.action.facility==='fire'){
         const camp=Object.values(place.world.lake??{}).find(v=>v.pitch===station.id.replace('lake-fire-','lake-pitch-'));
@@ -617,17 +624,18 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const catalog=PREVIEW_LOOKS[role];
       if(kind==='wardrobe'){
         const worn=contextualLook(place,role);
-        options.append(element('strong','','Переодевание по ситуации'),button(personal.auto?'Авто: включено · отключить':'Авто: выключено · включить',()=>send({type:'clothing_auto',enabled:!personal.auto})));
-        options.append(element('small','','Выбери купленный комплект для каждой ситуации. Без выбора остаётся ручной наряд. Ручная смена отключает авто.'));
+        const automatic=fold('auto-clothes','Переодевание по ситуации');
+        automatic.append(button(personal.auto?'Авто: включено · отключить':'Авто: выключено · включить',()=>send({type:'clothing_auto',enabled:!personal.auto})));
+        automatic.append(element('small','','Выбери купленный комплект для каждой ситуации. Без выбора остаётся ручной наряд. Ручная смена отключает авто.'));
         for(const context of OUTFIT_CONTEXTS){
           const row=element('label','outfit-context');row.append(element('strong','',OUTFIT_LABELS[context]));
           const select=element('select','');select.setAttribute('aria-label',OUTFIT_LABELS[context]);const empty=element('option','','Без смены');empty.value='';select.append(empty);
           for(const [id,label] of catalog.filter(([id])=>personal.owned.includes(id))){const opt=element('option','',label);opt.value=id;select.append(opt);}
-          select.value=personal.contexts?.[context]??'';select.onchange=()=>send({type:'clothing_context',context,look:select.value||null});row.append(select);options.append(row);
+          select.value=personal.contexts?.[context]??'';select.onchange=()=>send({type:'clothing_context',context,look:select.value||null});row.append(select);automatic.append(row);
         }
-        options.append(element('strong','','Ручная смена'));
+        const manual=fold('manual-clothes','Ручная смена одежды',true);
         for(const [look,label] of catalog.filter(([id])=>personal.owned.includes(id)))
-          options.append(button(label+(worn===look?' · На тебе':''),()=>send({type:'clothing_wear',look}),worn===look&&!personal.auto));
+          manual.append(button(label+(worn===look?' · На тебе':''),()=>send({type:'clothing_wear',look}),worn===look&&!personal.auto));
       }else if(kind==='clothes-rack'){
         if(station.id!=='clothes-'+role)options.append(element('small','','Выбери свой отдел одежды.'));
         else for(const [look,label] of catalog.filter(([id])=>id!=='signature')){
@@ -772,16 +780,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           if(smoke)options.append(element('small','','Тяга Влада: '+cigaretteCraving(place)+'%'));
           for(const seated of [false,true])options.append(button((smoke?'Покурить':'Выпить')+(seated?' сидя во дворе':' стоя во дворе'),()=>{close();send({type:'home_consumable',item,seated});},denied||place.pantry[item]<1||!smoke&&homeAlcoholCount(place,role)>=3));
         }else{
-        options.append(element('strong', '', 'Рецепты с продуктом: ' + GROCERIES[ingredient].name));
-        let count = 0;
-        for (const [id, recipe] of Object.entries(RECIPES) as [RecipeId, typeof RECIPES[RecipeId]][]) {
-          const needed = ingredientList(id);
-          if (!needed.some(([item]) => item === ingredient)) continue;
-          count++;
-          options.append(button('Приготовить: ' + recipe.name, () => { close(); cook(id); },
-            !needed.every(([item, qty]) => place.pantry[item] >= qty)));
-        }
-        if (!count) options.append(element('small', '', 'Для этого продукта пока нет рецепта.'));
+        const matches=(Object.entries(RECIPES) as [RecipeId,typeof RECIPES[RecipeId]][]).filter(([id])=>holidayRecipeOpen(place,id)&&ingredientList(id).some(([k])=>k===ingredient)).map(([id,recipe])=>({id,recipe,availability:recipeAvailability(place,role,id)}));
+        const ready=matches.filter(m=>m.availability.available),locked=matches.filter(m=>!m.availability.available);
+        const recipes=fold('ingredient-ready','Можно приготовить · '+ready.length,true);
+        const renderRecipe=(target:HTMLElement,m:typeof matches[number])=>{const b=button(m.recipe.name,()=>{close();cook(m.id);},!m.availability.available);if(!m.availability.available)b.append(element('small','',m.availability.reason));target.append(b);};
+        for(const m of ready)renderRecipe(recipes,m);
+        if(!ready.length)recipes.append(element('small','','Сейчас нет доступных блюд с этим продуктом.'));
+        if(locked.length){const unavailable=fold('ingredient-locked','Недоступные рецепты · '+locked.length);for(const m of locked)renderRecipe(unavailable,m);}
         }
       }
       }
@@ -867,9 +872,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           element('small','','Сытость +'+meal.hunger+' · Настроение +'+meal.mood+' · Комфорт +'+meal.comfort+' · '+meal.minutes+' мин.'),
           button('Подтвердить заказ',()=>{const item=cafeChoice!;cafeChoice=null;transaction({type:'cafe_order',item,table:station.id,sequence:place.world.sequence[role]});},pending!==null||place.money<meal.price),
           button('Назад к меню',()=>{cafeChoice=null;draw();}));
-      }else for(const [id,meal] of Object.entries(CAFE_MENU).sort(([a],[b])=>favoritePriority(place,role,'cafe',a,b))){
-        const choice=button(meal.name+' · '+formatRub(meal.price)+tasteLabel(place,role,'cafe',id),()=>{cafeChoice=id as CafeItem;draw();},pending!==null||place.money<meal.price);
-        options.append(favorite?tastePair(choice,tasteButton(place,role,'cafe',id,favorite)):choice);
+      }else{
+        const groups=element('nav','cafe-menu-tabs');for(const [id,label] of [['all','Всё меню'],['meals','Основное'],['drinks','Напитки'],['snacks','Выпечка']] as const){const b=button(label,()=>{cafeMenuGroup=id;draw();});b.dataset.cafeMenu=id;b.setAttribute('aria-pressed',String(cafeMenuGroup===id));groups.append(b);}options.append(groups);
+        for(const [id,meal] of Object.entries(CAFE_MENU).filter(([id])=>cafeMenuGroup==='all'||(cafeMenuGroup==='drinks'?['cappuccino','tea'].includes(id):cafeMenuGroup==='snacks'?['brioche','pastry'].includes(id):!['cappuccino','tea','brioche','pastry'].includes(id))).sort(([a],[b])=>favoritePriority(place,role,'cafe',a,b))){
+          const choice=button(meal.name+' · '+formatRub(meal.price)+tasteLabel(place,role,'cafe',id),()=>{cafeChoice=id as CafeItem;draw();},pending!==null||place.money<meal.price);if(place.money<meal.price)choice.append(element('small','','Не хватает '+formatRub(meal.price-place.money)));
+          options.append(favorite?tastePair(choice,tasteButton(place,role,'cafe',id,favorite)):choice);
+        }
       }
     } else if (kind === 'rest') options.append(local('Сесть на скамью', 'rest'));
     else if(kind==='swing'||kind==='picnic'){
@@ -915,7 +923,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       }
       current = station;
       cafeChoice=null;
-      cafeTopicsOpen=false;
+      cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();
       carPage='destinations';
       ingredient = null;
       storagePage=station.action.kind==='cupboard'?'ingredients':'ready';

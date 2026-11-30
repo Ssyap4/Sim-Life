@@ -49,7 +49,7 @@ async function run(mode){
    await openPhoneApp(page,'education','tap');await page.locator('[data-education-scope=career]').waitFor();await page.locator('[data-phone-back]').tap();assert.ok(await page.locator('[data-phone-app=jobs]').isVisible());
    await page.locator('[data-phone-back]').tap();await openPhoneApp(page,'furnishing','tap');
    await page.locator('#furnishing-overlay [data-tab=storage]').tap();
-   await page.locator('[data-furniture-id=999]').getByRole('button',{name:/Разместить/}).tap();
+   await page.locator('[data-furniture-id="999"]').getByRole('button',{name:/Разместить/}).tap();
    const placement=page.locator('#furnishing-placement');await placement.waitFor({state:'visible'});
    const install=placement.locator('[data-place-apply]');assert.ok(await install.isEnabled());
    await page.waitForTimeout(1600);await page.screenshot({path:join(out,'06-stairs-preview.png')});
