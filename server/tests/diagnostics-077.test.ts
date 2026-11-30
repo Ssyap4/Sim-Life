@@ -46,9 +46,12 @@ test('client is opt-in, preserves 25-second stalls, bounds batches, stops collec
   for(let i=0;i<100;i++)c.event('action');
   assert.ok(c.flush());assert.ok(sent[0].events.some(e=>e[1]==='gap'&&e[2]===25000));assert.ok(sent[0].events.some(e=>e[1]==='glProbe'));assert.ok(validDiagnosticBatch(sent[0]));assert.ok(c.flush());assert.deepEqual(sent[1],sent[0]);c.ack(sent[0].session,sent[0].seq);
   hidden=true;c.visibilityChanged();c.frame(30000,200,100000,'home');hidden=false;c.visibilityChanged();c.frame(100000,200,100000,'home');c.frame(100016,200,100000,'home');
+  c.frame(100500,20,10000,'car-ride');assert.ok(c.flush());
+  assert.ok(sent.at(-1)!.events.some(e=>e[1]==='gap'&&e[2]===484));
+  c.ack(sent.at(-1)!.session,sent.at(-1)!.seq);
   c.setEnabled(false);assert.ok(removed&&cleared);assert.equal(new URL(url).searchParams.has('diagnostics'),false);
   const count=sent.length;c.event('gap',30000);assert.equal(c.flush(),false);assert.equal(sent.length,count);
-  assert.ok(!sent.slice(2).some(b=>b.events.some(e=>e[1]==='gap')));
+  assert.deepEqual(sent.slice(2).flatMap(b=>b.events.filter(e=>e[1]==='gap').map(e=>e[2])),[484]);
  }finally{Object.assign(g,saved);}
 });
 test('only authenticated live role can write diagnostics; no HTTP access to reports',async()=>{

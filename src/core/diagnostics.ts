@@ -55,7 +55,10 @@ export class DiagnosticSession {
   if(!this.enabled)return;
   if(document.hidden){this.resetFrames();return;}
   if(this.readyFrame){this.readyFrame=false;this.event('firstReadyFrame',calls,triangles);}
-  if(scope!==this.scope){this.resetFrames();this.scope=scope;this.event('scope',scopes.indexOf(scope)+1);}
+  if(scope!==this.scope){
+   if(this.lastFrame!==null&&now-this.lastFrame>=250)this.event('gap',now-this.lastFrame,calls,triangles,scopes.indexOf(scope)+1);
+   this.resetFrames();this.scope=scope;this.event('scope',scopes.indexOf(scope)+1);
+  }
   if(this.lastFrame===null){this.lastFrame=now;this.windowStart=now;return;}
   const ms=now-this.lastFrame;this.lastFrame=now;
   if(ms<=0||!Number.isFinite(ms))return;

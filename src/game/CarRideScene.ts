@@ -132,11 +132,12 @@ export class CarRideScene {
     this.precipitation.frustumCulled=false;scene.add(this.precipitation);
   }
   frame(ride:CarRide,clock:GameClock,aspect:number,now=Date.now()):void{
-    const mini=ride.vehicle==='mini';this.car.visible=!mini;this.mini.visible=mini;
-    for(const [i,l] of this.headlamps.entries())l.position.set(1.7+(i===0?-1:1)*(mini?.56:.69),mini?.88:1.02,mini?1.98:2.45);
+    const mini=ride.vehicle==='mini';
     const key=ride.startedAt+':'+ride.to+':'+(ride.vehicle??'family');
     if(key!==this.key){
       this.key=key;
+      this.car.visible=!mini;this.mini.visible=mini;
+      for(const [i,l] of this.headlamps.entries())l.position.set(1.7+(i===0?-1:1)*(mini?.56:.69),mini?.88:1.02,mini?1.98:2.45);
       const w=weatherAt(clock),night=clock.minute<360||clock.minute>=1200,evening=!night&&(clock.minute>=1080||clock.minute<450);
       this.weather=w.kind;this.snowy=w.snow>.4;this.rural=['lake','resort'].includes(ride.from)||['lake','resort'].includes(ride.to);
       const cloudy=['overcast','rain','storm','fog','snow'].includes(w.kind);

@@ -157,6 +157,7 @@ export function batchRigidParts(parent: THREE.Object3D, bakeColors = false, stri
     const geometry = mergeGeometries(sources);
     for (const source of sources) source.dispose();
     if (!geometry) continue;
+    geometry.computeBoundingBox();
     const [sample] = parts;
     const combined = new THREE.Mesh(geometry, surface ? finish(0xffffff, surface, true) : sample.material);
     combined.castShadow = sample.castShadow;

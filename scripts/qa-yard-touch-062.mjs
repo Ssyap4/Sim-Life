@@ -15,7 +15,7 @@ try{
  for(const [label,day,minute] of [['day',clearDay,750],['night',clearDay,1320],['winter',28,750]]){
   const dir=mkdtempSync(join(tmpdir(),'yard-touch-062-'));let server,page;
   try{
-   const state=initialState();state.clock={day,minute};state.autonomy={vlad:'off',alina:'off'};
+   const state=initialState();state.money=100000;state.clock={day,minute};state.autonomy={vlad:'off',alina:'off'};
    openServerFiles(dir).save(state);
    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
    page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -25,7 +25,14 @@ try{
    await page.waitForFunction(()=>!document.querySelector('.enter-button')?.disabled,undefined,{timeout:70000});
    await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
    const canvas=page.locator('#game-canvas');
-   await page.waitForFunction(()=>{const c=document.querySelector('#game-canvas');return c?.dataset.yardQA&&c.dataset.resourceReport;},undefined,{timeout:40000});
+   // Wait for a rendered report carrying the authorized household and its
+   // applied light clock, not a pre-login frame. Do not wait on lamp value.
+   await page.waitForFunction(expected=>{
+    const c=document.querySelector('#game-canvas');
+    if(!c?.dataset.yardQA||!c.dataset.resourceReport)return false;
+    const r=JSON.parse(c.dataset.resourceReport);
+    return r.place==='home'&&r.revision!==undefined&&Number.isFinite(r.lightMinute)&&Math.abs(r.lightMinute-expected)<10;
+   },(day-1)*1440+minute,{timeout:40000});
    for(const view of label==='day'?['yard-wide','yard-close','yard-lawn','yard-parking']:label==='night'?['yard-wide','yard-close','yard-lawn']:['yard-wide','yard-lawn']){
     await canvas.evaluate((el,v)=>el.dataset.wallView=v,view);
     await page.waitForTimeout(1200);

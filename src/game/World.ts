@@ -71,6 +71,7 @@ import {diagnostics} from '../core/diagnostics';
 import {attachRenderStallProbe} from './RenderStallProbe';
 import {sameBufferSize,type BufferSize} from './ViewportBuffer';
 import {visibleRayTarget,visibleOccluders} from './VisibleRayTargets';
+import {withPickVertexCache} from './PickVertexCache';
 import {selectElectronicsVariant,watchElectronicsModels} from './ElectronicsArt';
 import {spaSwimFrame} from '../shared/spa';
 import { graphicsProfile, showGraphicsProblem, clearGraphicsProblem, isBlankGraphicsFrame, AdaptiveGraphics, worldPixelRatio } from './GraphicsCompatibility';
@@ -2022,7 +2023,9 @@ export class World {
     return true;
   }
 
+  private qaLightMinute?:number;
   setTimeOfDay(minute: number): void {
+    if(this.cameraQA||this.perfQA)this.qaLightMinute=minute;
     const clock=clockAt(Math.max(0,minute));
     const current=weatherAt(clock);
     const festiveKey=clock.day+':'+JSON.stringify(this.household?.familyLife?.dates??{});
@@ -3070,6 +3073,11 @@ export class World {
     // Outside an open action menu, the first tap only dismisses the menu.
     // Never send an unexpected walk or open a different interaction behind it.
     if(this.navigation?.dismissTap?.())return;
+    if(this.place==='home'&&this.furnishingGhost){
+      this.previewFurnitureAt(clientX,clientY);
+      this.touchPulse(clientX,clientY,'place');
+      return;
+    }
     const bounds=this.canvas.getBoundingClientRect();
     const ndc=(px:number,py:number)=>new THREE.Vector2(
       ((px-bounds.left)/bounds.width)*2-1,
@@ -3083,6 +3091,7 @@ export class World {
       this.raycaster.setFromCamera(ndc(px,py),this.camera);
       return this.raycaster.intersectObjects(meshes,false)[0];
     };
+    const hit=withPickVertexCache(meshes,()=>{
     let hit=intersections(clientX,clientY);
     // On phones the target's invisible hit zone is larger than its model.
     // Extra ray casts run only if the exact tap missed, never every frame.
@@ -3105,11 +3114,9 @@ export class World {
       // Put the ray back on the actual finger location for walking.
       this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);
     }
-    if(this.place==='home'&&this.furnishingGhost){
-      this.previewFurnitureAt(clientX,clientY);
-      this.touchPulse(clientX,clientY,'place');
-      return;
-    }
+
+    return hit;
+    });
     const furnitureId:unknown=hit?.object.userData.furnitureId;
     if(this.place==='home'&&typeof furnitureId==='number'){
       this.touchPulse(clientX,clientY,'select');
@@ -3964,7 +3971,7 @@ export class World {
       const info=this.renderer.info;
       const devices:{id:string;selected:boolean}[]=[];
       this.homeScene.traverse(o=>{if(typeof o.userData.electronicsId==='string'&&o.name==='Device '+o.userData.electronicsId)devices.push({id:o.userData.electronicsId,selected:o.visible});});
-      this.canvas.dataset.resourceReport=JSON.stringify({place:this.place,revision:this.household?.revision,devices,geometries:info.memory.geometries,textures:info.memory.textures,
+      this.canvas.dataset.resourceReport=JSON.stringify({place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid])});
     }
     if(diagnostics.enabled)diagnostics.duration('frameWork',now,40);
