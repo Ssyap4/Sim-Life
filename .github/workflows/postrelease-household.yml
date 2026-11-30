@@ -2,15 +2,24 @@ name: Post-release household targeted QA
 on:
   push:
     branches: [fix/postrelease-household]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
   workflow_dispatch:
+concurrency:
+  group: household-qa-${{ github.head_ref || github.ref_name }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:
   focused:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/postrelease-household'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -19,6 +28,7 @@ jobs:
       - run: npm run check
       - run: node --import tsx --test server/tests/phone-launcher-postrelease.test.ts server/tests/postrelease-household.test.ts server/tests/home-dust-040.test.ts server/tests/dog-training-035.test.ts server/tests/verdell-bed.test.ts server/tests/workCoffee053.test.ts server/tests/petTraffic.test.ts server/tests/doorway-recovery-074.test.ts server/tests/nearbyTalk038.test.ts server/tests/coffee.test.ts server/tests/coffee-machines.test.ts server/tests/social.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/furniture-coop-postrelease.test.ts server/tests/furniture-functionality-network.test.ts server/tests/sharedActivities038.test.ts server/tests/educationCurriculum.test.ts server/tests/education-career-postrelease.test.ts server/tests/wishes-019.test.ts server/tests/emotions037.test.ts server/tests/personalities-027-v3.test.ts
   visual:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/postrelease-household'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     strategy:
@@ -29,6 +39,8 @@ jobs:
           - {scenario: household-access, output: simourhome-household-access}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -46,10 +58,13 @@ jobs:
           if-no-files-found: warn
           retention-days: 7
   social-ui:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/postrelease-household'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -59,8 +74,11 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-social-scroll-074.mjs
       - run: node --import tsx scripts/qa-education-postrelease.mjs
+        if: always()
       - run: node --import tsx scripts/qa-phone-postrelease.mjs
+        if: always()
       - run: node --import tsx scripts/qa-inner-apps-postrelease.mjs
+        if: always()
       - run: node --import tsx scripts/qa-interactions-postrelease.mjs
         if: always()
       - uses: actions/upload-artifact@v4
@@ -91,26 +109,46 @@ jobs:
           path: /tmp/simourhome-education-ui/
           if-no-files-found: warn
           retention-days: 7
+  regression:
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/postrelease-household'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node --test scripts/release-bundle.test.mjs
   candidate:
-    needs: [focused, visual, social-ui]
+    if: github.event_name != 'pull_request' || github.head_ref == 'fix/postrelease-household'
+    needs: [focused, visual, social-ui, regression]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
           cache: npm
       - run: npm ci
       - run: npm run build
-      - run: |
+      - env:
+          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
           rm -rf dist/.vite
-          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
-          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
-          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          printf '%s\n' "$CANDIDATE_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$CANDIDATE_SHA"
+          node scripts/release-bundle.mjs verify dist "$CANDIDATE_SHA"
       - uses: actions/upload-artifact@v4
         with:
-          name: household-candidate-${{ github.sha }}
+          name: household-candidate-${{ github.event.pull_request.head.sha || github.sha }}
           path: dist/
           if-no-files-found: error
           retention-days: 7
