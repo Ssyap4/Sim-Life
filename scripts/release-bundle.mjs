@@ -53,11 +53,12 @@ export function verifyReleaseManifest(root,sha){
 }
 // Only copy the previously installed, explicitly declared media and signed APK.
 // Neither the save directory nor admission files are inputs to this function.
-export function stagePrivateFiles(root,installed,sha){
+export function stagePrivateFiles(root,installed,sha,audioCache){
  root=realpathSync(root);installed=realpathSync(installed);
  const rel=relative(installed,root),back=relative(root,installed);
  assert.ok(rel&&rel.startsWith('..'+sep)&&back.startsWith('..'+sep),'Staging and live roots must be separate');
  const manifest=verifyReleaseManifest(root,sha);
+ if(audioCache){audioCache=realpathSync(audioCache);assert.ok(audioCache!==root&&audioCache!==installed&&!audioCache.startsWith(root+sep)&&!audioCache.startsWith(installed+sep),'Audio cache must be separate');}
  const tracks=JSON.parse(readFileSync(join(root,'audio/soundtrack/manifest.json'),'utf8'));
  const clips=JSON.parse(readFileSync(join(installed,'media/ufc-private/manifest.json'),'utf8'));
  assert.ok(Array.isArray(tracks)&&tracks.length>0&&Array.isArray(clips)&&clips.length>0,'Missing media declarations');
@@ -69,12 +70,15 @@ export function stagePrivateFiles(root,installed,sha){
  paths.push('downloads/'+apks[0]);
  assert.equal(new Set(paths).size,paths.length,'Duplicate media declaration');
  const plan=paths.map(p=>{
-  const source=join(installed,p),target=join(root,p);
+  const existing=join(installed,p),target=join(root,p);
+  const fromCache=Boolean(audioCache&&p.startsWith('audio/soundtrack/')&&!existsSync(existing));
+  const source=fromCache?join(audioCache,p.split('/').at(-1)):existing;
   assert.ok(lstatSync(source).isFile()&&!lstatSync(source).isSymbolicLink(),'Missing regular private file: '+p);
-  assert.ok(realpathSync(source).startsWith(installed+sep),'Source escaped installed root');
+  assert.ok(realpathSync(source).startsWith((fromCache?audioCache:installed)+sep),'Source escaped media root');
   assert.ok(!existsSync(target),'Private target already exists: '+p);
   const bytes=readFileSync(source);
   assert.ok(bytes.length>0,'Empty private file: '+p);
+  if(fromCache)assert.ok(bytes.length>500000&&(bytes.toString('ascii',0,3)==='ID3'||bytes[0]===255&&(bytes[1]&224)===224),'Invalid cached MP3');
   if(p.endsWith('.mp4'))assert.equal(bytes.toString('ascii',4,8),'ftyp','Invalid MP4');
   if(p.endsWith('.apk'))assert.equal(bytes.toString('hex',0,4),'504b0304','Invalid APK ZIP header');
   return {source,target,sha256:digest(bytes)};
@@ -86,9 +90,9 @@ export function stagePrivateFiles(root,installed,sha){
  return {commit:manifest.commit,publicFiles:manifest.files.length,tracks:tracks.length,clips:clips.length,apks:apks.length};
 }
 if(process.argv[1]&&pathToFileURL(resolve(process.argv[1])).href===import.meta.url){
- const [mode,root,sha,installed]=process.argv.slice(2);
- if(!root||!commitValid(sha??''))throw Error('Usage: release-bundle.mjs create|verify|stage <dist> <full-commit> [installed-dist]');
- const result=mode==='create'?createReleaseManifest(root,sha):mode==='verify'?verifyReleaseManifest(root,sha):mode==='stage'&&installed?stagePrivateFiles(root,installed,sha):null;
+ const [mode,root,sha,installed,audioCache]=process.argv.slice(2);
+ if(!root||!commitValid(sha??''))throw Error('Usage: release-bundle.mjs create|verify|stage <dist> <full-commit> [installed-dist] [private-audio-cache]');
+ const result=mode==='create'?createReleaseManifest(root,sha):mode==='verify'?verifyReleaseManifest(root,sha):mode==='stage'&&installed?stagePrivateFiles(root,installed,sha,audioCache):null;
  if(!result)throw Error('Unknown mode or missing installed dist');
  console.log('RELEASE_BUNDLE_OK '+JSON.stringify(mode==='stage'?result:{commit:result.commit,files:result.files.length}));
 }

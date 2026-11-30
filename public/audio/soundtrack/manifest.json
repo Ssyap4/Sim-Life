@@ -54,5 +54,33 @@
     "artist": "Kirk Casey",
     "file": "lounge-lizard.mp3",
     "seconds": 308.81
+  },
+  {
+    "id": "the-sims-2-theme",
+    "title": "The Sims 2 Theme",
+    "artist": "Mark Mothersbaugh",
+    "file": "the-sims-2-theme.mp3",
+    "seconds": 270.0
+  },
+  {
+    "id": "sim-heaven",
+    "title": "Sim Heaven",
+    "artist": "Mark Mothersbaugh",
+    "file": "sim-heaven.mp3",
+    "seconds": 228.44
+  },
+  {
+    "id": "makeover",
+    "title": "Makeover",
+    "artist": "Mark Mothersbaugh",
+    "file": "makeover.mp3",
+    "seconds": 199.5
+  },
+  {
+    "id": "bare-bones",
+    "title": "Bare Bones",
+    "artist": "Mark Mothersbaugh",
+    "file": "bare-bones.mp3",
+    "seconds": 202.45
   }
 ]

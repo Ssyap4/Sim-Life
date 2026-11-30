@@ -1582,10 +1582,13 @@ export class World {
       const station = stationById(this.place, command.station);
       if (!station) return false;
       const actor = this.actors[role];
+      const sequence=++this.taskSequence[role];
       // Agility is server-authorized at a nearby station. Do not let a short
       // resident steering delay consume the dog's entire exercise timer.
       if(isDogAgility(command.action))this.playParkDog(command.action,role);
       const start = () => {
+        if(sequence!==this.taskSequence[role])return;
+        if(arrivalGroup!==undefined)this.homeArrived.add(role);
         if(station.action.kind==='resort'&&isResortAction(command.action)){
           const x=station.center.x,z=station.center.z,offset=role==='vlad'?-.8:.8;
           if(command.action==='resortPool'||command.action==='resortLake'){const f=resortSwimFrame(0,role,command.action==='resortLake');actor.setFurniturePose('idle',new THREE.Vector3(f.x,f.y,f.z),f.yaw);actor.playDomesticActivity('spaSwim');}
@@ -1658,8 +1661,9 @@ export class World {
         }
       };
       if(isDogAgility(command.action)&&Math.hypot(actor.root.position.x-station.center.x,actor.root.position.z-station.center.z)<1.9){start();return true;}
-      if(this.household&&command.action==='dine'&&cafeSeatAt(this.household,role)?.id===station.id){start();return true;}
-      return this.walkTo(role, approachFor(station, role), start);
+      const approach=approachFor(station,role);
+      if(this.household&&command.action==='dine'&&cafeSeatAt(this.household,role)?.id===station.id&&Math.hypot(actor.root.position.x-approach.x,actor.root.position.z-approach.z)<.22){start();return true;}
+      return this.walkTo(role, approach, start);
     }
     const sequence = ++this.taskSequence[role];
     const current = () => sequence === this.taskSequence[role];
@@ -1819,7 +1823,7 @@ export class World {
         if (motion) this.actors[role].playDomesticActivity(motion);
       });
     }
-    if (command.type === 'pet_action') return this.performPet(role, command.pet, command.action, command.action==='bathe'?current:arrived);
+    if (command.type === 'pet_action') return this.performPet(role, command.pet, command.action, command.action==='bathe'?current:arrived,arrived);
     if (command.type === 'eat_takeout') return this.performFood(role, 'eat', arrived,command.furnitureId,command.item);
     if (command.type === 'cook') return this.prepareFood(role, command.recipe, current);
     return command.type === 'eat' && this.performFood(role, command.type, arrived,command.furnitureId,command.recipe);
@@ -1912,10 +1916,11 @@ export class World {
   private endDogBath(role:CharacterId){if(this.bathingRole!==role)return;this.bathingRole=undefined;this.bathWashing=false;this.pets.verdell.setBath(false);this.homeEffects.dogBath(null);}
   showPetTreat(id:PetId):void{if(this.place==='home')this.pets[id].react('treat');}
 
-  performPet(role: CharacterId, petId: PetId, action: PetAction, current = () => true): boolean {
+  performPet(role: CharacterId, petId: PetId, action: PetAction, current = () => true,bathArrival=()=>true): boolean {
     if(action==='bathe'){
       if(petId!=='verdell')return false;this.bathingRole=role;this.bathWashing=false;const actor=this.actors[role],dog=this.pets.verdell;
       const wait=()=>{if(!current()||this.bathingRole!==role)return;if(Math.hypot(dog.root.position.x-DOG_BATH_APPROACH.x,dog.root.position.z-DOG_BATH_APPROACH.z)>.15){this.preparations.set(role,{remaining:.25,next:wait});return;}
+        if(!bathArrival())return;
         actor.faceTowards(new THREE.Vector3(DOG_BATH_SURFACE.x,0,DOG_BATH_SURFACE.z));dog.setBath(true);this.bathWashing=true;
         actor.playPetActivity('bathe',(target:THREE.Vector3)=>dog.coatContact(target));};
       const walking=this.walkTo(role,DOG_BATH_OWNER,wait);if(!walking)this.endDogBath(role);return walking;

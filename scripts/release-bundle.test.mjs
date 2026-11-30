@@ -42,3 +42,14 @@ test('rejects invalid manifest path and overlapping roots',()=>fixture(({stage,l
  assert.throws(()=>stagePrivateFiles(stage,live,sha),/Invalid video/);
  assert.throws(()=>stagePrivateFiles(stage,stage,sha),/separate/);
 }));
+
+test('new soundtrack can be staged from an explicit private cache, without touching live',()=>fixture(({stage,live,put})=>{
+ const cache=join(dirname(stage),'cache'),audio=Buffer.alloc(600000);audio.write('ID3');
+ put(stage,'audio/soundtrack/manifest.json','[{"file":"track.mp3"},{"file":"new.mp3"}]');
+ put(cache,'new.mp3',audio);createReleaseManifest(stage,sha);
+ assert.throws(()=>stagePrivateFiles(stage,live,sha));
+ assert.ok(!existsSync(join(stage,'audio/soundtrack/track.mp3')));
+ assert.equal(stagePrivateFiles(stage,live,sha,cache).tracks,2);
+ assert.deepEqual(readFileSync(join(stage,'audio/soundtrack/new.mp3')),audio);
+ assert.ok(!existsSync(join(live,'audio/soundtrack/new.mp3')));
+}));

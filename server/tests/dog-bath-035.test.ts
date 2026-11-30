@@ -42,16 +42,24 @@ function waitPacket(ws:WebSocket,check:(p:ServerPacket)=>boolean):Promise<Server
 async function connect(port:number,role:CharacterId,code:string){const ws=new WebSocket('ws://127.0.0.1:'+port+'/sync');await once(ws,'open');const ready=waitPacket(ws,p=>p.type==='ready');ws.send(JSON.stringify({type:'auth',role,code}));await ready;return ws;}
 test('live two-player bath reserves the dog and bathtub, cancellation does not clean, completion persists',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'dog-bath-035-'));const files=openServerFiles(dir),s=initialState();s.pets.verdell.cleanliness=27;s.autonomy.vlad=s.autonomy.alina='off';files.save(s);
- const server=await startServer({port:0,dataDir:dir,taskTimeScale:.07});const sockets:WebSocket[]=[];
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.025,requireSoloArrival:true});const sockets:WebSocket[]=[];
  try{
   const v=await connect(server.port,'vlad',files.access.vlad),a=await connect(server.port,'alina',files.access.alina);sockets.push(v,a);
   const send=(w:WebSocket,c:object)=>w.send(JSON.stringify(c));
-  let begun=waitPacket(v,p=>p.type==='task_started'&&p.command.type==='pet_action'&&p.command.action==='bathe');send(v,cmd);const b=await begun;assert.equal(b.type,'task_started');
+  let begun=waitPacket(v,p=>p.type==='task_started'&&p.command.type==='pet_action'&&p.command.action==='bathe');send(v,cmd);const b=await begun;assert.ok(b.type==='task_started');assert.equal(b.arrivalGroup,-b.taskId);
   const rejected=waitPacket(a,p=>p.type==='error');send(a,{type:'pet_action',pet:'verdell',action:'toy'});assert.equal((await rejected).type,'error');
   const occupied=waitPacket(a,p=>p.type==='error');send(a,{type:'act',actionId:'bathSoak'});assert.equal((await occupied).type,'error');
+  const observed:ServerPacket[]=[];v.on('message',raw=>observed.push(JSON.parse(raw.toString())));
+  send(a,{type:'pair_arrival',taskId:b.taskId,group:b.arrivalGroup});
+  await new Promise(r=>setTimeout(r,1400));
+  assert.ok(!observed.some(p=>(p.type==='task_active'||p.type==='task_ended')&&p.taskId===b.taskId));
+  assert.ok(files.load().pets.verdell.cleanliness!<100);
   const cancelled=waitPacket(v,p=>p.type==='task_ended'&&p.outcome==='cancelled');send(v,{type:'cancel_task',taskId:b.type==='task_started'?b.taskId:0});await cancelled;
   assert.ok(files.load().pets.verdell.cleanliness!<100);
-  begun=waitPacket(v,p=>p.type==='task_started'&&p.command.type==='pet_action'&&p.command.action==='bathe');send(v,cmd);await begun;
+  begun=waitPacket(v,p=>p.type==='task_started'&&p.command.type==='pet_action'&&p.command.action==='bathe');send(v,cmd);const second=await begun;assert.ok(second.type==='task_started');assert.equal(second.arrivalGroup,-second.taskId);
+  send(v,{type:'pair_arrival',taskId:b.taskId,group:b.arrivalGroup});
+  const active=waitPacket(v,p=>p.type==='task_active'&&p.taskId===second.taskId);
+  send(v,{type:'pair_arrival',taskId:second.taskId,group:second.arrivalGroup});await active;
   const done=waitPacket(a,p=>p.type==='snapshot'&&p.state.pets.verdell.cleanliness===100);await done;
   assert.equal(files.load().pets.verdell.cleanliness,100);assert.equal(files.load().pets.simba.cleanliness,undefined);
  }finally{sockets.forEach(w=>w.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}

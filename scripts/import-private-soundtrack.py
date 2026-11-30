@@ -24,7 +24,11 @@ tracks=[
 ('the-club','The Club','Jerry Martin','a395ccd9063341175618ef0291f126501ebe92e62a58b6ac41c3e6d9d992a626'),
 ('martinis-for-two','Martinis For Two','Jerry Martin','8624f18bcebf4c491860817d316fe5a4da73ec3d3d4b379548dc5c0d50f33ed1'),
 ('cocktails-anyone','Cocktails Anyone?','Jerry Martin','c13ea404837a355af0731e3cb53015a5e3020da6f2ef5b5b809fb4bcdd7a8032'),
-('lounge-lizard','Lounge Lizard','Kirk Casey','f4b2c78ae1f34c10e3a99a9832e773cd6088c8ff8cc7061d4447ff4119fb8b2d')]
+('lounge-lizard','Lounge Lizard','Kirk Casey','f4b2c78ae1f34c10e3a99a9832e773cd6088c8ff8cc7061d4447ff4119fb8b2d'),
+('the-sims-2-theme', 'The Sims 2 Theme', 'Mark Mothersbaugh', '2b1e8b584361aed23df221a29c71000ceafefcdaf38382af02d0b0a781aa4392'),
+('sim-heaven', 'Sim Heaven', 'Mark Mothersbaugh', 'b98d1c85583e2a99e2a7e8618e46ab075c023d30d87c183dec58360d7ac34a37'),
+('makeover', 'Makeover', 'Mark Mothersbaugh', 'fab1fedaacbbae49fa71659f5155072a00c9286ac8fc3860ba712a2ed8edd38f'),
+('bare-bones', 'Bare Bones', 'Mark Mothersbaugh', 'b706b8a4d150b2bb602c85661262c0895d843d64dc6cc580ab24b9ebfa370854')]
 for i,(_,_,_,expected) in enumerate(tracks,1):
  p=src/f'{i}.mp3'
  with p.open('rb') as f:actual=hashlib.file_digest(f,'sha256').hexdigest()
@@ -46,7 +50,7 @@ catalog=[]
 for i,(slug,title,artist,_) in enumerate(tracks,1):
  source=src/f'{i}.mp3';filename=slug+'.mp3';target=cache/filename
  duration,mean,peak=inspect(source,True)
- if not 240<duration<420:raise ValueError(f'Unexpected decoded source duration for {i}: {duration}')
+ if not 180<duration<420:raise ValueError(f'Unexpected decoded source duration for {i}: {duration}')
  gain=min(-19-mean,-1.7-peak,6)
  tmp=target.with_suffix('.tmp.mp3')
  bitrate='96k' if i in (4,6,7,8) else '128k'

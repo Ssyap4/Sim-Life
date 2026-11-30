@@ -54,7 +54,7 @@ test('SPA scene constructs and disposes with all stations',()=>{
 test('SPA paired package requires matching consent over real WebSockets and is charged only once',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'spa-pair-')),files=openServerFiles(dir),s=initialState();
  s.autonomy={vlad:'off',alina:'off'};for(const r of roles)Object.assign(s.characters[r],{comfort:20,mood:20,energy:40,fun:20});files.save(s);
- const server=await startServer({port:0,dataDir:dir,taskTimeScale:.025,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.025,requireSoloArrival:true,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  const sockets:WebSocket[]=[];
  async function connect(role:'vlad'|'alina'){
   const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);
@@ -79,6 +79,15 @@ test('SPA paired package requires matching consent over real WebSockets and is c
   v.send({type:'local_activity',action:'spaMassage',station:'spa-massage-v'});
   a.send({type:'local_activity',action:'spaMassage',station:'spa-massage-a'});
   const x=await v.take('task_started',p=>p.role==='vlad'),y=await a.take('task_started',p=>p.role==='alina');
+  assert.equal(x.arrivalGroup,-x.taskId);assert.equal(y.arrivalGroup,-y.taskId);
+  a.send({type:'pair_arrival',taskId:x.taskId,group:x.arrivalGroup});
+  v.send({type:'pair_arrival',taskId:x.taskId,group:-x.taskId-1});
+  await new Promise(r=>setTimeout(r,1400));
+  const walking=files.load();assert.equal(walking.money,5100);
+  for(const role of roles){assert.equal(walking.world.spa?.[role]?.progress?.spaMassage,undefined);assert.ok(!walking.world.spa?.[role]?.used.includes('spaMassage'));assert.equal(walking.characters[role].comfort<=20,true);}
+  v.send({type:'pair_arrival',taskId:x.taskId,group:x.arrivalGroup});
+  a.send({type:'pair_arrival',taskId:y.taskId,group:y.arrivalGroup});
+  await v.take('task_active',p=>p.taskId===x.taskId);await a.take('task_active',p=>p.taskId===y.taskId);
   const partial=await v.take('snapshot',p=>!!p.state.world.spa?.vlad?.progress?.spaMassage);assert.ok(partial.state.characters.vlad.comfort>20&&partial.state.characters.vlad.comfort<65);assert.equal(partial.state.money,5100);
   await v.take('task_ended',p=>p.taskId===x.taskId&&p.outcome==='completed');await a.take('task_ended',p=>p.taskId===y.taskId&&p.outcome==='completed');
   const end=await a.take('snapshot',p=>!!p.state.world.spa?.vlad?.used.includes('spaMassage')&&!!p.state.world.spa?.alina?.used.includes('spaMassage'));

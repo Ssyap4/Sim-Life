@@ -149,7 +149,7 @@ function validatePublicOrigin(value:string,host:string,noCodes:boolean):URL {
 /** Legacy visual actions with an explicit final arrival callback on the client.
  * Other location-specific simulations retain their current protocol until audited. */
 export function requiresLegacyHomeArrival(command:import('../src/shared/protocol').TimedCommand):boolean{
- return command.type==='act'||command.type==='play_game'||command.type==='computer_video'||command.type==='brew_coffee'||command.type==='clean_room'||command.type==='eat'||command.type==='eat_takeout'||command.type==='pet_action'&&!['bathe','buyFood'].includes(command.action);
+ return command.type==='act'||command.type==='play_game'||command.type==='computer_video'||command.type==='brew_coffee'||command.type==='clean_room'||command.type==='eat'||command.type==='eat_takeout'||command.type==='pet_action';
 }
 
 export async function startServer(options: ServerOptions = {}): Promise<RunningServer> {
@@ -950,7 +950,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const gymTravelMs=fitnessRoute?.ok&&fitnessRoute.path?.length?Math.ceil(pathLengthForTalk({from:position,path:fitnessRoute.path})/HOME_WALK_SPEED*1000)+1000:0;
     const duration = fitnessRoute?.ok?activityMs+gymTravelMs:cleaningRoute?activityMs+Math.ceil(pathLengthForTalk(cleaningRoute)/HOME_WALK_SPEED*1000)+2000:bathRoute?plan.durationMs+bathRoute.travelMs+5000:personalCare ? activityMs + travelBudgetMs
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
-    const arrivalGate=options.requireSoloArrival===true&&state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command);
+    const arrivalGate=options.requireSoloArrival===true&&(plan.command.type==='local_activity'&&!isDogAgility(plan.command.action)||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -1005,8 +1005,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       all({ type: 'snapshot', state });
       if(plan.command.type==='local_activity'&&isLakeFishAction(plan.command.action)&&!state.world.lake?.[role]?.catch&&active.get(role)===socket)beginTask(role,socket,plan,automatic);
     };
-    const timer=arrivalGate?pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до места действия. Попробуйте ещё раз.');},Math.max(45000,Math.round(duration*scale)+30000)):pauseTimers.schedule(completeTask,durationMs);
-    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;task.timer=pauseTimers.schedule(completeTask,durationMs);all({type:'task_active',role,taskId:id,elapsedMs:0});};
+    const arrivalTimeoutMs=Math.max(45000,Math.round(duration*scale)+30000);
+    const timer=arrivalGate?pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до места действия. Попробуйте ещё раз.');},arrivalTimeoutMs):pauseTimers.schedule(completeTask,durationMs);
+    let startSpaProgress:(()=>void)|undefined;
+    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
     const cmd=plan.command,place=state.world.places[role];
@@ -1028,7 +1030,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
     running.set(role, { id, role, plan, timer, automatic,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
-      const a:SpaAction=cmd.action,task=running.get(role)!,begin=pauseTimers.now()+gymTravelMs*scale,base=state.world.spa?.[role]?.progress?.[a]??0;
+      const a:SpaAction=cmd.action,task=running.get(role)!;
+      startSpaProgress=()=>{
+      const travel=arrivalGate?0:gymTravelMs;
+      const begin=pauseTimers.now()+travel*scale,base=state.world.spa?.[role]?.progress?.[a]??0;
       const tick=()=>{
         if(running.get(role)!==task)return;
         const fraction=Math.min(.999,base+Math.max(0,pauseTimers.now()-begin)/Math.max(15,activityMs*scale));
@@ -1040,9 +1045,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         if(running.get(role)===task)task.spaTimer=pauseTimers.schedule(tick,Math.max(50,Math.round(5000*scale)));
       };
-      task.spaTimer=pauseTimers.schedule(tick,Math.max(50,Math.round((gymTravelMs+5000)*scale)));
+      task.spaTimer=pauseTimers.schedule(tick,Math.max(50,Math.round((travel+5000)*scale)));
+      };
+      if(!arrivalGate)startSpaProgress();
     }
-    if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil(durationMs/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
+    if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil((durationMs+(arrivalGate?arrivalTimeoutMs:0))/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
     all({ type: 'task_started', role, taskId: id, label: plan.label,
       durationMs, command: plan.command, automatic, arrivalGroup:arrivalGate?-id:undefined,effects: gains(state,validation.state,role) });
   };
