@@ -4,7 +4,7 @@ import {PetActor} from '../../src/game/PetActor';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {dogBedSites,chooseDogBed} from '../../src/shared/dogBed';
-import {checkFurniturePlacement} from '../../src/shared/furnishingPlacement';
+import {checkFurniturePlacement,findDogStairPlacement,suggestFurnitureSnap} from '../../src/shared/furnishingPlacement';
 import {applyPetAction,runPetRoutines} from '../pets';
 import {applyFurnishing} from '../furnishing';
 import {gameMinutes} from '../../src/shared/life';
@@ -84,4 +84,28 @@ test('Verdell wakes gently on the mattress before taking the stairs down',()=>{
  assert.ok(Math.abs(body.scale.y-scale)<.04,'nap silhouette changes abruptly');
  for(let i=0;i<100;i++)dog.update(.05);
  assert.ok(body.position.y<.25);
+});
+test('automatic staircase placement is valid, reachable and saved by authoritative server',()=>{
+ const s=initialState(),raw:PlacedFurniture={id:999,sku:'pet-bed-stairs',finish:'sage',x:0,z:0,rotation:3};
+ s.furnishing.stored.push({id:raw.id,sku:raw.sku,finish:raw.finish});s.furnishing.nextId=1000;
+ assert.equal(checkFurniturePlacement(s,raw).valid,false);
+ const candidate=findDogStairPlacement(s,raw);assert.ok(candidate,'starter bed needs a usable automatic candidate');
+ assert.ok(checkFurniturePlacement(s,candidate).valid);
+ const snapped=suggestFurnitureSnap({...raw,x:candidate.x+.22,z:candidate.z+.13},s);assert.ok(checkFurniturePlacement(s,snapped).valid);
+ const result=applyFurnishing(s,'vlad',{type:'furniture_place',id:raw.id,x:candidate.x,z:candidate.z,rotation:candidate.rotation},gameMinutes(s.clock));
+ assert.ok(result.ok);assert.deepEqual(result.state.furnishing.placed.find(i=>i.id===raw.id),candidate);
+ assert.ok(chooseDogBed(result.state,'vlad'));assert.ok(applyPetAction(result.state,'vlad','verdell','bedTogether').ok);
+ assert.equal(s.furnishing.stored.some(i=>i.id===raw.id),true);
+ const wrong=applyFurnishing(s,'vlad',{type:'furniture_place',id:raw.id,x:raw.x,z:raw.z,rotation:raw.rotation},gameMinutes(s.clock));assert.equal(wrong.ok,false);
+ const sold=structuredClone(s);sold.furnishing.soldFixtures=['bed'];assert.equal(findDogStairPlacement(sold,raw),undefined);
+});
+test('auto-placement supports purchased beds with valid free edges and rejects blocked ones',()=>{
+ const raw:PlacedFurniture={id:999,sku:'pet-bed-stairs',finish:'sage',x:0,z:0,rotation:0};let verified=0;
+ for(const rotation of [0,1,2,3] as const){
+  const s=initialState();s.furnishing.soldFixtures=['bed'];const bed:PlacedFurniture={id:998,sku:'bed-aurora',finish:'oak',x:rotation===0?-6.5:-6.97,z:rotation===0?-5.5:-5.86,rotation};assert.ok(checkFurniturePlacement(s,bed).valid);s.furnishing.placed.push(bed);
+  const candidate=findDogStairPlacement(s,raw);
+  if(!candidate)continue;const preview={...s,furnishing:{...s.furnishing,placed:[...s.furnishing.placed,candidate]}};
+  assert.ok(dogBedSites(preview,candidate).some(site=>site.bed===998));assert.ok(chooseDogBed(preview,'vlad'));verified++;
+ }
+ assert.ok(verified>=2,'multiple rotated replacement layouts must work');
 });

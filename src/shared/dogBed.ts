@@ -1,6 +1,7 @@
 import type {GameState,CharacterId} from './protocol';
 import {bedPose,isSleepBed,bedCapacity,type SleepBedId} from './bedSleep';
-import {FURNITURE_BY_ID,type PlacedFurniture} from './furniture';
+import {FURNITURE_BY_ID,type PlacedFurniture,type Rotation} from './furniture';
+import {PETS} from './pets';
 import {HOME_PLACEMENTS,HOME_FLOOR} from './home';
 import {placeObstacles} from './locations';
 import {pointIsClear,planWalk,type FloorPoint} from '../game/navigation';
@@ -44,6 +45,35 @@ export function dogBedSites(s:GameState,stair:PlacedFurniture):DogBedSite[]{
   sites.push({bed,stairs:stair.id,approach,steps,rest,yaw:pose.yaw+Math.PI,climbYaw:yaw+Math.PI,height});
  }
  return sites;
+}
+/** Candidates face the real foot or lower side of the mattress. */
+export function dogStairCandidates(s:GameState,stair:PlacedFurniture,near?:FloorPoint):PlacedFurniture[]{
+ if(stair.sku!==DOG_STAIRS)return [];
+ const beds:SleepBedId[]=[...(s.furnishing.soldFixtures?.includes('bed')?[]:['starter' as const]),...s.furnishing.placed.filter(isSleepBed).map(i=>i.id)];
+ const result:PlacedFurniture[]=[];
+ for(const bed of beds){
+  const pose=bedPose(s,'vlad',bed);if(!pose)continue;
+  const item=bed==='starter'?undefined:s.furnishing.placed.find(i=>i.id===bed),info=item&&FURNITURE_BY_ID.get(item.sku),day=info?.shape==='daybed';
+  const center=item??HOME_PLACEMENTS.bed,width=day?info!.depth:info?.width??2.68,length=day?info!.width:info?.depth??2.70;
+  const add=(x:number,z:number,turn:number)=>{
+   const p=delta(x,z,pose.yaw),round=(n:number)=>Math.round(n*100)/100;
+   result.push({...stair,x:round(center.x+p.x),z:round(center.z+p.z),rotation:((Math.round(pose.yaw/(Math.PI/2))+turn+4)%4) as Rotation});
+  };
+  for(const gap of [.07,.13,.20]){
+   for(const offset of [0,.28,-.28,.55,-.55,.87,-.87,1.05,-1.05])if(Math.abs(offset)<width/2-.20)add(offset,length/2+.51+gap,0);
+   for(const side of [1,-1])for(const offset of [.31,.40,.23])add(side*(width/2+.51+gap),length*offset,side===1?1:3);
+  }
+ }
+ if(near)result.sort((a,b)=>Math.hypot(a.x-near.x,a.z-near.z)-Math.hypot(b.x-near.x,b.z-near.z));
+ return result;
+}
+export function dogStairUsable(s:GameState,stair:PlacedFurniture):boolean{
+ const preview={...s,furnishing:{...s.furnishing,placed:[...s.furnishing.placed.filter(i=>i.id!==stair.id),stair]}};
+ const geometry=petNavigationGeometry(placeObstacles('home',preview.furnishing),HOME_FLOOR);
+ return dogBedSites(preview,stair).some(site=>{
+  const route=planPetRoute(PETS.verdell.home,site.approach,geometry),end=route?.path.at(-1)??route?.from;
+  return !!route&&!!end&&route.path.length<=60&&Math.hypot(end.x-site.approach.x,end.z-site.approach.z)<.03;
+ });
 }
 export type ManualDogBedPlacement={bed:SleepBedId;approach:FloorPoint;owner:FloorPoint};
 /** At the foot of a double bed the dog has a ground approach and the owner

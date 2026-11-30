@@ -88,3 +88,5 @@
  .furnish-place-buttons{display:grid;grid-template-columns:1fr 1fr}
  .furnish-place-buttons button{font-size:11px;min-height:44px}
 }
+
+.furnish-placebox [data-stair-auto]:not([hidden]){display:block;width:100%;margin-top:5px;min-height:44px;background:#e2f1e4;color:#315d3b;font-weight:800;}

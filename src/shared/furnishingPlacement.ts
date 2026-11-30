@@ -1,3 +1,4 @@
+import {DOG_STAIRS,dogStairCandidates,dogStairUsable} from './dogBed';
 import {isSurfaceDevice} from './consoleCatalog';
 import {speakerMountAt,snapSpeaker} from './speakerPlacement';
 import {isVacuumSku} from './vacuumCatalog';
@@ -147,6 +148,7 @@ export function checkFurniturePlacement(state:GameState,candidate:PlacedFurnitur
   }))return deny('Лежанке нужно свободное место на полу');
   // Rugs and low pet cushions do not create invisible navigation walls.
   if(product.walkable)return yes;
+  if(candidate.sku===DOG_STAIRS&&!dogStairUsable({...state,furnishing:{...state.furnishing,placed:[...others]}},candidate))return deny('Лесенка должна вести к кровати, снизу нужен свободный проход');
   // Residents and pets are transient: their current positions/actions never decide build validity.
   const changed=[...others,candidate];
   const obstacles=walkObstacles(state,changed);
@@ -217,6 +219,7 @@ export function checkFurniturePlacement(state:GameState,candidate:PlacedFurnitur
  * snapping through room walls. The final shared check still decides safety. */
 export function suggestFurnitureSnap(item:PlacedFurniture,state?:GameState):PlacedFurniture {
   if(isSurfaceDevice(item.sku))return state?snapSpeaker(state.furnishing,item):item;
+  if(item.sku===DOG_STAIRS&&state){const candidates=dogStairCandidates(state,item,item).filter(p=>Math.hypot(p.x-item.x,p.z-item.z)<=.95);return candidates.find(p=>cachedStairCheck(state,p))??item;}
   const size=furnitureFootprint({...item,x:0,z:0});
   const halfX=size.maxX,halfZ=size.maxZ;
   const xWalls=[HOUSE.minX,HOUSE.maxX,HOUSE_WING.maxX,
@@ -230,4 +233,16 @@ export function suggestFurnitureSnap(item:PlacedFurniture,state?:GameState):Plac
     return Math.abs(value-found)<.24?Math.round(found*100)/100:value;
   };
   return {...item,x:nearest(item.x,xWalls,halfX),z:nearest(item.z,zWalls,halfZ)};
+}
+
+const stairValidation=new Map<string,boolean>();let stairLayoutKey='';
+function cachedStairCheck(state:GameState,p:PlacedFurniture){
+ const layout=JSON.stringify([state.furnishing.soldFixtures??[],state.furnishing.placed.filter(i=>i.id!==p.id)]);
+ if(layout!==stairLayoutKey){stairLayoutKey=layout;stairValidation.clear();}
+ const key=JSON.stringify([p.id,p.x,p.z,p.rotation]);let valid=stairValidation.get(key);
+ if(valid===undefined){valid=checkFurniturePlacement(state,p).valid;stairValidation.set(key,valid);}return valid;
+}
+export function findDogStairPlacement(state:GameState,item:PlacedFurniture,near?:FloorPoint,skip?:PlacedFurniture,seen:readonly PlacedFurniture[]=[]){
+ const candidates=dogStairCandidates(state,item,near);
+ return candidates.find(p=>(!skip||Math.hypot(p.x-skip.x,p.z-skip.z)>.20||p.rotation!==skip.rotation)&& !seen.some(q=>q.x===p.x&&q.z===p.z&&q.rotation===p.rotation)&&cachedStairCheck(state,p));
 }

@@ -1,3 +1,5 @@
+import {mkdirSync} from 'node:fs';
+const out='/tmp/simourhome-education-ui';mkdirSync(out,{recursive:true});
 import assert from 'node:assert/strict';
 import {createServer} from 'vite';
 import {chromium} from 'playwright';
@@ -11,6 +13,7 @@ try{
   await page.locator('body[data-ready=true]').waitFor();
   for(const role of ['alina','vlad']){
    await page.evaluate(r=>window.openLearning(r),role);
+   await page.screenshot({path:out+'/'+role+'-overview-'+viewport.width+'.png'});
    assert.equal(await page.locator('[data-education-scope=career]').getAttribute('aria-current'),'page');
    await page.locator('[data-education-tab=practice]').tap();
    const id='practice:professional:'+role+'-practice-0';
@@ -19,12 +22,14 @@ try{
    await page.locator('[data-education-filter=all]').tap();
    assert.equal(await page.locator('[data-material]').count(),5);
    await page.locator('[data-education-material-toggle="'+id+'"]').tap();
+   await page.screenshot({path:out+'/'+role+'-practice-'+viewport.width+'.png'});
    const start=page.locator('[data-study="'+id+'"]');assert.equal(await start.count(),1);
    await start.scrollIntoViewIfNeeded();assert.ok(await start.isEnabled());await start.tap();
    assert.deepEqual(await page.evaluate(()=>window.sent.at(-1)),{type:'study',material:id});
    await page.evaluate(r=>window.openLearning(r,'center'),role);
    const course='center:professional:'+role+'-foundation-course';
    await page.locator('[data-education-material-toggle="'+course+'"]').tap();
+   await page.screenshot({path:out+'/'+role+'-course-'+viewport.width+'.png'});
    const buy=page.getByRole('button',{name:/Записаться/});await buy.scrollIntoViewIfNeeded();await buy.tap();
    const enrollment=await page.evaluate(()=>window.sent.at(-1));assert.equal(enrollment.type,'education_buy');assert.equal(enrollment.id,course);assert.ok(enrollment.slot>0);
    await page.locator('[data-education-scope=general]').tap();

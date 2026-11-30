@@ -64,6 +64,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
   let previous = '';
   let feedback = '';
   const slotSelection = new Map<string, number>();
+  const journalExpanded=new Set<string>();
 
   function render(state: GameState, role: CharacterId) {
     if(!initialized){initialized=true;if(!requestedMaterial&&!selectedRoom&&scope==='career')skill=role==='alina'?'practical':'technology';}
@@ -107,22 +108,21 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
       notice.setAttribute('role', 'status');
       section.append(notice);
     }
-    const inScope=(item:StudyMaterial)=>scope==='career'?careerMaterialOwner(item)===role:!careerMaterialOwner(item);
+    const inScope=(item:StudyMaterial)=>scope==='career'?careerMaterialOwner(item)===role:!careerMaterialOwner(item)||filter==='owned'&&careerMaterialOwner(item)!==role;
     const owned=(item:StudyMaterial)=>!!(profile.enrollments[item.id]||state.education.licenses.includes(item.id)||profile.studied[item.id]?.minutes||profile.studied[item.id]?.completions);
-    const relevant=(item:StudyMaterial)=>{const l=level(item.skill).level;return l>=item.min&&(item.channel==='exam'||item.channel==='center'&&!!profile.enrollments[item.id]||l<item.max);};
+    const relevant=(item:StudyMaterial)=>{const l=level(item.skill).level,enrollment=profile.enrollments[item.id];if(l<item.min)return false;if(item.certificate)return !profile.certificates.includes(item.certificate);if(item.program&&profile.programs.includes(item.program))return false;if(item.channel==='center')return enrollment?enrollment.attended<enrollment.dates.length:l<item.max;return educationalXP(item,role,profile)>0||!!profile.studied[item.id]?.minutes;};
     const openMaterial=(item:StudyMaterial)=>{careerSkill=undefined;skill=item.skill;scope=careerMaterialOwner(item)===role?'career':'general';page=item.channel;expanded=item.id;requestedMaterial=item.id;filter='all';selectedRoom=undefined;previous='';render(state,role);};
     if(page==='overview'&&scope==='career'){
-      const recommended=MATERIALS.filter(i=>inScope(i)&&relevant(i)&&['academy','practice'].includes(i.channel)&&educationalXP(i,role,profile)>0).sort((a,b)=>Number(b.skill===skill)-Number(a.skill===skill)||Number(!!profile.studied[b.id]?.minutes)-Number(!!profile.studied[a.id]?.minutes)||Number(!!a.price)-Number(!!b.price)||Number(!!profile.studied[a.id]?.completions)-Number(!!profile.studied[b.id]?.completions));
+      const recommended=MATERIALS.filter(i=>inScope(i)&&relevant(i)&&['academy','practice'].includes(i.channel)&&(i.channel!=='academy'||hasInternet)&&(!i.price||owned(i)||state.money>=i.price)&&educationalXP(i,role,profile)>0).sort((a,b)=>Number(b.skill===skill)-Number(a.skill===skill)||Number(!!profile.studied[b.id]?.minutes)-Number(!!profile.studied[a.id]?.minutes)||Number(!!a.price)-Number(!!b.price)||Number(!!profile.studied[a.id]?.completions)-Number(!!profile.studied[b.id]?.completions));
       const progress=node('article','','education-card');progress.append(node('h3','Профильные навыки'));
       for(const id of CAREER_SKILLS[role]){const rank=level(id);const b=button(SKILLS[id][0]+' '+SKILLS[id][1]+' · '+rank.level+'/20',()=>{skill=id;careerSkill=id;change(id===(role==='alina'?'practical':'technology')?'practice':'academy');});b.append(bar(rank.current,rank.next));progress.append(b);}
-      section.append(progress);
       const next=node('article','','education-card');next.append(node('h3','Что изучить сейчас?'));
       for(const item of recommended.slice(0,3))next.append(button(item.title+' · +'+educationalXP(item,role,profile)+' XP',()=>openMaterial(item)));
       if(!recommended.length)next.append(node('p','Профильные материалы текущих уровней освоены. Проверь практику и развитие дополнительных навыков.'));
       section.append(next);
       const schedule=educationAppointments(state,role).filter(row=>careerMaterialOwner(MATERIAL_BY_ID.get(row.id)!)===role);
       if(schedule.length){const card=node('article','','education-card');card.append(node('h3','Ближайшее занятие'),node('p',schedule[0].title+' · '+date(schedule[0].at)),button('Открыть запись',()=>openMaterial(MATERIAL_BY_ID.get(schedule[0].id)!)));section.append(card);}
-      section.append(button('Все очные курсы',()=>change('center')),button('Сертификаты и аттестации',()=>change('exam')));
+      section.append(progress,button('Все очные курсы',()=>change('center')),button('Сертификаты и аттестации',()=>change('exam')));
     } else if (page === 'overview') {
       const hero = node('header', '', 'education-hero');
       hero.append(node('h2', 'Навыки и развитие'),
@@ -174,14 +174,14 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
       }
     } else if (page === 'record') {
       section.append(node('h2', 'Цели и учебный журнал'));
-      const goals = node('details', '', 'education-card');goals.append(node('summary','Учебные цели · '+profile.goals.length+' выбрано'));
+      const goals = node('details', '', 'education-card');goals.open=journalExpanded.has('goals');goals.ontoggle=()=>{if(goals.open)journalExpanded.add('goals');else journalExpanded.delete('goals');};goals.append(node('summary','Учебные цели · '+profile.goals.length+' выбрано'));
       for (const id of new Set([...EDUCATION_GOALS, ...profile.goals, ...profile.achievements])) {
         const achieved = profile.achievements.includes(id);
         goals.append(button((achieved ? '✓ ' : profile.goals.includes(id) ? '★ ' : '☆ ') + GOAL_NAMES[id],
           () => send({ type: 'education_goal', id }), achieved));
       }
       section.append(goals);
-      const achievements = node('details', '', 'education-card');achievements.append(node('summary','Программы и сертификаты · '+(profile.programs.length+profile.certificates.length)));
+      const achievements = node('details', '', 'education-card');achievements.open=journalExpanded.has('achievements');achievements.ontoggle=()=>{if(achievements.open)journalExpanded.add('achievements');else journalExpanded.delete('achievements');};achievements.append(node('summary','Программы и сертификаты · '+(profile.programs.length+profile.certificates.length)));
 
       for (const [id, program] of Object.entries(PROGRAMS)) {
         if(scope==='career')continue;
@@ -200,7 +200,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
         section.append(node('p', item.title + ' · ' + row.attended + '/' + row.dates.length +
           (row.attended < row.dates.length ? ' · ' + date(row.dates[row.attended]) : ' · завершён'), 'education-card'));
       }
-      const history=node('details','','education-card');history.append(node('summary','История обучения · '+profile.events.length));
+      const history=node('details','','education-card');history.open=journalExpanded.has('history');history.ontoggle=()=>{if(history.open)journalExpanded.add('history');else journalExpanded.delete('history');};history.append(node('summary','История обучения · '+profile.events.length));
       for (const event of [...profile.events].reverse().slice(0, 18))
         history.append(node('p', date(event.at) + ' · ' + event.title + (event.xp ? ' · +' + event.xp + ' XP' : ''), 'education-event'));
       section.append(history);
@@ -237,7 +237,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
         if(full){const details=materialCard(item,profile,state,role,rank,now,send,!hasInternet);details.removeAttribute('data-material');card.append(details);}
         section.append(card);
       }
-      if(!items.length){section.append(node('p','Нет материалов в этой категории для текущего уровня.'),button('Показать все уровни',()=>{filter='all';render(state,role);}));}
+      if(!items.length){section.append(node('p',filter==='owned'?'Здесь пока нет купленных или начатых занятий.':'Нет материалов с новым опытом для текущего уровня.'),button('Показать все уровни',()=>{filter='all';render(state,role);}));}
       if(scope==='career'&&page==='exam')section.append(node('p','Общие аттестации доступны в разделе «Общие навыки».'));
 
     }
@@ -308,9 +308,11 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
       const selected = slotSelection.get(item.id);
       if (selected !== undefined && slots.includes(selected)) chooser.value = String(selected);
       chooser.addEventListener('change', () => slotSelection.set(item.id, Number(chooser.value)));
+      if(!enrollment&&level<item.min)card.append(node('small','Для записи нужен уровень '+item.min));
+      if(!enrollment&&state.money<fee)card.append(node('small','Не хватает '+formatRub(fee-state.money)));
       controls.append(chooser, button(enrollment ? 'Перенести' : 'Записаться · ' + formatRub(fee), () =>
         send({ type: enrollment ? 'education_reschedule' : 'education_buy', id: item.id, slot: Number(chooser.value) }),
-      level < item.min || !enrollment && state.money < fee));
+      level < item.min || !enrollment && state.money < fee || slots.length===0));
       if (enrollment && !enrollment.attended && due !== undefined && due > now)
         controls.append(button('Отменить с возвратом', () => send({ type: 'education_cancel', id: item.id })));
     } else if (!bought && item.price) {
@@ -336,7 +338,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
   return {
     render,
     open(view: EducationView = 'overview', room?: string, materialId?: string, skillId?:SkillId) {
-      page = view; detail = false; feedback = ''; previous = ''; selectedRoom = room;initialized=false;careerSkill=undefined;expanded=materialId;filter=materialId?'all':'current';scope=skillId||view==='tv'||view==='book'?'general':'career';
+      journalExpanded.clear();page = view; detail = false; feedback = ''; previous = ''; selectedRoom = room;initialized=false;careerSkill=undefined;expanded=materialId;filter=materialId?'all':'current';scope=skillId||view==='tv'||view==='book'?'general':'career';
       if(skillId){skill=skillId;initialized=true;detail=true;}
       requestedMaterial = materialId;
       const material = materialId && MATERIAL_BY_ID.get(materialId);

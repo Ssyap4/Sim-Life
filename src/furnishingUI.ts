@@ -1,3 +1,4 @@
+import {DOG_STAIRS} from './shared/dogBed';
 import { FURNITURE_BY_ID, PURCHASABLE_FURNITURE, FURNITURE_CATEGORIES,
   FURNITURE_STYLES, furnitureStyle, FURNITURE_GROUP_LABELS,
   SORTED_FURNITURE_CATALOG, furnitureDisplayGroup, compareFurnitureSkus,
@@ -11,7 +12,7 @@ import {speakerMountAt} from './shared/speakerPlacement';
 import { formatRub } from './shared/economy';
 import type { GameState } from './shared/protocol';
 import { furnitureComfort } from './shared/furnitureComfort';
-import { checkFurniturePlacement, suggestFurnitureSnap } from './shared/furnishingPlacement';
+import { checkFurniturePlacement, suggestFurnitureSnap,findDogStairPlacement } from './shared/furnishingPlacement';
 
 import { furnitureActionList } from './shared/furnitureUse';
 
@@ -22,6 +23,7 @@ type Callbacks = {
   send(command:FurnishingCommand):boolean;
   start(item:FurnitureInstance|PlacedFurniture,rotation:Rotation):void;
   rotate(rotation:Rotation):void;
+  movePreview?(x:number,z:number,rotation:Rotation):void;
   preview(valid:boolean):void;
   cancel():void;
   message(message:string):void;
@@ -45,6 +47,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   controls.innerHTML=`<section class="furnish-placebox" role="group" aria-label="Размещение мебели">
     <strong data-place-title>Расстановка</strong>
     <small data-place-hint>🟢 Можно поставить · 🔴 Нельзя поставить. Выбери место на полу.</small>
+    <button type="button" data-stair-auto hidden>🐾 Подобрать место у кровати</button>
     <div class="furnish-place-buttons">
       <button type="button" data-turn-left aria-label="Повернуть против часовой стрелки">↶ Повернуть</button>
       <button type="button" data-turn-right aria-label="Повернуть по часовой стрелке">Повернуть ↷</button>
@@ -57,6 +60,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   const placeTitle=controls.querySelector<HTMLElement>('[data-place-title]')!;
   const placeHint=controls.querySelector<HTMLElement>('[data-place-hint]')!;
   const apply=controls.querySelector<HTMLButtonElement>('[data-place-apply]')!;
+  const auto=controls.querySelector<HTMLButtonElement>('[data-stair-auto]')!;
   let tab:Tab='catalog';
   let category:FurnitureCategory|'all'='all';
   let style:FurnitureStyle|'all'='all';
@@ -73,6 +77,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   // its real DOM buttons, focus and lazy-loaded thumbnails. Recreating cards
   // mid-click can drop taps on slower phones and older desktop machines.
   let lastViewKey='';
+  let stairSeen:PlacedFurniture[]=[];
   let draft:{item:FurnitureInstance|PlacedFurniture;rotation:Rotation;
     target:{x:number;z:number}|null;
     pending:{x:number;z:number;rotation:Rotation}|null;
@@ -373,7 +378,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     }
   }
   function begin(item:FurnitureInstance|PlacedFurniture,rotation:Rotation){
-    draft={item,rotation,target:null,pending:null,submitted:false};
+    stairSeen=[];draft={item,rotation,target:null,pending:null,submitted:false};
     hideCatalog();
     controls.hidden=false;
     const info=FURNITURE_BY_ID.get(item.sku)!;
@@ -381,9 +386,11 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     placeHint.textContent='Тапни по свободному полу, выбери место, затем нажми «Установить».';
     apply.disabled=true;
     controls.dataset.valid='unknown';
+    auto.hidden=item.sku!==DOG_STAIRS;for(const b of controls.querySelectorAll<HTMLButtonElement>('[data-turn-left],[data-turn-right]'))b.hidden=item.sku===DOG_STAIRS;auto.textContent='🐾 Подобрать место у кровати';
     callbacks.start(item,rotation);
+    if(item.sku===DOG_STAIRS)autoPlace(false);
   }
-  function setTarget(x:number,z:number):{x:number;z:number;y?:number}|null{
+  function setTarget(x:number,z:number):{x:number;z:number;y?:number;rotation?:Rotation}|null{
     if(!draft||draft.submitted)return null;
     const state=callbacks.read();
     if(!state)return null;
@@ -395,19 +402,33 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     // location remains exact and visible if the proposed snap would block a door.
     const candidate=snappedCheck.valid?snapped:original;
     const result=snappedCheck.valid?snappedCheck:checkFurniturePlacement(state,original);
-    draft.target={x:candidate.x,z:candidate.z};
+    draft.target={x:candidate.x,z:candidate.z};draft.rotation=candidate.rotation;
     callbacks.preview(result.valid);
-    controls.dataset.valid=String(result.valid);
+    controls.dataset.valid=String(result.valid);controls.querySelector('.furnish-placebox')?.setAttribute('data-valid',String(result.valid));
     placeHint.textContent=(result.valid?'🟢 ':'🔴 ')+result.reason+
       ' · '+candidate.x.toFixed(2)+' / '+candidate.z.toFixed(2)+
       ' · '+draft.rotation*90+'°';
     apply.disabled=!result.valid;
     const surface=isSurfaceDevice(candidate.sku)&&speakerMountAt(state.furnishing,candidate);
     if(isSurfaceDevice(candidate.sku))placeHint.textContent=surface?'Можно поставить: '+surface.label:'Выбери свободное место на столе, тумбе или комоде';
-    return {...draft.target,y:surface?surface.y:undefined};
+    if(candidate.sku===DOG_STAIRS)placeHint.textContent=result.valid?'🟢 Верделл сможет подняться. Нажми «Установить».':'🔴 '+result.reason+' · воспользуйся подбором места';
+    return {...draft.target,y:surface?surface.y:undefined,rotation:candidate.rotation};
+  }
+  function autoPlace(next=true){
+    if(!draft||draft.submitted||draft.item.sku!==DOG_STAIRS)return;
+    const state=callbacks.read();if(!state)return;
+    const previous=draft.target?{...draft.item,...draft.target,rotation:draft.rotation}:undefined;
+    const base={...draft.item,x:previous?.x??0,z:previous?.z??0,rotation:draft.rotation};
+    const target=findDogStairPlacement(state,base,'x'in draft.item?draft.item:undefined,next?previous:undefined,stairSeen);
+    if(!target){stairSeen=[];placeHint.textContent=apply.disabled?'Нет свободного места у кровати. Освободи пол у её края.':'Других подходящих мест нет. Можно установить лесенку здесь или повторить подбор.';return;}
+    stairSeen.push(target);
+    draft.target={x:target.x,z:target.z};draft.rotation=target.rotation;callbacks.movePreview?.(target.x,target.z,target.rotation);callbacks.preview(true);controls.dataset.valid='true';controls.querySelector('.furnish-placebox')?.setAttribute('data-valid','true');apply.disabled=false;
+    placeHint.textContent='🟢 Место проверено: ступеньки к кровати, проход свободен. Нажми «Установить».';
+    auto.textContent='🐾 Другое подходящее место';
   }
   function turn(amount:number){
     if(!draft||draft.submitted)return;
+    if(draft.item.sku===DOG_STAIRS){autoPlace();return;}
     draft.rotation=((draft.rotation+amount+4)%4) as Rotation;
     callbacks.rotate(draft.rotation);
   }
@@ -440,7 +461,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   controls.querySelector('[data-turn-left]')!.addEventListener('click',()=>turn(-1));
   controls.querySelector('[data-turn-right]')!.addEventListener('click',()=>turn(1));
   controls.querySelector('[data-place-cancel]')!.addEventListener('click',cancel);
-  apply.addEventListener('click',submit);
+  apply.addEventListener('click',submit);auto.addEventListener('click',()=>autoPlace());
   function hideCatalog(){invalidatePreviews();lastViewKey='';root.hidden=true;}
   root.querySelector('[data-furnish-close]')!.addEventListener('click',hideCatalog);
   tabs.forEach(button=>button.addEventListener('click',()=>{
@@ -454,6 +475,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     refresh,acknowledge,setTarget,
     tick(){if(!root.hidden && tab==='delivery')refresh();},
     isPlacing:()=>draft!==null,
+    reposition(id:number){const item=callbacks.read()?.furnishing.placed.find(row=>row.id===id);if(!item)return;tab='placed';begin(item,item.rotation);},
     selectPlaced(id:number){
       const state=callbacks.read();
       if(!state)return;

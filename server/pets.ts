@@ -509,7 +509,7 @@ export function applyPetAction(
     const now=Math.floor(gameMinutes(next.clock));
     if(data.routine)data.position=sampleWalk(data.routine.route,Math.max(0,now-data.routine.startedAt)*PET_SPEED[id]/GAME_MINUTES_PER_REAL_SECOND).from;
     const chosen=chooseDogBed(next,role);
-    if(!chosen)return {ok:false,reason:'Поставь мягкую лесенку высоким краем к свободной кровати, оставив проход'};
+    if(!chosen)return {ok:false,reason:'Нет доступной лесенки у свободной кровати. В меню перестановки лесенки нажми «Подобрать место у кровати»'};
     const {site,route}=chosen,stairs=next.furnishing.placed.find(i=>i.id===site.stairs)!;
     const travel=Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED[id]);
     data.routine={kind:'bedTogether',target:0,startedAt:now,until:now+travel+90,route,goal:site.approach,equipment:petEquipmentRef(stairs),dogBed:{bed:site.bed,joined:dogBedSleeping(next,site.bed)}};

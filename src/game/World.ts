@@ -307,7 +307,7 @@ export class World {
   private furnishingGhost:THREE.Group|null=null;
   private speakerGhost=false;
   private speakerSurfaceGuides:THREE.Group|null=null;
-  private furnishingPlaceCallback:((x:number,z:number)=>{x:number;z:number;y?:number}|null)|null=null;
+  private furnishingPlaceCallback:((x:number,z:number)=>{x:number;z:number;y?:number;rotation?:Rotation}|null)|null=null;
   private furnishingFootprint:THREE.Mesh|null=null;
   private furnishingOutline:THREE.LineSegments|null=null;
   private furnishingGhostMaterials:THREE.MeshStandardMaterial[]=[];
@@ -2423,7 +2423,7 @@ export class World {
     }
   }
 
-  setFurnishingPick(onTarget:(x:number,z:number)=>{x:number;z:number;y?:number}|null,onItem:(id:number)=>void):void {
+  setFurnishingPick(onTarget:(x:number,z:number)=>{x:number;z:number;y?:number;rotation?:Rotation}|null,onItem:(id:number)=>void):void {
     this.furnishingPlaceCallback=onTarget;
     this.furnishingItemCallback=onItem;
   }
@@ -2461,7 +2461,7 @@ export class World {
     const first=this.speakerGhost&&this.household?speakerSurfaces(this.household.furnishing)[0]:undefined;
     const a=(first?.rotation??0)*Math.PI/2;
     const target=first?this.furnishingPlaceCallback?.(first.x+first.u*Math.cos(a)+first.v*Math.sin(a),first.z-first.u*Math.sin(a)+first.v*Math.cos(a)):this.furnishingPlaceCallback?.(13.45,-5.65);
-    if(target)this.furnishingGhost.position.set(target.x,target.y??.04,target.z);
+    if(target){this.furnishingGhost.position.set(target.x,target.y??.04,target.z);if(target.rotation!==undefined)this.furnishingGhost.rotation.y=target.rotation*Math.PI/2;}
   }
 
   turnFurnishingPlacement(rotation:Rotation):void {
@@ -2469,8 +2469,10 @@ export class World {
     if(!ghost)return;
     ghost.rotation.y=rotation*Math.PI/2;
     const newTarget=this.furnishingPlaceCallback?.(ghost.position.x,ghost.position.z);
-    if(newTarget)ghost.position.set(newTarget.x,newTarget.y??.04,newTarget.z);
+    if(newTarget){ghost.position.set(newTarget.x,newTarget.y??.04,newTarget.z);if(newTarget.rotation!==undefined)ghost.rotation.y=newTarget.rotation*Math.PI/2;}
   }
+
+  moveFurnishingPreview(x:number,z:number,rotation:Rotation):void{const ghost=this.furnishingGhost;if(!ghost)return;ghost.position.set(x,.04,z);ghost.rotation.y=rotation*Math.PI/2;this.setFollowPlayer(false);this.inspected=null;const yaw=rotation*Math.PI/2,target=new THREE.Vector3(x-Math.sin(yaw)*.65,.45,z-Math.cos(yaw)*.65);this.cameraMove={target,position:new THREE.Vector3(x+Math.sin(yaw)*2.1+Math.cos(yaw)*1.7,5.3,z+Math.cos(yaw)*2.1-Math.sin(yaw)*1.7)};}
 
   setFurnishingValidity(valid:boolean):void {
     const tint=valid?0x36be73:0xe45555;
@@ -2501,7 +2503,7 @@ export class World {
     if(!point)return;
     const selected=this.furnishingPlaceCallback?.(
       Math.round(point.x*100)/100,Math.round(point.z*100)/100);
-    if(selected)this.furnishingGhost.position.set(selected.x,selected.y??.04,selected.z);
+    if(selected){this.furnishingGhost.position.set(selected.x,selected.y??.04,selected.z);if(selected.rotation!==undefined)this.furnishingGhost.rotation.y=selected.rotation*Math.PI/2;}
   }
 
   endFurnishingPlacement():void {

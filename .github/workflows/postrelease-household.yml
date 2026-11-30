@@ -59,6 +59,13 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-social-scroll-074.mjs
       - run: node --import tsx scripts/qa-education-postrelease.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: education-ui-visual
+          path: /tmp/simourhome-education-ui/
+          if-no-files-found: warn
+          retention-days: 7
   candidate:
     needs: [focused, visual, social-ui]
     runs-on: ubuntu-24.04

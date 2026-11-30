@@ -19,6 +19,7 @@ async function run(mode){
    const p=manualDogBedPlan(s,'alina');assert.ok(p);
    Object.assign(s.characters.alina,p.placement.owner);s.pets.verdell.position={...p.site.approach};
   }
+  if(mode==='stairs'){s.furnishing.stored.push({id:999,sku:'pet-bed-stairs',finish:'sage'});s.furnishing.nextId=1000;}
   openServerFiles(dir).save(s);
   server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:2,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
   page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -40,6 +41,16 @@ async function run(mode){
   await page.waitForFunction(role=>window.__packets.some(p=>p.type==='ready'&&p.role===role),role);
   await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
   await page.waitForFunction(()=>!!document.querySelector('#game-canvas')?.dataset.yardQA,undefined,{timeout:40000});
+  if(mode==='stairs'){
+   await page.locator('#phone-btn').tap();await page.locator('[data-phone-app=furnishing]').tap();
+   await page.locator('#furnishing-overlay [data-tab=storage]').tap();
+   await page.locator('[data-furniture-id=999]').getByRole('button',{name:/Разместить/}).tap();
+   const placement=page.locator('#furnishing-placement');await placement.waitFor({state:'visible'});
+   const install=placement.locator('[data-place-apply]');assert.ok(await install.isEnabled());
+   await page.waitForTimeout(1600);await page.screenshot({path:join(out,'06-stairs-preview.png')});
+   await install.tap();await page.waitForFunction(()=>window.__packets.some(p=>p.type==='snapshot'&&p.state.furnishing.placed.some(i=>i.id===999)),undefined,{timeout:15000});
+   await page.locator('[data-furnish-close]').tap();await page.screenshot({path:join(out,'07-stairs-installed.png')});
+  }
   await page.locator('#pets-btn').click();await page.locator('.pet-tab').filter({hasText:'Верделл'}).click();
   if(mode==='bed'){
    const button=page.getByRole('button',{name:/Уложить на кровать/});await button.scrollIntoViewIfNeeded();
@@ -52,6 +63,11 @@ async function run(mode){
    await page.waitForFunction(()=>{const c=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose);return c.inspected==='verdell'&&!c.moving;},undefined,{timeout:35000,polling:200});
    await page.screenshot({path:join(out,'03-bed-rest.png')});
    await page.waitForFunction(()=>window.__packets.some(p=>p.type==='task_ended'&&p.outcome==='completed'),undefined,{timeout:30000});
+  }else if(mode==='stairs'){
+   const button=page.getByRole('button',{name:/Позвать спать вместе/});await button.scrollIntoViewIfNeeded();await button.tap();
+   await page.waitForFunction(()=>window.__packets.some(p=>p.type==='snapshot'&&p.state.pets.verdell.routine?.kind==='bedTogether'),undefined,{timeout:15000});
+   await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA);return q.pets.verdell.bed.progress>.99;},undefined,{timeout:90000,polling:150});
+   await page.screenshot({path:join(out,'08-stairs-dog-on-bed.png')});
   }else{
    await page.locator('details').filter({hasText:'Дрессировка'}).locator('summary').click();
    await page.getByRole('button',{name:/Сидеть/}).click();
@@ -69,4 +85,4 @@ async function run(mode){
  }catch(e){if(page)console.error('HOUSEHOLD_FAILURE',await page.evaluate(()=>({qa:document.querySelector('#game-canvas')?.dataset.yardQA,packets:window.__packets?.filter(p=>['ready','snapshot','error','task_started','task_ended'].includes(p.type)).slice(-4).map(p=>p.state?{type:p.type,role:p.role,characters:p.state.characters,pets:p.state.pets}:p),arrivals:window.__arrivals?.slice(-2)})).catch(()=>null));if(page)await page.screenshot({path:join(out,mode+'-failure.png')}).catch(()=>{});throw e;}
  finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
 }
-try{await run('bed');await run('training');console.log('HOUSEHOLD VISUAL OK');}finally{writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}
+try{await run('stairs');await run('bed');await run('training');console.log('HOUSEHOLD VISUAL OK');}finally{writeFileSync(join(out,'report.json'),JSON.stringify(report,null,2));await browser.close();}

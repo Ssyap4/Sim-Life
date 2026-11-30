@@ -11,7 +11,7 @@ import {
 import type { GameState } from './shared/protocol';
 import { catPerchCandidates } from './shared/CatPerches';
 import {petBeds,petScratchers} from './shared/petFurniture';
-import {dogBedSites} from './shared/dogBed';
+import {DOG_STAIRS,dogStairUsable} from './shared/dogBed';
 import { petWish } from './shared/petWishes';
 
 /** Small touch-friendly family panel driven by persistent server state. */
@@ -23,6 +23,7 @@ export function renderPetChoices(
   send: (id: PetId, action: PetAction) => boolean,
   manualPlay?:()=>void,
   role?:import('./shared/protocol').CharacterId,
+  adjustStairs?:(id:number)=>void,
 ): void {
   const tabs = document.createElement('div');
   tabs.className = 'pet-tabs';
@@ -158,8 +159,9 @@ export function renderPetChoices(
     { action: 'brush', icon: '🪮', hint: 'Уход за шерстью и привязанность', disabled: false },
 
   ];
-  const hasStairs=state.furnishing.placed.some(i=>dogBedSites(state,i).length>0);
-  if(selected==='verdell')actions.unshift({action:stats.routine?.kind==='bedTogether'?'leaveBed':'bedTogether',icon:'🛏️',hint:stats.routine?.dogBed?.awaitingPlacement?'Алина и Верделл идут к кровати':role==='alina'&&!hasStairs?'Алина поднимет Верделла на кровать · лесенка не нужна':'Мягкая лесенка у кровати · Верделл отдыхает рядом с вами',disabled:!!stats.routine?.dogBed?.awaitingPlacement||stats.routine?.kind!=='bedTogether'&&role!=='alina'&&!hasStairs});
+  const stairs=selected==='verdell'?state.furnishing.placed.filter(i=>i.sku===DOG_STAIRS):[];
+  const hasStairs=stairs.some(i=>dogStairUsable(state,i));
+  if(selected==='verdell')actions.unshift({action:stats.routine?.kind==='bedTogether'?'leaveBed':'bedTogether',icon:'🛏️',hint:stats.routine?.dogBed?.awaitingPlacement?'Алина и Верделл идут к кровати':role==='alina'&&!hasStairs?'Алина поднимет Верделла на кровать · лесенка не нужна':hasStairs?'Лесенка доступна · Верделл отдыхает рядом с вами':stairs.length?'Лесенка стоит неудобно · подбери место у кровати':'Нужна мягкая лесенка из зоомагазина',disabled:!!stats.routine?.dogBed?.awaitingPlacement||stats.routine?.kind!=='bedTogether'&&role!=='alina'&&!hasStairs});
   if(capacity)actions.unshift({action:'loadFeeder',icon:'🥣',hint:'Загрузить сухой корм в бункер · '+reserve+'/'+capacity,disabled:reserve>=capacity||dryRefills(state,selected)<=0});
   // These are new server-owned routes, not copies of the existing pet/play actions.
   actions.unshift({
@@ -196,6 +198,7 @@ export function renderPetChoices(
     const rows=actions.filter(row=>ids.includes(row.action));
     if(!rows.length)continue;
     const heading=document.createElement('div');heading.className='menu-section-label';heading.textContent=label;container.append(heading);
+    if(label==='Отдых и привычки'&&selected==='verdell'&&!hasStairs&&stairs.length&&adjustStairs){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='🐾 Подобрать место для лесенки';b.onclick=()=>adjustStairs(stairs[0].id);container.append(b);}
     for(const row of rows){
     const button = document.createElement('button');
     button.type = 'button';

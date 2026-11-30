@@ -1460,6 +1460,7 @@ const furnishing=createFurnishingUI(
       world.beginFurnishingPlacement(item.sku,item.finish,rotation);
     },
     rotate:rotation=>world.turnFurnishingPlacement(rotation),
+    movePreview:(x,z,rotation)=>world.moveFurnishingPreview(x,z,rotation),
     preview:valid=>world.setFurnishingValidity(valid),
     cancel:()=>world.endFurnishingPlacement(),
     message:notify,
@@ -1578,7 +1579,7 @@ function openPetActions(pet: PetId | null = null): void {
         statusEl.textContent = 'Ухаживаем за питомцем…';
       }
       return sent;
-    },openCatPlay,active);
+    },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);});
 }
 
 function openPetBowlActions(pet: PetId): void {

@@ -1619,3 +1619,9 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 
 .education-card>summary{cursor:pointer;min-height:44px;padding:8px 2px;font-weight:750;color:#35524a;box-sizing:border-box;}
 .education-card[open]>summary{border-bottom:1px solid #e4dfcf;}
+
+.education-panel .education-button{min-height:44px;line-height:1.35;}
+.education-panel .education-tabs{grid-template-columns:repeat(3,minmax(0,1fr));}
+.education-panel .education-card>small{font-size:12px;}
+.education-panel .education-compact>button{font-size:13px;}
+.study-question>small{font-size:12px;line-height:1.35;}
