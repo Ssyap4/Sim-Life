@@ -76,6 +76,7 @@ export function validEmotionalHistory(value:unknown):boolean{
 export function recordCompletedActivity(s:GameState,role:CharacterId,c:TimedCommand):void{
  if(c.type==='pet_action'&&['pet','play','brush'].includes(c.action))recordEmotion(s,role,c.pet===PERSONALITIES[role].pet?'favoritePet':'pet');
  else if(c.type==='together')recordEmotion(s,role,(c.action==='breakfastCare'||c.action==='breakfastBed')?'familyBreakfast':c.action==='yardCoffee'?'familyCoffee':c.action==='nearTalk:goodMorning'?'quietMorning':c.action==='nearTalk:goodNight'?'cozyEvening':['nearTalk:listen','nearTalk:compliment','nearTalk:welcomeHome','nearTalk:listenWithoutAdvice','nearTalk:shareLoad'].includes(c.action)?'familyCare':'together');
+ else if((c.type==='cook'&&c.drinkSeat||c.type==='eat')&&c.recipe==='blackTeaCup')recordEmotion(s,role,'teaMoment');
  else if(c.type==='study')recordEmotion(s,role,'study');
  else if(c.type==='vanity_care')recordEmotion(s,role,'selfCare');
  else if(c.type==='read_book')recordEmotion(s,role,'readingMoment');
@@ -98,7 +99,7 @@ export function leisureKind(c:TimedCommand):Preference{
  if(c.type==='play_game')return 'games';
  if(c.type==='computer_video'||c.type==='free_tv')return 'video';
  if(c.type==='read_book')return 'reading';
- if(c.type==='cook')return 'cooking';
+ if(c.type==='cook')return c.drinkSeat&&c.recipe==='blackTeaCup'?'rest':'cooking';
  if(c.type==='vanity_care')return 'care';
  if(c.type==='pet_action')return 'pet';
  if(c.type==='act'||c.type==='furniture_use'){

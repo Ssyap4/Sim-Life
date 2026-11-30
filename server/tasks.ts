@@ -171,6 +171,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if (id === 'watchTv' || id === 'tvMusic') return planTask({type:'free_tv'});
     if (id === 'sofaMovie') return planTask({type:'movie',genre:'comedy'});
     if (id === 'sofaRead') return planTask({type:'read_book',book:'prince'});
+    if (id === 'kitchenTea') return planTask({type:'cook',recipe:'blackTeaCup',drinkSeat:'table'});
     const actionId = id as ActionId;
     const action = ACTIONS[actionId];
     if (command.computer !== undefined && (action.item !== 'desk' || !computerDevice(command.computer))) return null;

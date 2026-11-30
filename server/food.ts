@@ -71,7 +71,7 @@ export function applyFoodAction(source: GameState, role: CharacterId, command: F
     const portion=consumeReadyPortion(state,'meal',id,'table',freshlyCooked);
     if (!portion) return { ok: false, reason: 'Это блюдо уже испортилось' };
     actor.hunger = Math.min(100, actor.hunger + meal.hunger);
-    const effect=foodQualityEffect(portion.quality,meal.mood);
+    const effect=foodQualityEffect(portion.quality,meal.mood,id==='blackTeaCup'?8:0);
     if(!isHomeDrink(id))foodIllness(state,role,portion.quality,random);
     recordEmotion(state,role,effect.fun<0?'mealBad':'mealGood');
     actor.mood = Math.max(0,Math.min(100,actor.mood+effect.mood));

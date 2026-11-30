@@ -761,12 +761,13 @@ export function createHomeSessions(hooks: Hooks) {
       const id=home.furnitureId;
       const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah'].includes(command.action);
       const hookah=command?.type==='act'&&command.actionId==='yardHookahSolo'||command?.type==='together'&&command.action==='yardHookah';
-      if(!fixed&&id===undefined)return error(socket,'Место отдыха недоступно');
+      const tableRest=command?.type==='act'&&command.actionId==='tableRest'||command?.type==='furniture_use'&&command.action==='tableRest';
+      if(!fixed&&!tableRest&&id===undefined)return error(socket,'Место отдыха недоступно');
       // Credit a bounded fraction of the existing reward for actual seated time.
       const strength=restStrength(s);
       const action=command?.type==='furniture_use'?command.action:home.pair?.item;
-      if(!fixed&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
-      const restCommand:TimedCommand=fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
+      if(!fixed&&!tableRest&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
+      const restCommand:TimedCommand=tableRest?command!:fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
       const next=structuredClone(before);
       accrueRest(next,s,member,strength);
       next.revision++;
@@ -926,7 +927,9 @@ export function createHomeSessions(hooks: Hooks) {
         for(const participant of [...session.participants]){
           const id=participant.packet.home?.furnitureId;
           const fixed=command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command.type==='together'&&['yardRest','yardHookah'].includes(command.action);
-          if(hooks.state().world.places[participant.role]!=='home'||!fixed&&(id===undefined||!hooks.state().furnishing.placed.some(i=>i.id===id&&(i.sku==='oasis-terrace'||i.sku==='oasis-pool'))))
+          const tableRest=command.type==='act'&&command.actionId==='tableRest'||command.type==='furniture_use'&&command.action==='tableRest';
+          const invalid=tableRest?!!taskAccessError(hooks.state(),command):!fixed&&(id===undefined||!hooks.state().furnishing.placed.some(i=>i.id===id&&(i.sku==='oasis-terrace'||i.sku==='oasis-pool')));
+          if(hooks.state().world.places[participant.role]!=='home'||invalid)
             cancel(participant.role,'Место отдыха недоступно');
         }
         continue;

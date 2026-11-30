@@ -1,3 +1,4 @@
+import {teaBreakCommand} from './recipeAvailability';
 import { canFurniturePerform, type FurnitureUseAction } from './furnitureUse';
 import { ACTIONS, type ActionId, type CharacterId, type GameState, type TimedCommand } from './protocol';
 
@@ -70,6 +71,7 @@ export function homeHabitCommands(
   }
   for(const habit of homeHabitSuggestions(state,role,turn,recent)){
     if(habit==='kitchenDishes'&&state.dirtyDishes.table+state.dirtyDishes.yardTable===0)continue;
+    if(habit==='kitchenTea'){const command=teaBreakCommand(state,role);if(command)results.push({habit,command});continue;}
     const replacement=furnitureHabits[habit];
     if(!replacement){
       if((habit==='bedMake'||habit==='bedStretch')&&

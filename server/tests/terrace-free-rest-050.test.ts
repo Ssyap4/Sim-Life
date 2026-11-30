@@ -114,3 +114,20 @@ test('short departure preserves only elapsed reward and never pays again',()=>{
   assert.ok(paid>23&&paid<26);r.advance(600000);assert.equal(r.state().characters.vlad.comfort,paid);
  }finally{r.s.dispose();}
 });
+
+test('manual table rest stays seated for conversations and pays the existing reward only once',()=>{
+ const r=rig(true);try{
+  const cmd={type:'act' as const,actionId:'tableRest' as const};
+  for(const role of ['vlad','alina'] as const)Object.assign(r.state().characters[role],homeSeat('table',role).approach);
+  assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));
+  assert.ok(r.s.start(['alina'],planTask(cmd)!,r.sockets.alina));
+  r.advance(10000);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  r.invite('nearTalk:day');r.advance(600000);
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  const paid=r.state().characters.vlad.comfort;assert.ok(Math.abs(paid-25)<1e-8);
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  assert.equal(r.state().characters.vlad.comfort,paid);
+  r.finish('alina');
+ }finally{r.s.dispose();}
+});

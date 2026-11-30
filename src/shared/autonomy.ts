@@ -5,7 +5,7 @@ import { residentEmotion, rankLeisure, PERSONALITIES } from './emotions';
 import { isNotebookDesk } from './furniture';
 import { RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { VITAL_NEEDS, dayPhase, gameMinutes, NEED_INFO, type VitalNeed } from './life';
-import { recipeAvailability } from './recipeAvailability';
+import { recipeAvailability,teaBreakCommand } from './recipeAvailability';
 import { BOOKS, type BookId } from './homeLife';
 import { COMPUTER_GAMES, VIDEO_CLIPS, type VideoClipId } from './computerGames';
 import { furnitureComfort } from './furnitureComfort';
@@ -183,7 +183,7 @@ export function fullLeisureCandidates(state:GameState,role:CharacterId,turn:numb
     {type:'act',actionId:role==='vlad'?'vladStudy':'alinaStudy',computer:device},
     {type:'act',actionId:role==='vlad'?'vladOrder':'alinaConsult',computer:device},
     {type:'act',actionId:'deskJournal',computer:device},
-    {type:'act',actionId:'kitchenTea'},
+    ...(teaBreakCommand(state,role)?[teaBreakCommand(state,role)!]:[]),
     {type:'act',actionId:'sofaMusic'},
     {type:'act',actionId:'tablePlan'},
     {type:'act',actionId:'bathSoak'},

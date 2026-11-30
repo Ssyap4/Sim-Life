@@ -53,3 +53,9 @@ export function recipeAvailability(state: GameState, role: CharacterId,
   if(!fit.ok)return {available:false,effort,reason:fit.reason};
   return {available:true,effort};
 }
+
+/** A real tea break uses stock and the same preparation/carry/drink action as the table UI. */
+export function teaBreakCommand(state:GameState,role:CharacterId):{type:'cook';recipe:'blackTeaCup';drinkSeat:'table'|'yardTable'}|undefined{
+ if(state.world.places[role]!=='home'||!recipeAvailability(state,role,'blackTeaCup').available)return;
+ return {type:'cook',recipe:'blackTeaCup',drinkSeat:state.furnishing.soldFixtures?.includes('table')?'yardTable':'table'};
+}

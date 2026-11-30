@@ -1,3 +1,4 @@
+import {teaBreakCommand} from '../../src/shared/recipeAvailability';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
@@ -7,7 +8,7 @@ import { NEARBY_TALK_TOPICS } from '../../src/shared/socialLife';
 import { gameMinutes } from '../../src/shared/life';
 import { homeSeat } from '../../src/shared/home';
 import { createHomeSessions } from '../homeSessions';
-import { planTask } from '../tasks';
+import { planTask,evaluateTask } from '../tasks';
 
 const residents=['vlad','alina'] as const;
 function fixture(){
@@ -109,4 +110,17 @@ test('opposite dining chairs use actual sitting positions, not walking approache
  assert.equal(nearbyTalkDenial(s,'vlad',positions),undefined);
  s.characters.alina.pose='sleep';
  assert.ok(nearbyTalkDenial(s,'vlad',positions));
+});
+
+test('legacy tea action uses a real portion and refuses empty stock',()=>{
+ const s=initialState();s.pantry.tea=1;s.characters.vlad.fun=20;
+ const command=teaBreakCommand(s,'vlad');assert.ok(command);
+ const plan=planTask({type:'act',actionId:'kitchenTea'});assert.deepEqual(plan?.command,command);
+ const r=evaluateTask(s,'vlad',command);assert.ok(r.ok);
+ assert.equal(r.state.pantry.tea,0);assert.equal(r.state.meals.blackTeaCup,s.meals.blackTeaCup);
+ assert.equal(r.state.dirtyDishes.table,s.dirtyDishes.table+1);
+ assert.ok(r.state.characters.vlad.fun>20);
+ assert.equal(teaBreakCommand(r.state,'vlad'),undefined);
+ assert.equal(evaluateTask(r.state,'vlad',command).ok,false);
+ s.furnishing.soldFixtures=['table'];assert.equal(teaBreakCommand(s,'vlad')?.drinkSeat,'yardTable');
 });

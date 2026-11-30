@@ -53,7 +53,7 @@ export function wishAtStart(state:GameState,role:CharacterId,command:CompletedCo
     if(w.id==='vanity-compliment')return command.type==='together'&&command.action==='nearTalk:careLook';
     if(c.type==='act'||c.type==='furniture_use')return (c.type==='act'?c.actionId:c.action)===action;
     if(w.id==='favorite-meal'&&command.type==='together'&&['eat','takeout','bring'].includes(command.action))return (c.type==='eat'&&['eat','bring'].includes(command.action)&&command.item===c.recipe)||(c.type==='eat_takeout'&&command.action==='takeout'&&command.item===c.item);
-    if(c.type==='cook'||c.type==='eat')return command.type===c.type&&'recipe' in command&&command.recipe===c.recipe;
+    if(c.type==='cook'||c.type==='eat')return command.type===c.type&&'recipe' in command&&command.recipe===c.recipe&&(!c.drinkSeat||!!command.drinkSeat);
     if(c.type==='eat_takeout')return command.type==='eat_takeout'&&command.item===c.item;
     if(c.type==='pet_action')return command.type==='pet_action'&&command.pet===c.pet&&command.action===c.action;
     return false;

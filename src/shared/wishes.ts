@@ -1,7 +1,7 @@
 import {RESORT_MEDIA,resortAccess,resortService} from './resort';
 import {petAway} from './grooming';
 import {favoriteFood,favoriteBonusReady} from './foodTastes';
-import {recipeAvailability} from './recipeAvailability';
+import {recipeAvailability,teaBreakCommand} from './recipeAvailability';
 import {isCatchRecipe} from './lake';
 import {holidayRecipeOpen} from './recipeAvailability';
 /** Contextual, actionable Sims-style wishes (no fake XP, spending or server state). */
@@ -28,7 +28,7 @@ export type WishCommand =
   | {type:'together';action:'sofaTalk'|'yardRest'|'musicTogether'|'nearTalk:careLook'}
   | {type:'local_activity';action:'dog';station:'park-dog'}
   | {type:'local_activity';action:import('./resort').ResortAction;station:`resort-${string}`}
-  | {type:'cook'|'eat';recipe:RecipeId}
+  | {type:'cook'|'eat';recipe:RecipeId;drinkSeat?:'table'|'yardTable'}
   | {type:'eat_takeout';item:TakeoutId}
   | {type:'pet_action';pet:PetId;action:'pet'}
   | FurnitureUseCommand;
@@ -107,10 +107,10 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
         break;
       case 'fun':{
         command=(role==='vlad'?furniture(state,'desk','deskGames'):furniture(state,'sofa','sofaMusic'))
-          ??furniture(state,'sofa','sofaMusic')??{type:'act',actionId:'kitchenTea'};
-        const action=command.type==='furniture_use'?command.action:
-          command.type==='act'?command.actionId:'';
-        cta=action==='sofaMusic'?'Послушать музыку':action==='kitchenTea'?'Выпить чаю':'Поиграть';
+          ??furniture(state,'sofa','sofaMusic')??teaBreakCommand(state,role);
+        const action=command?.type==='furniture_use'?command.action:
+          command?.type==='act'?command.actionId:command?.type==='cook'?'kitchenTea':'';
+        cta=action==='sofaMusic'?'Послушать музыку':action==='kitchenTea'?'Выпить чаю':command?'Поиграть':'Нет доступного занятия';
         detail='Досуг: '+value+'%. Выбранное занятие действительно восполняет досуг.';
         break;
       }
@@ -179,7 +179,7 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   }
   add('reading','📖','Почитать для себя','Хочется немного времени с интересной книгой.','Почитать',!state.furnishing.soldFixtures?.includes('sofa')?{type:'act',actionId:'sofaRead'}:undefined);
   if(state.characters[role].energy>=35) {
-    add('tea-break','🍵','Уютное чаепитие','Хочется спокойно посидеть с чашкой чая.','Заварить чай',state.pantry.tea>0?{type:'act',actionId:'kitchenTea'}:undefined);
+    add('tea-break','🍵','Уютное чаепитие','Хочется спокойно посидеть с чашкой чая.','Заварить чай',teaBreakCommand(state,role));
     if(state.dirtyDishes.table+state.dirtyDishes.yardTable>0)
       add('cozy-home','🧽','Освободить стол','После еды хочется вернуть дому уют.','Помыть посуду',{type:'act',actionId:'kitchenDishes'});
   }

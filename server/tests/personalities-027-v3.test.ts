@@ -29,7 +29,8 @@ test('0.27 v3: hundreds of normal household decisions stay varied, valid and do 
       assert.ok(suitable,'At least one reachable real habit for '+role+' decision '+i);
       signatures[role].add(suitable.habit);
       recent=[...recent.filter(id=>id!==suitable.habit),suitable.habit].slice(-3);
-      assert.ok(['act','furniture_use'].includes(suitable.command.type));
+      if(suitable.habit==='kitchenTea')assert.deepEqual(suitable.command,{type:'cook',recipe:'blackTeaCup',drinkSeat:'table'});
+      else assert.ok(['act','furniture_use'].includes(suitable.command.type));
     }
     assert.ok(signatures[role].size>=4,role+' should not stick to one or two chores');
   }

@@ -994,7 +994,7 @@ const thoughts=createThoughtUI(document.querySelector<HTMLElement>('#thought-doc
     if(command.type==='sleep_start')return net.startSleep(command.mode);
     if(command.type==='act')return net.perform(command.actionId);
     if(command.type==='furniture_use')return net.furnitureUse(command);
-    if(command.type==='cook'||command.type==='eat')return net.food(command.type,command.recipe);
+    if(command.type==='cook'||command.type==='eat')return net.food(command.type,command.recipe,undefined,command.drinkSeat);
     if(command.type==='eat_takeout')return net.eatTakeout(command.item);
     if(command.type==='pet_action')return net.petAction(command.pet,command.action);
     return false;
