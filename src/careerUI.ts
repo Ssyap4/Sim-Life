@@ -81,7 +81,10 @@ function taskCard(state: GameState, role: CharacterId, send: Submit, device: Com
       () => send({type:'career_approach',nonce:task.nonce}));
     action.dataset.careerApproach = '';
     card.append(action);
-  } else if (task.phase === 'walking') card.append(node('p','Персонаж идёт к рабочему месту…'));
+  } else if (task.phase === 'walking') {
+    card.append(node('p','Персонаж идёт к рабочему месту…'));
+    if(task.arrival)card.append(button('Повторить подход',()=>send({type:'career_approach',nonce:task.nonce})));
+  }
   else if (task.phase === 'checking') {
     const checks = WORK_CHECKS[event.id];
     const check = checks[task.checkStep ?? 0];

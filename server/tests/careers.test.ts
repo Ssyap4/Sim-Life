@@ -150,6 +150,28 @@ test('Task choices, timed approach and interactive validation are server-owned a
   assert.equal(state.education.characters.vlad.xp.technology,xp);
 });
 
+test('Verified career arrival cannot become ready by time alone and rejects obsolete route tickets',()=>{
+  let state=start('it');const nonce=state.careers.residents.vlad.shift!.task!.nonce;
+  const origin={x:state.characters.vlad.x,z:state.characters.vlad.z};
+  const first=applyCareer(state,'vlad',{type:'career_approach',nonce},now(state),false,false,true);
+  assert.ok(first.ok);state=first.state;
+  const task=state.careers.residents.vlad.shift!.task!,ticket=task.arrival!;
+  assert.equal(task.phase,'walking');assert.ok(ticket);
+  assert.deepEqual({x:state.characters.vlad.x,z:state.characters.vlad.z},origin);
+  tick(state,task.readyAt);
+  assert.equal(state.careers.residents.vlad.shift!.task!.phase,'walking');
+  assert.equal(applyCareer(state,'vlad',{type:'career_choose',nonce,choice:0},now(state)).ok,false);
+  const retry=applyCareer(state,'vlad',{type:'career_approach',nonce},now(state),false,false,true);
+  assert.ok(retry.ok);state=retry.state;const next=state.careers.residents.vlad.shift!.task!.arrival!;
+  assert.notEqual(next.id,ticket.id);
+  assert.equal(applyCareer(state,'vlad',{type:'career_arrive',nonce,arrivalId:ticket.id},now(state)).ok,false);
+  assert.equal(applyCareer(state,'alina',{type:'career_arrive',nonce,arrivalId:next.id},now(state)).ok,false);
+  state=command(state,'vlad',{type:'career_arrive',nonce,arrivalId:next.id});
+  assert.equal(state.careers.residents.vlad.shift!.task!.phase,'ready');
+  assert.deepEqual({x:state.characters.vlad.x,z:state.characters.vlad.z},next.target);
+  assert.equal(applyCareer(state,'vlad',{type:'career_arrive',nonce,arrivalId:next.id},now(state)).ok,false);
+});
+
 test('Time, outcome, priorities and overtime determine base pay and bonus exactly once', () => {
   let state=start('it');
   for (let i=0;i<4;i++) {
@@ -351,7 +373,7 @@ test('Two live residents share wages, keep their own tasks, vote on speed and re
   const session=hire('it',0,60);
   files.save(command(session,'alina',{type:'career_hire',career:'marketing'}));
   let ms=0;
-  let server=await startServer({port:0,dataDir:dir,lifeClock:{now:()=>ms,tickMs:15}});
+  let server=await startServer({port:0,dataDir:dir,requireSoloArrival:true,lifeClock:{now:()=>ms,tickMs:15}});
   try {
     const vlad=await connect(server.port,'vlad',files.access.vlad);
     const alina=await connect(server.port,'alina',files.access.alina);
@@ -366,7 +388,11 @@ test('Two live residents share wages, keep their own tasks, vote on speed and re
     vlad.send({type:'career_approach',nonce:alice.nonce});
     await vlad.take('error');
     alina.send({type:'career_approach',nonce:alice.nonce});
-    await alina.take('world_path',p=>p.place==='home'&&p.role==='alina');
+    const route=await alina.take('world_path',p=>p.place==='home'&&p.role==='alina');
+    assert.ok(route.careerArrival);
+    alina.send({type:'career_choose',nonce:alice.nonce,choice:0});await alina.take('error');
+    vlad.send({type:'career_arrive',...route.careerArrival});await vlad.take('error');
+    alina.send({type:'career_arrive',...route.careerArrival});
     ms+=24_000;
     await alina.take('snapshot',p=>p.state.careers.residents.alina.shift?.task?.phase==='ready');
     await server.close();

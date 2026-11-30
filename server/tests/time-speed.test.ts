@@ -273,3 +273,28 @@ test('Midnight at x3 expires food and a reward, resets daily cups, and bills the
   assert.equal(state.money,seed.money-1500);
  }finally{for(const socket of sockets)await socket.close();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+test('081 sleep recovery and shared acceleration wait for actual arrival; cancel and stale confirmation cannot start sleep',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sleep-arrival-081-')),files=openServerFiles(dir),s=initialState();
+ s.autonomy={vlad:'off',alina:'off'};s.characters.vlad.energy=20;s.characters.alina.energy=20;files.save(s);
+ let ms=0;const server=await startServer({port:0,dataDir:dir,requireSoloArrival:true,lifeClock:{now:()=>ms,tickMs:15},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const sockets:Connection[]=[];
+ try{
+  const a=await connection(server.port),b=await connection(server.port);sockets.push(a,b);
+  a.send({type:'auth',role:'vlad',code:files.access.vlad});b.send({type:'auth',role:'alina',code:files.access.alina});await a.next('ready');await b.next('ready');
+  a.send({type:'sleep_start',mode:'full'});const first=await a.next('task_started',p=>p.role==='vlad'&&p.command.type==='sleep_approach');
+  assert.equal(first.arrivalGroup,-first.taskId);
+  b.send({type:'pair_arrival',taskId:first.taskId,group:first.arrivalGroup});ms+=20000;
+  await a.next('snapshot',p=>gameMinutes(p.state.clock)>gameMinutes(s.clock));
+  assert.equal(files.load().characters.vlad.pose,'idle');assert.ok(files.load().characters.vlad.energy<=20);
+  a.send({type:'cancel_task',taskId:first.taskId});await a.next('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');
+  a.send({type:'sleep_start',mode:'full'});const v=await a.next('task_started',p=>p.role==='vlad'&&p.taskId!==first.taskId);
+  b.send({type:'sleep_start',mode:'half'});const al=await b.next('task_started',p=>p.role==='alina');
+  a.send({type:'pair_arrival',taskId:first.taskId,group:first.arrivalGroup});
+  a.send({type:'pair_arrival',taskId:v.taskId,group:v.arrivalGroup});
+  await a.next('time_status',p=>p.status.sleepers.vlad==='full'&&p.status.multiplier===1&&!p.status.sleepers.alina);
+  assert.notEqual(files.load().characters.alina.pose,'sleep');
+  b.send({type:'pair_arrival',taskId:al.taskId,group:al.arrivalGroup});
+  await a.next('time_status',p=>p.status.sleepers.alina==='half'&&p.status.multiplier===2);
+  assert.equal(files.load().characters.alina.pose,'sleep');
+ }finally{for(const socket of sockets)await socket.close();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

@@ -1220,8 +1220,16 @@ const net = new LiveConnection({
     drawTaskPanel();
     renderPause();
   },
-  onWorldPath(role, place, path, station) {
+  onWorldPath(role, place, path, station,careerArrival) {
     if (!active || world.place !== place) return;
+    if(careerArrival){
+      const target=path.at(-1);
+      const walking=target&&world.runVerifiedPath(role,target,()=>{
+        if(role===active&&world.place===place)net.career({type:'career_arrive',...careerArrival});
+      });
+      if(!walking&&role===active)notify('Не удалось подойти к рабочему месту. Попробуй ещё раз.');
+      return;
+    }
     const target = stationById(place, station);
     world.runLocationPath(role, path, station, () => {
       if (role === active && target && world.place === place) locationUI.visit(target);

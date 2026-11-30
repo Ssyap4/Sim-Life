@@ -61,6 +61,7 @@ test('single bed rejects simultaneous occupancy and another bed remains selectab
  state.furnishing.placed=[placed('bed-solo',1,13,-5.7)];state.furnishing.nextId=2;
  const single=selectSleepBed(state,'vlad',1);
  assert.ok(single.ok);
+ assert.equal(selectSleepBed(state,'alina',1,false,new Set([1])).ok,false);
  state.characters.vlad.pose='sleep';state.characters.vlad.sleepingOn=1;
  const rejected=selectSleepBed(state,'alina',1);
  assert.equal(rejected.ok,false);

@@ -46,7 +46,7 @@ import {startServer} from '../server';
 import type {ServerPacket} from '../../src/shared/protocol';
 test('two actual clients alternate course attempts; busy and cancelled attempts grant no rewards',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'agility-net-069-')),files=openServerFiles(dir),s=fixture();s.world.dogWalker=null;delete s.pets.verdell.parkPosition;s.autonomy={vlad:'off',alina:'off'};files.save(s);
- const server=await startServer({port:0,dataDir:dir,testNoCodes:true,taskTimeScale:.07,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});const sockets:WebSocket[]=[];
+ const server=await startServer({port:0,dataDir:dir,testNoCodes:true,taskTimeScale:.07,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});const sockets:WebSocket[]=[];
  async function connect(role:'vlad'|'alina'){
   const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);const inbox:ServerPacket[]=[];ws.on('message',m=>inbox.push(JSON.parse(m.toString())));
   const send=(o:object)=>ws.send(JSON.stringify(o));
@@ -63,7 +63,12 @@ test('two actual clients alternate course attempts; busy and cancelled attempts 
  v.send({type:'cancel_task',taskId:start.taskId});await a.take('task_ended',p=>p.taskId===start.taskId&&p.outcome==='cancelled');
  assert.equal(files.load().world.parkDog?.agility,undefined);assert.equal(files.load().pets.verdell.training,undefined);
  a.send({type:'local_activity',station:'park-dog',action:'dogTunnel'});
- const next=await a.take('task_started',p=>p.role==='alina');await new Promise(r=>setTimeout(r,640));a.send({type:'agility_cue',taskId:next.taskId});v.send({type:'agility_cue',taskId:next.taskId});const own=await a.take('agility_feedback',p=>p.role==='alina');assert.ok(own.quality!==undefined&&own.quality>=5);await v.take('agility_feedback',p=>p.role==='vlad');a.send({type:'agility_cue',taskId:next.taskId});await v.take('task_ended',p=>p.taskId===next.taskId&&p.outcome==='completed');
+ const next=await a.take('task_started',p=>p.role==='alina');assert.equal(next.arrivalGroup,-next.taskId);
+ v.send({type:'pair_arrival',taskId:next.taskId,group:next.arrivalGroup});
+ a.send({type:'agility_cue',taskId:next.taskId});await a.take('error');
+ await new Promise(r=>setTimeout(r,1800));assert.equal(files.load().world.parkDog?.agility,undefined);
+ a.send({type:'pair_arrival',taskId:next.taskId,group:next.arrivalGroup});await a.take('task_active',p=>p.taskId===next.taskId);
+ await new Promise(r=>setTimeout(r,640));a.send({type:'agility_cue',taskId:next.taskId});v.send({type:'agility_cue',taskId:next.taskId});const own=await a.take('agility_feedback',p=>p.role==='alina');assert.ok(own.quality!==undefined&&own.quality>=5);await v.take('agility_feedback',p=>p.role==='vlad');a.send({type:'agility_cue',taskId:next.taskId});await v.take('task_ended',p=>p.taskId===next.taskId&&p.outcome==='completed');
  assert.equal(files.load().world.parkDog?.agility?.attempts,1);assert.equal(files.load().world.parkDog?.agility?.last?.owner,'alina');assert.equal(files.load().world.parkDog?.agility?.last?.helper,'vlad');assert.equal(files.load().world.parkDog?.agility?.last?.cue,own.quality);assert.equal(agilityCueQuality(.38),10);assert.equal(agilityCueQuality(.9),0);assert.equal(files.load().money,s.money);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });

@@ -23,7 +23,7 @@ import { findRoute, nearestClearPoint } from '../src/game/navigation';
 import { unoccupiedDestination } from '../src/game/residentCollision';
 import { practiceXP } from './education';
 
-export const careerCommands = new Set(['career_hire','career_resign','career_start','career_leave','career_overtime','career_promote','career_approach','career_choose','career_verify']);
+export const careerCommands = new Set(['career_hire','career_resign','career_start','career_leave','career_overtime','career_promote','career_approach','career_arrive','career_choose','career_verify']);
 const roles = ['vlad','alina'] as const;
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n)));
 const UNPAID = 30;
@@ -184,7 +184,7 @@ function advanceTask(state: GameState, role: CharacterId, now: number) {
   const task = shift?.task;
   if (!shift || !task) return;
   const p = owner.progress[shift.career]!, event = WORK_EVENT_BY_ID.get(task.event)!;
-  if (task.phase === 'walking' && now >= task.readyAt && now < task.deadline) {
+  if (task.phase === 'walking' && !task.arrival && now >= task.readyAt && now < task.deadline) {
     task.phase = 'ready';
     shift.station = event.station;
   }
@@ -256,7 +256,7 @@ type Result = { ok:false; reason:string } | { ok:true; state:GameState; message:
 const fail = (reason: string): Result => ({ ok:false, reason });
 
 export function applyCareer(source: GameState, role: CharacterId, command: Record<string, unknown>, now: number,
-  occupied = false, partnerOnline = false): Result {
+  occupied = false, partnerOnline = false, requireArrival = false): Result {
   const state = structuredClone(source);
   const owner = state.careers.residents[role];
   const done = (message: string, path?: Point[]): Result => { state.revision++; return { ok:true, state, message, path }; };
@@ -337,7 +337,13 @@ export function applyCareer(source: GameState, role: CharacterId, command: Recor
   const task = shift.task;
   if (!task || task.nonce !== command.nonce || now >= task.deadline || now >= shift.endsAt) return fail('Поручение больше не активно');
   const event = WORK_EVENT_BY_ID.get(task.event)!;
-  if (command.type === 'career_approach' && task.phase === 'new') {
+  if(command.type==='career_arrive'){
+    if(task.phase!=='walking'||!task.arrival||command.arrivalId!==task.arrival.id)return fail('Маршрут уже неактивен');
+    Object.assign(state.characters[role],task.arrival.target,{pose:'idle'});
+    delete task.arrival;task.phase='ready';task.readyAt=now;shift.station=event.station;
+    return done('Рабочее место достигнуто');
+  }
+  if (command.type === 'career_approach' && (task.phase === 'new'||task.phase==='walking'&&!!task.arrival)) {
     const place = state.world.places[role];
     if (command.device !== undefined && (!computerDevice(command.device) || shift.mode !== 'remote'))
       return fail('Неверное рабочее устройство');
@@ -364,10 +370,11 @@ export function applyCareer(source: GameState, role: CharacterId, command: Recor
     let point = origin!;
     const meters = path.reduce((sum,next) => { const length = Math.hypot(next.x-point.x,next.z-point.z); point = next; return sum + length; },0);
     task.readyAt = now + Math.ceil(meters / HOME_WALK_SPEED * GAME_MINUTES_PER_REAL_SECOND);
-    task.phase = meters < .05 ? 'ready' : 'walking';
+    task.phase = requireArrival ? 'walking' : meters < .05 ? 'ready' : 'walking';
+    if(requireArrival){task.arrival={id:state.careers.nextId++,target:{x:destination.x,z:destination.z}};delete shift.station;actor.pose='idle';}
+    else {delete task.arrival;Object.assign(actor,destination,{pose:'idle'});}
     if (task.phase === 'ready') shift.station = event.station;
     if (shift.mode === 'remote') shift.homeDevice = device;
-    Object.assign(actor,destination,{pose:'idle'});
     return done('Подход к рабочему месту',path);
   }
   if (command.type === 'career_verify' && task.phase === 'checking') {
@@ -470,6 +477,7 @@ export function validCareers(value: unknown): value is CareersState {
       (!t.story || CAREER_STORIES[shift.career].some(story=>story.id===t.story && story.events.includes(event.id))) &&
       whole(t.nonce,1) && ['new','walking','ready','checking','working'].includes(t.phase) &&
       whole(t.readyAt) && whole(t.deadline) && t.deadline <= shift.endsAt &&
+      (t.arrival===undefined||!!t.arrival&&t.phase==='walking'&&whole(t.arrival.id,1)&&!!t.arrival.target&&Number.isFinite(t.arrival.target.x)&&Number.isFinite(t.arrival.target.z)) &&
       (t.attempts===undefined || (whole(t.attempts) && t.attempts<=2*(WORK_CHECKS[event.id]?.length??1))) &&
       (t.checkStep===undefined || (whole(t.checkStep) && t.checkStep <= (WORK_CHECKS[event.id]?.length ?? 0))) &&
       (t.wrongAtStep===undefined || (whole(t.wrongAtStep) && t.wrongAtStep < (WORK_CHECKS[event.id]?.length ?? 0))) &&

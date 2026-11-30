@@ -604,25 +604,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         resident.bladder,resident.hunger,resident.hygiene);
       const emergency=urgentPhysicalNeed(state,role);
       if(resident.energy<=50&&energyMostUrgent&&(!emergency||emergency==='energy')){
-        const chosen=selectSleepBed(state,role,undefined,starterBedBusy(role));
-        if(chosen.ok){
-          stopLeisure(role);
-          const next=structuredClone(state);
-          const sleepMode:SleepMode='full';
-          Object.assign(next.characters[role],chosen.bed.approach,
-            {pose:'sleep',sleepingOn:chosen.bed.id,sleepMode,sleepAutomatic:true});
-          next.revision++;
-          try{
-            files.save(next);
-            state=next;
-            sleepers.set(role,sleepMode);
-            autoSleeping.add(role);
-            lastAutoCare.set(role,now);
-            all({type:'snapshot',state});
-            announceTime();
-            continue;
-          }catch(error){console.error('Autonomous sleep could not be saved:',error);}
-        }
+        if(startSleepRequest(role,socket,{mode:'full'},true)){lastAutoCare.set(role,now);continue;}
       }
       let started=false;
       const mostCritical=Math.min(...(['bladder','hunger','energy','hygiene'] as const)
@@ -870,7 +852,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(site.key==='starter:sofa'&&catSeatOverlap(site,site.key,homeSeat('sofa',role).position))return true;
       if(site.key.startsWith('placed:')&&Math.hypot((routine.route.path.at(-1)??routine.route.from).x-site.approach.x,(routine.route.path.at(-1)??routine.route.from).z-site.approach.z)<1.6)return true;
     }
-    return [...running.values()].some(t=>t.plan.command.type==='act'&&['bedSleep','bedNap','bedMake','bedStretch'].includes(t.plan.command.actionId)&&site.key==='starter:bed');
+    return [...running.values()].some(t=>t.plan.command.type==='sleep_approach'?site.key===(t.plan.command.bed==='starter'?'starter:bed':'placed:'+t.plan.command.bed):t.plan.command.type==='act'&&['bedSleep','bedNap','bedMake','bedStretch'].includes(t.plan.command.actionId)&&site.key==='starter:bed');
   }
   const beginTask = (role: CharacterId, socket: WebSocket, plan: TaskPlan, automatic = false): void => {
     if (usesHomeSession(plan.command)) {
@@ -950,7 +932,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const gymTravelMs=fitnessRoute?.ok&&fitnessRoute.path?.length?Math.ceil(pathLengthForTalk({from:position,path:fitnessRoute.path})/HOME_WALK_SPEED*1000)+1000:0;
     const duration = fitnessRoute?.ok?activityMs+gymTravelMs:cleaningRoute?activityMs+Math.ceil(pathLengthForTalk(cleaningRoute)/HOME_WALK_SPEED*1000)+2000:bathRoute?plan.durationMs+bathRoute.travelMs+5000:personalCare ? activityMs + travelBudgetMs
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
-    const arrivalGate=options.requireSoloArrival===true&&(plan.command.type==='local_activity'&&!isDogAgility(plan.command.action)||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -1008,7 +990,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const arrivalTimeoutMs=Math.max(45000,Math.round(duration*scale)+30000);
     const timer=arrivalGate?pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до места действия. Попробуйте ещё раз.');},arrivalTimeoutMs):pauseTimers.schedule(completeTask,durationMs);
     let startSpaProgress:(()=>void)|undefined;
-    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
+    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.agility)task.agility.start=pauseTimers.now();task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
     const cmd=plan.command,place=state.world.places[role];
@@ -1056,42 +1038,66 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   /** Sleep is an authentic, long-running action: the next queued command
    * waits for recovery or explicit waking, just like other completed tasks. */
   function starterBedBusy(role:CharacterId):boolean{
-    return [...running.entries()].some(([owner,task])=>owner!==role&&task.plan.resource==='bed')||homeTasks.reserved('bed');
+    return [...running.entries()].some(([owner,task])=>owner!==role&&task.plan.resource==='bed'&&task.plan.command.type!=='sleep_approach')||homeTasks.reserved('bed');
+  }
+  function reservedSingleBeds(role:CharacterId){
+    const beds=new Set<import('../src/shared/bedSleep').SleepBedId>();
+    for(const [owner,task] of running)if(owner!==role&&task.plan.command.type==='sleep_approach'&&task.plan.command.capacity===1)beds.add(task.plan.command.bed);
+    return beds;
   }
   function startSleepRequest(role:CharacterId,socket:WebSocket,
-      command:{mode:SleepMode;furnitureId?:number}):void {
-    if(state.world.places[role]!=='home'||state.activeShifts[role]||state.careers.residents[role].shift||
+      command:{mode:SleepMode;furnitureId?:number},automatic=false):boolean {
+    const reject=(reason:string)=>{if(!automatic)packet(socket,{type:'error',reason});return false;};
+    if(state.world.places[role]!=='home'||state.activeShifts[role]||state.careers.residents[role].shift||sleepers.has(role)||
         (running.has(role)&&!running.get(role)?.automatic)||
-        (homeTasks.busy(role)&&!homeTasks.automatic(role))){
-      packet(socket,{type:'error',reason:'Для сна нужно находиться дома и закончить текущее дело'});return;
-    }
+        (homeTasks.busy(role)&&!homeTasks.automatic(role)))return reject('Для сна нужно находиться дома и закончить текущее дело');
     commitLife();
-    if(state.characters[role].energy>=sleepTarget(command.mode)){
-      packet(socket,{type:'error',reason:'Энергия уже достигла выбранной отметки'});return;
-    }
-    const requestedBed=command.furnitureId;
-    const chosen=selectSleepBed(state,role,requestedBed,starterBedBusy(role));
-    if(!chosen.ok){packet(socket,{type:'error',reason:chosen.reason});return;}
-    closeStorage(role);
-    stopLeisure(role);
+    if(state.characters[role].energy>=sleepTarget(command.mode))return reject('Энергия уже достигла выбранной отметки');
+    const chosen=selectSleepBed(state,role,command.furnitureId,starterBedBusy(role),reservedSingleBeds(role));
+    if(!chosen.ok)return reject(chosen.reason);
+    const bed=chosen.bed,resource=bed.id==='starter'?'bed':'furniture:'+bed.id;
+    if(homeTasks.reserved(resource)||[...running.entries()].some(([owner,task])=>owner!==role&&task.plan.resource===resource&&task.plan.command.type!=='sleep_approach'))return reject('Кровать сейчас занята');
+    closeStorage(role);stopLeisure(role);walkingHome.delete(role);
     if(running.get(role)?.automatic||homeTasks.automatic(role))stopTask(role,'Время спать');
-    const next=structuredClone(state);
-    Object.assign(next.characters[role],chosen.bed.approach,
-      {pose:'sleep',sleepingOn:chosen.bed.id,sleepMode:command.mode});
-    delete next.characters[role].sleepAutomatic;
-    next.revision++;
-    try{files.save(next)}
-    catch{packet(socket,{type:'error',reason:'Не удалось сохранить начало сна'});return;}
-    accountTime();
-    state=next;
-    sleepers.set(role,command.mode);
-    const wish=wishAtStart(state,role,{type:'sleep_start',mode:command.mode});
-    if(wish)sleepWishes.set(role,wish);
-    autoSleeping.delete(role);
-    shiftVotes.delete(role);
+    const wish=automatic?undefined:wishAtStart(state,role,{type:'sleep_start',mode:command.mode});
+    const enterSleep=()=>{
+      const next=structuredClone(state);
+      Object.assign(next.characters[role],bed.approach,{pose:'sleep',sleepingOn:bed.id,sleepMode:command.mode});
+      if(automatic)next.characters[role].sleepAutomatic=true;else delete next.characters[role].sleepAutomatic;
+      next.revision++;
+      try{files.save(next)}catch{return false;}
+      accountTime();state=next;sleepers.set(role,command.mode);
+      if(wish)sleepWishes.set(role,wish);
+      if(automatic)autoSleeping.add(role);else autoSleeping.delete(role);
+      shiftVotes.delete(role);lastIntent.set(role,pauseTimers.now());
+      return true;
+    };
+    if(options.requireSoloArrival!==true){
+      if(!enterSleep())return reject('Не удалось сохранить начало сна');
+      all({type:'snapshot',state});announceTime();return true;
+    }
+    const route=planWalk(state.characters[role],bed.approach,placeObstacles('home',state.furnishing),floorFor('home'));
+    if(!route)return reject('Нет свободного подхода к кровати');
+    const id=++nextTaskId,durationMs=1000,label='🌙 Идёт к кровати';
+    const timeoutMs=Math.max(45000,Math.ceil(pathLengthForTalk(route)/HOME_WALK_SPEED*1000)+30000);
+    const timer=pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до кровати');},timeoutMs);
+    const plan:TaskPlan={command:{type:'sleep_approach',mode:command.mode,bed:bed.id,target:bed.approach,capacity:bed.capacity},label,durationMs,resource};
+    const beginActivity=()=>{
+      const task=running.get(role);
+      if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;
+      const current=selectSleepBed(state,role,typeof bed.id==='number'?bed.id:undefined,starterBedBusy(role),reservedSingleBeds(role));
+      if(!current.ok||current.bed.id!==bed.id||Math.hypot(current.bed.approach.x-bed.approach.x,current.bed.approach.z-bed.approach.z)>.05){
+        stopTask(role,'Место сна изменилось');return;
+      }
+      pauseTimers.clear(task.timer);running.delete(role);
+      const ok=enterSleep();
+      all({type:'task_ended',role,taskId:id,outcome:ok?'completed':'failed',message:ok?'Персонаж лёг спать':'Не удалось сохранить начало сна'});
+      if(ok){all({type:'snapshot',state});announceTime();}
+    };
+    running.set(role,{id,role,plan,timer,automatic,waitingArrival:true,beginActivity});
     lastIntent.set(role,pauseTimers.now());
-    all({type:'snapshot',state});
-    announceTime();
+    all({type:'task_started',role,taskId:id,label,durationMs,command:plan.command,automatic,arrivalGroup:-id});
+    return true;
   }
   function startNextQueued(role: CharacterId): void {
     if (isPaused||closing) return;
@@ -1529,7 +1535,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
             packet(socket,{type:'error',reason:'Компьютер занят вторым персонажем'});return;
           }
         }
-        const result = applyCareer(state, role, message, time, occupied, active.has(otherRole(role)));
+        const result = applyCareer(state, role, message, time, occupied, active.has(otherRole(role)),options.requireSoloArrival===true);
         if (!result.ok) { packet(socket,{type:'error',reason:result.reason}); return; }
         if (message.type === 'career_start' && result.state.world.dogWalker === role) {
           result.state.world.dogWalker = null;
@@ -1546,7 +1552,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         lastIntent.set(role,pauseTimers.now());
         all({type:'snapshot',state});
-        if (result.path) all({type:'world_path',place:state.world.places[role],role,path:result.path});
+        if (result.path) {
+          const task=state.careers.residents[role].shift?.task,arrival=message.type==='career_approach'?task?.arrival:undefined;
+          all({type:'world_path',place:state.world.places[role],role,path:arrival&&result.path.length===0?[arrival.target]:result.path,
+            careerArrival:arrival&&task?{nonce:task.nonce,arrivalId:arrival.id}:undefined});
+        }
         packet(socket,{type:'world_event',role,message:result.message});
         if (billingMessages.length) all({type:'billing_event',messages:billingMessages});
         return;
@@ -1685,7 +1695,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
               const c=task.plan.command;
               const direct=moved&&('furnitureId' in c&&c.furnitureId===moved.id||task.plan.resource==='furniture:'+moved.id);
               const crossing=routeHitsLayout({from:before.characters[resident],path:[]},block);
-              if(direct||crossing||taskAccessError(state,c))stopTask(resident,'Мебель переставлена — место занятия изменилось');
+              if(direct||crossing||c.type==='sleep_approach'&&fixture==='bed'&&c.bed==='starter'||taskAccessError(state,c))stopTask(resident,'Мебель переставлена — место занятия изменилось');
             }
             const rest=leisure.get(resident);
             if(rest&&(routeHitsLayout(leisureRoute(resident,now),block)||fixture==='sofa'&&rest.activity==='tv'||fixture==='desk'&&rest.activity==='computer'))stopLeisure(resident,now);
@@ -1718,7 +1728,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       if(message.type==='agility_cue'){
         const task=[...running.values()].find(t=>t.id===message.taskId&&t.agility),a=task?.agility;
-        if(!task||!a||state.world.places[role]!=='park'||!state.world.dogWalker||state.world.places[state.world.dogWalker]!=='park'||Math.hypot(state.characters[role].x-3.82,state.characters[role].z-2.12)>3.5){packet(socket,{type:'error',reason:'Подойди к площадке Верделла'});return;}
+        if(!task||!a||task.waitingArrival||state.world.places[role]!=='park'||!state.world.dogWalker||state.world.places[state.world.dogWalker]!=='park'||Math.hypot(state.characters[role].x-3.82,state.characters[role].z-2.12)>3.5){packet(socket,{type:'error',reason:'Подойди к площадке Верделла'});return;}
         if(role!==task.role&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||state.activeShifts[role]||state.careers.residents[role].shift)){packet(socket,{type:'error',reason:'Сначала закончи текущее дело'});return;}
         const fraction=(pauseTimers.now()-a.start)/a.duration;if(fraction>=.9||fraction<.08){packet(socket,{type:'error',reason:'Команда доступна во время прохождения'});return;}
         if(role===task.role){if(a.cue!==undefined)return;a.cue=agilityCueQuality(fraction);all({type:'agility_feedback',taskId:task.id,role,quality:a.cue});}

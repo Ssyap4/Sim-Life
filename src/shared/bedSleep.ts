@@ -91,7 +91,7 @@ function approachForBed(state:GameState,role:CharacterId,item:PlacedFurniture):
   return result;
 }
 
-export function selectSleepBed(state:GameState,role:CharacterId,requestedId?:number,starterBusy=false):
+export function selectSleepBed(state:GameState,role:CharacterId,requestedId?:number,starterBusy=false,reservedSingle:ReadonlySet<SleepBedId>=new Set()):
   {ok:true; bed:BedDestination}|{ok:false;reason:string}{
   if(requestedId!==undefined&&(!Number.isSafeInteger(requestedId)||requestedId<1))
     return {ok:false,reason:'Неправильная кровать'};
@@ -110,6 +110,7 @@ export function selectSleepBed(state:GameState,role:CharacterId,requestedId?:num
     if(id!=='starter'&&(!item||!isSleepBed(item)))continue;
     if(id==='starter'&&starterBusy){starterUnavailable=true;continue;}
     const capacity=item?bedCapacity(item):2;
+    if(capacity===1&&reservedSingle.has(id)){occupied=true;continue;}
     if(state.world.places[other]==='home'&&state.characters[other].pose==='sleep' &&
       (state.characters[other].sleepingOn??'starter')===id&&capacity===1){
       occupied=true;continue;

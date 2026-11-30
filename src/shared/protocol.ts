@@ -207,6 +207,7 @@ export type ActionId = keyof typeof ACTIONS;
 export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
   | Extract<EducationCommand, { type: 'study' }>
   | { type: 'local_activity'; action: LocalActivity; station: string }
+  | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }
   | { type: 'clean_room'; room: DustRoomId }
   | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice }
   | { type: 'play_game'; game: ComputerGameId; device: ComputerDevice; furnitureId?:number }
@@ -279,7 +280,7 @@ export type ServerPacket =
   | { type: 'storage_event'; role: CharacterId; station?: string }
   | { type: 'home_leisure'; roles: CharacterId[]; activity: HomeLeisure | null; routes: Partial<Record<CharacterId, WalkRoute>> }
   | { type: 'device_token'; role: CharacterId; token: string }
-  | { type: 'world_path'; role: CharacterId; place: PlaceId; path: Point[]; station?: string }
+  | { type: 'world_path'; role: CharacterId; place: PlaceId; path: Point[]; station?: string; careerArrival?:{nonce:number;arrivalId:number} }
   | {type:'agility_feedback';taskId:number;role:CharacterId;quality?:number}
   | { type: 'world_event'; role: CharacterId; message: string }
   | { type: 'delivery_arrived' }

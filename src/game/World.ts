@@ -266,6 +266,8 @@ export class World {
   private agilityOwner?:CharacterId;
   private agilityAction?:import('../shared/dogAgility').DogAgilityAction;
   private agilityWaiting?:{entry:Point;releaseAt:number};
+  private agilityGatedRole?:CharacterId;
+  private agilityResidentArrived=false;
   private agilityCueOwner?:CharacterId;
   private agilityQAExit?:import('../shared/dogAgility').DogAgilityAction;
   releaseAgility(role:CharacterId){this.agilityCueOwner=role;}
@@ -1332,6 +1334,7 @@ export class World {
   }
 
   activateHomeTask(role: CharacterId,elapsedMs=0): void {
+    if(this.agilityGatedRole===role&&this.agilityWaiting){this.agilityWaiting.releaseAt=this.visualSeconds+Math.max(0,8-elapsedMs/1000);this.parkDogUntil=this.visualSeconds+30;}
     const salon=this.remote?.root.userData.salonAction;if(salon?.role===role){salon.clock={elapsed:Math.max(0,elapsedMs/1000),last:performance.now()};salon.elapsed=salon.clock.elapsed;this.actors[role].syncSalonElapsed(salon.elapsed);}
     const groom=this.remote?.root.userData.groomAction;if(groom?.role===role){groom.clock={elapsed:Math.max(0,elapsedMs/1000),last:performance.now()};groom.elapsed=groom.clock.elapsed;}
     const home = this.homeTasks.get(role);
@@ -1578,17 +1581,22 @@ export class World {
       }
       return this.startHomeTask(role,command,home);
     }
+    if(command.type==='sleep_approach')return this.runVerifiedPath(role,command.target,()=>{});
     if (command.type === 'local_activity') {
       const station = stationById(this.place, command.station);
       if (!station) return false;
       const actor = this.actors[role];
       const sequence=++this.taskSequence[role];
-      // Agility is server-authorized at a nearby station. Do not let a short
-      // resident steering delay consume the dog's entire exercise timer.
-      if(isDogAgility(command.action))this.playParkDog(command.action,role);
+      // Prepare the dog and resident independently. Only the owner client
+      // acknowledges once both reach the course, not when either starts walking.
+      if(isDogAgility(command.action)){
+        this.agilityGatedRole=arrivalGroup!==undefined?role:undefined;this.agilityResidentArrived=false;
+        this.playParkDog(command.action,role);
+        if(arrivalGroup!==undefined&&!this.agilityWaiting)return false;
+      }
       const start = () => {
         if(sequence!==this.taskSequence[role])return;
-        if(arrivalGroup!==undefined)this.homeArrived.add(role);
+        if(arrivalGroup!==undefined){if(isDogAgility(command.action))this.agilityResidentArrived=true;else this.homeArrived.add(role);}
         if(station.action.kind==='resort'&&isResortAction(command.action)){
           const x=station.center.x,z=station.center.z,offset=role==='vlad'?-.8:.8;
           if(command.action==='resortPool'||command.action==='resortLake'){const f=resortSwimFrame(0,role,command.action==='resortLake');actor.setFurniturePose('idle',new THREE.Vector3(f.x,f.y,f.z),f.yaw);actor.playDomesticActivity('spaSwim');}
@@ -1859,7 +1867,7 @@ export class World {
   }
 
   private clearLakeFood(role:CharacterId){if(this.place==='lake'&&this.remote)for(const g of this.remote.stations.values()){const f=g.userData.fire;if(f?.userData.cookRole===role){delete f.userData.cookRole;f.userData.setFood();}}}
-  private endAgility(role:CharacterId){if(this.agilityOwner!==role){if(this.agilityCueOwner===role)this.agilityCueOwner=undefined;return;}const action=this.agilityAction;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityCueOwner=undefined;const dog=this.pets.verdell;dog.stop();this.parkDogUntil=0;this.dogTrail=[];this.lastDogPoint=null;const walker=this.household?.world.dogWalker;if(this.place==='park'&&walker&&dog.root.visible){const blocks=placeObstacles('park'),floor=floorFor('park'),position={x:dog.root.position.x,z:dog.root.position.z};let start=nearestClearPoint(position,blocks,floor),exit:Point[]=[];if(action&&!pointIsClear(position,blocks,floor)){const course=agilityPath(action),open=placeObstacles('park',undefined,action),ends=[course[0],course.at(-1)!].filter(p=>pointIsClear(p,blocks,floor)).sort((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z));for(const e of ends){const p=findRoute(position,e,open,floor);if(p){exit=p;start=e;break;}}}const goal=nearestClearPoint(this.household?.pets.verdell.parkPosition??this.actors[walker].root.position,blocks,floor),tail=start&&goal&&findRoute(start,goal,blocks,floor),route=tail?[...exit,...tail]:null;if(route?.length){dog.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');if(exit.length&&action)dog.setAgility(action);this.parkDogUntil=this.visualSeconds+Math.min(16,route.reduce((n,p,i)=>n+Math.hypot(p.x-(route[i-1]?.x??start!.x),p.z-(route[i-1]?.z??start!.z)),0)/PET_SPEED.verdell+1);}}}
+  private endAgility(role:CharacterId){if(this.agilityOwner!==role){if(this.agilityCueOwner===role)this.agilityCueOwner=undefined;return;}const action=this.agilityAction;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;const dog=this.pets.verdell;dog.stop();this.parkDogUntil=0;this.dogTrail=[];this.lastDogPoint=null;const walker=this.household?.world.dogWalker;if(this.place==='park'&&walker&&dog.root.visible){const blocks=placeObstacles('park'),floor=floorFor('park'),position={x:dog.root.position.x,z:dog.root.position.z};let start=nearestClearPoint(position,blocks,floor),exit:Point[]=[];if(action&&!pointIsClear(position,blocks,floor)){const course=agilityPath(action),open=placeObstacles('park',undefined,action),ends=[course[0],course.at(-1)!].filter(p=>pointIsClear(p,blocks,floor)).sort((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z));for(const e of ends){const p=findRoute(position,e,open,floor);if(p){exit=p;start=e;break;}}}const goal=nearestClearPoint(this.household?.pets.verdell.parkPosition??this.actors[walker].root.position,blocks,floor),tail=start&&goal&&findRoute(start,goal,blocks,floor),route=tail?[...exit,...tail]:null;if(route?.length){dog.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');if(exit.length&&action)dog.setAgility(action);this.parkDogUntil=this.visualSeconds+Math.min(16,route.reduce((n,p,i)=>n+Math.hypot(p.x-(route[i-1]?.x??start!.x),p.z-(route[i-1]?.z??start!.z)),0)/PET_SPEED.verdell+1);}}}
   finishTimedAction(role: CharacterId): void {
     this.endAgility(role);
     for(const id of PET_IDS)this.pets[id].endOwnerReaction(role);
@@ -2533,7 +2541,7 @@ export class World {
   private playParkDog(action:string,role:CharacterId):void{
     const dog=this.pets.verdell,actor=this.actors[role],obstacles=this.place==='park'&&isDogAgility(action)?placeObstacles('park',undefined,action):this.currentObstacles(),floor=floorFor(this.place);
     const start=nearestClearPoint(dog.root.position,obstacles,floor);if(!start)return;
-    if(this.place==='park'&&isDogAgility(action)){const course=agilityPath(action),entry=course[0],route=findRoute(start,entry,obstacles,floor);if(route&&course.slice(1).every((p,i)=>segmentIsClear(course[i],p,obstacles,floor))){this.parkDogUntil=this.visualSeconds+30;this.dogTrail=[];this.lastDogPoint=null;dog.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');this.agilityOwner=role;this.agilityAction=action;this.agilityWaiting={entry,releaseAt:this.visualSeconds+8};this.agilityQAExit=undefined;}return;}
+    if(this.place==='park'&&isDogAgility(action)){const course=agilityPath(action),entry=course[0],route=findRoute(start,entry,obstacles,floor);if(route&&course.slice(1).every((p,i)=>segmentIsClear(course[i],p,obstacles,floor))){this.parkDogUntil=this.visualSeconds+30;this.dogTrail=[];this.lastDogPoint=null;dog.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');this.agilityOwner=role;this.agilityAction=action;this.agilityWaiting={entry,releaseAt:this.agilityGatedRole===role?Infinity:this.visualSeconds+8};if(this.agilityGatedRole===role)this.parkDogUntil=Infinity;this.agilityQAExit=undefined;}return;}
     const owner=nearestClearPoint({x:actor.root.position.x-.55,z:actor.root.position.z+.35},obstacles,floor);if(!owner)return;
     const goal=nearestClearPoint({x:owner.x-2.0,z:owner.z+1.3},obstacles,floor);if(!goal)return;
     this.parkDogUntil=this.visualSeconds+(isDogAgility(action)?23:action==='dogToilet'?6:15);
@@ -2611,7 +2619,23 @@ export class World {
     return true;
   }
 
+  /** Unlike visual-only navigation, a work approach must reach the requested point. */
+  runVerifiedPath(role:CharacterId,target:Point,onArrive:()=>void):boolean{
+    const sequence=++this.taskSequence[role],place=this.place,actor=this.actors[role];
+    this.closeStorage(role);this.preparations.delete(role);
+    this.homeArrived.delete(role);this.gatedWalks.set(role,newWalkStall());
+    const walking=this.walkTo(role,target,()=>{
+      if(sequence!==this.taskSequence[role]||this.place!==place)return;
+      this.gatedWalks.delete(role);
+      if(Math.hypot(actor.root.position.x-target.x,actor.root.position.z-target.z)>.15)return;
+      this.homeArrived.add(role);onArrive();
+    });
+    if(!walking)this.gatedWalks.delete(role);
+    return walking;
+  }
+
   runLocationPath(role: CharacterId, path: { x: number; z: number }[], station?: string, onArrive = () => {}): void {
+    this.gatedWalks.delete(role);++this.taskSequence[role];
     const target = path.at(-1);
     if (!target) { onArrive(); return; }
     this.closeStorage(role);
@@ -2701,7 +2725,7 @@ export class World {
     this.sleepingOffline.clear();
     for (const pet of Object.values(this.pets)) pet.stop();
     this.dogTrail = [];
-    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};
+    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};
     this.remote?.root.removeFromParent();
     this.remote?.dispose();
     this.remoteMeshes = [];
@@ -3582,7 +3606,16 @@ export class World {
         }
       }
     }
-    if(this.place==='park'&&this.agilityOwner&&this.agilityAction&&this.agilityWaiting&&dog.root.visible){const wait=this.agilityWaiting;if(Math.hypot(dog.root.position.x-wait.entry.x,dog.root.position.z-wait.entry.z)<.045&&(this.agilityCueOwner===this.agilityOwner||this.visualSeconds>=wait.releaseAt)){const action=this.agilityAction;this.agilityWaiting=undefined;dog.followRoute(agilityPath(action).slice(1).map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');dog.setAgility(action);}}
+    if(this.place==='park'&&this.agilityOwner&&this.agilityAction&&this.agilityWaiting&&dog.root.visible){
+      const wait=this.agilityWaiting,role=this.agilityOwner;
+      if(Math.hypot(dog.root.position.x-wait.entry.x,dog.root.position.z-wait.entry.z)<.045){
+        if(this.agilityGatedRole===role&&this.agilityResidentArrived)this.homeArrived.add(role);
+        if(Number.isFinite(wait.releaseAt)&&(this.agilityCueOwner===role||this.visualSeconds>=wait.releaseAt)){
+          const action=this.agilityAction;this.agilityWaiting=undefined;
+          dog.followRoute(agilityPath(action).slice(1).map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');dog.setAgility(action);
+        }
+      }
+    }
     if (walker && dog.root.visible && (this.place === 'park'||this.place==='district'||this.place==='lake') && !((this.place==='park'||this.place==='lake')&&this.parkDogUntil>this.visualSeconds) && !(this.place==='lake'&&this.lakeDogMode)) {
       const actor = this.actors[walker].root;
       const { x, z } = actor.position;

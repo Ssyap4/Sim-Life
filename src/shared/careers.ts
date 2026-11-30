@@ -107,6 +107,7 @@ export interface CareerProgress {
 }
 export interface CareerTask {
   nonce: number; event: string; phase: 'new' | 'walking' | 'ready' | 'checking' | 'working'; readyAt: number;
+  arrival?: {id:number;target:{x:number;z:number}};
   deadline: number; choice?: number; story?: string; attempts?: number;
   checkStep?: number; wrongAtStep?: number; hint?: string;
 }
@@ -134,5 +135,6 @@ export type CareerCommand =
   | { type: 'career_hire'; career: CareerId }
   | { type: 'career_resign' | 'career_leave' | 'career_overtime' | 'career_promote' }
   | { type: 'career_approach'; nonce: number; device?: import('./computer').ComputerDevice }
+  | { type: 'career_arrive'; nonce:number; arrivalId:number }
   | { type: 'career_choose'; nonce: number; choice: number }
   | { type: 'career_verify'; nonce: number; choice: number; step: number };
