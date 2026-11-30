@@ -131,6 +131,13 @@ export class CarRideScene {
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(this.drops,3));
     this.precipitation=new THREE.Points(geo,new THREE.PointsMaterial({color:0xe5f0ff,size:.09,transparent:true,opacity:.65}));
     this.precipitation.frustumCulled=false;scene.add(this.precipitation);
+    // Local geometry is fixed; children still inherit moving segment/car
+    // matrices. Do not freeze any transform written by frame().
+    const moving=new Set<THREE.Object3D>([...this.segments,this.car,this.mini,...this.headlamps]);
+    scene.traverse(object=>{
+      if(moving.has(object)||object.name==='travel-wheel')return;
+      object.updateMatrix();object.matrixAutoUpdate=false;
+    });
   }
   frame(ride:CarRide,clock:GameClock,aspect:number,now=Date.now()):void{
     const mini=ride.vehicle==='mini';
