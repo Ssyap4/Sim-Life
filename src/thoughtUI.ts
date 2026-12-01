@@ -1,3 +1,4 @@
+import {iconMarkup,needIcons,prependIcon} from './uiIcons';
 import {workContext} from './shared/workContext';
 import type {NoticeInput} from './shared/notices';
 import { clockLabel, gameMinutes, NEED_INFO, VITAL_NEEDS, type VitalNeed } from './shared/life';
@@ -48,7 +49,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
   rewardAction:(type:'happiness_buy'|'happiness_activate',id:RewardId)=>boolean=()=>false,sendNotice?:(notice:NoticeInput)=>void){
   root.innerHTML=`
     <button id="thought-trigger" class="thought-trigger" type="button" aria-expanded="false"
-      aria-controls="thought-panel" aria-label="Желания персонажа">💭 <span>Желания</span></button>
+      aria-controls="thought-panel" aria-label="Желания персонажа">${iconMarkup("star")} <span>Желания</span></button>
     <div class="life-pop" hidden role="status" aria-live="polite">
       <span class="life-pop-icon"></span><div class="life-pop-copy"><strong></strong><small></small><span class="life-pop-meter" hidden><i></i></span></div>
       <button type="button" class="life-pop-open" aria-label="Открыть желания">›</button>
@@ -207,7 +208,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
       for(const id of REWARD_IDS){
         const reward=REWARDS[id],stock=happiness.stock[id]??0,until=activeReward(state,selected,id);
         const card=document.createElement('article');card.className='happiness-card';card.dataset.rewardId=id;
-        const title=document.createElement('strong');title.textContent=reward.icon+' '+reward.title;
+        const title=document.createElement('strong');title.textContent=reward.title;prependIcon(title,needIcons[id],'gold');
         const desc=document.createElement('small');desc.textContent=reward.description+' При активации: 100%.';
         const status=document.createElement('small');status.textContent='В запасе: '+stock+(until?' · Активно: '+rewardTime(until-gameMinutes(state.clock)):'');
         const actions=document.createElement('div');actions.className='happiness-actions';
@@ -268,7 +269,7 @@ export function createThoughtUI(root:HTMLElement,read:()=>{state:GameState;role:
       button.dataset.wishId=wish.id;button.dataset.wishStatus=wish.status??'ready';
       button.setAttribute('aria-pressed',String(wish.id===selectedWishId));
       const symbol=document.createElement('span');
-      symbol.className='wish-symbol';symbol.textContent=wish.icon;
+      symbol.className='wish-symbol';symbol.innerHTML=iconMarkup(wish.need?needIcons[wish.need]:'star');
       const label=document.createElement('span');
       label.className='wish-name';label.textContent=wish.title;
       button.append(symbol,label);

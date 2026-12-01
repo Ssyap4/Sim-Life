@@ -1,3 +1,4 @@
+import {placeIcons,prependIcon} from './uiIcons';
 import {WALK_DESTINATIONS,CAR_LOCAL,carDestinations,returnByCar,walkingAvailable,travelBusy,carApproachAvailable} from './shared/travelMenu';
 import {recipeAvailability,holidayRecipeOpen} from './shared/recipeAvailability';
 import {isHomeConsumable,isCigarette,cigaretteCraving,homeAlcoholCount} from './shared/homeConsumables';
@@ -137,13 +138,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     map.replaceChildren();
     const heading=element('div','world-map-head');
     heading.append(element('strong','','Карта и поездки'),button('Закрыть',closeMap));map.append(heading);
-    const here=element('div','map-current','📍 Сейчас: '+PLACES[location].name);map.append(here);
+    const here=element('div','map-current','Сейчас: '+PLACES[location].name);prependIcon(here,placeIcons[location]);map.append(here);
     const busy=travelBusy(state,role),carReturn=returnByCar(state,role);
     const tabs=element('div','travel-mode-tabs');
     for(const [id,label] of [['walk','🚶 Пешком'],['car','🚘 На машине']] as const){const b=button(label,()=>{mapMode=id;drawMap();map.scrollTop=0;});b.dataset.mapMode=id;b.setAttribute('aria-pressed',String(mapMode===id));tabs.append(b);}map.append(tabs);
     if(busy)map.append(element('small','map-note','Сначала заверши рабочую смену.'));
     const grid=element('div','world-map-grid');
-    const entry=(id:PlaceId,label:string,description:string,action:()=>void,disabled=false)=>{const b=button('',action,disabled);b.dataset.place=id;b.append(element('strong','',PLACES[id].icon+' '+PLACES[id].name),element('small','',label),element('small','map-place-detail',description));return b;};
+    const entry=(id:PlaceId,label:string,description:string,action:()=>void,disabled=false)=>{const b=button('',action,disabled);b.dataset.place=id;b.append(element('strong','',PLACES[id].name),element('small','',label),element('small','map-place-detail',description));prependIcon(b.querySelector('strong')!,placeIcons[id]);return b;};
     if(carReturn&&location!=='home'){
       map.append(element('small','map-note','Ты приехал на машине. Через выход из заведения вернёшься к парковке дома.'));
       grid.append(entry('home','🚘 Вернуться домой','Подойти к выходу',()=>go('home'),busy));map.append(grid);
@@ -164,7 +165,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       for(const [key,label,ids] of [['remote','Только на машине',carDestinations(state,role).filter(id=>!CAR_LOCAL.includes(id))],['local','Также можно пешком',carDestinations(state,role).filter(id=>CAR_LOCAL.includes(id))]] as const){
         const group=element('details','home-action-group map-destinations');group.dataset.mapSection=key;group.open=expanded.get(key)??key==='remote';group.append(element('summary','',label+' · '+ids.length));
         const list=element('div','map-destination-list');
-        for(const id of ids){const row=element('div','map-destination');row.dataset.carDestination=id;row.append(element('strong','',PLACES[id].icon+' '+PLACES[id].name),element('small','',id==='venue'||id==='resort'?'Семейный автомобиль':id==='work-clinic'||id==='grooming'?'Поездка с питомцем':PLACES[id].detail));list.append(row);}group.append(list);map.append(group);
+        for(const id of ids){const row=element('div','map-destination');row.dataset.carDestination=id;row.append(element('strong','',PLACES[id].name),element('small','',id==='venue'||id==='resort'?'Семейный автомобиль':id==='work-clinic'||id==='grooming'?'Поездка с питомцем':PLACES[id].detail));prependIcon(row.querySelector('strong')!,placeIcons[id]);list.append(row);}group.append(list);map.append(group);
       }
     }
     const settings=element('details','home-action-group map-account');settings.dataset.mapSection='account';settings.open=expanded.get('account')??false;settings.append(element('summary','','Устройство и выход'),button('Выйти и забыть устройство',signOut));map.append(settings);map.scrollTop=y;
@@ -335,13 +336,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         }
       }else{
         options.append(element('small','car-menu-note',mini?'Куда поедем на Mini Cooper?':'Куда поедем?'));
-        const destinationButton=(destination:Extract<WorldCommand,{type:'car_travel'}>['place'])=>button(PLACES[destination].icon+' '+PLACES[destination].name,()=>{
-          solo(destination);
-        });
+        const destinationButton=(destination:Extract<WorldCommand,{type:'car_travel'}>['place'])=>{const b=button(PLACES[destination].name,()=>{
+          solo(destination);});prependIcon(b,placeIcons[destination]);return b;};
         const section=(key:string,label:string)=>fold('car-'+key,label,false);
         const quick=element('div','car-shortcuts');
         for(const [destination,label] of [['market','Продукты'],['cafe','Кафе'],['park','Парк']] as const){
-          const shortcut=button(PLACES[destination].icon+' '+label,()=>solo(destination));
+          const shortcut=button(label,()=>solo(destination));prependIcon(shortcut,placeIcons[destination]);
           shortcut.setAttribute('aria-label',PLACES[destination].name);
           shortcut.dataset.carShortcut=destination;quick.append(shortcut);
         }

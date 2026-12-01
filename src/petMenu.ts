@@ -1,3 +1,4 @@
+import {petIcons,prependIcon} from './uiIcons';
 import {petAway} from './shared/grooming';
 import {workContext} from './shared/workContext';
 import {freshFish} from './shared/lake';
@@ -214,7 +215,7 @@ export function renderPetChoices(
     button.className = 'food-action pet-action';
     button.dataset.petAction=row.action;button.disabled = row.disabled||!!unavailable;
     const title = document.createElement('strong');
-    title.textContent = row.icon + ' ' + (row.action==='bedTogether'&&role==='alina'&&!hasStairs?'Уложить на кровать':PET_ACTION_NAMES[row.action]);
+    title.textContent = (row.action==='bedTogether'&&role==='alina'&&!hasStairs?'Уложить на кровать':PET_ACTION_NAMES[row.action]);prependIcon(title,petIcons[row.action]??'paw','gold');
     const hint = document.createElement('small');
     const reason=row.action==='feed'?(state.petBowls[selected]>0?'В миске уже есть корм':'Нет корма в запасе'):row.action==='loadFeeder'?(reserve>=capacity?'Бункер уже заполнен':'Нет сухого корма'):row.action==='treat'?'Лимит лакомств на сегодня исчерпан':row.action==='fishTreat'?(!freshFish(state).length?'Нет свежего улова':'Рыбное лакомство уже давали сегодня'):row.action==='bedTogether'?row.hint:row.action==='mat'&&!beds.length?'Нет установленной лежанки':row.action==='scratch'&&!petScratchers(state.furnishing).length?'Нет установленной когтеточки':row.action==='toy'&&!toys.length?'Сначала купи игрушку':stats.routine?.kind==='bath'?'Питомец купается':stats.satiety<40?'Сначала покорми питомца':stats.bladder<35?'Питомцу нужно в туалет':stats.energy<45?'Питомцу нужно отдохнуть':row.hint;
     hint.textContent=unavailable|| (row.disabled?reason:row.hint);

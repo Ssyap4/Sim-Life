@@ -1,7 +1,7 @@
 name: SimOurHome 0.74 mobile installation QA
 on:
   push:
-    branches: [feat/mobile-install-074]
+    branches: [feat/mobile-install-074, feat/premium-entry-icons]
   workflow_dispatch:
 permissions:
   contents: read

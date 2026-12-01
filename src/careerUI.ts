@@ -1,3 +1,4 @@
+import {prependIcon} from './uiIcons';
 import {workBreakStatus} from './shared/workContext';
 import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_EXPANSION_REQUIREMENTS,DEV_STUDIO_HIRE,devStudioExpansionProgress,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpDenial,devStudioHelpEffects,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment,DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
 import {SALON_STAFF,salonStaffOnDuty,type SalonStaffRole} from './shared/salonStaff';
@@ -223,7 +224,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     for (const [value,label] of Object.entries(labels) as [keyof typeof labels,string][]) {
       const tab = button(label, () => { page=value; confirmed=''; render(state,role,time); root.scrollTop=0; });
       tab.setAttribute('aria-current',value===page?'page':'false');
-      tab.dataset.careerTab = value;
+      tab.dataset.careerTab = value;prependIcon(tab,({projects:'chart',job:'case',vacancies:'news',inbox:'chat',pay:'wallet'} as const)[value]);
       tabs.append(tab);
     }
     if(homeOrders)tabs.classList.add('home-career-tabs');

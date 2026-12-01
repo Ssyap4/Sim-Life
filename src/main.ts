@@ -1,3 +1,4 @@
+import {iconMarkup,needIcons,prependIcon} from './uiIcons';
 import {isGrillRecipe} from './shared/food';
 import {cigaretteCraving,CIGARETTES,HOME_ALCOHOL,isCigarette,homeAlcoholCount,type HomeConsumable} from './shared/homeConsumables';
 import {GROCERIES} from './shared/food';
@@ -81,6 +82,7 @@ import './family-life.css';
 import './mobile-refinement-062.css';
 import './phone-launcher.css';
 import './mobile-ui-readability.css';
+import './premium-entry-icons.css';
 import type { World } from './game/World';
 import { LiveConnection } from './core/network';
 import { GameClockDisplay } from './core/gameClock';
@@ -171,8 +173,8 @@ app.innerHTML = `
     <div class="life-strip">
       <span id="life-clock"><span data-game-time><span class="clock-full">☀️ 1 марта · 08:00</span><span class="clock-compact">01.03 · 08:00</span></span><small data-game-season>Весна · год 1</small></span>
       <button id="needs-toggle" type="button" aria-label="Потребности" aria-expanded="false" aria-controls="needs-panel"><span class="need-glyph" aria-hidden="true"><i></i><i></i><i></i></span><span class="hud-label"> Потребности</span></button>
-      <button id="map-btn" type="button" disabled><svg class="ui-outline-icon" aria-hidden="true" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span class="hud-label"> Карта</span></button>
-      <button id="pets-btn" class="pets-hud-btn" type="button" disabled aria-label="Питомцы Верделл и Симба" title="Питомцы"><svg class="ui-outline-icon" aria-hidden="true" viewBox="0 0 24 24"><ellipse cx="6.5" cy="7.2" rx="1.2" ry="1.8"/><ellipse cx="11" cy="5.3" rx="1.3" ry="1.9"/><ellipse cx="15.6" cy="6.4" rx="1.3" ry="1.9"/><ellipse cx="19" cy="10.2" rx="1.2" ry="1.8"/><path d="M9.3 12.2c1.7-2.2 3.9-2.4 5.5-.2l2.4 3c2.3 2.9.1 5.8-3 4.5a5.1 5.1 0 0 0-4.2 0c-3 1.3-5.3-1.7-3.1-4.4z"/></svg><small class="pet-alert" hidden></small></button>
+      <button id="map-btn" type="button" disabled>${iconMarkup("map")}<span class="hud-label"> Карта</span></button>
+      <button id="pets-btn" class="pets-hud-btn" type="button" disabled aria-label="Питомцы Верделл и Симба" title="Питомцы">${iconMarkup("paw")}<small class="pet-alert" hidden></small></button>
     </div>
     <div class="characters" id="characters">
       <button class="person" data-id="vlad" type="button" aria-pressed="false">
@@ -234,10 +236,10 @@ app.innerHTML = `
     <div class="bottom-bar">
       <div id="stock-line" class="stock-line">🍳 Общие запасы и еда загружаются…</div>
       <div class="home-buttons">
-        <button id="phone-btn" class="market-btn" type="button" disabled>📱 Телефон</button>
-        <button id="skills-btn" class="market-btn" type="button" disabled>📊 Навыки <small>🍲 0 ур.</small></button>
-        <button id="notice-bell" type="button" class="hud-icon-button" aria-label="Уведомления" aria-expanded="false" aria-controls="notice-history"><svg class="ui-outline-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4" stroke-linecap="round" stroke-linejoin="round"/></svg><small hidden>0</small></button>
-        <button id="pause-btn" type="button" aria-label="Поставить игру на паузу" disabled></button>
+        <button id="phone-btn" class="market-btn" type="button" disabled>${iconMarkup("phone")} Телефон</button>
+        <button id="skills-btn" class="market-btn" type="button" disabled>${iconMarkup("chart")} Навыки <small>🍲 0 ур.</small></button>
+        <button id="notice-bell" type="button" class="hud-icon-button" aria-label="Уведомления" aria-expanded="false" aria-controls="notice-history">${iconMarkup("bell")}<small hidden>0</small></button>
+        <button id="pause-btn" type="button" aria-label="Поставить игру на паузу" disabled>${iconMarkup("pause","pause-symbol")}${iconMarkup("play","play-symbol")}</button>
       </div>
       <div class="tip">
         <span class="tip-icon">✦</span>
@@ -250,7 +252,7 @@ app.innerHTML = `
     <div class="title-scenery" aria-hidden="true"><span class="title-scenery-label">ВАША ОБЩАЯ ИСТОРИЯ</span><span class="title-scenery-caption">Каждый день — маленькая новая глава.</span></div>
     <form id="auth-form" class="auth-card title-menu">
       <header class="title-brand">
-        <svg class="title-logo" aria-hidden="true" viewBox="0 0 64 64"><path d="M9 29 32 10 55 29M16 25v29h32V25M26 54V38h12v16" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M25 25c0-6 7-7 7-1 0-6 7-5 7 1 0 5-7 9-7 9s-7-4-7-9Z" fill="currentColor"/><path d="M7 56h50" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <img class="title-logo" src="/entry-logo.svg" alt="" aria-hidden="true">
         <div class="title-edition">СЕМЕЙНЫЙ СИМУЛЯТОР ЖИЗНИ</div>
         <h2 id="auth-title"><span>Sim</span>OurHome</h2>
         <p class="title-tagline">Наш дом. Наша жизнь.</p>
@@ -639,7 +641,7 @@ function renderNeeds(): void {
       row.title = info.hint;
       const label = document.createElement('span');
       const until=activeReward(state,role,need);
-      label.textContent = info.emoji + ' ' + info.label+(until?' 🔒':'');
+      label.textContent = info.label+(until?' 🔒':'');prependIcon(label,needIcons[need]);
       if(until)row.title='Награда действует ещё '+rewardTime(until-gameMinutes(state.clock));
       const track = document.createElement('div');
       track.className = 'need-track';

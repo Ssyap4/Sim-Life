@@ -36,13 +36,13 @@ try {
     };
     const shot = name => page.screenshot({path:out+'/'+viewport.width+'-'+name+'.png'});
     await open('qa-phone-postrelease');
-    await check('.phone-app-label',13); await check('.phone-folder-hint',12);
+    assert.equal(await page.locator('.phone-app-icon svg').count(),6);assert.equal(await page.locator('.phone-folder-icon svg').count(),6);await check('.phone-app-label',13); await check('.phone-folder-hint',12);
     await check('.phone-folder',12,44); await fit('.phone-grid'); await shot('phone');
     await open('qa-wishes-menus');
     await page.evaluate(()=>window.openRewards('vlad'));
     await check('.happiness-card small',12); await check('.happiness-actions button',13,44); await fit('#rewards'); await shot('rewards');
     await page.evaluate(()=>window.openCar('alina',true));
-    await check('.car-shortcuts button',12,44); await fit('#location-panel'); await shot('car');
+    await check('.car-shortcuts button',12,44); await fit('#location-panel'); assert.equal(await page.locator('.car-shortcuts svg').count(),3); await shot('car');
     for(const destination of ['market','cafe','park']){
       await page.evaluate(()=>window.openCar('alina',true));
       await page.locator('[data-car-shortcut='+destination+']').tap();

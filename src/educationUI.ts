@@ -1,3 +1,4 @@
+import {prependIcon} from './uiIcons';
 import {careerMaterialOwner,CAREER_SKILLS} from './shared/careerCurriculum';
 import { electronicsModel } from "./shared/electronics";
 import {
@@ -95,7 +96,7 @@ export function createEducationUI(root: HTMLElement, submit: (command: Education
       if(scope==='career'&&['tv','book'].includes(key))continue;
       const tab = button(key==='overview'?'Главная':tabNames[key as EducationView], () => {careerSkill=undefined;change(key as EducationView);});
       tab.setAttribute('aria-label', label);
-      tab.dataset.educationTab = key;
+      tab.dataset.educationTab = key;prependIcon(tab,key==='tv'?'tv':key==='book'?'book':key==='overview'?'home':'chart','blue');
       tab.setAttribute('aria-current', key === page ? 'page' : 'false');
       tabs.append(tab);
     }

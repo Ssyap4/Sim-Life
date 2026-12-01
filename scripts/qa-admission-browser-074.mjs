@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,readFileSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
@@ -7,6 +7,7 @@ import {startServer} from '../server/server.ts';
 import {initialState} from '../src/shared/protocol.ts';
 import {openServerFiles} from '../server/storage.ts';
 const origin='https://localhost:8443',dir=mkdtempSync(join(tmpdir(),'sim074-admission-ui-'));
+const out='/tmp/simourhome-entry';mkdirSync(out,{recursive:true});
 const state=initialState();state.money=100000;state.autonomy={vlad:'off',alina:'off'};
 openServerFiles(dir).save(state);
 const keys=JSON.parse(readFileSync(join(dir,'access.json'),'utf8'));
@@ -20,6 +21,19 @@ try{
   contexts.push(context);const page=await context.newPage();pages.push(page);
   await page.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:60000});
   assert.equal((await page.request.get(origin+'/health')).status(),401);
+  const background=await page.request.get(origin+'/entry-garden.svg');
+  assert.equal(background.status(),200);assert.equal((await page.request.get(origin+'/entry-logo.svg')).status(),200);
+  assert.match(background.headers()['content-type'],/image\/svg\+xml/);
+  assert.equal(await page.locator('#role option').count(),2);
+  assert.equal(await page.locator('#code').getAttribute('type'),'password');
+  assert.equal(await page.locator('form').getAttribute('action'),'/admission/login');
+  for(const size of [{width:320,height:568},{width:390,height:844},{width:430,height:932}]){
+    await page.setViewportSize(size);
+    assert.ok(await page.locator('body').evaluate(e=>e.scrollWidth<=e.clientWidth+1),'entry fits viewport');
+    assert.ok(await page.locator('button[type=submit]').evaluate(e=>e.getBoundingClientRect().height>=44));
+    await page.screenshot({path:join(out,'public-'+role+'-'+size.width+'.png'),fullPage:true});
+  }
+  await page.setViewportSize({width:390,height:844});
   await page.locator('#role').selectOption(role);
   if(role==='vlad'){
    await page.locator('#code').fill('WRONG-TEST-CODE-123');

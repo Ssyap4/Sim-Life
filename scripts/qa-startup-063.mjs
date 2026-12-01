@@ -46,6 +46,13 @@ try{
    if(width===320){assert.ok(slowModelCompleted);assert.ok(healthBeforeSlowModel,'server health starts before slow model completes');}
    assert.deepEqual(fallbackWarnings,[],'normal/slow connection should retain approved characters');
    assert.equal(await page.locator('[data-app-version]').innerText(),JSON.parse((await import('node:fs')).readFileSync('package.json','utf8')).version);
+   assert.equal(await page.locator('.role-choices button').count(),2);
+   assert.equal(await page.locator('#remember-device').count(),1);
+   assert.ok(await page.locator('#auth').evaluate(e=>e.scrollWidth<=e.clientWidth+2),'title menu fits');
+   await page.locator('.title-settings summary').click();
+   assert.ok(await page.locator('#title-volume').isVisible());
+   await page.locator('.title-settings summary').click();
+   await page.locator('#auth').evaluate(e=>e.scrollTop=0);
    await page.screenshot({path:join(out,'menu-'+width+'.png')});
    await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();
    await page.locator('#auth').waitFor({state:'hidden',timeout:30000});

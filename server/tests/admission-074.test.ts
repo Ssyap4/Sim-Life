@@ -12,7 +12,7 @@ import {openServerFiles} from '../storage';
 
 test('074 private admission protects resources, binds cookie to role, persists and revokes across restart',async()=>{
  const root=mkdtempSync(join(tmpdir(),'sim074-admission-')),data=join(root,'data'),dist=join(root,'dist'),origin='https://home.example';
- mkdirSync(dist);writeFileSync(join(dist,'index.html'),'private gameplay');writeFileSync(join(dist,'test.mp3'),'synthetic bytes');
+ mkdirSync(dist);writeFileSync(join(dist,'index.html'),'private gameplay');writeFileSync(join(dist,'test.mp3'),'synthetic bytes');writeFileSync(join(dist,'entry-garden.svg'),'<svg xmlns="http://www.w3.org/2000/svg"/>');
  mkdirSync(join(dist,'assets'));writeFileSync(join(dist,'assets','main-AbCd1234.js'),'private script');writeFileSync(join(dist,'assets','main-AbCd1234.js.br'),'synthetic sidecar');
  const seed=initialState();seed.money=100000;openServerFiles(data).save(seed);
  const keys=JSON.parse(readFileSync(join(data,'access.json'),'utf8'));
@@ -29,7 +29,7 @@ test('074 private admission protects resources, binds cookie to role, persists a
   }
   const login=(role:string,code:string,site=origin)=>http('/admission/login',{method:'POST',origin:site,body:new URLSearchParams({role,code}).toString()});
   const anonymous=await http('/');assert.match(anonymous.body,/Личный код/);assert.doesNotMatch(anonymous.body,/private gameplay/);
-  assert.equal((await http('/test.mp3')).status,401);assert.equal((await http('/health')).status,401);
+  assert.equal((await http('/test.mp3')).status,401);assert.equal((await http('/health')).status,401);assert.equal((await http('/entry-garden.svg')).status,200);
   assert.equal((await http('/assets/main-AbCd1234.js')).status,401);assert.equal((await http('/assets/main-AbCd1234.js.br')).status,401);
   assert.equal((await login('vlad',keys.vlad,'https://evil.example')).status,403);
   assert.equal((await login('vlad','wrong')).status,401);

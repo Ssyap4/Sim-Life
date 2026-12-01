@@ -1,7 +1,7 @@
 name: Mobile UI readability QA
 on:
   push:
-    branches: [fix/mobile-ui-readability]
+    branches: [fix/mobile-ui-readability, feat/premium-entry-icons]
   workflow_dispatch:
 permissions:
   contents: read

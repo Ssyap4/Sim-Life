@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 720 1280">
+<defs>
+<linearGradient id="sky" x2=".8" y2="1"><stop stop-color="#172a44"/><stop offset=".44" stop-color="#a36b73"/><stop offset=".76" stop-color="#eeb27c"/><stop offset="1" stop-color="#344b42"/></linearGradient>
+<linearGradient id="wall" x2="1" y2="1"><stop stop-color="#38483e"/><stop offset="1" stop-color="#182721"/></linearGradient>
+<linearGradient id="glass" x2="0" y2="1"><stop stop-color="#ffe4a3"/><stop offset=".6" stop-color="#dc9b54"/><stop offset="1" stop-color="#875330"/></linearGradient>
+<linearGradient id="lawn" x2=".1" y2="1"><stop stop-color="#536443"/><stop offset="1" stop-color="#142d27"/></linearGradient>
+<linearGradient id="wood" x2=".8" y2="1"><stop stop-color="#b77c47"/><stop offset="1" stop-color="#4f3425"/></linearGradient>
+<radialGradient id="halo"><stop stop-color="#ffe4a0" stop-opacity=".85"/><stop offset=".25" stop-color="#ffce78" stop-opacity=".3"/><stop offset="1" stop-color="#ffce78" stop-opacity="0"/></radialGradient>
+<radialGradient id="shade"><stop offset=".15" stop-color="#10241c" stop-opacity="0"/><stop offset="1" stop-color="#081b18" stop-opacity=".63"/></radialGradient>
+<pattern id="slats" width="17" height="90" patternUnits="userSpaceOnUse"><path d="M1 0v90" stroke="#142820" stroke-opacity=".6" stroke-width="2"/><path d="M4 0v90" stroke="#79806a" stroke-opacity=".15"/></pattern>
+<g id="leaf"><path d="M0 0Q-25-37 0-58Q28-38 0 0" fill="#657346"/><path d="M0-2v-48" stroke="#adb26a" stroke-opacity=".4"/></g>
+<g id="bulb"><circle r="49" fill="url(#halo)"/><path d="M-5-13h10v8H-5z" fill="#473e29"/><path d="M0-5C-13-5-13 12 0 17 13 12 13-5 0-5" fill="#ffdc8c"/><path d="M-2 2Q5 8 0 13" fill="none" stroke="#fff8d5" stroke-width="2"/></g>
+<g id="flower"><circle r="17" fill="#b9a499"/><circle cx="-11" cy="-7" r="8" fill="#d9c6c1"/><circle cx="7" cy="-9" r="9" fill="#f3dcc3"/><circle cx="9" cy="5" r="8" fill="#d5b9ad"/><circle cx="-6" cy="8" r="9" fill="#e1cbc7"/><circle r="4" fill="#c6a575"/></g>
+<g id="lamp"><ellipse cy="-19" rx="65" ry="62" fill="url(#halo)"/><rect x="-7" y="-35" width="14" height="43" rx="2" fill="#242e29"/><rect x="-4" y="-32" width="8" height="22" rx="1" fill="#ffdfa1"/><path d="M-10-37h20" stroke="#25342b" stroke-width="5"/></g>
+</defs>
+<path fill="url(#sky)" d="M0 0h720v1280H0z"/>
+<g fill="#f7bc9a" opacity=".23"><path d="M245 60q130-35 270 10t205-9v27q-135 35-240 4T245 60"/><path d="M120 144q180-39 298 11t302-10v18q-155 52-320 6T120 144"/></g>
+<path d="M0 388Q100 220 208 310T390 265Q532 170 720 300V700H0" fill="#344c42"/>
+<path d="M0 487Q82 318 174 392T340 350Q510 277 720 416V790H0" fill="#223f35"/>
+<path fill="url(#lawn)" d="M0 730q290-115 720-80v630H0z"/>
+<!-- modern home, roof, warm window bays -->
+<path d="M230 377 493 218 720 344V740H230z" fill="url(#wall)"/>
+<path d="M230 377 493 218 720 344V740H230z" fill="url(#slats)"/>
+<path d="m210 385 281-179 229 127v25L491 237 225 410z" fill="#1e2928" stroke="#62736c" stroke-width="3"/>
+<path d="M594 244V153h48v119" fill="#3c4849" stroke="#222e2e" stroke-width="4"/><path d="M588 153h60" stroke="#283334" stroke-width="10"/>
+<path d="M245 568h475v22H245z" fill="#1b2a25"/>
+<g stroke="#29332a" stroke-width="9" fill="url(#glass)">
+<path d="M389 394 489 337v205H389z"/><path d="m503 337 188 63v142H503z"/>
+<rect x="389" y="607" width="302" height="120" rx="2"/>
+</g>
+<g stroke="#374139" stroke-width="6"><path d="M438 367v175M593 367v175M389 478h302M487 607v120M590 607v120"/></g>
+<g opacity=".65" fill="#73503a"><rect x="609" y="665" width="75" height="57" rx="7"/><rect x="620" y="650" width="63" height="28" rx="8"/><path d="M414 698h65v-12h-65z"/><path d="M426 674v49m40-49v49" stroke="#674732" stroke-width="5"/></g>
+<g><circle cx="651" cy="639" r="61" fill="url(#halo)"/><path d="M635 641h30l-7-24h-16z" fill="#fff0b4"/><path d="M650 641v46" stroke="#634c34" stroke-width="3"/></g>
+<path d="M364 744h356v17H352zm-20 23h376v13H332z" fill="#7e7762"/>
+<path d="M574 792q-90 98-59 201t-70 287h161q95-187 12-286t44-202z" fill="#827b69" opacity=".6"/>
+<g fill="#b7a792" opacity=".83"><path d="m578 799 84 1-13 25-88-4z"/><path d="m552 841 85 6-16 29-88-9z"/><path d="m528 895 94 13-5 36-96-15z"/><path d="m522 959 98 18 10 39-106-22z"/><path d="m531 1033 112 22-1 48-121-25z"/><path d="m510 1121 128 28-16 60-138-33z"/></g>
+<g fill="#243d30"><ellipse cx="70" cy="725" rx="110" ry="145"/><ellipse cx="220" cy="710" rx="87" ry="85"/><ellipse cx="704" cy="786" rx="103" ry="115"/><ellipse cx="89" cy="952" rx="135" ry="150"/></g>
+<g fill="#45613b"><circle cx="34" cy="705" r="61"/><circle cx="91" cy="673" r="57"/><circle cx="155" cy="742" r="63"/><circle cx="215" cy="735" r="45"/><circle cx="685" cy="808" r="56"/><circle cx="49" cy="903" r="68"/></g>
+<g><use href="#flower" x="30" y="675"/><use href="#flower" x="65" y="697"/><use href="#flower" x="99" y="657"/><use href="#flower" x="139" y="722"/><use href="#flower" x="15" y="890"/><use href="#flower" x="74" y="928"/><use href="#flower" x="691" y="773"/><use href="#flower" x="704" y="841"/></g>
+<use href="#lamp" x="550" y="843"/><use href="#lamp" x="657" y="950"/><use href="#lamp" x="498" y="1098"/>
+<!-- tree and hanging lights -->
+<path d="M-30 880Q15 522 42 302T178-15H68Q-24 190-35 388z" fill="#3f3629"/><path d="M9 269Q142 95 433-35L380-54Q133 18 15 181z" fill="#4a3a29"/><path d="M64 204Q165 37 215-16" fill="none" stroke="#735636" stroke-width="11"/>
+<g><use href="#leaf" transform="translate(30 94) rotate(130)"/><use href="#leaf" transform="translate(115 76) rotate(155)"/><use href="#leaf" transform="translate(169 22) rotate(120)"/><use href="#leaf" transform="translate(226 51) rotate(165)"/><use href="#leaf" transform="translate(301 19) rotate(145)"/><use href="#leaf" transform="translate(362 32) rotate(170)"/><use href="#leaf" transform="translate(420 15) rotate(115)"/><use href="#leaf" transform="translate(55 202) rotate(145)"/></g>
+<path d="M-10 110Q130 216 320 53" fill="none" stroke="#302a20" stroke-width="3"/>
+<g><path d="M45 145v16M119 150v21M200 119v21M274 80v23" stroke="#332c24" stroke-width="2"/><use href="#bulb" x="45" y="174"/><use href="#bulb" x="119" y="184"/><use href="#bulb" x="200" y="153"/><use href="#bulb" x="274" y="116"/></g>
+<!-- foreground wooden table and mug -->
+<path d="M0 1072q65-54 116 6l51 202H0z" fill="#927c62"/><path d="M0 1110q58-33 101 14l47 156H0z" fill="#bca58b"/>
+<ellipse cx="528" cy="1194" rx="220" ry="85" fill="url(#wood)" stroke="#d19b64" stroke-width="3"/><path d="M320 1206q207 95 416-3v77H320z" fill="#69452d"/>
+<path d="M389 1170l137-30 65 51-137 35z" fill="#302c28" stroke="#bb8955" stroke-width="2"/>
+<path d="M448 1177l19-14 19 14v13h-38z" fill="none" stroke="#d4ab70" stroke-width="2"/>
+<path d="M579 1104h70l-7 74q-26 20-56 0z" fill="#e6c6a0"/><ellipse cx="614" cy="1104" rx="35" ry="10" fill="#fcdeb5"/><ellipse cx="614" cy="1104" rx="28" ry="6" fill="#61422d"/><path d="M649 1120q43-10 30 28-8 15-33 15" fill="none" stroke="#e6c6a0" stroke-width="9"/>
+<path d="M609 1087q-25-25 3-44t-4-42M625 1083q22-23 0-39" fill="none" stroke="#e7dfc7" stroke-width="4" opacity=".45"/>
+<path fill="url(#shade)" d="M0 0h720v1280H0z"/>
+</svg>

@@ -1,3 +1,4 @@
+import {prependIcon,type UiIcon} from './uiIcons';
 import {favoriteProduct,productTaste,favoriteRecipeIngredients} from './shared/tasteShopping';
 import {favoriteFood} from './shared/foodTastes';
 import {tasteButton,tasteLabel,tastePair,type TasteSubmit} from './foodTasteUI';
@@ -123,7 +124,7 @@ export function createMarketUI(
       const filtersArray: Array<[Filter,string]> = [['all','Все'],...(role?([['favorite','♥ Моё любимое'],['partner','♡ Любит партнёр'],['ingredients','Для любимых блюд']] as [Filter,string][]):[]),...Object.entries(MARKET_CATEGORIES) as Array<[MarketCategory,string]>];
       for (const [id,label] of filtersArray) {
         const tab=button(label,()=>{category=id;searchQuery='';redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});},'market-filter'+(category===id?' selected':''));
-        tab.setAttribute('aria-pressed',String(category===id));filters.append(tab);
+        const icons:Partial<Record<Filter,UiIcon>>={all:'bag',favorite:'heart',partner:'heart',ingredients:'book',dairy:'cup',bakery:'food',meat:'food',vegetables:'leaf',pantry:'bag',fruit:'leaf',fish:'food',grill:'food',drinks:'cup',sweets:'gift',takeout:'food',pets:'paw',gifts:'gift'};if(icons[id])prependIcon(tab,icons[id]!);tab.setAttribute('aria-pressed',String(category===id));filters.append(tab);
       }
       const searchBar = el('div','market-search');
       const searchLabel = el('label','market-search-label','🔎 Быстрый поиск продуктов');

@@ -1,0 +1,83 @@
+/* Shared visual language for the in-game title menu. No new runtime scene or animation. */
+#app #auth.home-title-screen:not([hidden]){
+ display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
+ padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
+ background:linear-gradient(180deg,#0d211d24,#0b201a35),url('/entry-garden.svg') center 53%/cover no-repeat,#19352b;
+ overflow:auto; overscroll-behavior:contain;
+}
+#app #auth .title-menu{
+ flex:0 0 auto; align-self:center; width:min(100%,410px); margin:auto; padding:22px 22px 16px;
+ background:linear-gradient(150deg,#23362bf2,#101f1ae8 70%,#2d3628f0);
+ border:1px solid #d6ae6e; border-radius:27px; box-shadow:0 18px 54px #07181385,inset 0 1px 0 #f7e3ab6b;
+ gap:10px;
+}
+#app #auth .title-brand{align-items:center;text-align:center;gap:4px;margin:0 0 6px}
+#app #auth .title-logo{width:106px;height:75px;object-fit:contain;color:#edc98a}
+#app #auth #auth-title{font-size:clamp(34px,10.5vw,47px);letter-spacing:-.045em;color:#fff4db}
+#app #auth #auth-title span{color:#f4d18e}
+#app #auth .title-edition{font-size:10px;letter-spacing:1.6px;color:#e5cfa5}
+#app #auth .title-tagline{font-size:15px;color:#f0dfc2}
+#app #auth .title-rule{font-size:10px;letter-spacing:1px;margin:0}
+#app #auth .title-family{color:#d8dfce;font-size:12px}
+#app #auth .role-option{min-height:80px;gap:6px;padding:10px 12px;border-radius:13px;border-color:#c3ab7d70;background:#ffffff09}
+#app #auth .role-option.selected{background:#e8c68b1a;border-color:#efcf90;box-shadow:inset 0 1px 0 #ffe1a34a}
+#app #auth .title-resident-mark{width:31px;height:31px;color:#fff2d5}
+#app #auth .title-resident-text span{font-size:12px;color:#d0d9c8;line-height:1.25}
+#app #auth label{font-size:13px;color:#f3e7d0}
+#app #auth #access-code{min-height:48px;background:#0e211bd9;border-color:#c7ac7d;border-radius:13px}
+#app #auth .remember-device:not([hidden]){min-height:40px;font-size:12px}
+#app #auth .enter-button{
+ color:#233226;font-size:16px;min-height:52px;border-radius:15px;
+ background:linear-gradient(165deg,#fff1c9 0%,#efc477 48%,#c88a42 100%);
+ border:1px solid #ffe6ae;box-shadow:0 5px 16px #0a171675,inset 0 1px 0 #fff7db;
+}
+#app #auth .enter-button:disabled{opacity:.65}
+#app #auth .auth-status{font-size:12px!important;color:#e0e6d5}
+#app #auth .title-settings{font-size:13px;color:#e6d9bb;border-top-color:#cdb58955}
+#app #auth .title-settings summary{min-height:44px;padding:12px 0}
+#app #auth .title-footer{font-size:11px;color:#ccd4c3;letter-spacing:0}
+#app #auth .title-scenery{display:none}
+@media(max-height:700px){
+ #app #auth .title-menu{padding:14px 14px 10px;gap:7px}
+ #app #auth .title-logo{width:72px;height:51px}
+ #app #auth .role-option{min-height:72px}
+ #app #auth .title-settings summary{padding:10px 0}
+}
+@media(min-width:701px){#app #auth.home-title-screen:not([hidden]){background-position:center 55%;}}
+/* Locally rendered, two-tone pictograms: do not alter hit targets or button events. */
+.soh-icon{display:inline-block;width:24px;height:24px;flex:none;vertical-align:-5px;color:inherit}
+.soh-icon .icon-fill{fill:currentColor;fill-opacity:.16}
+#app .phone-launcher .phone-app-icon,#app .phone-launcher .phone-folder-icon{
+ display:grid;place-items:center;line-height:1;width:29px;height:29px;border-radius:9px;
+ background:var(--icon-bg,#e1eee3);color:var(--icon-color,#37634d);
+ box-shadow:inset 0 0 0 1px #ffffff90;
+}
+#app .phone-launcher .phone-app-icon .soh-icon,#app .phone-launcher .phone-folder-icon .soh-icon{width:23px;height:23px}
+#app .phone-launcher .phone-folder{grid-template-columns:30px minmax(0,1fr)}
+#app .phone-app-list .phone-app-tile{grid-template-columns:30px minmax(0,1fr)}
+#app .phone-quick-grid .phone-app-icon{width:32px;height:32px}
+#app .phone-quick-grid .phone-app-icon .soh-icon{width:25px;height:25px}
+#app :is(#phone-btn,#skills-btn) .soh-icon{width:19px;height:19px;vertical-align:-4px;margin-right:2px}
+#app #pause-btn .soh-icon{width:19px;height:19px}
+#app #pause-btn::after{display:none}
+#app #pause-btn .play-symbol,#app #pause-btn[data-paused="true"] .pause-symbol{display:none}
+#app #pause-btn[data-paused="true"] .play-symbol{display:inline-block}
+@media(max-width:350px){
+ #app .phone-launcher .phone-folder{grid-template-columns:25px minmax(0,1fr)}
+ #app .phone-launcher .phone-folder-icon{width:25px;height:25px}
+ #app .phone-launcher .phone-folder-icon .soh-icon{width:20px;height:20px}
+}
+#app .phone-reward-icon{display:inline-flex;margin-right:3px}
+#app .phone-reward-icon .soh-icon{width:17px;height:17px;color:#946526}
+#app :is(#map-btn,#pets-btn,#notice-bell) .soh-icon{width:21px;height:21px}
+#app .inline-game-icon{display:inline-flex;vertical-align:-4px;margin-right:4px;color:var(--icon-color,#37634d)}
+#app .inline-game-icon .soh-icon{width:18px;height:18px;vertical-align:0}
+#app .car-shortcuts .inline-game-icon{display:flex;justify-content:center;margin:0 auto 2px}
+#app .car-shortcuts .inline-game-icon .soh-icon{width:23px;height:23px}
+#app :is(.career-tabs,.education-tabs) .inline-game-icon{display:flex;justify-content:center;margin:0 auto 3px}
+#app :is(.career-tabs,.education-tabs) .inline-game-icon .soh-icon{width:17px;height:17px}
+#app .need-row .inline-game-icon{margin-right:3px}
+#app .need-row .inline-game-icon .soh-icon{width:15px;height:15px}
+#app .thought-trigger .soh-icon{width:18px;height:18px}
+#app .wish-symbol .soh-icon{width:20px;height:20px;vertical-align:0}
+#app .market-filter .inline-game-icon .soh-icon{width:15px;height:15px}

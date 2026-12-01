@@ -6,13 +6,35 @@ import type {openDevices} from './devices';
 export const ADMISSION_CODE='PUBLIC-COOKIE-SESSION'; // protocol selector, never a secret
 const NAME='__Host-simourhome';
 const MAX_AGE=30*24*60*60;
-const PUBLIC_FILES=new Set(['/app.webmanifest','/simourhome.svg','/icons/home-180.png','/icons/home-192.png','/icons/home-512.png','/icons/home-maskable-512.png','/mobile-shell.js']);
+const PUBLIC_FILES=new Set(['/app.webmanifest','/simourhome.svg','/icons/home-180.png','/icons/home-192.png','/icons/home-512.png','/icons/home-maskable-512.png','/mobile-shell.js','/entry-garden.svg','/entry-logo.svg']);
 const same=(a:string,b:string)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'};
 function cookie(value:string,age:number){return NAME+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Strict';}
 function page(message='',status=200,res:ServerResponse){
  res.writeHead(status,{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
- res.end('<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#203b33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/icons/home-180.png"><title>SimOurHome</title><style>*{box-sizing:border-box}body{margin:0;min-height:100vh;min-height:100dvh;background:#203b33;color:#fff4db;font:16px system-ui;display:grid;place-items:center;padding:24px}main{width:min(100%,360px)}h1{font:40px Georgia;margin:12px 0}p{line-height:1.5;color:#e3e7dd}label,select,input,button{display:block;width:100%;margin:12px 0}select,input,button{font:inherit;border:0;border-radius:12px;min-height:48px;padding:12px}button{background:#e8c68b;color:#203b33;font-weight:700}img{width:64px;height:64px}</style></head><body><main><img src="/icons/home-180.png" alt=""><h1>SimOurHome</h1><p>Наш дом. Наша жизнь.</p><form method="post" action="/admission/login"><label for="role">Персонаж</label><select name="role" id="role"><option value="vlad">Влад</option><option value="alina">Алина</option></select><label for="code">Личный код персонажа</label><input id="code" name="code" type="password" minlength="12" maxlength="48" autocomplete="off" required><button>Войти домой</button></form><p role="status">'+message+'</p><p>На этом устройстве вход сохраняется до 30 дней.</p></main></body></html>');
+ res.end(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#203b33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/icons/home-180.png"><title>SimOurHome</title><style>*{box-sizing:border-box}
+html{color-scheme:dark;background:#152b23}
+body{margin:0;min-height:100vh;min-height:100dvh;background:linear-gradient(180deg,#0b201a18,#0b201a38),url('/entry-garden.svg') center 53%/cover no-repeat,#19352b;color:#fff4db;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+main{margin:auto;width:min(100%,400px);background:linear-gradient(150deg,#263a2ff2,#101f1ae8 72%,#2d3628f0);border:1px solid #d6ae6e;border-radius:27px;padding:25px 22px 19px;box-shadow:0 18px 54px #07181385,inset 0 1px 0 #f7e3ab6b}
+header{text-align:center;margin:0 0 22px}
+header img{width:112px;height:79px;object-fit:contain}
+h1{font:500 clamp(33px,10vw,46px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:7px 0 6px;white-space:nowrap;color:#fff4db}
+h1 span{color:#f4d18e}
+.tagline{font-size:15px;line-height:1.4;margin:0;color:#ead6b2}
+form{display:grid;gap:9px}
+label{display:flex;gap:8px;align-items:center;color:#f4e5c8;font-size:14px;font-weight:650}
+svg{width:21px;height:21px;flex:none;color:#edc98a}
+select,input,button{display:block;width:100%;margin:0 0 8px;min-height:50px;border:1px solid #c6ad7c;border-radius:13px;padding:12px 14px;font:inherit}
+select,input{background:#12251ee8;color:#fff3dc;outline-offset:3px}
+select{appearance:auto}
+button{display:flex;align-items:center;justify-content:center;gap:10px;min-height:55px;margin:7px 0 0;background:linear-gradient(165deg,#fff1c9,#efc477 48%,#c88a42);border-color:#ffe6ae;color:#213629;font-weight:800;font-size:18px;box-shadow:0 5px 16px #0a171680,inset 0 1px 0 #fff8df;cursor:pointer}
+button svg{width:24px;height:24px;color:inherit}
+:focus-visible{outline:2px solid #ffe2a6;outline-offset:3px}
+.status{color:#ffcfb2;font-size:13px;line-height:1.4;margin:9px 0 0;overflow-wrap:anywhere}
+.status:empty{display:none}
+.notice{display:flex;align-items:flex-start;justify-content:center;gap:10px;color:#e6dcc3;font-size:13px;line-height:1.45;margin:17px 0 0}
+.notice svg{margin-top:2px}
+@media(max-height:620px){main{padding:16px 16px 14px}header{margin-bottom:14px}header img{width:85px;height:60px}body{background-attachment:scroll} .notice{margin-top:12px}}</style></head><body><main><header><img src="/entry-logo.svg" alt=""><h1><span>Sim</span>OurHome</h1><p class="tagline">Наш дом. Наша жизнь.</p></header><form method="post" action="/admission/login"><label for="role"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2Z" fill="currentColor" fill-opacity=".12"/></svg>Персонаж</label><select name="role" id="role"><option value="vlad">Влад</option><option value="alina">Алина</option></select><label for="code"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5" width="18" height="14" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M5.5 16a3.5 3.5 0 0 1 7 0M15 10h3M15 14h3"/></svg>Личный код персонажа</label><input id="code" name="code" type="password" minlength="12" maxlength="48" autocomplete="off" required><button type="submit"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m2 11 10-8 10 8M5 10v11h14V10M10 21v-6h4v6"/><path d="M15 5V3h3v5"/></svg>Войти домой</button></form><p class="status" role="status">${message}</p><p class="notice"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 4v6c0 5-5 8-9 10-4-2-9-5-9-10V6z" fill="currentColor" fill-opacity=".12"/><path d="m8 12 3 3 5-6"/></svg><span>На этом устройстве вход сохраняется до 30 дней.</span></p></main></body></html>`);
 }
 export function createAdmission(origin:string,access:Record<CharacterId,string>,devices:ReturnType<typeof openDevices>,onRevoked:(token:string)=>void=()=>{}){
  let attempts=0,windowStart=Date.now();
