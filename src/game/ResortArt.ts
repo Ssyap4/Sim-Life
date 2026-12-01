@@ -34,12 +34,12 @@ export function buildResort(root:THREE.Group,r:Resources){
  b(g,[2.4,.16,1.4],[-2.2,.20,-6.5],0xb9c4c0,softCube);b(g,[1.6,.64,.86],[-2.2,.60,-6.5],cream,softCube);b(g,[1.5,.04,.68],[-2.2,.94,-6.5],0xd0c8b7,softCube);
  b(g,[.72,1.9,.70],[-.85,1.06,-13.28],0xabb9b8,softCube);b(g,[.025,.46,.045],[-.57,1.14,-12.90],ink);b(g,[.65,.035,.68],[-.85,.85,-13.28],ink);b(g,[.48,.055,.48],[-2.6,1.14,-13.30],ink);for(const x of [-2.73,-2.46])for(const z of [-13.43,-13.18])b(g,[.14,.018,.14],[x,1.177,z],0x617478,drum);
  // Private tiled bathroom annex, open toward the camera like the cottage.
- b(g,[5.15,.18,6.2],[2.55,.02,-10.9],stone);for(let i=0;i<10;i++)for(let j=0;j<12;j++)b(g,[.49,.018,.49],[.25+i*.50,.125,-13.65+j*.50],(i+j)%2?0xd6cfc3:0xe8e1d5);b(g,[5.15,2.85,.17],[2.55,1.52,-14],ink);b(g,[.17,2.85,6.2],[5.13,1.52,-10.9],cream);b(g,[.14,1.95,2.25],[2.47,1.08,-12.85],cream);for(let i=0;i<10;i++)b(g,[.47,.07,.07],[.28+i*.5,2.14,-13.86],oak);b(g,[5.2,.15,.55],[2.55,2.97,-13.75],oak);
+ b(g,[5.15,.18,6.2],[2.55,.02,-10.9],stone);for(let i=0;i<10;i++)for(let j=0;j<12;j++)b(g,[.49,.018,.49],[.25+i*.50,.125,-13.65+j*.50],(i+j)%2?0xd6cfc3:0xe8e1d5);b(g,[5.15,2.85,.17],[2.55,1.52,-14],0xc6b8a6);for(let i=0;i<5;i++)for(let j=0;j<3;j++)b(g,[.99,.89,.018],[.55+i*1.0,.62+j*.92,-13.904],(i+j)%3===0?0xc6bdb0:0xd9d0c3);b(g,[.17,2.85,6.2],[5.13,1.52,-10.9],cream);b(g,[.14,1.95,2.25],[2.47,1.08,-12.85],0xc8bca9);b(g,[.18,.055,2.29],[2.47,2.08,-12.85],0xdcd5c9);for(let i=0;i<10;i++)b(g,[.47,.07,.07],[.28+i*.5,2.14,-13.86],oak);b(g,[5.2,.15,.55],[2.55,2.97,-13.75],oak);for(const x of [.48,4.65]){b(g,[.07,.54,.07],[x,1.26,-13.77],0xb79a67,drum);b(g,[.34,.57,.10],[x,1.12,-13.68],0xe9e1d4,softCube);}
  const glass=new THREE.MeshStandardMaterial({color:0xb8dce2,transparent:true,opacity:.22,roughness:.18,depthWrite:false});r.materials.push(glass);
  for(let i=0;i<4;i++){const p=new THREE.Mesh(cube,glass);p.scale.set(3.55,2.25,.04);p.position.set(-14+i*4,1.48,-2.05);if(i%2===0)g.add(p);else{p.geometry=cube;p.scale.x=.84;p.position.x+=1.36;g.add(p);}b(g,[.10,2.55,.14],[-15.8+i*4,1.45,-2.06],ink);}
- b(g,[16,.14,.20],[-8,2.8,-2.06],ink);for(const x of [-14,-6])b(g,[3.55,.13,.20],[x,.23,-2.06],ink);for(const x of [-15.45,-11.45,-7.45,-3.45]){b(g,[.36,2.35,.13],[x,1.45,-1.96],cream,softCube);for(let j=0;j<4;j++)b(g,[.048,2.3,.04],[x-.12+j*.08,1.45,-1.87],0xd7cfba);}
+ b(g,[16,.10,.10],[-8,2.66,-2.06],ink);for(const x of [-14,-6])b(g,[3.55,.13,.20],[x,.23,-2.06],ink);for(const x of [-15.45,-11.45,-7.45,-3.45]){b(g,[.36,2.35,.13],[x,1.45,-1.96],cream,softCube);for(let j=0;j<4;j++)b(g,[.048,2.3,.04],[x-.12+j*.08,1.45,-1.87],0xd7cfba);}
  // Short pergola beams leave the cutaway view open.
- for(let i=0;i<9;i++)b(g,[.18,.18,2.9],[-15.3+i*1.82,3.02,-.75],oak);
+ for(let i=0;i<9;i++)b(g,[.15,.16,.68],[-15.3+i*1.82,2.91,-1.69],oak);
  // Open cutaway roof outline and veranda deck.
  b(g,[16.5,.20,1.0],[-8,3.05,-14],oak);b(g,[.22,3.0,.22],[-15.9,1.5,-1.7],oak);b(g,[.22,3.0,.22],[-.2,1.5,-1.7],oak);
  b(g,[15,.17,5],[-8,.04,.5],oak);for(let i=0;i<30;i++)b(g,[.46,.025,4.9],[-15.25+i*.5,.14,.5],i%2?0xc9a57c:0xbe976e);
@@ -62,12 +62,12 @@ export function buildResort(root:THREE.Group,r:Resources){
  b(g,[.48,.37,.075],[dog.x,.71,dog.z-.72],cream,softCube);
  // Resort perimeter, planted islands and warm path lanterns.
  for(let i=0;i<20;i++){const x=-18+i*1.9;for(const z of [-16,16]){b(g,[.18,.72,.18],[x,.36,z],oak);b(g,[1.78,.09,.10],[x+.83,.60,z],oak);}}
- const plants=new PlantBatch();let seed=314;
- for(const [x,z] of RESORT_TREE_GROUPS[0]){growTree(plants,x,z,seed%3?'spruce':'birch',.90+(seed%4)*.08,seed++,true);growShrub(plants,x+.45,0,z+.55,.85,.53,.85,0,seed++);}
+ const plants=new PlantBatch();let seed=314;const treeScale=(x:number,z:number,scale:number)=>z>=14&&x>=3?scale*.47:scale;
+ for(const [x,z] of RESORT_TREE_GROUPS[0]){growTree(plants,x,z,seed%3?'spruce':'birch',treeScale(x,z,.90+(seed%4)*.08),seed++,true);growShrub(plants,x+.45,0,z+.55,.85,.53,.85,0,seed++);}
  for(const [x,z] of [[-15,3],[-1,1],[6,11],[7,-9],[15,11]]){growFlowers(plants,x,0,z,1.3,.35,.65,0,seed++);}
- for(const [x,z] of RESORT_TREE_GROUPS[1]){growTree(plants,x,z,seed%2?'spruce':'birch',.88+(seed%5)*.11,seed++,true);growShrub(plants,x+.75,0,z+.55,1.25,.62,.9,0,seed++);}
+ for(const [x,z] of RESORT_TREE_GROUPS[1]){growTree(plants,x,z,seed%2?'spruce':'birch',treeScale(x,z,.88+(seed%5)*.11),seed++,true);growShrub(plants,x+.75,0,z+.55,1.25,.62,.9,0,seed++);}
  for(const [x,z] of [[6,-8],[9,-7],[14,-7],[17,-5],[18,8],[12,10],[-17,2],[-17,8],[-11,14],[-5,14]]){growShrub(plants,x,0,z,1.15,.57,.8,0,seed++);growFlowers(plants,x-.42,0,z+.38,1.4,.33,.70,0,seed++);}
- for(const [x,z] of [[-19,-15],[-19,-10],[-19,-4],[-19,4],[-19,10],[-19,17],[-12,17],[-6,17],[0,17],[4,17],[10,17],[15,17],[20,17],[21,8],[21,-2],[21,-9],[20,-15],[12,-15]]){growTree(plants,x,z,seed%2?'spruce':'birch',1.0+(seed%4)*.1,seed++,true);growShrub(plants,x-.45,0,z+.45,.85,.55,.8,0,seed++);}
+ for(const [x,z] of [[-19,-15],[-19,-10],[-19,-4],[-19,4],[-19,10],[-19,17],[-12,17],[-6,17],[0,17],[4,17],[10,17],[15,17],[20,17],[21,8],[21,-2],[21,-9],[20,-15],[12,-15]]){growTree(plants,x,z,seed%2?'spruce':'birch',treeScale(x,z,1.0+(seed%4)*.1),seed++,true);growShrub(plants,x-.45,0,z+.45,.85,.55,.8,0,seed++);}
  plants.attach(root,'Azure Shore planted landscaping');
  for(const [x,z] of RESORT_PATH_LIGHTS){b(g,[.13,.85,.13],[x,.43,z],ink);const glow=b(g,[.24,.20,.24],[x,.94,z],0xffe6ad,softCube);glow.material=new THREE.MeshStandardMaterial({color:0xffe6ad,emissive:0xffc475,emissiveIntensity:.75});r.materials.push(glow.material);}
  // Path stone stepping slabs, shoreline planting and low evening illumination.
@@ -79,7 +79,7 @@ export function buildResort(root:THREE.Group,r:Resources){
  const showerDrops=new THREE.Group();root.add(showerDrops);const dropMat=new THREE.MeshBasicMaterial({color:0xc9f0ff,transparent:true,opacity:.65,depthWrite:false});r.materials.push(dropMat);for(let i=0;i<24;i++){const m=new THREE.Mesh(cube,dropMat);m.scale.set(.012,.13,.012);m.visible=false;showerDrops.add(m);}
  const water:THREE.ShaderMaterial[]=[];
  const ripples=new THREE.Group();root.add(ripples);const rippleGeo=new THREE.RingGeometry(.90,1,40);rippleGeo.rotateX(-Math.PI/2);const rippleMats:THREE.MeshBasicMaterial[]=[];for(let i=0;i<8;i++){const m=new THREE.MeshBasicMaterial({color:0xc2f4ee,transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide});r.materials.push(m);rippleMats.push(m);const mesh=new THREE.Mesh(rippleGeo,m);mesh.visible=false;ripples.add(mesh);}const jets=new THREE.Group();root.add(jets);const jetMat=new THREE.MeshBasicMaterial({color:0xe1faf5,transparent:true,opacity:.57,depthWrite:false});r.materials.push(jetMat);for(let i=0;i<16;i++){const mesh=new THREE.Mesh(orb,jetMat);mesh.scale.setScalar(.024+(i%3)*.008);mesh.visible=false;jets.add(mesh);}
- function surface(kind:'home'|'jacuzzi'|'pond',w:number,d:number,x:number,z:number,y:number){const m=makeWater(kind);if(kind==='pond'){m.uniforms.shallow.value.set(.23,.72,.68);m.uniforms.deepColor.value.set(.022,.32,.46);m.uniforms.amplitude.value=1.05;}else{m.uniforms.shallow.value.set(.29,.75,.80);m.uniforms.deepColor.value.set(.045,.38,.55);m.uniforms.indoor.value=0;}const mesh=new THREE.Mesh(kind==='pond'?lakeShape(new THREE.CircleGeometry(1,96),true):new THREE.PlaneGeometry(1,1),m);mesh.rotation.x=-Math.PI/2;mesh.scale.set(kind==='pond'?w/2:w,kind==='pond'?d/2:d,1);mesh.position.set(x,y,z);root.add(mesh);water.push(m);r.materials.push(m);}
+ function surface(kind:'home'|'jacuzzi'|'pond',w:number,d:number,x:number,z:number,y:number){const m=makeWater(kind);if(kind==='pond'){m.uniforms.shallow.value.set(.20,.59,.56);m.uniforms.deepColor.value.set(.018,.23,.32);m.uniforms.amplitude.value=.92;m.fragmentShader=m.fragmentShader.replace('pow(abs(sin(p.x*7.+a*.9)*sin(p.y*8.+b*.8)),3.)','pow(max(0.,sin(dot(p,vec2(4.3,2.1))+1.8*sin(dot(p,vec2(-1.7,2.6))+t*.46)+a*.7)),5.)*(.45+.55*sin(dot(p,vec2(.8,2.3))+b*.6)*sin(dot(p,vec2(.8,2.3))+b*.6))*.45');}else{m.uniforms.shallow.value.set(.29,.75,.80);m.uniforms.deepColor.value.set(.045,.38,.55);m.uniforms.indoor.value=0;}const mesh=new THREE.Mesh(kind==='pond'?lakeShape(new THREE.CircleGeometry(1,96),true):new THREE.PlaneGeometry(1,1),m);mesh.rotation.x=-Math.PI/2;mesh.scale.set(kind==='pond'?w/2:w,kind==='pond'?d/2:d,1);mesh.position.set(x,y,z);root.add(mesh);water.push(m);r.materials.push(m);}
  b(g,[9.5,.12,6.6],[0,.01,6],stone);b(g,[8.0,.16,5.0],[0,.08,6],0x8db5b8);b(g,[7.3,.10,4.3],[0,.10,6],blue);surface('home',RESORT_WATER.pool.width,RESORT_WATER.pool.depth,RESORT_WATER.pool.x,RESORT_WATER.pool.z,RESORT_WATER.pool.surface);
  for(const z of [3.70,8.30])b(g,[7.95,.12,.36],[0,.25,z],cream);for(const x of [-3.80,3.80])b(g,[.36,.12,4.55],[x,.25,6],cream);
  for(let i=0;i<3;i++)b(g,[1.42,.09,.38],[-2.70,.14+i*.03,4.65-i*.34],0xc2ded9);for(const x of [-3.24,-2.12]){b(g,[.055,.70,.055],[x,.56,3.60],0xa7bab9,drum);b(g,[.055,.055,.62],[x,.88,3.83],0xa7bab9);}
@@ -144,7 +144,7 @@ export function buildResort(root:THREE.Group,r:Resources){
   for(let i=0;i<wakes.length;i++){const f=visible[i],w=wakes[i];w.visible=!!f&&!f.walking;if(f){w.position.set(f.x-Math.sin(f.yaw)*.85,RESORT_WATER.lake.surface+.008,f.z-Math.cos(f.yaw)*.85);w.scale.set(1+.12*Math.sin(t*2),1.35,1);}}
  };
  animateCrafts(0);
- const steamMat=new THREE.MeshBasicMaterial({color:0xf8f5e9,transparent:true,opacity:.16,depthWrite:false});r.materials.push(steamMat);
+ const steamMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tint:{value:new THREE.Color(0xf8f5e9)}},vertexShader:'varying vec3 n; varying vec3 v; void main(){vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);n=normalize(normalMatrix*mat3(instanceMatrix)*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 tint; varying vec3 n; varying vec3 v; void main(){float a=pow(max(0.,dot(normalize(n),normalize(v))),1.8)*.16;gl_FragColor=vec4(tint,a);}'});r.materials.push(steamMat);
  const steamGeo=new THREE.SphereGeometry(1,8,5),steamDummy=new THREE.Object3D();
  const steamGroups=(['sauna','tub'] as const).map(kind=>{const mesh=new THREE.InstancedMesh(steamGeo,steamMat,22);mesh.name='Wellness steam '+kind;mesh.visible=false;mesh.frustumCulled=false;root.add(mesh);return {kind,mesh};});
  let night=0,lastProgress=-1,from=0,lastKey='';return {animate:(t:number)=>{water.forEach(m=>updateWater(m,t,night));animateCrafts(t);const tub=root.getObjectByName("resort-tub-water") as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(tub)updateWater(tub.material,t,night);for(const {kind,mesh} of steamGroups){const active=Object.values(root.userData.resortWellness??{}).includes(kind==="sauna"?"resortSauna":"resortTub");mesh.visible=active;if(!active)continue;const c=RESORT_WELLNESS[kind];for(let i=0;i<22;i++){const p=(t*.24+i*.137)%1,a=i*2.39996;steamDummy.position.set(c.x+Math.cos(a)*(.25+p*.65),.9+p*1.6,c.z+Math.sin(a)*(.25+p*.65));steamDummy.scale.set(.12+p*.36,.08+p*.23,.12+p*.36);steamDummy.updateMatrix();mesh.setMatrixAt(i,steamDummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}const users=root.userData.resortWaterUsers as {x:number;z:number;y:number}[]|undefined;for(const [i,mesh] of ripples.children.entries()){const u=users?.[Math.floor(i/4)],p=(t*.69+i*.25)%1;mesh.visible=!!u;if(u){mesh.position.set(u.x,u.y+.008,u.z);mesh.scale.setScalar(.24+p*.73);rippleMats[i].opacity=.30*(1-p);}}const shower=Object.keys(root.userData.resortShowers??{}).length>0;for(const [i,m] of showerDrops.children.entries()){m.visible=shower;m.position.set(3.65+((i%5)-2)*.08,1.94-((t*2.7+i*.117)%1)*1.75,-12.5+(Math.floor(i/5)-2)*.07);}const active=!!root.userData.resortJacuzzi;for(const [i,mesh] of jets.children.entries()){const p=(t*1.1+i*.061)%1,a=i*Math.PI/8;mesh.visible=active;mesh.position.set(-8+Math.cos(a)*(.75+p*.24),.536+p*.08,6+Math.sin(a)*(.75+p*.24));}const play=root.userData.resortMedia as {id:string;started:number;match?:ConsoleMatch}|undefined,media=resortMedia(play?.id),elapsed=play?Math.max(0,t-play.started):0,frame=media?Math.floor(elapsed*12):-1;if(ctx&&tex&&frame!==lastFrame){lastFrame=frame;if(media?.game)drawConsoleFrame(ctx,media.game,elapsed,play?.match);else if(media?.selection)drawNamedMedia(ctx,media.selection,elapsed);else{ctx.fillStyle='#192b32';ctx.fillRect(0,0,256,144);ctx.fillStyle='#c8e3dc';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('ЛАЗУРНЫЙ БЕРЕГ',128,61);ctx.font='12px sans-serif';ctx.fillText('NETFLIX  ·  NINTENDO',128,90);}tex.needsUpdate=true;}const service=root.userData.resortService as ReturnType<typeof resortService>;const key=service?.key??'';if(key!==lastKey){lastProgress=-1;lastKey=key;}if(service&&service.progress!==lastProgress){lastProgress=service.progress;from=t;}waiter.visible=!!service&&!service.served; if(waiter.visible&&service){const p=Math.min(.99,service.progress+Math.max(0,t-from)/12);const x=-14+5.25*p,z=3.25-1.9*p;waiter.position.set(x,.04+Math.abs(Math.sin(t*7))*.035,z);waiter.rotation.y=Math.PI/2+.35;const arms=waiter.userData.motion.arms as THREE.Group[];for(const arm of arms)arm.rotation.x=-.19;}
@@ -163,16 +163,16 @@ export function resortStation(s:Station,r:Resources){
    b(g,[.78,.11,.12],[x,.30,-.47],i?0x9ca9a2:0xbba78e,softCube);
    const fx=x-.18;
    b(g,[.37,.105,.48],[fx,.19,.53],ink,softCube);
-   b(g,[.33,.40,.29],[fx,.40,.26],cream,softCube);
-   b(g,[.285,.23,.275],[fx,.66,.26],0xc3b69a,softCube);
-   b(g,[.275,.038,.270],[fx,.785,.26],ink,softCube);
-   b(g,[.11,.12,.021],[fx,.42,.421],0x384746,softCube);
-   b(g,[.075,.035,.024],[fx,.45,.433],0x8acbb4,softCube);
-   b(g,[.28,.070,.26],[fx,.25,.61],0x606d70,drum);
-   b(g,[.24,.020,.23],[fx,.289,.61],0xa68054,drum);
-   for(let j=0;j<7;j++){const a=j*2.39996; b(g,[.035,.023,.032],[fx+Math.cos(a)*.075,.306,.61+Math.sin(a)*.075],j%2?0x866344:0xb08b60,softCube);}
+   b(g,[.33,.34,.29],[fx,.36,.15],cream,softCube);
+   b(g,[.285,.17,.275],[fx,.585,.15],0xc3b69a,softCube);
+   b(g,[.275,.038,.270],[fx,.69,.15],ink,softCube);
+   b(g,[.11,.12,.021],[fx,.38,.311],0x384746,softCube);
+   b(g,[.075,.035,.024],[fx,.41,.323],0x8acbb4,softCube);
+   b(g,[.28,.070,.26],[fx,.20,.63],0x606d70,drum);
+   b(g,[.24,.020,.23],[fx,.239,.63],0xa68054,drum);
+   for(let j=0;j<7;j++){const a=j*2.39996; b(g,[.035,.023,.032],[fx+Math.cos(a)*.075,.256,.63+Math.sin(a)*.075],j%2?0x866344:0xb08b60,softCube);}
    b(g,[.29,.085,.29],[x+.22,.19,.54],blue,drum);b(g,[.25,.012,.25],[x+.22,.238,.54],0xa4d4d7,drum);
-   b(g,[.08,.04,.04],[fx,.81,.26],i?0xc28a6e:0x659387,softCube);
+   b(g,[.08,.04,.04],[fx,.718,.15],i?0xc28a6e:0x659387,softCube);
   }
   const toy=b(g,[.18,.18,.18],[-.92,.25,-.54],0xb87050,orb);toy.rotation.y=.6;
   b(g,[.30,.07,.29],[.93,.16,-.54],oak,softCube);b(g,[.14,.66,.14],[.93,.51,-.54],0xc7b48e,drum);
@@ -192,7 +192,7 @@ export function resortStation(s:Station,r:Resources){
   for(let i=0;i<22;i++){const x=-2.03+i*.19;b(g,[.18,2.5,.15],[x,1.37,-1.85],i%3?oak:0x906e4b);}
   for(const x of [-2.04,2.04])for(let i=0;i<17;i++)b(g,[.14,2.5,.19],[x,1.37,-1.73+i*.20],oak);
   b(g,[4.4,.15,.65],[0,2.69,-1.61],ink);b(g,[4.4,.13,.18],[0,2.62,1.76],oak);
-  for(const x of [-2.04,2.04])b(g,[.16,2.52,.16],[x,1.37,1.76],ink);
+  for(const x of [-2.04,2.04])b(g,[.16,2.52,.16],[x,1.37,1.76],ink);b(g,[.68,2.48,.13],[-1.64,1.36,1.76],oak);b(g,[.68,2.48,.13],[1.64,1.36,1.76],oak);b(g,[.11,2.52,.13],[-1.25,1.37,1.76],ink);b(g,[.11,2.52,.13],[1.25,1.37,1.76],ink);b(g,[2.50,.15,.14],[0,2.58,1.76],ink);for(const x of [-1.52,1.52]){b(g,[.16,.045,.08],[x,1.86,1.66],0xbca16b);b(g,[.32,.56,.11],[x,1.52,1.60],cream,softCube);}
   for(let i=0;i<18;i++){const x=-1.74+i*.20;b(g,[.18,.10,.79],[x,.62,-.85],0xc69b69,softCube);b(g,[.18,.10,.42],[x,.34,-.13],oak);b(g,[.18,.43,.06],[x,.98,-1.23],oak);}
   b(g,[.65,.69,.65],[1.30,.45,.95],0x41494a,softCube);b(g,[.16,2.1,.16],[1.30,1.76,.95],0x535b59,drum);
   for(let i=0;i<11;i++){const a=i*2.4;b(g,[.16,.11,.14],[1.30+Math.cos(a)*.21,.85+(i%3)*.035,.95+Math.sin(a)*.21],0x666762,softCube);}
@@ -217,7 +217,7 @@ export function resortStation(s:Station,r:Resources){
   b(g,[.58,.65,.58],[1.53,.48,-1.28],ink,softCube);b(g,[.19,2.45,.19],[1.53,1.72,-1.28],0x747f7e,drum);b(g,[.32,.08,.32],[1.53,2.98,-1.28],ink,drum);
   for(const x of [-2.07,2.07])for(const z of [-2.07,2.07])b(g,[.13,.95,.13],[x,.59,z],oak);
   for(const x of [-2.07,2.07])for(const y of [.60,1.04])b(g,[.07,.08,4.1],[x,y,0],y>.9?oak:ink);
-  b(g,[4.13,.09,.13],[0,1.04,-2.07],oak);
+  b(g,[4.13,.09,.13],[0,1.04,-2.07],oak);b(g,[.58,.075,.56],[-1.68,.64,1.39],0x625e56,softCube);for(const x of [-1.88,-1.48])b(g,[.055,.52,.055],[x,.36,1.39],ink);b(g,[.36,.055,.27],[-1.68,.70,1.39],cream,softCube);
  }
  if(f==='swing'){
   for(const x of [-1.22,1.22])for(const z of [-.68,.68]){const beam=b(g,[.11,2.3,.12],[x,1.09,z*.59],ink);beam.rotation.x=-Math.sign(z)*.26;}
@@ -228,7 +228,7 @@ export function resortStation(s:Station,r:Resources){
  }
  if(f==='grill'){b(g,[1.45,.48,.75],[0,.8,0],ink,softCube);for(const x of [-.58,.58])b(g,[.09,.77,.09],[x,.39,0],ink);for(let i=0;i<10;i++)b(g,[.035,.035,.68],[-.62+i*.14,1.06,0],stone);b(g,[.65,.07,.74],[1.05,1.03,0],oak);}
  if(f==='toilet'){b(g,[.40,.43,.48],[0,.265,-.04],cream,softCube);b(g,[.48,.16,.59],[0,.49,.055],cream,softCube);const rim=new THREE.RingGeometry(.63,1,40);rim.rotateX(-Math.PI/2);b(g,[.255,1,.31],[0,.585,.075],cream,rim);b(g,[.29,.018,.37],[0,.515,.075],0xa6c8c9,softCube);b(g,[.53,.61,.25],[0,.72,-.34],cream,softCube);b(g,[.16,.025,.08],[0,1.04,-.34],0x8caaa9);}
- if(f==='shower'){b(g,[1.54,.12,1.54],[0,.07,0],cream,softCube);b(g,[1.38,.025,1.38],[0,.14,0],0x8caaa9);const glass=new THREE.MeshStandardMaterial({color:0xc2e7ec,transparent:true,opacity:.23,depthWrite:false});r.materials.push(glass);for(const x of [-.72,.72]){const p=new THREE.Mesh(cube,glass);p.scale.set(.045,1.93,1.48);p.position.set(x,1.12,0);g.add(p);b(g,[.045,2.05,.045],[x,1.1,-.72],ink);}b(g,[.07,1.85,.07],[0,1.13,-.64],0xa0b9ba,drum);b(g,[.07,.07,.48],[0,2.04,-.42],0xa0b9ba);b(g,[.40,.045,.40],[0,2.02,-.20],0xc4a36a,drum);b(g,[.38,.025,.38],[0,1.99,-.20],ink,drum);b(g,[.23,.20,.045],[.38,1.17,-.65],0xc4a36a,softCube);b(g,[.08,.12,.07],[.38,1.18,-.60],ink,drum);b(g,[1.46,.045,.045],[0,2.09,.70],0xc4a36a);b(g,[.045,1.98,.045],[.70,1.12,.70],0xc4a36a);for(const x of [-.60,.60])b(g,[.04,.04,1.42],[x,.16,0],ink);b(g,[.36,.018,.65],[0,.162,.26],0xc6d8d1,softCube);b(g,[.29,.07,.17],[-.50,1.10,-.62],oak);b(g,[.06,.17,.06],[-.50,1.22,-.62],cream,drum);}
+ if(f==='shower'){b(g,[1.54,.12,1.54],[0,.07,0],cream,softCube);b(g,[1.38,.025,1.38],[0,.14,0],0x8caaa9);const glass=new THREE.MeshStandardMaterial({color:0xc2e7ec,transparent:true,opacity:.23,depthWrite:false});r.materials.push(glass);for(const x of [-.72,.72]){const p=new THREE.Mesh(cube,glass);p.scale.set(.045,1.93,1.48);p.position.set(x,1.12,0);g.add(p);b(g,[.045,2.05,.045],[x,1.1,-.72],ink);}b(g,[.07,1.85,.07],[0,1.13,-.64],0xa0b9ba,drum);b(g,[.07,.07,.48],[0,2.04,-.42],0xa0b9ba);b(g,[.40,.045,.40],[0,2.02,-.20],0xc4a36a,drum);b(g,[.38,.025,.38],[0,1.99,-.20],ink,drum);b(g,[.23,.20,.045],[.38,1.17,-.65],0xc4a36a,softCube);b(g,[.08,.12,.07],[.38,1.18,-.60],ink,drum);b(g,[1.46,.045,.045],[0,2.09,.70],0xc4a36a);b(g,[.045,1.98,.045],[.70,1.12,.70],0xc4a36a);const back=new THREE.Mesh(cube,glass);back.scale.set(1.40,1.93,.035);back.position.set(0,1.12,-.72);g.add(back);const doorPane=new THREE.Mesh(cube,glass);doorPane.scale.set(.55,1.93,.035);doorPane.position.set(-.44,1.12,.70);g.add(doorPane);b(g,[.035,1.96,.035],[-.16,1.12,.70],0xc4a36a);b(g,[.035,.25,.07],[-.23,1.11,.74],0xc4a36a,softCube);for(const x of [-.60,.60])b(g,[.04,.04,1.42],[x,.16,0],ink);b(g,[.36,.018,.65],[0,.162,.26],0xc6d8d1,softCube);b(g,[.29,.07,.17],[-.50,1.10,-.62],oak);b(g,[.06,.17,.06],[-.50,1.22,-.62],cream,drum);}
  if(f==='indoorBath'){
   // Freestanding hydromassage bath: hollow shell, actual seat, inset water and brass fittings.
   b(g,[2.12,.16,1.38],[0,.12,0],stone,softCube);

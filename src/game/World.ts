@@ -2255,7 +2255,7 @@ export class World {
       this.ambient.color.setHex(0xe4edf4);this.ambient.groundColor.setHex(indoor.floor);this.ambient.intensity=indoor.fill;
     }
     // Mixed indoor/outdoor resort: keep the night sky and readable surfaces.
-    if(this.place==='resort'){this.ambient.intensity=Math.max(this.ambient.intensity,.92);this.sun.intensity=Math.max(this.sun.intensity,.58);}
+    if(this.place==='resort'){this.ambient.intensity=Math.max(this.ambient.intensity,1.23);this.sun.intensity=Math.max(this.sun.intensity,.72);}
     if(this.cameraQA||this.perfQA){this.canvas.dataset.venueLight=JSON.stringify({place:this.place,key:this.sun.intensity,fill:this.ambient.intensity,night:phase==='night'||phase==='evening',shadow:this.sun.castShadow});}
     this.horizon.tint(this.scene.background as THREE.Color,this.weather.haze,current.snow);
   }
@@ -3979,7 +3979,7 @@ export class World {
         industrial:{rear:{target:[0,1.6,-2.6],eye:[.2,7.5,12]},fixture:{target:[-4.65,1.3,-.4],eye:[-2.9,3.9,5.2]}},
         market:{rear:{target:[-5.8,1.4,-1.5],eye:[1.2,3.9,2.1]},fixture:{target:[0,.9,1.85],eye:[1.3,3.1,5.2]}},
         park:{rear:{target:[2.52,.1,3.75],eye:[4.5,6.1,8.5]},fixture:{target:[-2.68,.1,.37],eye:[-.5,4.8,5.0]}},
-        resort:{'pet-toilets':{target:[-13.6,.4,-1.4],eye:[-8,10,7]},wellness:{target:[14.7,.7,12],eye:[13,12,24]},dining:{target:[-6,.8,-4.8],eye:[-3,6,1]},grill:{target:[-13,.95,.6],eye:[-10.4,5.6,6.2]},pets:{target:[-13,.35,-5],eye:[-12.1,3.8,-7.6]},bathroom:{target:[2.5,1,-11.8],eye:[5.5,6.6,-4.5]},jacuzzi:{target:[-8,.4,6],eye:[-6,7.5,14]},rear:{target:[-7,1,-9],eye:[-4.7,7.1,-.4]},fixture:{target:[12,.25,1],eye:[9.5,23,23]},pool:{target:[1,.3,6],eye:[3.8,17,25]},terrace:{target:[-8,.9,.4],eye:[-5.8,7.8,9.5]}},
+        resort:{'pet-toilets':{target:[-13.6,.4,-1.4],eye:[-19,13,3]},'pet-litter':{target:[-10.95,.28,-5.3],eye:[-8.8,3.7,-3.3]},'pet-dog-toilet':{target:[-16.6,.28,2.4],eye:[-14.4,4.7,5.6]},wellness:{target:[14.7,.8,12],eye:[14.7,22,25]},tub:{target:[18,.7,12],eye:[15.1,7.8,17.1]},sauna:{target:[11.5,1.0,12],eye:[10.7,7.0,18.3]},swing:{target:[6.5,1.0,14.5],eye:[5.3,5.2,19.5]},kitchen:{target:[-2.8,.85,-10],eye:[-4.9,5.4,-5.8]},dining:{target:[-6,.8,-4.8],eye:[-3.8,4.9,-8.6]},grill:{target:[-13,.95,.6],eye:[-10.4,5.6,6.2]},pets:{target:[-13,.35,-4.8],eye:[-10.3,4.3,-3.2]},bathroom:{target:[2.5,1,-11.8],eye:[5.5,6.6,-4.5]},bath:{target:[2.55,.65,-8.85],eye:[4.7,4.5,-5.6]},jacuzzi:{target:[-8,.4,6],eye:[-6,7.5,14]},rear:{target:[-7,1,-9],eye:[-4.7,7.1,-.4]},fixture:{target:[12,.25,1],eye:[9.5,23,23]},pool:{target:[1,.3,6],eye:[3.8,17,25]},terrace:{target:[-8,.9,.4],eye:[-5.8,7.8,9.5]}},
         lake:{rear:{target:[-10,.3,-8],eye:[-6.9,5.2,-2.4]},fixture:{target:[3.3,.15,4],eye:[.5,4.3,8.2]}},
       };
       const view=v?views[this.place]?.[v]:undefined;
