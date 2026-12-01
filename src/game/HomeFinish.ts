@@ -4,6 +4,14 @@ import {cube,finish,colors as C,paintedMap,panel,batchRigidParts} from './ArtKit
 import {HOUSE,HOUSE_WING} from '../shared/home';
 
 export const DOOR_CLEAR_HEIGHT=2.24;
+export const DOOR_THRESHOLD_TOP=.044;
+// Private material: do not modify the global wood finish shared with furniture.
+const doorwayDepthMaterial=new Map<THREE.Material,THREE.Material>();
+export function stableDoorTrimMaterial(source:THREE.Material){
+ let m=doorwayDepthMaterial.get(source);
+ if(!m){m=source.clone();m.polygonOffset=true;m.polygonOffsetFactor=-1;m.polygonOffsetUnits=-4;doorwayDepthMaterial.set(source,m);}
+ return m;
+}
 type Passage={x:number;z:number;width:number};
 /** All upright casing sits outside the existing clear opening.
  * In contrast to the old knee-high headers, the lintel clears the actor. */
@@ -27,14 +35,12 @@ export function addPassageFinish(parent:THREE.Group,p:Passage,axis:'x'|'z'){
  }
  add(.25,.105,p.width+.18,0,h+.0525,0,C.walnut);
  for(const x of [-.143,.143])add(.038,.065,p.width+.26,x,h+.078,0,C.oat);
- // Keep the continuous threshold above both the stock wing floor (.023)
- // and renovated wing floor (.026). Inlay consists of adjacent strips,
- // not boxes superimposed on the same floor-facing planes.
- const top=.035,bottom=-.005;
- for(const [left,right,color] of [[-.17,-.154,C.oat],[-.154,-.130,C.walnut],[-.130,.130,C.oat],[.130,.154,C.walnut],[.154,.17,C.oat]]){
-  add(right-left,top-bottom,p.width,(left+right)/2,(top+bottom)/2,0,color);
- }
+ // One uninterrupted cap: no touching decorative strips at the threshold.
+ // Keep it above every stock/renovated floor and bias only this doorway trim.
+ const top=DOOR_THRESHOLD_TOP,bottom=-.005;
+ add(.34,top-bottom,p.width,0,(top+bottom)/2,0,C.oat);
  batchRigidParts(frame,true);
+ for(const child of frame.children)if(child instanceof THREE.Mesh&&!Array.isArray(child.material))child.material=stableDoorTrimMaterial(child.material);
  frame.traverse(o=>{if(o instanceof THREE.Mesh)o.raycast=()=>{};});
  parent.add(frame);return frame;
 }

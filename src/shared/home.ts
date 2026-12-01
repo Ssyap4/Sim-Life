@@ -29,6 +29,12 @@ export const HOME_PERIMETER_TREES = [
   {x:-2.7,z:-12.75,kind:'birch',size:.90,radius:.48},
   {x:5.7,z:-12.75,kind:'spruce',size:1.0,radius:.52},
   {x:14.5,z:-12.75,kind:'birch',size:.91,radius:.48},
+  {x:-14.75,z:-10.6,kind:'thuja',size:1.04,radius:.46},
+  {x:-14.75,z:5.8,kind:'spruce',size:.81,radius:.48},
+  {x:21.25,z:-10.8,kind:'thuja',size:.94,radius:.46},
+  {x:21.25,z:6.7,kind:'spruce',size:.84,radius:.48},
+  {x:-6.9,z:-12.75,kind:'thuja',size:1.06,radius:.46},
+  {x:10.2,z:-12.75,kind:'spruce',size:.90,radius:.48},
 ] as const;
 export const HOME_PERIMETER_FENCE_HEIGHT=1.65;
 

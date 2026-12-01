@@ -4,10 +4,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { PETS, PET_IDS } from '../shared/pets';
 import { batchRigidParts, colors as C, cube, drum, finish, paintedMap, panel, plane, softCube, type XYZ } from './ArtKit';
 import { COUNTER, HOME_DOORS, HOME_PLACEMENTS, HOME_WALLS, HOUSE, HOUSE_ENTRY, HOUSE_WING } from '../shared/home';
-import { gardenView } from './ArtTextures';
+import {addHomeWindow} from './HomeWindows';
 import { cottageFloor,timberWall,kitchenAccent } from './CottageArt';
 import {HOME_WALL_HEIGHT} from './HomeSideWalls';
-import {addPassageFinish,addRearFinish,batchPassageFinishes} from './HomeFinish';
+import {addPassageFinish,addRearFinish,batchPassageFinishes,stableDoorTrimMaterial} from './HomeFinish';
 
 function shape(parent: THREE.Object3D, geometry: THREE.BufferGeometry, size: XYZ, position: XYZ,
   color: number, finishType: Parameters<typeof finish>[1] = 'fabric', caster = false): THREE.Mesh {
@@ -36,17 +36,7 @@ function rearWall(home: THREE.Group): void {
   ]) {
     timberWall(home,[x2-x1,y2-y1,.24],[(x1+x2)/2,(y1+y2)/2,z]);
   }
-  panel(home, [center, 2.03, z - .12], [3.36, 1.60], gardenView(), C.sky, .20);
-  // The sash sits in shadow behind the casing. The sill projects into the room.
-  for (const x of [left, right]) {
-    shape(home, softCube, [0.13, 1.70, 0.23], [x, 2.03, z + .14], C.paper, 'wood');
-    shape(home, cube, [0.051, 1.57, 0.068], [x, 2.03, z + .015], C.walnut, 'wood');
-  }
-  shape(home, softCube, [0.093, 1.57, 0.092], [center, 2.03, z + .012], C.paper, 'wood');
-  shape(home, softCube, [3.42, 0.074, 0.084], [center, 2.19, z + .010], C.paper, 'wood');
-  for(const x of [left-.07,right+.07])shape(home,cube,[.055,1.77,.082],[x,2.03,z+.20],C.walnut,'wood');
-  shape(home, softCube, [3.61, 0.105, 0.40], [center, bottom, z + .14], C.oat, 'wood');
-  shape(home, softCube, [3.54, 0.092, 0.23], [center, top, z + .14], C.paper, 'wood');
+  addHomeWindow(home,center,z,right-left,bottom,top,'bedroom');
   // A restrained shelf lip and small planters on the existing sill.
   for(const [x,color] of [[center-1.36,0xb87254],[center+1.36,0x718f75]]){
     shape(home,drum,[.09,.15,.09],[x,bottom+.115,z+.21],color,'ceramic');
@@ -119,7 +109,8 @@ function entryDoor(home: THREE.Group) {
   for (const side of [-1, 1]) shape(home, cube, [frame, 2.38, .16],
     [x + side * (width / 2 + frame / 2), 1.20, z], C.walnut, 'wood');
   shape(home, cube, [width + 2 * frame + .07, .105, .19], [x, 2.40, z], C.walnut, 'wood');
-  shape(home, cube, [width, .029, .34], [x, .018, z], C.oat, 'wood');
+  const sill=shape(home,cube,[width,.044,.34],[x,.022,z],C.oat,'wood');
+  sill.material=stableDoorTrimMaterial(sill.material);
   shape(home, softCube, [1.54, .022, .52], [x, .016, z - .55], C.leaf);
   const weave=paintedMap('entry-woven-mat-062',256,96,ctx=>{
    ctx.fillStyle='#657f69';ctx.fillRect(0,0,256,96);
@@ -196,11 +187,7 @@ export function decorateHome(scene: THREE.Scene): THREE.Group {
   const entry = entryDoor(home);
 
   const wx=-3.12,wz=HOUSE.minZ;
-  panel(home,[wx,2.04,wz-.12],[1.84,1.52],gardenView(),C.sky,.20);
-  for(const x of [-4.02,-2.22,wx])shape(home,softCube,[.09,1.53,.15],[x,2.04,wz+.10],C.paper,'wood');
-  shape(home,softCube,[1.88,.075,.15],[wx,2.13,wz+.10],C.paper,'wood');
-  shape(home,softCube,[1.98,.10,.30],[wx,1.30,wz+.14],C.oat,'wood');
-  shape(home,softCube,[1.95,.09,.20],[wx,2.78,wz+.14],C.paper,'wood');
+  const {sash}=addHomeWindow(home,wx,wz,1.8,1.30,2.78,'kitchen',true);
   const curtains=new THREE.Group();curtains.name='KitchenWindowCurtains';
   for(const side of [-1,1]){
     const leaf=new THREE.Group();leaf.name=side===-1?'CurtainLeft':'CurtainRight';
@@ -210,14 +197,8 @@ export function decorateHome(scene: THREE.Scene): THREE.Group {
   }
   const rod=shape(curtains,drum,[.032,2.05,.032],[wx,2.84,wz+.23],C.brass,'metal');rod.rotation.z=Math.PI/2;
   // Wide but invisible selection surface makes the window tappable on phones.
-  // A hinged sash moves independently of the curtains. The garden view
-  // remains behind it, so opening the window actually changes the geometry.
-  const sash=new THREE.Group();sash.name='WindowSash';sash.position.set(wx+.90,2.04,wz+.16);
-  for(const x of [-.84,-.04])shape(sash,softCube,[.052,1.34,.075],[x,0,0],C.paper,'wood');
-  for(const y of [-.66,0,.66])shape(sash,softCube,[.84,.055,.075],[-.44,y,0],C.paper,'wood');
-  shape(sash,softCube,[.038,.15,.055],[-.79,-.04,.06],C.brass,'metal');
-  const glass=new THREE.Mesh(new THREE.PlaneGeometry(.78,1.27),new THREE.MeshBasicMaterial({color:0xb3cfc4,transparent:true,opacity:.12,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
-  glass.position.x=-.44;sash.add(glass);batchRigidParts(sash,true);curtains.add(sash);
+  // The actual glazed leaf swings into the room; there is no backdrop.
+  curtains.add(sash!);
   const windowHit=new THREE.Mesh(new THREE.BoxGeometry(1.80,1.48,.025),new THREE.MeshBasicMaterial({visible:false,transparent:true,opacity:0,depthWrite:false}));
   windowHit.name='Kitchen window touch surface';windowHit.position.set(wx,2.04,wz+.30);curtains.add(windowHit);
   home.add(curtains);

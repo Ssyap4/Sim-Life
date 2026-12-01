@@ -1,8 +1,8 @@
 import * as THREE from 'three';
 import {freezeLocalTransforms} from './StaticTransforms';
 import { HOUSE_WING, HOUSE } from '../shared/home';
-import { batchRigidParts, colors as C, cube, finish, panel } from './ArtKit';
-import {gardenView} from './ArtTextures';
+import { batchRigidParts, colors as C, cube, finish } from './ArtKit';
+import {addHomeWindow} from './HomeWindows';
 import {cottageFloor,timberWall} from './CottageArt';
 import {HOME_WALL_HEIGHT} from './HomeSideWalls';
 import {addPassageFinish,batchPassageFinishes} from './HomeFinish';
@@ -50,11 +50,7 @@ export function buildHomeWing(scene: THREE.Scene): THREE.Group {
     timberWall(wing,[left-edge,height,.24],[(edge+left)/2,height/2,minZ]);
     timberWall(wing,[half*2,bottom,.24],[x,bottom/2,minZ]);
     timberWall(wing,[half*2,height-top,.24],[x,(top+height)/2,minZ]);
-    panel(wing,[x,2.04,minZ-.12],[1.84,1.52],gardenView(),C.sky,.20);
-    for(const side of [-1,0,1])add(.09,1.53,.15,x+side*half,2.04,minZ+.10,C.paper);
-    add(1.88,.075,.15,x,2.13,minZ+.10,C.paper);
-    add(1.98,.10,.30,x,bottom,minZ+.14,C.oat);
-    add(1.95,.09,.20,x,top,minZ+.14,C.paper);
+    addHomeWindow(wing,x,minZ,half*2,bottom,top,'wing-'+x);
     add(2.05,.035,.035,x,2.81,minZ+.23,C.brass,'metal');
     for(const side of [-1,1])for(let i=0;i<3;i++)
       add(.085,1.46,.075,x+side*(.86-i*.075),2.04,minZ+.27+.023*(i%2),i%2?0xe7c5a1:0xd7ab80,'fabric');

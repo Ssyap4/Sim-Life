@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {HOME_DOORS,HOUSE,HOUSE_WING} from '../../src/shared/home';
-import {addPassageFinish,addRearFinish,batchPassageFinishes,DOOR_CLEAR_HEIGHT} from '../../src/game/HomeFinish';
+import {addPassageFinish,addRearFinish,batchPassageFinishes,DOOR_CLEAR_HEIGHT,DOOR_THRESHOLD_TOP} from '../../src/game/HomeFinish';
 
 test('all eight passages retain their opening and clear a standing character',()=>{
  const passages=[...Object.values(HOME_DOORS).map(p=>({p,axis:'x' as const})),
@@ -16,7 +16,7 @@ test('all eight passages retain their opening and clear a standing character',()
   const pos=mesh.geometry.getAttribute('position'),v=new THREE.Vector3();
   for(let i=0;i<pos.count;i++){
    v.fromBufferAttribute(pos,i);
-   if(v.y>.036&&v.y<DOOR_CLEAR_HEIGHT-.001)assert.ok(Math.abs(v.z)>=p.width/2-.001,'jamb intrudes into opening');
+   if(v.y>DOOR_THRESHOLD_TOP+.001&&v.y<DOOR_CLEAR_HEIGHT-.001)assert.ok(Math.abs(v.z)>=p.width/2-.001,'jamb intrudes into opening');
   }
   assert.ok(new THREE.Box3().setFromObject(frame).max.y>2.3);
   assert.equal(new THREE.Raycaster(new THREE.Vector3(p.x,1.7,p.z),new THREE.Vector3(0,1,0)).intersectObject(frame,true).length,0);
@@ -68,6 +68,8 @@ test('door trim has no overlapping outward coplanar faces and clears stock and r
   assert.ok(u<=1e-6||v<=1e-6,'coplanar outward faces '+JSON.stringify([a,b]));
  }
  const threshold=faces.filter(f=>f.axis===1&&f.sign===1&&f.plane<.05);
- assert.equal(threshold.length,5);assert.ok(threshold.every(f=>f.plane>=.0349));
- assert.ok(threshold.every(f=>f.plane-.026>.008));
+ assert.equal(threshold.length,1);assert.ok(threshold.every(f=>f.plane>=.0439));
+ assert.ok(threshold.every(f=>f.plane-.026>.017));
+ assert.ok((mesh.material as THREE.Material).polygonOffset);
+ assert.ok((mesh.material as THREE.Material).polygonOffsetUnits<0);
 });

@@ -13,7 +13,7 @@ test('new trunks never occupy the original plot; existing gates, parking and lei
  assert.deepEqual(HOME_FLOOR,{minX:-16,maxX:22.5,minZ:-14,maxZ:16.7});
  assert.equal(HOME_YARD.gate.z,17.06);assert.equal(DISTRICT_OFFSET_Z,46.5);
  assert.equal(HOME_YARD.parking.x,14.2);assert.equal(HOME_YARD.miniParking.x,17.15);
- assert.ok(HOME_PERIMETER_TREES.length<=10);
+ assert.ok(HOME_PERIMETER_TREES.length===16);
  for(const t of HOME_PERIMETER_TREES){
   assert.ok(t.x+t.radius<old.minX||t.x-t.radius>old.maxX||t.z+t.radius<old.minZ);
   assert.ok(t.x-t.radius>HOME_FLOOR.minX&&t.x+t.radius<HOME_FLOOR.maxX&&t.z-t.radius>HOME_FLOOR.minZ);
@@ -37,7 +37,7 @@ test('raised perimeter and all new trees render without extra dynamic lights or 
  const trees=scene.getObjectByName('Curated perimeter evergreens') as THREE.Mesh;
  assert.ok(trees?.isMesh);assert.equal(trees.castShadow,false);
  const bounds=new THREE.Box3().setFromObject(trees);assert.ok(bounds.max.y>3.9);
- assert.ok(trees.geometry.getIndex()!.count/3<15000);
+ assert.ok(trees.geometry.getIndex()!.count/3<24000);
  let lights=0;scene.traverse(o=>{if(o instanceof THREE.Light)lights++;});
  assert.equal(lights,0);assert.equal(yard.landscape.sectors.length,0);
  const fence=scene.getObjectByName('Raised outer privacy fence');

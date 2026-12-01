@@ -25,7 +25,7 @@ try{
  await page.waitForTimeout(1000);
  await page.screenshot({path:join(out,'01-mobile-default.jpg'),type:'jpeg',quality:90});
  await page.setViewportSize({width:900,height:700});
- for(const view of ['perimeter-wide','perimeter-rear','perimeter-east']){
+ for(const view of ['perimeter-wide','perimeter-rear','perimeter-east','kitchen-glass','bedroom-glass','wing-glass','threshold-detail']){
   await page.evaluate(v=>document.querySelector('#game-canvas').dataset.wallView=v,view);
   await page.waitForTimeout(800);
   await page.screenshot({path:join(out,view+'.jpg'),type:'jpeg',quality:90});
