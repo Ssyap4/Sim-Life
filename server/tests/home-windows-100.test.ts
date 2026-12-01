@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {decorateHome} from '../../src/game/HomeStyling';
 import {buildHomeWing} from '../../src/game/HomeWing';
-import {HOUSE,HOME_PLACEMENTS} from '../../src/shared/home';
+import {HOUSE} from '../../src/shared/home';
 import {finish} from '../../src/game/ArtKit';
 
 test('all four actual windows have real clear glazing and open wall apertures',()=>{

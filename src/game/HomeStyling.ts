@@ -110,7 +110,7 @@ function entryDoor(home: THREE.Group) {
     [x + side * (width / 2 + frame / 2), 1.20, z], C.walnut, 'wood');
   shape(home, cube, [width + 2 * frame + .07, .105, .19], [x, 2.40, z], C.walnut, 'wood');
   const sill=shape(home,cube,[width,.044,.34],[x,.022,z],C.oat,'wood');
-  sill.material=stableDoorTrimMaterial(sill.material);
+  if(!Array.isArray(sill.material))sill.material=stableDoorTrimMaterial(sill.material);
   shape(home, softCube, [1.54, .022, .52], [x, .016, z - .55], C.leaf);
   const weave=paintedMap('entry-woven-mat-062',256,96,ctx=>{
    ctx.fillStyle='#657f69';ctx.fillRect(0,0,256,96);
