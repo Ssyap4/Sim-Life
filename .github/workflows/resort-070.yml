@@ -70,7 +70,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        view: [vlad, alina, night, pets]
+        view: [vlad, alina, night, pets, pet-toilets]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

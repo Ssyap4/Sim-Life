@@ -1,3 +1,4 @@
+import {resortPetPortions,RESORT_FEEDER_CAPACITY,resortAccess} from './shared/resort';
 import {petIcons,prependIcon} from './uiIcons';
 import {petAway} from './shared/grooming';
 import {workContext} from './shared/workContext';
@@ -27,6 +28,7 @@ export function renderPetChoices(
   manualPlay?:()=>void,
   role?:import('./shared/protocol').CharacterId,
   adjustStairs?:(id:number)=>void,
+  resortCare?:()=>void,
 ): void {
   const tabs = document.createElement('div');
   tabs.className = 'pet-tabs';
@@ -64,6 +66,7 @@ export function renderPetChoices(
   }
   const pet = PETS[selected];
   const stats = state.pets[selected];
+  const resortPet=!!state.world.resort?.pets?.includes(selected);
   const description = document.createElement('p');
   description.className = 'pet-note';
   description.textContent = pet.species + ' · запас: ' + state.petFood[selected] + ' насыпаний' +
@@ -107,7 +110,7 @@ export function renderPetChoices(
     hungry.setAttribute('role','status');
     hungry.textContent = (hungerLevel === 'critical' ? '❗ Критический голод' : '⚠️ Проголодался') +
       ' · сытость ' + Math.round(stats.satiety) + '%.' +
-      (state.petBowls[selected] === 0
+      (resortPet?' На курорте кормушка подаст корм автоматически.':state.petBowls[selected] === 0
         ? ' Миска пуста: насыпь корм или заполни кормушку, чтобы ' + pet.name + ' смог поесть.'
         : ' В миске есть корм: ' + pet.name + ' сможет самостоятельно поесть.');
     container.appendChild(hungry);
@@ -139,6 +142,7 @@ export function renderPetChoices(
   }
   const statsBox=document.createElement('details');statsBox.className='pet-wish pet-info';const statsSummary=document.createElement('summary');statsSummary.textContent='Потребности · сытость '+Math.round(stats.satiety)+'% · радость '+Math.round(stats.happiness)+'%';statsBox.append(statsSummary,status);container.append(statsBox);
 
+  if(resortPet){const note=document.createElement('p');note.className='pet-note';note.textContent='Лазурный берег · автокормушка '+resortPetPortions(state.world.resort,selected)+'/'+RESORT_FEEDER_CAPACITY+' порций. Вода, лежанка и туалет включены в аренду.';container.append(note);if(role&&resortAccess(state,role)&&resortCare){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='Перейти к уходу на курорте';b.onclick=resortCare;container.append(b);}return;}
   const away=petAway(state,selected)||selected==='verdell'&&!!state.world.dogWalker||!!role&&state.world.places[role]!=='home';
   const working=!!role&&!!workContext(state,role);
   const unavailable=away?'Питомец или хозяин сейчас не дома':working?'Сначала закончи смену':'';

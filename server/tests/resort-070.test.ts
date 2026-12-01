@@ -1,3 +1,5 @@
+import {RESORT_FEEDER_CAPACITY,RESORT_PET_ANCHORS,resortPetPortions} from '../../src/shared/resort';
+import {runPetRoutines} from '../pets';
 import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_WATER,resortSwimFrame,resortSwimDenial,resortCraftFrame,resortCraftTimeline,isResortWaterAction} from '../../src/shared/resort';
 import assert from 'node:assert/strict';
 import test from 'node:test';
@@ -131,4 +133,43 @@ test('watercraft board and return to the exact dry navigation anchor, with whole
   assert.ok(!resortCraftTimeline(10,kind,role,true).walking);
   for(let t=0;t<=seconds;t+=.25){const f=resortCraftTimeline(t,kind,role,true);assert.ok(Number.isFinite(f.actorY)&&Number.isFinite(f.yaw));const lake=RESORT_WATER.lake;for(const dx of (kind==='resortSup'?[-.37,.37]:[-.95,.95]))for(const dz of [-1.19,1.19]){const x=f.x+dx*Math.cos(f.yaw)+dz*Math.sin(f.yaw),z=f.z-dx*Math.sin(f.yaw)+dz*Math.cos(f.yaw);assert.ok(Math.hypot((x-lake.x)/(lake.width/2),(z-lake.z)/(lake.depth/2))<1); }for(const r of ['vlad','alina'] as const){const swimmer=resortSwimFrame(t,r,true);assert.ok(Math.hypot(f.x-swimmer.x,f.z-swimmer.z)>2.1);}}
  }
+});
+
+test('resort feeders arrive full, consume independent portions, and never touch household supplies',()=>{
+ const s=initialState();s.money=100000;
+ const r=resortTogetherTrip(s,'vlad','night',true);assert.ok(r.ok);
+ let next=r.state;const money=next.money,homeFood=structuredClone(next.petFood),homeBowls=structuredClone(next.petBowls),visit=next.world.resort!;
+ assert.deepEqual(visit.petSupplies,{verdell:12,simba:12});
+ const st=stationById('resort','resort-pets')!;
+ Object.assign(next.characters.vlad,approachFor(st,'vlad'));
+ next.pets.verdell.satiety=10;next.pets.simba.satiety=100;
+ const fed=localActivity(next,'vlad','resortPetFeed',st.id);assert.ok(fed.ok);next=fed.state;
+ assert.equal(resortPetPortions(next.world.resort,'verdell'),11);assert.equal(resortPetPortions(next.world.resort,'simba'),12);
+ next.pets.simba.satiety=20;next.pets.simba.bladder=100;next.pets.simba.energy=100;
+ next.world.resort!.petSupplies!.simba=0;
+ runPetRoutines(next,1,481,new Set());assert.equal(next.world.resort!.petCare!.simba!.kind,'eat');
+ runPetRoutines(next,6,487,new Set());assert.equal(resortPetPortions(next.world.resort,'simba'),11);assert.ok(next.pets.simba.satiety>60);
+ const refill=localActivity(next,'vlad','resortPetRefill',st.id);assert.ok(refill.ok);next=refill.state;
+ assert.deepEqual(next.world.resort!.petSupplies,{verdell:RESORT_FEEDER_CAPACITY,simba:RESORT_FEEDER_CAPACITY});
+ assert.equal(next.money,money);assert.deepEqual(next.petFood,homeFood);assert.deepEqual(next.petBowls,homeBowls);
+ assert.ok(validWorld(next.world));next.world.resort!.petSupplies!.simba=13;assert.equal(validResort(next.world.resort),false);
+ const noPets=trip();Object.assign(noPets.characters.vlad,approachFor(st,'vlad'));assert.equal(localActivity(noPets,'vlad','resortPetRefill',st.id).ok,false);
+});
+test('pet sanitary stations are separate from feeding stations and reachable along dry land',()=>{
+ const s=initialState();s.money=100000;const r=resortTogetherTrip(s,'vlad','night',true);assert.ok(r.ok);
+ const st=stationById('resort','resort-pets')!,obstacles=placeObstacles('resort').filter(b=>!(b.minX< -13&&b.maxX> -13&&b.minZ< -5&&b.maxZ> -5));
+ for(const role of ['verdell','simba'] as const){const a=RESORT_PET_ANCHORS[role];assert.ok(Math.hypot(a.feed.x-a.toilet.x,a.feed.z-a.toilet.z)>1.5);assert.ok(findRoute(a.feed,a.toilet,obstacles,floorFor('resort')));assert.ok(findRoute(a.toilet,a.bed,obstacles,floorFor('resort')));}
+ Object.assign(r.state.characters.vlad,approachFor(st,'vlad'));r.state.pets.verdell.bladder=10;r.state.pets.simba.bladder=10;
+ const toilet=localActivity(r.state,'vlad','resortPetToilet',st.id);assert.ok(toilet.ok);assert.equal(toilet.state.pets.verdell.bladder,100);assert.equal(toilet.state.pets.simba.bladder,100);
+});
+test('hot tub and jacuzzi drink orders use the same price and daily allowance as the bar',()=>{
+ let s=trip();const tub=stationById('resort','resort-tub')!,jacuzzi=stationById('resort','resort-jacuzzi')!,bar=stationById('resort','resort-bar')!;
+ for(const [action,st] of [['resortTubDrink-redWine',tub],['resortJacuzziDrink-beer',jacuzzi],['resortDrink-sparkling',bar]] as const){
+  Object.assign(s.characters.vlad,approachFor(st,'vlad'));const r=localActivity(s,'vlad',action,st.id);assert.ok(r.ok);s=r.state;
+  if(st!==bar)assert.ok(isResortWaterAction(action));
+ }
+ assert.equal(s.money,81100-690-450-790);Object.assign(s.characters.vlad,approachFor(tub,'vlad'));
+ assert.equal(localActivity(s,'vlad','resortTubDrink-whisky',tub.id).ok,false);const water=localActivity(s,'vlad','resortTubDrink-water',tub.id);assert.ok(water.ok);assert.equal(water.state.money,s.money);
+ assert.equal(planTask({type:'local_activity',action:'resortTubDrink-water',station:bar.id}),null);
+ assert.ok(validWorld(s.world));
 });

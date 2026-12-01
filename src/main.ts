@@ -1585,7 +1585,7 @@ function openPetActions(pet: PetId | null = null): void {
         statusEl.textContent = 'Ухаживаем за питомцем…';
       }
       return sent;
-    },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);});
+    },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);},()=>{actionsEl.hidden=true;const station=stationById('resort','resort-pets');if(station)locationUI.visit(station);});
 }
 
 function openPetBowlActions(pet: PetId): void {

@@ -199,7 +199,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   ],
   resort:[
     site('resort-reception','Ресепшен',-14,10,3.0,1.1,{kind:'resort',facility:'reception'}),
-    site('resort-pets','Миски и лежанки питомцев',-13,-5,2.4,1.3,{kind:'resort',facility:'pets'}),
+    site('resort-pets','Автокормушки и уход за питомцами',-13,-5,2.4,1.3,{kind:'resort',facility:'pets'}),
     site('resort-bed','Кровать',-13,-11,2.8,2.8,{kind:'resort',facility:'bed'}),
     site('resort-media','Netflix и Nintendo',-7,-9,3.3,4.0,{kind:'resort',facility:'media'}),
     site('resort-bath','Раковина',-2,-12,1.3,.75,{kind:'resort',facility:'bath'}),

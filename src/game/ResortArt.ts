@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {cube,softCube,drum,orb,batchRigidParts,finish,type XYZ} from './ArtKit';
 import {PlantBatch,growTree,growShrub,growFlowers} from './LandscapePlants';
-import {RESORT_MEAL_DISHES,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
+import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
 import {paintGround} from './LandscapeGround';
 import {painted} from './LocationArt';
 import {drawConsoleFrame} from './ConsoleFrames';
@@ -48,6 +48,18 @@ export function buildResort(root:THREE.Group,r:Resources){
  for(const x of [-3.5,-2.6,-1.7]){b(g,[.82,.9,.68],[x,.59,-13.3],sage);b(g,[.86,.09,.75],[x,1.08,-13.3],stone);}
 
  for(const x of [-3.6,-2]){b(g,[.48,.10,.48],[x,.61,-8.8],oak,drum);b(g,[.08,.54,.08],[x,.30,-8.8],ink,drum);}
+ // Separate sanitary areas: litter away from food, outdoor dog relief patch.
+ const cat=RESORT_PET_ANCHORS.simba.toilet,dog=RESORT_PET_ANCHORS.verdell.toilet;
+ b(g,[.82,.09,.63],[cat.x,.165,cat.z],ink,softCube);
+ b(g,[.68,.04,.50],[cat.x,.23,cat.z],0xc8bc9e,softCube);
+ for(const x of [-.38,.38])b(g,[.065,.19,.65],[cat.x+x,.25,cat.z],0xb6b9b1,softCube);
+ for(const z of [-.29,.29])b(g,[.75,.12,.055],[cat.x,.235,cat.z+z],0xb6b9b1,softCube);
+ b(g,[.70,.022,.49],[cat.x,.14,cat.z+.58],0x778783,softCube);
+ b(g,[1.55,.09,1.35],[dog.x,.035,dog.z],0x617c4d,softCube);
+ for(const x of [-.73,.73])b(g,[.11,.12,1.40],[dog.x+x,.08,dog.z],oak,softCube);
+ b(g,[1.50,.12,.10],[dog.x,.08,dog.z-.63],oak,softCube);
+ for(let i=0;i<6;i++)b(g,[.11,.48,.11],[dog.x-.65+i*.26,.25,dog.z-.67],oak,softCube);
+ b(g,[.48,.37,.075],[dog.x,.71,dog.z-.72],cream,softCube);
  // Resort perimeter, planted islands and warm path lanterns.
  for(let i=0;i<20;i++){const x=-18+i*1.9;for(const z of [-16,16]){b(g,[.18,.72,.18],[x,.36,z],oak);b(g,[1.78,.09,.10],[x+.83,.60,z],oak);}}
  const plants=new PlantBatch();let seed=314;
@@ -143,7 +155,29 @@ export function resortStation(s:Station,r:Resources){
  const f=s.action.kind==='resort'?s.action.facility:'exit';
  if(f==='bar'){b(g,[4.3,.14,3.8],[0,.06,0],stone);b(g,[4.4,.15,3.8],[0,2.65,-.8],oak);for(const x of [-2,2])b(g,[.15,2.65,.15],[x,1.32,-1.7],ink);for(let i=0;i<3;i++){b(g,[3.0,.07,.45],[0,1.20+i*.42,-1.55],oak);for(let j=0;j<8;j++){const x=-1.24+j*.35,y=1.38+i*.42;b(g,[.16,.27,.15],[x,y,-1.55],[0x54765d,0x805241,0x9d8b63,0x476879][(i+j)%4],drum);b(g,[.065,.085,.065],[x,y+.16,-1.55],ink,drum);}}}
  if(f==='reception'||f==='bar'){b(g,[s.width,.98,s.depth],[0,.49,0],oak);b(g,[s.width+.12,.09,s.depth+.12],[0,1.04,0],stone);for(let i=0;i<7;i++)b(g,[.12,.29,.12],[-.9+i*.30,1.23,-.12],[0x698a68,0x966b4c,0x4e7893][i%3],drum);}
- if(f==='pets'){b(g,[.72,.10,.55],[1.38,.10,.30],ink,softCube);b(g,[.64,.025,.47],[1.38,.16,.30],0xc6b78d,softCube);for(const [i,x] of [-.60,.60].entries()){b(g,[.95,.11,.73],[x,.17,-.17],i?0xbcb2a0:oak,softCube);b(g,[.78,.09,.58],[x,.23,-.17],cream,softCube);b(g,[.23,.075,.23],[x-.18,.16,.47],ink,drum);b(g,[.23,.075,.23],[x+.18,.16,.47],blue,drum);}}
+ if(f==='pets'){
+  // Two individual smart feeders with visibly filled reservoirs and matching water dishes.
+  for(const [i,x] of [-.60,.60].entries()){
+   b(g,[.98,.11,.76],[x,.17,-.17],i?0xbcb2a0:oak,softCube);
+   b(g,[.82,.09,.59],[x,.23,-.17],cream,softCube);
+   b(g,[.78,.11,.12],[x,.30,-.47],i?0x9ca9a2:0xbba78e,softCube);
+   const fx=x-.18;
+   b(g,[.37,.105,.48],[fx,.19,.53],ink,softCube);
+   b(g,[.33,.40,.29],[fx,.40,.26],cream,softCube);
+   b(g,[.285,.23,.275],[fx,.66,.26],0xc3b69a,softCube);
+   b(g,[.275,.038,.270],[fx,.785,.26],ink,softCube);
+   b(g,[.11,.12,.021],[fx,.42,.421],0x384746,softCube);
+   b(g,[.075,.035,.024],[fx,.45,.433],0x8acbb4,softCube);
+   b(g,[.28,.070,.26],[fx,.25,.61],0x606d70,drum);
+   b(g,[.24,.020,.23],[fx,.289,.61],0xa68054,drum);
+   for(let j=0;j<7;j++){const a=j*2.39996; b(g,[.035,.023,.032],[fx+Math.cos(a)*.075,.306,.61+Math.sin(a)*.075],j%2?0x866344:0xb08b60,softCube);}
+   b(g,[.29,.085,.29],[x+.22,.19,.54],blue,drum);b(g,[.25,.012,.25],[x+.22,.238,.54],0xa4d4d7,drum);
+   b(g,[.08,.04,.04],[fx,.81,.26],i?0xc28a6e:0x659387,softCube);
+  }
+  const toy=b(g,[.18,.18,.18],[-.92,.25,-.54],0xb87050,orb);toy.rotation.y=.6;
+  b(g,[.30,.07,.29],[.93,.16,-.54],oak,softCube);b(g,[.14,.66,.14],[.93,.51,-.54],0xc7b48e,drum);
+  for(let i=0;i<8;i++)b(g,[.15,.016,.15],[.93,.25+i*.065,-.54],0xa99570,drum);
+ }
  if(f==='bed'){b(g,[2.8,.38,2.65],[0,.28,0],oak,softCube);b(g,[2.66,.25,2.5],[0,.60,0],cream,softCube);b(g,[2.7,.14,1.82],[0,.80,.29],sage,softCube);for(const x of [-.65,.65])b(g,[.95,.18,.52],[x,.81,-.83],cream,softCube);b(g,[2.9,1.18,.15],[0,.74,-1.35],oak,softCube);}
  if(f==='media'){b(g,[3.3,.52,.62],[0,.26,-.8],oak);b(g,[3.02,1.65,.13],[0,1.55,-.77],0x19262d,softCube);b(g,[2.85,1.49,.02],[0,1.55,-.68],0x466678);const console=buildConsoleModel('console-switch2');console.position.set(.9,.53,-.72);console.scale.setScalar(1.35);g.add(console);b(g,[3.2,.35,1.02],[0,.29,1.1],cream,softCube);b(g,[3.2,.53,.26],[0,.67,1.58],sage,softCube);for(const x of [-1.4,1.4])b(g,[.33,.55,.95],[x,.52,1.1],cream,softCube);}
  if(f==='terrace'){b(g,[2.8,.10,1.25],[0,.80,0],0xefe9dd,softCube);b(g,[2.68,.045,1.15],[0,.735,0],0x70685d,softCube);for(const x of [-1.05,1.05])b(g,[.20,.73,.85],[x,.37,0],ink,softCube);for(const x of [-.8,.8])for(const z of [-1.12,1.12]){b(g,[.67,.12,.65],[x,.45,z],0xc0ad95,softCube);b(g,[.67,.49,.15],[x,.71,z+Math.sign(z)*.30],0xc0ad95,softCube);for(const dx of [-.22,.22])b(g,[.06,.45,.06],[x+dx,.22,z],oak);}for(const x of [-.8,.8]){b(g,[.38,.025,.38],[x,.868,-.28],cream,drum);for(const dx of [-.25,.25])b(g,[.025,.018,.20],[x+dx,.868,.10],0x9caeaa,softCube);b(g,[.11,.16,.11],[x+.3,.93,-.2],blue,drum);}b(g,[.17,.23,.17],[0,.98,-.38],0x657871,drum);for(let i=0;i<5;i++){const a=i*2.4;b(g,[.04,.21,.07],[Math.cos(a)*.08,1.20,-.38+Math.sin(a)*.08],0x8c9c69,softCube);}}
