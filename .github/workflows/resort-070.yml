@@ -1,7 +1,7 @@
 name: SimOurHome 0.70 Azure Shore
 on:
   push:
-    branches: [feat/azure-resort-070]
+    branches: [feat/azure-resort-070, feat/azure-resort-renovation]
 permissions:
   contents: read
 jobs:
@@ -39,6 +39,7 @@ jobs:
           retention-days: 7
 
   grooming-mobile:
+    if: github.ref != 'refs/heads/feat/azure-resort-renovation'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     strategy:

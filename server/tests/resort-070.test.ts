@@ -1,4 +1,4 @@
-import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,isResortWaterAction} from '../../src/shared/resort';
+import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_WATER,resortSwimFrame,resortSwimDenial,isResortWaterAction} from '../../src/shared/resort';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {initialState} from '../../src/shared/protocol';
@@ -30,3 +30,38 @@ test('resort needs point to local cottage fixtures instead of unavailable home a
 test('resort trees stay outside cottage and bathroom clearance, water kit is temporary only for wet tasks',()=>{for(const [x,z] of RESORT_TREE_GROUPS.flat())assert.ok(x<=-17.5||x>=6.8||z>=-0.3||z<=-15.5, 'tree inside cottage: '+x+','+z);for(const action of ['resortPool','resortLake','resortJacuzzi','resortShower'])assert.ok(isResortWaterAction(action));for(const action of ['resortToilet','resortTeeth','resortRest','resortSleep'])assert.equal(isResortWaterAction(action),false);});
 
 test('path lanterns never stand inside any swimming surface',()=>{for(const [x,z] of RESORT_PATH_LIGHTS){assert.ok(Math.abs(x+8)>1.95||Math.abs(z-6)>1.95);assert.ok(Math.abs(x-1)>5.1||Math.abs(z-6)>3.1);assert.ok(Math.hypot((x-12)/7.65,(z-1)/6.6)>1);}});
+
+test('pool and maximum irregular lake shore are separated, swimmers remain inside water for both roles',()=>{
+ const {pool,lake}=RESORT_WATER;
+ assert.ok(lake.x-lake.shoreX*1.14>pool.x+4.75+.7);
+ for(const role of ['vlad','alina'] as const)for(const isLake of [true,false])for(let t=0;t<=60;t+=.25){
+  const w=isLake?lake:pool,f=resortSwimFrame(t,role,isLake);
+  assert.ok(Math.hypot((f.x-w.x)/(w.width/2),(f.z-w.z)/(w.depth/2))<.9);
+  assert.ok(Number.isFinite(f.yaw)&&f.y<w.surface);
+ }
+});
+test('lake swimming is available on a warm day, rejects exhausted guests and wrong stations',()=>{
+ const s=trip(),st=stationById('resort','resort-lake')!;
+ for(let day=1;day<=120;day++){s.clock.day=day;if(!resortSwimDenial(s,'vlad',true))break;}
+ s.world.resort!.from=(s.clock.day-1)*1440+s.clock.minute;
+ s.world.resort!.until=s.world.resort!.from+RESORT_PASSES.night.minutes;
+ assert.equal(resortSwimDenial(s,'vlad',true),undefined);
+ Object.assign(s.characters.vlad,approachFor(st,'vlad'));
+ assert.ok(localActivity(s,'vlad','resortLake',st.id).ok);
+ assert.equal(localActivity(s,'vlad','resortLake','resort-pool').ok,false);
+ s.characters.vlad.energy=1;assert.ok(resortSwimDenial(s,'vlad',true));
+ assert.equal(localActivity(s,'vlad','resortLake',st.id).ok,false);
+});
+test('indoor hydromassage bath has its own exclusive station and restores hygiene',()=>{
+ const s=trip(),st=stationById('resort','resort-indoor-bath')!;
+ for(const role of ['vlad','alina'] as const){
+  const ob=placeObstacles('resort'),floor=floorFor('resort');
+  for(const from of ['resort-shower','resort-toilet','resort-lake','resort-pool','resort-terrace']){
+   assert.ok(findRoute(approachFor(stationById('resort',from)!,role),approachFor(st,role),ob,floor),role+' '+from);
+  }
+  Object.assign(s.characters[role],approachFor(st,role));s.characters[role].hygiene=5;
+  const r=localActivity(s,role,'resortBath',st.id);assert.ok(r.ok);assert.equal(r.state.characters[role].hygiene,100);
+  assert.equal(planTask({type:'local_activity',action:'resortBath',station:st.id})?.resource,st.id);
+ }
+ assert.equal(localActivity(s,'vlad','resortBath','resort-shower').ok,false);
+});

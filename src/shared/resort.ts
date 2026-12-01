@@ -3,6 +3,7 @@ import {CONSOLE_GAMES,consoleGames,type ConsoleGameId} from './consoleCatalog';
 import {MEDIA_CATALOG,type MediaSelection} from './mediaCatalog';
 import type {RecipeId} from './food';
 import {gameMinutes} from './life';
+import {weatherAt} from './weather';
 export const RESORT_PASSES={night:{name:'Сутки',price:18900,minutes:1440},weekend:{name:'Двое суток',price:34900,minutes:2880}} as const;
 export type ResortPass=keyof typeof RESORT_PASSES;
 export const isResortPass=(p:unknown):p is ResortPass=>typeof p==='string'&&Object.hasOwn(RESORT_PASSES,p);
@@ -18,9 +19,16 @@ export type ResortPetCare={kind:'eat'|'sleep'|'toilet';until:number};
 export type ResortVisit={pass:ResortPass;from:number;until:number;guests:CharacterId[];pets?:import('./pets').PetId[];petCare?:Partial<Record<import('./pets').PetId,ResortPetCare>>;eaten:Partial<Record<CharacterId,string[]>>;raw?:Partial<Record<ResortGrill,number>>;cooked?:Partial<Record<ResortGrill,number>>;bar?:Partial<Record<CharacterId,{day:number;alcohol:number}>>};
 export const RESORT_TREE_GROUPS=[[[ -18,-11],[-18,-6],[-18,1],[-18,6],[-18,13],[-10,15],[-4,15],[8,15],[16,14],[18,10],[18,-9],[16,-14],[8,-14],[6.9,-15.8]],[[7.8,-11.2],[10,-13],[12,-12],[15,-11],[17,-6],[19,4],[-18,-14],[-17,14],[7,15],[11,14],[15,12],[18,13]]] as const;
 export const RESORT_PATH_LIGHTS=[[-13,5],[-5.25,4.35],[-2,11],[5,11],[9,12],[17,7],[6,-7]] as const;
-export const RESORT_WATER_ACTIONS=['resortPool','resortLake','resortJacuzzi','resortShower'] as const;
+export const RESORT_WATER_ACTIONS=['resortPool','resortLake','resortJacuzzi','resortShower','resortBath'] as const;
 export function isResortWaterAction(a:unknown){return RESORT_WATER_ACTIONS.some(id=>id===a);}
-export const RESORT_FLOOR={minX:-20,maxX:20,minZ:-17,maxZ:17};
+export const RESORT_FLOOR={minX:-20,maxX:22,minZ:-17,maxZ:19};
+// One source for visible water, shoreline, path clearance and activity anchors.
+export const RESORT_WATER={
+ pool:{x:0,z:6,width:7.2,depth:4.2,surface:.235},
+ lake:{x:13.6,z:.4,width:12.4,depth:10.4,surface:.10,shoreX:6.8,shoreZ:5.8},
+ jacuzzi:{x:-8,z:6,width:2.92,depth:2.92,surface:.53},
+} as const;
+export const RESORT_WELLNESS={sauna:{x:12,z:12},tub:{x:18,z:12},lounger:{x:0,z:11.65}} as const;
 const RESORT_BASE_ACTIONS={
  resortBreakfast:{name:'Позавтракать на веранде',facility:'terrace',seconds:40,meal:'breakfast'},
  resortLunch:{name:'Пообедать на веранде',facility:'terrace',seconds:45,meal:'lunch'},
@@ -33,6 +41,7 @@ const RESORT_BASE_ACTIONS={
  resortPetFeed:{name:'Покормить питомцев',facility:'pets',seconds:14},
  resortPetRest:{name:'Уложить питомцев отдыхать',facility:'pets',seconds:25},
  resortShower:{name:'Принять душ',facility:'shower',seconds:38},
+ resortBath:{name:'Расслабиться в ванне-джакузи',facility:'indoorBath',seconds:80},
  resortToilet:{name:'Воспользоваться туалетом',facility:'toilet',seconds:18},
  resortTeeth:{name:'Почистить зубы',facility:'bath',seconds:18},
  resortWash:{name:'Вымыть руки',facility:'bath',seconds:6},
@@ -45,7 +54,7 @@ const series=MEDIA_CATALOG.filter(t=>t.seasons).slice(0,4);
 export const RESORT_MEDIA=Object.fromEntries([...films,...series].map<[string,ResortMedia]>(t=>[`resortFilm-${t.id}`,{name:t.title+(t.seasons?' · С1 Э1':''),seconds:120,paired:true,solo:true,selection:{id:t.id,...(t.seasons?{season:1,episode:1}:{})}}]).concat(consoleGames('console-switch2').map<[string,ResortMedia]>(id=>[`resortGame-${id}`,{name:CONSOLE_GAMES[id].name,seconds:CONSOLE_GAMES[id].seconds,paired:CONSOLE_GAMES[id].mode!=='solo',solo:CONSOLE_GAMES[id].mode!=='coop',game:id}]))) as Record<ResortMediaId,ResortMedia>;
 export function resortMedia(id:unknown):ResortMedia|undefined{return typeof id==='string'&&Object.hasOwn(RESORT_MEDIA,id)?RESORT_MEDIA[id as ResortMediaId]:undefined;}
 export type ResortAction=ResortMediaId|keyof typeof RESORT_BASE_ACTIONS|GrillCookAction|GrillEatAction|DrinkAction;
-export type ResortActionDef={name:string;facility:'terrace'|'pool'|'jacuzzi'|'lake'|'bed'|'bath'|'shower'|'toilet'|'grill'|'bar'|'media'|'pets';seconds:number;meal?:ResortMeal;cook?:ResortGrill;eat?:ResortGrill;drink?:ResortDrink;media?:ResortMediaId};
+export type ResortActionDef={name:string;facility:'terrace'|'pool'|'jacuzzi'|'lake'|'bed'|'bath'|'indoorBath'|'shower'|'toilet'|'grill'|'bar'|'media'|'pets';seconds:number;meal?:ResortMeal;cook?:ResortGrill;eat?:ResortGrill;drink?:ResortDrink;media?:ResortMediaId};
 export const RESORT_ACTIONS:Record<ResortAction,ResortActionDef>={...RESORT_BASE_ACTIONS,...Object.fromEntries(Object.entries(RESORT_MEDIA).map(([id,d])=>[id,{name:d.name,facility:'media',seconds:d.seconds,media:id}])),...Object.fromEntries(Object.entries(RESORT_GRILL).flatMap(([id,d])=>[[`resortCook-${id}`,{name:'Приготовить: '+d.name,facility:'grill',seconds:50,cook:id}],[`resortEat-${id}`,{name:'Съесть: '+d.name,facility:'terrace',seconds:40,eat:id}]])),...Object.fromEntries(Object.entries(RESORT_DRINKS).map(([id,d])=>[`resortDrink-${id}`,{name:d.name,facility:'bar',seconds:25,drink:id}]))} as Record<ResortAction,ResortActionDef>;
 export const RESORT_LABELS=Object.fromEntries(Object.entries(RESORT_ACTIONS).map(([id,d])=>[id,d.name])) as Record<ResortAction,string>;
 export type ResortFacility=typeof RESORT_ACTIONS[ResortAction]['facility']|'reception'|'bar'|'grill'|'media'|'kitchen';
@@ -63,4 +72,5 @@ export function resortService(s:GameState){const v=s.world.resort,n=gameMinutes(
 export function resortMealKey(s:GameState,r:CharacterId,meal:ResortMeal){if(!resortAccess(s,r))return;const service=resortService(s);return service?.meal===meal&&service.served&&service.remaining.includes(r)?service.key:undefined;}
 export function resortAlcoholCount(s:GameState,r:CharacterId){const b=s.world.resort?.bar?.[r],d=s.dailyAlcohol?.[r];return Math.max(b?.day===s.clock.day?b.alcohol:0,d?.day===s.clock.day?d.count:0);}
 export type ResortCommand={type:'resort_trip';pass:ResortPass;pets?:boolean;solo?:boolean}|{type:'resort_buy_meat';item:ResortGrill};
-export function resortSwimFrame(seconds:number,role:CharacterId,lake:boolean){const t=seconds*.38+(role==='vlad'?0:Math.PI),lane=role==='vlad'?-1:1;return lake?{x:12+Math.sin(t)*3,z:1+lane*1.6+Math.cos(t)*.8,y:-.035,yaw:Math.atan2(3*Math.cos(t),-.8*Math.sin(t))}:{x:1+Math.sin(t)*2.8,z:6+lane*.95+Math.cos(t)*.45,y:.11,yaw:Math.atan2(2.8*Math.cos(t),-.45*Math.sin(t))};}
+export function resortSwimDenial(s:GameState,role:CharacterId,lake:boolean){if(lake&&weatherAt(s.clock).temp<12)return 'Для купания в озере слишком холодно';if(s.characters[role].energy<(lake?20:15))return 'Недостаточно сил для плавания';}
+export function resortSwimFrame(seconds:number,role:CharacterId,lake:boolean){const t=seconds*.38+(role==='vlad'?0:Math.PI),lane=role==='vlad'?-1:1;const w=lake?RESORT_WATER.lake:RESORT_WATER.pool,rx=lake?3:2.3,rz=lake?.8:.40;return {x:w.x+Math.sin(t)*rx,z:w.z+lane*(lake?1.6:.85)+Math.cos(t)*rz,y:w.surface-.125,yaw:Math.atan2(rx*Math.cos(t),-rz*Math.sin(t))};}
