@@ -152,7 +152,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
     for(const role of ['vlad','alina'] as const){
       const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);if(!route)return null;
       const side=role==='vlad'?-1:1;
-      const f=isResortCraft(d.action)?resortCraftFrame(0,d.action,role,true):undefined;const seat=f?{x:f.actorX,y:f.deckY,z:f.actorZ,yaw:f.yaw}:d.action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:d.action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0}:{x:x+side*.8,y:.02,z:z+(d.action==='resortSauna'?-.85:d.action==='resortTub'?-.43:-.7),yaw:0};
+      const f=isResortCraft(d.action)?resortCraftFrame(0,d.action,role,true):undefined;const seat=f?{x:f.actorX,y:f.deckY,z:f.actorZ,yaw:f.yaw}:d.action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:d.action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0} :{x:x+side*(d.action==='resortTub'?.56:.8),y:.02,z:z+(d.action==='resortSauna'?-.85:d.action==='resortTub'?-.43:-.7),yaw:0};
       homes[role]={route,station:'furniture',furnitureSeat:d.action!=='resortSup',furniturePose:seat,pair:{motion:'sitTalk',place,from,item:d.action,target:{x,z}}};
     }return homes;
   }

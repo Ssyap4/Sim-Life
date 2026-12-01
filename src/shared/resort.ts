@@ -39,7 +39,7 @@ export const RESORT_FLOOR={minX:-20,maxX:22,minZ:-17,maxZ:19};
 export const RESORT_WATER={
  pool:{x:0,z:6,width:7.2,depth:4.2,surface:.235},
  lake:{x:13.6,z:.4,width:12.4,depth:10.4,surface:.10,shoreX:6.8,shoreZ:5.8},
- jacuzzi:{x:-8,z:6,width:2.92,depth:2.92,surface:.53},
+ jacuzzi:{x:-8,z:6,width:2.84,depth:2.84,surface:.70},
 } as const;
 export const RESORT_WELLNESS={sauna:{x:11.5,z:12},tub:{x:18,z:12},swing:{x:6.5,z:14.5},dining:{x:-6,z:-4.8},lounger:{x:0,z:11.65}} as const;
 const RESORT_BASE_ACTIONS={

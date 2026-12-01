@@ -173,3 +173,13 @@ test('hot tub and jacuzzi drink orders use the same price and daily allowance as
  assert.equal(planTask({type:'local_activity',action:'resortTubDrink-water',station:bar.id}),null);
  assert.ok(validWorld(s.world));
 });
+
+test('resort tub model fits its deck and includes a real water cavity',async()=>{
+ const THREE=await import('three');const {resortStation}=await import('../../src/game/ResortArt');
+ const station=stationById('resort','resort-tub')!;
+ const g=resortStation(station,{textures:[],materials:[]});g.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(g),size=bounds.getSize(new THREE.Vector3());
+ assert.ok(size.x<4.6&&size.z<4.6,'tub geometry must remain on its deck');
+ const water=g.getObjectByName('resort-tub-water');assert.ok(water);
+ assert.ok(Math.abs(water.position.y-.87)<.001);
+});
