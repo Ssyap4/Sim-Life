@@ -6,7 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import WebSocket from 'ws';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
-import { initialState,type CharacterId,type ServerPacket } from '../../src/shared/protocol';
+import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
 import { snowAccess,snowMeal,snowSkateFrame,snowTubeFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
@@ -191,16 +191,18 @@ test('winter pet rest restores energy on the clock and dog treats share the dail
   assert.equal(snowLocalActivity(booking(household(),false,true),'vlad','snowDogSnow','snow-walk',true).ok,false);
 });
 
-test('two actual sockets must confirm matching tariffs before charging or recording a car ride',async()=>{
-  const dir=mkdtempSync(join(tmpdir(),'snow-valley-transport-'));
-  const save=openServerFiles(dir),initial=household();
+async function winterLive(initial:GameState){
+  const dir=mkdtempSync(join(tmpdir(),'snow-valley-live-'));
+  const save=openServerFiles(dir);
   initial.autonomy={vlad:'off',alina:'off'};
   save.save(initial);
-  const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
-  const clients:WebSocket[]=[];
+  const options={port:0,host:'127.0.0.1',dataDir:dir,testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}};
+  let server=await startServer(options);
+  const clients=new Set<WebSocket>();
   async function connect(role:CharacterId){
     const sock=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
-    clients.push(sock);
+    clients.add(sock);
+    sock.on('close',()=>clients.delete(sock));
     const packets:ServerPacket[]=[];
     sock.on('message',raw=>packets.push(JSON.parse(String(raw))));
     await once(sock,'open');
@@ -208,16 +210,23 @@ test('two actual sockets must confirm matching tariffs before charging or record
     const find=async <T extends ServerPacket['type']>(type:T,predicate:(message:Extract<ServerPacket,{type:T}>)=>boolean=()=>true)=>{
       const end=Date.now()+3200;
       do{
-        const message=packets.find(packet=>packet.type===type&&predicate(packet as Extract<ServerPacket,{type:T}>));
-        if(message)return message as Extract<ServerPacket,{type:T}>;
+        const index=packets.findIndex(packet=>packet.type===type&&predicate(packet as Extract<ServerPacket,{type:T}>));
+        if(index!==-1)return packets.splice(0,index+1).at(-1) as Extract<ServerPacket,{type:T}>;
         await delay(20);
       }while(Date.now()<end);
       throw new Error('Packet missing: '+type);
     };
     send({type:'auth',role,code:'TEST-LOCAL-NO-CODES'});
-    await find('ready');
-    return {send,find};
+    const ready=await find('ready');
+    return {send,find,sock,ready};
   }
+  async function stop(){clients.forEach(socket=>socket.terminate());await server.close();}
+  return {save,connect,async restart(){await stop();server=await startServer(options);},
+    async close(){await stop();rmSync(dir,{recursive:true,force:true});}};
+}
+
+test('two actual sockets must confirm matching tariffs before charging or recording a car ride',async()=>{
+  const {save,connect,close}=await winterLive(household());
   try{
     const v=await connect('vlad'),a=await connect('alina');
     v.send({type:'snow_trip',pass:'day',pets:true});
@@ -232,9 +241,30 @@ test('two actual sockets must confirm matching tariffs before charging or record
     assert.deepEqual(arrived.state.world.snowValley?.guests,roles);
     for(const role of roles)assert.equal(arrived.state.world.carRides?.[role]?.to,'snow-valley');
     assert.equal(save.load().world.snowValley?.guests.length,2);
-  }finally{
-    clients.forEach(socket=>socket.terminate());
-    await server.close();
-    rmSync(dir,{recursive:true,force:true});
-  }
+  }finally{await close();}
+});
+
+test('pausing and cancelling a winter activity preserve the stay for reconnect and server restart',async()=>{
+  const state=booking(household(),true,true);
+  Object.assign(state.characters.vlad,approachFor(stationById('snow-valley','snow-snow')!,'vlad'));
+  const live=await winterLive(state);
+  try{
+    const player=await live.connect('vlad');
+    player.send({type:'local_activity',station:'snow-snow',action:'snowBuild'});
+    const task=await player.find('task_started',p=>p.role==='vlad');
+    player.send({type:'pause_toggle'});
+    await player.find('time_status',p=>p.status.paused===true);
+    player.send({type:'pause_toggle'});
+    await player.find('time_status',p=>!p.status.paused);
+    player.send({type:'cancel_task',taskId:task.taskId});
+    await player.find('task_ended',p=>p.taskId===task.taskId&&p.outcome==='cancelled');
+    assert.equal(live.save.load().world.snowValley?.snowman,false);
+    const closed=once(player.sock,'close');player.sock.close();await closed;
+    const reconnected=await live.connect('vlad');
+    assert.deepEqual(reconnected.ready.state.world.snowValley,state.world.snowValley);
+    await live.restart();
+    const restarted=await live.connect('vlad');
+    assert.equal(restarted.ready.state.world.places.alina,'home');
+    assert.deepEqual(restarted.ready.state.world.snowValley,state.world.snowValley);
+  }finally{await live.close();}
 });

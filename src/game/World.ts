@@ -716,7 +716,7 @@ export class World {
       snow:[[2.05,.85,-4.3],[2.65,5.1,8.6]],cafe:[[-9.35,1.1,8.35],[3.2,3.0,4.35]],
       lookout:[[SNOW_LAYOUT.lookout.x,.95,SNOW_LAYOUT.lookout.z],[2.35,3.65,5.8]],
       pet:[[SNOW_PETS.simba.bed.x,.29,SNOW_PETS.simba.bed.z],[1.75,2.3,-2.85]],
-      dog:[[-14.8,.7,7.7],[5.3,4.5,4.9]],
+      dog:[[-14.8,.62,7.7],[.55,4.4,6.45]],
     };
     const [look,offset]=frames[view];
     this.setFollowPlayer(false);
@@ -1819,10 +1819,15 @@ export class World {
       const session={action:snowId,social:command.type==='together'?command.action:undefined,arrived:false,paired:!!home?.pair,seconds:Math.max(.015,visualDuration??d.seconds)};
       this.snowSessions.set(role,session);
       if(home?.pair)return this.startPair(role,command.type==='together'?command.action:snowId,home);
-      return this.walkTo(role,approachFor(station,role),()=>{
+      const arrive=()=>{
         if(this.snowSessions.get(role)!==session)return;
         session.arrived=true;this.homeArrived.add(role);this.beginSnowSession(role);
-      });
+      };
+      if(!home)return this.walkTo(role,approachFor(station,role),arrive);
+      const actor=this.actors[role];
+      actor.root.position.set(home.route.from.x,0,home.route.from.z);
+      actor.walkPath(home.route.path.map(p=>new THREE.Vector3(p.x,0,p.z)),arrive);
+      return true;
     }
     if(command.type==='together'||command.type==='local_activity'&&home?.pair?.place==='resort')return home?.pair?this.startPair(role,command.action,home):false;
     if(home) {
@@ -3247,7 +3252,7 @@ export class World {
       const previousWork = previous?.careers.residents[id].shift;
       const sleep = offline && place === 'home' && state.world.places[id]==='home' && !state.activeShifts[id] && !work;
       const away = (!!state.activeShifts[id]&&!homeOrder) || (offline&&!homeOrder ? !sleep : state.world.places[id] !== place);
-      const appeared = !away && (!!previous?.activeShifts[id]&&!priorOrder || previous?.world.places[id] !== place);
+      const appeared = !away && (!!previous?.activeShifts[id]&&!priorOrder || previous?.world.places[id] !== place || place==='snow-valley'&&!this.actors[id].root.visible);
       this.setAway(id, away);
       if (away || sleep) this.closeStorage(id);
       if (sleep && (!wasSleeping || reset || changed || !this.actors[id].isSleeping())) {

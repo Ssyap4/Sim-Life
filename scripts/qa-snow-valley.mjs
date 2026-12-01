@@ -21,7 +21,7 @@ const browser=await chromium.launch({
 const errors=[],metrics={},checks=[];
 const selected=process.env.SNOW_QA_SELECT;
 const roles=['vlad','alina'];
-async function scenario(station,body,{minute=609,home=false,width=390,height=844,pair=false}={}){
+async function scenario(station,body,{minute=609,home=false,width=390,height=844,pair=false,scale=.36}={}){
   const dir=mkdtempSync(join(tmpdir(),'snow-qa-'));
   let server,peer,pages=[];
   try{
@@ -39,7 +39,7 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
     }
     const files=openServerFiles(dir);files.save(state);
     server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve(process.env.SNOW_DIST_DIR??'dist'),testNoCodes:true,
-      requireSoloArrival:true,requirePairArrival:true,taskTimeScale:.36,
+      requireSoloArrival:true,requirePairArrival:true,taskTimeScale:scale,
       lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
     async function login(role){
       const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -190,10 +190,33 @@ try{
         await view('tubing');const finish=await start('snowTube',{role,minimum:12});await shot(id);await finish();
       },{pair:role==='alina'});
     }
-    if(!selected||selected==='walk')await scenario('walk',async({view,shot,start})=>{
-      await view('dog');const finish=await start('snowDogWalk',{minimum:6});await shot('22-verdell');await finish();
-    });
+    if(!selected||selected==='walk')await scenario('walk',async({v,view,shot,start})=>{
+      await view('dog');const finish=await start('snowDogWalk',{minimum:6});
+      await v.waitForFunction(()=>{
+        const dog=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.verdell;
+        return dog?.visible&&dog.position[0]<-13.6&&dog.position[2]>5;
+      },undefined,{timeout:28000});
+      await shot('22-verdell');await finish();
+    },{scale:1});
   }
+  if(mode==='transitions')await scenario(undefined,async({v,send,shot})=>{
+    async function place(name){
+      await v.waitForFunction(name=>JSON.parse(document.querySelector('#game-canvas').dataset.resourceReport||'{}').place===name,
+        name,{timeout:35000});
+    }
+    for(let i=1;i<=2;i++){
+      await send(v,{type:'snow_trip',pass:'day',solo:true,pets:true});
+      await place('snow-valley');
+      await v.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').assets===15);
+      await shot('transition-'+i+'-snow');
+      await send(v,{type:'approach',place:'snow-valley',station:'snow-valley-exit'});
+      await place('home');
+      await shot('transition-'+i+'-home');
+    }
+    assert.ok(metrics['transition-2-home'].geometries<=metrics['transition-1-home'].geometries+5);
+    assert.ok(metrics['transition-2-home'].textures<=metrics['transition-1-home'].textures+2);
+    checks.push('two winter round trips without sustained geometry or texture growth');
+  },{home:true});
   assert.deepEqual(errors,[]);
 }finally{
   writeFileSync(join(out,'report.json'),JSON.stringify({metrics,errors,checks},null,2));

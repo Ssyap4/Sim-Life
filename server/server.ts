@@ -1138,7 +1138,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
     if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil((durationMs+(arrivalGate?arrivalTimeoutMs:0))/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
     all({ type: 'task_started', role, taskId: id, label: plan.label,
-      durationMs, command: plan.command, automatic, arrivalGroup:arrivalGate?-id:undefined,effects: gains(state,validation.state,role) });
+      durationMs, command: plan.command, automatic, arrivalGroup:arrivalGate?-id:undefined,
+      home:snowRoute?{station:'furniture',route:snowRoute}:undefined,effects: gains(state,validation.state,role) });
   };
   /** Sleep is an authentic, long-running action: the next queued command
    * waits for recovery or explicit waking, just like other completed tasks. */
