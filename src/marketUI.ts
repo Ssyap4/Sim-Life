@@ -247,12 +247,12 @@ export function createMarketUI(
         }
       }
       const capacity=storageUsage(after);
-      const footer=el('div','market-checkout');
+      const footer=el('div','market-checkout'+(selected.length?'':' market-empty-cart'));
       const amounts=el('div','market-summary');
       amounts.append(
         el('small','market-summary-count',selected.length
           ? '🛍️ В корзине '+selected.reduce((n,l)=>n+l.quantity,0)+' уп. · '+formatRub(productsTotal)
-          : '🛍️ Выбери товары в каталоге'),
+          : 'Выбери товары'),
         el('strong','',selected.length ? 'К оплате: '+formatRub(total) : 'Корзина пока пуста'),
         el('small','market-delivery-line',selected.length
           ? '🚚 Доставка: '+formatRub(deliveryCost)
@@ -262,7 +262,7 @@ export function createMarketUI(
           'После покупки: '+formatRub(state.money-total)),
         el('small','market-checkout-capacity','🧊 '+capacity.fridge+'/'+FRIDGE_CAPACITY+' · 🗄️ '+capacity.cupboard+'/'+CUPBOARD_CAPACITY +
           ' · 🍽️ стол ' + readyFoodTableUsage(after) + '/' + TABLE_READY_CAPACITY));
-      const sendBtn=button(currentTab==='shop'?'Проверить корзину':pending?'Отправляем…':'Оформить доставку',()=>{
+      const sendBtn=button(currentTab==='shop'?'В корзину':pending?'Отправляем…':'Оформить доставку',()=>{
         if(currentTab==='shop'){currentTab='cart';redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});return;}
         if (!pending&&sendCheckout(selected)) {
           // Freeze submitted quantities across redraws until their receipt.

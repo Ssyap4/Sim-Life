@@ -2,12 +2,12 @@
 #app #auth.home-title-screen:not([hidden]){
  display:flex; flex-direction:column; align-items:center; justify-content:flex-start;
  padding:max(16px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) max(16px,env(safe-area-inset-bottom)) max(12px,env(safe-area-inset-left));
- background:linear-gradient(180deg,#0d211d24,#0b201a35),url('/entry-garden.svg') center 53%/cover no-repeat,#19352b;
+ background:linear-gradient(180deg,#0d211d08,#0b201a20),url('/entry-garden.webp') center 50%/cover no-repeat,url('/entry-garden.svg') center 50%/cover no-repeat,#19352b;
  overflow:auto; overscroll-behavior:contain;
 }
 #app #auth .title-menu{
- flex:0 0 auto; align-self:center; width:min(100%,410px); margin:auto; padding:22px 22px 16px;
- background:linear-gradient(150deg,#23362bf2,#101f1ae8 70%,#2d3628f0);
+ flex:0 0 auto; align-self:center; width:min(100%,350px); margin:auto; padding:20px 20px 16px;
+ background:linear-gradient(150deg,#182a22e6,#101f1ae6 70%,#2d3628e6);
  border:1px solid #d6ae6e; border-radius:27px; box-shadow:0 18px 54px #07181385,inset 0 1px 0 #f7e3ab6b;
  gap:10px;
 }
@@ -81,3 +81,20 @@
 #app .thought-trigger .soh-icon{width:18px;height:18px}
 #app .wish-symbol .soh-icon{width:20px;height:20px;vertical-align:0}
 #app .market-filter .inline-game-icon .soh-icon{width:15px;height:15px}
+/* Visual review, WebKit 320 and 390: contrast, hierarchy, usable catalog. */
+#app :is(.career-tabs,.education-tabs) [aria-current=page] .inline-game-icon,
+#app .market-filter.selected .inline-game-icon{color:inherit}
+#app .phone-launcher .phone-folder-hint{font-weight:500;line-height:1.35;overflow-wrap:break-word}
+#app .phone-launcher .phone-folder-count{font-weight:500;color:#52685a}
+#app .pet-action-group .pet-action small{font-weight:400;line-height:1.35}
+#app .pet-action-group .pet-action strong{font-weight:700}
+#app .world-map-grid .action-button small.map-place-detail{font-weight:400;color:#52685a}
+#app .world-map-grid .action-button .map-route-label{font-size:12px;line-height:1.3;font-weight:650;color:#38604d}
+#app .world-map-grid .action-button:disabled .map-route-label{color:inherit}
+#app .market-checkout:not(.market-cart-checkout){gap:8px;align-items:center}
+#app .market-checkout:not(.market-cart-checkout) .market-summary{flex:1;min-width:0}
+#app .market-checkout.market-empty-cart:not(.market-cart-checkout) .market-delivery-line{display:none}
+#app .market-checkout.market-empty-cart .market-summary-count{font-weight:450}
+#app .market-checkout:not(.market-cart-checkout) .market-review{flex:0 0 auto;max-width:45%;min-height:44px;padding:8px 10px}
+#app .car-destination-options>.home-action-group>summary .inline-game-icon{margin-left:4px}
+#app .car-shortcuts button{font-weight:700}

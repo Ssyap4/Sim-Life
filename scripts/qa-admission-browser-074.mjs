@@ -24,6 +24,8 @@ try{
   const background=await page.request.get(origin+'/entry-garden.svg');
   assert.equal(background.status(),200);assert.equal((await page.request.get(origin+'/entry-logo.svg')).status(),200);
   assert.match(background.headers()['content-type'],/image\/svg\+xml/);
+  const photo=await page.request.get(origin+'/entry-garden.webp');assert.equal(photo.status(),200);assert.match(photo.headers()['content-type'],/image\/webp/);assert.ok((await photo.body()).length>100000);
+  assert.ok(await page.evaluate(async()=>{const image=new Image();image.src='/entry-garden.webp';await image.decode();return image.naturalWidth===850;}));
   assert.equal(await page.locator('#role option').count(),2);
   assert.equal(await page.locator('#code').getAttribute('type'),'password');
   assert.equal(await page.locator('form').getAttribute('action'),'/admission/login');

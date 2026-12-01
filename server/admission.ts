@@ -6,7 +6,7 @@ import type {openDevices} from './devices';
 export const ADMISSION_CODE='PUBLIC-COOKIE-SESSION'; // protocol selector, never a secret
 const NAME='__Host-simourhome';
 const MAX_AGE=30*24*60*60;
-const PUBLIC_FILES=new Set(['/app.webmanifest','/simourhome.svg','/icons/home-180.png','/icons/home-192.png','/icons/home-512.png','/icons/home-maskable-512.png','/mobile-shell.js','/entry-garden.svg','/entry-logo.svg']);
+const PUBLIC_FILES=new Set(['/app.webmanifest','/simourhome.svg','/icons/home-180.png','/icons/home-192.png','/icons/home-512.png','/icons/home-maskable-512.png','/mobile-shell.js','/entry-garden.svg','/entry-garden.webp','/entry-logo.svg']);
 const same=(a:string,b:string)=>{const x=Buffer.from(a),y=Buffer.from(b);return x.length===y.length&&timingSafeEqual(x,y);};
 const headers={'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'same-origin'};
 function cookie(value:string,age:number){return NAME+'='+value+'; Path=/; Max-Age='+age+'; Secure; HttpOnly; SameSite=Strict';}
@@ -14,11 +14,11 @@ function page(message='',status=200,res:ServerResponse){
  res.writeHead(status,{...headers,'Content-Type':'text/html; charset=utf-8','Content-Security-Policy':"default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"});
  res.end(`<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#203b33"><meta name="apple-mobile-web-app-capable" content="yes"><link rel="manifest" href="/app.webmanifest"><link rel="apple-touch-icon" href="/icons/home-180.png"><title>SimOurHome</title><style>*{box-sizing:border-box}
 html{color-scheme:dark;background:#152b23}
-body{margin:0;min-height:100vh;min-height:100dvh;background:linear-gradient(180deg,#0b201a18,#0b201a38),url('/entry-garden.svg') center 53%/cover no-repeat,#19352b;color:#fff4db;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
-main{margin:auto;width:min(100%,400px);background:linear-gradient(150deg,#263a2ff2,#101f1ae8 72%,#2d3628f0);border:1px solid #d6ae6e;border-radius:27px;padding:25px 22px 19px;box-shadow:0 18px 54px #07181385,inset 0 1px 0 #f7e3ab6b}
+body{margin:0;min-height:100vh;min-height:100dvh;background:linear-gradient(180deg,#0b201a08,#0b201a20),url('/entry-garden.webp') center 50%/cover no-repeat,url('/entry-garden.svg') center 50%/cover no-repeat,#19352b;color:#fff4db;font:16px system-ui,sans-serif;display:flex;flex-direction:column;align-items:center;padding:max(18px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(18px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left))}
+main{margin:auto;width:min(100%,350px);background:linear-gradient(150deg,#182a22e6,#101f1ae6 72%,#2d3628e6);border:1px solid #d6ae6e;border-radius:27px;padding:23px 20px 19px;box-shadow:0 18px 54px #07181385,inset 0 1px 0 #f7e3ab6b}
 header{text-align:center;margin:0 0 22px}
 header img{width:112px;height:79px;object-fit:contain}
-h1{font:500 clamp(33px,10vw,46px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:7px 0 6px;white-space:nowrap;color:#fff4db}
+h1{font:500 clamp(34px,10.5vw,46px)/1.08 Georgia,serif;letter-spacing:-.045em;margin:7px 0 6px;white-space:nowrap;color:#fff4db}
 h1 span{color:#f4d18e}
 .tagline{font-size:15px;line-height:1.4;margin:0;color:#ead6b2}
 form{display:grid;gap:9px}

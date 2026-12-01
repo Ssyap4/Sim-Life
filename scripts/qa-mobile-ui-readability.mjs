@@ -61,6 +61,7 @@ try {
     await shot('market');
     await page.evaluate(()=>window.openCareer('vlad'));
     await check('.career-project-nav button',12,44); await fit('#panel');
+    assert.ok(await page.locator('.career-tabs [aria-current=page]').evaluate(e=>getComputedStyle(e).color===getComputedStyle(e.querySelector('.inline-game-icon')).color),'selected icon contrast');
     if(viewport.width<=380)assert.equal(await page.locator('.career-tabs').evaluate(e=>getComputedStyle(e).gridTemplateColumns.split(' ').length),2);
     await shot('career');
     assert.deepEqual(errors,[]);
