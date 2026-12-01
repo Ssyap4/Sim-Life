@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: mobile-install-074
+  group: mobile-install-074-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   focused:
@@ -50,4 +50,42 @@ jobs:
           path: |
             /tmp/simourhome-074-install
             /tmp/simourhome-063-startup
+          retention-days: 7
+
+  regression:
+    if: github.ref == 'refs/heads/feat/premium-entry-icons'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: node --test scripts/release-bundle.test.mjs
+  candidate:
+    if: github.ref == 'refs/heads/feat/premium-entry-icons'
+    needs: [focused, browser, regression]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: premium-ui-candidate-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
           retention-days: 7

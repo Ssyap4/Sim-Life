@@ -719,7 +719,7 @@ function renderPause(): void {
   const desc = document.querySelector<HTMLElement>('#pause-description')!;
   const actions = document.querySelector<HTMLElement>('#pause-actions')!;
   toggle.disabled = !active;
-  toggle.textContent = '';
+  // Keep the static pause/play SVG children; only change the state attribute.
   toggle.dataset.paused = String(timeStatus.paused);
   toggle.setAttribute('aria-label', timeStatus.paused ? 'Продолжить игру' : 'Поставить игру на паузу');
   toggle.title = timeStatus.paused ? 'Продолжить игру' : 'Пауза';

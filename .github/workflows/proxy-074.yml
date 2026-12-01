@@ -2,7 +2,7 @@ name: SimOurHome private HTTPS staging QA
 on:
   push:
     branches: [feat/mobile-install-074, feat/single-code-074, feat/premium-entry-icons]
-    paths: ['deploy/**','scripts/qa-proxy-074.mjs','scripts/qa-admission-browser-074.mjs','server/admission.ts','public/entry-garden.svg','.github/workflows/proxy-074.yml']
+    paths: ['deploy/**','scripts/qa-proxy-074.mjs','scripts/qa-admission-browser-074.mjs','server/admission.ts','public/entry-garden.svg','public/entry-garden.webp','public/entry-logo.svg','src/main.ts','src/premium-entry-icons.css','.github/workflows/proxy-074.yml']
   workflow_dispatch:
 permissions:
   contents: read

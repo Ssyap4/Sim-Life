@@ -56,6 +56,18 @@ try{
    await page.screenshot({path:join(out,'menu-'+width+'.png')});
    await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();
    await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+   const pause=page.locator('#pause-btn');
+   await pause.locator('.pause-symbol').waitFor({state:'visible'});
+   assert.equal(await pause.locator('.play-symbol').isVisible(),false);
+   await pause.tap();
+   await page.locator('#pause-sheet').waitFor({state:'visible'});
+   await pause.locator('.play-symbol').waitFor({state:'visible'});
+   assert.equal(await pause.locator('.pause-symbol').isVisible(),false);
+   await page.screenshot({path:join(out,'paused-'+width+'.png')});
+   await page.locator('#pause-actions button').first().tap();
+   await page.locator('#pause-sheet').waitFor({state:'hidden'});
+   await pause.locator('.pause-symbol').waitFor({state:'visible'});
+   assert.equal(await pause.locator('.play-symbol').isVisible(),false);
    await page.screenshot({path:join(out,'game-'+width+'.png')});
    // Simulate the cached-page lifecycle; the underlying WebSocket is real.
    await page.evaluate(()=>window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true})));
