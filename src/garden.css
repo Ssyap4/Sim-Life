@@ -62,3 +62,11 @@
   border: 1px solid #aa9173;
   background: repeating-linear-gradient(90deg, #6e503d 0 3px, #896b4f 3px 4px);
 }
+
+/* Keep the most frequent actions above the scrollable bed list. */
+.garden-primary .action-button { min-height: 44px; }
+.garden-bed-list .action-button { gap: .12rem; min-width: 0; }
+.garden-bed-list strong { font-size: .79rem; overflow-wrap: anywhere; }
+.garden-bed-list small { font-size: .69rem; font-weight: 500; }
+.garden-bed-progress { display: block; height: .3rem; margin-block: .13rem; }
+.garden-bed-list [data-garden-stage="5"] { border-color: #79a76a; }

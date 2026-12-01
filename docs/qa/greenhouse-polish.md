@@ -1,0 +1,14 @@
+# Greenhouse polish — first independent pass
+
+Base: f3b4c5fb5f038686aefb647cade195a9ebdad961.
+Production/main remain at the previously approved release, 51e636e.
+
+- Read the original report and inspected actual screenshots of the greenhouse, crops, watering, shop, and mobile overview.
+- Batch the 24 glass planes into five independent camera-cutaway groups; force one pass for double-sided transparent glazing. No changes to the pane transforms, opacity or shared geometry. Shop front glass also batched.
+- Put watering and harvest controls above the bed list. Show growth percentages, progress bars, remaining ripe units, actionable disabled labels and exact batch counts.
+- Adjust fertilizer packs to 120/160 RUB per eight applications; the retail value of the bonus alone now exceeds its cost for every supported crop (using the existing grocery unit prices). Bonuses remain 25/35 percent. No other prices or growth timers changed.
+- Refine crop silhouettes (upright onion/garlic leaves and fuller foliage), add fittings/controller samples to the existing equipment counter and a walkable welcome runner. Correct the fertilizer display name (no soil products).
+- No new dynamic lights, locations, collision changes or save fields.
+
+Checks: TypeScript passed; 15/15 focused garden tests passed after glazing, UI and economic changes; after subsequent art-only refinements TypeScript and the two polish tests passed again.
+Physical-device FPS and post-polish visual comparison are pending. Original screenshots in greenhouse/screenshots depict the base commit, not this pass.

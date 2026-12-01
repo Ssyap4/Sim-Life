@@ -17,7 +17,7 @@ leaf.computeVertexNormals();
 const pickOnly=new THREE.MeshBasicMaterial({visible:false});
 const matte = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:.83 });
 const leafMat = new THREE.MeshStandardMaterial({ color:0xffffff, roughness:.87, side:THREE.DoubleSide });
-const glass = new THREE.MeshBasicMaterial({ color:0xaedfd5, transparent:true, opacity:.15, depthWrite:false, side:THREE.DoubleSide });
+const glass = new THREE.MeshBasicMaterial({ color:0xaedfd5, transparent:true, opacity:.15, depthWrite:false, side:THREE.DoubleSide, forceSinglePass:true });
 const slope = new THREE.PlaneGeometry(1,1);
 export const gardenSharedGeometry=[box,round,tube,bulb,leaf,slope,pebble];
 const frameColor = 0x42635c, agedMetal = 0x73928a, potColor=0xb06c4c;
@@ -77,6 +77,17 @@ function panel(parent:THREE.Group,x:number,y:number,z:number,w:number,h:number,r
   parent.add(mesh);
 }
 
+// Preserve each camera cutaway group, but draw all of its panes in one call.
+function batchGlass(parent:THREE.Group){
+  const panes=parent.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh&&o.geometry===slope&&o.material===glass);
+  if(panes.length<2)return;
+  const batch=new THREE.InstancedMesh(slope,glass,panes.length);
+  batch.name='Garden glazing';
+  for(const [i,pane] of panes.entries()){
+    pane.updateMatrix();batch.setMatrixAt(i,pane.matrix);pane.removeFromParent();
+  }
+  batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();parent.add(batch);
+}
 function label(parent:THREE.Group,title:string,subtitle:string,w:number,h:number,x:number,y:number,z:number) {
   if(typeof document==='undefined'){
     const texture=new THREE.Texture(),material=new THREE.MeshBasicMaterial({color:0x284d43});
@@ -145,6 +156,22 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
       if(i<2)s.bar(0xa48659,x+.085,1.56,z+.06,(i%2===0?.31:-.14),1.56,z+.51,.014);
       s.block(0xc3b992,x+.06,top-.12,z+.03,.115,.019,.027);
     }
+    // Bulbs produce upright leaves from the soil, not branching miniature trees.
+    if(crop==='onion'||crop==='garlic'){
+      for(let k=0;k<6;k++){
+        const angle=k*2.39+seed*.8+i*1.1;
+        const height=(crop==='onion'?.43:.37)*size*(.72+.28*Math.sin(k*1.7+i));
+        const lean=(crop==='onion'?.055:.10)*size;
+        const cx=x+Math.cos(angle)*lean,cz=z+Math.sin(angle)*lean;
+        s.add(leaf,palette[k%3],cx,.49+height*.48,cz,height*.52,.10*size,
+          (crop==='onion'?.016:.035)*size,0,-angle,1.21+.18*Math.sin(k));
+      }
+      if(stage>=4){
+        s.add(bulb,crop==='onion'?0xc89453:0xd9c8b3,x,.508,z,.058*size,.036,.067*size);
+        if(crop==='garlic')for(let j=0;j<4;j++)s.add(bulb,0xe6d7c5,x+Math.sin(j*1.57)*.032,.509,z+Math.cos(j*1.57)*.032,.030,.023,.032);
+      }
+      continue;
+    }
     const branches=narrow?5:vine?6:5;
     s.bar(palette[0],x,.475,z,x+.025,top,z,.017*size+.006);
     for(let k=0;k<branches;k++) {
@@ -153,8 +180,8 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
       const spread=(vine?.25:narrow?.19:.22)*size*(1-k*.045);
       const lx=x+Math.sin(angle)*spread,lz=z+Math.cos(angle)*spread;
       s.bar(palette[k%3],x,yy,z,lx,yy+.075*size,lz,.010*size+.003);
-      const scale=(vine?.185:narrow?.16:.148)*size;
-      const width=narrow?(crop==='onion'?.092:crop==='rosemary'?.14:.24):crop==='cucumber'?.81:crop==='tomato'?.47:.74;
+      const scale=(crop==='tomato'?.23:crop==='cucumber'?.22:crop==='carrot'?.19:narrow?.17:crop==='mint'?.19:.18)*size;
+      const width=narrow?(crop==='rosemary'?.19:crop==='carrot'?.32:.35):crop==='cucumber'?.86:crop==='tomato'?.56:.78;
       s.add(leaf,palette[k%3],lx,yy+.081*size,lz,scale,.17*size,scale*width,.22*Math.sin(k),angle,.48*Math.cos(k));
       if(crop==='tomato'||crop==='herbs'||crop==='rosemary'){
         for(const side of [-1,1]){
@@ -178,11 +205,7 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
       }
       if(crop==='cucumber')s.add(bulb,0xf0cd67,x-.12,top,z,.047,.034,.042);
     }
-    if(roots&&stage>=4){
-      const c=crop==='carrot'?0xe08a39:crop==='onion'?0xc89453:0xd9c8b3;
-      s.add(bulb,c,x,.508,z,.058*size,.036,.067*size);
-      if(crop==='garlic')for(let j=0;j<4;j++)s.add(bulb,0xe6d7c5,x+Math.sin(j*1.57)*.032,.509,z+Math.cos(j*1.57)*.032,.030,.023,.032);
-    }
+    if(roots&&stage>=4)s.add(bulb,0xe08a39,x,.508,z,.058*size,.036,.067*size);
     if(crop==='potato'&&stage>=4){
       for(let j=0;j<5;j++)s.add(round,0xe2d6d6,x+Math.sin(j*1.26)*.034,top+.035,z+Math.cos(j*1.26)*.034,.022,.012,.022);
       s.add(round,0xe4c25f,x,top+.034,z,.013,.012,.013);
@@ -261,6 +284,7 @@ export function buildGardenArt(scene:THREE.Group | THREE.Scene,track:(id:string,
   }
   roofParts.block(frameColor,0,3.065,0,.133,.105,9.1);
   roofParts.mesh(roof);
+  for(const side of [west,east,north,south,roof])batchGlass(side);
   fixed.mesh(installed);
   const greenhouseSign=label(south,'Домашняя теплица','ОВОЩИ И ПРЯНЫЕ ТРАВЫ',1.64,.36,0,2.33,4.55);
 
@@ -525,6 +549,15 @@ export function buildGardenShopCounter(root:THREE.Group,section:'seeds'|'equipme
     }
     s.block(0xc8bd98,.96,1.30,-.34,.274,.32,.097);
     s.block(0x608879,.96,1.33,-.286,.19,.09,.028);
+    // Display samples of fittings and the controller, all on the existing counter.
+    s.block(0x806d52,-1.69,.872,.25,.54,.07,.39);
+    for(let i=0;i<4;i++){
+      s.add(tube,0x4b6660,-1.86+i*.114,.964,.25,.043,.15,.043,0,0,Math.PI/2);
+      s.add(tube,0xc0ad76,-1.86+i*.114,.982,.25,.055,.038,.055);
+    }
+    s.block(0x44685d,.13,.958,.31,.25,.18,.13);
+    s.block(0xb3cbb0,.13,1.007,.383,.18,.07,.015);
+    for(let i=0;i<3;i++)s.block(0xdac6a0,.067+i*.063,.947,.383,.032,.027,.014);
   }
   s.mesh(root);
   const sign=label(root,name,section==='checkout'?'ЗЕЛЁНЫЙ УГОЛОК':'ДЛЯ ДОМА И САДА',Math.min(width,2.45),.34,0,
@@ -561,6 +594,11 @@ export function buildGardenShop(shell:THREE.Group,textures:THREE.Texture[],mater
     s.block(i%2?0xf0e5c4:0x68977e,x,2.379,5.12,.266,.047,.78,0);
     s.block(i%2?0xe9dbb9:0x5e8973,x,2.302,5.50,.266,.17,.042);
   }
+  // A low-profile welcome runner and display-zone edging; all walkable.
+  s.block(0x567565,0,.021,3.54,2.32,.014,1.22);
+  s.block(0x9aaf90,0,.030,2.99,2.23,.004,.04);
+  s.block(0x9aaf90,0,.030,4.09,2.23,.004,.04);
+  for(const x of [-1.10,1.10])s.block(0x9aaf90,x,.030,3.54,.04,.004,1.14);
   s.block(0x76876b,0,.01,4.29,2.57,.04,.55);
   s.block(0x9d9a83,0,-.04,5.22,2.92,.17,.57);
   s.block(0xc3b99f,0,.041,5.20,2.94,.035,.57);
@@ -577,6 +615,7 @@ export function buildGardenShop(shell:THREE.Group,textures:THREE.Texture[],mater
     }
   }
   s.mesh(shell);
+  batchGlass(shell);
   const behind=label(shell,'Зелёный уголок','САДОВЫЙ ЦЕНТР',4.04,.51,0,2.53,-4.64);
   const fascia=label(shell,'Зелёный уголок','СЕМЕНА · ТЕПЛИЦЫ · ПОЛИВ',2.92,.47,0,2.72,4.99);
   for(const sign of [behind,fascia]){textures.push(sign.texture);materials.push(sign.material);}

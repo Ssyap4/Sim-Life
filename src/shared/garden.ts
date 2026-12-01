@@ -39,8 +39,8 @@ export const CROPS = {
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];
 export const FERTILIZERS = {
-  universal: { name: 'Универсальное удобрение', price: 350, bonus: 25 },
-  organic: { name: 'Органическое удобрение', price: 550, bonus: 35 },
+  universal: { name: 'Универсальное удобрение', price: 120, bonus: 25 },
+  organic: { name: 'Органическое удобрение', price: 160, bonus: 35 },
 } as const;
 export type FertilizerId = keyof typeof FERTILIZERS;
 export const GARDEN_EQUIPMENT = {

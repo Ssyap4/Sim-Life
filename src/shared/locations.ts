@@ -192,7 +192,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   'garden-shop': [
     site('garden-seeds','Семена',-3.52,-2.62,2.95,.78,{kind:'garden-shop',section:'seeds'}),
     site('garden-equipment','Теплицы и полив',2.93,-2.62,4.12,1.05,{kind:'garden-shop',section:'equipment'}),
-    site('garden-fertilizer','Грунт и удобрения',-4.08,.64,1.45,2.01,{kind:'garden-shop',section:'fertilizer'},{approach:{x:-2.75,z:.64}}),
+    site('garden-fertilizer','Удобрения',-4.08,.64,1.45,2.01,{kind:'garden-shop',section:'fertilizer'},{approach:{x:-2.75,z:.64}}),
     site('garden-checkout','Касса',3.75,1.68,2.16,.83,{kind:'garden-shop',section:'checkout'}),
     door('garden-shop-exit','Вернуться к машине','district',0,4.46,true),
   ],

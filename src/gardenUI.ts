@@ -150,30 +150,41 @@ export function gardenPanel() {
       };
       const run = (work: GardenCommand) => { if (send(work)) close(); };
       if (tab === null) {
+        const controls = el('div', 'garden-quick garden-primary');
+        const waterLabel = garden.drip ? 'Автополив работает' : !hasTool ? 'Нужна лейка / шланг' :
+          !growing ? 'Полив не нужен' : wet && garden.wetUntil-now>1410 ? 'Уже полито' : 'Полить теплицу';
+        controls.append(action(waterLabel, () => run({type:'garden_work',action:'water',version:garden.waterVersion}),
+          !hasTool || garden.drip || !growing || wet && garden.wetUntil-now>1410),
+        action(ripe ? 'Собрать всё · '+ripe : 'Нет урожая', () => run({type:'garden_batch',action:'harvest'}), !ripe));
+        parent.append(controls);
         const bedList = el('div', 'garden-bed-list');
         for (const [index, {plant}] of garden.beds.entries()) {
           const bed = action('', () => { tab = index; refresh(); }, false, true);
           bed.dataset.gardenBed = String(index);
           if (plant) bed.style.setProperty('--crop', CROPS[plant.crop].color);
+          const stage=gardenStage(plant);
+          const percent=plant?Math.floor(100*plant.grown/growthMinutes(plant.crop)):0;
+          bed.dataset.gardenStage=String(stage);
           bed.append(el('strong', '', (index + 1) + ' · ' + (plant ? CROPS[plant.crop].name : 'Свободно')),
-            el('small', '', GARDEN_STAGES[gardenStage(plant)]));
+            el('small', '', !plant?'Выбрать культуру':plant.remaining!==undefined?'Урожай · '+plant.remaining:GARDEN_STAGES[stage]+' · '+percent+'%'));
+          if(plant){
+            const progress=el('progress','garden-progress garden-bed-progress');
+            progress.max=100;progress.value=percent;
+            progress.setAttribute('aria-label','Рост '+percent+'%');bed.append(progress);
+          }
           bedList.append(bed);
         }
         parent.append(bedList);
-        const controls = el('div', 'garden-quick');
-        controls.append(action('Полить теплицу', () => run({type:'garden_work',action:'water',version:garden.waterVersion}),
-          !hasTool || garden.drip || !growing || wet && garden.wetUntil-now>1410),
-        action('Собрать всё', () => run({type:'garden_batch',action:'harvest'}), !ripe));
-        parent.append(controls);
         if (garden.equipment.drip && !garden.drip) parent.append(action(station.id==='garden-water'?'Установить автополив':'Подойти к узлу полива', () => {
           if (station.id !== 'garden-water') { if (approach('garden-water')) close(); return; }
           run({type:'garden_setup',item:'drip'});
         }));
         selector('crop');
-        parent.append(action('Посадить на свободных грядках', () => run({type:'garden_batch',action:'plant',crop}), !garden.seeds[crop] || garden.beds.every(b => b.plant)));
+        const planting=Math.min(garden.seeds[crop]??0,garden.beds.filter(b=>!b.plant).length);
+        parent.append(action(planting?'Посадить · '+planting+' гряд.':!garden.seeds[crop]?'Нет семян выбранной культуры':'Нет свободных грядок', () => run({type:'garden_batch',action:'plant',crop}), !planting));
         selector('fertilizer');
-        parent.append(action('Удобрить все посадки', () => run({type:'garden_batch',action:'fertilize',fertilizer}),
-          !garden.fertilizer[fertilizer] || !garden.beds.some(({plant}) => plant && !plant.fertilizer && plant.remaining === undefined)));
+        const feeding=Math.min(garden.fertilizer[fertilizer]??0,garden.beds.filter(({plant})=>plant&&!plant.fertilizer&&plant.remaining===undefined).length);
+        parent.append(action(feeding?'Удобрить · '+feeding+' гряд.':!garden.fertilizer[fertilizer]?'Нет удобрения':'Нет подходящих посадок', () => run({type:'garden_batch',action:'fertilize',fertilizer}), !feeding));
         return;
       }
       const index = tab;
