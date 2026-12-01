@@ -29,6 +29,9 @@ const NEW_GARMENTS:Garment[]=(['alina','vlad'] as const).flatMap(id=>[
     {id:id+'-'+look+'-footwear',name:look,slot:'footwear' as const,fit:id+'-021',layers:['footwear'] as const},
   ])]);
 export const GARMENTS: readonly Garment[] = [
+  ...(['vlad','alina'] as const).flatMap(role=>GARMENT_SLOTS.filter(slot=>slot!=='outfit').map(slot=>({
+    id:role+'-snow-visit-'+slot,name:'Зимний комплект',slot,fit:role+'-021',layers:[slot],covers:slot==='upper'?['forearms' as const]:undefined,
+  }))),
   ...NEW_GARMENTS,
   {id:'vlad-signature-upper', name:'Футболка Влада',slot:'upper',fit:'vlad-021',layers:['upper']},
   {id:'vlad-signature-lower', name:'Брюки Влада',slot:'lower',fit:'vlad-021',layers:['lower']},
@@ -128,4 +131,29 @@ export function fitLakeWardrobe(model:Object3D,role:CharacterId){
   for(let i=0;i<color.count;i++){const y=.2126*color.getX(i)+.7152*color.getY(i)+.0722*color.getZ(i),shade=.36+.64*y/peak;out.setXYZ(i,target.r*shade,target.g*shade,target.b*shade);}
   out.needsUpdate=true;lakeOriginals.set(o,original);o.geometry=copy;
  });
+}
+
+/** Attach garments to the already active resident rig, retaining that rig's
+ * bind matrices. The overlay contains no original face/body meshes. */
+export function bindSnowWardrobe(root:Object3D, source:Object3D):THREE.SkinnedMesh[] {
+  const base=root.getObjectsByProperty('isSkinnedMesh',true).find(mesh=>mesh.userData.garmentSlot==='upper') as THREE.SkinnedMesh|undefined;
+  if(!base?.parent)return [];
+  const result:THREE.SkinnedMesh[]=[];
+  source.traverse(o=>{
+    if(!(o instanceof THREE.SkinnedMesh))return;
+    const bones=o.skeleton.bones.map(bone=>base.skeleton.getBoneByName(bone.name));
+    if(bones.some(bone=>!bone))return;
+    const garment=o.clone();
+    garment.bind(new THREE.Skeleton(bones as THREE.Bone[],o.skeleton.boneInverses),o.bindMatrix);
+    garment.boundingSphere=base.boundingSphere?.clone()??null;
+    garment.visible=false;
+    base.parent!.add(garment);
+    result.push(garment);
+  });
+  return result;
+}
+export function fitSnowWardrobe(root:Object3D,role:CharacterId,skating=false){
+  const prefix=role+'-snow-visit-';
+  fitWardrobe(root,role,['upper','lower','footwear','accessory'].map(slot=>prefix+slot));
+  if(skating)root.traverse(o=>{if(o.userData.garmentSlot==='footwear')o.visible=false;});
 }

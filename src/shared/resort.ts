@@ -23,7 +23,7 @@ export const RESORT_PET_ANCHORS={
  simba:{bed:{x:-12.4,z:-5.17},feed:{x:-12.58,z:-3.85},toilet:{x:-10.95,z:-5.3}},
 } as const;
 export function resortPetPortions(v:ResortVisit|undefined,id:import('./pets').PetId){return v?.pets?.includes(id)?v.petSupplies?.[id]??RESORT_FEEDER_CAPACITY:0;}
-export function consumeResortPetPortion(v:ResortVisit,id:import('./pets').PetId){
+export function consumeResortPetPortion(v:Pick<ResortVisit,'pets'|'petSupplies'>,id:import('./pets').PetId){
  if(!v.pets?.includes(id))return false;
  const supply=v.petSupplies??={verdell:RESORT_FEEDER_CAPACITY,simba:RESORT_FEEDER_CAPACITY};
  // Included resort service replenishes a depleted feeder before the next meal.

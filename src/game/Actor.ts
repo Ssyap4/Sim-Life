@@ -45,7 +45,7 @@ type Pose = 'idle' | 'sit' | 'work' | 'sleep';
 type Arrival = () => void;
 type HandTargets = readonly [left: THREE.Vector3, right: THREE.Vector3, mouse?: THREE.Vector3];
 type Steering = (from: FloorPoint, target: FloorPoint) => FloorPoint;
-export type DomesticMotion = 'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
+export type DomesticMotion = 'snowTube'|'snowSkate'|'snowAngel'|'snowPack'|'snowToss'|'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
 const COUNTER_ACTIONS: ReadonlySet<DomesticMotion> = new Set([
   'dishes', 'wash', 'washHands', 'grill', 'tidy', 'coffee', 'tea', 'prep',
 ]);
@@ -232,6 +232,9 @@ export class Actor {
   private resortPedalTime=0;
   resortCraftStage(walking:boolean,pedalTime=0){this.resortPedalTime=pedalTime;if(this.activity==='resortCatamaran')this.pose=walking?'idle':'sit';if(this.resortPaddle)this.resortPaddle.visible=!walking;}
   resortContactQA(){return {paddleTip:this.resortPaddle?.visible?this.resortPaddle.localToWorld(new THREE.Vector3(0,-1.255,0)).toArray():null,whisk:this.activity==='resortSauna'&&this.venueProp?.visible===true,ankles:this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()).toArray())};}
+  snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
+  snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,.95);}
+  skiAnkle(index:number,target:THREE.Vector3){return this.rig.ankles[index].getWorldPosition(target);}
   resortSeatOffset(top:number){return top-(this.rig.waistY-.035);}
   private catchProp?:THREE.Group;
   private catchKey='';
@@ -1398,6 +1401,32 @@ export class Actor {
           armSpread = .15;
           gaze = .10 + Math.sin(a * 2.1) * .08;
           break;
+        case 'snowTube':
+          lean=.12+.08*Math.sin(a*.66);leftY=rightY=-.45;leftZ=rightZ=.15;armSpread=.36;gaze=.05;
+          break;
+        case 'snowSkate': {
+          const stroke=Math.sin(a*4.25);
+          lean=.16;gaze=.03;crouch=.09+.028*Math.abs(stroke);armSpread=.37;
+          leftY=-.23+.085*stroke;rightY=-.23-.085*stroke;leftZ=.17;rightZ=.17;
+          break;
+        }
+        case 'snowPack': {
+          const reach=(1+Math.sin(a*2.35))*.5;
+          crouch=.15+.20*reach;lean=.24+.21*reach;gaze=.25;
+          leftY=-.17-.12*reach;rightY=-.17-.12*reach;leftZ=rightZ=.25+.11*reach;
+          break;
+        }
+        case 'snowToss': {
+          const t=a%4,throwing=Math.sin(Math.min(1,Math.max(0,(t-.52)/.67))*Math.PI);
+          lean=.16*throwing;rightY=-.13+.41*throwing;rightZ=.18+.23*throwing;
+          leftY=-.21;leftZ=.24;crouch=t>2?.17*Math.sin((t-2)*1.57):.045;gaze=.14;
+          break;
+        }
+        case 'snowAngel': {
+          const sweep=.5+.5*Math.sin(a*2.8);
+          leftY=rightY=-.18+.30*sweep;armSpread=.18+.65*sweep;leftZ=rightZ=.15;
+          break;
+        }
         case 'resortSauna':{lean=.045+.025*Math.sin(a*.65);gaze=.035;leftY=-.32;leftZ=.16;rightY=-.25;rightZ=.26;break;}
         case 'resortSup':{const phase=Math.sin(a*2.6);lean=.12+.08*phase;gaze=.10;leftY=.05;rightY=-.15;leftZ=.3;rightZ=.30;break;}
         case 'resortCatamaran':{lean=.08+.025*Math.sin(a*4);gaze=.025;leftY=rightY=-.32;leftZ=rightZ=.20;break;}
@@ -2077,6 +2106,14 @@ export class Actor {
         foot.y=THREE.MathUtils.lerp(foot.y,Math.max(foot.y,-data.shinLength-.09),highSeat);
         foot.toePitch*=1-this.seatBlend;
       }
+      if(this.activity==='snowSkate'){
+        const glide=Math.sin(a*4.25+i*Math.PI),recovery=Math.max(0,-glide);
+        foot.z+=.17*glide;foot.y+=.075*recovery;foot.toePitch=.10*recovery;
+      }else if(this.activity==='snowTube'&&seated){
+        foot.y+=.17;foot.z+=.16;foot.toePitch=-.19;
+      }else if(this.activity==='snowAngel'){
+        foot.z+=.07*Math.sin(a*2.8+i*Math.PI);
+      }
       if(this.activity==='spaSwim'){foot.z+=Math.sin(a*4.8+i*Math.PI)*.11;foot.y+=.04*Math.sin(a*4.8+i*Math.PI);}
       else if(this.activity==='resortSauna'&&seated){const s=RESORT_SAUNA_SEAT;foot.y=THREE.MathUtils.lerp(foot.y,s.footTop+.05-s.top-.035,this.seatBlend);foot.z=THREE.MathUtils.lerp(foot.z,s.footZ,this.seatBlend);foot.toePitch=0;}
       else if(this.activity==='resortCatamaran'&&seated){const target=resortPedalTarget(this.resortPedalTime,i as 0|1);foot.y=THREE.MathUtils.lerp(foot.y,target.y-RESORT_PEDAL.seatTop-.035+stanceDrop+this.crouchBlend,this.seatBlend);foot.z=THREE.MathUtils.lerp(foot.z,target.z,this.seatBlend);foot.toePitch=0;}
@@ -2100,7 +2137,7 @@ export class Actor {
       }else{
         this.bend(upper,knee,data.thighLength,data.shinLength,foot.y,foot.z,1,legBlend);
         upper.rotation.y=THREE.MathUtils.lerp(upper.rotation.y,0,legBlend);
-        upper.rotation.z=THREE.MathUtils.lerp(upper.rotation.z,0,legBlend);
+        upper.rotation.z=THREE.MathUtils.lerp(upper.rotation.z,this.activity==='snowSkate'?(i===0?1:-1)*(.09+.14*Math.max(0,Math.sin(a*4.25+i*Math.PI))):this.activity==='snowAngel'?(i===0?1:-1)*(.12+.18*Math.sin(a*2.8)):0,legBlend);
       }
       const ankle = data.ankles[i];
       ankle.rotation.x = THREE.MathUtils.lerp(ankle.rotation.x,
@@ -2155,7 +2192,7 @@ export class Actor {
     this.figure.position.x += motion * 0.011 * Math.sin(stridePhase) + restlessSway * 0.15 + partnerSide;
     this.figure.position.z += partnerForward;
     if(this.activity==='spaSwim'){this.figure.position.y+=.045*Math.sin(a*2.7);if(!this.authoredWaterAnchor)this.figure.position.z+=.36*Math.sin(a*.42);}
-    this.figure.rotation.x = THREE.MathUtils.lerp(this.figure.rotation.x, this.activity==='spaMassage'?Math.PI/2:resting||this.activity==='spaSwim' ? -Math.PI / 2 : 0, alpha);
+    this.figure.rotation.x = THREE.MathUtils.lerp(this.figure.rotation.x, this.activity==='spaMassage'?Math.PI/2:this.activity==='snowAngel'?Math.PI/2:resting||this.activity==='spaSwim' ? -Math.PI / 2 : 0, alpha);
     this.figure.rotation.y = THREE.MathUtils.lerp(this.figure.rotation.y,rest?.roll??0,alpha);
     if(rest)this.figure.position.y+=rest.lift+.004*breath;
     if(this.activity==='consolePlay'&&this.activePad){

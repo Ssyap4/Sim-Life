@@ -1,0 +1,201 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {resolve,join} from 'node:path';
+import {tmpdir} from 'node:os';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import WebSocket from 'ws';
+import {initialState} from '../src/shared/protocol.ts';
+import {approachFor,stationById} from '../src/shared/locations.ts';
+import {snowTrip} from '../server/snowValley.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+
+const {chromium}=await import(process.env.SNOW_PLAYWRIGHT??'playwright');
+const out=resolve(process.env.SNOW_CAPTURE_DIR??'/tmp/simourhome-snow-qa');
+mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({
+  headless:true,executablePath:process.env.SNOW_CHROMIUM,
+  args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--no-sandbox','--disable-background-timer-throttling','--disable-renderer-backgrounding','--disable-backgrounding-occluded-windows'],
+});
+const errors=[],metrics={},checks=[];
+const selected=process.env.SNOW_QA_SELECT;
+const roles=['vlad','alina'];
+async function scenario(station,body,{minute=609,home=false,width=390,height=844,pair=false}={}){
+  const dir=mkdtempSync(join(tmpdir(),'snow-qa-'));
+  let server,peer,pages=[];
+  try{
+    let state=initialState();
+    state.money=100_000;state.autonomy={vlad:'off',alina:'off'};
+    state.clock.day=minute>=1200?97:96;state.clock.minute=minute;
+    if(home){
+      for(const role of roles)Object.assign(state.characters[role],approachFor(stationById('home','family-car'),role));
+    }else{
+      state.clock.minute=minute-10;
+      const trip=snowTrip(state,'vlad','day',true);
+      assert.ok(trip.ok);state=trip.state;state.clock.minute=minute;
+      if(station)for(const role of roles)Object.assign(state.characters[role],approachFor(stationById('snow-valley','snow-'+station),role));
+      state.world.snowValley.fire=true;
+    }
+    const files=openServerFiles(dir);files.save(state);
+    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve(process.env.SNOW_DIST_DIR??'dist'),testNoCodes:true,
+      requireSoloArrival:true,requirePairArrival:true,taskTimeScale:.36,
+      lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+    async function login(role){
+      const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+      pages.push(p);
+      p.on('pageerror',e=>{errors.push(e.message);console.error('Page error',e.message);});
+      p.on('console',m=>{if(m.type()==='error'&&/Shader Error|GL_INVALID_OPERATION|THREE.WebGLProgram|Не загрузилась модель/i.test(m.text()))errors.push(m.text());});
+      await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{
+        constructor(...args){super(...args);if(!this.url.includes('/sync'))return;window.__qaSocket=this;
+          this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}
+      };});
+      await p.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
+      await p.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
+      await p.locator('[data-role='+role+']').first().tap();await p.locator('.enter-button').tap();
+      await p.locator('#auth').waitFor({state:'hidden',timeout:45000});
+      if(!home)await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').assets>=15,undefined,{timeout:60000});
+      return p;
+    }
+    const v=await login('vlad');
+    const peerPackets=[];
+    if(pair){
+      peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
+      peer.on('message',raw=>{
+        const packet=JSON.parse(String(raw));
+        peerPackets.push(packet);
+        if(packet.type==='task_started'&&packet.role==='alina'&&packet.arrivalGroup!==undefined){
+          const route=packet.home?.route;
+          const path=route?[route.from,...route.path]:[];
+          const length=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-path[i].x,p.z-path[i].z),0);
+          const socket=peer;
+          setTimeout(()=>{
+            if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'pair_arrival',taskId:packet.taskId,group:packet.arrivalGroup}));
+          },Math.ceil(length/1.8*1000)+400).unref();
+        }
+      });
+      await once(peer,'open');peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
+    }
+    const a=peer;
+    console.log('Snow QA',station??'view',minute,width,pair?'pair':'solo');
+    const send=(page,command)=>page instanceof WebSocket?page.send(JSON.stringify(command)):
+      page.evaluate(command=>window.__qaSocket.send(JSON.stringify(command)),command);
+    async function peerPacket(predicate){
+      const end=Date.now()+14000;
+      do{
+        const packet=peerPackets.findLast(predicate);if(packet)return packet;
+        await delay(65);
+      }while(Date.now()<end);
+      throw new Error('Second player did not receive expected message');
+    }
+    const packet=async(page,type,start=0,role)=>page.evaluate(([type,start,role])=>window.__qaPackets.slice(start).find(m=>m.type===type&&(!role||m.role===role)),[type,start,role]);
+    async function view(viewName){
+      await v.locator('#game-canvas').evaluate((el,name)=>el.dataset.snowView=name,viewName);
+      await v.waitForTimeout(1400);
+    }
+    async function shot(name){
+      await v.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
+      metrics[name]=await v.locator('#game-canvas').evaluate(el=>{
+        const r=JSON.parse(el.dataset.resourceReport||'{}');
+        const q=JSON.parse(el.dataset.snowValleyQA||'{}');
+        return {calls:r.calls,triangles:r.triangles,geometries:r.geometries,textures:r.textures,buffer:r.buffer,
+          cpuFrameMs:r.cpuFrameMs,renderAndChecksMs:r.renderAndChecksMs,snow:q};
+      });
+    }
+    async function start(action,{social=false,role='vlad',minimum=4}={}){
+      const before=await v.evaluate(()=>window.__qaPackets.length);
+      const initiator=role==='vlad'?v:a;
+      if(social){
+        await send(v,{type:'social_propose',action});
+        const invitation=(await peerPacket(p=>p.type==='social_pending'&&p.offer?.action===action)).offer;
+        await send(a,{type:'social_reply',inviteId:invitation.id,choice:0});
+      }else await send(initiator,{type:'local_activity',station:'snow-'+station,action});
+      await v.waitForFunction(([before,action,role])=>window.__qaPackets.slice(before).some(p=>p.type==='task_started'&&p.role===role&&p.command?.action===action),[before,action,role],{timeout:18000});
+      const task=await packet(v,'task_started',before,role);
+      console.log('Started',action,task.taskId);
+      await v.waitForFunction(([id,role])=>window.__qaPackets.some(p=>p.type==='task_active'&&p.taskId===id&&p.role===role),[task.taskId,role],{timeout:50000});
+      console.log('Active',action,task.taskId);
+      await v.waitForFunction(([role,minimum])=>{
+        const data=JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}');
+        return data.frames?.[role]?.elapsed>=minimum;
+      },[role,minimum],{timeout:18000});
+      return async()=>{
+        await v.waitForFunction(([id,role])=>window.__qaPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role],{timeout:65000});
+        const event=await v.evaluate(([id,role])=>window.__qaPackets.find(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role]);
+        assert.equal(event.outcome,'completed',JSON.stringify(event));
+        checks.push(action);
+      };
+    }
+    await body({v,a,send,view,shot,start});
+  }catch(error){
+    if(pages[0]){
+      console.error(await pages[0].evaluate(()=>({packets:window.__qaPackets?.filter(m=>!['snapshot','clock_sync','time_status'].includes(m.type)).slice(-10),
+        camera:document.querySelector('#game-canvas')?.dataset.cameraPose})).catch(()=>null));
+      await pages[0].screenshot({path:join(out,'last-failure.jpg')}).catch(()=>{});
+    }
+    throw error;
+  }finally{peer?.close();for(const p of pages)await p.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}
+
+try{
+  const mode=process.env.SNOW_QA_MODE??'all';
+  if(mode==='all'||mode==='scenes'){
+    await scenario(undefined,async({view,shot})=>{
+      for(const [name,frame] of [
+        ['01-overview','overview'],['03-arrival','arrival'],['04-chalet','chalet'],['05-living','hearth'],['06-bedroom','bed'],
+        ['07-bathroom','bath'],['08-glazing','window'],['12-track','tubing'],['16-ice','skate'],['20-cafe','cafe'],
+        ['21-lookout','lookout'],['23-simba','pet'],
+      ]){if(selected&&selected!==frame)continue;await view(frame);await shot(name);}
+    });
+    if(!selected||selected==='overview')await scenario(undefined,async({view,shot})=>{await view('overview');await shot('02-evening');},{minute:1280});
+    for(const [width,height] of selected&&selected!=='rental'?[]:[[320,568],[360,780],[390,844],[430,932]]){
+      await scenario(undefined,async({v,send,shot})=>{
+        await send(v,{type:'approach',place:'home',station:'family-car'});
+        await v.locator('[data-car-page=snow-valley]').tap({timeout:20000});
+        await v.waitForSelector('[data-snow-pass=day]');
+        assert.equal(await v.locator('[data-snow-pass]').count(),3);
+        assert.equal(await v.locator('[data-snow-party]').count(),12);
+        const overflow=await v.locator('[data-station=family-car]').first().evaluate(el=>el.scrollWidth-el.clientWidth);
+        assert.ok(overflow<3);
+        await shot('24-rental-'+width);
+      },{width,height,home:true});
+    }
+  }
+  if(mode==='all'||mode==='actions'){
+    for(const [station,frame,action,name,minimum] of [
+      ['hearth','hearth','snowTogetherFire','09-fireside',4],
+      ['dining','dining','snowTogetherBreakfast','10-meal',4],
+      ['tub','deck','snowTogetherTub','11-tub',5],
+      ['tubing','tubing','snowTogetherTube','15-pair-tubing',13],
+      ['skate','skate','snowTogetherSkate','17-pair-skating',13],
+      ['snow','snow','snowTogetherBalls','18-snowball',8],
+      ['snow','snow','snowTogetherBuild','19-snowman',23],
+    ]){
+      if(selected&&selected!==station)continue;
+      await scenario(station,async({v,a,view,shot,start,send})=>{
+        await view(frame);
+        const finish=await start(action,{social:true,minimum});
+        await shot(name);
+        if(action==='snowTogetherTub'){
+          const partner=await v.evaluate(()=>window.__qaPackets.findLast(p=>p.type==='task_started'&&p.role==='alina'));
+          await send(a,{type:'social_finish',taskId:partner.taskId});
+          await v.locator('[data-social-finish]').first().click();
+        }
+        await finish();
+        if(action==='snowTogetherBuild')await shot('19b-snowman-complete');
+      },{pair:true});
+    }
+    if(!selected||selected==='tubing')for(const [role,id] of [['vlad','13-vlad-tubing'],['alina','14-alina-tubing']]){
+      await scenario('tubing',async({view,shot,start})=>{
+        await view('tubing');const finish=await start('snowTube',{role,minimum:12});await shot(id);await finish();
+      },{pair:role==='alina'});
+    }
+    if(!selected||selected==='walk')await scenario('walk',async({view,shot,start})=>{
+      await view('dog');const finish=await start('snowDogWalk',{minimum:6});await shot('22-verdell');await finish();
+    });
+  }
+  assert.deepEqual(errors,[]);
+}finally{
+  writeFileSync(join(out,'report.json'),JSON.stringify({metrics,errors,checks},null,2));
+  await browser.close();
+}

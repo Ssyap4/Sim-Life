@@ -1,3 +1,5 @@
+import {snowPair,snowActivity,snowStation,snowLane} from '../src/shared/snowValley';
+import {snowReward} from './snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
 import {resortMedia,resortAccess,resortPairRest,isResortCraft,resortCraftFrame,resortRelaxSeat} from '../src/shared/resort';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
@@ -145,6 +147,17 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const to=otherPerson(from),p=command.item;
   const kind=socialFurnitureKind(a),chosen=command.furnitureId;
   if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;
+  if(a.object==='snowActivity'){
+    const d=snowPair(a.id),station=d&&stationById('snow-valley',snowStation(snowActivity(d.action).facility));
+    if(!d||!station||place!=='snow-valley')return null;
+    const homes={} as Record<CharacterId,HomePresentation>;
+    for(const role of ['vlad','alina'] as const){
+      const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);
+      if(!route)return null;
+      homes[role]={route,station:'furniture',pair:{motion:'sitTalk',place,from,item:d.action,target:station.center}};
+    }
+    return homes;
+  }
   if(a.object==='resortRelax'){
     const d=resortPairRest(a.id),station=d&&stationById('resort',d.station);
     if(!d||!station||!resortAccess(state,from)||!resortAccess(state,to))return null;
@@ -471,6 +484,16 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
   };
   let rejected:EvaluatedTask|undefined;
   switch(a.object){
+    case 'snowActivity': {
+      const pair=snowPair(a.id);
+      if(!pair)return fail('Неизвестное занятие');
+      for(const role of roles){
+        const reason=snowReward(state,role,pair.action,true);
+        if(reason)return fail(reason);
+        if(['snowTube','snowSkate'].includes(pair.action))practiceXP(state,role,'snow:'+pair.action,'fitness',a.title,8,12);
+      }
+      break;
+    }
     case 'resortRelax':{if(!resortPairRest(a.id)||roles.some(role=>!resortAccess(source,role)))return fail('Аренда завершена');for(const role of roles)change(state,role,isResortCraft(resortPairRest(a.id)?.action)?{social:25,fun:35,mood:20,energy:-12}:{social:25,comfort:15,mood:12});break;}
     case 'resortMedia':{if(roles.length!==2||!resortMedia(a.id)?.paired)return fail('Нужны оба гостя');for(const role of roles)change(state,role,{fun:65,mood:20,comfort:15,social:35});break;}
     case 'venue':{
@@ -647,7 +670,8 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
     }
   }
   for(const role of roles){
-    const home=homes[role], end=home.pair?.stroll?.at(-1)??home.route.path.at(-1)??home.route.from;
+    const home=homes[role];
+    const end=snowPair(a.id)?.action==='snowTube'?{x:11.2+snowLane(role)*1.12,z:10.55}:home.pair?.stroll?.at(-1)??home.route.path.at(-1)??home.route.from;
     Object.assign(state.characters[role],end,{pose:home.pair?.motion==='badminton'||home.pair?.motion==='breakfastReceive'?'idle':home.furnitureSeat||home.pair?.seat||home.pair?.station?'sit':'idle'});
   }
   state.revision++;

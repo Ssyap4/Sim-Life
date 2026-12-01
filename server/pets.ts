@@ -212,7 +212,25 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     pet.energy = drain(pet.energy, 5);
     pet.bladder = drain(pet.bladder, 7);
     if(id==='verdell')pet.cleanliness=drain(pet.cleanliness??100,state.world.dogWalker?5:pet.routine?.kind==='toy'?3:1.8);
-    if(state.world.resort?.pets?.includes(id)){delete pet.routine;const v=state.world.resort,care=v.petCare??={};const current=care[id];if(current&&now>=current.until){if(current.kind==='eat'){if(consumeResortPetPortion(v,id))pet.satiety=clamp(pet.satiety+45);}else if(current.kind==='sleep')pet.energy=clamp(pet.energy+45);else pet.bladder=100;delete care[id];}if(!care[id]){const kind=pet.bladder<35?'toilet':pet.satiety<50?'eat':pet.energy<35?'sleep':undefined;if(kind)care[id]={kind,until:now+(kind==='sleep'?12:6)};}continue;}
+    const winter=state.world.snowValley?.pets?.includes(id)?state.world.snowValley:undefined;
+    if(winter&&occupied.has(id))continue;
+    const holiday=winter??(state.world.resort?.pets?.includes(id)?state.world.resort:undefined);
+    if(holiday){
+      delete pet.routine;
+      const care=holiday.petCare??={}, current=care[id];
+      if(current&&now>=current.until){
+        if(current.kind==='eat'){
+          if(consumeResortPetPortion(holiday,id))pet.satiety=clamp(pet.satiety+45);
+        }else if(current.kind==='sleep')pet.energy=clamp(pet.energy+45);
+        else pet.bladder=100;
+        delete care[id];
+      }
+      if(!care[id]){
+        const kind=pet.bladder<35?'toilet':pet.satiety<50?'eat':pet.energy<35?'sleep':undefined;
+        if(kind)care[id]={kind,until:now+(kind==='sleep'?12:6)};
+      }
+      continue;
+    }
     const station=feedingStation(state.furnishing,id);
     if(!occupied.has(id)&&!petAway(state,id))dispenseFeeder(state,id);
     const previous = pet.routine;

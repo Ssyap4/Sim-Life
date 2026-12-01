@@ -3,7 +3,7 @@ import {formatRub} from './shared/economy';
 import {names,type CharacterId,type GameState} from './shared/protocol';
 import {PLACES} from './shared/locations';
 import {activityItems,SOCIAL_BY_ID,socialRestriction} from './shared/socialLife';
-const actions:Partial<Record<WeekendActivity,string>>={breakfast:'breakfastCare',pool:'poolSwimTogether',grill:'grill',hookah:'yardHookah',ufc:'consoleTogether',cafe:'cafeMeal',evening:'sofaTalk',bowling:'venueBowling',billiards:'venueBilliards',hockey:'venueHockey',dog:'walk',picnic:'picnic',coffee:'yardCoffee',tea:'teaTogether',dinner:'eat',film:'film',dance:'slowDance',pets:'petPlay',bench:'parkRest',badminton:'parkBadminton',cafeTalk:'cafeDreams',campfire:'lakeTalk:gratitude'};
+const actions:Partial<Record<WeekendActivity,string>>={winter:'snowTogetherTube',breakfast:'breakfastCare',pool:'poolSwimTogether',grill:'grill',hookah:'yardHookah',ufc:'consoleTogether',cafe:'cafeMeal',evening:'sofaTalk',bowling:'venueBowling',billiards:'venueBilliards',hockey:'venueHockey',dog:'walk',picnic:'picnic',coffee:'yardCoffee',tea:'teaTogether',dinner:'eat',film:'film',dance:'slowDance',pets:'petPlay',bench:'parkRest',badminton:'parkBadminton',cafeTalk:'cafeDreams',campfire:'lakeTalk:gratitude'};
 export function createWeekendsUI(root:HTMLElement,send:(c:WeekendCommand)=>boolean,openAction:(id:string)=>void,openTravel:(id:WeekendActivity)=>void){
  let draft:{preset:WeekendPreset;items:WeekendActivity[]}|undefined,key='',expanded=false;
  const card=(title:string,description?:string)=>{const a=document.createElement('article');a.className='weekend-card';const h=document.createElement('strong');h.textContent=title;a.append(h);if(description){const p=document.createElement('p');p.textContent=description;a.append(p);}return a;};
@@ -12,7 +12,7 @@ export function createWeekendsUI(root:HTMLElement,send:(c:WeekendCommand)=>boole
  const estimate=(items:WeekendActivity[])=>{const e=weekendEstimate(items);return e.min===e.max?formatRub(e.min):formatRub(e.min)+' – '+formatRub(e.max);};
  function render(s:GameState,role:CharacterId,online:CharacterId[],force=false){
   const w=s.weekends??initialWeekends(),p=w.plan,partner=role==='vlad'?'alina':'vlad';
-  const next=JSON.stringify([w,role,online,s.money,s.world.places,s.world.dogWalker,s.world.spa,s.furnishing.placed,s.consoleLibrary,s.pantry,s.meals,s.readyFood,s.world.cafe,s.world.lake,s.billing,s.characters[role].pose,s.characters[partner].pose,s.activeShifts,s.careers.residents[role].shift,s.careers.residents[partner].shift]);
+  const next=JSON.stringify([w,role,online,s.money,s.world.places,s.world.dogWalker,s.world.spa,s.furnishing.placed,s.consoleLibrary,s.pantry,s.meals,s.readyFood,s.world.cafe,s.world.lake,s.world.snowValley?.until,s.billing,s.characters[role].pose,s.characters[partner].pose,s.activeShifts,s.careers.residents[role].shift,s.careers.residents[partner].shift]);
   if(!force&&key===next)return;key=next;
   const scroll=root.scrollTop;
   const refresh=()=>render(s,role,online,true);

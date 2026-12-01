@@ -1,0 +1,240 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { mkdtempSync,rmSync } from 'node:fs';
+import { once } from 'node:events';
+import { setTimeout as delay } from 'node:timers/promises';
+import WebSocket from 'ws';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { initialState,type CharacterId,type ServerPacket } from '../../src/shared/protocol';
+import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
+import { snowAccess,snowMeal,snowSkateFrame,snowTubeFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
+import { applyWorld,validWorld } from '../locations';
+import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
+import { runPetRoutines } from '../pets';
+import { startServer } from '../server';
+import { openServerFiles } from '../storage';
+
+const roles=['vlad','alina'] as const;
+function household(){const state=initialState();state.money=100_000;return state;}
+function booking(s=household(),withPets=true,solo=false){
+  const result=snowTrip(s,'vlad','day',withPets,solo);
+  assert.ok(result.ok);return result.state;
+}
+
+test('every station is reachable from the entrance and within the snow-valley floor',()=>{
+  const floor=floorFor('snow-valley'),blocks=placeObstacles('snow-valley');
+  for(const role of roles){
+    const from=doorwayArrival('snow-valley','district',role);
+    const points=STATIONS['snow-valley'].map(station=>({id:station.id,...approachFor(station,role)}));
+    for(const to of points){
+      assert.ok(pointIsClear(to,blocks,floor),role+' approach blocked at '+to.id);
+      const path=findRoute(from,to,blocks,floor);
+      assert.ok(path,role+' path missing to '+to.id);
+      assert.ok(path.every((p,i)=>segmentIsClear(i?path[i-1]:from,p,blocks,floor)));
+    }
+  }
+});
+
+test('one household charge per stay, independent persistent state and single-player support',()=>{
+  const source=household(),state=booking(source);
+  assert.equal(state.money,source.money-SNOW_PASSES.day.price);
+  assert.deepEqual(state.world.snowValley?.guests,roles);
+  assert.equal(state.world.resort,undefined);
+  assert.ok(validWorld(state.world));
+  assert.equal(snowTrip(state,'alina','day',false).ok,false);
+  assert.equal(snowTrip({...source,money:22_899},'vlad','day').ok,false);
+  const solo=booking(source,false,true);
+  assert.equal(solo.world.places.alina,'home');
+  assert.equal(solo.world.snowValley?.pets,undefined);
+});
+
+test('extension retries are idempotent and preserve history and animals',()=>{
+  const state=booking(),until=state.world.snowValley!.until;
+  const command={type:'snow_extend',pass:'day',previousUntil:until};
+  const extended=snowTransaction(state,'vlad',command,true);
+  assert.ok(extended.ok);
+  assert.equal(extended.state.world.snowValley?.until,until+1440);
+  assert.deepEqual(extended.state.world.snowValley?.pets,state.world.snowValley?.pets);
+  const retry=snowTransaction(extended.state,'vlad',command,true);
+  assert.ok(retry.ok);
+  assert.equal(retry.state.money,extended.state.money);
+  assert.equal(snowTransaction(extended.state,'alina',command,true).ok,false);
+  assert.equal(snowTransaction(state,'alina',command,false).ok,false);
+});
+
+test('three scheduled meals wait for staff and can be collected once per role',()=>{
+  let state=household();
+  state.clock.minute=460;
+  state=booking(state);
+  for(const [minute,meal,action] of [[480,'breakfast','snowBreakfast'],[780,'lunch','snowLunch'],[1140,'dinner','snowDinner']] as const){
+    state.clock.minute=minute;
+    assert.equal(snowMeal(state)?.served,false);
+    assert.equal(snowLocalActivity(state,'vlad',action,'snow-dining',true).ok,false);
+    state.clock.minute+=6;
+    assert.equal(snowMeal(state)?.meal,meal);
+    assert.equal(snowLocalActivity(state,'vlad',action,'snow-dining',false).ok,false);
+    for(const role of roles){
+      const eaten=snowLocalActivity(state,role,action,'snow-dining',true);
+      assert.ok(eaten.ok);state=eaten.state;
+      assert.equal(snowLocalActivity(state,role,action,'snow-dining',true).ok,false);
+    }
+  }
+  assert.ok(validWorld(state.world));
+});
+
+test('paid drinks have one outstanding order per guest, target and delay',()=>{
+  const state=booking(),order={type:'snow_order',item:'chocolate',target:'tub'};
+  const result=snowTransaction(state,'vlad',order,true);
+  assert.ok(result.ok);
+  assert.equal(result.state.money,state.money-390);
+  assert.equal(snowTransaction(result.state,'vlad',order,true).ok,false);
+  assert.equal(snowLocalActivity(result.state,'vlad','snowTubOrder','snow-tub',true).ok,false);
+  result.state.clock.minute+=7;
+  const consumed=snowLocalActivity(result.state,'vlad','snowTubOrder','snow-tub',true);
+  assert.ok(consumed.ok);
+  assert.equal(consumed.state.money,result.state.money);
+  assert.equal(consumed.state.world.snowValley?.orders.vlad,undefined);
+});
+
+test('solo return transfers the car and last checkout returns pets after activity',()=>{
+  const state=booking();
+  Object.assign(state.characters.vlad,approachFor(stationById('snow-valley','snow-valley-exit')!,'vlad'));
+  const returned=applyWorld(state,'vlad',{type:'travel',place:'district',via:'snow-valley-exit'},true);
+  assert.ok(returned.ok);
+  assert.equal(returned.state.world.carDriver,'alina');
+  assert.deepEqual(returned.state.world.snowValley!.guests,['alina']);
+  assert.equal(returned.state.world.snowValley!.pets?.length,2);
+  assert.ok(validWorld(returned.state.world));
+  const later=returned.state;later.clock.day+=1;
+  assert.equal(snowAccess(later,'alina'),false);
+  assert.deepEqual(snowCheckout(later,()=>true),[]);
+  assert.deepEqual(snowCheckout(later,()=>false),['alina']);
+  assert.equal(later.world.snowValley,undefined);
+  assert.equal(later.world.carDriver,undefined);
+  leaveSnowValley(later,'alina');
+  assert.ok(validWorld(later.world));
+});
+
+test('legacy saves and a saved winter visit preserve old systems across a reopen',()=>{
+  const dir=mkdtempSync(join(tmpdir(),'snow-valley-test-'));
+  try{
+    const files=openServerFiles(dir),old=household();
+    old.garden!.installed=true;old.garden!.equipment.kit=true;old.garden!.seeds.tomato=9;
+    files.save(old);
+    const reloaded=openServerFiles(dir).load();
+    assert.equal(reloaded.world.snowValley,undefined);
+    assert.deepEqual(reloaded.garden,old.garden);
+    const state=booking(reloaded);
+    files.save(state);
+    const reopened=openServerFiles(dir).load();
+    assert.deepEqual(reopened.world.snowValley,state.world.snowValley);
+    assert.deepEqual(reopened.garden,old.garden);
+    assert.deepEqual(reopened.flagship,old.flagship);
+    assert.deepEqual(reopened.careers,old.careers);
+    assert.equal(clockMinutes(reopened.clock),clockMinutes(old.clock));
+    assert.deepEqual(reopened.furnishing,old.furnishing);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('the two winter sports lanes remain separated during paired animation',()=>{
+  for(let t=0;t<=48;t+=.25){
+    const v=snowTubeFrame('vlad',t),a=snowTubeFrame('alina',t);
+    assert.ok(a.x-v.x>2.2);assert.equal(v.z,a.z);
+    const vs=snowSkateFrame('vlad',t,true),as=snowSkateFrame('alina',t,true);
+    assert.ok(Math.hypot(vs.x-as.x,vs.z-as.z)>.72);
+  }
+});
+
+
+test('winter pet care uses independent supplies and clear paths while the household stays unchanged',()=>{
+  const state=booking(),original=structuredClone(state.petFood),now=clockMinutes(state.clock);
+  state.pets.simba.satiety=21;state.pets.simba.bladder=95;
+  runPetRoutines(state,1,now,new Set());
+  assert.equal(state.world.snowValley?.petCare?.simba?.kind,'eat');
+  runPetRoutines(state,7,now+7,new Set());
+  assert.equal(state.world.snowValley?.petSupplies?.simba,11);
+  assert.deepEqual(state.petFood,original);
+  for(const pet of Object.values(SNOW_PETS)){
+    assert.ok(findRoute(pet.feed,pet.toilet,placeObstacles('snow-valley'),floorFor('snow-valley')));
+  }
+  assert.equal(snowWeather({day:97,minute:800}).kind,'snow');
+  assert.equal(snowWeather({day:98,minute:800}).kind,'overcast');
+  assert.equal(snowWeather({day:99,minute:800}).kind,'clear');
+});
+
+test('sports cues are limited to the active timing window and counted once',()=>{
+  const hits=new Set<number>();
+  assert.equal(snowScore('snowTube',1,0,hits),false);
+  assert.equal(snowScore('snowTube',12,0,hits),true);
+  assert.equal(snowScore('snowTube',12,0,hits),false);
+  assert.equal(snowScore('snowTogetherTube',22,1,hits),true);
+  assert.equal(snowScore('snowTogetherSkate',48,2,hits),false);
+  assert.deepEqual([...hits],[0,1]);
+});
+
+test('winter pet rest restores energy on the clock and dog treats share the daily limit',()=>{
+  let state=booking();
+  state.pets.simba.energy=50;
+  const rest=snowLocalActivity(state,'vlad','snowPetRest','snow-pets',true);
+  assert.ok(rest.ok);state=rest.state;
+  assert.equal(state.pets.simba.energy,50);
+  assert.equal(state.world.snowValley?.petCare?.simba?.kind,'sleep');
+  runPetRoutines(state,13,clockMinutes(state.clock)+13,new Set());
+  assert.ok(state.pets.simba.energy>90);
+  state.pets.verdell.treats={day:state.clock.day,used:2};
+  const treat=snowLocalActivity(state,'vlad','snowPetTreat','snow-pets',true);
+  assert.ok(treat.ok);
+  assert.equal(treat.state.pets.verdell.treats?.used,3);
+  assert.equal(snowLocalActivity(treat.state,'alina','snowPetTreat','snow-pets',true).ok,false);
+  assert.equal(snowLocalActivity(booking(household(),false,true),'vlad','snowDogSnow','snow-walk',true).ok,false);
+});
+
+test('two actual sockets must confirm matching tariffs before charging or recording a car ride',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'snow-valley-transport-'));
+  const save=openServerFiles(dir),initial=household();
+  initial.autonomy={vlad:'off',alina:'off'};
+  save.save(initial);
+  const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
+  const clients:WebSocket[]=[];
+  async function connect(role:CharacterId){
+    const sock=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
+    clients.push(sock);
+    const packets:ServerPacket[]=[];
+    sock.on('message',raw=>packets.push(JSON.parse(String(raw))));
+    await once(sock,'open');
+    const send=(message:object)=>sock.send(JSON.stringify(message));
+    const find=async <T extends ServerPacket['type']>(type:T,predicate:(message:Extract<ServerPacket,{type:T}>)=>boolean=()=>true)=>{
+      const end=Date.now()+3200;
+      do{
+        const message=packets.find(packet=>packet.type===type&&predicate(packet as Extract<ServerPacket,{type:T}>));
+        if(message)return message as Extract<ServerPacket,{type:T}>;
+        await delay(20);
+      }while(Date.now()<end);
+      throw new Error('Packet missing: '+type);
+    };
+    send({type:'auth',role,code:'TEST-LOCAL-NO-CODES'});
+    await find('ready');
+    return {send,find};
+  }
+  try{
+    const v=await connect('vlad'),a=await connect('alina');
+    v.send({type:'snow_trip',pass:'day',pets:true});
+    await a.find('world_event',p=>p.message.includes('предлагает поехать'));
+    assert.equal(save.load().money,100_000);
+    a.send({type:'snow_trip',pass:'weekend',pets:true});
+    await v.find('world_event',p=>p.message.includes('предлагает поехать'));
+    assert.equal(save.load().money,100_000);
+    v.send({type:'snow_trip',pass:'weekend',pets:true});
+    const arrived=await a.find('snapshot',p=>p.state.world.places.alina==='snow-valley');
+    assert.equal(arrived.state.money,58_100);
+    assert.deepEqual(arrived.state.world.snowValley?.guests,roles);
+    for(const role of roles)assert.equal(arrived.state.world.carRides?.[role]?.to,'snow-valley');
+    assert.equal(save.load().world.snowValley?.guests.length,2);
+  }finally{
+    clients.forEach(socket=>socket.terminate());
+    await server.close();
+    rmSync(dir,{recursive:true,force:true});
+  }
+});

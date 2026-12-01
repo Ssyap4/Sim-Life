@@ -1,3 +1,6 @@
+import { PET_IDS } from '../src/shared/pets';
+import { validSnowWorld,leaveSnowValley,snowLocalActivity,snowTransaction } from './snowValley';
+import { SNOW_ACTIONS,isSnowAction,type SnowAction } from '../src/shared/snowValley';
 import {renovationLampSpots} from '../src/shared/renovationPlacement';
 import {FURNITURE_DELIVERY} from '../src/shared/furniture';
 import {coveringById,roomById,compatible,renovationQuote,validRenovation,initialRenovation,installedRenovation} from '../src/shared/renovation';
@@ -70,12 +73,13 @@ export function validWorld(value: unknown): value is WorldState {
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
     (w.miniDriver===undefined||w.miniDriver==='alina'&&w.carDriver!=='alina'&&['garden-shop','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','grooming','spa','lake','work-clinic'].includes(w.places!.alina)) &&
-    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['garden-shop','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
+    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['garden-shop','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','snow-valley','work-clinic'].includes(w.places![w.carDriver]))) &&
     (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&(w.carDriver===w.groomVisit.owner||w.miniDriver===w.groomVisit.owner)&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'||w.miniDriver&&w.places![w.miniDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&(w.carDriver===w.vetVisit.owner||w.miniDriver===w.vetVisit.owner)&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.fishing===undefined||validFishing(w.fishing)) &&
     (w.lake===undefined?ROLES.every(r=>w.places![r]!=='lake'):validLake(w.lake)&&ROLES.every(r=>!!w.lake?.[r]===(w.places![r]==='lake'))) &&
     (w.resort===undefined?ROLES.every(r=>w.places![r]!=='resort'):validResort(w.resort)&&ROLES.every(r=>w.resort!.guests.includes(r)===(w.places![r]==='resort'))) &&
+    validSnowWorld(w as WorldState) &&
     (w.spa===undefined?ROLES.every(r=>w.places![r]!=='spa'):validSpa(w.spa)&&ROLES.every(r=>!!w.spa?.[r]===(w.places![r]==='spa'))) &&
     (w.fitness===undefined||validFitness(w.fitness)) &&
     (w.renovation===undefined||validRenovation(w.renovation)) &&
@@ -145,7 +149,7 @@ export function lakeTogetherTrip(source:GameState,driver:CharacterId,pass:LakePa
 export function resortTogetherTrip(source:GameState,driver:CharacterId,pass:ResortPass,pets=false,solo=false):Result{
  const guests:CharacterId[]=solo?[driver]:[...ROLES];
  if(!isResortPass(pass)||source.world.carDriver||source.world.resort||source.world.miniDriver===driver||guests.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail(solo?'Нужно быть дома и свободным':'Оба должны быть дома и свободны');
- if(pets&&(source.world.dogWalker||source.world.vetVisit||source.world.groomVisit))return fail('Питомцы сейчас заняты');
+ if(pets&&(source.world.dogWalker||PET_IDS.some(id=>petAway(source,id))))return fail('Питомцы сейчас заняты');
  const d=RESORT_PASSES[pass];if(source.money<d.price)return fail('Недостаточно денег');const next=structuredClone(source),now=clockMinutes(next.clock);next.world.carDriver=driver;next.world.resort={pass,from:now,until:now+d.minutes,guests,eaten:{},...(pets?{pets:['verdell','simba'],petSupplies:{verdell:RESORT_FEEDER_CAPACITY,simba:RESORT_FEEDER_CAPACITY}}: {})};
  if(pets){for(const id of ['verdell','simba'] as const)pausePetRoutine(next,id,now);}
  for(const r of guests){next.world.places[r]='resort';Object.assign(next.characters[r],doorwayArrival('resort','district',r),{pose:'idle'});}
@@ -161,7 +165,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
 export const worldMessages = new Set(['salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
   'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
-  'resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
+  'snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
 ]);
 
@@ -424,6 +428,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(next.money<price)return fail('Недостаточно денег');
     next.money-=price;addLedger(next,role,'expense','services',price,'Прокат · '+label);return done(next,'Арендовано: '+label);
   }
+  if(command.type==='snow_extend'||command.type==='snow_order')return snowTransaction(source,role,command,at(source,role,stationById(place,command.type==='snow_extend'?'snow-reception':'snow-'+String(command.target))));
   if(command.type==='resort_buy_meat'){
     const item=command.item;if(!isResortGrill(item)||!resortAccess(source,role)||!at(source,role,stationById('resort','resort-bar')))return fail('Подойди к бару комплекса и выбери набор для мангала');const d=RESORT_GRILL[item],v=source.world.resort!;if((v.raw?.[item]??0)>=3)return fail('На кухне уже есть три набора');if(source.money<d.price)return fail('Недостаточно денег');const next=structuredClone(source),stock=next.world.resort!.raw??={};stock[item]=(stock[item]??0)+1;next.money-=d.price;addLedger(next,role,'expense','groceries',d.price,'Лазурный берег · '+d.name);return done(next,'Набор доставлен в холодильник коттеджа · 2 порции');
   }
@@ -445,7 +450,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(source.world.dogWalker===role)return fail('Сначала отпусти Верделла домой');
     const next=structuredClone(source);
     const destination=command.place;
-    if(command.dog===true&&(destination!=='lake'||source.world.dogWalker||source.world.vetVisit?.pet==='verdell'))return fail('Верделл сейчас недоступен');
+    if(command.dog===true&&(destination!=='lake'||source.world.dogWalker||petAway(source,'verdell')))return fail('Верделл сейчас недоступен');
     if(destination==='lake'){if(!lakePass(command.pass))return fail('Выбери билет');const price=LAKE_PASSES[command.pass].single;if(next.money<price)return fail('Недостаточно денег');next.money-=price;addLedger(next,role,'expense','services',price,'Лесное озеро · '+LAKE_PASSES[command.pass].name);(next.world.lake??={})[role]=lakeVisit(command.pass,clockMinutes(next.clock));}
     if(destination==='spa'){const price=SPA_PASSES.single.price;if(next.money<price)return fail('Недостаточно денег');next.money-=price;addLedger(next,role,'expense','services',price,SPA_PASSES.single.name);(next.world.spa??={})[role]={pass:'single',used:[]};}
     const spawnPoint=doorwayArrival(destination,'district',role);
@@ -477,23 +482,23 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing,undefined,source.garden?.installed),floorFor('home')):parking;
       if(!arrival)return fail('Парковка занята');
       if(mini)delete next.world.miniDriver;else {delete next.world.carDriver;
-      if((place==='spa'||place==='venue'||place==='lake'||place==='resort')&&next.world.places[neighbor]===place&&next.world.miniDriver!==neighbor)next.world.carDriver=neighbor;}
+      if((place==='spa'||place==='venue'||place==='lake'||place==='resort'||place==='snow-valley')&&next.world.places[neighbor]===place&&next.world.miniDriver!==neighbor)next.world.carDriver=neighbor;}
       if(next.world.groomVisit?.owner===role)delete next.world.groomVisit;
       if(next.world.vetVisit?.owner===role)delete next.world.vetVisit;
       if(place==='fitness'&&next.world.fitness)delete next.world.fitness[role].visit;
       if(place==='spa'&&next.world.spa)delete next.world.spa[role];if(place==='lake'&&next.world.lake){const leaving=next.world.lake[role],remaining=next.world.lake[neighbor];if(leaving?.tent&&remaining){remaining.tent=leaving.tent;remaining.pitch=leaving.pitch;remaining.fire=leaving.fire;remaining.meals=leaving.meals;}delete next.world.lake[role];if(next.world.dogWalker===role){next.world.dogWalker=remaining?neighbor:null;if(!remaining)delete next.world.parkDog;setDogParkPosition(next);}}
-      if(place==='resort')leaveResort(next,role);
+      if(place==='resort')leaveResort(next,role);if(place==='snow-valley')leaveSnowValley(next,role);
       next.world.places[role]='home';
       next.world.bags[role]=0;
       next.world.tableBags=0;
       Object.assign(next.characters[role],arrival,{pose:'idle'});
       return done(next,'Вернулись домой на машине');
     }
-    if(place==='fitness'||place==='clinic'||place==='spa'||place==='venue'||place==='lake'||place==='resort'){
+    if(place==='fitness'||place==='clinic'||place==='spa'||place==='venue'||place==='lake'||place==='resort'||place==='snow-valley'){
       const exit=stationById(place,command.via);if(command.place!=='district'||exit?.id!==place+'-exit'||!at(source,role,exit))return fail('Подойди к выходу');
       const next=structuredClone(source),parking=approachFor(stationById('home','family-car')!,role),other=neighborAt('home');
       const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing,undefined,source.garden?.installed),floorFor('home')):parking;
-      if(!arrival)return fail('Парковка занята');if(place==='fitness'&&next.world.fitness)delete next.world.fitness[role].visit;if(place==='spa'&&next.world.spa)delete next.world.spa[role];if(place==='lake'&&next.world.lake){const leaving=next.world.lake[role],remaining=next.world.lake[neighbor];if(leaving?.tent&&remaining){remaining.tent=leaving.tent;remaining.pitch=leaving.pitch;remaining.fire=leaving.fire;remaining.meals=leaving.meals;}delete next.world.lake[role];if(next.world.dogWalker===role){next.world.dogWalker=remaining?neighbor:null;if(!remaining)delete next.world.parkDog;setDogParkPosition(next);}}if(place==='resort')leaveResort(next,role);next.world.places[role]='home';Object.assign(next.characters[role],arrival,{pose:'idle'});return done(next,'Вернулись домой');
+      if(!arrival)return fail('Парковка занята');if(place==='fitness'&&next.world.fitness)delete next.world.fitness[role].visit;if(place==='spa'&&next.world.spa)delete next.world.spa[role];if(place==='lake'&&next.world.lake){const leaving=next.world.lake[role],remaining=next.world.lake[neighbor];if(leaving?.tent&&remaining){remaining.tent=leaving.tent;remaining.pitch=leaving.pitch;remaining.fire=leaving.fire;remaining.meals=leaving.meals;}delete next.world.lake[role];if(next.world.dogWalker===role){next.world.dogWalker=remaining?neighbor:null;if(!remaining)delete next.world.parkDog;setDogParkPosition(next);}}if(place==='resort')leaveResort(next,role);if(place==='snow-valley')leaveSnowValley(next,role);next.world.places[role]='home';Object.assign(next.characters[role],arrival,{pose:'idle'});return done(next,'Вернулись домой');
     }
     if (command.place==='garden-shop'||place==='garden-shop') return fail('В садовый магазин можно поехать на автомобиле');
     if (isCareerPlace(command.place)) return fail('Рабочая локация открывается только на смене');
@@ -507,12 +512,13 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       if (door?.action.kind !== 'door' || door.action.destination !== command.place || !at(source, role, door))
         return fail('Сначала подойди к выходу');
     }
-    if(command.dog===true&&source.world.vetVisit?.pet==='verdell')return fail('Верделл сейчас в ветеринарке');
+    if(command.dog===true&&petAway(source,'verdell'))return fail('Верделл сейчас в поездке');
     if (command.dog === true && (place !== 'home' || !['district','park'].includes(command.place) || source.world.dogWalker))
       return fail('Верделла можно взять из дома, если он свободен');
     const next = structuredClone(source);
     if(command.place==='venue')return fail('В PLAY ARENA нужно поехать вдвоём на машине');
     if(command.place==='grooming')return fail('Привези питомца на машине');
+    if(command.place==='snow-valley')return fail('Сначала арендуйте шале у семейной машины');
     if(command.place==='resort')return fail('Нужна совместная аренда коттеджа');
     if(command.place==='lake')return fail('В клуб нужен оплаченный билет и поездка на машине');
     if(command.place==='spa')return fail('До SPA можно доехать на машине');
@@ -788,6 +794,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
 }
 
 export const localLabels: Record<LocalActivity, string> = {
+  ...Object.fromEntries(Object.entries(SNOW_ACTIONS).map(([id,d])=>[id,d.name])) as Record<SnowAction,string>,
   ...RESORT_LABELS,
   ...Object.fromEntries(Object.entries(GROOM_SERVICES).map(([id,d])=>[id,d.name])) as Record<import('../src/shared/grooming').GroomAction,string>,
  spaLocker:SPA_ACTIVITIES.spaLocker.name,spaShower:SPA_ACTIVITIES.spaShower.name,spaPool:SPA_ACTIVITIES.spaPool.name,spaJacuzzi:SPA_ACTIVITIES.spaJacuzzi.name,spaSauna:SPA_ACTIVITIES.spaSauna.name,spaLounge:SPA_ACTIVITIES.spaLounge.name,spaMassage:SPA_ACTIVITIES.spaMassage.name,
@@ -814,6 +821,7 @@ export const localLabels: Record<LocalActivity, string> = {
 export function localActivity(source: GameState, role: CharacterId, action: LocalActivity, id: string, support:AgilitySupport={}): Result {
   const place = source.world.places[role];
   const station = stationById(place, id);
+  if(isSnowAction(action))return snowLocalActivity(source,role,action,id,at(source,role,station));
   if(isResortAction(action)){
     const d=RESORT_ACTIONS[action];if(!resortAccess(source,role)||station?.action.kind!=='resort'||station.action.facility!==d.facility||!at(source,role,station))return fail('Нужна действующая аренда и подход к месту отдыха');
     const meal=d.meal as ResortMeal|undefined,key=meal?resortMealKey(source,role,meal):undefined;if(meal&&!key)return fail('Питание сейчас недоступно или уже получено');

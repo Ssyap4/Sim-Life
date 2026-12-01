@@ -1,3 +1,4 @@
+import {buildSnowValley,snowPickGroup} from './SnowValleyArt';
 import { buildGardenShop, buildGardenShopCounter, gardenSharedGeometry } from './GardenArt';
 import {freezeLocalTransforms} from './StaticTransforms';
 import {buildSalonClient,type SalonVisual} from './SalonArt';
@@ -594,6 +595,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const bulbs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   const outdoor = place === 'park';
   const floor = new THREE.Group();
+  let snowArt:ReturnType<typeof buildSnowValley>|undefined;
   let resortArt:ReturnType<typeof buildResort>|undefined;
   let lakeArt:ReturnType<typeof buildLakeLandscape>|undefined;
   let parkWater:THREE.ShaderMaterial|undefined;
@@ -604,6 +606,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const resources = { textures, materials };
   const animateWork = isCareerPlace(place) ? buildCareerPlace(place,floor,root,resources) : undefined;
   if(place==='grooming'){animateCafe=buildGrooming(root,resources);const clerk=marketCashier(resources,{title:'Администратор',color:0x6da4a0,shirt:0xf5ebda,animated:true});clerk.position.set(-3.8,0,1.7);root.add(clerk);}
+  else if(place==='snow-valley')snowArt=buildSnowValley(root,resources);
   else if(place==='resort'){
     resortArt=buildResort(root,resources);animatePark=resortArt.animate;
     const clerk=marketCashier(resources,{title:'Лазурный берег',color:0x527e83,shirt:0xf5ebda,animated:true});clerk.position.set(-14,0,9.2);root.add(clerk);const bartender=marketCashier(resources,{title:'Бармен',color:0x614d43,shirt:0xf5ebda,animated:true});bartender.position.set(-15,.12,4.1);root.add(bartender);
@@ -883,7 +886,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   if(place!=='garden-shop')batchRigidParts(floor, optimizeFloor||place === 'market' || place === 'education' || Boolean(animateWork),optimizeFloor);
   if(optimizeFloor)freezeLocalTransforms(floor);
   for (const station of STATIONS[place]) {
-    const custom = place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
+    const custom = place==='snow-valley'&&station.action.kind==='snow-valley'?snowPickGroup(station,resources):place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
         : place === 'education' ? educationStation(station, resources)
           : isCareerPlace(place)&&station.action.kind==='career' ? careerStation(station,careerAt(place),resources) : null;
     const group = custom ?? buildStation(station, textures, materials);
@@ -916,11 +919,12 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
   return {
-    root, stations, horizontal, vertical,
+    root, stations, horizontal, vertical, snowArt,
     animate: animateWork ?? animatePark ?? animateCafe,
     setNight(night: boolean) { resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
     dispose() {
       disposeSalon?.();
+      snowArt?.dispose();
       const geometries = new Set<THREE.BufferGeometry>();
       root.traverse(object => {
         // InstancedMesh owns instanceMatrix/instanceColor GPU buffers in

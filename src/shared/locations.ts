@@ -1,3 +1,4 @@
+import {SNOW_FLOOR,SNOW_LAYOUT,SNOW_ICE,snowStation,type SnowFacility} from './snowValley';
 import {COURIER_APPROACH,COURIER_PORCH} from './courier';
 import { CASHIER_OBSTACLE } from './locationLayout';
 import { DISTRICT_WORLD_FLOOR, INDUSTRIAL_EXIT, DISTRICT_BENCH, DISTRICT_WORLD_OBSTACLES, HOME_GATE_INSIDE, HOME_GATE_APPROACH, DISTRICT_SITES, districtArrival, districtPoint, districtStation, sitePoint } from './district';
@@ -14,6 +15,7 @@ import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './r
 import { GARDEN_BEDS, GARDEN_ENTRY, GARDEN_OBSTACLES, GARDEN_TAP, GARDEN_WATER, GREENHOUSE, GARDEN_SHOP_DISPLAY } from './garden';
 
 export const PLACES = {
+  'snow-valley':{name:'Снежная долина',icon:'❄️',detail:'Горное шале, тюбинг, каток и горячая купель'},
   resort:{name:'Лазурный берег',icon:'🏝️',detail:'Премиальный загородный отдых'},
   'garden-shop': { name: 'Зелёный уголок', icon: '🌱', detail: 'Семена, теплицы и садовое оборудование · на автомобиле' },
   home: { name: 'Дом', icon: '⌂', detail: 'Дом и семейный участок' },
@@ -51,11 +53,12 @@ export const ELECTRONICS_FLOOR={minX:-5.62,maxX:10.62,minZ:-4.62,maxZ:4.62};
 export const WORLD_FLOOR = { minX: -5.62, maxX: 5.62, minZ: -4.62, maxZ: 4.62 };
 export const PARK_FLOOR={minX:-7.62,maxX:12.62,minZ:-6.62,maxZ:6.62};
 export const INDUSTRIAL_FLOOR={minX:-9.12,maxX:9.12,minZ:-6.12,maxZ:6.62};
-export const floorFor = (place: PlaceId) => place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:WORLD_FLOOR;
+export const floorFor = (place: PlaceId) => place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:WORLD_FLOOR;
 export function isPlace(value: unknown): value is PlaceId {
   return typeof value === 'string' && Object.hasOwn(PLACES, value);
 }
 export function spawn(place: PlaceId, role: CharacterId): Point {
+  if(place==='snow-valley')return {x:-5.2+(role==='vlad'?-.44:.44),z:14.45};
   if(place==='resort')return {x:-14+(role==='vlad'?-.44:.44),z:15.46};
   if(place==='fitness')return {x:role==='vlad'?-.44:.44,z:5.56};
   if (place === 'home') return role === 'vlad' ? { x: .5, z: 3.5 } : { x: 1.12, z: 3.35 };
@@ -64,6 +67,7 @@ export function spawn(place: PlaceId, role: CharacterId): Point {
   return { x: role === 'vlad' ? .5 : 1.65, z: 4.10 };
 }
 export function meeting(place: PlaceId, role: CharacterId): Point {
+  if(place==='snow-valley')return {x:-4.6+(role==='vlad'?-.44:.44),z:6.25};
   if(place==='resort')return {x:-11+(role==='vlad'?-.42:.42),z:12.8};
   if(place==='spa')return {x:role==='vlad'?-.44:.44,z:4.04};
   if(place==='fitness')return {x:role==='vlad'?-.44:.44,z:5.00};
@@ -74,6 +78,7 @@ export function meeting(place: PlaceId, role: CharacterId): Point {
 type SiteAction =
   | { kind: 'garden'; bed?: number; setup?: true }
   | { kind: 'garden-shop'; section: 'seeds' | 'equipment' | 'fertilizer' | 'checkout' }
+  | {kind:'snow-valley';facility:SnowFacility}
   | {kind:'resort';facility:ResortFacility}
   | {kind:'lake';facility:'rental'|'pitch'|'fish'|'fire'|'rest'|'toilet'|'wash'|'swim'|'dog'}
   | {kind:'venue';facility:import('./venue').VenueGame|'reception'}
@@ -211,6 +216,12 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('venue-uno','UNO',2.3,2.4,1.7,1.55,{kind:'venue',facility:'venueUno'}),
     site('venue-ufc','PS5 · UFC 6',6.9,-1.5,3.7,4.9,{kind:'venue',facility:'venueUfc'}),
     door('venue-exit','Выход','district',0,6.6,true),
+  ],
+  'snow-valley':[
+    ...Object.entries(SNOW_LAYOUT).map(([id,d])=>site(snowStation(id as SnowFacility),d.name,d.x,d.z,d.w,d.d,
+      {kind:'snow-valley',facility:id as SnowFacility},
+      {...('approach' in d?{approach:d.approach}:{}),...('blocks' in d?{blocks:d.blocks}:{})})),
+    door('snow-valley-exit','Выезд из долины','district',-5.2,15.48,true),
   ],
   resort:[
     site('resort-reception','Ресепшен',-14,10,3.0,1.1,{kind:'resort',facility:'reception'}),
@@ -427,6 +438,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
   }
   if(station.id==='grooming-care')return {x:1.75,z:station.approach.z+.20};
   if(station.id==='resort-loungers')return {x:station.center.x+(role==='vlad'?-1.3:1.3),z:station.approach.z};
+  if(station.action.kind==='snow-valley')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='resort')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='lake'&&['fire','pitch'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
@@ -452,6 +464,17 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   if(place==='dev-studio')obstacles.push(...([[-5.32,-4.23,.43,.43],[-5.27,3.8,.43,.43],[.25,-4.68,2.15,.46],[2.35,2.38,1.76,1.58],[4.45,2.38,1.76,1.58]] as const).map(([x,z,w,d])=>({minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26})));
   if(place==='salon')obstacles.push(...([[-.12,-1.7,.54,.47],[-1.95,-2.8,.54,.47],[5.20,-.35,.4,.4],[-5.25,.25,.4,.4],[-.92,-4.69,1.64,.55],[4.68,-4.65,1.25,.55],[1.8,-4.82,1.78,.34],[-3.6,-4.82,1.78,.34]] as const).map(([x,z,w,d])=>({minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26})));
   if(place==='grooming')obstacles.push({minX:2.35,maxX:4.85,minZ:-3.85,maxZ:-2.75});
+  if(place==='snow-valley')obstacles.push(
+    {minX:8.10,maxX:14.25,minZ:-12.25,maxZ:9.96},
+    {minX:SNOW_ICE.x-SNOW_ICE.w/2-.16,maxX:SNOW_ICE.x+SNOW_ICE.w/2+.16,
+      minZ:SNOW_ICE.z-SNOW_ICE.d/2-.16,maxZ:SNOW_ICE.z+SNOW_ICE.d/2+.16},
+    {minX:-13.94,maxX:-13.35,minZ:-11.17,maxZ:.68},
+    {minX:-13.94,maxX:-2.95,minZ:-11.22,maxZ:-10.64},
+    {minX:-3.47,maxX:-2.95,minZ:-11.17,maxZ:.68},
+    {minX:-13.94,maxX:-9.03,minZ:.18,maxZ:.67},
+    {minX:-7.19,maxX:-2.95,minZ:.18,maxZ:.67},
+    {minX:-9.45,maxX:-7.55,minZ:-8.23,maxZ:-7.12},
+  );
   if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.7},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.82,1.85],[1,11.65,.82,1.85],[3.6,11.65,.82,1.85]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
   if(place==='lake')obstacles.push({minX:4.61,maxX:9.5,minZ:-13.7,maxZ:-4.05},{minX:4.61,maxX:9.5,minZ:-1.95,maxZ:13.7});
   if (place === 'park') obstacles.push({ minX: -1.8, maxX: 1.6, minZ: -3.32, maxZ: -0.58 },...PARK_TREES.map(([x,z])=>({minX:x-.37,maxX:x+.37,minZ:z-.37,maxZ:z+.37})),...agilityObstacles(agilityPass));
@@ -535,17 +558,19 @@ export interface WorldState {
   spa?:import('./spa').SpaState;
   lake?:import('./lake').LakeState;
   resort?:import('./resort').ResortVisit;
+  snowValley?:import('./snowValley').SnowVisit;
   fishing?:import('./lake').FishingStock;
 }
 export function initialWorld(): WorldState {
   return { districtLayout: 4, places: { vlad: 'home', alina: 'home' }, sequence: { vlad: 0, alina: 0 },
     bags: { vlad: 0, alina: 0 }, tableBags: 0, deliveries: [], cafe: {}, dogWalker: null };
 }
-export type LocalActivity = import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
+export type LocalActivity = import('./snowValley').SnowAction | import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
 export type WorldCommand =
   | import('./garden').GardenCommand
   | import('./homeConsumables').HomeConsumableCommand
   | import('./resort').ResortCommand
+  | import('./snowValley').SnowCommand
   | import('./venue').VenueCommand
   | import('./lake').LakeCommand
   | import('./spa').SpaCommand

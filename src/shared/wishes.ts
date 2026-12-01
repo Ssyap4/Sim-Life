@@ -1,3 +1,4 @@
+import {snowAccess,snowActivity,snowMeal,snowStation,type SnowAction} from './snowValley';
 import {BOOKS,type BookId} from './homeLife';
 import {taskAccessError} from './serviceAccess';
 import {workContext,workBreakStatus,workNeedHint,WORK_BREAKS} from './workContext';
@@ -106,6 +107,24 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
     const plan=afterWorkPlan(state,role,dayPhase(clockAt(work.shift.endsAt)));
     result.push(info('after-work',plan.icon,plan.title,care?.active?'Сейчас: '+WORK_BREAKS[care.active.kind].label.toLowerCase()+'. План на свободное время после смены.':'План на свободное время. Когда работа закончится, можно будет заняться этим дома.','После смены','later'));
     return result.slice(0,3);
+  }
+  if(place==='snow-valley'){
+    if(!snowAccess(state,role))return [];
+    const meal=snowMeal(state);
+    const candidates:[SnowAction,string,VitalNeed?][]=[
+      ['snowToilet','🚽','bladder'],['snowShower','🚿','hygiene'],['snowSleep','🌙','energy'],
+      ['snowHotTub','♨️','comfort'],[role==='vlad'?'snowTube':'snowSkate','❄️','fun'],
+    ];
+    if(meal?.served&&meal.remaining.includes(role))candidates.push([
+      meal.meal==='breakfast'?'snowBreakfast':meal.meal==='lunch'?'snowLunch':'snowDinner','🍽','hunger',
+    ]);
+    if(state.world.snowValley?.pets?.includes('verdell'))candidates.push(['snowDogWalk','🐾']);
+    candidates.push(['snowBuild','⛄']);
+    return candidates.sort(([, ,a],[, ,b])=>(a?person[a]:88)-(b?person[b]:88)).flatMap(([action,icon,need]):Wish[]=>{
+      const id=need?'need-'+need:'winter-'+action,d=snowActivity(action);
+      if(need&&person[need]>52||!wishAvailable(state,role,id))return [];
+      return [{id,icon,need,title:d.name,detail:'Снежная долина · включено в аренду',cta:'К месту',command:{type:'local_activity',action,station:snowStation(d.facility)},urgency:need&&person[need]<=25?'urgent':need?'wish':'calm'}];
+    }).slice(0,3);
   }
   if(place==='resort'){
     const wishes:Wish[]=[];if(!resortAccess(state,role))return wishes;const service=resortService(state),film=Object.keys(RESORT_MEDIA).find(id=>id.startsWith('resortFilm-')) as import('./resort').ResortAction|undefined;

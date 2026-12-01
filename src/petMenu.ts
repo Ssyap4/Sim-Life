@@ -1,3 +1,4 @@
+import {snowAccess} from './shared/snowValley';
 import {resortPetPortions,RESORT_FEEDER_CAPACITY,resortAccess} from './shared/resort';
 import {petIcons,prependIcon} from './uiIcons';
 import {petAway} from './shared/grooming';
@@ -142,6 +143,16 @@ export function renderPetChoices(
   }
   const statsBox=document.createElement('details');statsBox.className='pet-wish pet-info';const statsSummary=document.createElement('summary');statsSummary.textContent='Потребности · сытость '+Math.round(stats.satiety)+'% · радость '+Math.round(stats.happiness)+'%';statsBox.append(statsSummary,status);container.append(statsBox);
 
+  if(state.world.snowValley?.pets?.includes(selected)){
+    const note=document.createElement('p');note.className='pet-note';
+    note.textContent='Снежная долина · в кормушке '+(state.world.snowValley.petSupplies?.[selected]??12)+' порций';
+    container.append(note);
+    if(role&&snowAccess(state,role)&&resortCare){
+      const b=document.createElement('button');b.type='button';b.className='food-action pet-action';
+      b.textContent='К уголку питомцев';b.onclick=resortCare;container.append(b);
+    }
+    return;
+  }
   if(resortPet){const note=document.createElement('p');note.className='pet-note';note.textContent='Лазурный берег · автокормушка '+resortPetPortions(state.world.resort,selected)+'/'+RESORT_FEEDER_CAPACITY+' порций. Вода, лежанка и туалет включены в аренду.';container.append(note);if(role&&resortAccess(state,role)&&resortCare){const b=document.createElement('button');b.type='button';b.className='food-action pet-action';b.textContent='Перейти к уходу на курорте';b.onclick=resortCare;container.append(b);}return;}
   const away=petAway(state,selected)||selected==='verdell'&&!!state.world.dogWalker||!!role&&state.world.places[role]!=='home';
   const working=!!role&&!!workContext(state,role);
