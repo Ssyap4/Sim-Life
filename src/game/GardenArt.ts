@@ -124,19 +124,19 @@ const stageScale=[0,0,.25,.63,.88,1];
 function plantStem(crop:CropId,stage:number,seed:number,i:number){
   const vine=crop==='tomato'||crop==='cucumber',size=stageScale[stage];
   const height=(vine?(crop==='tomato'?.94:1.04):crop==='mint'?.34:.44)*size;
-  return {x:(i%2===0?-.23:.21)+.046*Math.sin(seed*18+i*5),
+  return {x:(vine&&i===1?-GARDEN_BEDS[seed].side*.40:i%2===0?-.23:.21)+.026*Math.sin(seed*18+i*5),
     z:(vine?-.48:-.54)+i*(vine?.45:.211),
     top:GARDEN_SOIL_Y+height*(.84+.12*Math.sin(i+seed)+.05*i/(vine?3:6))};
 }
-function vineFruit(stem:ReturnType<typeof plantStem>,i:number,j:number){
-  const angle=i*1.2+j*2.15;
+function vineFruit(stem:ReturnType<typeof plantStem>,i:number,j:number,side:number){
+  const angle=i===1&&j===0?-side*Math.PI/2:i*1.2+j*2.15;
   return {angle,x:stem.x+Math.sin(angle)*.14,y:stem.top-(j+1)*.126,z:stem.z+Math.cos(angle)*.15};
 }
 export function gardenHarvestPoint(index:number,crop?:CropId){
   const bed=GARDEN_BEDS[index];
   if(crop==='tomato'||crop==='cucumber'){
-    const stem=bed.side<0?1:0,fruit=bed.side<0||crop==='cucumber'?0:2;
-    const target=vineFruit(plantStem(crop,5,index,stem),stem,fruit);
+    const stem=1,fruit=0;
+    const target=vineFruit(plantStem(crop,5,index,stem),stem,fruit,bed.side);
     return {x:bed.x+target.x,y:target.y-(crop==='cucumber'?.035:0),z:bed.z+target.z};
   }
   return {x:bed.x-bed.side*.54,y:GARDEN_SOIL_Y+.09,z:bed.z};
@@ -192,7 +192,7 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
     }
     if(vine&&stage>=4){
       for(let j=0;j<(crop==='tomato'?3:2);j++){
-        const {angle:a,x:fx,y:fy,z:fz}=vineFruit(stem,i,j),green=stage===4;
+        const {angle:a,x:fx,y:fy,z:fz}=vineFruit(stem,i,j,GARDEN_BEDS[seed].side),green=stage===4;
         s.bar(palette[0],x,fy+.11,z,fx,fy+.035,fz,.011);
         if(crop==='tomato'){
           s.add(bulb,green?(j===0?0xce935c:0x9cae50):[0xc83330,0xe45437,0xf07143][j],
@@ -418,7 +418,35 @@ function makeCan(root:THREE.Group,x:number,y:number,z:number,scale:number){
 
 export function buildGardenProp(kind:'plant'|'water'|'harvest'|'fertilize'|'remove',crop?:CropId,hose=false){
   const root=new THREE.Group(),s=new Shapes();
+  root.name='Garden tool '+kind;
   const water=new THREE.Group();
+  water.name='Garden water streams';
+  const nozzle=new THREE.Vector3(0,hose?-.01:-.0365,hose?.15:.260);
+  // One reusable instanced mesh; its segments are updated only while watering.
+  const streams=kind==='water'?new THREE.InstancedMesh(tube,matte,15):undefined;
+  if(streams){streams.name='Garden water segments';streams.frustumCulled=false;streams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);}
+  const transform=new THREE.Object3D();
+  const localEnd=new THREE.Vector3(),a=new THREE.Vector3(),b=new THREE.Vector3(),delta=new THREE.Vector3();
+  const endpoints=Array.from({length:3},()=>new THREE.Vector3());
+  function aimWater(worldGround:THREE.Vector3){
+    if(!streams)return;
+    localEnd.copy(worldGround);root.worldToLocal(localEnd);
+    // Each strand starts at the rose/nozzle and meets the ground in a small fan.
+    for(let i=0;i<3;i++){
+      const side=i-1,end=endpoints[i].copy(localEnd);end.x+=side*.036;
+      const sample=(out:THREE.Vector3,t:number)=>out.copy(nozzle).lerp(end,t).addScaledVector(THREE.Object3D.DEFAULT_UP,.095*Math.sin(Math.PI*t));
+      for(let j=0;j<5;j++){
+        sample(a,j/5);sample(b,(j+1)/5);
+        a.x+=side*.012*(1-j/5);b.x+=side*.012*(1-(j+1)/5);
+        delta.subVectors(b,a);
+        transform.position.copy(a).lerp(b,.5);
+        transform.scale.set(.0055,delta.length(),.0055);
+        transform.quaternion.setFromUnitVectors(THREE.Object3D.DEFAULT_UP,delta.normalize());
+        transform.updateMatrix();streams.setMatrixAt(i*5+j,transform.matrix);
+      }
+    }
+    streams.instanceMatrix.needsUpdate=true;
+  }
   if(kind==='water') {
     if(!hose)makeCan(root,0,-.269,0,.93);
     else {
@@ -427,13 +455,8 @@ export function buildGardenProp(kind:'plant'|'water'|'harvest'|'fertilize'|'remo
       s.bar(0x526953,0,-.01,.015,0,-.12,-.06,.021);
       s.bar(0x687f64,0,-.12,-.06,0,-.48,-.17,.019);
     }
-    const streams=new Shapes();
-    const startZ=hose?.15:.26;
-    for(let i=0;i<3;i++)for(let j=0;j<4;j++){
-      const t=j/4,n=(j+1)/4,x=(i-1)*.014;
-      streams.bar(j%2?0xa9d4db:0x8bbfcc,x,-.021-t*t*.26,startZ+t*.19,x*1.6,-.021-n*n*.26,startZ+n*.19,.0063);
-    }
-    streams.mesh(water);root.add(water);water.visible=false;
+    for(let i=0;i<15;i++)streams!.setColorAt(i,new THREE.Color(i%2?0xa9d4db:0x8bbfcc));
+    water.add(streams!);root.add(water);water.visible=false;
   } else if (kind==='harvest'||kind==='remove'){
     s.add(tube,0x9e6843,0,-.095,0,.175,.16,.12,0,0,Math.PI);
     for(let j=0;j<4;j++)for(let i=0;i<8;i++){
@@ -471,7 +494,7 @@ export function buildGardenProp(kind:'plant'|'water'|'harvest'|'fertilize'|'remo
     s.block(crop?CROPS[crop].color:0x58865f,0,-.025,.041,.047,.060,.005,-.16);
   }
   s.mesh(root);
-  return {root,water};
+  return {root,water,aimWater};
 }
 export function disposeGardenInstances(root:THREE.Object3D) {
   root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});

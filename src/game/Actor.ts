@@ -776,6 +776,7 @@ export class Actor {
   private garden?:{action:GardenWork['action'];target:THREE.Vector3;prop:ReturnType<typeof buildGardenProp>;hose:boolean};
   private readonly gardenAim=new THREE.Vector3();
   private readonly gardenPalm=new THREE.Vector3();
+  private readonly gardenGround=new THREE.Vector3();
 
   playGardenWork(action:GardenWork['action'], point:{x:number;y?:number;z:number},crop?:CropId,hose=false){
     this.finishActivity();
@@ -794,34 +795,55 @@ export class Actor {
     const phase=Math.sin(a*2.9),cycle=.5-.5*Math.cos(a*3.1);
     const water=g.action==='water',harvest=g.action==='harvest'||g.action==='remove';
     const target=this.gardenAim.copy(g.target);
+    if(harvest){
+      // Hold the basket in front of the hip, align its handle to the left palm,
+      // and use its actual rim as the receiving target for the picking hand.
+      this.root.localToWorld(this.gardenPalm.set(-.09,.84,.30));
+      this.reach(0,this.gardenPalm,amount,.68);
+      this.aimHand(0,this.handDirection.set(.2,-.68,.7).applyAxisAngle(up,this.root.rotation.y),amount);
+      this.rig.wrists[0].localToWorld(this.gardenPalm.set(0,-.055,0));
+      g.prop.root.position.copy(this.root.worldToLocal(this.gardenPalm));
+      g.prop.root.position.y-=.107;
+      g.prop.root.rotation.set(-.04,0,-.10);
+    }
     if(water){
       // A low, deliberate sweep over the bed edge; the nozzle stays in the grip.
       this.root.localToWorld(target.set(.11+.12*phase,.93+.05*cycle,.29));
     }else{
-      target.z+=(harvest?.024:.076)*phase;
+      // Sweep across the bed in the resident's own lateral direction.
+      target.x+=Math.cos(this.root.rotation.y)*(harvest?.024:.06)*phase;
+      target.z-=Math.sin(this.root.rotation.y)*(harvest?.024:.06)*phase;
       target.y+=harvest?.018*phase:.04*cycle;
       if(harvest){
-        this.root.localToWorld(this.gardenPalm.set(-.24,.75+.05*cycle,.25));
-        target.lerp(this.gardenPalm,THREE.MathUtils.smoothstep(cycle,.59,.97));
+        g.prop.root.localToWorld(this.gardenPalm.set(.10,.015,.045));
+        target.lerp(this.gardenPalm,THREE.MathUtils.smoothstep(cycle,.48,.96));
       }
     }
     this.handDirection.set(0,water?-.32:-.76,water?.94:.65).applyAxisAngle(up,this.root.rotation.y).normalize();
     this.target.copy(target).addScaledVector(this.handDirection,-.064);
     this.reach(1,this.target,amount,.69);
     this.aimHand(1,this.handDirection,amount);
-    if(harvest||water||g.action==='plant'){
-      if(harvest)this.root.localToWorld(this.gardenPalm.set(-.29,.71,.24));
-      else if(water)this.root.localToWorld(this.gardenPalm.set(-.094,.91+.045*cycle,.335));
+    if(water||g.action==='plant'){
+      if(water)this.root.localToWorld(this.gardenPalm.set(-.094,.91+.045*cycle,.335));
       else this.root.localToWorld(this.gardenPalm.set(-.13,.62,.40));
       this.reach(0,this.gardenPalm,amount,.68);
       this.aimHand(0,this.handDirection.set(.2,-.68,.7).applyAxisAngle(up,this.root.rotation.y),amount);
     }
-    const grip=harvest?0:1;
-    this.rig.wrists[grip].localToWorld(this.gardenPalm.set(0,-.055,0));
-    g.prop.root.position.copy(this.root.worldToLocal(this.gardenPalm));
-    g.prop.root.rotation.set(water?(g.hose?.13:.26)+.10*cycle:harvest?-.04:g.action==='fertilize'?.63+.25*cycle:.28,water?.16*phase:0,harvest?-.10:.08);
-    if(harvest)g.prop.root.position.y-=.107;
+    // Plant with the free right hand while the left holds the seed packet.
+    if(!harvest){
+      const grip=g.action==='plant'?0:1;
+      this.rig.wrists[grip].localToWorld(this.gardenPalm.set(0,-.055,0));
+      g.prop.root.position.copy(this.root.worldToLocal(this.gardenPalm));
+      g.prop.root.rotation.set(water?(g.hose?.13:.26)+.10*cycle:g.action==='fertilize'?.63+.25*cycle:.28,water?.16*phase:0,.08);
+    }
     g.prop.water.visible=water&&a>1.0&&a<(g.hose?5.4:8.7);
+    if(g.prop.water.visible){
+      this.gardenGround.copy(g.target);
+      this.gardenGround.y=GARDEN_SOIL_Y+.008;
+      this.gardenGround.x+=Math.cos(this.root.rotation.y)*.10*phase;
+      this.gardenGround.z-=Math.sin(this.root.rotation.y)*.10*phase;
+      g.prop.aimWater(this.gardenGround);
+    }
   }
 
   private clearGardenWork(){

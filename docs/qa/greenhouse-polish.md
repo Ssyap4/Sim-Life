@@ -12,3 +12,11 @@ Production/main remain at the previously approved release, 51e636e.
 
 Checks: TypeScript passed; 15/15 focused garden tests passed after glazing, UI and economic changes; after subsequent art-only refinements TypeScript and the two polish tests passed again.
 Physical-device FPS and post-polish visual comparison are pending. Original screenshots in greenhouse/screenshots depict the base commit, not this pass.
+
+## Motion contact pass
+
+- Water now follows a small reusable 15-instance stream mesh from the actual nozzle to the bed soil, instead of ending in midair.
+- The seed packet stays in the left hand while the right hand plants.
+- The central vine and first fruit face the aisle; the picking target is the actual fruit position. The basket is held in front of the hip and the picking hand returns to its real rim.
+- Tested the shipped GLB rigs for both characters, both watering tools, all eight beds and both fruit crops, tool cleanup and finite transforms. No changes to task timing, navmesh or game economy in this pass.
+- Reproducible browser scenario: scripts/qa-greenhouse-polish.mjs (one synthetic household, eight captures). Physical FPS still requires a phone.
