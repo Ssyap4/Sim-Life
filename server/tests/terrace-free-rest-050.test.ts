@@ -205,3 +205,33 @@ test('solo tub, swing and dining rest survive the reward cap and release on chec
   }finally{r.s.dispose();}
  }
 });
+
+test('resort drinks share the existing price and duration without interrupting paired rest',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};state.world.carDriver='vlad';
+  const st=stationById('resort','resort-tub')!;
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role));}
+  r.invite('resortTubTogether');r.advance(2000);
+  const order=(role:'vlad'|'alina',drink:string,taskId=r.started(role))=>r.s.social(role,r.sockets[role],{type:'resort_rest_drink',taskId,drink});
+  const started=()=>r.packets.filter(p=>p.type==='resort_rest_drink'&&p.remainingMs>0).length;
+  order('vlad','beer',99999);order('vlad','invalid');assert.equal(started(),0);
+  order('vlad','beer');order('vlad','beer');order('alina','water');assert.equal(started(),2);
+  assert.equal(r.state().money,100000);r.advance(44000);assert.equal(r.state().money,100000);
+  r.advance(1000);assert.equal(r.state().money,99550);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));assert.equal(r.packets.filter(p=>p.type==='resort_rest_drink'&&p.remainingMs===0).length,2);
+  for(let i=0;i<2;i++){order('vlad','beer');r.advance(45000);}
+  assert.equal(r.state().money,98650);order('vlad','beer');assert.equal(started(),4);
+  order('alina','coffee');r.finish('alina');r.advance(45000);assert.equal(r.state().money,98650);assert.ok(r.s.busy('vlad')&&!r.s.busy('alina'));
+  order('vlad','water');r.state().clock.day=2;r.s.recheckAccess();r.advance(45000);assert.ok(!r.s.busy('vlad'));assert.equal(r.state().money,98650);
+ }finally{r.s.dispose();}
+});
+test('solo jacuzzi can order drinks while seated and does not allow stale orders',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
+  const st=stationById('resort','resort-jacuzzi')!;Object.assign(state.characters.vlad,approachFor(st,'vlad'));
+  const cmd={type:'local_activity' as const,action:'resortJacuzzi' as const,station:st.id};
+  assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));r.advance(1000);
+  const taskId=r.started('vlad'),order=()=>r.s.social('vlad',r.sockets.vlad,{type:'resort_rest_drink',taskId,drink:'lemonade'});
+  order();r.advance(45000);assert.equal(r.state().money,99650);assert.equal(r.started('vlad'),taskId);assert.ok(r.s.busy('vlad'));
+  r.finish('vlad');order();r.advance(45000);assert.equal(r.state().money,99650);
+ }finally{r.s.dispose();}
+});

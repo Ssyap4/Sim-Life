@@ -136,6 +136,9 @@ export class Actor {
   private readonly heldMouth=new THREE.Vector3();
   private readonly heldPoint=new THREE.Vector3();
   private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;}
+  private resortRestDrink=false;
+  playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
+  finishRestDrink(){if(this.resortRestDrink)this.finishActivity();}
   playResortDrink(color:number,hot:boolean,drink?:ResortDrink){
     this.playActivity('eat',undefined,hot?'blackTeaCup':'mintLemonade',true);this.resortDrinkTint=color;
     if(!hot&&drink){this.drinkware=buildDrinkware(glassKind(drink),color);this.rig.wrists[1].add(this.drinkware.group);this.startHeldMotion();}
@@ -630,6 +633,7 @@ export class Actor {
   private homeWorkStyle:import("../shared/jobs").JobId|undefined;
   setHomeWorkStyle(style:import("../shared/jobs").JobId){this.homeWorkStyle=style;}
   setPose(pose: Pose): void {
+    this.resortRestDrink=false;
     this.smoking=false;this.cigarette.visible=false;this.clearDrinkware();
     this.clearWorkCoffee();
     this.clearVanity();
@@ -767,6 +771,7 @@ export class Actor {
   }
 
   finishActivity(): void {
+    this.resortRestDrink=false;
     this.smoking=false;this.cigarette.visible=false;this.clearDrinkware();
     this.clearWorkCoffee();
     this.clearVenueProp();
@@ -1022,6 +1027,7 @@ export class Actor {
     this.syncBathPrivacy();
     this.gestureTime += dt;
     this.activityTime += dt;
+
     if(this.partnerGesture)this.partnerGesture.time+=dt;
     const poolStep=this.poolStepTravel;this.poolStepTravel=0;
     // Timed coffee delivery must keep up with the authoritative route clock.

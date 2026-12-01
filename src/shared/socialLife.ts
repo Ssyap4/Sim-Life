@@ -208,7 +208,8 @@ export type SocialCommand =
   | {type:'social_propose';action:string;manual?:boolean;item?:string;moment?:string;furnitureId?:number}
   | {type:'social_reply';inviteId:number;choice:number|null}
   | {type:'social_withdraw';inviteId:number}
-  | {type:'social_finish';taskId:number};
+  | {type:'social_finish';taskId:number}
+  | {type:'resort_rest_drink';taskId:number;drink:import('./resort').ResortDrink};
 export interface SocialOffer { id:number; from:CharacterId; action:string; title:string; text:string; replies:readonly string[]; expiresAt:number; remainingMs?:number }
 export type SocialPhase = 'accepted'|'declined'|'expired'|'cancelled'|'interrupted';
 export interface SocialMemory { at:number; action:string; title:string; description:string; group:SocialGroup }

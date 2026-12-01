@@ -1,4 +1,4 @@
-import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat} from '../src/shared/resort';
+import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat,RESORT_DRINKS,RESORT_ACTIONS,type ResortDrink,type ResortAction} from '../src/shared/resort';
 import {dishPickupPoint} from '../src/shared/diningSurface';
 import {workCoffeeRoute,otherResident} from '../src/shared/workCoffee';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
@@ -51,7 +51,7 @@ import { parkConversation, completeTogether, cooperationDenial, pairScenes, soci
 import type { PetId } from '../src/shared/pets';
 
 type Started = Extract<ServerPacket, { type: 'task_started' }>;
-type Participant = { restPaid?:number; wish?:Wish; role: CharacterId; socket: WebSocket; packet: Started; arriveMs: number };
+type Participant = { restDrink?:{drink:ResortDrink;until:number;timer:ReturnType<typeof setTimeout>}; restPaid?:number; wish?:Wish; role: CharacterId; socket: WebSocket; packet: Started; arriveMs: number };
 type Cooperation = { from:CharacterId; choice:number; moment?:FamilyMoment };
 type Session = {
   plan: TaskPlan;
@@ -378,8 +378,10 @@ export function createHomeSessions(hooks: Hooks) {
     return Math.max(0,now()-session.started)/hooks.timeScale;
   }
 
+  function clearRestDrink(member:Participant){if(member.restDrink){clearTimer(member.restDrink.timer);member.restDrink=undefined;}}
   function end(session: Session, outcome: 'cancelled' | 'failed', message: string) {
     clearTimer(session.timer);
+    for(const member of session.participants)clearRestDrink(member);
     for (const {role,packet} of session.participants) {
       if(sessions.get(role)!==session)continue;
       sessions.delete(role);
@@ -742,6 +744,7 @@ export function createHomeSessions(hooks: Hooks) {
     try { hooks.save(next); broadcastSnapshot(); }
     catch { /* Cancellation still releases every resource if disk writes fail. */ }
     if(independent){
+      for(const member of members)clearRestDrink(member);
       session.participants=session.participants.filter(p=>p.role!==role);
       sessions.delete(role);
       hooks.all({type:'task_ended',role,taskId:members[0].packet.taskId,outcome:'cancelled',message});
@@ -760,6 +763,8 @@ export function createHomeSessions(hooks: Hooks) {
         question: session.study?.questions[session.study.correct] } });
       if (session.activeAt !== null)
         hooks.send(socket,{ type:'task_active', role, taskId:original.taskId, elapsedMs:now()-session.activeAt });
+      const drink=session.participants.find(p=>p.role===role)?.restDrink;
+      if(drink)hooks.send(socket,{type:'resort_rest_drink',role,taskId:original.taskId,drink:drink.drink,remainingMs:Math.max(0,drink.until-now())});
       if (session.study && session.activeAt !== null) sendProgress(session, studyElapsed(session), socket);
     }
   }
@@ -797,6 +802,7 @@ export function createHomeSessions(hooks: Hooks) {
       }
       try{hooks.save(next);}catch{return error(socket,'Не удалось сохранить отдых');}
       if(remember)s.finishedTogether=true;
+      clearRestDrink(member);
       s.participants=s.participants.filter(p=>p!==member);sessions.delete(role);
       if(!s.participants.length)clearTimer(s.timer);
       broadcastSnapshot();
@@ -821,7 +827,29 @@ export function createHomeSessions(hooks: Hooks) {
     const session=sessions.get(role),command=session?.plan.command;
     return session&&session.activeAt!==null&&session.participants.length===2&&sessions.get(otherRole(role))===session&&command?.type==='together'&&['picnic','parkSwing'].includes(SOCIAL_BY_ID.get(command.action)?.object??'')&&hooks.state().world.places[role]==='park'&&hooks.state().world.places[otherRole(role)]==='park'?session:undefined;
   };
+  function orderRestDrink(role:CharacterId,socket:WebSocket,message:Record<string,unknown>){
+    const session=sessions.get(role),command=session?.plan.command,member=session?.participants.find(p=>p.role===role&&p.packet.taskId===message.taskId);
+    const rest=command?.type==='together'?resortPairRest(command.action):command?resortSoloRest(command):undefined;
+    if(!session?.freeRest||session.activeAt===null||!member||!rest||!['resortTub','resortJacuzzi'].includes(rest.action)||!resortAccess(hooks.state(),role))return error(socket,'Напитки доступны во время отдыха в чане или джакузи');
+    if(typeof message.drink!=='string'||!Object.hasOwn(RESORT_DRINKS,message.drink))return error(socket,'Неизвестный напиток');
+    if(member.restDrink)return error(socket,'Сначала допей текущий напиток');
+    const drink=message.drink as ResortDrink,action=(rest.action+'Drink-'+drink) as ResortAction;
+    const route=member.packet.home!.route,taskId=member.packet.taskId;
+    const evaluate=()=>{const before=hooks.state(),source=structuredClone(before);Object.assign(source.characters[role],route.path.at(-1)??route.from);const result=evaluateTask(source,role,{type:'local_activity',station:rest.station,action});if(result.ok)Object.assign(result.state.characters[role],{x:before.characters[role].x,z:before.characters[role].z,pose:before.characters[role].pose});return {before,result};};
+    const initial=evaluate().result;if(!initial.ok)return error(socket,initial.reason);
+    const duration=RESORT_ACTIONS[action].seconds*1000*hooks.timeScale;
+    const timer=schedule(()=>{
+      if(sessions.get(role)!==session||!member.restDrink)return;
+      member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});
+      const {before,result}=evaluate(),recipient=hooks.socket(role);
+      if(!result.ok){if(recipient)error(recipient,result.reason);return;}
+      try{hooks.save(result.state);}catch{if(recipient)error(recipient,'Не удалось сохранить заказ');return;}
+      broadcastSnapshot();hooks.all({type:'need_gain',role,label:RESORT_DRINKS[drink].name,effects:gains(before,result.state,role)});
+    },duration);
+    member.restDrink={drink,until:now()+duration,timer};hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:duration});
+  }
   function social(role:CharacterId,socket:WebSocket,message:Record<string,unknown>) {
+    if(message.type==='resort_rest_drink'){orderRestDrink(role,socket,message);return;}
     if(message.type==='social_finish'){finishSocial(role,socket,message.taskId);return;}
     if(message.type==='social_propose'){
       if(invite||socialInvite)return error(socket,'Другое приглашение уже ждёт ответа');
@@ -1002,7 +1030,7 @@ export function createHomeSessions(hooks: Hooks) {
     automatic: (role: CharacterId) => sessions.get(role)?.participants[0]?.packet.automatic === true,
     closeInvite,
     dispose() {
-      for (const session of sessions.values()) clearTimer(session.timer);
+      for (const session of new Set(sessions.values())){clearTimer(session.timer);for(const member of session.participants)clearRestDrink(member);}
       sessions.clear();
       if(conversation)clearTimer(conversation.timer);
       conversation=null;
