@@ -109,6 +109,8 @@ export type ResortCommand={type:'resort_trip';pass:ResortPass;pets?:boolean;solo
 export function resortSwimDenial(s:GameState,role:CharacterId,lake:boolean){if(lake&&weatherAt(s.clock).temp<12)return 'Для купания в озере слишком холодно';if(s.characters[role].energy<(lake?20:15))return 'Недостаточно сил для плавания';}
 export function resortSwimFrame(seconds:number,role:CharacterId,lake:boolean){const t=seconds*.38+(role==='vlad'?0:Math.PI),lane=role==='vlad'?-1:1;const w=lake?RESORT_WATER.lake:RESORT_WATER.pool,rx=lake?1.05:2.3,rz=lake?.62:.40;return {x:w.x+(lake?lane*1.65:0)+Math.sin(t)*rx,z:w.z+(lake?-2:lane*.85)+Math.cos(t)*rz,y:w.surface-.125,yaw:Math.atan2(rx*Math.cos(t),-rz*Math.sin(t))};}
 
+export const RESORT_PEDAL={seatTop:.44,centerY:.36,centerZ:.53,radius:.105,ankleLift:.055,ankleBack:.055} as const;
+export function resortPedalTarget(seconds:number,leg:0|1){const p=RESORT_PEDAL,phase=seconds*4+(leg===0?Math.PI:0);return {y:p.centerY+p.radius*Math.cos(phase)+p.ankleLift,z:p.centerZ+p.radius*Math.sin(phase)-p.ankleBack};}
 export type ResortCraft='resortSup'|'resortCatamaran';
 export function isResortCraft(a:unknown):a is ResortCraft{return a==='resortSup'||a==='resortCatamaran';}
 export function resortCraftFrame(seconds:number,kind:ResortCraft,role:CharacterId,paired=false){
@@ -118,7 +120,7 @@ export function resortCraftFrame(seconds:number,kind:ResortCraft,role:CharacterI
  const lane=kind==='resortSup'&&paired?side*.47:0;
  const bx=x+Math.cos(yaw)*lane,bz=z-Math.sin(yaw)*lane;
  const seat=kind==='resortCatamaran'?side*.43:0;
- return {x:bx,z:bz,y:lake.surface+.035,yaw,actorX:bx+Math.cos(yaw)*seat,actorZ:bz-Math.sin(yaw)*seat,deckY:lake.surface+(kind==='resortSup'?.22:.34),phase:t,kind};
+ return {x:bx,z:bz,y:lake.surface+.035,yaw,actorX:bx+Math.cos(yaw)*seat,actorZ:bz-Math.sin(yaw)*seat,deckY:lake.surface+(kind==='resortSup'?.22:.035+RESORT_PEDAL.seatTop),phase:t,kind};
 }
 
 /** Board at the real pier, make whole circuits, dock, then step back onto dry land. */

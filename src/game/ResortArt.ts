@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {cube,softCube,drum,orb,batchRigidParts,finish,type XYZ} from './ArtKit';
 import {PlantBatch,growTree,growShrub,growFlowers} from './LandscapePlants';
-import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
+import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_PEDAL,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
 import {paintGround} from './LandscapeGround';
 import {painted} from './LocationArt';
 import {drawConsoleFrame} from './ConsoleFrames';
@@ -50,11 +50,11 @@ export function buildResort(root:THREE.Group,r:Resources){
  for(const x of [-3.6,-2]){b(g,[.48,.10,.48],[x,.61,-8.8],oak,drum);b(g,[.08,.54,.08],[x,.30,-8.8],ink,drum);}
  // Separate sanitary areas: litter away from food, outdoor dog relief patch.
  const cat=RESORT_PET_ANCHORS.simba.toilet,dog=RESORT_PET_ANCHORS.verdell.toilet;
- b(g,[.82,.09,.63],[cat.x,.165,cat.z],ink,softCube);
- b(g,[.68,.04,.50],[cat.x,.23,cat.z],0xc8bc9e,softCube);
- for(const x of [-.38,.38])b(g,[.065,.19,.65],[cat.x+x,.25,cat.z],0xb6b9b1,softCube);
- for(const z of [-.29,.29])b(g,[.75,.12,.055],[cat.x,.235,cat.z+z],0xb6b9b1,softCube);
- b(g,[.70,.022,.49],[cat.x,.14,cat.z+.58],0x778783,softCube);
+ b(g,[1.15,.09,.75],[cat.x,.165,cat.z],ink,softCube);
+ b(g,[1.03,.04,.63],[cat.x,.23,cat.z],0xc8bc9e,softCube);
+ for(const x of [-.545,.545])b(g,[.065,.14,.75],[cat.x+x,.225,cat.z],0xb6b9b1,softCube);
+ for(const z of [-.345,.345])b(g,[1.04,.10,.055],[cat.x,.225,cat.z+z],0xb6b9b1,softCube);
+ b(g,[.95,.022,.49],[cat.x,.14,cat.z+.65],0x778783,softCube);
  b(g,[1.55,.09,1.35],[dog.x,.035,dog.z],0x617c4d,softCube);
  for(const x of [-.73,.73])b(g,[.11,.12,1.40],[dog.x+x,.08,dog.z],oak,softCube);
  b(g,[1.50,.12,.10],[dog.x,.08,dog.z-.63],oak,softCube);
@@ -66,7 +66,7 @@ export function buildResort(root:THREE.Group,r:Resources){
  for(const [x,z] of RESORT_TREE_GROUPS[0]){growTree(plants,x,z,seed%3?'spruce':'birch',treeScale(x,z,.90+(seed%4)*.08),seed++,true);growShrub(plants,x+.45,0,z+.55,.85,.53,.85,0,seed++);}
  for(const [x,z] of [[-15,3],[-1,1],[6,11],[7,-9],[15,11]]){growFlowers(plants,x,0,z,1.3,.35,.65,0,seed++);}
  for(const [x,z] of RESORT_TREE_GROUPS[1]){growTree(plants,x,z,seed%2?'spruce':'birch',treeScale(x,z,.88+(seed%5)*.11),seed++,true);growShrub(plants,x+.75,0,z+.55,1.25,.62,.9,0,seed++);}
- for(const [x,z] of [[6,-8],[9,-7],[14,-7],[17,-5],[18,8],[12,10],[-17,2],[-17,8],[-11,14],[-5,14]]){growShrub(plants,x,0,z,1.15,.57,.8,0,seed++);growFlowers(plants,x-.42,0,z+.38,1.4,.33,.70,0,seed++);}
+ for(const [x,z] of [[6,-8],[9,-7],[14,-7],[17,-5],[18,8],[12,10],[-18,3.8],[-17,8],[-11,14],[-5,14]]){growShrub(plants,x,0,z,1.15,.57,.8,0,seed++);growFlowers(plants,x-.42,0,z+.38,1.4,.33,.70,0,seed++);}
  for(const [x,z] of [[-19,-15],[-19,-10],[-19,-4],[-19,4],[-19,10],[-19,17],[-12,17],[-6,17],[0,17],[4,17],[10,17],[15,17],[20,17],[21,8],[21,-2],[21,-9],[20,-15],[12,-15]]){growTree(plants,x,z,seed%2?'spruce':'birch',treeScale(x,z,1.0+(seed%4)*.1),seed++,true);growShrub(plants,x-.45,0,z+.45,.85,.55,.8,0,seed++);}
  plants.attach(root,'Azure Shore planted landscaping');
  for(const [x,z] of RESORT_PATH_LIGHTS){b(g,[.13,.85,.13],[x,.43,z],ink);const glow=b(g,[.24,.20,.24],[x,.94,z],0xffe6ad,softCube);glow.material=new THREE.MeshStandardMaterial({color:0xffe6ad,emissive:0xffc475,emissiveIntensity:.75});r.materials.push(glow.material);}
@@ -129,10 +129,12 @@ export function buildResort(root:THREE.Group,r:Resources){
    b(craft,[1.55,.10,1.60],[0,.18,-.03],0xdedbd0,softCube);
    b(craft,[1.34,.10,.55],[0,.215,-.40],ink,softCube);
    for(const x of [-.43,.43]){
-    b(craft,[.65,.105,.52],[x,.25,-.08],0xa7bab2,softCube);
-    b(craft,[.65,.40,.10],[x,.44,-.34],0xa7bab2,softCube);
-    const crank=new THREE.Group();crank.name='crank';crank.position.set(x,.26,.56);craft.add(crank);
-    for(const side of [-1,1]){b(crank,[.12,.04,.18],[side*.14,side*.12,0],ink,softCube);b(crank,[.035,.13,.035],[side*.14,side*.06,0],0x9ca5a2,drum);}
+    b(craft,[.58,.16,.42],[x,.31,0],0x687d7a,softCube);
+    b(craft,[.65,.105,.52],[x,RESORT_PEDAL.seatTop-.0525,0],0xa7bab2,softCube);
+    b(craft,[.65,.40,.10],[x,RESORT_PEDAL.seatTop+.14,-.27],0xa7bab2,softCube);
+    const crank=new THREE.Group();crank.name='crank';crank.position.set(x,RESORT_PEDAL.centerY,RESORT_PEDAL.centerZ);craft.add(crank);
+    b(craft,[.095,.19,.095],[x,.265,RESORT_PEDAL.centerZ],0x718681,softCube);
+    for(const side of [-1,1]){const pedal=new THREE.Group();pedal.name='pedal';pedal.position.set(side*.14,side*RESORT_PEDAL.radius,0);crank.add(pedal);b(pedal,[.19,.04,.20],[0,0,0],ink,softCube);for(let i=0;i<3;i++)b(pedal,[.155,.008,.015],[0,.024,-.06+i*.06],0x61706e,softCube);b(crank,[.035,RESORT_PEDAL.radius,.035],[side*.14,side*RESORT_PEDAL.radius*.5,0],0x9ca5a2,drum);}
    }
    b(craft,[.06,.21,.06],[0,.35,.28],ink,drum);b(craft,[.24,.04,.045],[0,.47,.28],ink,softCube);
    b(craft,[1.55,.06,.12],[0,.36,-.92],oak,softCube);
@@ -148,7 +150,7 @@ export function buildResort(root:THREE.Group,r:Resources){
   for(const [name,craft] of craftDecks){
    const f=name==='cat'?cat:frames.find(f=>f.kind==='resortSup'&&name==='sup-'+f.role);
    craft.visible=!!f||!active;
-   if(f){craft.position.set(f.x,f.y,f.z);craft.rotation.set(.018*Math.sin(f.phase*4),f.yaw,.025*Math.cos(f.phase*3));for(const child of craft.children)if(child.name==='crank')child.rotation.x=f.pedalTime*4;}
+   if(f){craft.position.set(f.x,f.y,f.z);craft.rotation.set(.018*Math.sin(f.phase*4),f.yaw,.025*Math.cos(f.phase*3));for(const child of craft.children)if(child.name==='crank'){child.rotation.x=f.pedalTime*4;for(const pedal of child.children)if(pedal.name==='pedal')pedal.rotation.x=-child.rotation.x;}}
    else if(!active){const lake=RESORT_WATER.lake,dx=name==='cat'?0:name==='sup-vlad'?-1.45:1.45;craft.position.set(lake.x+dx,lake.surface+.035,lake.z+3.62);craft.rotation.set(0,0,0);}
   }
   const visible=frames.filter(f=>f.kind==='resortSup'||f===cat);

@@ -1,6 +1,6 @@
 import {RESORT_FEEDER_CAPACITY,RESORT_PET_ANCHORS,resortPetPortions} from '../../src/shared/resort';
 import {runPetRoutines} from '../pets';
-import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_WATER,resortSwimFrame,resortSwimDenial,resortCraftFrame,resortCraftTimeline,isResortWaterAction} from '../../src/shared/resort';
+import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_WATER,RESORT_PEDAL,resortPedalTarget,resortSwimFrame,resortSwimDenial,resortCraftFrame,resortCraftTimeline,isResortWaterAction} from '../../src/shared/resort';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {initialState} from '../../src/shared/protocol';
@@ -182,4 +182,18 @@ test('resort tub model fits its deck and includes a real water cavity',async()=>
  assert.ok(size.x<4.6&&size.z<4.6,'tub geometry must remain on its deck');
  const water=g.getObjectByName('resort-tub-water');assert.ok(water);
  assert.ok(Math.abs(water.position.y-.87)<.001);
+});
+test('catamaran pedal targets share crank geometry, stay above deck and alternate continuously',()=>{
+ const p=RESORT_PEDAL;
+ for(let t=0;t<10;t+=.025){
+  const l=resortPedalTarget(t,0),r=resortPedalTarget(t,1);
+  assert.ok(Math.abs((l.y+r.y)/2-(p.centerY+p.ankleLift))<1e-8);
+  assert.ok(Math.abs((l.z+r.z)/2-(p.centerZ-p.ankleBack))<1e-8);
+  for(const f of [l,r]){
+   assert.ok(f.y-p.ankleLift-.02>.23,'pedal must clear central deck');
+   assert.ok(Math.abs(Math.hypot(f.y-p.centerY-p.ankleLift,f.z-p.centerZ+p.ankleBack)-p.radius)<1e-8);
+  }
+  const boat=resortCraftFrame(t,'resortCatamaran','vlad',true);
+  assert.ok(Math.abs(boat.deckY-boat.y-p.seatTop)<1e-8);
+ }
 });
