@@ -1,3 +1,4 @@
+import {approachFor,stationById} from '../../src/shared/locations';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import WebSocket from 'ws';
@@ -155,5 +156,20 @@ test('two solo rests share a purchased wide sofa without reserving the same seat
   r.invite('nearTalk:day');r.advance(40000);
   assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
   r.finish('vlad');assert.ok(r.s.busy('alina'));r.finish('alina');
+ }finally{r.s.dispose();}
+});
+
+
+test('resort tub stays active after the reward cap, conversation and independent exit, until checkout',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};
+  state.world.carDriver='vlad';const st=stationById('resort','resort-tub')!;
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role));}
+  r.invite('resortTubTogether');r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  assert.ok(Math.abs(r.state().characters.vlad.comfort-50)<1e-8);
+  r.invite('nearTalk:day');r.advance(45000);assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  r.s.recheckAccess();assert.ok(r.s.busy('alina'));
+  r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('alina'));
  }finally{r.s.dispose();}
 });

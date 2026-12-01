@@ -1,3 +1,4 @@
+import {resortAccess,resortPairRest} from '../src/shared/resort';
 import {dishPickupPoint} from '../src/shared/diningSurface';
 import {workCoffeeRoute,otherResident} from '../src/shared/workCoffee';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
@@ -769,12 +770,14 @@ export function createHomeSessions(hooks: Hooks) {
       const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah'].includes(command.action);
       const hookah=command?.type==='act'&&command.actionId==='yardHookahSolo'||command?.type==='together'&&command.action==='yardHookah';
       const tableRest=command?.type==='act'&&['tableRest','sofaRest'].includes(command.actionId)||command?.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
-      if(!fixed&&!tableRest&&id===undefined)return error(socket,'Место отдыха недоступно');
+      const resort=command?.type==='together'?resortPairRest(command.action):undefined;
+      if(resort&&!resortAccess(before,role))return error(socket,'Аренда завершена');
+      if(!resort&&!fixed&&!tableRest&&id===undefined)return error(socket,'Место отдыха недоступно');
       // Credit a bounded fraction of the existing reward for actual seated time.
       const strength=restStrength(s);
       const action=command?.type==='furniture_use'?command.action:home.pair?.item;
-      if(!fixed&&!tableRest&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
-      const restCommand:TimedCommand=tableRest?command!:fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
+      if(!resort&&!fixed&&!tableRest&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
+      const restCommand:TimedCommand=resort?{type:'local_activity',station:resort.station,action:resort.action}:tableRest?command!:fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
       const next=structuredClone(before);
       accrueRest(next,s,member,strength);
       next.revision++;
@@ -784,7 +787,7 @@ export function createHomeSessions(hooks: Hooks) {
         recordCompletedActivity(next,role,restCommand);
         if(remember&&hookah)creditWeekend(next,'hookah');
         if(remember&&action==='poolFloat')creditWeekend(next,'pool');
-        if(remember&&!hookah)addRelationship(next,SOCIAL_BY_ID.get(fixed?'yardRest':'leisureTogether')!,s.cooperation!.choice);
+        if(remember&&!hookah)addRelationship(next,SOCIAL_BY_ID.get(resort&&command?.type==='together'?command.action:fixed?'yardRest':'leisureTogether')!,s.cooperation!.choice);
       }
       try{hooks.save(next);}catch{return error(socket,'Не удалось сохранить отдых');}
       if(remember)s.finishedTogether=true;
@@ -934,6 +937,10 @@ export function createHomeSessions(hooks: Hooks) {
       const member = session.participants[0].role;
       const command=session.plan.command;
       if(session.freeRest&&session.activeAt!==null){
+        if(command.type==='together'&&resortPairRest(command.action)){
+          for(const participant of [...session.participants])if(!resortAccess(hooks.state(),participant.role))cancel(participant.role,'Аренда завершена');
+          continue;
+        }
         for(const participant of [...session.participants]){
           const id=participant.packet.home?.furnitureId;
           const fixed=command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command.type==='together'&&['yardRest','yardHookah'].includes(command.action);

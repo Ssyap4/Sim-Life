@@ -65,3 +65,32 @@ test('indoor hydromassage bath has its own exclusive station and restores hygien
  }
  assert.equal(localActivity(s,'vlad','resortBath','resort-shower').ok,false);
 });
+
+test('new wellness and dining actions use actual stations, preserve the rental and reject invalid fixtures',()=>{
+ for(const [action,station,seconds] of [['resortTub','resort-tub',120],['resortSauna','resort-sauna',150],['resortDining','resort-dining',60],['resortSwing','resort-swing',60]] as const){
+  const s=trip(),st=stationById('resort',station)!;
+  for(const role of ['vlad','alina'] as const){
+   Object.assign(s.characters[role],approachFor(st,role));s.characters[role].comfort=10;
+   assert.equal(planTask({type:'local_activity',action,station})?.durationMs,seconds*1000);
+   const r=localActivity(s,role,action,station);assert.ok(r.ok);assert.ok(r.state.characters[role].comfort>10);assert.equal(r.state.money,s.money);
+   assert.equal(localActivity(s,role,action,'resort-pool').ok,false);
+   assert.ok(findRoute(approachFor(st,role),approachFor(stationById('resort','resort-exit')!,role),placeObstacles('resort'),floorFor('resort')));
+  }
+ }
+});
+test('paired wellness and dining require two guests and produce distinct routed seating anchors',()=>{
+ const s=trip();
+ for(const action of ['resortTubTogether','resortSaunaTogether','resortJacuzziTogether','resortDiningTogether','resortSwingTogether']){
+  const cmd={type:'together' as const,action};assert.equal(cooperationDenial(s,'vlad',cmd),undefined,action);assert.ok(cooperationDenial(s,'vlad',cmd,true));
+  const homes=pairScenes(s,'vlad',cmd);assert.ok(homes,action);assert.notEqual(homes.vlad.furniturePose?.x,homes.alina.furniturePose?.x);
+  assert.equal(homes.vlad.pair?.motion,'sitTalk');assert.ok(homes.vlad.furnitureSeat&&homes.alina.furnitureSeat);
+  const result=completeTogether(s,'vlad',cmd,['vlad','alina'],0,homes);assert.ok(result.ok,action);assert.equal(result.state.money,s.money);
+ }
+ s.world.places.alina='home';assert.ok(cooperationDenial(s,'vlad',{type:'together',action:'resortTubTogether'}));
+});
+test('dining room consumes a prepared grill serving, not an additional purchase',()=>{
+ const s=trip(),st=stationById('resort','resort-dining')!;s.world.resort!.cooked={pork:2};
+ Object.assign(s.characters.vlad,approachFor(st,'vlad'));s.characters.vlad.hunger=5;
+ const r=localActivity(s,'vlad','resortIndoorEat-pork',st.id);assert.ok(r.ok);
+ assert.equal(r.state.world.resort?.cooked?.pork,1);assert.equal(r.state.money,s.money);assert.ok(r.state.characters.vlad.hunger>80);
+});

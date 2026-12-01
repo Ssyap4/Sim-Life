@@ -10,7 +10,7 @@ import { PARK_TREES, type CampKit, type CampRecipe, type ParkDogVisit } from './
 import type { BasketLine, MarketCategory } from './market';
 import { COUNTER, HOME_DECOR, KITCHEN_WORK, HOME_FURNITURE, HOME_PLACEMENTS, HOUSE_ENTRY, HOME_STRUCTURE_OBSTACLES, HOME_FLOOR, HOME_YARD } from './home';
 
-import {RESORT_FLOOR,RESORT_WATER,type ResortFacility} from './resort';
+import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './resort';
 export const PLACES = {
   resort:{name:'Лазурный берег',icon:'🏝️',detail:'Премиальный загородный отдых'},
   home: { name: 'Дом', icon: '⌂', detail: 'Дом и семейный участок' },
@@ -207,12 +207,16 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('resort-shower','Душевая кабина',3.65,-12.3,1.65,1.65,{kind:'resort',facility:'shower'}),
     site('resort-indoor-bath','Ванна-джакузи',2.55,-8.85,2.25,1.5,{kind:'resort',facility:'indoorBath'}),
     site('resort-kitchen','Кухня',-2.8,-10,2.8,1.2,{kind:'resort',facility:'kitchen'}),
+    site('resort-dining','Обеденный стол в доме',RESORT_WELLNESS.dining.x,RESORT_WELLNESS.dining.z,2.4,2.1,{kind:'resort',facility:'dining'}),
     site('resort-terrace','Стол на веранде',-8,.4,2.8,3.0,{kind:'resort',facility:'terrace'}),
     site('resort-grill','Мангал',-13,.6,2.4,.85,{kind:'resort',facility:'grill'}),
     site('resort-bar','Бар',-15,5,3.0,1.1,{kind:'resort',facility:'bar'}),
     site('resort-pool','Бассейн',RESORT_WATER.pool.x,RESORT_WATER.pool.z,8.0,5.0,{kind:'resort',facility:'pool'}),
     site('resort-jacuzzi','Джакузи',-8,6,3.5,3.5,{kind:'resort',facility:'jacuzzi'}),
     site('resort-lake','Лазурное озеро',RESORT_WATER.lake.x,RESORT_WATER.lake.z,13.6,11.6,{kind:'resort',facility:'lake'},{approach:{x:13.6,z:7.25}}),
+    site('resort-sauna','Баня',RESORT_WELLNESS.sauna.x,RESORT_WELLNESS.sauna.z,4.2,3.8,{kind:'resort',facility:'sauna'}),
+    site('resort-tub','Банный чан',RESORT_WELLNESS.tub.x,RESORT_WELLNESS.tub.z,4.4,4.4,{kind:'resort',facility:'tub'}),
+    site('resort-swing','Садовые качели',RESORT_WELLNESS.swing.x,RESORT_WELLNESS.swing.z,2.6,1.8,{kind:'resort',facility:'swing'}),
     door('resort-exit','Выезд','district',-14,16.5,true),
   ],
   lake:[
