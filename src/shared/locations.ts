@@ -11,7 +11,7 @@ import type { BasketLine, MarketCategory } from './market';
 import { COUNTER, HOME_DECOR, KITCHEN_WORK, HOME_FURNITURE, HOME_PLACEMENTS, HOUSE_ENTRY, HOME_STRUCTURE_OBSTACLES, HOME_FLOOR, HOME_YARD } from './home';
 
 import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './resort';
-import { GARDEN_BEDS, GARDEN_ENTRY, GARDEN_OBSTACLES, GARDEN_TAP, GARDEN_WATER, GREENHOUSE } from './garden';
+import { GARDEN_BEDS, GARDEN_ENTRY, GARDEN_OBSTACLES, GARDEN_TAP, GARDEN_WATER, GREENHOUSE, GARDEN_SHOP_DISPLAY } from './garden';
 
 export const PLACES = {
   resort:{name:'Лазурный берег',icon:'🏝️',detail:'Премиальный загородный отдых'},
@@ -459,6 +459,8 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   if(place==='district')obstacles.push(...DISTRICT_WORLD_OBSTACLES);
   if (place === 'market') obstacles.push(CASHIER_OBSTACLE);
   if (place === 'garden-shop') obstacles.push({minX:3.34,maxX:4.16,minZ:.39,maxZ:1.04},
+    {minX:GARDEN_SHOP_DISPLAY.x-GARDEN_SHOP_DISPLAY.width/2-.26,maxX:GARDEN_SHOP_DISPLAY.x+GARDEN_SHOP_DISPLAY.width/2+.26,
+     minZ:GARDEN_SHOP_DISPLAY.z-GARDEN_SHOP_DISPLAY.depth/2-.26,maxZ:GARDEN_SHOP_DISPLAY.z+GARDEN_SHOP_DISPLAY.depth/2+.26},
     ...[[-5.34,-3.85],[5.41,-3.81],[-4.67,3.60],[4.77,3.68],[-2.15,4.42],[2.18,4.42]].map(([x,z])=>
       ({minX:x-.44,maxX:x+.44,minZ:z-.44,maxZ:z+.44})));
   for (const { x,z,w,d } of WORK_DECOR[place] ?? []) obstacles.push({

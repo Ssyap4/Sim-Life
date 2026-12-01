@@ -3986,7 +3986,7 @@ export class World {
     if(this.cameraQA&&new URLSearchParams(location.search).get('shopDetailQA')==='1'){
       const v=this.canvas.dataset.shopDetailView;
       const views:Partial<Record<PlaceId,Record<string,{target:[number,number,number];eye:[number,number,number]}>>>={
-        'garden-shop':{rear:{target:[0,.8,-.4],eye:[6.5,12.8,14]},fixture:{target:[2.93,1,-2.62],eye:[4.0,3.6,.9]}},
+        'garden-shop':{rear:{target:[0,.8,-.4],eye:[6.5,12.8,14]},samples:{target:[0,.82,-.30],eye:[2.5,3.8,3.2]},fixture:{target:[2.93,1,-2.62],eye:[4.0,3.6,.9]}},
         cafe:{rear:{target:[0,1.3,-4.05],eye:[.2,4.0,5.1]},fixture:{target:[3.5,1.05,-2.5],eye:[5.05,2.9,1.1]}},
         petshop:{rear:{target:[0,1.25,-2.85],eye:[.2,4.2,4.8]},fixture:{target:[-3.75,1.22,-2.65],eye:[-2.8,2.8,.65]}},
         clothing:{rear:{target:[0,1.15,-3.65],eye:[.5,4.1,5.3]},fixture:{target:[-3.75,.95,-2.55],eye:[-2.75,3.0,1.25]}},

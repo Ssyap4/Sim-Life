@@ -11,7 +11,7 @@ import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
 const out='/tmp/simourhome-greenhouse-polish';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'greenhouse-polish-'));let browser,server,page;
-const errors=[],metrics={};
+const errors=[],metrics={},decorOnly=process.argv.includes('--decor-only');
 try{
  let s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.clock.day=96;s.clock.minute=750;
  const g=s.garden;g.installed=true;g.equipment={kit:true,can:true,hose:true};g.seeds.tomato=4;g.fertilizer.universal=8;
@@ -54,6 +54,7 @@ try{
  assert.equal(await page.locator('.garden-bed-progress').count(),8);
  const layout=await page.locator('.garden-options').evaluate(el=>({scroll:el.scrollWidth,client:el.clientWidth}));
  assert.ok(layout.scroll<=layout.client+2,JSON.stringify(layout));await shot('03-greenhouse-overview');
+ if(!decorOnly){
  await page.locator('.garden-primary button').first().click();
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='task_started'&&p.role==='vlad'&&p.command?.action==='water'),undefined,{timeout:15000});
  await page.waitForTimeout(2000);await shot('04-watering');
@@ -64,9 +65,11 @@ try{
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.activity==='garden',undefined,{timeout:25000});
  await page.waitForTimeout(1300);await shot('05-harvest');
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&!p.state?.garden?.beds[0].plant),undefined,{timeout:20000});
+ }
  await page.close();
  page=await login('alina','garden-shop');
  await view('shopDetailView','rear');await shot('06-shop-interior');
+ if(decorOnly){await view('shopDetailView','samples');await shot('09-sample-island');}
  await view('shopDetailView','fixture');await shot('07-equipment-display');
  await send({type:'approach',place:'garden-shop',station:'garden-equipment'});
  await page.locator('.garden-product').first().waitFor({state:'visible',timeout:20000});await shot('08-equipment-menu');

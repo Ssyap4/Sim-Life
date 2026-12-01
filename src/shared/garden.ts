@@ -2,6 +2,9 @@ import type { Point } from './locations';
 import type { IngredientId } from './food';
 
 export const GARDEN_DAY = 1440;
+// The shop's low sample display is not a new purchase station.
+// One shared footprint keeps the art and both navigation implementations aligned.
+export const GARDEN_SHOP_DISPLAY={x:0,z:-.30,width:1.16,depth:2.08} as const;
 export const GREENHOUSE = { x: -10.6, z: 10.77, width: 5.7, depth: 9, bedWidth: 1.41, bedDepth: 1.52 };
 export const GARDEN_ENTRY = { x: GREENHOUSE.x, z: 15.92 };
 export const GARDEN_TAP = { x: GREENHOUSE.x + 1.07, z: 14.51 };

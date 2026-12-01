@@ -20,3 +20,12 @@ Physical-device FPS and post-polish visual comparison are pending. Original scre
 - The central vine and first fruit face the aisle; the picking target is the actual fruit position. The basket is held in front of the hip and the picking hand returns to its real rim.
 - Tested the shipped GLB rigs for both characters, both watering tools, all eight beds and both fruit crops, tool cleanup and finite transforms. No changes to task timing, navmesh or game economy in this pass.
 - Reproducible browser scenario: scripts/qa-greenhouse-polish.mjs (one synthetic household, eight captures). Physical FPS still requires a phone.
+
+## Decor and route pass
+
+The motion browser scenario at 098319e succeeded (Actions run 46757154905, eight real captures). Inspected the captures and metrics. The overall greenhouse interior frame used 149 draw calls; shop overview 43, equipment close-up 30. These are whole-scene measurements, not comparable FPS measurements or an isolated greenhouse delta.
+
+- Smaller side-mounted greenhouse plaque, hidden in close action views; eight numbered aisle-facing bed markers in the existing timber batch.
+- Low central sample display in the garden shop with seed packets, seedlings and drip fittings. No new purchase stations, prices, lights or game-state fields.
+- Shared display dimensions drive rendering and collision. Every ordered pair of old shop approaches, entrance and meeting points is reachable for both residents; no home navigation changes.
+- TypeScript and 16/16 focused garden tests passed. A decor-only capture mode skips unchanged task animations.

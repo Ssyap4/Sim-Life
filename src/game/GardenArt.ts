@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {
-  CROPS, CROP_IDS, GARDEN_BEDS, GARDEN_ENTRY, GARDEN_TAP, GREENHOUSE, gardenStage, gardenWet,
+  CROPS, CROP_IDS, GARDEN_BEDS, GARDEN_ENTRY, GARDEN_TAP, GREENHOUSE, GARDEN_SHOP_DISPLAY, gardenStage, gardenWet,
   type CropId, type GardenState,
 } from '../shared/garden';
 
@@ -286,7 +286,8 @@ export function buildGardenArt(scene:THREE.Group | THREE.Scene,track:(id:string,
   roofParts.mesh(roof);
   for(const side of [west,east,north,south,roof])batchGlass(side);
   fixed.mesh(installed);
-  const greenhouseSign=label(south,'Домашняя теплица','ОВОЩИ И ПРЯНЫЕ ТРАВЫ',1.64,.36,0,2.33,4.55);
+  const greenhouseSign=label(south,'Домашняя теплица','ОВОЩИ И ПРЯНЫЕ ТРАВЫ',1.22,.25,-1.87,1.62,4.55);
+  const entrancePlaque=south.children.at(-1)!;entrancePlaque.name='Greenhouse entrance plaque';
 
   const support=new Shapes(),tap=new THREE.Group();
   tap.position.set(GARDEN_TAP.x-GREENHOUSE.x,0,GARDEN_TAP.z-GREENHOUSE.z);
@@ -352,7 +353,14 @@ export function buildGardenArt(scene:THREE.Group | THREE.Scene,track:(id:string,
       trim.add(pebble,i%3?0x765643:0x9a7757,Math.sin(i*17.82+index)*.576,.475,Math.cos(i*13.31+index)*.635,.031+(i%3)*.008,.016,.027);
     }
     trim.block(0xa9946c,-bed.side*.50,.625,-.60,.027,.29,.037);
-    trim.block(0xe4d2a2,-bed.side*.50,.754,-.60,.19,.095,.032);
+    const markerX=-bed.side*.50,markerZ=-.60;
+    // Numbered aisle-facing markers; digits share the timber batch (no textures).
+    trim.block(0xe4d2a2,markerX,.754,markerZ,.032,.105,.15);
+    const digitSegments=['bc','abdeg','abcdg','bcfg','acdfg','acdefg','abc','abcdefg'][index];
+    const segments=[['a',0,.034,.054,.010],['b',.031,.017,.010,.030],['c',.031,-.017,.010,.030],
+      ['d',0,-.034,.054,.010],['e',-.031,-.017,.010,.030],['f',-.031,.017,.010,.030],['g',0,0,.054,.010]] as const;
+    for(const [id,dz,dy,w,h] of segments)if(digitSegments.includes(id))
+      trim.block(0x415b48,markerX-bed.side*.019,.754+dy,markerZ+bed.side*dz,.006,h,w);
     timberBeds.merge(trim,g.position.x,g.position.z);
     soilTransform.position.copy(g.position);soilTransform.position.y=.36;
     soilTransform.scale.set(w-.146,.24,d-.143);
@@ -390,6 +398,8 @@ export function buildGardenArt(scene:THREE.Group | THREE.Scene,track:(id:string,
       const cut=angle>=.55;
       east.visible=!cut||x<0;west.visible=!cut||x>=0;
       south.visible=!cut||z<0;north.visible=!cut||z>=0;
+      // Preserve the exterior plaque, but remove it from close action views.
+      entrancePlaque.visible=Math.hypot(x,z)>7.4;
     },
     dispose(){
       projectSign.texture.dispose();projectSign.material.dispose();
@@ -636,6 +646,40 @@ export function buildGardenShop(shell:THREE.Group,textures:THREE.Texture[],mater
       s.add(leaf,i%2?0x588965:0x7c9a65,x+dx,y,z+dz,.233,.22,.16,0,a,.5);
       if(i%4===0)s.add(bulb,0xc68a73,x+dx,y+.051,z+dz,.053,.042,.053);
     }
+  }
+  // A low double-sided sample island, leaving both shopping aisles open.
+  const display=GARDEN_SHOP_DISPLAY,dx=display.x,dz=display.z,w=display.width,d=display.depth;
+  s.block(0x41685a,dx,.38,dz,w-.12,.66,d-.12);
+  s.block(0xb69b77,dx,.745,dz,w,.095,d);
+  s.block(0x83694e,dx,.095,dz,w-.06,.13,d-.06);
+  for(const side of [-1,1]){
+    for(let i=0;i<13;i++)s.block(0x668674,dx+side*(w/2-.042),.39,dz+(i-6)*.14,.026,.55,.033);
+    for(const oz of [-.55,.55])s.block(0xa58c68,dx+side*.28,.23,dz+oz,.37,.11,.73);
+  }
+  // Sample seed packets, propagation trays and a miniature drip demonstration.
+  for(const oz of [-.66,-.16]){
+    s.block(0x72583e,dx,.825,dz+oz,.92,.07,.39);
+    for(let i=0;i<4;i++){
+      const crop=CROP_IDS[(i+(oz<-.5?0:4))%CROP_IDS.length],x=dx+(i-1.5)*.212;
+      s.block(0xeadcc0,x,.961,dz+oz,.162,.232,.038,-.06);
+      s.block(CROPS[crop].color,x,.953,dz+oz+.024,.115,.125,.009,-.06);
+      s.block(0x577d53,x,1.035,dz+oz+.024,.126,.024,.009,-.06);
+    }
+  }
+  s.block(0x745a41,dx,.84,dz+.48,.91,.105,.64);
+  s.block(0x4c3a2d,dx,.905,dz+.48,.83,.03,.55);
+  for(const sx of [-.26,0,.26])for(const sz of [.31,.59]){
+    s.add(tube,0x92755a,dx+sx,.97,dz+sz,.105,.13,.105,0,0,Math.PI);
+    s.add(round,0x564437,dx+sx,1.035,dz+sz,.079,.014,.079);
+    for(let k=0;k<4;k++){
+      const a=k*Math.PI/2+sx;
+      s.add(leaf,k%2?0x75a161:0x538652,dx+sx+Math.sin(a)*.045,1.10,dz+sz+Math.cos(a)*.045,.084,.085,.043,0,a,.34);
+    }
+  }
+  s.bar(0x324742,dx-.40,.93,dz+.79,dx+.40,.93,dz+.79,.022);
+  for(const sx of [-.26,0,.26]){
+    s.bar(0x324742,dx+sx,.93,dz+.79,dx+sx,.93,dz+.62,.014);
+    s.block(0xc3a068,dx+sx,.945,dz+.62,.044,.035,.038);
   }
   s.mesh(shell);
   batchGlass(shell);
