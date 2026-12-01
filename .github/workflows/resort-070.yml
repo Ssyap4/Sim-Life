@@ -2,6 +2,11 @@ name: SimOurHome 0.70 Azure Shore
 on:
   push:
     branches: [feat/azure-resort-070, feat/azure-resort-renovation]
+    paths-ignore:
+      - 'scripts/qa-resort-checkout.mjs'
+      - '.github/workflows/resort-checkout.yml'
+      - '.github/workflows/resort-070.yml'
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
