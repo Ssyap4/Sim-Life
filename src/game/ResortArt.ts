@@ -85,10 +85,57 @@ export function buildResort(root:THREE.Group,r:Resources){
  const waiter=marketCashier(r,{title:'Официант',color:0x344c50,shirt:0xf8efdf,animated:true});waiter.visible=false;root.add(waiter);const tray=new THREE.Group();tray.position.set(0,.96,.36);waiter.add(tray);b(tray,[.58,.04,.35],[0,0,0],ink,softCube);for(const x of [-.15,.15]){b(tray,[.22,.025,.22],[x,.035,0],cream,drum);b(tray,[.18,.075,.18],[x,.075,0],stone,softCube);}batchRigidParts(tray,true);
  const plates=new Map<string,THREE.Group>();for(const meal of Object.keys(RESORT_MEAL_DISHES) as ResortMeal[])for(const role of ['vlad','alina'] as const){const group=new THREE.Group();group.name='Served '+meal+' '+role;group.visible=false;group.position.set(-8+(role==='vlad'?-.80:.80),.872,.4);for(let i=0;i<3;i++){const dish=new THREE.Group();dish.position.set(i===0?0:i===1?-.30:.30,0,i===0?.12:-.22);selectIndoorDish(dish,RESORT_MEAL_DISHES[meal][i]);group.add(dish);}root.add(group);plates.set(meal+role,group);}
  const skewers=new Map<ResortGrill,THREE.Group>();for(const [id,d] of Object.entries(RESORT_GRILL)){const group=new THREE.Group();group.position.set(-13,1.10,.6);for(let i=0;i<4;i++){const x=-.48+i*.30;b(group,[.025,.025,.70],[x,0,0],stone);for(let j=0;j<4;j++){const z=-.21+j*.14;b(group,[.14,.085,.11],[x,.045,z],d.color,softCube);b(group,[.11,.008,.018],[x,.090,z],0x644331);}}batchRigidParts(group,true);group.visible=false;root.add(group);skewers.set(id as ResortGrill,group);}
+ // Two boards and one shared pedal catamaran, with separate moving rig and water wake.
+ const craftDecks=new Map<string,THREE.Group>();
+ const deck=(name:string,kind:'sup'|'cat',color:number)=>{
+  const craft=new THREE.Group();craft.name=name;root.add(craft);
+  if(kind==='sup'){
+   b(craft,[.74,.135,2.38],[0,.068,0],cream,softCube);
+   b(craft,[.67,.055,2.20],[0,.133,0],color,softCube);
+   b(craft,[.53,.022,1.30],[0,.169,-.08],0x526560,softCube);
+   for(let i=0;i<6;i++)b(craft,[.49,.008,.018],[0,.183,-.59+i*.19],0x9aa99e);
+   b(craft,[.16,.038,.045],[0,.19,.09],ink,softCube);
+   for(const z of [.77,.92])b(craft,[.42,.022,.035],[0,.169,z],ink,softCube);
+   b(craft,[.045,.13,.22],[0,-.045,-.81],ink,softCube);
+  }else{
+   for(const x of [-.67,.67]){
+    b(craft,[.56,.30,2.32],[x,.12,0],color,softCube);
+    b(craft,[.53,.075,2.10],[x,.28,0],cream,softCube);
+    b(craft,[.32,.08,.19],[x,.34,.82],ink,softCube);
+   }
+   b(craft,[1.55,.10,1.60],[0,.18,-.03],0xdedbd0,softCube);
+   b(craft,[1.34,.10,.55],[0,.215,-.40],ink,softCube);
+   for(const x of [-.43,.43]){
+    b(craft,[.65,.105,.52],[x,.25,-.08],0xa7bab2,softCube);
+    b(craft,[.65,.40,.10],[x,.44,-.34],0xa7bab2,softCube);
+    const crank=new THREE.Group();crank.name='crank';crank.position.set(x,.26,.56);craft.add(crank);
+    for(const side of [-1,1]){b(crank,[.12,.04,.18],[side*.14,side*.12,0],ink,softCube);b(crank,[.035,.13,.035],[side*.14,side*.06,0],0x9ca5a2,drum);}
+   }
+   b(craft,[.06,.21,.06],[0,.35,.28],ink,drum);b(craft,[.24,.04,.045],[0,.47,.28],ink,softCube);
+   b(craft,[1.55,.06,.12],[0,.36,-.92],oak,softCube);
+  }
+  batchRigidParts(craft,true,true);craftDecks.set(name,craft);return craft;
+ };
+ deck('sup-vlad','sup',0x328c92);deck('sup-alina','sup',0xc18d79);deck('cat','cat',0x527e85);
+ const wakeGeo=new THREE.RingGeometry(.72,.79,40),wakeMat=new THREE.MeshBasicMaterial({color:0xc2e6df,transparent:true,opacity:.26,depthWrite:false,side:THREE.DoubleSide});r.materials.push(wakeMat);
+ const wakes=Array.from({length:3},()=>{const m=new THREE.Mesh(wakeGeo,wakeMat);m.rotation.x=-Math.PI/2;m.visible=false;root.add(m);return m;});
+ const animateCrafts=(t:number)=>{
+  const frames=(root.userData.resortCraftFrames??[]) as (ReturnType<typeof import('../shared/resort').resortCraftTimeline>&{role:'vlad'|'alina';paired:boolean})[];
+  const active=frames.length>0,cat=frames.find(f=>f.kind==='resortCatamaran');
+  for(const [name,craft] of craftDecks){
+   const f=name==='cat'?cat:frames.find(f=>f.kind==='resortSup'&&name==='sup-'+f.role);
+   craft.visible=!!f||!active;
+   if(f){craft.position.set(f.x,f.y,f.z);craft.rotation.set(.018*Math.sin(f.phase*4),f.yaw,.025*Math.cos(f.phase*3));for(const child of craft.children)if(child.name==='crank')child.rotation.x=f.pedalTime*4;}
+   else if(!active){const lake=RESORT_WATER.lake,dx=name==='cat'?0:name==='sup-vlad'?-1.45:1.45;craft.position.set(lake.x+dx,lake.surface+.035,lake.z+3.62);craft.rotation.set(0,0,0);}
+  }
+  const visible=frames.filter(f=>f.kind==='resortSup'||f===cat);
+  for(let i=0;i<wakes.length;i++){const f=visible[i],w=wakes[i];w.visible=!!f&&!f.walking;if(f){w.position.set(f.x-Math.sin(f.yaw)*.85,RESORT_WATER.lake.surface+.008,f.z-Math.cos(f.yaw)*.85);w.scale.set(1+.12*Math.sin(t*2),1.35,1);}}
+ };
+ animateCrafts(0);
  const steamMat=new THREE.MeshBasicMaterial({color:0xf8f5e9,transparent:true,opacity:.16,depthWrite:false});r.materials.push(steamMat);
  const steamGeo=new THREE.SphereGeometry(1,8,5),steamDummy=new THREE.Object3D();
  const steamGroups=(['sauna','tub'] as const).map(kind=>{const mesh=new THREE.InstancedMesh(steamGeo,steamMat,22);mesh.name='Wellness steam '+kind;mesh.visible=false;mesh.frustumCulled=false;root.add(mesh);return {kind,mesh};});
- let night=0,lastProgress=-1,from=0,lastKey='';return {animate:(t:number)=>{water.forEach(m=>updateWater(m,t,night));const tub=root.getObjectByName("resort-tub-water") as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(tub)updateWater(tub.material,t,night);for(const {kind,mesh} of steamGroups){const active=Object.values(root.userData.resortWellness??{}).includes(kind==="sauna"?"resortSauna":"resortTub");mesh.visible=active;if(!active)continue;const c=RESORT_WELLNESS[kind];for(let i=0;i<22;i++){const p=(t*.24+i*.137)%1,a=i*2.39996;steamDummy.position.set(c.x+Math.cos(a)*(.25+p*.65),.9+p*1.6,c.z+Math.sin(a)*(.25+p*.65));steamDummy.scale.set(.12+p*.36,.08+p*.23,.12+p*.36);steamDummy.updateMatrix();mesh.setMatrixAt(i,steamDummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}const users=root.userData.resortWaterUsers as {x:number;z:number;y:number}[]|undefined;for(const [i,mesh] of ripples.children.entries()){const u=users?.[Math.floor(i/4)],p=(t*.69+i*.25)%1;mesh.visible=!!u;if(u){mesh.position.set(u.x,u.y+.008,u.z);mesh.scale.setScalar(.24+p*.73);rippleMats[i].opacity=.30*(1-p);}}const shower=Object.keys(root.userData.resortShowers??{}).length>0;for(const [i,m] of showerDrops.children.entries()){m.visible=shower;m.position.set(3.65+((i%5)-2)*.08,1.94-((t*2.7+i*.117)%1)*1.75,-12.5+(Math.floor(i/5)-2)*.07);}const active=!!root.userData.resortJacuzzi;for(const [i,mesh] of jets.children.entries()){const p=(t*1.1+i*.061)%1,a=i*Math.PI/8;mesh.visible=active;mesh.position.set(-8+Math.cos(a)*(.75+p*.24),.536+p*.08,6+Math.sin(a)*(.75+p*.24));}const play=root.userData.resortMedia as {id:string;started:number;match?:ConsoleMatch}|undefined,media=resortMedia(play?.id),elapsed=play?Math.max(0,t-play.started):0,frame=media?Math.floor(elapsed*12):-1;if(ctx&&tex&&frame!==lastFrame){lastFrame=frame;if(media?.game)drawConsoleFrame(ctx,media.game,elapsed,play?.match);else if(media?.selection)drawNamedMedia(ctx,media.selection,elapsed);else{ctx.fillStyle='#192b32';ctx.fillRect(0,0,256,144);ctx.fillStyle='#c8e3dc';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('ЛАЗУРНЫЙ БЕРЕГ',128,61);ctx.font='12px sans-serif';ctx.fillText('NETFLIX  ·  NINTENDO',128,90);}tex.needsUpdate=true;}const service=root.userData.resortService as ReturnType<typeof resortService>;const key=service?.key??'';if(key!==lastKey){lastProgress=-1;lastKey=key;}if(service&&service.progress!==lastProgress){lastProgress=service.progress;from=t;}waiter.visible=!!service&&!service.served; if(waiter.visible&&service){const p=Math.min(.99,service.progress+Math.max(0,t-from)/12);const x=-14+5.25*p,z=3.25-1.9*p;waiter.position.set(x,.04+Math.abs(Math.sin(t*7))*.035,z);waiter.rotation.y=Math.PI/2+.35;const arms=waiter.userData.motion.arms as THREE.Group[];for(const arm of arms)arm.rotation.x=-.19;}
+ let night=0,lastProgress=-1,from=0,lastKey='';return {animate:(t:number)=>{water.forEach(m=>updateWater(m,t,night));animateCrafts(t);const tub=root.getObjectByName("resort-tub-water") as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(tub)updateWater(tub.material,t,night);for(const {kind,mesh} of steamGroups){const active=Object.values(root.userData.resortWellness??{}).includes(kind==="sauna"?"resortSauna":"resortTub");mesh.visible=active;if(!active)continue;const c=RESORT_WELLNESS[kind];for(let i=0;i<22;i++){const p=(t*.24+i*.137)%1,a=i*2.39996;steamDummy.position.set(c.x+Math.cos(a)*(.25+p*.65),.9+p*1.6,c.z+Math.sin(a)*(.25+p*.65));steamDummy.scale.set(.12+p*.36,.08+p*.23,.12+p*.36);steamDummy.updateMatrix();mesh.setMatrixAt(i,steamDummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}const users=root.userData.resortWaterUsers as {x:number;z:number;y:number}[]|undefined;for(const [i,mesh] of ripples.children.entries()){const u=users?.[Math.floor(i/4)],p=(t*.69+i*.25)%1;mesh.visible=!!u;if(u){mesh.position.set(u.x,u.y+.008,u.z);mesh.scale.setScalar(.24+p*.73);rippleMats[i].opacity=.30*(1-p);}}const shower=Object.keys(root.userData.resortShowers??{}).length>0;for(const [i,m] of showerDrops.children.entries()){m.visible=shower;m.position.set(3.65+((i%5)-2)*.08,1.94-((t*2.7+i*.117)%1)*1.75,-12.5+(Math.floor(i/5)-2)*.07);}const active=!!root.userData.resortJacuzzi;for(const [i,mesh] of jets.children.entries()){const p=(t*1.1+i*.061)%1,a=i*Math.PI/8;mesh.visible=active;mesh.position.set(-8+Math.cos(a)*(.75+p*.24),.536+p*.08,6+Math.sin(a)*(.75+p*.24));}const play=root.userData.resortMedia as {id:string;started:number;match?:ConsoleMatch}|undefined,media=resortMedia(play?.id),elapsed=play?Math.max(0,t-play.started):0,frame=media?Math.floor(elapsed*12):-1;if(ctx&&tex&&frame!==lastFrame){lastFrame=frame;if(media?.game)drawConsoleFrame(ctx,media.game,elapsed,play?.match);else if(media?.selection)drawNamedMedia(ctx,media.selection,elapsed);else{ctx.fillStyle='#192b32';ctx.fillRect(0,0,256,144);ctx.fillStyle='#c8e3dc';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('ЛАЗУРНЫЙ БЕРЕГ',128,61);ctx.font='12px sans-serif';ctx.fillText('NETFLIX  ·  NINTENDO',128,90);}tex.needsUpdate=true;}const service=root.userData.resortService as ReturnType<typeof resortService>;const key=service?.key??'';if(key!==lastKey){lastProgress=-1;lastKey=key;}if(service&&service.progress!==lastProgress){lastProgress=service.progress;from=t;}waiter.visible=!!service&&!service.served; if(waiter.visible&&service){const p=Math.min(.99,service.progress+Math.max(0,t-from)/12);const x=-14+5.25*p,z=3.25-1.9*p;waiter.position.set(x,.04+Math.abs(Math.sin(t*7))*.035,z);waiter.rotation.y=Math.PI/2+.35;const arms=waiter.userData.motion.arms as THREE.Group[];for(const arm of arms)arm.rotation.x=-.19;}
  for(const [id,group] of plates){group.visible=!!service?.served&&service.remaining.some(role=>id===service.meal+role);if(group.visible){const role=id.endsWith('vlad')?'vlad':'alina';group.children[0].visible=!root.userData.resortDining?.[role];}}const grilling=Object.values(root.userData.resortGrill??{});for(const [id,group] of skewers)group.visible=grilling.includes(id);},setNight:(n:boolean)=>{night=n?1:0;poolMat.opacity=n?.75:0;}};
 }
 export function resortStation(s:Station,r:Resources){

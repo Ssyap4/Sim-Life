@@ -89,7 +89,7 @@ import { adjustHeight, protectCameraFloor, HEIGHT_MAX_POLAR } from './CameraHeig
 import { CanvasGestureGate, type PointerContact } from './CanvasGestureGate';
 import {groomingStage,isGroomAction,type GroomAction} from '../shared/grooming';
 import {groomAnchor} from './GroomingArt';
-import {RESORT_ACTIONS,RESORT_GRILL,RESORT_DRINKS,RESORT_MEAL_DISHES,resortMedia,resortService,isResortAction,resortSwimFrame} from '../shared/resort';
+import {RESORT_ACTIONS,RESORT_GRILL,RESORT_DRINKS,RESORT_MEAL_DISHES,resortMedia,resortService,isResortAction,resortSwimFrame,isResortCraft,resortCraftTimeline} from '../shared/resort';
 import { frameTiming,advanceActiveVisualClock,type ActiveVisualClock } from './FrameTiming';
 import { StableModelParts } from './StableModelParts';
 import { petStepPace } from './PetMotion';
@@ -1457,7 +1457,7 @@ export class World {
     const stage=this.pairStages.get(role), home=this.homeTasks.get(role), pair=home?.pair;
     if(!stage?.active||!stage.arrived||stage.playing||!pair)return;
     const other=role==='vlad'?'alina':'vlad', opposite=this.pairStages.get(other);
-    if((isContact(pair.motion)||pair.motion==='console'||pair.motion==='resortMedia'||pair.motion==='venue'||pair.motion==='badminton'||pair.item==='pingPong')&&opposite&&(!opposite.active||!opposite.arrived))return;
+    if((isResortCraft(pair.item)||isContact(pair.motion)||pair.motion==='console'||pair.motion==='resortMedia'||pair.motion==='venue'||pair.motion==='badminton'||pair.item==='pingPong')&&opposite&&(!opposite.active||!opposite.arrived))return;
     stage.playing=true;
     const actor=this.actors[role], partner=this.actors[other];
     const focus=pair.target?new THREE.Vector3(pair.target.x,0,pair.target.z):undefined;
@@ -1471,6 +1471,7 @@ export class World {
       if(station&&station.action.kind!=='badminton')this.sitAt(role,station);
       else if(focus)actor.faceTowards(focus);
     }else if(focus)actor.faceTowards(focus);
+    if(pair.place==='resort'&&isResortCraft(pair.item)){this.startResortCraft(role,pair.item,true);return;}
     if(pair.place==='resort'&&pair.motion==='sitTalk'&&home.furniturePose){
       const p=home.furniturePose;
       const seat=pair.item==='resortTub'?.50:pair.item==='resortSauna'?.67:pair.item==='resortJacuzzi'?.45:pair.item==='resortSwing'?.58:.45;
@@ -1607,6 +1608,12 @@ export class World {
     }
   }
 
+  private startResortCraft(role:CharacterId,kind:import('../shared/resort').ResortCraft,paired:boolean){
+    const actor=this.actors[role],f=resortCraftTimeline(0,kind,role,paired);
+    actor.setFurniturePose('idle',new THREE.Vector3(f.actorX,f.actorY,f.actorZ),Math.PI);
+    actor.snapFurnitureOffset();actor.playDomesticActivity(kind);actor.resortCraftStage(true);
+  }
+
   private startPoolMotion(role:CharacterId,mode:'poolFloat'|'poolSwim',home:HomePresentation):void{
     const p=home.furniturePose;if(!p)return;
     const actor=this.actors[role];
@@ -1686,7 +1693,8 @@ export class World {
         if(arrivalGroup!==undefined){if(isDogAgility(command.action))this.agilityResidentArrived=true;else this.homeArrived.add(role);}
         if(station.action.kind==='resort'&&isResortAction(command.action)){
           const x=station.center.x,z=station.center.z,offset=role==='vlad'?-.8:.8;
-          if(command.action==='resortPool'||command.action==='resortLake'){const f=resortSwimFrame(0,role,command.action==='resortLake');actor.setFurniturePose('idle',new THREE.Vector3(f.x,f.y,f.z),f.yaw);actor.playDomesticActivity('spaSwim');}
+          if(isResortCraft(command.action)){this.startResortCraft(role,command.action,false);}
+          else if(command.action==='resortPool'||command.action==='resortLake'){const f=resortSwimFrame(0,role,command.action==='resortLake');actor.setFurniturePose('idle',new THREE.Vector3(f.x,f.y,f.z),f.yaw);actor.playDomesticActivity('spaSwim');}
           else if(command.action==='resortJacuzzi'){actor.setSpaSeat(x+offset,z-.7,.45,0);if(this.remote)(this.remote.root.userData.resortJacuzziRoles??={})[role]=true;}
           else if(command.action==='resortTub'||command.action==='resortSauna'){
             actor.setSpaSeat(x+offset,z+(command.action==='resortTub'?-.43:-.85),command.action==='resortTub'?.50:.67,0);
@@ -3571,6 +3579,7 @@ export class World {
           actor.setTennisFrame(p.x,p.z,f.hit,target);
         }
       }
+      if(this.place==='resort'&&isResortCraft(actor.audioMotion().activity)){const motion=actor.audioMotion(),kind=motion.activity as import('../shared/resort').ResortCraft,paired=isResortCraft(this.homeTasks.get(id)?.pair?.item);const other=id==='vlad'?'alina':'vlad',otherMotion=this.actors[other].audioMotion(),t=paired&&otherMotion.activity===kind?Math.min(motion.activityTime,otherMotion.activityTime):motion.activityTime;const f=resortCraftTimeline(t,kind,id,paired);actor.resortCraftStage(f.walking);actor.updateWaterAnchor(this.framePartPosition.set(f.actorX,kind==='resortCatamaran'&&!f.walking?actor.resortSeatOffset(f.actorY):f.actorY,f.actorZ),f.walking?(t<3?Math.PI:0):f.yaw,f.walking);}
       if(this.place==='resort'&&actor.audioMotion().activity==='spaSwim'){const f=resortSwimFrame(actor.audioMotion().activityTime,id,actor.root.position.x>6);actor.updateWaterAnchor(this.framePartPosition.set(f.x,f.y,f.z),f.yaw);}
       if(this.place==='lake'&&actor.audioMotion().activity==='spaSwim'){const f=lakeSwimFrame(actor.audioMotion().activityTime,id);actor.updateWaterAnchor(this.framePartPosition.set(f.x,f.y,f.z),f.yaw);}
       if(this.place==='spa'&&actor.audioMotion().activity==='spaSwim'&&this.remote?.root.userData.spaWaterUsers?.[id]==='spa-pool'){
@@ -4117,7 +4126,7 @@ export class World {
       }
       this.remote.root.userData.spaGuests=guests;
     }
-    if(this.place==='resort'&&this.remote){const data=this.remote.root.userData;data.resortWaterUsers=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible&&this.actors[r].audioMotion().activity==='spaSwim').map(r=>{const actor=this.actors[r],f=resortSwimFrame(actor.audioMotion().activityTime,r,actor.root.position.x>6);return {x:f.x,z:f.z,y:actor.root.position.x>6?.10:.235};});data.resortJacuzzi=Object.keys(data.resortJacuzziRoles??{}).length>0;const pivot=this.remote.stations.get('resort-swing')?.getObjectByName('resort-swing-pivot');if(pivot)pivot.rotation.x=(['vlad','alina'] as const).some(r=>this.actors[r].root.visible&&this.actors[r].isParkSwing())?Math.sin(this.visualSeconds*1.7)*.15:0;}
+    if(this.place==='resort'&&this.remote){const data=this.remote.root.userData;data.resortCraftFrames=(['vlad','alina'] as const).flatMap(role=>{const actor=this.actors[role],m=actor.audioMotion();if(!actor.root.visible||!isResortCraft(m.activity))return [];const paired=isResortCraft(this.homeTasks.get(role)?.pair?.item),o=this.actors[role==='vlad'?'alina':'vlad'].audioMotion(),t=paired&&o.activity===m.activity?Math.min(o.activityTime,m.activityTime):m.activityTime;return [{role,paired,...resortCraftTimeline(t,m.activity,role,paired)}];});data.resortWaterUsers=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible&&this.actors[r].audioMotion().activity==='spaSwim').map(r=>{const actor=this.actors[r],f=resortSwimFrame(actor.audioMotion().activityTime,r,actor.root.position.x>6);return {x:f.x,z:f.z,y:actor.root.position.x>6?.10:.235};});data.resortJacuzzi=Object.keys(data.resortJacuzziRoles??{}).length>0;const pivot=this.remote.stations.get('resort-swing')?.getObjectByName('resort-swing-pivot');if(pivot)pivot.rotation.x=(['vlad','alina'] as const).some(r=>this.actors[r].root.visible&&this.actors[r].isParkSwing())?Math.sin(this.visualSeconds*1.7)*.15:0;}
     const salon=this.remote?.root.userData.salonAction;if(salon?.clock){salon.elapsed=advanceActiveVisualClock(salon.clock,now,this.paused);this.actors[salon.role as CharacterId].syncSalonElapsed(salon.elapsed);}
     this.remote?.animate?.(this.visualSeconds);
     if(this.place==='fitness'&&this.remote){

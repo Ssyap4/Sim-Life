@@ -1,4 +1,4 @@
-import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_WATER,resortSwimFrame,resortSwimDenial,isResortWaterAction} from '../../src/shared/resort';
+import {RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_WATER,resortSwimFrame,resortSwimDenial,resortCraftFrame,resortCraftTimeline,isResortWaterAction} from '../../src/shared/resort';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {initialState} from '../../src/shared/protocol';
@@ -93,4 +93,42 @@ test('dining room consumes a prepared grill serving, not an additional purchase'
  Object.assign(s.characters.vlad,approachFor(st,'vlad'));s.characters.vlad.hunger=5;
  const r=localActivity(s,'vlad','resortIndoorEat-pork',st.id);assert.ok(r.ok);
  assert.equal(r.state.world.resort?.cooked?.pork,1);assert.equal(r.state.money,s.money);assert.ok(r.state.characters.vlad.hunger>80);
+});
+
+test('SUP and catamaran use independent water lanes, distinct tandem seats and one shared resource',()=>{
+ const lake=RESORT_WATER.lake;
+ for(const kind of ['resortSup','resortCatamaran'] as const)for(let t=0;t<120;t+=.25){
+  const v=resortCraftFrame(t,kind,'vlad',true),a=resortCraftFrame(t,kind,'alina',true);
+  assert.ok(Math.hypot(v.actorX-a.actorX,v.actorZ-a.actorZ)>.8);
+  if(kind==='resortCatamaran'){assert.equal(v.x,a.x);assert.equal(v.z,a.z);}
+  for(const f of [v,a]){
+   for(const x of [-.65,.65])for(const z of [-1.2,1.2]){
+    const px=f.x+x*Math.cos(f.yaw)+z*Math.sin(f.yaw),pz=f.z-x*Math.sin(f.yaw)+z*Math.cos(f.yaw);
+    assert.ok(Math.hypot((px-lake.x)/(lake.width/2),(pz-lake.z)/(lake.depth/2))<.97);
+   }
+   for(const r of ['vlad','alina'] as const){const swim=resortSwimFrame(t,r,true);assert.ok(Math.hypot(f.x-swim.x,f.z-swim.z)>2.1);}
+  }
+ }
+ const s=trip(),st=stationById('resort','resort-lake')!;
+ for(let day=1;day<=120;day++){s.clock.day=day;if(!resortSwimDenial(s,'vlad',true))break;}
+ s.world.resort!.from=(s.clock.day-1)*1440+s.clock.minute;s.world.resort!.until=s.world.resort!.from+RESORT_PASSES.night.minutes;
+ for(const role of ['vlad','alina'] as const)Object.assign(s.characters[role],approachFor(st,role));
+ for(const action of ['resortSup','resortCatamaran'] as const){
+  assert.equal(planTask({type:'local_activity',action,station:st.id})?.resource,'resort-craft');
+  const result=localActivity(s,'vlad',action,st.id);assert.ok(result.ok);assert.equal(result.state.money,s.money);
+  assert.equal(localActivity(s,'vlad',action,'resort-pool').ok,false);
+  const cmd={type:'together' as const,action:action+'Together'};assert.equal(cooperationDenial(s,'vlad',cmd),undefined);
+  const homes=pairScenes(s,'vlad',cmd);assert.ok(homes);assert.notDeepEqual(homes.vlad.furniturePose,homes.alina.furniturePose);
+  const pair=completeTogether(s,'vlad',cmd,['vlad','alina'],0,homes);assert.ok(pair.ok);assert.equal(pair.state.money,s.money);
+ }
+});
+
+test('watercraft board and return to the exact dry navigation anchor, with whole circuits between',()=>{
+ for(const kind of ['resortSup','resortCatamaran'] as const)for(const role of ['vlad','alina'] as const){
+  const seconds=kind==='resortSup'?95:120,st=stationById('resort','resort-lake')!,p=approachFor(st,role);
+  const a=resortCraftTimeline(0,kind,role,true),b=resortCraftTimeline(seconds,kind,role,true);
+  for(const f of [a,b]){assert.equal(f.actorX,p.x);assert.equal(f.actorZ,p.z);assert.equal(f.actorY,0);assert.ok(f.walking);}
+  assert.ok(!resortCraftTimeline(10,kind,role,true).walking);
+  for(let t=0;t<=seconds;t+=.25){const f=resortCraftTimeline(t,kind,role,true);assert.ok(Number.isFinite(f.actorY)&&Number.isFinite(f.yaw));const lake=RESORT_WATER.lake;for(const dx of (kind==='resortSup'?[-.37,.37]:[-.95,.95]))for(const dz of [-1.19,1.19]){const x=f.x+dx*Math.cos(f.yaw)+dz*Math.sin(f.yaw),z=f.z-dx*Math.sin(f.yaw)+dz*Math.cos(f.yaw);assert.ok(Math.hypot((x-lake.x)/(lake.width/2),(z-lake.z)/(lake.depth/2))<1); }for(const r of ['vlad','alina'] as const){const swimmer=resortSwimFrame(t,r,true);assert.ok(Math.hypot(f.x-swimmer.x,f.z-swimmer.z)>2.1);}}
+ }
 });

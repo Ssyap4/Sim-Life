@@ -19,7 +19,7 @@ export type ResortPetCare={kind:'eat'|'sleep'|'toilet';until:number};
 export type ResortVisit={pass:ResortPass;from:number;until:number;guests:CharacterId[];pets?:import('./pets').PetId[];petCare?:Partial<Record<import('./pets').PetId,ResortPetCare>>;eaten:Partial<Record<CharacterId,string[]>>;raw?:Partial<Record<ResortGrill,number>>;cooked?:Partial<Record<ResortGrill,number>>;bar?:Partial<Record<CharacterId,{day:number;alcohol:number}>>};
 export const RESORT_TREE_GROUPS=[[[ -18,-11],[-18,-6],[-18,1],[-18,6],[-18,13],[-10,15],[-4,15],[8,15],[16,16],[21,10],[18,-9],[16,-14],[8,-14],[6.9,-15.8]],[[7.8,-11.2],[10,-13],[12,-12],[15,-11],[17,-6],[19,4],[-18,-14],[-17,14],[4,16],[11,16],[15,16],[21,14]]] as const;
 export const RESORT_PATH_LIGHTS=[[-13,5],[-5.25,4.35],[-2,11],[5,11],[9,12],[17,7],[6,-7]] as const;
-export const RESORT_WATER_ACTIONS=['resortPool','resortLake','resortJacuzzi','resortShower','resortBath','resortTub','resortSauna'] as const;
+export const RESORT_WATER_ACTIONS=['resortPool','resortLake','resortJacuzzi','resortShower','resortBath','resortTub','resortSauna','resortSup','resortCatamaran'] as const;
 export function isResortWaterAction(a:unknown){return RESORT_WATER_ACTIONS.some(id=>id===a);}
 export const RESORT_FLOOR={minX:-20,maxX:22,minZ:-17,maxZ:19};
 // One source for visible water, shoreline, path clearance and activity anchors.
@@ -35,6 +35,8 @@ const RESORT_BASE_ACTIONS={
  resortDinner:{name:'Поужинать на веранде',facility:'terrace',seconds:50,meal:'dinner'},
  resortPool:{name:'Поплавать в бассейне',facility:'pool',seconds:60},
  resortJacuzzi:{name:'Отдохнуть в джакузи',facility:'jacuzzi',seconds:60},
+ resortSup:{name:'Покататься на САПе',facility:'lake',seconds:95},
+ resortCatamaran:{name:'Покататься на катамаране',facility:'lake',seconds:120},
  resortLake:{name:'Поплавать в лазурном озере',facility:'lake',seconds:60},
  resortRest:{name:'Отдохнуть на веранде',facility:'terrace',seconds:45},
  resortTub:{name:'Расслабиться в банном чане',facility:'tub',seconds:120},
@@ -61,6 +63,8 @@ export type ResortAction=ResortMediaId|keyof typeof RESORT_BASE_ACTIONS|GrillCoo
 export type ResortActionDef={name:string;facility:'terrace'|'dining'|'tub'|'sauna'|'swing'|'pool'|'jacuzzi'|'lake'|'bed'|'bath'|'indoorBath'|'shower'|'toilet'|'grill'|'bar'|'media'|'pets';seconds:number;meal?:ResortMeal;cook?:ResortGrill;eat?:ResortGrill;drink?:ResortDrink;media?:ResortMediaId};
 export const RESORT_ACTIONS:Record<ResortAction,ResortActionDef>={...RESORT_BASE_ACTIONS,...Object.fromEntries(Object.entries(RESORT_MEDIA).map(([id,d])=>[id,{name:d.name,facility:'media',seconds:d.seconds,media:id}])),...Object.fromEntries(Object.entries(RESORT_GRILL).flatMap(([id,d])=>[[`resortCook-${id}`,{name:'Приготовить: '+d.name,facility:'grill',seconds:50,cook:id}],[`resortEat-${id}`,{name:'Съесть: '+d.name,facility:'terrace',seconds:40,eat:id}],[`resortIndoorEat-${id}`,{name:'Съесть за столом: '+d.name,facility:'dining',seconds:40,eat:id}]])),...Object.fromEntries(Object.entries(RESORT_DRINKS).map(([id,d])=>[`resortDrink-${id}`,{name:d.name,facility:'bar',seconds:25,drink:id}]))} as Record<ResortAction,ResortActionDef>;
 export const RESORT_PAIR_REST={
+ resortSupTogether:{action:'resortSup',station:'resort-lake',name:'Покататься на САПах вдвоём',seconds:95},
+ resortCatamaranTogether:{action:'resortCatamaran',station:'resort-lake',name:'Покататься на катамаране вдвоём',seconds:120},
  resortJacuzziTogether:{action:'resortJacuzzi',station:'resort-jacuzzi',name:'Отдыхать вдвоём в джакузи',seconds:120},
  resortTubTogether:{action:'resortTub',station:'resort-tub',name:'Общаться вдвоём в чане',seconds:120},
  resortSaunaTogether:{action:'resortSauna',station:'resort-sauna',name:'Париться вдвоём',seconds:150},
@@ -86,4 +90,36 @@ export function resortMealKey(s:GameState,r:CharacterId,meal:ResortMeal){if(!res
 export function resortAlcoholCount(s:GameState,r:CharacterId){const b=s.world.resort?.bar?.[r],d=s.dailyAlcohol?.[r];return Math.max(b?.day===s.clock.day?b.alcohol:0,d?.day===s.clock.day?d.count:0);}
 export type ResortCommand={type:'resort_trip';pass:ResortPass;pets?:boolean;solo?:boolean}|{type:'resort_buy_meat';item:ResortGrill};
 export function resortSwimDenial(s:GameState,role:CharacterId,lake:boolean){if(lake&&weatherAt(s.clock).temp<12)return 'Для купания в озере слишком холодно';if(s.characters[role].energy<(lake?20:15))return 'Недостаточно сил для плавания';}
-export function resortSwimFrame(seconds:number,role:CharacterId,lake:boolean){const t=seconds*.38+(role==='vlad'?0:Math.PI),lane=role==='vlad'?-1:1;const w=lake?RESORT_WATER.lake:RESORT_WATER.pool,rx=lake?3:2.3,rz=lake?.8:.40;return {x:w.x+Math.sin(t)*rx,z:w.z+lane*(lake?1.6:.85)+Math.cos(t)*rz,y:w.surface-.125,yaw:Math.atan2(rx*Math.cos(t),-rz*Math.sin(t))};}
+export function resortSwimFrame(seconds:number,role:CharacterId,lake:boolean){const t=seconds*.38+(role==='vlad'?0:Math.PI),lane=role==='vlad'?-1:1;const w=lake?RESORT_WATER.lake:RESORT_WATER.pool,rx=lake?1.05:2.3,rz=lake?.62:.40;return {x:w.x+(lake?lane*1.65:0)+Math.sin(t)*rx,z:w.z+(lake?-2:lane*.85)+Math.cos(t)*rz,y:w.surface-.125,yaw:Math.atan2(rx*Math.cos(t),-rz*Math.sin(t))};}
+
+export type ResortCraft='resortSup'|'resortCatamaran';
+export function isResortCraft(a:unknown):a is ResortCraft{return a==='resortSup'||a==='resortCatamaran';}
+export function resortCraftFrame(seconds:number,kind:ResortCraft,role:CharacterId,paired=false){
+ const lake=RESORT_WATER.lake,t=Math.max(0,seconds)*.24,rx=2.35,rz=.62;
+ const yaw=Math.atan2(rx*Math.cos(t),-rz*Math.sin(t)),side=role==='vlad'?-1:1;
+ const x=lake.x+rx*Math.sin(t),z=lake.z+2.35+rz*Math.cos(t);
+ const lane=kind==='resortSup'&&paired?side*.47:0;
+ const bx=x+Math.cos(yaw)*lane,bz=z-Math.sin(yaw)*lane;
+ const seat=kind==='resortCatamaran'?side*.43:0;
+ return {x:bx,z:bz,y:lake.surface+.035,yaw,actorX:bx+Math.cos(yaw)*seat,actorZ:bz-Math.sin(yaw)*seat,deckY:lake.surface+(kind==='resortSup'?.22:.34),phase:t,kind};
+}
+
+/** Board at the real pier, make whole circuits, dock, then step back onto dry land. */
+export function resortCraftTimeline(seconds:number,kind:ResortCraft,role:CharacterId,paired=false){
+ const lake=RESORT_WATER.lake,duration=RESORT_ACTIONS[kind].seconds,side=role==='vlad'?-1:1;
+ const t=Math.max(0,Math.min(duration,seconds)),board=3,transition=4,end=duration-board;
+ const smooth=(v:number)=>{const u=Math.max(0,Math.min(1,v));return u*u*(3-2*u);};
+ const mix=(a:number,b:number,k:number)=>a+(b-a)*k;
+ const loops=kind==='resortSup'?3:4,circuit=duration-2*(board+transition);
+ const cycle=Math.max(0,Math.min(1,(t-board-transition)/circuit))*loops*Math.PI*2/.24;
+ const route=resortCraftFrame(cycle,kind,role,paired),mooredX=lake.x+(kind==='resortSup'?side*1.45:0),mooredZ=lake.z+3.62;
+ const launch=smooth((t-board)/transition),returning=smooth((end-t)/transition),k=Math.min(launch,returning);
+ const x=mix(mooredX,route.x,k),z=mix(mooredZ,route.z,k);
+ const routeYaw=Math.atan2(Math.sin(route.yaw),Math.cos(route.yaw));
+ const yaw=k<1?routeYaw*k:route.yaw,seat=kind==='resortCatamaran'?side*.43:0;
+ const mount=Math.min(smooth(t/board),smooth((duration-t)/board)),walking=t<board||t>end;
+ const actorX=mix(lake.x+side*.43,x+Math.cos(yaw)*seat,mount);
+ const actorZ=mix(7.25,z-Math.sin(yaw)*seat,mount);
+ const actorY=mix(0,walking?lake.surface+.20:route.deckY,mount);
+ return {...route,x,z,yaw,actorX,actorZ,actorY,walking,phase:cycle*.24,pedalTime:Math.max(0,t-board)};
+}
