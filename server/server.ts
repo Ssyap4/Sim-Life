@@ -241,7 +241,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const recentHomeHabits=new Map<CharacterId,import('../src/shared/protocol').ActionId[]>();
 
   const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string }>();
-  const storageOpen = new Map<CharacterId, string>();
+  const stationMenuOpen = new Map<CharacterId, string>();
   interface RunningTask { agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
   const pathLengthForTalk=(route:WalkRoute)=>route.path.reduce((sum,p,i)=>{const prev=route.path[i-1]??route.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0);
@@ -336,10 +336,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const routes = Object.fromEntries(roles.map(id => [id, leisureRoute(id, now)]));
       packet(socket, { type: 'home_leisure', roles, activity: current.activity, routes });
     }
-    for (const [role, station] of storageOpen) packet(socket, { type: 'storage_event', role, station });
+    for (const [role, station] of stationMenuOpen) if(station==='fridge'||station==='cupboard')packet(socket, { type: 'storage_event', role, station });
   };
   const closeStorage = (role: CharacterId): void => {
-    if (storageOpen.delete(role)) all({ type: 'storage_event', role });
+    const station=stationMenuOpen.get(role);
+    stationMenuOpen.delete(role);
+    if(station==='fridge'||station==='cupboard')all({type:'storage_event',role});
   };
   const stopLeisure = (role: CharacterId, now = pauseTimers.now()): void => {
     const current = leisure.get(role);
@@ -401,7 +403,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     all, send: packet, socket: role => active.get(role),
     busy: role => running.has(role) || sleepers.has(role) || Boolean(state.activeShifts[role] || state.careers.residents[role].shift),
     conversationPosition(role){
-      if(sleepers.has(role)||storageOpen.has(role)||state.activeShifts[role]||state.careers.residents[role].shift)return undefined;
+      if(sleepers.has(role)||stationMenuOpen.has(role)||state.activeShifts[role]||state.careers.residents[role].shift)return undefined;
       const task=running.get(role);
       if(task)return !task.waitingArrival&&task.talkSpot&&task.talkAt!==undefined&&pauseTimers.now()>=task.talkAt?task.talkSpot:undefined;
       const walk=walkingHome.get(role);
@@ -514,7 +516,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(online().length)advancePetHealth(next.state,gameMinutes);
     applyLifeMoments(next.state,clockMinutes(state.clock),[...active.keys()].filter(role=>
       !sleepers.has(role)&&!running.has(role)&&!homeTasks.busy(role)&&
-      !leisure.has(role)&&!walkingHome.has(role)&&!storageOpen.has(role)&&
+      !leisure.has(role)&&!walkingHome.has(role)&&!stationMenuOpen.has(role)&&
       !(queuedTasks.get(role)?.length??0)&&!next.state.activeShifts[role]&&
       !next.state.careers.residents[role].shift));
     const newFamilyEvent=offerLifeEvent(next.state,clockMinutes(state.clock),online());
@@ -588,7 +590,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // storage sessions are never taken over by the automatic decision engine.
       if(state.world.places[role]!=='home'||!inHomeGrounds(state.characters[role])||sleepers.has(role)||
         running.has(role)||homeTasks.busy(role)||(queuedTasks.get(role)?.length??0)>0||state.activeShifts[role]||
-        state.careers.residents[role].shift||storageOpen.has(role)||
+        state.careers.residents[role].shift||stationMenuOpen.has(role)||
         walkingHome.has(role)||state.pets.verdell.routine?.training?.role===role||
         now-(lastIntent.get(role)??now)<(mode==='off'?legacyIdleMs:idleAutonomyMs))continue;
       // Off means the exact existing 0.16 background routine, not a frozen
@@ -653,7 +655,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           // solo chore. Critical needs still execute before this block.
           const partner=otherRole(role);
           if(now<(fullRetry.get(role)??0))continue;
-          const sharedWindow=active.has(partner)&&familyAutonomyReady(state)&&!running.has(partner)&&!homeTasks.busy(partner)&&!leisure.has(partner)&&!storageOpen.has(partner)&&!walkingHome.has(partner)&&(queuedTasks.get(partner)?.length??0)===0&&
+          const sharedWindow=active.has(partner)&&familyAutonomyReady(state)&&!running.has(partner)&&!homeTasks.busy(partner)&&!leisure.has(partner)&&!stationMenuOpen.has(partner)&&!walkingHome.has(partner)&&(queuedTasks.get(partner)?.length??0)===0&&
             Math.floor(clockMinutes(state.clock)/125)%3===0;
           // The first idle turn preserves the established spontaneous leisure.
           // Later turns prefer bounded useful routines and independent company.
@@ -763,7 +765,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // Full autonomy on both devices is permission for lightweight, free
     // companionship only. Never seize a manual task or queued command.
     if((['vlad','alina'] as const).every(r=>active.has(r)&&state.autonomy[r]==='full'&&
-      !sleepers.has(r)&&!storageOpen.has(r)&&!walkingHome.has(r)&&state.pets.verdell.routine?.training?.role!==r&&(queuedTasks.get(r)?.length??0)===0&&
+      !sleepers.has(r)&&!stationMenuOpen.has(r)&&!walkingHome.has(r)&&state.pets.verdell.routine?.training?.role!==r&&(queuedTasks.get(r)?.length??0)===0&&
       now-(lastIntent.get(r)??now)>=idleAutonomyMs&&(!running.has(r)||running.get(r)?.automatic)&&(!homeTasks.busy(r)||homeTasks.automatic(r)))){
       const from:CharacterId=Math.floor(clockMinutes(state.clock)/125)%2===0?'vlad':'alina';
       if(homeTasks.autoConversation(familyAutoInitiator(state,from)))return;
@@ -786,7 +788,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           !sleepers.has(other)&&!running.has(other)&&!homeTasks.busy(other)&&
           (queuedTasks.get(other)?.length??0)===0&&!state.activeShifts[other]&&
           !state.careers.residents[other].shift&&!walkingHome.has(other)&&
-          !storageOpen.has(other)&&!leisure.has(other)&&
+          !stationMenuOpen.has(other)&&!leisure.has(other)&&
           (age>=0&&age<otherIdleThreshold ||
            now-(lastAutoCare.get(other)??0)<leisureCooldownMs &&
            leisureCooldownMs-(now-(lastAutoCare.get(other)??0))<=3000)){
@@ -1537,6 +1539,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         homeTasks.social(role,socket,{type:'social_propose',action:message.kind==='hug'?'softHug':message.kind});return;
       }
       if (message.type === 'close_storage') {
+        // A delayed close from the previous panel must not release a new station.
+        if(message.station!==undefined&&message.station!==stationMenuOpen.get(role))return;
         closeStorage(role);
         lastIntent.set(role, pauseTimers.now());
         return;
@@ -1740,6 +1744,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
               reroutes.push({role:resident,path:[replacement.from,...replacement.path],station:walk.station});
             }else{
               walkingHome.delete(resident);
+              closeStorage(resident);
               Object.assign(state.characters[resident],remaining.from,{pose:'idle'});
             }
           }
@@ -1828,7 +1833,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // Walking, starting work, using a station or any other manual action wakes the sleeper.
       stopSleep(role);
       lastIntent.set(role, pauseTimers.now());
-      closeStorage(role);
+      const held=stationMenuOpen.get(role);
+      // Inventory edits leave the current panel open. Retain the server-side
+      // hold for successive edits, including rejected edits.
+      const keepMenu=held==='fridge'&&['ready_food_move','ready_food_serve','ready_food_discard','picnic_pack','picnic_unpack','camp_pack'].includes(String(message.type))
+        || (held==='parcel'||held==='courier-handoff')&&['delivery_claim','delivery_handoff'].includes(String(message.type))
+        || (held==='wardrobe-vlad'||held==='wardrobe-alina')&&['clothing_wear','clothing_auto','clothing_context'].includes(String(message.type));
+      if(!keepMenu)closeStorage(role);
       stopLeisure(role);
       if (running.get(role)?.automatic) stopTask(role, 'Управление возвращено игроку');
       if (homeTasks.automatic(role)) homeTasks.cancel(role, 'Управление возвращено игроку');
@@ -1949,8 +1960,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           if (state.world.places[role] === 'home'||state.world.places[role]==='district') walkingHome.set(role,{
             route:{from:{x:from.x,z:from.z},path:result.path},started:pauseTimers.now(),station:result.station,
           });
-          if (state.world.places[role] === 'home' && (result.station === 'fridge' || result.station === 'cupboard')) {
-            storageOpen.set(role, result.station);
+          if(state.world.places[role]==='home'&&result.station){
+            const site=stationById('home',result.station);
+            if(site&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(site.action.kind))
+              stationMenuOpen.set(role,result.station);
           }
           all({ type: 'world_path', place: state.world.places[role], role, path: result.path, station: result.station });
         } else all({ type: 'world_event', role, message: result.message });

@@ -1003,7 +1003,7 @@ const thoughts=createThoughtUI(document.querySelector<HTMLElement>('#thought-doc
     if(command.type==='fridge'){
       const station=stationById('home','fridge');
       if(!station)return false;
-      locationUI.visit(station);return true;
+      locationUI.close();return net.world({type:'approach',place:'home',station:station.id});
     }
     if(command.type==='study')return net.education(command);
     if(command.type==='sleep_start')return net.startSleep(command.mode);
@@ -2167,11 +2167,6 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
             if(id===expected) net.career({type:'career_approach',nonce:task.nonce});
             else notify('Текущее поручение · '+CAREERS[shift.career].stations[event.station]);
           } else if (!shift) phone.open('career');
-          return;
-        }
-        if(world.place==='home'&&id==='fridge'){
-          const fridge=stationById('home','fridge');
-          if(fridge)locationUI.visit(fridge);
           return;
         }
         const seated=state&&cafeSeatAt(state,active);

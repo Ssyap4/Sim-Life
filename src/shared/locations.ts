@@ -535,7 +535,7 @@ export type WorldCommand =
   | { type:'camp_pack'; item:CampRecipe|'fuel' }
   | { type:'picnic_buy' }
   | { type:'picnic_pack' | 'picnic_unpack'; kind:'meal'|'takeout'; item:string }
-  | { type: 'close_storage' }
+  | { type: 'close_storage'; station?: string }
   | { type: 'travel'; place: PlaceId; via?: string; dog?: boolean }
   | {type:'pet_food_buy';product:string}
   | {type:'pet_toy_buy';product:string}

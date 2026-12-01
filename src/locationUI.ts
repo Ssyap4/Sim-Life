@@ -103,7 +103,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
-    if (current?.action.kind === 'fridge' || current?.action.kind === 'cupboard') send({ type: 'close_storage' });
+    if(location==='home'&&current&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(current.action.kind))send({type:'close_storage',station:current.id});
     current = null;
     cafeChoice=null;
     cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();

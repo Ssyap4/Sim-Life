@@ -605,3 +605,42 @@ test('073 live autonomy cooks and eats an available meal below 16 percent energy
   assert.equal(snapshot.state.meals.omelette,1);
  }finally{await ctx.close();}
 });
+
+test('open car and fridge menus hold the resident until explicit close or departure',async()=>{
+ const seed=initialState();
+ const {CAR_APPROACH,MINI_APPROACH,stationById,approachFor}=await import('../../src/shared/locations');
+ const fridge=approachFor(stationById('home','fridge')!,'vlad');
+ // Start at each target so the check crosses the idle deadline, not just the walking grace.
+ for(const [role,station,point,depart] of [['vlad','family-car',CAR_APPROACH,false],['alina','alina-car',MINI_APPROACH,false],['vlad','fridge',fridge,false],['vlad','family-car',CAR_APPROACH,true],['alina','alina-car',MINI_APPROACH,true]] as const){
+  const s=structuredClone(seed);Object.assign(s.characters[role],point,{bladder:12});
+  s.meals.omelette=3;addReadyFood(s,'meal','omelette',3,'fridge');
+  const ctx=await setup(s,true,60,2400,true);
+  try{
+   const ws=await ctx.join(role);const packets:ServerPacket[]=[];
+   ws.on('message',raw=>packets.push(JSON.parse(raw.toString())));
+   const approached=waitFor(ws,p=>p.type==='world_path'&&p.role===role&&p.station===station);
+   send(ws,{type:'approach',place:'home',station});await approached;
+   const mode=waitFor(ws,p=>p.type==='snapshot'&&p.state.autonomy[role]==='needs');
+   send(ws,{type:'autonomy_mode',mode:'needs'});await mode;ctx.startClock();
+   await new Promise(r=>setTimeout(r,950));
+   assert.ok(!packets.some(p=>p.type==='task_started'&&p.role===role&&p.automatic),'menu must hold against urgent need');
+   if(station==='fridge'){
+    const served=waitFor(ws,p=>p.type==='snapshot'&&p.state.readyFood.some(b=>b.storage==='table'&&b.item==='omelette'));
+    send(ws,{type:'ready_food_serve',kind:'meal',item:'omelette'});await served;
+    await new Promise(r=>setTimeout(r,350));
+    assert.ok(!packets.some(p=>p.type==='task_started'&&p.role===role&&p.automatic),'inventory mutation must retain hold');
+   }
+   send(ws,{type:'close_storage',station:'unrelated-old-menu'});
+   await new Promise(r=>setTimeout(r,200));
+   assert.ok(!packets.some(p=>p.type==='task_started'&&p.role===role&&p.automatic));
+   if(depart){
+    const arrived=waitFor(ws,p=>p.type==='snapshot'&&p.state.world.places[role]==='electronics');
+    send(ws,{type:'car_travel',place:'electronics',...(station==='alina-car'?{car:'mini'}:{})});
+    await arrived;
+   }else{
+    const resumed=waitFor(ws,p=>p.type==='task_started'&&p.role===role&&p.automatic===true,4500);
+    send(ws,{type:'close_storage',station});await resumed;
+   }
+  }finally{await ctx.close();}
+ }
+});
