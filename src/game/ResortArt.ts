@@ -205,13 +205,13 @@ export function resortStation(s:Station,r:Resources){
   b(g,[4.4,.15,.65],[0,2.69,-1.61],ink);for(const x of [-1.65,1.65])b(g,[.82,.13,.18],[x,2.62,1.76],oak);
   for(const x of [-2.04,2.04])b(g,[.16,2.52,.16],[x,1.37,1.76],ink);b(g,[.68,2.48,.13],[-1.64,1.36,1.76],oak);b(g,[.68,2.48,.13],[1.64,1.36,1.76],oak);b(g,[.11,2.52,.13],[-1.25,1.37,1.76],ink);b(g,[.11,2.52,.13],[1.25,1.37,1.76],ink);// Open camera-facing lintel, consistent with the cottage cutaway.
   for(const x of [-1.52,1.52]){b(g,[.16,.045,.08],[x,1.86,1.66],0xbca16b);b(g,[.32,.56,.11],[x,1.52,1.60],cream,softCube);}
-  for(let i=0;i<18;i++){const x=-1.74+i*.20;b(g,[.18,.10,.79],[x,.62,-.85],0xc69b69,softCube);b(g,[.18,.10,.42],[x,.34,-.13],oak);b(g,[.18,.43,.06],[x,.98,-1.23],oak);}
+  for(let i=0;i<18;i++){const x=-1.74+i*.20;b(g,[.18,.10,.79],[x,.62,-.85],0xc69b69,softCube);b(g,[.18,.10,.42],[x,.34,.29],oak);b(g,[.18,.43,.06],[x,.98,-1.23],oak);}
   b(g,[.65,.69,.65],[1.30,.45,.95],0x41494a,softCube);b(g,[.16,2.1,.16],[1.30,1.76,.95],0x535b59,drum);
   for(let i=0;i<11;i++){const a=i*2.4;b(g,[.16,.11,.14],[1.30+Math.cos(a)*.21,.85+(i%3)*.035,.95+Math.sin(a)*.21],0x666762,softCube);}
   b(g,[.34,.27,.34],[-1.28,.25,.97],oak,drum);for(const y of [.17,.34])b(g,[.35,.035,.35],[-1.28,y,.97],ink,drum,'metal');b(g,[.29,.018,.29],[-1.28,.392,.97],0x769ca1,drum,'ceramic');b(g,[.038,.43,.038],[-1.23,.54,.97],oak,drum);b(g,[.12,.065,.12],[-1.23,.75,.97],oak,orb);
   // Bench supports, wooden foot grate and two bundled birch whisks.
-  for(const x of [-1.55,0,1.55]){b(g,[.12,.48,.12],[x,.32,-1.08],oak);b(g,[.12,.23,.12],[x,.21,-.08],oak);}
-  for(let i=0;i<8;i++)b(g,[.065,.035,.60],[-.42+i*.12,.16,.78],0xc39c70,softCube);
+  for(const x of [-1.55,0,1.55]){b(g,[.12,.48,.12],[x,.32,-1.08],oak);b(g,[.12,.23,.12],[x,.21,.29],oak);}
+  for(let i=0;i<8;i++)b(g,[.065,.035,.43],[-.42+i*.12,.16,.87],0xc39c70,softCube);
   for(const [x,z] of [[-.43,-1.17],[.12,-1.17]]){const whisk=new THREE.Group();whisk.position.set(x,.71,z);whisk.rotation.y=.25+x;g.add(whisk);b(whisk,[.055,.045,.30],[0,0,.13],0x8a6743,softCube);for(let i=0;i<7;i++){const a=(i-3)*.14;const stem=b(whisk,[.018,.027,.30],[a*.25,.015,-.09],0x8d754b,softCube);stem.rotation.y=a;for(let j=0;j<3;j++){const leaf=b(whisk,[.105,.025,.145],[a*(.17+j*.12),.04+j*.012,-.075-j*.075],i%2?0x607a42:0x829852,orb);leaf.rotation.y=a;}}b(whisk,[.063,.054,.035],[0,.008,.075],0xc9ae82,softCube);}
   b(g,[1.15,.095,.15],[0,2.15,-1.72],0xffda92,softCube);b(g,[.44,.07,.29],[-1.40,.707,-.85],0xded1b7,softCube,'fabric');b(g,[.34,.07,.23],[-1.40,.777,-.85],cream,softCube,'fabric');
  }

@@ -19,8 +19,8 @@ export type ResortPetCare={kind:'eat'|'sleep'|'toilet';until:number};
 export type ResortVisit={pass:ResortPass;from:number;until:number;guests:CharacterId[];pets?:import('./pets').PetId[];petCare?:Partial<Record<import('./pets').PetId,ResortPetCare>>;petSupplies?:Record<import('./pets').PetId,number>;eaten:Partial<Record<CharacterId,string[]>>;raw?:Partial<Record<ResortGrill,number>>;cooked?:Partial<Record<ResortGrill,number>>;bar?:Partial<Record<CharacterId,{day:number;alcohol:number}>>};
 export const RESORT_FEEDER_CAPACITY=12;
 export const RESORT_PET_ANCHORS={
- verdell:{bed:{x:-13.6,z:-5.17},feed:{x:-13.78,z:-4.15},toilet:{x:-16.6,z:2.4}},
- simba:{bed:{x:-12.4,z:-5.17},feed:{x:-12.58,z:-4.15},toilet:{x:-10.95,z:-5.3}},
+ verdell:{bed:{x:-13.6,z:-5.17},feed:{x:-13.78,z:-3.85},toilet:{x:-16.6,z:2.4}},
+ simba:{bed:{x:-12.4,z:-5.17},feed:{x:-12.58,z:-3.85},toilet:{x:-10.95,z:-5.3}},
 } as const;
 export function resortPetPortions(v:ResortVisit|undefined,id:import('./pets').PetId){return v?.pets?.includes(id)?v.petSupplies?.[id]??RESORT_FEEDER_CAPACITY:0;}
 export function consumeResortPetPortion(v:ResortVisit,id:import('./pets').PetId){
@@ -86,6 +86,7 @@ export const RESORT_PAIR_REST={
  resortDiningTogether:{action:'resortDining',station:'resort-dining',name:'Общаться за столом вдвоём',seconds:60},
  resortSwingTogether:{action:'resortSwing',station:'resort-swing',name:'Качаться вдвоём',seconds:60},
 } as const;
+export function resortRelaxSeat(center:{x:number;z:number},role:CharacterId,action:string){const {x,z}=center,side=role==='vlad'?-1:1;return action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0}:{x:x+side*(action==='resortTub'?.56:.8),y:.02,z:z+(action==='resortSauna'?-.85:action==='resortTub'?-.43:-.7),yaw:0};}
 export type ResortPairRest=keyof typeof RESORT_PAIR_REST;
 export function resortPairRest(id:unknown){return typeof id==='string'&&Object.hasOwn(RESORT_PAIR_REST,id)?RESORT_PAIR_REST[id as ResortPairRest]:undefined;}
 export const RESORT_LABELS=Object.fromEntries(Object.entries(RESORT_ACTIONS).map(([id,d])=>[id,d.name])) as Record<ResortAction,string>;

@@ -173,3 +173,35 @@ test('resort tub stays active after the reward cap, conversation and independent
   r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('alina'));
  }finally{r.s.dispose();}
 });
+test('solo resort rest uses the shared unlimited session, correct seat and independent bounded reward',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};state.world.carDriver='vlad';
+  const st=stationById('resort','resort-jacuzzi')!,cmd={type:'local_activity' as const,action:'resortJacuzzi' as const,station:st.id};
+  assert.ok(!r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role),{energy:80,hunger:80,hygiene:80,bladder:80,fun:80,social:80});}
+  const money=state.money,points=state.happiness.alina.points;
+  for(const role of ['vlad','alina'] as const)assert.ok(r.s.start([role],planTask(cmd)!,r.sockets[role]));
+  const starts=r.packets.filter(p=>p.type==='task_started');
+  assert.equal(starts.length,2);
+  assert.ok(starts.every(p=>p.type==='task_started'&&p.durationMs===45000&&p.home?.pair?.item==='resortJacuzzi'));
+  const v=starts[0],a=starts[1];assert.ok(v.type==='task_started'&&a.type==='task_started'&&v.home?.furniturePose&&a.home?.furniturePose);assert.notEqual(v.home.furniturePose.x,a.home.furniturePose.x);
+  r.advance(15000);const earned=r.state().characters.vlad.comfort;assert.ok(earned>20&&earned<50);
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('alina'));assert.ok(Math.abs(r.state().characters.alina.comfort-50)<1e-8);
+  r.finish('alina');assert.ok(!r.s.busy('alina'));assert.ok(Math.abs(r.state().characters.alina.comfort-50)<1e-8);assert.ok(r.state().happiness.alina.points>points);
+  const rewarded=r.state().happiness.alina.points;r.finish('alina');assert.equal(r.state().happiness.alina.points,rewarded);assert.equal(r.state().money,money);
+ }finally{r.s.dispose();}
+});
+
+test('solo tub, swing and dining rest survive the reward cap and release on checkout',()=>{
+ for(const [action,station] of [['resortTub','resort-tub'],['resortSwing','resort-swing'],['resortDining','resort-dining']] as const){
+  const r=rig(true);try{
+   const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
+   const st=stationById('resort',station)!;Object.assign(state.characters.vlad,approachFor(st,'vlad'));
+   const cmd={type:'local_activity' as const,action,station};
+   assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('vlad'),action);
+   const paid=r.state().characters.vlad.comfort;r.advance(600000);assert.equal(r.state().characters.vlad.comfort,paid);
+   r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('vlad'),action);
+  }finally{r.s.dispose();}
+ }
+});
