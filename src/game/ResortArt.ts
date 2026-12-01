@@ -85,7 +85,7 @@ export function buildResort(root:THREE.Group,r:Resources){
  b(g,[9.5,.12,6.6],[0,.01,6],stone);b(g,[8.0,.16,5.0],[0,.08,6],0x8db5b8);b(g,[7.3,.10,4.3],[0,.10,6],blue);surface('home',RESORT_WATER.pool.width,RESORT_WATER.pool.depth,RESORT_WATER.pool.x,RESORT_WATER.pool.z,RESORT_WATER.pool.surface);
  for(const z of [3.70,8.30])b(g,[7.95,.12,.36],[0,.25,z],cream);for(const x of [-3.80,3.80])b(g,[.36,.12,4.55],[x,.25,6],cream);
  for(let i=0;i<3;i++)b(g,[1.42,.09,.38],[-2.70,.14+i*.03,4.65-i*.34],0xc2ded9);for(const x of [-3.24,-2.12]){b(g,[.055,.70,.055],[x,.56,3.60],0xa7bab9,drum);b(g,[.055,.055,.62],[x,.88,3.83],0xa7bab9);}
- for(const x of [-1.6,1.0,3.6]){b(g,[.82,.20,1.85],[x,.24,11.65],oak,softCube);b(g,[.78,.16,1.75],[x,.42,11.65],cream,softCube);b(g,[.78,.10,.46],[x,.53,10.99],sage,softCube);for(let i=0;i<5;i++)b(g,[.74,.013,.012],[x,.505,11.3+i*.24],0xd4c9b8,softCube);for(const dx of [-.30,.30])b(g,[.08,.22,.08],[x+dx,.14,12.3],ink);}
+ // Lounger meshes belong to resortStation so taps select the actual activity.
  for(const x of [-2.75,4.85]){b(g,[.12,2.1,.12],[x,1.12,12.25],oak,drum);const canopy=b(g,[1.05,.20,1.05],[x,2.22,12.25],cream,drum);canopy.scale.set(1.05,.20,1.05);}
 
  b(g,[4.9,.14,4.9],[-8,.03,6],oak);
@@ -166,6 +166,17 @@ export function buildResort(root:THREE.Group,r:Resources){
 export function resortStation(s:Station,r:Resources){
  const g=new THREE.Group(),b=kit();g.position.set(s.center.x,0,s.center.z);g.name=s.name;
  const f=s.action.kind==='resort'?s.action.facility:'exit';
+ if(f==='lounger'){
+  // Keep the existing three models at their original world coordinates.
+  // World.trackStation registers these meshes with the shared lounger activity.
+  for(const x of [-1.3,1.3,3.9]){
+   b(g,[.82,.20,1.85],[x,.24,0],oak,softCube);
+   b(g,[.78,.16,1.75],[x,.42,0],cream,softCube);
+   b(g,[.78,.10,.46],[x,.53,-.66],sage,softCube);
+   for(let i=0;i<5;i++)b(g,[.74,.013,.012],[x,.505,-.35+i*.24],0xd4c9b8,softCube);
+   for(const dx of [-.30,.30])b(g,[.08,.22,.08],[x+dx,.14,.65],ink);
+  }
+ }
  if(f==='bar'){b(g,[4.3,.14,3.8],[0,.06,0],stone);// Rear canopy only: the open serving side preserves the isometric view of guests and the adjacent dog relief area.
  b(g,[4.4,.15,1.35],[0,2.65,-1.62],oak);for(let i=0;i<9;i++)b(g,[.10,.10,.46],[-1.95+i*.48,2.57,-.80],oak);for(const x of [-2,2])b(g,[.15,2.65,.15],[x,1.32,-1.7],ink);for(let i=0;i<3;i++){b(g,[3.0,.07,.45],[0,1.20+i*.42,-1.55],oak);for(let j=0;j<8;j++){const x=-1.24+j*.35,y=1.38+i*.42;b(g,[.16,.27,.15],[x,y,-1.55],[0x54765d,0x805241,0x9d8b63,0x476879][(i+j)%4],drum);b(g,[.065,.085,.065],[x,y+.16,-1.55],ink,drum);}}}
  if(f==='reception'||f==='bar'){b(g,[s.width,.98,s.depth],[0,.49,0],oak);b(g,[s.width+.12,.09,s.depth+.12],[0,1.04,0],stone);for(let i=0;i<7;i++)b(g,[.12,.29,.12],[-.9+i*.30,1.23,-.12],[0x698a68,0x966b4c,0x4e7893][i%3],drum);}

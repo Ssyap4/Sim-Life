@@ -211,3 +211,19 @@ test('resort pets remain with the last guest and final checkout clears the renta
  assert.equal(next.world.resort,undefined);assert.equal(next.world.carDriver,undefined);
  assert.deepEqual(next.world.places.vlad,'home');assert.deepEqual(next.world.places.alina,'home');
 });
+
+test('every visible resort lounger is raycast-selectable through its actual station meshes',async()=>{
+ const THREE=await import('three');const {resortStation}=await import('../../src/game/ResortArt');
+ const station=stationById('resort','resort-loungers')!;
+ const group=resortStation(station,{textures:[],materials:[]});group.updateMatrixWorld(true);
+ const meshes:import('three').Object3D[]=[];
+ // Match World.trackStation, rather than sending an approach command directly.
+ group.traverse(part=>{if(part instanceof THREE.Mesh){part.userData.station=station.id;meshes.push(part);}});
+ assert.ok(meshes.length,'lounger station must contain pickable meshes');
+ for(const x of [-1.6,1,3.6])for(const z of [11.05,11.65,12.22]){
+  const ray=new THREE.Raycaster(new THREE.Vector3(x,5,z),new THREE.Vector3(0,-1,0));
+  const hit=ray.intersectObjects(meshes,false)[0];
+  assert.equal(hit?.object.userData.station,station.id,'unpickable lounger at '+x+','+z);
+ }
+ assert.ok(planTask({type:'local_activity',station:station.id,action:'resortLounger'}));
+});
