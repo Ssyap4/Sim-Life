@@ -197,3 +197,17 @@ test('catamaran pedal targets share crank geometry, stay above deck and alternat
   assert.ok(Math.abs(boat.deckY-boat.y-p.seatTop)<1e-8);
  }
 });
+
+test('resort pets remain with the last guest and final checkout clears the rental and car without charging again',()=>{
+ const s=initialState();s.money=100000;
+ const booked=resortTogetherTrip(s,'vlad','night',true);assert.ok(booked.ok);
+ let next=booked.state;const money=next.money,exit=stationById('resort','resort-exit')!;
+ for(const role of ['vlad','alina'] as const){
+  const approach=applyWorld(next,role,{type:'approach',place:'resort',station:exit.id},true);assert.ok(approach.ok);next=approach.state;
+  const returned=applyWorld(next,role,{type:'travel',place:'district',via:exit.id},true);assert.ok(returned.ok);next=returned.state;
+  assert.equal(next.world.places[role],'home');assert.equal(next.money,money);assert.ok(validWorld(next.world));
+  if(role==='vlad'){assert.deepEqual(next.world.resort?.guests,['alina']);assert.deepEqual(next.world.resort?.pets,['verdell','simba']);assert.equal(next.world.carDriver,'alina');}
+ }
+ assert.equal(next.world.resort,undefined);assert.equal(next.world.carDriver,undefined);
+ assert.deepEqual(next.world.places.vlad,'home');assert.deepEqual(next.world.places.alina,'home');
+});
