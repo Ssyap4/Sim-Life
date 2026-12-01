@@ -1,12 +1,12 @@
 import * as THREE from 'three';
 import {freezeLocalTransforms} from './StaticTransforms';
 import { GRILL_RECIPES, type RecipeId } from '../shared/food';
-import { DINING_TOP, HOME_YARD, HOME_FLOOR, LOUNGE_HOOKAH_BASE, furniturePosition } from '../shared/home';
+import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, furniturePosition } from '../shared/home';
 import { batchRigidParts, colors as C, cube, drum, finish, orb, paintedMap, plane, softCube, type XYZ } from './ArtKit';
 
 import {seasonalMaterial} from './SeasonalPalette';
 import { snowPreview } from './LandscapePalette';
-import { growFlowers, growShrub, PlantBatch } from './LandscapePlants';
+import { growFlowers, growShrub, growTree, PlantBatch } from './LandscapePlants';
 import {buildYardLandscape} from './YardLandscape';
 
 const edging = 0xb29e83;
@@ -191,12 +191,12 @@ function fence(yard: THREE.Group): void {
     const center = (start + end) / 2;
     const width = end - start - .22;
     shape(yard, [width, .21, .23], [center, .105, gate.z], edging, cube);
-    shape(yard, [width, .57, .09], [center, .495, gate.z], C.oak, cube, false, 'wood');
-    shape(yard, [width, .075, .15], [center, .815, gate.z], C.oat, softCube, false, 'wood');
+    shape(yard, [width, HOME_PERIMETER_FENCE_HEIGHT-.21, .09], [center, (HOME_PERIMETER_FENCE_HEIGHT+.21)/2, gate.z], C.oak, cube, false, 'wood');
+    shape(yard, [width, .075, .15], [center, HOME_PERIMETER_FENCE_HEIGHT+.03, gate.z], C.oat, softCube, false, 'wood');
   }
   for (const x of [-6, left, right, drivewayEdge, 6]) {
-    shape(yard, [.18, .94, .22], [x, .47, gate.z], C.walnut, softCube, false, 'wood');
-    shape(yard, [.23, .07, .26], [x, .95, gate.z], C.oat, softCube);
+    shape(yard, [.18, 1.78, .22], [x, .89, gate.z], C.walnut, softCube, false, 'wood');
+    shape(yard, [.23, .07, .26], [x, 1.79, gate.z], C.oat, softCube);
   }
   shape(yard, [1.30, .025, .43], [gate.x, .016, gate.z - .14], C.oat);
   for(const [x,a,b] of [[-5.98,5.22,10.12],[5.98,5.22,sideOpening.minZ],[5.98,sideOpening.maxZ,10.12]]){
@@ -288,23 +288,37 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   shape(yard,[w,.26,d],[cx,-.39,cz],0x94775e,cube);
   const base=shape(yard,[w,.10,d],[cx,-.079,cz],snowPreview()?0xe1e8ec:0x82965d,cube);
   base.material=seasonalMaterial(base.material.clone(),'lawn');
-  for(const x of [plot.minX-.24,plot.maxX+.24]){
-    shape(yard,[.14,.82,d],[x,.41,cz],C.oak,cube);
-  }
-  shape(yard,[w,.82,.14],[cx,.41,plot.minZ-.24],C.oak,cube);
-  for(const [a,b] of [[plot.minX-.24,-6],[6,plot.maxX+.24]]){
-    shape(yard,[b-a,.82,.14],[(a+b)/2,.41,HOME_YARD.gate.z],C.oak,cube);
-  }
-  // Finish the existing outer fence instead of adding new obstacles.
-  // Caps and slender post bands stay on the original footprint.
-  for(const x of [plot.minX-.24,plot.maxX+.24]){
-    shape(yard,[.18,.065,d],[x,.848,cz],0xb8a184,cube,false,'wood');
-    for(let z=plot.minZ+.5;z<plot.maxZ;z+=2.1){
-      shape(yard,[.17,.82,.075],[x,.41,z],0x927b60,cube,false,'wood');
+  // The perimeter panels share the existing footprint and open front gate.
+  // Leave the two inner courtyard dividers and their lanterns low.
+  const h=HOME_PERIMETER_FENCE_HEIGHT;
+  const perimeter=new THREE.Group();perimeter.name='Raised outer privacy fence';yard.add(perimeter);
+  function panel(x:number,z:number,length:number,alongX:boolean){
+    const span=(width:number,height:number,depth:number):XYZ=>alongX?[width,height,depth]:[depth,height,width];
+    shape(perimeter,span(length,.21,.23),[x,.105,z],edging,cube);
+    shape(perimeter,span(length,h-.21,.14),[x,(h+.21)/2,z],C.oak,cube,false,'wood');
+    shape(perimeter,span(length,.075,.22),[x,h+.03,z],C.oat,cube,false,'wood');
+    const bays=Math.ceil(length/2.1);
+    for(let i=0;i<=bays;i++){
+      const off=-length/2+i*length/bays,px=x+(alongX?off:0),pz=z+(alongX?0:off);
+      shape(perimeter,[.20,1.78,.20],[px,.89,pz],0x927b60,cube,false,'wood');
+      shape(perimeter,[.25,.075,.25],[px,1.79,pz],C.oat,softCube);
     }
   }
-  shape(yard,[w,.065,.18],[cx,.848,plot.minZ-.24],0xb8a184,cube,false,'wood');
-  for(let x=plot.minX+.8;x<plot.maxX;x+=2.1)shape(yard,[.075,.82,.17],[x,.41,plot.minZ-.24],0x927b60,cube,false,'wood');
+  for(const x of [plot.minX-.24,plot.maxX+.24])
+    panel(x,(plot.minZ-.24+HOME_YARD.gate.z)/2,HOME_YARD.gate.z-(plot.minZ-.24),false);
+  panel(cx,plot.minZ-.24,w,true);
+  for(const [a,b] of [[plot.minX-.24,-6],[6,plot.maxX+.24]])
+    panel((a+b)/2,HOME_YARD.gate.z,b-a,true);
+  // One batched mesh for a restrained evergreen border; no new light or grass systems.
+  const borderPlants=new PlantBatch();
+  for(const [i,t] of HOME_PERIMETER_TREES.entries()){
+    growTree(borderPlants,t.x,t.z,t.kind,t.size,8129+i*137);
+    const bed=shape(yard,[t.radius*.90,.035,t.radius*.90],[t.x,.012,t.z],0x75634d,drum);
+    bed.castShadow=false;bed.raycast=()=>{};
+  }
+  borderPlants.attach(yard,'Curated perimeter evergreens');
+  yard.getObjectByName('Curated perimeter evergreens')?.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
+  batchRigidParts(perimeter,true);
   const grounds=new THREE.Group();grounds.name="Yard landscape";yard.add(grounds);
   const landscape=buildYardLandscape(grounds,volumetricGrass);
   const {parking}=HOME_YARD;

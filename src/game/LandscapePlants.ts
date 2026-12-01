@@ -146,6 +146,7 @@ const species = {
   maple: { bark:0x86624d, branch:0x805e4a, hues:[0x994b39,0xcf7043,0xeab16c], height:3.13, spread:1.45 },
   ornamental: { bark:0x96725e, branch:0x805d50, hues:[0xad547c,0xe68ba7,0xffd0dc], height:2.52, spread:1.18 },
   spruce: { bark:0x755b43, branch:0x655144, hues:[0x215448,0x397c60,0x81ae83], height:4.23, spread:1.07 },
+  thuja: { bark:0x796647, branch:0x6a6641, hues:[0x356342,0x4e8a4c,0x90b567], height:2.75, spread:.44 },
 } as const;
 export type LandscapeTree = keyof typeof species;
 
@@ -173,6 +174,16 @@ export function growTree(batch: PlantBatch, x: number, z: number, kind: Landscap
         [x + dx * f * .30 + Math.sin(a) * r, y, z + dz * f * .30 + Math.cos(a) * r],
         [.050,.021,.020], a, Math.PI / 2);
     }
+  }
+  if (kind === 'thuja') {
+    // Tall tapered evergreen with overlapping fine evergreen foliage.
+    for(let tier=0;tier<7;tier++){
+      const t=tier/6,r=w*(1.04-.84*t);
+      batch.cluster(style.hues[tier<2?0:tier<5?1:2],
+        [x+dx*t,h*(.18+.75*t),z+dz*t],[r,h*(.22-.10*t),r],
+        seed+tier*1.41,distant,0,spruceBough);
+    }
+    return;
   }
   if (kind === 'spruce') {
     for (let tier = 0; tier < 6; tier++) {

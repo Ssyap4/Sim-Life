@@ -16,7 +16,21 @@ export const HOUSE_WING = {
   crossDoor: { x: 12.62, width: 1.86 },
 };
 export const YARD_EXPANSION=5;
-export const HOME_FLOOR = { minX: -13.5, maxX: 20.0, minZ: -11.5, maxZ: 11.70+YARD_EXPANSION };
+export const HOME_FLOOR = { minX: -16, maxX: 22.5, minZ: -14, maxZ: 11.70+YARD_EXPANSION };
+// A small, curated perimeter garden. All trunks occupy newly added land.
+export const HOME_PERIMETER_TREES = [
+  {x:-14.75,z:-6.2,kind:'spruce',size:.97,radius:.52},
+  {x:-14.75,z:1.0,kind:'thuja',size:1.0,radius:.46},
+  {x:-14.75,z:9.5,kind:'thuja',size:.88,radius:.44},
+  {x:21.25,z:-5.5,kind:'spruce',size:1.04,radius:.52},
+  {x:21.25,z:2.1,kind:'thuja',size:1.03,radius:.46},
+  {x:21.25,z:10.4,kind:'thuja',size:.91,radius:.44},
+  {x:-10.8,z:-12.75,kind:'spruce',size:1.08,radius:.56},
+  {x:-2.7,z:-12.75,kind:'birch',size:.90,radius:.48},
+  {x:5.7,z:-12.75,kind:'spruce',size:1.0,radius:.52},
+  {x:14.5,z:-12.75,kind:'birch',size:.91,radius:.48},
+] as const;
+export const HOME_PERIMETER_FENCE_HEIGHT=1.65;
 
 const WALL_THICKNESS = .19;
 const ACTOR_CLEARANCE = .26;
@@ -200,6 +214,7 @@ export const HOME_STRUCTURE_OBSTACLES = [
   homeFootprint(HOME_YARD.miniParking,-.82,.82,1.94,2.18),
   homeFootprint(LOUNGE_HOOKAH_BASE,-.24,.24,-.24,.24),
   homeFootprint(HOME_YARD.planter, -.45, .50, -2.11, 2.11),
+  ...HOME_PERIMETER_TREES.map(({x,z,radius})=>homeFootprint({x,z},-radius,radius,-radius,radius)),
 ];
 
 const work = (x: number, y: number, z: number) => ({
