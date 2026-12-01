@@ -1,7 +1,7 @@
 import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
 import {deskHandRotation} from './DeskHandPose';
 import {buildDrinkware,disposeDrinkware,glassKind} from './Drinkware';
-import {RESORT_PEDAL,resortPedalTarget,type ResortDrink} from '../shared/resort';
+import {RESORT_PEDAL,RESORT_SAUNA_SEAT,resortPedalTarget,type ResortDrink} from '../shared/resort';
 import {salonFrame,salonPose} from './SalonMotion';
 import type {SalonStep} from '../shared/salon';
 import {careFrame,usesCareContact} from './CareMotion';
@@ -226,6 +226,7 @@ export class Actor {
   private clearResortPaddle(){if(this.resortPaddle){this.resortPaddle.removeFromParent();this.resortPaddle=undefined;}}
   private resortPedalTime=0;
   resortCraftStage(walking:boolean,pedalTime=0){this.resortPedalTime=pedalTime;if(this.activity==='resortCatamaran')this.pose=walking?'idle':'sit';if(this.resortPaddle)this.resortPaddle.visible=!walking;}
+  resortContactQA(){return {paddleTip:this.resortPaddle?.visible?this.resortPaddle.localToWorld(new THREE.Vector3(0,-1.255,0)).toArray():null,whisk:this.activity==='resortSauna'&&this.venueProp?.visible===true,ankles:this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()).toArray())};}
   resortSeatOffset(top:number){return top-(this.rig.waistY-.035);}
   private catchProp?:THREE.Group;
   private catchKey='';
@@ -746,8 +747,8 @@ export class Actor {
     }
     if(kind==='resortSup'){
       const g=new THREE.Group();g.name='Carbon SUP paddle';
-      const shaft=new THREE.Mesh(drum,finish(0x273b40,'metal'));shaft.scale.set(.026,1.42,.026);shaft.position.y=-.17;g.add(shaft);
-      const blade=new THREE.Mesh(orb,finish(0x489c9e,'wood'));blade.scale.set(.105,.205,.018);blade.position.y=-.92;g.add(blade);
+      const shaft=new THREE.Mesh(drum,finish(0x273b40,'metal'));shaft.scale.set(.026,1.60,.026);shaft.position.y=-.26;g.add(shaft);
+      const blade=new THREE.Mesh(orb,finish(0x489c9e,'wood'));blade.scale.set(.105,.205,.018);blade.position.y=-1.05;g.add(blade);
       const cap=new THREE.Mesh(drum,finish(0x222e30,'metal'));cap.scale.set(.022,.095,.022);cap.rotation.z=Math.PI/2;cap.position.y=.54;g.add(cap);
       this.figure.add(g);this.resortPaddle=g;
     }
@@ -1977,6 +1978,7 @@ export class Actor {
         foot.toePitch*=1-this.seatBlend;
       }
       if(this.activity==='spaSwim'){foot.z+=Math.sin(a*4.8+i*Math.PI)*.11;foot.y+=.04*Math.sin(a*4.8+i*Math.PI);}
+      else if(this.activity==='resortSauna'&&seated){const s=RESORT_SAUNA_SEAT;foot.y=THREE.MathUtils.lerp(foot.y,s.footTop+.05-s.top-.035,this.seatBlend);foot.z=THREE.MathUtils.lerp(foot.z,s.footZ,this.seatBlend);foot.toePitch=0;}
       else if(this.activity==='resortCatamaran'&&seated){const target=resortPedalTarget(this.resortPedalTime,i as 0|1);foot.y=THREE.MathUtils.lerp(foot.y,target.y-RESORT_PEDAL.seatTop-.035+stanceDrop+this.crouchBlend,this.seatBlend);foot.z=THREE.MathUtils.lerp(foot.z,target.z,this.seatBlend);foot.toePitch=0;}
       else if(this.activity==='gymRun'||this.activity==='gymStep'||this.activity==='gymCycle'){
         const phase=a*(this.activity==='gymRun'?8:5)+i*Math.PI;
@@ -2080,13 +2082,14 @@ export class Actor {
       this.aimHand(1,this.handDirection.set(-.25*raise,.14+.35*raise,1).applyAxisAngle(up,this.root.rotation.y),1);
     } else if(this.activity==='resortSup'&&this.resortPaddle?.visible){
       const phase=a*2.6,stroke=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
-      const lower=this.figure.localToWorld(new THREE.Vector3(.48,.94+.09*lift,.42+.18*stroke));
-      const upper=this.figure.localToWorld(new THREE.Vector3(.12,1.46+.07*lift,.43+.12*stroke));
+      const lower=this.figure.localToWorld(new THREE.Vector3(.47,.78+.19*lift,.41+.18*stroke));
+      const upper=this.figure.localToWorld(new THREE.Vector3(.24,1.38+.12*lift,.37+.12*stroke));
       this.reach(1,lower,1,.65);this.reach(0,upper,1,.65);
       const p1=this.figure.worldToLocal(this.rig.wrists[1].getWorldPosition(new THREE.Vector3()));
       const p2=this.figure.worldToLocal(this.rig.wrists[0].getWorldPosition(new THREE.Vector3()));
       const axis=p2.clone().sub(p1).normalize();this.resortPaddle.position.copy(p2).addScaledVector(axis,-.54);
       this.resortPaddle.quaternion.setFromUnitVectors(up,axis);
+      for(const i of [0,1] as const)this.aimHand(i,this.handDirection.set(i===0?.12:-.14,-.4,1).applyAxisAngle(up,this.root.rotation.y),1);
     } else if(this.activity==='fishing'&&this.fishing){
       const p=this.fishing,cast=Math.sin(Math.PI*Math.min(1,a/2.1)),y=.99+cast*.23+.045*Math.sin(a*1.1);
       const grip=this.root.localToWorld(new THREE.Vector3(.13,y,.39+cast*.06));
