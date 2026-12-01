@@ -1,3 +1,4 @@
+import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat,RESORT_DRINKS,RESORT_ACTIONS,type ResortDrink,type ResortAction} from '../src/shared/resort';
 import {dishPickupPoint} from '../src/shared/diningSurface';
 import {workCoffeeRoute,otherResident} from '../src/shared/workCoffee';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
@@ -50,7 +51,7 @@ import { parkConversation, completeTogether, cooperationDenial, pairScenes, soci
 import type { PetId } from '../src/shared/pets';
 
 type Started = Extract<ServerPacket, { type: 'task_started' }>;
-type Participant = { restPaid?:number; wish?:Wish; role: CharacterId; socket: WebSocket; packet: Started; arriveMs: number };
+type Participant = { restDrink?:{drink:ResortDrink;until:number;timer:ReturnType<typeof setTimeout>}; restPaid?:number; wish?:Wish; role: CharacterId; socket: WebSocket; packet: Started; arriveMs: number };
 type Cooperation = { from:CharacterId; choice:number; moment?:FamilyMoment };
 type Session = {
   plan: TaskPlan;
@@ -114,8 +115,10 @@ function sampled(home: HomePresentation, elapsed: number) {
 import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
 const isEntertainment = (c: TimedCommand) => c.type === 'movie' || c.type === 'youtube' || c.type === 'read_book' || c.type === 'free_tv' || c.type==='console_play';
 
+function resortSoloRest(command:TimedCommand){return command.type==='local_activity'&&isFreeLeisureRest(command.action)?Object.values(RESORT_PAIR_REST).find(d=>d.action===command.action&&d.station===command.station):undefined;}
+
 export function usesHomeSession(command: TimedCommand): boolean {
-  return command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
+  return !!resortSoloRest(command)||command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
     (command.type === 'eat' && (isGrillRecipe(command.recipe)||!!command.drinkSeat)) || command.type === 'act' &&
     (Object.hasOwn(BATH_ACTIONS, command.actionId) ||
       ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo'].includes(command.actionId));
@@ -218,6 +221,8 @@ export function createHomeSessions(hooks: Hooks) {
   function presentation(role: CharacterId, command: TimedCommand): HomePresentation | null {
     const { x, z } = hooks.state().characters[role];
     const from = { x, z };
+    const rest=resortSoloRest(command);
+    if(rest){const state=hooks.state(),station=stationById('resort',rest.station);if(!station||!resortAccess(state,role))return null;const route=planWalk(from,approachFor(station,role),placeObstacles('resort',state.furnishing),floorFor('resort'));if(!route)return null;return {route,station:'furniture',furnitureSeat:true,furniturePose:resortRelaxSeat(station.center,role,rest.action),pair:{motion:'sitTalk',place:'resort',from:role,item:rest.action,target:station.center}};}
     const walk = (origin: WalkRoute['from'], to: WalkRoute['from']) =>
       planWalk(origin, to, placeObstacles('home',hooks.state().furnishing), HOME_WORLD_FLOOR);
     if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){
@@ -373,8 +378,10 @@ export function createHomeSessions(hooks: Hooks) {
     return Math.max(0,now()-session.started)/hooks.timeScale;
   }
 
+  function clearRestDrink(member:Participant){if(member.restDrink){clearTimer(member.restDrink.timer);member.restDrink=undefined;}}
   function end(session: Session, outcome: 'cancelled' | 'failed', message: string) {
     clearTimer(session.timer);
+    for(const member of session.participants)clearRestDrink(member);
     for (const {role,packet} of session.participants) {
       if(sessions.get(role)!==session)continue;
       sessions.delete(role);
@@ -477,7 +484,7 @@ export function createHomeSessions(hooks: Hooks) {
   }
 
   function restAction(command:TimedCommand,home?:HomePresentation){
-    return command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item;
+    return command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item;
   }
   function restStrength(session:Session){return Math.min(1,Math.max(0,(now()-session.activeAt!)/session.duration));}
   function accrueRest(state:GameState,session:Session,member:Participant,strength:number){
@@ -547,7 +554,7 @@ export function createHomeSessions(hooks: Hooks) {
       if (!automatic) error(initiator, 'Это место сейчас занято вторым игроком');
       return;
     }
-    if (roles.some(role => !available(role) || !material && !cooperation && hooks.state().world.places[role] !== 'home')) {
+    if (roles.some(role => !available(role) || !material && !cooperation && (resortSoloRest(command)?!resortAccess(hooks.state(),role):hooks.state().world.places[role] !== 'home'))) {
       if (!automatic) error(initiator, 'Для занятия нужно быть свободным и находиться в нужной локации'); return;
     }
     // Reject impossible pair routes before touching ongoing leisure or pet routines.
@@ -589,7 +596,10 @@ export function createHomeSessions(hooks: Hooks) {
       if(food){home.food=food;home.foodMs=Math.min(duration,TV_FOOD_SECONDS*1000*hooks.timeScale);if(command.type==='youtube')home.program='vlog';}
       if (study?.questions[0]) home.question = study.questions[0];
       const before = hooks.state();
-      const result = material || cooperation ? undefined : evaluateTask(before, role, command, roles.length === 2);
+      // Resort rest is routed by this session. Validate the destination, not the pre-walk position.
+      const validation=resortSoloRest(command)?structuredClone(before):before;
+      if(validation!==before)Object.assign(validation.characters[role],home.route.path.at(-1)??home.route.from);
+      const result = material || cooperation ? undefined : evaluateTask(validation, role, command, roles.length === 2);
       if (result && !result.ok) { if (!automatic) error(initiator, result.reason); return; }
       const effects = !result ? undefined : isEntertainment(command) ? entertainmentReward(command, roles.length === 2,electronicsModel(before,role,"tv").bonus,electronicsModel(before,role,"tv").comfort)
         : command.type === 'act' && command.actionId === 'bathTeeth' ? {hygiene:20}
@@ -608,7 +618,7 @@ export function createHomeSessions(hooks: Hooks) {
     const travel = Math.max(0,...participants.map(p => p.arriveMs));
     const story=command.type==='together'&&cooperation&&command.moment
       ?familyMoments(hooks.state(),cooperation.from).find(m=>m.id===command.moment):undefined;
-    const freeRest=!automatic&&participants.every(p=>isFreeLeisureRest(command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:p.packet.home?.pair?.item));
+    const freeRest=!automatic&&participants.every(p=>isFreeLeisureRest(restAction(command,p.packet.home)));
     const restDuration=freeRest?Math.max(15,Math.round(FREE_REST_SECONDS*1000*hooks.timeScale)):duration;
     if(freeRest)for(const p of participants){p.packet.durationMs=restDuration;p.packet.effects=freeRestReward(restAction(command,p.packet.home));}
     const gate=participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true;
@@ -737,6 +747,7 @@ export function createHomeSessions(hooks: Hooks) {
     try { hooks.save(next); broadcastSnapshot(); }
     catch { /* Cancellation still releases every resource if disk writes fail. */ }
     if(independent){
+      for(const member of members)clearRestDrink(member);
       session.participants=session.participants.filter(p=>p.role!==role);
       sessions.delete(role);
       hooks.all({type:'task_ended',role,taskId:members[0].packet.taskId,outcome:'cancelled',message});
@@ -755,6 +766,8 @@ export function createHomeSessions(hooks: Hooks) {
         question: session.study?.questions[session.study.correct] } });
       if (session.activeAt !== null)
         hooks.send(socket,{ type:'task_active', role, taskId:original.taskId, elapsedMs:now()-session.activeAt });
+      const drink=session.participants.find(p=>p.role===role)?.restDrink;
+      if(drink)hooks.send(socket,{type:'resort_rest_drink',role,taskId:original.taskId,drink:drink.drink,remainingMs:Math.max(0,drink.until-now())});
       if (session.study && session.activeAt !== null) sendProgress(session, studyElapsed(session), socket);
     }
   }
@@ -769,29 +782,34 @@ export function createHomeSessions(hooks: Hooks) {
       const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah'].includes(command.action);
       const hookah=command?.type==='act'&&command.actionId==='yardHookahSolo'||command?.type==='together'&&command.action==='yardHookah';
       const tableRest=command?.type==='act'&&['tableRest','sofaRest'].includes(command.actionId)||command?.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
-      if(!fixed&&!tableRest&&id===undefined)return error(socket,'Место отдыха недоступно');
+      const resort=command?.type==='together'?resortPairRest(command.action):command?resortSoloRest(command):undefined;
+      if(resort&&!resortAccess(before,role))return error(socket,'Аренда завершена');
+      if(!resort&&!fixed&&!tableRest&&id===undefined)return error(socket,'Место отдыха недоступно');
       // Credit a bounded fraction of the existing reward for actual seated time.
       const strength=restStrength(s);
       const action=command?.type==='furniture_use'?command.action:home.pair?.item;
-      if(!fixed&&!tableRest&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
-      const restCommand:TimedCommand=tableRest?command!:fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
+      if(!resort&&!fixed&&!tableRest&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
+      const restCommand:TimedCommand=resort?{type:'local_activity',station:resort.station,action:resort.action}:tableRest?command!:fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
       const next=structuredClone(before);
       accrueRest(next,s,member,strength);
       next.revision++;
       Object.assign(next.characters[role],home.route.path.at(-1)??home.route.from,{pose:'idle'});
       const remember=!!s.cooperation&&!s.finishedTogether&&s.participants.length===2&&strength>=1;
+      let message='Отдых завершён';
       if(strength>=1){
         recordCompletedActivity(next,role,restCommand);
+        if(resortSoloRest(restCommand)&&!s.cooperation)message+=fulfillWish(next,role,member.wish,before);
         if(remember&&hookah)creditWeekend(next,'hookah');
         if(remember&&action==='poolFloat')creditWeekend(next,'pool');
-        if(remember&&!hookah)addRelationship(next,SOCIAL_BY_ID.get(fixed?'yardRest':'leisureTogether')!,s.cooperation!.choice);
+        if(remember&&!hookah)addRelationship(next,SOCIAL_BY_ID.get(resort&&command?.type==='together'?command.action:fixed?'yardRest':'leisureTogether')!,s.cooperation!.choice);
       }
       try{hooks.save(next);}catch{return error(socket,'Не удалось сохранить отдых');}
       if(remember)s.finishedTogether=true;
+      clearRestDrink(member);
       s.participants=s.participants.filter(p=>p!==member);sessions.delete(role);
       if(!s.participants.length)clearTimer(s.timer);
       broadcastSnapshot();
-      hooks.all({type:'task_ended',role,taskId:member.packet.taskId,outcome:'completed',message:'Отдых завершён',effects:gains(before,next,role)});
+      hooks.all({type:'task_ended',role,taskId:member.packet.taskId,outcome:'completed',message,effects:gains(before,next,role)});
       return;
     }
     if(!s?.cooperation||command?.type!=='together'||!member||s.activeAt===null||s.participants.length!==2||
@@ -812,7 +830,29 @@ export function createHomeSessions(hooks: Hooks) {
     const session=sessions.get(role),command=session?.plan.command;
     return session&&session.activeAt!==null&&session.participants.length===2&&sessions.get(otherRole(role))===session&&command?.type==='together'&&['picnic','parkSwing'].includes(SOCIAL_BY_ID.get(command.action)?.object??'')&&hooks.state().world.places[role]==='park'&&hooks.state().world.places[otherRole(role)]==='park'?session:undefined;
   };
+  function orderRestDrink(role:CharacterId,socket:WebSocket,message:Record<string,unknown>){
+    const session=sessions.get(role),command=session?.plan.command,member=session?.participants.find(p=>p.role===role&&p.packet.taskId===message.taskId);
+    const rest=command?.type==='together'?resortPairRest(command.action):command?resortSoloRest(command):undefined;
+    if(!session?.freeRest||session.activeAt===null||!member||hooks.socket(role)!==socket||member.socket!==socket||!rest||!['resortTub','resortJacuzzi'].includes(rest.action)||!resortAccess(hooks.state(),role))return error(socket,'Напитки доступны во время отдыха в чане или джакузи');
+    if(typeof message.drink!=='string'||!Object.hasOwn(RESORT_DRINKS,message.drink))return error(socket,'Неизвестный напиток');
+    if(member.restDrink)return error(socket,'Сначала допей текущий напиток');
+    const drink=message.drink as ResortDrink,action=(rest.action+'Drink-'+drink) as ResortAction;
+    const route=member.packet.home!.route,taskId=member.packet.taskId;
+    const evaluate=()=>{const before=hooks.state(),source=structuredClone(before);Object.assign(source.characters[role],route.path.at(-1)??route.from);const result=evaluateTask(source,role,{type:'local_activity',station:rest.station,action});if(result.ok)Object.assign(result.state.characters[role],{x:before.characters[role].x,z:before.characters[role].z,pose:before.characters[role].pose});return {before,result};};
+    const initial=evaluate().result;if(!initial.ok)return error(socket,initial.reason);
+    const duration=RESORT_ACTIONS[action].seconds*1000*hooks.timeScale;
+    const timer=schedule(()=>{
+      if(sessions.get(role)!==session||!member.restDrink)return;
+      member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});
+      const {before,result}=evaluate(),recipient=hooks.socket(role);
+      if(!result.ok){if(recipient)error(recipient,result.reason);return;}
+      try{hooks.save(result.state);}catch{if(recipient)error(recipient,'Не удалось сохранить заказ');return;}
+      broadcastSnapshot();hooks.all({type:'need_gain',role,label:RESORT_DRINKS[drink].name,effects:gains(before,result.state,role)});
+    },duration);
+    member.restDrink={drink,until:now()+duration,timer};hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:duration});
+  }
   function social(role:CharacterId,socket:WebSocket,message:Record<string,unknown>) {
+    if(message.type==='resort_rest_drink'){orderRestDrink(role,socket,message);return;}
     if(message.type==='social_finish'){finishSocial(role,socket,message.taskId);return;}
     if(message.type==='social_propose'){
       if(invite||socialInvite)return error(socket,'Другое приглашение уже ждёт ответа');
@@ -933,6 +973,10 @@ export function createHomeSessions(hooks: Hooks) {
     for (const session of new Set(sessions.values())) {
       const member = session.participants[0].role;
       const command=session.plan.command;
+      if(resortSoloRest(command)||session.freeRest&&command.type==='together'&&resortPairRest(command.action)){
+        for(const participant of [...session.participants])if(!resortAccess(hooks.state(),participant.role))cancel(participant.role,'Аренда завершена');
+        continue;
+      }
       if(session.freeRest&&session.activeAt!==null){
         for(const participant of [...session.participants]){
           const id=participant.packet.home?.furnitureId;
@@ -989,7 +1033,7 @@ export function createHomeSessions(hooks: Hooks) {
     automatic: (role: CharacterId) => sessions.get(role)?.participants[0]?.packet.automatic === true,
     closeInvite,
     dispose() {
-      for (const session of sessions.values()) clearTimer(session.timer);
+      for (const session of new Set(sessions.values())){clearTimer(session.timer);for(const member of session.participants)clearRestDrink(member);}
       sessions.clear();
       if(conversation)clearTimer(conversation.timer);
       conversation=null;

@@ -313,6 +313,7 @@ export type ServerPacket =
   | { type: 'task_active'; role: CharacterId; taskId: number; elapsedMs: number }
   | { type: 'need_gain'; role: CharacterId; label: string; effects: NeedEffects }
   | { type: 'tv_food_done'; role:CharacterId; taskId:number }
+  | { type: 'resort_rest_drink'; role:CharacterId; taskId:number; drink:import('./resort').ResortDrink; remainingMs:number }
   | { type: 'task_started'; role: CharacterId; taskId: number; arrivalGroup?:number; label: string; durationMs: number; command: TimedCommand; automatic?: boolean; home?: HomePresentation; effects?: NeedEffects }
   | { type: 'task_ended'; role: CharacterId; taskId: number; outcome: 'completed' | 'cancelled' | 'failed'; message: string; effects?: NeedEffects }
   | { type: 'error'; reason: string; deliverySequence?:number };

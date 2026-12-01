@@ -1529,6 +1529,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(message.type==='pool_shot'){homeTasks.poolInput(role,socket,message);return;}
       if(message.type==='hockey_move'){homeTasks.hockeyInput(role,socket,message);return;}
       if(message.type==='bowling_roll'){homeTasks.bowlingRoll(role,socket,message);return;}
+      if(message.type==='resort_rest_drink'){homeTasks.social(role,socket,message);return;}
       if (typeof message.type==='string'&&['social_propose','social_reply','social_withdraw','social_finish'].includes(message.type)) {
         homeTasks.stopAutoConversation();homeTasks.social(role,socket,message); return;
       }

@@ -1,5 +1,5 @@
 import {addDirtyDish} from '../src/shared/dirtyDishes';
-import {resortMedia,resortAccess} from '../src/shared/resort';
+import {resortMedia,resortAccess,resortPairRest,isResortCraft,resortCraftFrame,resortRelaxSeat} from '../src/shared/resort';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
 import {FAMILY_MEMORY_LIMIT} from '../src/shared/familyJournal';
 import {lakeTalkStation} from '../src/shared/socialLife';
@@ -145,6 +145,16 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const to=otherPerson(from),p=command.item;
   const kind=socialFurnitureKind(a),chosen=command.furnitureId;
   if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;
+  if(a.object==='resortRelax'){
+    const d=resortPairRest(a.id),station=d&&stationById('resort',d.station);
+    if(!d||!station||!resortAccess(state,from)||!resortAccess(state,to))return null;
+    const homes={} as Record<CharacterId,HomePresentation>,{x,z}=station.center;
+    for(const role of ['vlad','alina'] as const){
+      const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);if(!route)return null;
+      const f=isResortCraft(d.action)?resortCraftFrame(0,d.action,role,true):undefined;const seat=f?{x:f.actorX,y:f.deckY,z:f.actorZ,yaw:f.yaw}:resortRelaxSeat(station.center,role,d.action);
+      homes[role]={route,station:'furniture',furnitureSeat:d.action!=='resortSup',furniturePose:seat,pair:{motion:'sitTalk',place,from,item:d.action,target:{x,z}}};
+    }return homes;
+  }
   if(a.object==='resortMedia'){
     const d=resortMedia(a.id),station=stationById('resort','resort-media');if(!d?.paired||!station||!resortAccess(state,from)||!resortAccess(state,to))return null;const homes={} as Record<CharacterId,HomePresentation>,match=d.game?newConsoleMatch(true,from):undefined;
     for(const role of ['vlad','alina'] as const){const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);if(!route)return null;const x=station.center.x,z=station.center.z;homes[role]={route,station:'furniture',furnitureSeat:true,furniturePose:{x:x+(role==='vlad'?-.72:.72),y:-.14,z:z+1.12,yaw:Math.PI},consoleMatch:match,pair:{motion:'resortMedia',place,from,item:a.id,target:{x,z}}};}return homes;
@@ -461,6 +471,7 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
   };
   let rejected:EvaluatedTask|undefined;
   switch(a.object){
+    case 'resortRelax':{if(!resortPairRest(a.id)||roles.some(role=>!resortAccess(source,role)))return fail('Аренда завершена');for(const role of roles)change(state,role,isResortCraft(resortPairRest(a.id)?.action)?{social:25,fun:35,mood:20,energy:-12}:{social:25,comfort:15,mood:12});break;}
     case 'resortMedia':{if(roles.length!==2||!resortMedia(a.id)?.paired)return fail('Нужны оба гостя');for(const role of roles)change(state,role,{fun:65,mood:20,comfort:15,social:35});break;}
     case 'venue':{
       if(!isVenueGame(a.id)||roles.length!==2||!remember)return fail('Нужны оба участника');

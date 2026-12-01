@@ -302,10 +302,10 @@ test('Context prompts use actual milestones and have enough independently author
 test('Routes stay walkable for both partners in the home, cafe, park, PLAY ARENA and Azure Shore',()=>{
   const state=sample();state.dirtyDishes.table=2;state.world.tableBags=1;
   for(const a of SOCIAL_ACTIVITIES.filter(a=>a.object)){
-    const candidates=a.object==='resortMedia'?['resort'] as const:a.object==='lakeTalk'?['lake'] as const:a.object==='venue'?['venue'] as const:['parkRest','parkBadminton','parkSwing','parkTalk','picnic'].includes(a.object??'')?['park'] as const:(a.object==='cafeMeal'||a.object==='cafeTalk')?['cafe'] as const:a.object==='walk'?['park','home'] as const:['home'] as const;
+    const candidates=(a.object==='resortMedia'||a.object==='resortRelax')?['resort'] as const:a.object==='lakeTalk'?['lake'] as const:a.object==='venue'?['venue'] as const:['parkRest','parkBadminton','parkSwing','parkTalk','picnic'].includes(a.object??'')?['park'] as const:(a.object==='cafeMeal'||a.object==='cafeTalk')?['cafe'] as const:a.object==='walk'?['park','home'] as const:['home'] as const;
     for(const place of candidates){
       for(const role of residents){state.world.places[role]=place;Object.assign(state.characters[role],spawn(place,role));}
-      if(a.object==='resortMedia')state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};
+      if(a.object==='resortMedia'||a.object==='resortRelax')state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};
       if(a.object==='leisure'){state.furnishing.placed=[a.id==='poolSwimTogether'?{id:1,sku:'oasis-pool',finish:'oak',rotation:0,x:-9.95,z:8.1}:{id:1,sku:'leisure-chess',finish:'sage',rotation:0,x:10,z:8.6}];state.furnishing.nextId=2;}
       if(a.object==='lakeTalk'){state.world.lake={vlad:{pass:'night',until:999999,tent:'basic',pitch:'lake-pitch-1',fire:true},alina:{pass:'night',until:999999}};for(const role of residents)Object.assign(state.characters[role],approachFor(stationById('lake','lake-fire-1')!,role));}
       if(a.object==='parkTalk')for(const role of residents){const seat=stationById('park','park-swing')!;Object.assign(state.characters[role],approachFor(seat,role),{pose:'sit'});}

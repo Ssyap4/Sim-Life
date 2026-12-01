@@ -43,6 +43,7 @@ export interface ConnectionCallbacks {
   onTaskStarted(role: CharacterId, taskId: number, label: string, durationMs: number, command: TimedCommand, automatic?: boolean, home?: HomePresentation, effects?: NeedEffects, arrivalGroup?:number): void;
   onTaskActive(role: CharacterId, taskId: number, elapsedMs: number): void;
   onTaskQueue(role: CharacterId, tasks: QueuedTask[]): void;
+  onRestDrink?(role:CharacterId,taskId:number,drink:import('../shared/resort').ResortDrink,remainingMs:number):void;
   onNeedGain(role: CharacterId, label: string, effects: NeedEffects): void; onTvFoodDone(role:CharacterId,taskId:number):void;
   onAgilityFeedback?(taskId:number,role:CharacterId,quality?:number):void;
   onTableState?(match:import('../shared/manualTableGames').TableMatch):void;
@@ -419,6 +420,8 @@ export class LiveConnection {
         this.callbacks.onTaskActive(packet.role,packet.taskId,packet.elapsedMs);
       } else if (packet.type === 'tv_food_done' && this.authorized) {
         this.callbacks.onTvFoodDone(packet.role,packet.taskId);
+      } else if (packet.type === 'resort_rest_drink' && this.authorized) {
+        this.callbacks.onRestDrink?.(packet.role,packet.taskId,packet.drink,packet.remainingMs);
       } else if (packet.type === 'need_gain' && this.authorized) {
         this.callbacks.onNeedGain(packet.role,packet.label,packet.effects);
       } else if(packet.type==='table_state'&&this.authorized){this.callbacks.onTableState?.(packet.match);

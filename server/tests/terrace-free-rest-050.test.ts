@@ -1,3 +1,4 @@
+import {approachFor,stationById} from '../../src/shared/locations';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import WebSocket from 'ws';
@@ -155,5 +156,94 @@ test('two solo rests share a purchased wide sofa without reserving the same seat
   r.invite('nearTalk:day');r.advance(40000);
   assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
   r.finish('vlad');assert.ok(r.s.busy('alina'));r.finish('alina');
+ }finally{r.s.dispose();}
+});
+
+
+test('resort tub stays active after the reward cap, conversation and independent exit, until checkout',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};
+  state.world.carDriver='vlad';const st=stationById('resort','resort-tub')!;
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role));}
+  r.invite('resortTubTogether');r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  assert.ok(Math.abs(r.state().characters.vlad.comfort-50)<1e-8);
+  r.invite('nearTalk:day');r.advance(45000);assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  r.s.recheckAccess();assert.ok(r.s.busy('alina'));
+  r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('alina'));
+ }finally{r.s.dispose();}
+});
+test('solo resort rest uses the shared unlimited session, correct seat and independent bounded reward',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};state.world.carDriver='vlad';
+  const st=stationById('resort','resort-jacuzzi')!,cmd={type:'local_activity' as const,action:'resortJacuzzi' as const,station:st.id};
+  assert.ok(!r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role),{energy:80,hunger:80,hygiene:80,bladder:80,fun:80,social:80});}
+  const money=state.money,points=state.happiness.alina.points;
+  for(const role of ['vlad','alina'] as const)assert.ok(r.s.start([role],planTask(cmd)!,r.sockets[role]));
+  const starts=r.packets.filter(p=>p.type==='task_started');
+  assert.equal(starts.length,2);
+  assert.ok(starts.every(p=>p.type==='task_started'&&p.durationMs===45000&&p.home?.pair?.item==='resortJacuzzi'));
+  const v=starts[0],a=starts[1];assert.ok(v.type==='task_started'&&a.type==='task_started'&&v.home?.furniturePose&&a.home?.furniturePose);assert.notEqual(v.home.furniturePose.x,a.home.furniturePose.x);
+  r.advance(15000);const earned=r.state().characters.vlad.comfort;assert.ok(earned>20&&earned<50);
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('alina'));assert.ok(Math.abs(r.state().characters.alina.comfort-50)<1e-8);
+  r.finish('alina');assert.ok(!r.s.busy('alina'));assert.ok(Math.abs(r.state().characters.alina.comfort-50)<1e-8);assert.ok(r.state().happiness.alina.points>points);
+  const rewarded=r.state().happiness.alina.points;r.finish('alina');assert.equal(r.state().happiness.alina.points,rewarded);assert.equal(r.state().money,money);
+ }finally{r.s.dispose();}
+});
+
+test('solo tub, swing and dining rest survive the reward cap and release on checkout',()=>{
+ for(const [action,station] of [['resortTub','resort-tub'],['resortSwing','resort-swing'],['resortDining','resort-dining'],['resortLounger','resort-loungers']] as const){
+  const r=rig(true);try{
+   const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
+   const st=stationById('resort',station)!;Object.assign(state.characters.vlad,approachFor(st,'vlad'));
+   const cmd={type:'local_activity' as const,action,station};
+   assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('vlad'),action);
+   const paid=r.state().characters.vlad.comfort;r.advance(600000);assert.equal(r.state().characters.vlad.comfort,paid);
+   r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('vlad'),action);
+  }finally{r.s.dispose();}
+ }
+});
+
+test('resort drinks share the existing price and duration without interrupting paired rest',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};state.world.carDriver='vlad';
+  const st=stationById('resort','resort-tub')!;
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role));}
+  r.invite('resortTubTogether');r.advance(2000);
+  const order=(role:'vlad'|'alina',drink:string,taskId=r.started(role))=>r.s.social(role,r.sockets[role],{type:'resort_rest_drink',taskId,drink});
+  const started=()=>r.packets.filter(p=>p.type==='resort_rest_drink'&&p.remainingMs>0).length;
+  order('vlad','beer',99999);order('vlad','invalid');assert.equal(started(),0);
+  order('vlad','beer');order('vlad','beer');order('alina','water');assert.equal(started(),2);
+  assert.equal(r.state().money,100000);r.advance(44000);assert.equal(r.state().money,100000);
+  r.advance(1000);assert.equal(r.state().money,99550);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));assert.equal(r.packets.filter(p=>p.type==='resort_rest_drink'&&p.remainingMs===0).length,2);
+  for(let i=0;i<2;i++){order('vlad','beer');r.advance(45000);}
+  assert.equal(r.state().money,98650);order('vlad','beer');assert.equal(started(),4);
+  order('alina','coffee');r.finish('alina');r.advance(45000);assert.equal(r.state().money,98650);assert.ok(r.s.busy('vlad')&&!r.s.busy('alina'));
+  order('vlad','water');r.state().clock.day=2;r.s.recheckAccess();r.advance(45000);assert.ok(!r.s.busy('vlad'));assert.equal(r.state().money,98650);
+ }finally{r.s.dispose();}
+});
+test('solo jacuzzi can order drinks while seated and does not allow stale orders',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
+  const st=stationById('resort','resort-jacuzzi')!;Object.assign(state.characters.vlad,approachFor(st,'vlad'));
+  const cmd={type:'local_activity' as const,action:'resortJacuzzi' as const,station:st.id};
+  assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));r.advance(1000);
+  const taskId=r.started('vlad'),order=()=>r.s.social('vlad',r.sockets.vlad,{type:'resort_rest_drink',taskId,drink:'lemonade'});
+  order();r.advance(45000);assert.equal(r.state().money,99650);assert.equal(r.started('vlad'),taskId);assert.ok(r.s.busy('vlad'));
+  r.finish('vlad');order();r.advance(45000);assert.equal(r.state().money,99650);
+ }finally{r.s.dispose();}
+});
+
+test('routed resort rest validates the destination before starting from elsewhere',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
+  const start=stationById('resort','resort-reception')!,st=stationById('resort','resort-jacuzzi')!;Object.assign(state.characters.vlad,approachFor(start,'vlad'));
+  const cmd={type:'local_activity' as const,action:'resortJacuzzi' as const,station:st.id};
+  assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));
+  const packet=r.packets.find(p=>p.type==='task_started');assert.ok(packet?.type==='task_started'&&packet.home);
+  assert.deepEqual(packet.home.route.path.at(-1),approachFor(st,'vlad'));assert.ok(packet.home.route.path.length>0);
+  r.advance(120000);assert.ok(r.s.busy('vlad'));r.finish('vlad');assert.ok(!r.s.busy('vlad'));
  }finally{r.s.dispose();}
 });

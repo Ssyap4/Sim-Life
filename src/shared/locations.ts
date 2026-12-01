@@ -10,7 +10,7 @@ import { PARK_TREES, type CampKit, type CampRecipe, type ParkDogVisit } from './
 import type { BasketLine, MarketCategory } from './market';
 import { COUNTER, HOME_DECOR, KITCHEN_WORK, HOME_FURNITURE, HOME_PLACEMENTS, HOUSE_ENTRY, HOME_STRUCTURE_OBSTACLES, HOME_FLOOR, HOME_YARD } from './home';
 
-import {RESORT_FLOOR,type ResortFacility} from './resort';
+import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './resort';
 export const PLACES = {
   resort:{name:'Лазурный берег',icon:'🏝️',detail:'Премиальный загородный отдых'},
   home: { name: 'Дом', icon: '⌂', detail: 'Дом и семейный участок' },
@@ -199,19 +199,25 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   ],
   resort:[
     site('resort-reception','Ресепшен',-14,10,3.0,1.1,{kind:'resort',facility:'reception'}),
-    site('resort-pets','Миски и лежанки питомцев',-13,-5,2.4,1.3,{kind:'resort',facility:'pets'}),
+    site('resort-pets','Автокормушки и уход за питомцами',-13,-5,2.4,1.3,{kind:'resort',facility:'pets'}),
     site('resort-bed','Кровать',-13,-11,2.8,2.8,{kind:'resort',facility:'bed'}),
     site('resort-media','Netflix и Nintendo',-7,-9,3.3,4.0,{kind:'resort',facility:'media'}),
     site('resort-bath','Раковина',-2,-12,1.3,.75,{kind:'resort',facility:'bath'}),
-    site('resort-toilet','Туалет коттеджа',1.25,-12.3,1.35,1.55,{kind:'resort',facility:'toilet'}),
-    site('resort-shower','Душ коттеджа',3.65,-12.3,1.65,1.65,{kind:'resort',facility:'shower'}),
+    site('resort-toilet','Туалет коттеджа',1.15,-12.65,.85,1.05,{kind:'resort',facility:'toilet'}),
+    site('resort-shower','Душевая кабина',3.65,-12.3,1.65,1.65,{kind:'resort',facility:'shower'}),
+    site('resort-indoor-bath','Ванна-джакузи',2.55,-8.85,2.25,1.5,{kind:'resort',facility:'indoorBath'}),
     site('resort-kitchen','Кухня',-2.8,-10,2.8,1.2,{kind:'resort',facility:'kitchen'}),
+    site('resort-dining','Обеденный стол в доме',RESORT_WELLNESS.dining.x,RESORT_WELLNESS.dining.z,2.4,2.1,{kind:'resort',facility:'dining'}),
     site('resort-terrace','Стол на веранде',-8,.4,2.8,3.0,{kind:'resort',facility:'terrace'}),
     site('resort-grill','Мангал',-13,.6,2.4,.85,{kind:'resort',facility:'grill'}),
     site('resort-bar','Бар',-15,5,3.0,1.1,{kind:'resort',facility:'bar'}),
-    site('resort-pool','Большой бассейн',1,6,9.8,5.8,{kind:'resort',facility:'pool'}),
+    site('resort-pool','Бассейн',RESORT_WATER.pool.x,RESORT_WATER.pool.z,8.0,5.0,{kind:'resort',facility:'pool'}),
     site('resort-jacuzzi','Джакузи',-8,6,3.5,3.5,{kind:'resort',facility:'jacuzzi'}),
-    site('resort-lake','Лазурное озеро',12,1,14,12,{kind:'resort',facility:'lake'}),
+    site('resort-lake','Лазурное озеро',RESORT_WATER.lake.x,RESORT_WATER.lake.z,13.6,11.6,{kind:'resort',facility:'lake'},{approach:{x:13.6,z:7.25}}),
+    site('resort-sauna','Баня',RESORT_WELLNESS.sauna.x,RESORT_WELLNESS.sauna.z,4.2,3.8,{kind:'resort',facility:'sauna'}),
+    site('resort-tub','Банный чан',RESORT_WELLNESS.tub.x,RESORT_WELLNESS.tub.z,4.4,4.4,{kind:'resort',facility:'tub'}),
+    site('resort-loungers','Шезлонги у бассейна',RESORT_WELLNESS.lounger.x,RESORT_WELLNESS.lounger.z,3.42,1.85,{kind:'resort',facility:'lounger'},{blocks:false}),
+    site('resort-swing','Садовые качели',RESORT_WELLNESS.swing.x,RESORT_WELLNESS.swing.z,2.6,1.8,{kind:'resort',facility:'swing'}),
     door('resort-exit','Выезд','district',-14,16.5,true),
   ],
   lake:[
@@ -405,6 +411,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
     return {x,z:z+side*(station.depth/2+.63)};
   }
   if(station.id==='grooming-care')return {x:1.75,z:station.approach.z+.20};
+  if(station.id==='resort-loungers')return {x:station.center.x+(role==='vlad'?-1.3:1.3),z:station.approach.z};
   if(station.action.kind==='resort')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='lake'&&['fire','pitch'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
@@ -429,7 +436,7 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   if(place==='dev-studio')obstacles.push(...([[-5.32,-4.23,.43,.43],[-5.27,3.8,.43,.43],[.25,-4.68,2.15,.46],[2.35,2.38,1.76,1.58],[4.45,2.38,1.76,1.58]] as const).map(([x,z,w,d])=>({minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26})));
   if(place==='salon')obstacles.push(...([[-.12,-1.7,.54,.47],[-1.95,-2.8,.54,.47],[5.20,-.35,.4,.4],[-5.25,.25,.4,.4],[-.92,-4.69,1.64,.55],[4.68,-4.65,1.25,.55],[1.8,-4.82,1.78,.34],[-3.6,-4.82,1.78,.34]] as const).map(([x,z,w,d])=>({minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26})));
   if(place==='grooming')obstacles.push({minX:2.35,maxX:4.85,minZ:-3.85,maxZ:-2.75});
-  if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.0},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.82,1.85],[1,11.65,.82,1.85],[3.6,11.65,.82,1.85]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
+  if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.7},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.82,1.85],[1,11.65,.82,1.85],[3.6,11.65,.82,1.85]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
   if(place==='lake')obstacles.push({minX:4.61,maxX:9.5,minZ:-13.7,maxZ:-4.05},{minX:4.61,maxX:9.5,minZ:-1.95,maxZ:13.7});
   if (place === 'park') obstacles.push({ minX: -1.8, maxX: 1.6, minZ: -3.32, maxZ: -0.58 },...PARK_TREES.map(([x,z])=>({minX:x-.37,maxX:x+.37,minZ:z-.37,maxZ:z+.37})),...agilityObstacles(agilityPass));
   if (place === 'cafe') obstacles.push({ minX: -2.57, maxX: 2.57, minZ: -4.62, maxZ: -3.7 },{minX:-2.54,maxX:-.16,minZ:-4.25,maxZ:-2.77});
