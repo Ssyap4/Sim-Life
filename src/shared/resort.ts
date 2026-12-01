@@ -41,7 +41,7 @@ export const RESORT_WATER={
  lake:{x:13.6,z:.4,width:12.4,depth:10.4,surface:.10,shoreX:6.8,shoreZ:5.8},
  jacuzzi:{x:-8,z:6,width:2.84,depth:2.84,surface:.70},
 } as const;
-export const RESORT_WELLNESS={sauna:{x:11.5,z:12},tub:{x:18,z:12},swing:{x:6.5,z:14.5},dining:{x:-6,z:-4.8},lounger:{x:0,z:11.65}} as const;
+export const RESORT_WELLNESS={sauna:{x:11.5,z:12},tub:{x:18,z:12},swing:{x:6.5,z:14.5},dining:{x:-6,z:-4.8},lounger:{x:-.3,z:11.65}} as const;
 const RESORT_BASE_ACTIONS={
  resortBreakfast:{name:'Позавтракать на веранде',facility:'terrace',seconds:40,meal:'breakfast'},
  resortLunch:{name:'Пообедать на веранде',facility:'terrace',seconds:45,meal:'lunch'},
@@ -52,6 +52,7 @@ const RESORT_BASE_ACTIONS={
  resortCatamaran:{name:'Покататься на катамаране',facility:'lake',seconds:120},
  resortLake:{name:'Поплавать в лазурном озере',facility:'lake',seconds:60},
  resortRest:{name:'Отдохнуть на веранде',facility:'terrace',seconds:45},
+ resortLounger:{name:'Отдохнуть на шезлонге',facility:'lounger',seconds:45},
  resortTub:{name:'Расслабиться в банном чане',facility:'tub',seconds:120},
  resortSauna:{name:'Попариться в бане',facility:'sauna',seconds:150},
  resortDining:{name:'Посидеть за обеденным столом',facility:'dining',seconds:60},
@@ -75,7 +76,7 @@ const series=MEDIA_CATALOG.filter(t=>t.seasons).slice(0,4);
 export const RESORT_MEDIA=Object.fromEntries([...films,...series].map<[string,ResortMedia]>(t=>[`resortFilm-${t.id}`,{name:t.title+(t.seasons?' · С1 Э1':''),seconds:120,paired:true,solo:true,selection:{id:t.id,...(t.seasons?{season:1,episode:1}:{})}}]).concat(consoleGames('console-switch2').map<[string,ResortMedia]>(id=>[`resortGame-${id}`,{name:CONSOLE_GAMES[id].name,seconds:CONSOLE_GAMES[id].seconds,paired:CONSOLE_GAMES[id].mode!=='solo',solo:CONSOLE_GAMES[id].mode!=='coop',game:id}]))) as Record<ResortMediaId,ResortMedia>;
 export function resortMedia(id:unknown):ResortMedia|undefined{return typeof id==='string'&&Object.hasOwn(RESORT_MEDIA,id)?RESORT_MEDIA[id as ResortMediaId]:undefined;}
 export type ResortAction=ResortMediaId|keyof typeof RESORT_BASE_ACTIONS|GrillCookAction|GrillEatAction|IndoorEatAction|DrinkAction|WellnessDrinkAction;
-export type ResortActionDef={name:string;facility:'terrace'|'dining'|'tub'|'sauna'|'swing'|'pool'|'jacuzzi'|'lake'|'bed'|'bath'|'indoorBath'|'shower'|'toilet'|'grill'|'bar'|'media'|'pets';seconds:number;meal?:ResortMeal;cook?:ResortGrill;eat?:ResortGrill;drink?:ResortDrink;media?:ResortMediaId};
+export type ResortActionDef={name:string;facility:'terrace'|'lounger'|'dining'|'tub'|'sauna'|'swing'|'pool'|'jacuzzi'|'lake'|'bed'|'bath'|'indoorBath'|'shower'|'toilet'|'grill'|'bar'|'media'|'pets';seconds:number;meal?:ResortMeal;cook?:ResortGrill;eat?:ResortGrill;drink?:ResortDrink;media?:ResortMediaId};
 export const RESORT_ACTIONS:Record<ResortAction,ResortActionDef>={...RESORT_BASE_ACTIONS,...Object.fromEntries(Object.entries(RESORT_MEDIA).map(([id,d])=>[id,{name:d.name,facility:'media',seconds:d.seconds,media:id}])),...Object.fromEntries(Object.entries(RESORT_GRILL).flatMap(([id,d])=>[[`resortCook-${id}`,{name:'Приготовить: '+d.name,facility:'grill',seconds:50,cook:id}],[`resortEat-${id}`,{name:'Съесть: '+d.name,facility:'terrace',seconds:40,eat:id}],[`resortIndoorEat-${id}`,{name:'Съесть за столом: '+d.name,facility:'dining',seconds:40,eat:id}]])),...Object.fromEntries(Object.entries(RESORT_DRINKS).flatMap(([id,d])=>[[`resortDrink-${id}`,{name:d.name,facility:'bar',seconds:25,drink:id}],[`resortTubDrink-${id}`,{name:d.name,facility:'tub',seconds:45,drink:id}],[`resortJacuzziDrink-${id}`,{name:d.name,facility:'jacuzzi',seconds:45,drink:id}]]))} as Record<ResortAction,ResortActionDef>;
 export const RESORT_PAIR_REST={
  resortSupTogether:{action:'resortSup',station:'resort-lake',name:'Покататься на САПах вдвоём',seconds:95},
@@ -85,9 +86,11 @@ export const RESORT_PAIR_REST={
  resortSaunaTogether:{action:'resortSauna',station:'resort-sauna',name:'Париться вдвоём',seconds:150},
  resortDiningTogether:{action:'resortDining',station:'resort-dining',name:'Общаться за столом вдвоём',seconds:60},
  resortSwingTogether:{action:'resortSwing',station:'resort-swing',name:'Качаться вдвоём',seconds:60},
+ resortLoungerTogether:{action:'resortLounger',station:'resort-loungers',name:'Отдыхать на шезлонгах вдвоём',seconds:45},
 } as const;
+export const RESORT_LOUNGER_SEAT={offset:1.3,y:.59,z:.84} as const;
 export const RESORT_SAUNA_SEAT={top:.67,z:-.70,footTop:.39,footZ:.57} as const;
-export function resortRelaxSeat(center:{x:number;z:number},role:CharacterId,action:string){const {x,z}=center,side=role==='vlad'?-1:1;return action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0}:{x:x+side*(action==='resortTub'?.56:.8),y:.02,z:z+(action==='resortSauna'?RESORT_SAUNA_SEAT.z:action==='resortTub'?-.43:-.7),yaw:0};}
+export function resortRelaxSeat(center:{x:number;z:number},role:CharacterId,action:string){const {x,z}=center,side=role==='vlad'?-1:1;return action==='resortLounger'?{x:x+side*RESORT_LOUNGER_SEAT.offset,y:RESORT_LOUNGER_SEAT.y,z:z+RESORT_LOUNGER_SEAT.z,yaw:0}:action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0}:{x:x+side*(action==='resortTub'?.56:.8),y:.02,z:z+(action==='resortSauna'?RESORT_SAUNA_SEAT.z:action==='resortTub'?-.43:-.7),yaw:0};}
 export type ResortPairRest=keyof typeof RESORT_PAIR_REST;
 export function resortPairRest(id:unknown){return typeof id==='string'&&Object.hasOwn(RESORT_PAIR_REST,id)?RESORT_PAIR_REST[id as ResortPairRest]:undefined;}
 export const RESORT_LABELS=Object.fromEntries(Object.entries(RESORT_ACTIONS).map(([id,d])=>[id,d.name])) as Record<ResortAction,string>;

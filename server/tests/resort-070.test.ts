@@ -82,7 +82,7 @@ test('new wellness and dining actions use actual stations, preserve the rental a
 });
 test('paired wellness and dining require two guests and produce distinct routed seating anchors',()=>{
  const s=trip();
- for(const action of ['resortTubTogether','resortSaunaTogether','resortJacuzziTogether','resortDiningTogether','resortSwingTogether']){
+ for(const action of ['resortTubTogether','resortSaunaTogether','resortJacuzziTogether','resortDiningTogether','resortSwingTogether','resortLoungerTogether']){
   const cmd={type:'together' as const,action};assert.equal(cooperationDenial(s,'vlad',cmd),undefined,action);assert.ok(cooperationDenial(s,'vlad',cmd,true));
   const homes=pairScenes(s,'vlad',cmd);assert.ok(homes,action);assert.notEqual(homes.vlad.furniturePose?.x,homes.alina.furniturePose?.x);
   assert.equal(homes.vlad.pair?.motion,'sitTalk');assert.ok(homes.vlad.furnitureSeat&&homes.alina.furnitureSeat);

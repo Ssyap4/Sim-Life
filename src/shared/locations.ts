@@ -216,6 +216,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('resort-lake','Лазурное озеро',RESORT_WATER.lake.x,RESORT_WATER.lake.z,13.6,11.6,{kind:'resort',facility:'lake'},{approach:{x:13.6,z:7.25}}),
     site('resort-sauna','Баня',RESORT_WELLNESS.sauna.x,RESORT_WELLNESS.sauna.z,4.2,3.8,{kind:'resort',facility:'sauna'}),
     site('resort-tub','Банный чан',RESORT_WELLNESS.tub.x,RESORT_WELLNESS.tub.z,4.4,4.4,{kind:'resort',facility:'tub'}),
+    site('resort-loungers','Шезлонги у бассейна',RESORT_WELLNESS.lounger.x,RESORT_WELLNESS.lounger.z,3.42,1.85,{kind:'resort',facility:'lounger'},{blocks:false}),
     site('resort-swing','Садовые качели',RESORT_WELLNESS.swing.x,RESORT_WELLNESS.swing.z,2.6,1.8,{kind:'resort',facility:'swing'}),
     door('resort-exit','Выезд','district',-14,16.5,true),
   ],
@@ -410,6 +411,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
     return {x,z:z+side*(station.depth/2+.63)};
   }
   if(station.id==='grooming-care')return {x:1.75,z:station.approach.z+.20};
+  if(station.id==='resort-loungers')return {x:station.center.x+(role==='vlad'?-1.3:1.3),z:station.approach.z};
   if(station.action.kind==='resort')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='lake'&&['fire','pitch'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};

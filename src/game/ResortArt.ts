@@ -85,7 +85,7 @@ export function buildResort(root:THREE.Group,r:Resources){
  b(g,[9.5,.12,6.6],[0,.01,6],stone);b(g,[8.0,.16,5.0],[0,.08,6],0x8db5b8);b(g,[7.3,.10,4.3],[0,.10,6],blue);surface('home',RESORT_WATER.pool.width,RESORT_WATER.pool.depth,RESORT_WATER.pool.x,RESORT_WATER.pool.z,RESORT_WATER.pool.surface);
  for(const z of [3.70,8.30])b(g,[7.95,.12,.36],[0,.25,z],cream);for(const x of [-3.80,3.80])b(g,[.36,.12,4.55],[x,.25,6],cream);
  for(let i=0;i<3;i++)b(g,[1.42,.09,.38],[-2.70,.14+i*.03,4.65-i*.34],0xc2ded9);for(const x of [-3.24,-2.12]){b(g,[.055,.70,.055],[x,.56,3.60],0xa7bab9,drum);b(g,[.055,.055,.62],[x,.88,3.83],0xa7bab9);}
- for(const x of [-1.6,1.0,3.6]){b(g,[.82,.20,1.85],[x,.24,11.65],oak,softCube);b(g,[.78,.16,1.75],[x,.42,11.65],cream,softCube);b(g,[.78,.15,.65],[x,.62,11.04],sage,softCube).rotation.x=.38;for(const dx of [-.30,.30])b(g,[.08,.22,.08],[x+dx,.14,12.3],ink);}
+ for(const x of [-1.6,1.0,3.6]){b(g,[.82,.20,1.85],[x,.24,11.65],oak,softCube);b(g,[.78,.16,1.75],[x,.42,11.65],cream,softCube);b(g,[.78,.10,.46],[x,.53,10.99],sage,softCube);for(let i=0;i<5;i++)b(g,[.74,.013,.012],[x,.505,11.3+i*.24],0xd4c9b8,softCube);for(const dx of [-.30,.30])b(g,[.08,.22,.08],[x+dx,.14,12.3],ink);}
  for(const x of [-2.75,4.85]){b(g,[.12,2.1,.12],[x,1.12,12.25],oak,drum);const canopy=b(g,[1.05,.20,1.05],[x,2.22,12.25],cream,drum);canopy.scale.set(1.05,.20,1.05);}
 
  b(g,[4.9,.14,4.9],[-8,.03,6],oak);

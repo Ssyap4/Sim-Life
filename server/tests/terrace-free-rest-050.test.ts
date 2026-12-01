@@ -194,7 +194,7 @@ test('solo resort rest uses the shared unlimited session, correct seat and indep
 });
 
 test('solo tub, swing and dining rest survive the reward cap and release on checkout',()=>{
- for(const [action,station] of [['resortTub','resort-tub'],['resortSwing','resort-swing'],['resortDining','resort-dining']] as const){
+ for(const [action,station] of [['resortTub','resort-tub'],['resortSwing','resort-swing'],['resortDining','resort-dining'],['resortLounger','resort-loungers']] as const){
   const r=rig(true);try{
    const state=r.state();state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
    const st=stationById('resort',station)!;Object.assign(state.characters.vlad,approachFor(st,'vlad'));
