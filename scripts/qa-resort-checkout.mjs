@@ -27,15 +27,15 @@ try{
  const exit=stationById('resort','resort-exit');
  for(const [p,role] of [[v,'vlad'],[a,'alina']]){
   await p.bringToFront();
-  await snap(p,role=>{const s=window.__qaPackets.findLast(p=>p.type==='snapshot')?.state;return s?.world.places[role]==='resort'&&JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place==='resort';},role);
+  await snap(p,role=>{const s=window.__qaPackets.findLast(p=>(p.type==='ready'||p.type==='snapshot')&&p.state)?.state;return s?.world.places[role]==='resort'&&JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place==='resort';},role);
  }
  assert.equal(files.load().money,81100);
  await v.bringToFront();await send(v,{type:'approach',place:'resort',station:exit.id});
- await snap(v,()=>{const s=window.__qaPackets.findLast(p=>p.type==='snapshot')?.state;return s?.world.places.vlad==='home'&&s.world.places.alina==='resort'&&s.world.resort?.guests.length===1;});
+ await snap(v,()=>{const s=window.__qaPackets.findLast(p=>(p.type==='ready'||p.type==='snapshot')&&p.state)?.state;return s?.world.places.vlad==='home'&&s.world.places.alina==='resort'&&s.world.resort?.guests.length===1;});
  assert.deepEqual(files.load().world.resort?.guests,['alina']);assert.deepEqual(files.load().world.resort?.pets,['verdell','simba']);assert.equal(files.load().world.carDriver,'alina');
  await snap(v,()=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place==='home');await v.locator('#car-ride').waitFor({state:'hidden',timeout:90000});await shot(v,'vlad-home-alina-resort');
  await a.bringToFront();await send(a,{type:'approach',place:'resort',station:exit.id});
- await snap(a,()=>{const s=window.__qaPackets.findLast(p=>p.type==='snapshot')?.state;return s?.world.places.vlad==='home'&&s.world.places.alina==='home'&&!s.world.resort;});
+ await snap(a,()=>{const s=window.__qaPackets.findLast(p=>(p.type==='ready'||p.type==='snapshot')&&p.state)?.state;return s?.world.places.vlad==='home'&&s.world.places.alina==='home'&&!s.world.resort;});
  assert.equal(files.load().world.resort,undefined);assert.equal(files.load().world.carDriver,undefined);assert.equal(files.load().money,81100);
  await snap(a,()=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place==='home');await a.locator('#car-ride').waitFor({state:'hidden',timeout:90000});
  await snap(a,()=>Object.values(JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets??{}).filter(p=>p.visible).length===2);await shot(a,'both-home-pets');
