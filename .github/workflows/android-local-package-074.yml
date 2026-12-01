@@ -1,8 +1,5 @@
 name: SimOurHome Android offline packaging template
 on:
-  push:
-    branches: [feat/single-code-074, feat/mobile-install-074]
-    paths: ['android/**', '.github/workflows/android-local-package-074.yml']
   workflow_dispatch:
 permissions:
   contents: read

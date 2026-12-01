@@ -1,7 +1,5 @@
-name: Device diagnostics 077
+name: SimOurHome device diagnostics
 on:
-  push:
-    branches: [feat/diagnostics-077]
   workflow_dispatch:
 permissions:
   contents: read

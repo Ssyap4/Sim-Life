@@ -1,7 +1,9 @@
 import {leisureAction} from '../src/shared/leisure';
 import {isNotebookDesk,PURCHASABLE_FURNITURE,FURNITURE_BY_ID,type FurnitureProduct,type FurnitureShape,type PlacedFurniture} from '../src/shared/furniture';
 import {initialState} from '../src/shared/protocol';
-import {checkFurniturePlacement} from '../src/shared/furnishingPlacement';
+import {checkFurniturePlacement,findDogStairPlacement} from '../src/shared/furnishingPlacement';
+import {DOG_STAIRS,chooseDogBed} from '../src/shared/dogBed';
+import {applyPetAction} from '../server/pets';
 import {furnitureActionList,furnitureUseLocation,furnitureSource,type FurnitureUseAction} from '../src/shared/furnitureUse';
 import {isSleepBed,selectSleepBed} from '../src/shared/bedSleep';
 import {applyFurnishing} from '../server/furnishing';
@@ -44,7 +46,9 @@ const selected=requested.length?scope.filter(p=>requested.includes(p.id)):scope;
 for(const info of selected){
  let state=initialState();
  state.money=500000;
- state.furnishing.soldFixtures=[...sold];
+ const stairs=info.id===DOG_STAIRS;
+ // A staircase needs a real mattress, unlike ordinary floor furniture.
+ state.furnishing.soldFixtures=stairs?sold.filter(id=>id!=='bed'):[...sold];
  for(const id of ['youtube','netflix']as const){
    const service=state.billing.services[id];
    service.enabled=true;service.paidUntil=999999;service.nextDue=999999;
@@ -70,6 +74,14 @@ for(const info of selected){
      info.id==='oasis-pool'?[[-9.95,13],[-9.95,8.1]]:
      info.category==='leisure'?[...spots,[10,8.6],[16.5,8.6],[13,8.6]]:spots;
    let placed=false;
+   if(stairs){
+     const sample:PlacedFurniture={id:1,sku:info.id,finish:'sage',x:0,z:0,rotation:0};
+     const fit=findDogStairPlacement(state,sample);
+     if(!fit||!checkFurniturePlacement(state,fit).valid)throw Error('NO VALID BED STAIR PLACEMENT');
+     const place=applyFurnishing(state,'vlad',{type:'furniture_place',id:1,x:fit.x,z:fit.z,rotation:fit.rotation},120);
+     if(!place.ok)throw Error('STAIR PLACE '+place.reason);
+     state=place.state;placed=true;
+   }
    for(const [x,z] of candidates){
      if(placed)break;
      for(const rotation of [0,1,2,3]as const){
@@ -86,6 +98,12 @@ for(const info of selected){
      throw Error('MOUNT NOT RESERVED');
    if(tableLamp&&applyFurnishing(state,'alina',{type:'furniture_store',id:9001},121).ok)
      throw Error('OCCUPIED SUPPORT REMOVED');
+   if(stairs){
+     const route=chooseDogBed(state,'vlad');
+     if(!route||route.site.stairs!==item.id||route.site.bed!=='starter')throw Error('NO DOG ROUTE TO BED');
+     if(!applyPetAction(structuredClone(state),'vlad','verdell','bedTogether').ok)throw Error('DOG BED ACTION DENIED');
+     actionsVerified++;
+   }
    const actual=furnitureActionList(item).slice().sort();
    const wanted=expected(info).slice().sort();
    if(JSON.stringify(actual)!==JSON.stringify(wanted))
@@ -116,8 +134,18 @@ for(const info of selected){
    }
    const before=item;
    let moved=false;
+   if(stairs){
+     const fit=findDogStairPlacement(state,before,undefined,before);
+     if(!fit)throw Error('NO ALTERNATIVE BED STAIR PLACEMENT');
+     const result=applyFurnishing(state,'alina',{type:'furniture_move',id:1,x:fit.x,z:fit.z,rotation:fit.rotation},124);
+     if(!result.ok)throw Error('STAIR MOVE '+result.reason);
+     state=result.state;moved=true;
+     const route=chooseDogBed(state,'vlad');
+     if(!route||route.site.stairs!==before.id||route.site.bed!=='starter')throw Error('NO DOG ROUTE AFTER MOVE');
+   }
    for(const [dx,dz,rot] of [[.06,.04,before.rotation],[0,.08,before.rotation],
      [.08,0,before.rotation],[0,0,((before.rotation+1)%4)]]as const){
+     if(moved)break;
      if(dx===0&&dz===0&&rot===before.rotation)continue;
      const result=applyFurnishing(state,'alina',{type:'furniture_move',id:1,
        x:before.x+dx,z:before.z+dz,rotation:rot},124);
@@ -141,6 +169,7 @@ for(const info of selected){
    state=store.state;
    if(state.furnishing.placed.length!==(tableLamp?1:0)||state.furnishing.placed.some(p=>p.id===1)||state.furnishing.stored.length!==1)
      throw Error('STORE DID NOT MOVE ITEM');
+   if(stairs&&applyPetAction(structuredClone(state),'vlad','verdell','bedTogether').ok)throw Error('STORED STAIRS STILL USABLE');
    for(const action of actual as FurnitureUseAction[]){
      if(furnitureSource(state,1,action).ok)throw Error('STORED ITEM STILL USEABLE');
    }

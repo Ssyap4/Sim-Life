@@ -1,0 +1,130 @@
+name: SimOurHome focused QA
+on:
+  workflow_dispatch:
+    inputs:
+      scope:
+        description: Check to run (one scope only)
+        type: choice
+        options: [tests, furniture, browser, bundle]
+        default: tests
+      target:
+        description: 'tests: test filenames; furniture: SKU or blank for catalog; browser: qa-*.mjs; bundle: blank'
+        type: string
+        required: false
+      browser_args:
+        description: 'Optional space-separated browser scenario arguments'
+        type: string
+        required: false
+      artifact_dir:
+        description: 'Optional browser artifact directory basename under /tmp (simourhome-* or simlife-*)'
+        type: string
+        required: false
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate requested scope
+        id: request
+        shell: bash
+        env:
+          SCOPE: ${{ inputs.scope }}
+          TARGET: ${{ inputs.target }}
+          BROWSER_ARGS: ${{ inputs.browser_args }}
+          ARTIFACT_DIR: ${{ inputs.artifact_dir }}
+        run: |
+          set -euo pipefail
+          [[ "$TARGET" != *$'\n'* && "$BROWSER_ARGS" != *$'\n'* ]]
+          if [[ "$SCOPE" != browser ]]; then
+            [[ -z "$BROWSER_ARGS" && -z "$ARTIFACT_DIR" ]]
+          fi
+          case "$SCOPE" in
+            tests)
+              read -r -a files <<< "$TARGET"
+              (( ${#files[@]} >= 1 && ${#files[@]} <= 20 ))
+              for file in "${files[@]}"; do
+                [[ "$file" =~ ^[A-Za-z0-9_-]+\.test\.ts$ && -f "server/tests/$file" ]]
+              done
+              ;;
+            furniture)
+              [[ -z "$TARGET" || "$TARGET" =~ ^[a-z0-9-]+$ ]]
+              ;;
+            browser)
+              [[ "$TARGET" =~ ^qa-[A-Za-z0-9_-]+\.mjs$ && -f "scripts/$TARGET" ]]
+              [[ "$BROWSER_ARGS" =~ ^[A-Za-z0-9_[:space:].=-]*$ ]]
+              if [[ -n "$ARTIFACT_DIR" ]]; then
+                [[ "$ARTIFACT_DIR" =~ ^(simourhome|simlife)-[A-Za-z0-9_-]+$ ]]
+                echo "artifact_path=/tmp/$ARTIFACT_DIR" >> "$GITHUB_OUTPUT"
+              fi
+              ;;
+            bundle) [[ -z "$TARGET" ]] ;;
+            *) exit 1 ;;
+          esac
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - name: Focused server tests
+        if: inputs.scope == 'tests'
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          npm run check
+          read -r -a files <<< "$TARGET"
+          paths=()
+          for file in "${files[@]}"; do paths+=("server/tests/$file"); done
+          node --import tsx --test "${paths[@]}"
+      - name: Furniture audit
+        if: inputs.scope == 'furniture'
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+        run: |
+          set -euo pipefail
+          if [[ -n "$TARGET" ]]; then
+            npm run audit:furniture -- "--sku=$TARGET"
+          else
+            npm run audit:furniture
+          fi
+      - name: Single browser scenario
+        if: inputs.scope == 'browser'
+        shell: bash
+        env:
+          TARGET: ${{ inputs.target }}
+          BROWSER_ARGS: ${{ inputs.browser_args }}
+        run: |
+          set -euo pipefail
+          npm run build
+          npm install --no-save playwright@1.58.2
+          npx playwright install chromium
+          read -r -a args <<< "$BROWSER_ARGS"
+          node --import tsx "scripts/$TARGET" "${args[@]}"
+      - uses: actions/upload-artifact@v4
+        if: always() && inputs.scope == 'browser' && steps.request.outputs.artifact_path != ''
+        with:
+          name: focused-browser
+          path: ${{ steps.request.outputs.artifact_path }}
+          if-no-files-found: warn
+          retention-days: 7
+      - name: Build sealed preview (not a release approval)
+        if: inputs.scope == 'bundle'
+        run: |
+          node --test scripts/release-bundle.test.mjs
+          npm run build
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+      - uses: actions/upload-artifact@v4
+        if: inputs.scope == 'bundle'
+        with:
+          name: simourhome-preview-${{ github.sha }}
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7

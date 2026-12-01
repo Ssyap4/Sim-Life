@@ -1,7 +1,5 @@
-name: SimOurHome 1.0 release candidate
+name: SimOurHome full release acceptance
 on:
-  push:
-    branches: [release/1.0.0]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,6 +16,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm test
+      - run: npm run audit:furniture
       - run: node --test scripts/release-bundle.test.mjs
   browser:
     runs-on: ubuntu-24.04
