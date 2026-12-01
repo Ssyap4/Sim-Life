@@ -1,0 +1,1012 @@
+{
+  "browser": "Chromium with SwiftShader",
+  "results": {
+    "cloud-visual-and-pairs": {
+      "completed": [
+        "snowTogetherFire",
+        "snowTogetherBreakfast",
+        "snowTogetherTub",
+        "snowTogetherTube",
+        "snowTogetherSkate",
+        "snowTogetherBalls",
+        "snowTogetherBuild",
+        "snowTube"
+      ],
+      "renderErrors": []
+    },
+    "final-tubing-roles": {
+      "completed": [
+        "snowTogetherTube",
+        "snowTube",
+        "snowTube"
+      ],
+      "renderErrors": []
+    },
+    "final-dog-walk": {
+      "completed": [
+        "snowDogWalk"
+      ],
+      "renderErrors": []
+    },
+    "final-round-trips": {
+      "completed": [
+        "two winter round trips without sustained geometry or texture growth"
+      ],
+      "renderErrors": []
+    }
+  },
+  "captures": {
+    "01-overview": {
+      "calls": 171,
+      "triangles": 201120,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.2999999998137355,
+      "renderAndChecksMs": 2.6999999997206032,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "03-arrival": {
+      "calls": 98,
+      "triangles": 156850,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.6000000000931323,
+      "renderAndChecksMs": 1.8999999999068677,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "04-chalet": {
+      "calls": 125,
+      "triangles": 124144,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 4.5,
+      "renderAndChecksMs": 2.8999999999068677,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "05-living": {
+      "calls": 42,
+      "triangles": 72944,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.7999999998137355,
+      "renderAndChecksMs": 1.1000000000931323,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "06-bedroom": {
+      "calls": 48,
+      "triangles": 90568,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.3000000002793968,
+      "renderAndChecksMs": 1.5,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "07-bathroom": {
+      "calls": 61,
+      "triangles": 84632,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.1000000000931323,
+      "renderAndChecksMs": 1.2999999998137355,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "08-glazing": {
+      "calls": 48,
+      "triangles": 75284,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.6999999997206032,
+      "renderAndChecksMs": 1,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "12-track": {
+      "calls": 18,
+      "triangles": 61596,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.6000000000931323,
+      "renderAndChecksMs": 0.7999999998137355,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "16-ice": {
+      "calls": 36,
+      "triangles": 67128,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.7999999998137355,
+      "renderAndChecksMs": 1,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "20-cafe": {
+      "calls": 47,
+      "triangles": 82568,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.2000000001862645,
+      "renderAndChecksMs": 1.400000000372529,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "21-lookout": {
+      "calls": 20,
+      "triangles": 63106,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.7000000001862645,
+      "renderAndChecksMs": 1,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "23-simba": {
+      "calls": 43,
+      "triangles": 87152,
+      "geometries": 282,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.8999999999068677,
+      "renderAndChecksMs": 1.2999999998137355,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "02-evening": {
+      "calls": 170,
+      "triangles": 193920,
+      "geometries": 277,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.5,
+      "renderAndChecksMs": 2.7999999998137355,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "24-rental-320": {
+      "calls": 318,
+      "triangles": 292336,
+      "geometries": 204,
+      "textures": 35,
+      "buffer": [
+        281,
+        499
+      ],
+      "cpuFrameMs": 5.2999999998137355,
+      "renderAndChecksMs": 4.7999999998137355,
+      "snow": {}
+    },
+    "24-rental-360": {
+      "calls": 318,
+      "triangles": 292336,
+      "geometries": 204,
+      "textures": 35,
+      "buffer": [
+        316,
+        686
+      ],
+      "cpuFrameMs": 5.5,
+      "renderAndChecksMs": 4.5,
+      "snow": {}
+    },
+    "24-rental-390": {
+      "calls": 318,
+      "triangles": 292336,
+      "geometries": 204,
+      "textures": 35,
+      "buffer": [
+        343,
+        742
+      ],
+      "cpuFrameMs": 4.600000000093132,
+      "renderAndChecksMs": 3.7999999998137355,
+      "snow": {}
+    },
+    "24-rental-430": {
+      "calls": 318,
+      "triangles": 292336,
+      "geometries": 204,
+      "textures": 35,
+      "buffer": [
+        378,
+        820
+      ],
+      "cpuFrameMs": 4.699999999720603,
+      "renderAndChecksMs": 3.6999999997206032,
+      "snow": {}
+    },
+    "09-fireside": {
+      "calls": 63,
+      "triangles": 193774,
+      "geometries": 282,
+      "textures": 47,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.3000000002793968,
+      "renderAndChecksMs": 2.2000000001862645,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowFireside",
+            "social": "snowTogetherFire",
+            "arrived": true,
+            "paired": true,
+            "seconds": 15.48,
+            "clock": {
+              "elapsed": 2.855600000000093,
+              "last": 19755.200000000186
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowFireside",
+            "social": "snowTogetherFire",
+            "arrived": true,
+            "paired": true,
+            "seconds": 15.48,
+            "clock": {
+              "elapsed": 2.8547999999998135,
+              "last": 19755.200000000186
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowFireside",
+            "elapsed": 7.932222222222481,
+            "seconds": 43,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          },
+          "alina": {
+            "action": "snowFireside",
+            "elapsed": 7.929999999999482,
+            "seconds": 43,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    },
+    "10-meal": {
+      "calls": 99,
+      "triangles": 213030,
+      "geometries": 284,
+      "textures": 47,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 4.400000000372529,
+      "renderAndChecksMs": 2.6000000000931323,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowBreakfast",
+            "social": "snowTogetherBreakfast",
+            "arrived": true,
+            "paired": true,
+            "seconds": 11.52,
+            "clock": {
+              "elapsed": 2.7826000000000928,
+              "last": 17584.200000000186
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowBreakfast",
+            "social": "snowTogetherBreakfast",
+            "arrived": true,
+            "paired": true,
+            "seconds": 11.52,
+            "clock": {
+              "elapsed": 2.7816000000000924,
+              "last": 17584.200000000186
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowBreakfast",
+            "elapsed": 7.729444444444702,
+            "seconds": 32,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          },
+          "alina": {
+            "action": "snowBreakfast",
+            "elapsed": 7.726666666666924,
+            "seconds": 32,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    },
+    "11-tub": {
+      "calls": 114,
+      "triangles": 242296,
+      "geometries": 299,
+      "textures": 58,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.3999999999068677,
+      "renderAndChecksMs": 2.5,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowHotTub",
+            "social": "snowTogetherTub",
+            "arrived": true,
+            "paired": true,
+            "seconds": 16.2,
+            "clock": {
+              "elapsed": 2.8193999999999066,
+              "last": 17082.899999999907
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowHotTub",
+            "social": "snowTogetherTub",
+            "arrived": true,
+            "paired": true,
+            "seconds": 16.2,
+            "clock": {
+              "elapsed": 2.7962999999998135,
+              "last": 17082.899999999907
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowHotTub",
+            "elapsed": 10.442222222221876,
+            "seconds": 60,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          },
+          "alina": {
+            "action": "snowHotTub",
+            "elapsed": 10.356666666665976,
+            "seconds": 60,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    },
+    "15-pair-tubing": {
+      "calls": 48,
+      "triangles": 190270,
+      "geometries": 294,
+      "textures": 52,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 8.799999999813735,
+      "renderAndChecksMs": 7.699999999720603,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowTube",
+            "social": "snowTogetherTube",
+            "arrived": true,
+            "paired": true,
+            "seconds": 15.12,
+            "clock": {
+              "elapsed": 5.883100000000093,
+              "last": 21871.600000000093
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowTube",
+            "social": "snowTogetherTube",
+            "arrived": true,
+            "paired": true,
+            "seconds": 15.12,
+            "clock": {
+              "elapsed": 5.88230000000028,
+              "last": 21871.600000000093
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowTube",
+            "elapsed": 16.341944444444703,
+            "seconds": 42,
+            "paired": true,
+            "position": {
+              "x": 10.614542309023976,
+              "y": 2.124403706526755,
+              "z": -5.426948382225314
+            },
+            "yaw": -0.03853700045183816,
+            "tubeAlpha": 1
+          },
+          "alina": {
+            "action": "snowTube",
+            "elapsed": 16.339722222223,
+            "seconds": 42,
+            "paired": true,
+            "position": {
+              "x": 12.854619770299983,
+              "y": 2.124885820854536,
+              "z": -5.428959923848107
+            },
+            "yaw": -0.03844178797209983,
+            "tubeAlpha": 1
+          }
+        }
+      }
+    },
+    "17-pair-skating": {
+      "calls": 68,
+      "triangles": 191666,
+      "geometries": 286,
+      "textures": 52,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 4,
+      "renderAndChecksMs": 1.7999999998137355,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowSkate",
+            "social": "snowTogetherSkate",
+            "arrived": true,
+            "paired": true,
+            "seconds": 17.28,
+            "clock": {
+              "elapsed": 5.789899999999905,
+              "last": 21987.600000000093
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowSkate",
+            "social": "snowTogetherSkate",
+            "arrived": true,
+            "paired": true,
+            "seconds": 17.28,
+            "clock": {
+              "elapsed": 5.789100000000092,
+              "last": 21987.600000000093
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowSkate",
+            "elapsed": 16.083055555555294,
+            "seconds": 48,
+            "paired": true,
+            "position": {
+              "x": 2.357096060989437,
+              "y": 0.05,
+              "z": 4.3907771098591
+            },
+            "yaw": -0.9306273773205137,
+            "tubeAlpha": 0
+          },
+          "alina": {
+            "action": "snowSkate",
+            "elapsed": 16.08083333333359,
+            "seconds": 48,
+            "paired": true,
+            "position": {
+              "x": 1.8530789978287194,
+              "y": 0.05,
+              "z": 3.849137711324353
+            },
+            "yaw": -0.8969115516265206,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    },
+    "18-snowball": {
+      "calls": 52,
+      "triangles": 191542,
+      "geometries": 286,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 27.399999999906868,
+      "renderAndChecksMs": 26.5,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowSnowball",
+            "social": "snowTogetherBalls",
+            "arrived": true,
+            "paired": true,
+            "seconds": 12.24,
+            "clock": {
+              "elapsed": 3.9259999999999997,
+              "last": 17494.30000000028
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowSnowball",
+            "social": "snowTogetherBalls",
+            "arrived": true,
+            "paired": true,
+            "seconds": 12.24,
+            "clock": {
+              "elapsed": 3.9251000000000933,
+              "last": 17494.30000000028
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowSnowball",
+            "elapsed": 10.905555555555553,
+            "seconds": 34,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          },
+          "alina": {
+            "action": "snowSnowball",
+            "elapsed": 10.903055555555815,
+            "seconds": 34,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    },
+    "19-snowman": {
+      "calls": 54,
+      "triangles": 191702,
+      "geometries": 286,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.7999999998137355,
+      "renderAndChecksMs": 3,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowBuild",
+            "social": "snowTogetherBuild",
+            "arrived": true,
+            "paired": true,
+            "seconds": 13.68,
+            "clock": {
+              "elapsed": 10.110700000000188,
+              "last": 32605.600000000093
+            },
+            "started": true
+          },
+          "alina": {
+            "action": "snowBuild",
+            "social": "snowTogetherBuild",
+            "arrived": true,
+            "paired": true,
+            "seconds": 13.68,
+            "clock": {
+              "elapsed": 10.109700000000188,
+              "last": 32605.600000000093
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowBuild",
+            "elapsed": 28.085277777778302,
+            "seconds": 38,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          },
+          "alina": {
+            "action": "snowBuild",
+            "elapsed": 28.082500000000522,
+            "seconds": 38,
+            "paired": true,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    },
+    "19b-snowman-complete": {
+      "calls": 58,
+      "triangles": 192078,
+      "geometries": 286,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.7999999998137355,
+      "renderAndChecksMs": 2,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "13-vlad-tubing": {
+      "calls": 33,
+      "triangles": 121208,
+      "geometries": 286,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2,
+      "renderAndChecksMs": 1.3000000002793968,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowTube",
+            "arrived": true,
+            "paired": false,
+            "seconds": 15.12,
+            "clock": {
+              "elapsed": 5.892000000000001,
+              "last": 19184.200000000186
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowTube",
+            "elapsed": 16.36666666666667,
+            "seconds": 42,
+            "paired": false,
+            "position": {
+              "x": 10.613667148948851,
+              "y": 2.1190397607509626,
+              "z": -5.404558013011788
+            },
+            "yaw": -0.03959581790263092,
+            "tubeAlpha": 1
+          }
+        }
+      }
+    },
+    "14-alina-tubing": {
+      "calls": 44,
+      "triangles": 188314,
+      "geometries": 290,
+      "textures": 52,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.3999999999068677,
+      "renderAndChecksMs": 1.6999999997206032,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "alina": {
+            "action": "snowTube",
+            "arrived": true,
+            "paired": false,
+            "seconds": 15.12,
+            "clock": {
+              "elapsed": 6.4252999999998135,
+              "last": 26968.600000000093
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "alina": {
+            "action": "snowTube",
+            "elapsed": 17.848055555555035,
+            "seconds": 42,
+            "paired": false,
+            "position": {
+              "x": 12.756350270265168,
+              "y": 1.7981068149691752,
+              "z": -4.027142841944939
+            },
+            "yaw": -0.09937207821774593,
+            "tubeAlpha": 1
+          }
+        }
+      }
+    },
+    "22-verdell": {
+      "calls": 77,
+      "triangles": 155464,
+      "geometries": 282,
+      "textures": 47,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.3999999999068677,
+      "renderAndChecksMs": 2.5,
+      "snow": {
+        "assets": 15,
+        "actions": {
+          "vlad": {
+            "action": "snowDogWalk",
+            "arrived": true,
+            "paired": false,
+            "seconds": 36,
+            "clock": {
+              "elapsed": 22.741299999999818,
+              "last": 46754.19999999972
+            },
+            "started": true
+          }
+        },
+        "frames": {
+          "vlad": {
+            "action": "snowDogWalk",
+            "elapsed": 22.741299999999818,
+            "seconds": 36,
+            "paired": false,
+            "position": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            },
+            "yaw": 0,
+            "tubeAlpha": 0
+          }
+        }
+      }
+    }
+  },
+  "roundTrips": {
+    "transition-1-snow": {
+      "calls": 147,
+      "triangles": 192436,
+      "geometries": 353,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 5.600000000093132,
+      "renderAndChecksMs": 4.100000000093132,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "transition-1-home": {
+      "calls": 318,
+      "triangles": 292336,
+      "geometries": 280,
+      "textures": 35,
+      "buffer": [
+        343,
+        742
+      ],
+      "cpuFrameMs": 5.7000000001862645,
+      "renderAndChecksMs": 4.7000000001862645,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "transition-2-snow": {
+      "calls": 147,
+      "triangles": 192436,
+      "geometries": 353,
+      "textures": 48,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.2000000001862645,
+      "renderAndChecksMs": 2.5,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    },
+    "transition-2-home": {
+      "calls": 318,
+      "triangles": 292336,
+      "geometries": 280,
+      "textures": 35,
+      "buffer": [
+        343,
+        742
+      ],
+      "cpuFrameMs": 4.699999999720603,
+      "renderAndChecksMs": 3.7999999998137355,
+      "snow": {
+        "assets": 15,
+        "actions": {},
+        "frames": {}
+      }
+    }
+  }
+}

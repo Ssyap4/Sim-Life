@@ -43,3 +43,7 @@ Main deployment only by explicit owner approval. Deep careers remain deferred. U
 ## 0.70 verified additions (released fc57185)
 - Azure Shore premium 3D resort: joint rental, included meals and staff delivery, bar, grill, pool/jacuzzi/lake, cottage facilities, shared Netflix/Nintendo simulation, temporary wet-task outfit, local wishes, weather/night art. Optional two-pet stay with timed care, independent stock and last-guest return.
 - Пушистый люкс separate pet grooming salon, nine species-specific services, timed stages, actual tool contacts, stored grooming effect and payment. Do not propose these features as new. Limitations and deferred extensions documented in RELEASE_070.md. 0.70 is approved and deployed; no 0.71 approved.
+
+## Snow Valley candidate on `feat/snow-valley-resort`
+
+- Снежная долина has a separate winter stay with individual and agreed joint travel, optional pets, a chalet and scheduled meals, a café and delivered drinks, an outdoor hot tub, a two-lane tubing run, skating, snow play and a lookout. Contextual winter clothes, local weather, wishes and album photos reuse existing systems. Check the branch and [test evidence](qa/snow-valley-report.md) before proposing any of these as new. Production status is independent of this candidate.
