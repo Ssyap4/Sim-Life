@@ -43,7 +43,7 @@ type Pose = 'idle' | 'sit' | 'work' | 'sleep';
 type Arrival = () => void;
 type HandTargets = readonly [left: THREE.Vector3, right: THREE.Vector3, mouse?: THREE.Vector3];
 type Steering = (from: FloorPoint, target: FloorPoint) => FloorPoint;
-export type DomesticMotion = 'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
+export type DomesticMotion = 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
 const COUNTER_ACTIONS: ReadonlySet<DomesticMotion> = new Set([
   'dishes', 'wash', 'washHands', 'grill', 'tidy', 'coffee', 'tea', 'prep',
 ]);
@@ -737,6 +737,13 @@ export class Actor {
     this.activity = kind;
     this.syncBathPrivacy();
     if(kind==='venueBowl'||kind==='venueCards'){const g=new THREE.Group(),prop=new THREE.Mesh(kind==='venueBowl'?orb:new THREE.BoxGeometry(1,1,1),finish(kind==='venueBowl'?(this.id==='vlad'?0x386f9c:0xc55354):0xd74c47));prop.scale.set(...(kind==='venueBowl'?[.12,.12,.12]:[.105,.014,.16]) as [number,number,number]);prop.position.set(0,-.045,.025);g.add(prop);g.visible=false;this.rig.wrists[1].add(g);this.venueProp=g;}
+    if(kind==='resortSauna'){
+      const g=new THREE.Group();g.name='Held birch whisk';g.position.set(0,-.045,.025);
+      const piece=(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number,sx:number,sy:number,sz:number)=>{const m=new THREE.Mesh(geo,finish(color,'wood'));m.position.set(x,y,z);m.scale.set(sx,sy,sz);g.add(m);return m;};
+      const handle=piece(drum,0x92734c,0,0,.085,.014,.19,.014);handle.rotation.x=Math.PI/2;
+      for(let i=0;i<7;i++){const fan=(i-3)*.10;const stem=piece(drum,0x92734c,fan*.1,0,.245,.007,.28,.007);stem.rotation.set(Math.PI/2,0,-fan);for(let j=0;j<3;j++){const leaf=piece(orb,i%2?0x607a42:0x829852,fan*(.21+j*.12),.018+j*.008,.22+j*.065,.055,.018,.065);leaf.rotation.y=fan;}}
+      g.visible=false;this.rig.wrists[1].add(g);this.venueProp=g;
+    }
     if(kind==='resortSup'){
       const g=new THREE.Group();g.name='Carbon SUP paddle';
       const shaft=new THREE.Mesh(drum,finish(0x273b40,'metal'));shaft.scale.set(.026,1.42,.026);shaft.position.y=-.17;g.add(shaft);
@@ -1290,6 +1297,7 @@ export class Actor {
           armSpread = .15;
           gaze = .10 + Math.sin(a * 2.1) * .08;
           break;
+        case 'resortSauna':{lean=.045+.025*Math.sin(a*.65);gaze=.035;leftY=-.32;leftZ=.16;rightY=-.25;rightZ=.26;break;}
         case 'resortSup':{const phase=Math.sin(a*2.6);lean=.12+.08*phase;gaze=.10;leftY=.05;rightY=-.15;leftZ=.3;rightZ=.30;break;}
         case 'resortCatamaran':{lean=.08+.025*Math.sin(a*4);gaze=.025;leftY=rightY=-.32;leftZ=rightZ=.20;break;}
         case 'spaSwim': {
@@ -2063,6 +2071,13 @@ export class Actor {
         pad.getWorldQuaternion(this.parentRotation);
         this.aimHand(i,this.handDirection.set(-side*.30,-.12,1).applyQuaternion(this.parentRotation),1);
       }
+    } else if(this.activity==='resortSauna'&&this.venueProp){
+      // Rest, then gently fan the front of the body. The whisk stays attached to the wrist.
+      const phase=(a+(this.id==='alina'?3.4:0))%12,raise=THREE.MathUtils.smoothstep(phase,1.2,2.4)*(1-THREE.MathUtils.smoothstep(phase,7.6,9.0));
+      const stroke=Math.sin(a*4.4),h=.89+raise*(.24+.12*stroke);
+      this.venueProp.visible=true;
+      this.reach(1,this.figure.localToWorld(this.target.set(.28+.035*raise,h,.27+.13*raise)),1,.65);
+      this.aimHand(1,this.handDirection.set(-.25*raise,.14+.35*raise,1).applyAxisAngle(up,this.root.rotation.y),1);
     } else if(this.activity==='resortSup'&&this.resortPaddle?.visible){
       const phase=a*2.6,stroke=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
       const lower=this.figure.localToWorld(new THREE.Vector3(.48,.94+.09*lift,.42+.18*stroke));
