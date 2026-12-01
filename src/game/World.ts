@@ -3988,6 +3988,7 @@ export class World {
       };
       const view=v?views[this.place]?.[v]:undefined;
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
+      if(this.place==='resort'&&v==='lounger'){const x=this.localRole==='vlad'?-1.6:1;this.controls.target.set(x,.55,11.65);this.camera.position.set(x+2.8,4.95,15.05);this.camera.lookAt(this.controls.target);}
       if(this.place==='resort'&&v==='craft-contact'){const actor=this.actors[this.localRole];const target=actor.bodyPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.75,0));this.controls.target.copy(target);this.camera.position.copy(target).add(new THREE.Vector3(2.7,2.5,3.8));this.camera.lookAt(target);}
     }
     if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.parkingQA){const mini=this.canvas.dataset.parkingQA==='mini';this.controls.target.set(mini?17.15:15.65,.72,8.63);this.camera.position.set(mini?13.5:15.65,mini?4.8:10.4,mini?3.8:-4.7);this.camera.lookAt(this.controls.target);this.canvas.dataset.parkingVisible=JSON.stringify({family:this.familyCar.visible,mini:this.miniCar.visible});}
