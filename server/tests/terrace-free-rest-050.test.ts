@@ -235,3 +235,15 @@ test('solo jacuzzi can order drinks while seated and does not allow stale orders
   r.finish('vlad');order();r.advance(45000);assert.equal(r.state().money,99650);
  }finally{r.s.dispose();}
 });
+
+test('routed resort rest validates the destination before starting from elsewhere',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad'],eaten:{}};state.world.carDriver='vlad';state.world.places.vlad='resort';
+  const start=stationById('resort','resort-reception')!,st=stationById('resort','resort-jacuzzi')!;Object.assign(state.characters.vlad,approachFor(start,'vlad'));
+  const cmd={type:'local_activity' as const,action:'resortJacuzzi' as const,station:st.id};
+  assert.ok(r.s.start(['vlad'],planTask(cmd)!,r.sockets.vlad));
+  const packet=r.packets.find(p=>p.type==='task_started');assert.ok(packet?.type==='task_started'&&packet.home);
+  assert.deepEqual(packet.home.route.path.at(-1),approachFor(st,'vlad'));assert.ok(packet.home.route.path.length>0);
+  r.advance(120000);assert.ok(r.s.busy('vlad'));r.finish('vlad');assert.ok(!r.s.busy('vlad'));
+ }finally{r.s.dispose();}
+});

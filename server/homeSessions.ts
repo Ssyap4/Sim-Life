@@ -596,7 +596,10 @@ export function createHomeSessions(hooks: Hooks) {
       if(food){home.food=food;home.foodMs=Math.min(duration,TV_FOOD_SECONDS*1000*hooks.timeScale);if(command.type==='youtube')home.program='vlog';}
       if (study?.questions[0]) home.question = study.questions[0];
       const before = hooks.state();
-      const result = material || cooperation ? undefined : evaluateTask(before, role, command, roles.length === 2);
+      // Resort rest is routed by this session. Validate the destination, not the pre-walk position.
+      const validation=resortSoloRest(command)?structuredClone(before):before;
+      if(validation!==before)Object.assign(validation.characters[role],home.route.path.at(-1)??home.route.from);
+      const result = material || cooperation ? undefined : evaluateTask(validation, role, command, roles.length === 2);
       if (result && !result.ok) { if (!automatic) error(initiator, result.reason); return; }
       const effects = !result ? undefined : isEntertainment(command) ? entertainmentReward(command, roles.length === 2,electronicsModel(before,role,"tv").bonus,electronicsModel(before,role,"tv").comfort)
         : command.type === 'act' && command.actionId === 'bathTeeth' ? {hygiene:20}
@@ -830,7 +833,7 @@ export function createHomeSessions(hooks: Hooks) {
   function orderRestDrink(role:CharacterId,socket:WebSocket,message:Record<string,unknown>){
     const session=sessions.get(role),command=session?.plan.command,member=session?.participants.find(p=>p.role===role&&p.packet.taskId===message.taskId);
     const rest=command?.type==='together'?resortPairRest(command.action):command?resortSoloRest(command):undefined;
-    if(!session?.freeRest||session.activeAt===null||!member||!rest||!['resortTub','resortJacuzzi'].includes(rest.action)||!resortAccess(hooks.state(),role))return error(socket,'Напитки доступны во время отдыха в чане или джакузи');
+    if(!session?.freeRest||session.activeAt===null||!member||hooks.socket(role)!==socket||member.socket!==socket||!rest||!['resortTub','resortJacuzzi'].includes(rest.action)||!resortAccess(hooks.state(),role))return error(socket,'Напитки доступны во время отдыха в чане или джакузи');
     if(typeof message.drink!=='string'||!Object.hasOwn(RESORT_DRINKS,message.drink))return error(socket,'Неизвестный напиток');
     if(member.restDrink)return error(socket,'Сначала допей текущий напиток');
     const drink=message.drink as ResortDrink,action=(rest.action+'Drink-'+drink) as ResortAction;
