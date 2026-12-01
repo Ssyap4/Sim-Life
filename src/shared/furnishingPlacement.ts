@@ -1,3 +1,4 @@
+import { GARDEN_FOOTPRINT } from './garden';
 import {DOG_STAIRS,dogStairCandidates,dogStairUsable} from './dogBed';
 import {isSurfaceDevice} from './consoleCatalog';
 import {speakerMountAt,snapSpeaker} from './speakerPlacement';
@@ -23,7 +24,7 @@ const deny=(reason:string):PlacementCheck=>({valid:false,reason});
 const intersects=(a:FloorRect,b:FloorRect)=>
   a.minX<b.maxX&&a.maxX>b.minX&&a.minZ<b.maxZ&&a.maxZ>b.minZ;
 const center:FloorPoint={x:0,z:1.4};
-const walkObstacles=(state:GameState,placed:readonly PlacedFurniture[])=>placeObstacles('home',{...state.furnishing,placed:[...placed]});
+const walkObstacles=(state:GameState,placed:readonly PlacedFurniture[])=>placeObstacles('home',{...state.furnishing,placed:[...placed]},undefined,state.garden?.installed);
 // Separate actual physical geometry from navigation's actor-expanded walls.
 const fixedPhysical=(state:GameState):FloorRect[]=>[
   ...HOME_WALLS,
@@ -51,7 +52,7 @@ const reservedDoors:readonly FloorRect[]=[
 const requiredTargets:FloorPoint[]=[
   center,spawn('home','vlad'),spawn('home','alina'),
   ...Object.values(points),KITCHEN_WORK.tea.position,KITCHEN_WORK.coffee.position,
-  ...STATIONS.home.map(station=>station.approach),
+  ...STATIONS.home.filter(station=>station.action.kind!=='garden').map(station=>station.approach),
   ...(['vlad','alina'] as const).flatMap(role=>
     ['sofa','table','officeChair','yardTable'].map(id=>
       homeSeat(id as 'sofa'|'table'|'officeChair'|'yardTable',role).approach)),
@@ -117,6 +118,7 @@ export function checkFurniturePlacement(state:GameState,candidate:PlacedFurnitur
   // A couple of centimetres of buffer avoid z-fighting without reserving
   // entire empty strips beside each wall.
   const physical=furnitureFootprint(candidate,.018);
+  if(state.garden?.installed&&intersects(physical,GARDEN_FOOTPRINT))return deny('Здесь установлена теплица');
   const outdoor=product.category==='leisure'&&physical.minZ>=HOUSE.maxZ+.55&&physical.maxZ<=HOME_FLOOR.maxZ-.25&&physical.minX>=HOME_FLOOR.minX+.25&&physical.maxX<=HOME_FLOOR.maxX-.25;
   if(candidate.sku==='oasis-terrace'||candidate.sku==='oasis-pool'){
     if(!outdoor)return deny('Этот предмет можно поставить только во дворе');
@@ -153,6 +155,13 @@ export function checkFurniturePlacement(state:GameState,candidate:PlacedFurnitur
   const changed=[...others,candidate];
   const obstacles=walkObstacles(state,changed);
   const dynamicBlocking=furnitureFootprint(candidate,.30);
+  if(state.garden?.installed){
+    const from=center,old=walkObstacles(state,others);
+    for(const station of STATIONS.home.filter(s=>s.action.kind==='garden'&&!s.action.setup)){
+      if(findRoute(from,station.approach,old,HOME_FLOOR)&&!findRoute(from,station.approach,obstacles,HOME_FLOOR))
+        return deny('Оставь свободный проход к теплице');
+    }
+  }
   for(const device of changed.filter(i=>isVacuumSku(i.sku))){
     const angle=device.rotation*Math.PI/2, dock={x:device.x+Math.sin(angle)*.18,z:device.z+Math.cos(angle)*.18};
     const inside={minX:HOUSE.minX+.18,maxX:HOUSE_WING.maxX-.18,minZ:HOUSE.minZ+.18,maxZ:HOUSE.maxZ-.18};

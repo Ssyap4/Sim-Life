@@ -1,3 +1,5 @@
+import { buildGardenArt, gardenHarvestPoint } from './GardenArt';
+import { GARDEN_BEDS, gardenWorkPoint } from '../shared/garden';
 import {consumableTarget,isCigarette,homeDrinkColor,HOME_ALCOHOL} from '../shared/homeConsumables';
 import {frameFurnitureEntries} from './FrameFurniture';
 import {generatedSalonClient} from '../shared/salonGenerated';
@@ -349,6 +351,7 @@ export class World {
   private readonly homeTasks = new Map<CharacterId, HomePresentation>();
   private readonly homeArrived=new Set<CharacterId>();
   private readonly gatedWalks=new Map<CharacterId,WalkStall>();
+  private gardenArt?:ReturnType<typeof buildGardenArt>;
   private readonly pendingConsumables=new Map<CharacterId,{arrived:boolean;active:boolean;start:()=>void}>();
   hasHomeArrival(role:CharacterId):boolean{return this.homeArrived.has(role);}
   dogTrainingArrival(role:CharacterId){
@@ -1663,6 +1666,22 @@ export class World {
       }
       return this.startHomeTask(role,command,home);
     }
+    if(command.type==='garden_work'){
+      const actor=this.actors[role];
+      const bed=command.action==='water'?GARDEN_BEDS[7]:GARDEN_BEDS[command.bed];
+      const crop=command.action==='plant'?command.crop:command.action==='water'?undefined:this.household?.garden?.beds[command.bed].plant?.crop;
+      const point=command.action==='harvest'?gardenHarvestPoint(command.bed,crop):
+        {x:bed.x-bed.side*.54,z:bed.z};
+      const pending={arrived:false,active:arrivalGroup===undefined,start:()=>actor.playGardenWork(command.action,point,crop,command.hose)};
+      this.pendingConsumables.set(role,pending);
+      const walking=this.runVerifiedPath(role,command.target??gardenWorkPoint(command),()=>{
+        if(this.pendingConsumables.get(role)!==pending)return;
+        pending.arrived=true;
+        if(pending.active){this.pendingConsumables.delete(role);pending.start();}
+      });
+      if(!walking)this.pendingConsumables.delete(role);
+      return walking;
+    }
     if(command.type==='home_consumable'){
       const actor=this.actors[role];
       const pending={arrived:false,active:arrivalGroup===undefined,start:()=>{
@@ -2365,6 +2384,7 @@ export class World {
       }));
     }
     this.scene.add(this.extensions.group);
+    this.gardenArt=buildGardenArt(this.homeScene,(id,root)=>this.trackStation(this.stationMeshes,id,root));
     for (const [id, group] of this.extensions.stations) this.trackStation(this.stationMeshes, id, group);
     stage(7);
     this.createPetBowls();
@@ -2972,11 +2992,12 @@ export class World {
     }
     const coffee=installedElectronics(state,role,'coffee');
     if(this.coffeeModels?.children[0])selectElectronicsVariant(this.coffeeModels.children[0],coffee);
-    const furnishingKey = furnishingGeometryKey(state.furnishing);
+    this.gardenArt?.sync(state.garden,visualMinute);
+    const furnishingKey = furnishingGeometryKey(state.furnishing)+':'+!!state.garden?.installed;
     if(furnishingKey!==this.furnishedGeometryKey){
       const previousObstacles=[...this.obstacles];
       this.furnishedGeometryKey=furnishingKey;
-      this.obstacles.splice(0,this.obstacles.length,...placeObstacles('home',state.furnishing));
+      this.obstacles.splice(0,this.obstacles.length,...placeObstacles('home',state.furnishing,undefined,state.garden?.installed));
       this.petGeometry=petNavigationGeometry(this.obstacles,HOME_FLOOR);
       for(const id of PET_IDS)this.pets[id].setHomeToyAvailability(this.petGeometry.obstacles,this.petGeometry.floor,state.pets[id].ownedToys);
       if(place==='home'&&!changed)for(const actor of Object.values(this.actors)){
@@ -4189,6 +4210,7 @@ export class World {
           const phase=this.place==='home'&&this.lastDayPhase?['night','morning','day','evening'].indexOf(this.lastDayPhase)+1:0;
           this.gpuFrameProbe.begin(now,true,phase,this.quality==='low'?1:this.quality==='standard'?2:3,this.canvas.width*this.canvas.height);
         }else if(this.gpuFrameProbe){this.gpuFrameProbe.begin(now,false,0,0,0);this.gpuFrameProbe=undefined;}
+        if(this.place==='home')this.gardenArt?.cutaway(this.camera.position);
         try{this.renderer.render(this.scene,this.camera);}finally{this.gpuFrameProbe?.end();}
         this.finishPhoto();
       }

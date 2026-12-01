@@ -222,9 +222,9 @@ export function createHomeSessions(hooks: Hooks) {
     const { x, z } = hooks.state().characters[role];
     const from = { x, z };
     const rest=resortSoloRest(command);
-    if(rest){const state=hooks.state(),station=stationById('resort',rest.station);if(!station||!resortAccess(state,role))return null;const route=planWalk(from,approachFor(station,role),placeObstacles('resort',state.furnishing),floorFor('resort'));if(!route)return null;return {route,station:'furniture',furnitureSeat:true,furniturePose:resortRelaxSeat(station.center,role,rest.action),pair:{motion:'sitTalk',place:'resort',from:role,item:rest.action,target:station.center}};}
+    if(rest){const state=hooks.state(),station=stationById('resort',rest.station);if(!station||!resortAccess(state,role))return null;const route=planWalk(from,approachFor(station,role),placeObstacles('resort',state.furnishing,undefined,state.garden?.installed),floorFor('resort'));if(!route)return null;return {route,station:'furniture',furnitureSeat:true,furniturePose:resortRelaxSeat(station.center,role,rest.action),pair:{motion:'sitTalk',place:'resort',from:role,item:rest.action,target:station.center}};}
     const walk = (origin: WalkRoute['from'], to: WalkRoute['from']) =>
-      planWalk(origin, to, placeObstacles('home',hooks.state().furnishing), HOME_WORLD_FLOOR);
+      planWalk(origin, to, placeObstacles('home',hooks.state().furnishing,undefined,hooks.state().garden?.installed), HOME_WORLD_FLOOR);
     if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){
       const station=command.type==='brew_coffee'?command.seat!:command.drinkSeat!;
       if(station==='table'&&hooks.state().furnishing.soldFixtures?.includes('table'))return null;
@@ -588,7 +588,7 @@ export function createHomeSessions(hooks: Hooks) {
       const reason = material && studyDenial(hooks.state(), role, material, hooks.gameTime());
       if (reason) { error(initiator, reason); return; }
       let home = pair?.[role]??presentation(role, command);
-      if(home&&food&&mediaFoodKind(food)==='meal'){const state=hooks.state(),from=state.characters[role],obstacles=placeObstacles('home',state.furnishing),pickup=planWalk(from,dishPickupPoint(state,role),obstacles,HOME_WORLD_FLOOR);const onward=pickup&&planWalk(pickup.path.at(-1)??pickup.from,home.route.path.at(-1)??home.route.from,obstacles,HOME_WORLD_FLOOR);home=pickup&&onward?{...home,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650}:null;}
+      if(home&&food&&mediaFoodKind(food)==='meal'){const state=hooks.state(),from=state.characters[role],obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),pickup=planWalk(from,dishPickupPoint(state,role),obstacles,HOME_WORLD_FLOOR);const onward=pickup&&planWalk(pickup.path.at(-1)??pickup.from,home.route.path.at(-1)??home.route.from,obstacles,HOME_WORLD_FLOOR);home=pickup&&onward?{...home,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650}:null;}
       if (!home) { if (!automatic) error(initiator, 'Не удалось найти свободный маршрут'); return; }
       const catReason=catHomeSeatError(hooks.state(),role,home);
       if(catReason){if(!automatic)error(initiator,catReason);return;}

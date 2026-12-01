@@ -1,3 +1,4 @@
+import { buildGardenShop, buildGardenShopCounter, gardenSharedGeometry } from './GardenArt';
 import {freezeLocalTransforms} from './StaticTransforms';
 import {buildSalonClient,type SalonVisual} from './SalonArt';
 import {buildSalonStudio} from './SalonStudio';
@@ -52,7 +53,7 @@ import { buildEducationCenter, educationStation } from './EducationArt';
 import { buildCareerPlace, careerStation } from './CareerArt';
 import { careerAt, isCareerPlace } from '../shared/careers';
 
-const shared = new Set<THREE.BufferGeometry>([cube, softCube, drum, orb, plane, torus, ...locationGeometry, ...landscapeSharedGeometry]);
+const shared = new Set<THREE.BufferGeometry>([cube, softCube, drum, orb, plane, torus, ...locationGeometry, ...landscapeSharedGeometry, ...gardenSharedGeometry]);
 const accents = [0xc38367, 0xd4a560, 0x759785, 0x8e9eb5, 0xe1cc9d, 0x9b625a];
 function shape(parent: THREE.Object3D, size: XYZ, pos: XYZ, color: number,
   geometry: THREE.BufferGeometry = softCube, shadow = false): THREE.Mesh {
@@ -226,6 +227,13 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       shape(root,[.12,.56,.12],[x,.28,d/2+.19],0xe0b757,drum);
       shape(root,[.12,.10,.12],[x,.36,d/2+.19],0x55514e,drum);
     }
+  } else if(station.id==='garden-shop-exit'){
+    shape(root,[1.76,.027,.41],[0,.025,0],0x758674,softCube);
+    shape(root,[1.46,.045,.045],[0,.041,.197],0xc7ab73,cube);
+    return root;
+  } else if(station.action.kind==='garden-shop'){
+    buildGardenShopCounter(root,station.action.section,station.width,station.depth,station.name,textures,materials);
+    return root;
   } else if(station.action.kind==='spa'){
     const f=station.action.facility,w=station.width,d=station.depth;
     const stone=0xe0d5bf,wood=0xb48b62,linen=0xf5ebda;
@@ -755,6 +763,11 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
       shape(floor,[.07,1.2,.07],[x,.60,-5.85],0x626e70,cube);
       if(i<10)shape(floor,[1.72,.75,.035],[x+.88,.65,-5.85],0xa5ada7,cube);
     }
+  } else if(place==='garden-shop'){
+    buildGardenShop(floor,textures,materials);
+    const clerk=marketCashier(resources,{title:'Продавец',color:0x567b68,shirt:0xf0dfbb,animated:true});
+    clerk.position.set(3.75,0,.79);
+    root.add(clerk);
   } else if(place==='electronics'){
     shape(floor,[17.3,.40,10.3],[2.5,-.23,0],0x526774,softCube,true);
     shape(floor,[17,.06,10],[2.5,-.031,0],0xc6d3d9,cube);
@@ -865,7 +878,9 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     sign(floor, 'ТЁПЛЫЙ УГОЛ', 2.18, -4.89, 3.02, C.paper, textures, materials);
   }
   const optimizeFloor=optimizeStaticFloor&&(STATIC_FLOOR_PLACES as readonly string[]).includes(place);
-  batchRigidParts(floor, optimizeFloor||place === 'market' || place === 'education' || Boolean(animateWork),optimizeFloor);
+  // Garden instances already bake individual transforms and tint into one draw per shape.
+  // The legacy floor merger cannot preserve those instance transforms.
+  if(place!=='garden-shop')batchRigidParts(floor, optimizeFloor||place === 'market' || place === 'education' || Boolean(animateWork),optimizeFloor);
   if(optimizeFloor)freezeLocalTransforms(floor);
   for (const station of STATIONS[place]) {
     const custom = place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
@@ -898,7 +913,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   };
   // Large locations formerly walked the whole scene graph twice for the same bounds.
   const vertical = corners(new THREE.Box3().setFromObject(root));
-  const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','clothing','petshop','education'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
+  const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
   return {
     root, stations, horizontal, vertical,
@@ -931,7 +946,7 @@ export function homeExtensions() {
   let gateLeaf:THREE.Group|undefined;
   for (const station of HOME_STATIONS) {
     // World owns car geometry; never create a generic wall cupboard for it.
-    if (station.action.kind === 'waypoint'||station.action.kind==='courier'||station.action.kind==='car') continue;
+    if (station.action.kind === 'waypoint'||station.action.kind==='courier'||station.action.kind==='car'||station.action.kind==='garden') continue;
     if(station.action.kind==='wardrobe'){
       const cabinet=buildFurnishingModel('wardrobe-tall',station.id==='wardrobe-alina'?'ivory':'oak');
       cabinet.position.set(station.center.x,0,station.center.z);

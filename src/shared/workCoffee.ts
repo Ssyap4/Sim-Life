@@ -50,7 +50,7 @@ export function workDrinkDenial(s:GameState,giver:CharacterId,c:WorkDrinkCommand
 }
 export function workCoffeeRoute(s:GameState,giver:CharacterId,prepared=false){
  const from=s.characters[giver],other=s.characters[otherResident(giver)];
- const obstacles=[...placeObstacles('home',s.furnishing),{minX:other.x-.36,maxX:other.x+.36,minZ:other.z-.36,maxZ:other.z+.36}];
+ const obstacles=[...placeObstacles('home',s.furnishing,undefined,s.garden?.installed),{minX:other.x-.36,maxX:other.x+.36,minZ:other.z-.36,maxZ:other.z+.36}];
  const pickupTarget=prepared?dishPickupPoint(s,giver):KITCHEN_WORK.coffee.position;
  const first=planWalk(from,pickupTarget,obstacles,HOME_WORLD_FLOOR);
  if(!first)return null;

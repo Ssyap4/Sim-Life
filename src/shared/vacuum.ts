@@ -12,7 +12,7 @@ export const vacuumItem=(state:GameState)=>state.furnishing.placed.find(p=>isVac
 export const vacuumDock=(item:PlacedFurniture):FloorPoint=>({x:item.x+Math.sin(item.rotation*Math.PI/2)*.18,z:item.z+Math.cos(item.rotation*Math.PI/2)*.18});
 const floor={minX:HOUSE.minX+.18,maxX:HOUSE_WING.maxX-.18,minZ:HOUSE.minZ+.18,maxZ:HOUSE.maxZ-.18};
 function geometry(state:GameState,item:PlacedFurniture){
- return placeObstacles('home',{...state.furnishing,placed:state.furnishing.placed.filter(p=>p.id!==item.id)});
+ return placeObstacles('home',{...state.furnishing,placed:state.furnishing.placed.filter(p=>p.id!==item.id)},undefined,state.garden?.installed);
 }
 export function vacuumState(state:GameState,item:PlacedFurniture):VacuumState{
  return state.vacuum?.id===item.id?state.vacuum:{id:item.id,auto:false,lastDay:0,mode:'docked',position:vacuumDock(item),route:[],skipped:[]};

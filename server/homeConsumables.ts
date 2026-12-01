@@ -14,7 +14,7 @@ export function finishHomeConsumable(source:GameState,role:CharacterId,command:H
  const seat=command.seat??'yardTable';
  if(!isConsumableSeat(seat)||seat!=='yardTable'&&(smoke||!seated||source.furnishing.soldFixtures?.includes(seat)))return fail('Это место отдыха недоступно');
  const target=consumableTarget(role,seated,seat);
- const obstacles=placeObstacles('home',source.furnishing),floor=floorFor('home');
+ const obstacles=placeObstacles('home',source.furnishing,undefined,source.garden?.installed),floor=floorFor('home');
  if(!pointIsClear(target,obstacles,floor)||!planWalk(source.characters[role],target,obstacles,floor))return fail('Нет свободного подхода к месту отдыха');
  const state=structuredClone(source),person=state.characters[role];state.pantry[item]--;
  Object.assign(person,target,{pose:'idle'});

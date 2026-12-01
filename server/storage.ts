@@ -103,12 +103,15 @@ export function retirePainting(value:unknown):void {
   }
 }
 
+import { initialGarden, validGarden } from '../src/shared/garden';
+
 const isValidState = (value: unknown): value is GameState => {
   if (!value || typeof value !== 'object') return false;
   const state = value as Partial<GameState>;
   if (state.version !== 2 || !Number.isSafeInteger(state.revision) ||
       !Number.isSafeInteger(state.money) || state.money! < 0 ||
       !state.pantry || !state.characters) return false;
+  if(state.garden!==undefined&&!validGarden(state.garden))return false;
   if(state.lastCigaretteAt!==undefined&&(!Number.isSafeInteger(state.lastCigaretteAt)||state.lastCigaretteAt<0))return false;
   if(state.dailyAlcohol!==undefined&&(!state.dailyAlcohol||typeof state.dailyAlcohol!=='object'||Array.isArray(state.dailyAlcohol)||!Object.entries(state.dailyAlcohol).every(([role,e])=>['vlad','alina'].includes(role)&&!!e&&Number.isSafeInteger(e.day)&&e.day>=1&&Number.isSafeInteger(e.count)&&e.count>=0&&e.count<=3)))return false;
   if(state.needsFrozen!==undefined&&typeof state.needsFrozen!=='boolean')return false;
@@ -306,7 +309,7 @@ const previousSeats = [
 
 const legacyHomeGrounds=(p:{x:number;z:number})=>p.x>=-9.18&&p.x<=15.34&&p.z>=-7.28&&p.z<=12.06;
 function restoreResident(saved: CharacterState, role: CharacterId, place: PlaceId,
-  furnishing: FurnishingState, districtLayout: 1 | 2 | 3 | 4 | undefined): CharacterState {
+  furnishing: FurnishingState, districtLayout: 1 | 2 | 3 | 4 | undefined, gardenInstalled = false): CharacterState {
   const resident = { ...INITIAL_DAILY_NEEDS, ...saved };
   if (String(place)==='street' && (districtLayout===undefined || districtLayout===1)) {
     Object.assign(resident,restoreDistrictPosition(resident,role,districtLayout),{pose:'idle'});
@@ -331,7 +334,7 @@ function restoreResident(saved: CharacterState, role: CharacterId, place: PlaceI
       .sort((a,b)=>Math.hypot(a.x-resident.x,a.z-resident.z)-Math.hypot(b.x-resident.x,b.z-resident.z))[0]
     : spawn('home',role);
   const point = movedSeat ? points[movedSeat.item]
-    : nearestClearPoint(resident, placeObstacles('home', furnishing),
+    : nearestClearPoint(resident, placeObstacles('home', furnishing, undefined, gardenInstalled),
       (districtLayout===undefined || districtLayout===1) && inHomeGrounds(resident) ? HOME_FLOOR : floorFor('home')) ?? nearEntrance;
   return { ...resident, x: point.x, z: point.z };
 }
@@ -544,13 +547,14 @@ export function openServerFiles(dataDir: string): ServerFiles {
         soldFixtures:data.furnishing?.soldFixtures ?? []};
       const migratedSpeakers=migrateSpeakerMounts(savedFurnishing);
       const restoredPetGeometry = petNavigationGeometry(
-        placeObstacles('home', savedFurnishing), HOME_FLOOR);
+        placeObstacles('home', savedFurnishing, undefined, data.garden?.installed), HOME_FLOOR);
       const districtLayout = data.world?.districtLayout;
       const migratedDistrict = districtLayout!==4;
       const bagAtHouse = (role:CharacterId) => data.world?.places[role]==='home' &&
         ((districtLayout===undefined || districtLayout===1) || (districtLayout===4?inHomeGrounds(data.characters[role]):legacyHomeGrounds(data.characters[role])));
       const household: GameState = {
         ...data,
+        garden: data.garden ?? initialGarden(),
         homeDust: data.homeDust ?? initialDust(),
         happiness: data.happiness ?? {vlad:initialHappiness(),alina:initialHappiness()},
         billing: data.billing ?? initialServices(clockMinutes(data.clock ?? INITIAL_CLOCK)),
@@ -571,8 +575,8 @@ export function openServerFiles(dataDir: string): ServerFiles {
         } : initialWorld(),
         clock: { ...INITIAL_CLOCK, ...data.clock },
         characters: {
-          vlad: restoreResident(data.characters.vlad, 'vlad', data.world?.places.vlad ?? 'home',savedFurnishing,districtLayout),
-          alina: restoreResident(data.characters.alina, 'alina', data.world?.places.alina ?? 'home',savedFurnishing,districtLayout),
+          vlad: restoreResident(data.characters.vlad, 'vlad', data.world?.places.vlad ?? 'home',savedFurnishing,districtLayout,data.garden?.installed),
+          alina: restoreResident(data.characters.alina, 'alina', data.world?.places.alina ?? 'home',savedFurnishing,districtLayout,data.garden?.installed),
         },
         pantry: { ...EMPTY_PANTRY, ...data.pantry },
         meals: { ...EMPTY_MEALS, ...data.meals },

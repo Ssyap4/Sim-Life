@@ -69,8 +69,8 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
-    (w.miniDriver===undefined||w.miniDriver==='alina'&&w.carDriver!=='alina'&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','grooming','spa','lake','work-clinic'].includes(w.places!.alina)) &&
-    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
+    (w.miniDriver===undefined||w.miniDriver==='alina'&&w.carDriver!=='alina'&&['garden-shop','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','grooming','spa','lake','work-clinic'].includes(w.places!.alina)) &&
+    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['garden-shop','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','work-clinic'].includes(w.places![w.carDriver]))) &&
     (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&(w.carDriver===w.groomVisit.owner||w.miniDriver===w.groomVisit.owner)&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'||w.miniDriver&&w.places![w.miniDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&(w.carDriver===w.vetVisit.owner||w.miniDriver===w.vetVisit.owner)&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.fishing===undefined||validFishing(w.fishing)) &&
@@ -434,7 +434,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(place!=='home'||!at(source,role,stationById('home',mini?'alina-car':'family-car')))return fail('Сначала подойди к выбранной машине');
     if(mini?source.world.miniDriver:source.world.carDriver)return fail('Машина сейчас в поездке');
     if(source.world.carDriver===role||source.world.miniDriver===role)return fail('Сначала верни автомобиль домой');
-    if(command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='salon'&&command.place!=='dev-studio'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
+    if(command.place!=='garden-shop'&&command.place!=='market'&&command.place!=='cafe'&&command.place!=='park'&&command.place!=='clothing'&&command.place!=='electronics'&&command.place!=='petshop'&&command.place!=='buildshop'&&command.place!=='industrial'&&command.place!=='fitness'&&command.place!=='clinic'&&command.place!=='salon'&&command.place!=='dev-studio'&&command.place!=='barber'&&command.place!=='grooming'&&command.place!=='spa'&&command.place!=='lake'&&command.place!=='work-clinic')return fail('Выбери доступное место');
     if(command.place==='dev-studio'&&(role!=='vlad'||!source.flagship.vlad.studio))return fail('Сначала открой собственную студию Влада');
     if(command.place==='salon'&&role!=='alina')return fail('Рабочее место Алины');
     if(command.place==='barber'&&role!=='vlad')return fail('BRO доступен Владу');
@@ -450,7 +450,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(destination==='spa'){const price=SPA_PASSES.single.price;if(next.money<price)return fail('Недостаточно денег');next.money-=price;addLedger(next,role,'expense','services',price,SPA_PASSES.single.name);(next.world.spa??={})[role]={pass:'single',used:[]};}
     const spawnPoint=doorwayArrival(destination,'district',role);
     const other=neighborAt(destination);
-    const arrival=other?unoccupiedDestination(spawnPoint,other,placeObstacles(destination,source.furnishing),floorFor(destination)):spawnPoint;
+    const arrival=other?unoccupiedDestination(spawnPoint,other,placeObstacles(destination,source.furnishing,undefined,source.garden?.installed),floorFor(destination)):spawnPoint;
     if(!arrival)return fail('Вход занят вторым игроком');
     if(mini)next.world.miniDriver='alina';else next.world.carDriver=role;
     next.world.places[role]=destination;
@@ -474,7 +474,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       const next=structuredClone(source);
       const parking=approachFor(stationById('home',mini?'alina-car':'family-car')!,role);
       const other=neighborAt('home');
-      const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing),floorFor('home')):parking;
+      const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing,undefined,source.garden?.installed),floorFor('home')):parking;
       if(!arrival)return fail('Парковка занята');
       if(mini)delete next.world.miniDriver;else {delete next.world.carDriver;
       if((place==='spa'||place==='venue'||place==='lake'||place==='resort')&&next.world.places[neighbor]===place&&next.world.miniDriver!==neighbor)next.world.carDriver=neighbor;}
@@ -492,9 +492,10 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(place==='fitness'||place==='clinic'||place==='spa'||place==='venue'||place==='lake'||place==='resort'){
       const exit=stationById(place,command.via);if(command.place!=='district'||exit?.id!==place+'-exit'||!at(source,role,exit))return fail('Подойди к выходу');
       const next=structuredClone(source),parking=approachFor(stationById('home','family-car')!,role),other=neighborAt('home');
-      const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing),floorFor('home')):parking;
+      const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing,undefined,source.garden?.installed),floorFor('home')):parking;
       if(!arrival)return fail('Парковка занята');if(place==='fitness'&&next.world.fitness)delete next.world.fitness[role].visit;if(place==='spa'&&next.world.spa)delete next.world.spa[role];if(place==='lake'&&next.world.lake){const leaving=next.world.lake[role],remaining=next.world.lake[neighbor];if(leaving?.tent&&remaining){remaining.tent=leaving.tent;remaining.pitch=leaving.pitch;remaining.fire=leaving.fire;remaining.meals=leaving.meals;}delete next.world.lake[role];if(next.world.dogWalker===role){next.world.dogWalker=remaining?neighbor:null;if(!remaining)delete next.world.parkDog;setDogParkPosition(next);}}if(place==='resort')leaveResort(next,role);next.world.places[role]='home';Object.assign(next.characters[role],arrival,{pose:'idle'});return done(next,'Вернулись домой');
     }
+    if (command.place==='garden-shop'||place==='garden-shop') return fail('В садовый магазин можно поехать на автомобиле');
     if (isCareerPlace(command.place)) return fail('Рабочая локация открывается только на смене');
     if (!isPlace(command.place) || command.place === place) return fail('Выбери другое доступное место');
     if((place==='home'&&command.place==='district'||place==='district'&&command.place==='home')&&command.via===undefined)
@@ -529,7 +530,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       ? doorwayArrival(command.place,place,role) : spawn(command.place, role);
     const other = neighborAt(command.place);
     const arrival = other
-      ? unoccupiedDestination(spawnPoint, other, placeObstacles(command.place,source.furnishing), floorFor(command.place))
+      ? unoccupiedDestination(spawnPoint, other, placeObstacles(command.place,source.furnishing,undefined,source.garden?.installed), floorFor(command.place))
       : spawnPoint;
     if (!arrival) return fail('Вход занят вторым игроком');
     Object.assign(next.characters[role], arrival, { pose: 'idle' });
@@ -544,11 +545,13 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if (command.place !== place) return fail('Ты уже в другой локации');
     const station = command.type === 'approach' ? stationById(place, command.station) : undefined;
     if (command.type === 'approach' && !station) return fail('Здесь нет такого объекта');
+    if (station?.action.kind === 'garden' && !!station.action.setup === !!source.garden?.installed)
+      return fail('Этот объект пока недоступен');
     if (!station && (typeof command.x !== 'number' || typeof command.z !== 'number' ||
       !Number.isFinite(command.x) || !Number.isFinite(command.z))) return fail('Сюда нельзя пройти');
     const requested = station ? approachFor(station, role)
       : { x: Math.round(Number(command.x) * 100) / 100, z: Math.round(Number(command.z) * 100) / 100 };
-    const obstacles = placeObstacles(place,source.furnishing);
+    const obstacles = placeObstacles(place,source.furnishing,undefined,source.garden?.installed);
     const floor = floorFor(place);
     const other = neighborAt(place);
     const courier=courierVisit(source.world,clockMinutes(source.clock));

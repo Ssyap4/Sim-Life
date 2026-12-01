@@ -114,7 +114,7 @@ export function socialDuration(a:SocialActivity,command:SocialIntent,state?:Game
 export const socialPet=(command:SocialIntent)=>petActions[command.action]&&command.action!=='petFeed'?command.item as PetId:undefined;
 
 function twoSpots(state:GameState,place:PlaceId,origins:Record<CharacterId,Point>,gap:number,target?:Point){
-  const obstacles=placeObstacles(place,state.furnishing),floor=floorFor(place);
+  const obstacles=placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floor=floorFor(place);
   const midpoint={x:(origins.vlad.x+origins.alina.x)/2,z:(origins.vlad.z+origins.alina.z)/2};
   const centers=target ? [
     ...[.77,1.02,1.22,1.52].flatMap(distance=>[0,Math.PI/2,Math.PI,Math.PI*1.5,.6,2.2,3.8,5.4].map(a=>
@@ -141,7 +141,7 @@ function walkStops(place:PlaceId,role:CharacterId) {
 
 export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent):Record<CharacterId,HomePresentation>|null {
   const a=SOCIAL_BY_ID.get(command.action)!;
-  const place=state.world.places[from],obstacles=placeObstacles(place,state.furnishing),floor=floorFor(place);
+  const place=state.world.places[from],obstacles=placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floor=floorFor(place);
   const to=otherPerson(from),p=command.item;
   const kind=socialFurnitureKind(a),chosen=command.furnitureId;
   if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;

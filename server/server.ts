@@ -1,3 +1,5 @@
+import { advanceGarden, gardenStation, parseGardenBedWork } from '../src/shared/garden';
+import { gardenBatch, gardenCheckout, gardenRouteCrossesSite, gardenSetup } from './garden';
 import type {WorkBreakEvent} from '../src/shared/workContext';
 import {consumableTarget} from '../src/shared/homeConsumables';
 import {chooseStaticEncoding,type StaticEncoding} from './staticEncoding';
@@ -242,7 +244,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
   const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string }>();
   const stationMenuOpen = new Map<CharacterId, string>();
-  interface RunningTask { agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; beginActivity?:()=>void }
+  interface RunningTask { agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; gardenWalk?:{route:WalkRoute;started:number}; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
   const pathLengthForTalk=(route:WalkRoute)=>route.path.reduce((sum,p,i)=>{const prev=route.path[i-1]??route.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0);
   // Only the owner can enqueue. Each queue is per resident, in memory, and
@@ -481,6 +483,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }
     const workEvents:WorkBreakEvent[]=[];
     const advanced=advanceLife(state, gameMinutes, online(),workEvents);
+    const gardenChange=advanceGarden(advanced.garden,clockMinutes(state.clock),clockMinutes(advanced.clock));
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
     expireHomeQuests(advanced);
     const productSales=settleProductSales(advanced);
@@ -534,6 +537,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const oldService=resortService(state),newService=resortService(next.state);
     state = next.state;
     all({ type: 'snapshot', state });
+    const gardenNotices=[];
+    if(gardenChange.ripe)gardenNotices.push('Теплица · созрело грядок: '+gardenChange.ripe);
+    if(gardenChange.dry)gardenNotices.push('Теплицу пора полить');
+    if(gardenNotices.length)all({type:'billing_event',messages:gardenNotices});
     for(const event of workEvents)if(event.kind!=='toilet')all({type:'world_event',role:event.role,message:event.message});
     if(newService?.served&&(!oldService?.served||oldService.key!==newService.key))for(const role of newService.remaining)all({type:'world_event',role,message:'Лазурный берег · '+RESORT_MEALS[newService.meal].name+' подан на веранду'});
     if(productSales.length)all({type:'world_event',role:'vlad',message:productSales.join(' · ')});
@@ -852,8 +859,23 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     pauseTimers.clear(task.timer);
     if(task.spaTimer)pauseTimers.clear(task.spaTimer);
     running.delete(role);
+    if(task.waitingArrival&&task.gardenWalk){
+      const {route,started}=task.gardenWalk;
+      Object.assign(state.characters[role],sampleWalk(route,(pauseTimers.now()-started)/1000*HOME_WALK_SPEED).from,{pose:'idle'});
+      state.revision++;
+      all({type:'snapshot',state});
+    }
     if(task.plan.command.type==='pet_action'&&(task.plan.command.action==='bathe'||task.plan.command.action==='bedTogether')){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
     if(task.plan.fitnessProgram)clearQueue(role);
+    if(task.plan.command.type==='garden_work'){
+      const waiting=queuedTasks.get(role);
+      if(waiting&&task.plan.gardenBatch){
+        const remaining=waiting.filter(entry=>!entry.plan?.gardenBatch);
+        if(remaining.length)queuedTasks.set(role,remaining);else queuedTasks.delete(role);
+        publishQueue(role);
+      }
+      if(queuedTasks.get(role)?.length)setTimeout(()=>startNextQueued(role),0);
+    }
     all({ type: 'task_ended', role, taskId: task.id, outcome: 'cancelled', message: reason });
   };
   function catReserved(site:CatPerch):boolean {
@@ -872,6 +894,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if (state.activeShifts[role] || running.has(role) || homeTasks.busy(role)) {
       if(!automatic) packet(socket, { type: 'error', reason: 'Персонаж занят. Сначала заверши или отмени текущее действие' });
       return;
+    }
+    const incomingWalk=walkingHome.get(role);
+    if(plan.command.type==='garden_work'&&incomingWalk){
+      const distance=(pauseTimers.now()-incomingWalk.started)/1000*HOME_WALK_SPEED;
+      Object.assign(state.characters[role],sampleWalk(incomingWalk.route,distance).from,{pose:'idle'});
     }
     walkingHome.delete(role);
     if(workReserves(otherRole(role),plan.resource)){if(!automatic) packet(socket,{type:"error",reason:"Компьютер занят работой второго персонажа"});return;}
@@ -895,6 +922,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const fitnessRoute=plan.command.type==='local_activity'&&(plan.command.action==='fitnessTrain'&&state.world.places[role]==='fitness'||plan.command.action.startsWith('spa')&&state.world.places[role]==='spa')
       ?applyWorld(state,role,{type:'approach',place:state.world.places[role],station:plan.command.station},active.has(otherRole(role))):undefined;
     if(fitnessRoute&&!fitnessRoute.ok){if(!automatic) packet(socket,{type:'error',reason:fitnessRoute.reason});return;}
+    const gardenWork=plan.command.type==='garden_work'?plan.command:undefined;
+    const gardenApproach=gardenWork?applyWorld(state,role,{type:'approach',place:'home',station:gardenStation(gardenWork)},active.has(otherRole(role))):undefined;
+    if(gardenApproach&&!gardenApproach.ok){packet(socket,{type:'error',reason:gardenApproach.reason});return;}
+    const gardenTarget=gardenApproach?.ok?{x:gardenApproach.state.characters[role].x,z:gardenApproach.state.characters[role].z}:undefined;
+    if(gardenWork&&gardenTarget)plan={...plan,command:{...gardenWork,target:gardenTarget,hose:gardenWork.action==='water'&&state.garden?.equipment.hose===true}};
     const validation = evaluateTask(fitnessRoute?.ok?fitnessRoute.state:state, role, plan.command);
     if (!validation.ok) { if(!automatic) packet(socket, { type: 'error', reason: validation.reason }); return; }
     if (occupied) stopTask(occupied.role, 'Место освободилось для игрока');
@@ -912,7 +944,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // A long walk through the room must not consume the entire activity timer.
     // This estimates travel conservatively without calculating a second path.
     const cleaningRoute=plan.command.type==='clean_room'?dustRoute(state,role,plan.command.room):null;
-    const destination = bedPlacement?bedPlacement.placement.owner:plan.command.type==='home_consumable'?consumableTarget(role,plan.command.seated,plan.command.seat):cleaningRoute?(cleaningRoute.path.at(-1)??cleaningRoute.from):plan.command.type === 'local_activity'
+    const destination = gardenTarget??(bedPlacement?bedPlacement.placement.owner:plan.command.type==='home_consumable'?consumableTarget(role,plan.command.seated,plan.command.seat):cleaningRoute?(cleaningRoute.path.at(-1)??cleaningRoute.from):plan.command.type === 'local_activity'
       ? approachFor(stationById(state.world.places[role], plan.command.station)!, role)
       : plan.command.type === 'act' ? plan.command.actionId in KITCHEN_ACTIONS
         ? KITCHEN_WORK[KITCHEN_ACTIONS[plan.command.actionId as keyof typeof KITCHEN_ACTIONS]].position
@@ -923,7 +955,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       : plan.command.type === 'brew_coffee' ? KITCHEN_WORK.coffee.position
       : plan.command.type === 'pet_action' ? petCarePoint(state, plan.command.pet, plan.command.action,role) ?? state.characters[role]
         : plan.command.type === 'cook' ? points.kitchen
-        : homeSeat('table', role).approach;
+        : homeSeat('table', role).approach);
     const position = state.characters[role];
     const travelBudgetMs = Math.round(Math.hypot(position.x - destination.x,
       position.z - destination.z) * 1200 + 4200);
@@ -942,11 +974,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const personalCare = plan.command.type === 'act' && Object.hasOwn(BATH_ACTIONS, plan.command.actionId);
     const bathRoute=bath?dogBathPlan(state,role):null;
     if(bath&&!bathRoute){if(!automatic) packet(socket,{type:'error',reason:'Нет свободного подхода к ванной'});return;}
-    const activityMs=plan.durationMs/fitnessTaskSpeed(state,role,plan.command);
+    const gardenRoute=gardenTarget&&gardenApproach?.ok?{from:{x:position.x,z:position.z},path:gardenApproach.path??[]}:undefined;
+    const gardenStarted=pauseTimers.now();
+    const gardenArrivalMs=gardenRoute?1000*pathLengthForTalk(gardenRoute)/HOME_WALK_SPEED:0;
+    const activityMs=(gardenWork?.action==='water'&&state.garden?.equipment.hose?6500:plan.durationMs)/fitnessTaskSpeed(state,role,plan.command);
     const gymTravelMs=fitnessRoute?.ok&&fitnessRoute.path?.length?Math.ceil(pathLengthForTalk({from:position,path:fitnessRoute.path})/HOME_WALK_SPEED*1000)+1000:0;
     const duration = fitnessRoute?.ok?activityMs+gymTravelMs:cleaningRoute?activityMs+Math.ceil(pathLengthForTalk(cleaningRoute)/HOME_WALK_SPEED*1000)+2000:bathRoute?plan.durationMs+bathRoute.travelMs+5000:personalCare ? activityMs + travelBudgetMs
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
-    const arrivalGate=assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -956,6 +991,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (!current || current.id !== id || active.get(role) !== socket) return;
       if(current.spaTimer)pauseTimers.clear(current.spaTimer);
       running.delete(role);
+      if(gardenWork&&queuedTasks.get(role)?.length)setTimeout(()=>startNextQueued(role),0);
       // Revalidate against the freshest household snapshot, so two simultaneous
       // players cannot create food, rewards or inventory from stale resources.
       const support=current.agility?{cue:current.agility.cue,helper:current.agility.helper&&state.world.places[current.agility.helper]==='park'?current.agility.helper:undefined}:undefined;
@@ -990,7 +1026,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       state = result.state;
       lastAction.set(role, pauseTimers.now());
       all({ type: 'task_ended', role, taskId: id, outcome: 'completed', message: result.message, effects });
-      if (plan.command.type === 'local_activity') {
+      if (plan.command.type === 'local_activity' || plan.command.type === 'garden_work' && plan.command.action==='harvest') {
         all({ type: 'world_event', role, message: result.message });
       } else if (plan.command.type === 'act') {
         all({ type: 'action', role, actionId: plan.command.actionId, message: result.message });
@@ -1005,7 +1041,21 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const arrivalTimeoutMs=Math.max(45000,Math.round(duration*scale)+30000);
     const timer=arrivalGate?pauseTimers.schedule(()=>{if(running.get(role)?.id===id)stopTask(role,'Не удалось добраться до места действия. Попробуйте ещё раз.');},arrivalTimeoutMs):pauseTimers.schedule(completeTask,durationMs);
     let startSpaProgress:(()=>void)|undefined;
-    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
+    let gardenWaiting=false;
+    const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;
+      if(gardenTarget){
+        const wait=gardenStarted+gardenArrivalMs-pauseTimers.now();
+        if(wait>5){
+          if(!gardenWaiting){
+            gardenWaiting=true;
+            pauseTimers.clear(task.timer);
+            task.timer=pauseTimers.schedule(()=>{gardenWaiting=false;beginActivity();},Math.ceil(wait));
+          }
+          return;
+        }
+        Object.assign(state.characters[role],gardenTarget,{pose:'idle'});
+      }
+      pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
     const cmd=plan.command,place=state.world.places[role];
@@ -1023,9 +1073,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     }else if(cmd.type==='brew_coffee')talkSpot=KITCHEN_WORK.coffee.position;
     else if(cmd.type==='act'&&['kitchenTea','kitchenTidy','deskGames','deskJournal','vladStudy','alinaStudy','vladOrder','alinaConsult'].includes(cmd.actionId)&&!state.furnishing.soldFixtures?.includes('desk'))talkSpot=destination;
     else if(cmd.type==='local_activity'&&['dine','rest','swing'].includes(cmd.action))talkSpot=destination;
-    const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing),floorFor(place));
+    const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floorFor(place));
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
-    running.set(role, { id, role, plan, timer, automatic,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,beginActivity });
+    running.set(role, { id, role, plan, timer, automatic,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:gardenRoute?{route:gardenRoute,started:gardenStarted}:undefined,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
       const a:SpaAction=cmd.action,task=running.get(role)!;
       startSpaProgress=()=>{
@@ -1098,7 +1148,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(!enterSleep())return reject('Не удалось сохранить начало сна');
       all({type:'snapshot',state});announceTime();return true;
     }
-    const route=planWalk(state.characters[role],bed.approach,placeObstacles('home',state.furnishing),floorFor('home'));
+    const route=planWalk(state.characters[role],bed.approach,placeObstacles('home',state.furnishing,undefined,state.garden?.installed),floorFor('home'));
     if(!route)return reject('Нет свободного подхода к кровати');
     const id=++nextTaskId,durationMs=1000,label='🌙 Идёт к кровати';
     const timeoutMs=Math.max(45000,Math.ceil(pathLengthForTalk(route)/HOME_WALK_SPEED*1000)+30000);
@@ -1716,7 +1766,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           const added=message.type==='furniture_place'||message.type==='furniture_move'
             ?state.furnishing.placed.find(item=>item.id===message.id):undefined;
           const block=layoutBlock(added),now=pauseTimers.now();
-          const obstacles=placeObstacles('home',state.furnishing),floor=floorFor('home');
+          const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),floor=floorFor('home');
           homeTasks.interruptLayout(block,moved?.id,fixture);
           for(const resident of ['vlad','alina'] as const){
             if(state.world.places[resident]!=='home')continue;
@@ -1820,10 +1870,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const queueable=typeof message.type==='string'&&[
         'home_consumable','clean_room','serve_work_drink','serve_work_coffee','play_game','computer_video','study','local_activity','act','furniture_use',
         'brew_coffee','cook','eat','eat_takeout','movie','youtube','free_tv','read_book','console_play','vanity_care',
-        'pet_action',
+        'pet_action','garden_work','garden_batch',
       ].includes(message.type)&&!(message.type==='pet_action'&&
         (['buyFood','call','perch','fetch','mat','scratch','toy'].includes(String(message.action))||isTrainingAction(message.action)));
-      if(sleepers.has(role)&&queueable){
+      if(sleepers.has(role)&&queueable&&message.type!=='garden_batch'){
         const plan=planTask(message);
         if(!plan){packet(socket,{type:'error',reason:'Неизвестное действие'});return;}
         submitTimed(role,socket,plan);
@@ -1838,6 +1888,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // hold for successive edits, including rejected edits.
       const keepMenu=held==='fridge'&&['ready_food_move','ready_food_serve','ready_food_discard','picnic_pack','picnic_unpack','camp_pack'].includes(String(message.type))
         || (held==='parcel'||held==='courier-handoff')&&['delivery_claim','delivery_handoff'].includes(String(message.type))
+        || held?.startsWith('garden-')&&['garden_work','garden_batch','garden_checkout','garden_setup'].includes(String(message.type))
         || (held==='wardrobe-vlad'||held==='wardrobe-alina')&&['clothing_wear','clothing_auto','clothing_context'].includes(String(message.type));
       if(!keepMenu)closeStorage(role);
       stopLeisure(role);
@@ -1957,7 +2008,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           homeTasks.replay(socket);
         }
         if (result.path) {
-          if (state.world.places[role] === 'home'||state.world.places[role]==='district') walkingHome.set(role,{
+          if (['home','district','garden-shop'].includes(state.world.places[role])) walkingHome.set(role,{
             route:{from:{x:from.x,z:from.z},path:result.path},started:pauseTimers.now(),station:result.station,
           });
           if(state.world.places[role]==='home'&&result.station){
@@ -1965,6 +2016,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
             if(site&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(site.action.kind))
               stationMenuOpen.set(role,result.station);
           }
+          if(result.station?.startsWith('garden-'))stationMenuOpen.set(role,result.station);
           all({ type: 'world_path', place: state.world.places[role], role, path: result.path, station: result.station });
         } else all({ type: 'world_event', role, message: result.message });
         if(message.type==='lake_catch'&&isLakeFishAction(message.again)&&typeof message.station==='string'){const nextPlan=planTask({type:'local_activity',action:message.again,station:message.station});if(nextPlan)beginTask(role,socket,nextPlan);}
@@ -1994,7 +2046,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           if(device==='desktop'&&state.furnishing.soldFixtures?.includes('desk')&&!replacement){packet(socket,{type:'error',reason:'Установи компьютерный стол'});return;}
           const target=device==='laptop'?laptopApproach(state,role):points.desk;
           route=notebook?laptopWorkplace(state,role)?.route??null:replacement?furnitureUseLocation(state,role,replacement.id,'deskJournal')?.route??null:
-            planWalk(state.characters[role],target,placeObstacles('home',state.furnishing),floorFor('home'));
+            planWalk(state.characters[role],target,placeObstacles('home',state.furnishing,undefined,state.garden?.installed),floorFor('home'));
           if(!route){packet(socket,{type:'error',reason:'Освободи подход к компьютеру'});return;}
         }
         let last=route?.from,meters=0;
@@ -2058,7 +2110,40 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
 
-      if (message.type === 'home_consumable' || message.type === 'serve_work_drink' || message.type === 'serve_work_coffee' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
+      if(message.type==='garden_checkout'||message.type==='garden_setup'){
+        const walk=walkingHome.get(role);
+        if(walk&&sampleWalk(walk.route,(pauseTimers.now()-walk.started+240)/1000*HOME_WALK_SPEED).path.length){
+          packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт'});return;
+        }
+        if(message.type==='garden_setup'&&message.item==='kit'){
+          for(const [resident,walk] of walkingHome){
+            if(resident===role||state.world.places[resident]!=='home')continue;
+            const pending=sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*HOME_WALK_SPEED);
+            if(gardenRouteCrossesSite(pending)){
+              packet(socket,{type:'error',reason:'Дождись, пока второй игрок пройдёт мимо площадки'});return;
+            }
+          }
+        }
+        const result=message.type==='garden_checkout'?gardenCheckout(state,role,message):gardenSetup(state,role,message.item);
+        if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить теплицу'});return;}
+        state=result.state;
+        all({type:'snapshot',state});
+        if(message.type==='garden_setup')all({type:'billing_event',messages:[result.message]});
+        else all({type:'world_event',role,message:result.message});
+        return;
+      }
+      if(message.type==='garden_batch'){
+        const work=parseGardenBedWork(message);
+        const plans=work?gardenBatch(state,work).flatMap(command=>planTask(command)??[]):[];
+        if(state.world.places[role]!=='home'||!plans.length){packet(socket,{type:'error',reason:'Нет подходящих грядок или материалов'});return;}
+        if(running.has(role)||homeTasks.busy(role)||queuedTasks.get(role)?.length){packet(socket,{type:'error',reason:'Дождись завершения текущих действий'});return;}
+        queuedTasks.set(role,plans.map(plan=>({id:++nextQueueId,plan:{...plan,gardenBatch:true},label:plan.label})));
+        publishQueue(role);
+        startNextQueued(role);
+        return;
+      }
+      if (message.type === 'garden_work' || message.type === 'home_consumable' || message.type === 'serve_work_drink' || message.type === 'serve_work_coffee' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
           (message.type === 'pet_action' && !(['buyFood','call','perch','fetch','mat','scratch','toy'].includes(String(message.action))||isTrainingAction(message.action)))) {
         const plan = planTask(message);
         if (!plan) { packet(socket, { type: 'error', reason: 'Неизвестное действие' }); return; }

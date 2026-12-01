@@ -1,3 +1,4 @@
+import { gardenPanel } from './gardenUI';
 import {placeIcons,prependIcon} from './uiIcons';
 import {WALK_DESTINATIONS,CAR_LOCAL,carDestinations,returnByCar,walkingAvailable,travelBusy,carApproachAvailable} from './shared/travelMenu';
 import {recipeAvailability,holidayRecipeOpen} from './shared/recipeAvailability';
@@ -75,6 +76,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   openEducation: (room: string, exam?: boolean) => void,
   enterWork: (station:string) => boolean, openCareer: () => void, cafeSocial?: (action:string)=>boolean, startWarehouse?: (job:JobId)=>boolean,favorite?:TasteSubmit,openStudio?:()=>void,studioCommand?:(command:FlagshipCommand)=>boolean) {
   let state: GameState | null = null;
+  const gardenUI=gardenPanel();
   let renovationRoom:RoomId='living',renovationKind:SurfaceKind='floor',renovationSku='',renovationPreview:RenovationPreview|undefined,renovationKey='';
   let renovationExpected:string|null=null;
   let role: CharacterId = 'vlad';
@@ -103,7 +105,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
-    if(location==='home'&&current&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(current.action.kind))send({type:'close_storage',station:current.id});
+    if(current&&(current.id.startsWith('garden-')||location==='home'&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(current.action.kind)))send({type:'close_storage',station:current.id});
     current = null;
     cafeChoice=null;
     cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();
@@ -218,7 +220,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const header = element('div', 'actions-head');
     const mini=station.id==='alina-car';
     if(station.action.kind==='car'&&(mini?place.world.miniDriver||role!=='alina':place.world.carDriver))carPage='destinations';
-    const title = element('strong', '', station.action.kind==='car'&&carPage!=='destinations'?PLACES[carPage].name:station.name);
+    const title = element('strong', '', station.action.kind==='car'&&carPage!=='destinations'?PLACES[carPage].name:gardenUI.title(station));
     const closeButton = element('button', 'close-actions', '×');
     closeButton.type = 'button';
     closeButton.setAttribute('aria-label', 'Закрыть');
@@ -244,7 +246,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const kind = station.action.kind;
     const local = (label: string, action: LocalActivity) =>
       button(label, () => { if (send({ type: 'local_activity', station: station.id, action })) close(); });
-    if(kind==='renovation-home'){
+    if(kind==='garden'||kind==='garden-shop'){
+      gardenUI.draw(options,station,place,send,id=>send({type:'approach',place:location,station:id}),draw,close);
+    }else if(kind==='renovation-home'){
       panel.classList.add('renovation-panel');panel.classList.toggle('renovation-active',!!renovationPreview);
       if(location!=='home'){options.append(element('p','','Для примерки и монтажа нужно вернуться домой.'));panel.append(options);return;}
       const r=place.world.renovation;
@@ -348,7 +352,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(quick);
         const lake=button('Лесное озеро ›',()=>{carPage='lake';draw();panel.scrollTop=0;});prependIcon(lake,'tree');lake.dataset.carPage='lake';options.append(lake);
         if(!mini){const resort=button('Лазурный берег ›',()=>{carPage='resort';draw();panel.scrollTop=0;});prependIcon(resort,'spa');resort.dataset.carPage='resort';options.append(resort);}
-        const shopping=section('shopping','Покупки и дела','bag');for(const destination of ['clothing','electronics','petshop','buildshop'] as const)shopping.append(destinationButton(destination));
+        const shopping=section('shopping','Покупки и дела','bag');for(const destination of ['clothing','electronics','petshop','buildshop','garden-shop'] as const)shopping.append(destinationButton(destination));
         const leisure=section('leisure','Отдых и развлечения','game');
         if(!mini)leisure.append(button('🎳 PLAY ARENA вдвоём',()=>{if(send({type:'venue_trip'}))close();}));
         leisure.append(button('♨️ SPA · один · '+formatRub(SPA_PASSES.single.price),()=>{solo('spa');},place.money<SPA_PASSES.single.price));
@@ -950,6 +954,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         return;
       }
       current = station;
+      gardenUI.changeStation(station);
       cafeChoice=null;
       cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();
       carPage='destinations';
@@ -971,6 +976,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if (location !== next.world.places[nextRole] || role !== nextRole) {
         const onward=role===nextRole&&next.world.places[nextRole]==='district'?entrance?.onward:undefined;
         entrance=null;
+        if(location==='garden-shop')gardenUI.reset();
         if(location==='clothing')clothesCart.clear();if(location==='electronics'){consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;}if(location==='petshop')petCart=undefined;
         if (location === 'market') { cart.clear(); showCart(); }
         location = next.world.places[nextRole];
@@ -992,7 +998,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
       draw();
     },
-    reject() { entrance=null; pending = null; draw(); },
+    gardenPurchased() { gardenUI.purchased(); draw(); },
+    reject() { gardenUI.reject(); entrance=null; pending = null; draw(); },
     reset() { entrance=null; consoleCart=undefined;petCart=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; showCart(); close(); closeMap(); },
   };
 }

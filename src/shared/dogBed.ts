@@ -16,7 +16,7 @@ export function dogBedSites(s:GameState,stair:PlacedFurniture):DogBedSite[]{
  const yaw=stair.rotation*Math.PI/2,forward=delta(0,-1,yaw);
  const top={x:stair.x+forward.x*.51,z:stair.z+forward.z*.51};
  const low=delta(0,1.02,yaw),approach={x:stair.x+low.x,z:stair.z+low.z};
- const geometry=petNavigationGeometry(placeObstacles('home',s.furnishing),HOME_FLOOR);
+ const geometry=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,s.garden?.installed),HOME_FLOOR);
  if(!pointIsClear(approach,geometry.obstacles,geometry.floor))return sites;
  for(const bed of beds){
   const pose=bedPose(s,'vlad',bed);if(!pose)continue;
@@ -69,7 +69,7 @@ export function dogStairCandidates(s:GameState,stair:PlacedFurniture,near?:Floor
 }
 export function dogStairUsable(s:GameState,stair:PlacedFurniture):boolean{
  const preview={...s,furnishing:{...s.furnishing,placed:[...s.furnishing.placed.filter(i=>i.id!==stair.id),stair]}};
- const geometry=petNavigationGeometry(placeObstacles('home',preview.furnishing),HOME_FLOOR);
+ const geometry=petNavigationGeometry(placeObstacles('home',preview.furnishing,undefined,preview.garden?.installed),HOME_FLOOR);
  return dogBedSites(preview,stair).some(site=>{
   const route=planPetRoute(PETS.verdell.home,site.approach,geometry),end=route?.path.at(-1)??route?.from;
   return !!route&&!!end&&route.path.length<=60&&Math.hypot(end.x-site.approach.x,end.z-site.approach.z)<.03;
@@ -86,7 +86,7 @@ function assistedSites(s:GameState,bed:SleepBedId){
  const height=bed==='starter'?.91:pose.y-.11;
  const world=(x:number,z:number)=>{const p=delta(x,z,pose.yaw);return {x:center.x+p.x,z:center.z+p.z};};
  const rest={...world(0,length*.27),y:height};
- const obstacles=placeObstacles('home',s.furnishing),geometry=petNavigationGeometry(obstacles,HOME_FLOOR);
+ const obstacles=placeObstacles('home',s.furnishing,undefined,s.garden?.installed),geometry=petNavigationGeometry(obstacles,HOME_FLOOR);
  const out:{site:DogBedSite;placement:ManualDogBedPlacement}[]=[];
  if(s.pets.simba.routine?.perch?.key===(bed==='starter'?'starter:bed':'placed:'+bed))return out;
  for(const side of [1,-1])for(const extra of [.45,.58,.70]){
@@ -108,7 +108,7 @@ export function currentAssistedDogBed(s:GameState,bed:SleepBedId,approach:FloorP
 export function manualDogBedPlan(s:GameState,role:CharacterId,requested?:ManualDogBedPlacement){
  if(role!=='alina'||s.world.places[role]!=='home')return null;
  const beds:SleepBedId[]=requested?[requested.bed]:[...(s.furnishing.soldFixtures?.includes('bed')?[]:['starter' as const]),...s.furnishing.placed.filter(i=>isSleepBed(i)&&bedCapacity(i)===2).map(i=>i.id)];
- const obstacles=placeObstacles('home',s.furnishing),geometry=petNavigationGeometry(obstacles,HOME_FLOOR),actor=s.characters.alina;
+ const obstacles=placeObstacles('home',s.furnishing,undefined,s.garden?.installed),geometry=petNavigationGeometry(obstacles,HOME_FLOOR),actor=s.characters.alina;
  const sites=beds.flatMap(b=>assistedSites(s,b)).filter(x=>!requested||matches(x.placement.approach,requested.approach)&&matches(x.placement.owner,requested.owner));
  sites.sort((a,b)=>Number(dogBedSleeping(s,b.site.bed))-Number(dogBedSleeping(s,a.site.bed))||Math.hypot(actor.x-a.placement.owner.x,actor.z-a.placement.owner.z)-Math.hypot(actor.x-b.placement.owner.x,actor.z-b.placement.owner.z));
  for(const {site,placement} of sites){
@@ -125,7 +125,7 @@ export function dogBedSleeping(s:GameState,bed:SleepBedId){
  return (['vlad','alina'] as const).some(r=>s.world.places[r]==='home'&&s.characters[r].pose==='sleep'&&(s.characters[r].sleepingOn??'starter')===bed);
 }
 export function chooseDogBed(s:GameState,role:CharacterId){
- const p=s.pets.verdell,actor=s.characters[role],geometry=petNavigationGeometry(placeObstacles('home',s.furnishing),HOME_FLOOR);
+ const p=s.pets.verdell,actor=s.characters[role],geometry=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,s.garden?.installed),HOME_FLOOR);
  const cat=s.pets.simba.routine?.perch?.key;
  const sites=s.furnishing.placed.flatMap(i=>dogBedSites(s,i)).filter(site=>cat!==(site.bed==='starter'?'starter:bed':'placed:'+site.bed));
  sites.sort((a,b)=>Number(dogBedSleeping(s,b.bed))-Number(dogBedSleeping(s,a.bed))||Math.hypot(a.rest.x-actor.x,a.rest.z-actor.z)-Math.hypot(b.rest.x-actor.x,b.rest.z-actor.z));

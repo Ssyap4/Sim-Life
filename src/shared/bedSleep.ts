@@ -72,7 +72,7 @@ function approachForBed(state:GameState,role:CharacterId,item:PlacedFurniture):
     [info.width/2+.60,0],[-info.width/2-.60,0],
     [lane,-front],
   ];
-  const blocked=placeObstacles('home',state.furnishing);
+  const blocked=placeObstacles('home',state.furnishing,undefined,state.garden?.installed);
   const actor=state.characters[role];
   const start=nearestClearPoint(actor,blocked,HOME_FLOOR);
   if(!start)return null;

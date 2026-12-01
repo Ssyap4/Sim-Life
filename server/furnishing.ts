@@ -33,7 +33,7 @@ export function routeHitsLayout(route:WalkRoute,block:FloorRect|undefined):boole
  * position after a valid spatial edit, without granting an interrupted reward. */
 export function settleLayout(state:GameState,added:PlacedFurniture|undefined,now:number):boolean{
   let changed=false;
-  const obstacles=placeObstacles('home',state.furnishing),block=layoutBlock(added);
+  const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),block=layoutBlock(added);
   for(const role of ['vlad','alina'] as const){
     const person=state.characters[role];
     if(state.world.places[role]!=='home'||person.pose!=='idle'||!block||pointIsClear(person,[block],HOME_FLOOR))continue;

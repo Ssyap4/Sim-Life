@@ -57,6 +57,7 @@ export interface TaskPlan {
   durationMs: number;
   resource: string | null;
   fitnessProgram?:import('../src/shared/fitness').FitnessProgramId;
+  gardenBatch?: boolean;
 }
 export type EvaluatedTask = { ok: true; state: GameState; message: string } | { ok: false; reason: string };
 
@@ -77,7 +78,14 @@ const own = (obj: object, key: string): boolean => Object.prototype.hasOwnProper
 
 /** A data-based schedule for existing activities. All real effects are applied at finish. */
 import {CONSOLE_GAMES,isConsoleGame} from '../src/shared/consoleCatalog';
+import { GARDEN_LABELS, parseGardenWork } from '../src/shared/garden';
+import { finishGardenWork, gardenTaskResource, gardenTaskTime } from './garden';
 export function planTask(command: Record<string, unknown>): TaskPlan | null {
+  if (command.type === 'garden_work') {
+    const work = parseGardenWork(command);
+    return work ? { command: work, resource: gardenTaskResource(work),
+      label: GARDEN_LABELS[work.action], durationMs: gardenTaskTime(work) } : null;
+  }
   if(command.type==='home_consumable'&&isHomeConsumable(command.item)&&typeof command.seated==='boolean'&&(command.seat===undefined||isConsumableSeat(command.seat)))return {command:{type:'home_consumable',item:command.item,seated:command.seated,seat:command.seat},label:(isCigarette(command.item)?'🚬 ':'🥃 ')+GROCERIES[command.item].name,durationMs:isCigarette(command.item)?32000:25000,resource:null};
   if(command.type==='vanity_care'&&isCare(command.care)&&homeCare(command.care)){const care=command.care;return {command:{type:'vanity_care',care},label:CARE[care].label,durationMs:CARE[care].seconds*1000,resource:careStation(care)};}
   if(command.type==='console_play'&&isConsoleGame(command.game)){const game=command.game,g=CONSOLE_GAMES[game];if(g.mode==='coop')return null;return {command:{type:'console_play',game},label:'🎮 '+g.name,durationMs:g.seconds*1000,resource:'tv'};}
@@ -241,6 +249,7 @@ export function entertainmentReward(command: Entertainment, together = false, bo
 }
 
 export function evaluateTask(state: GameState, role: CharacterId, command: TimedCommand, together = false, agility?:import('../src/shared/dogAgility').AgilitySupport): EvaluatedTask {
+  if(command.type==='garden_work')return finishGardenWork(state,role,command);
   if(command.type==='home_consumable')return finishHomeConsumable(state,role,command);
   if(command.type==='sleep_approach'||command.type==='job_approach')return {ok:false,reason:'Действие начинается только после подтверждения прибытия'};
   if(command.type==='vanity_care'){if(!isCare(command.care)||!homeCare(command.care)||careRole(command.care)!==role||state.world.places[role]!=='home')return {ok:false,reason:'Эта процедура недоступна персонажу или вне дома'};const next=structuredClone(state);finishCare(next,command.care);if(bathCare(command.care)){const c=next.characters[role];c.hygiene=command.care.startsWith('bathHair')?Math.min(100,c.hygiene+35):100;c.comfort=Math.min(100,c.comfort+(command.care.startsWith('bathHair')?15:command.care==='bathRitual'?45:35));}next.revision++;return {ok:true,state:next,message:CARE[command.care].label+' · готово'};}

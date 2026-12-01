@@ -1,0 +1,64 @@
+.garden-options {
+  --garden-edge: rgba(165, 205, 182, .36);
+  display: grid;
+  gap: .6rem;
+}
+.garden-intro, .garden-product {
+  display: grid;
+  gap: .34rem;
+  padding: .68rem .75rem;
+  border: 1px solid var(--garden-edge);
+  border-radius: .75rem;
+  background: rgba(52, 94, 74, .25);
+}
+.garden-options small { line-height: 1.36; }
+.garden-intro strong { font-size: 1.04rem; }
+.garden-quick, .garden-bed-list {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .43rem;
+}
+.garden-options .garden-secondary { background: rgba(102, 139, 117, .26); }
+.garden-bed-list .action-button {
+  display: grid;
+  justify-items: start;
+  align-content: center;
+  text-align: left;
+  min-height: 48px;
+  padding-inline: .62rem;
+  border-inline-start: .22rem solid var(--crop, var(--garden-edge));
+}
+.garden-select {
+  display: grid;
+  gap: .24rem;
+  font-size: .79rem;
+  font-weight: 600;
+}
+.garden-select select {
+  max-width: 100%;
+  min-height: 42px;
+  padding: .4rem .55rem;
+  border-radius: .62rem;
+  border: 1px solid var(--garden-edge);
+  background: #35584c;
+  color: #fffaf0;
+  font: inherit;
+}
+.garden-progress { width: 100%; accent-color: #9dc886; }
+.garden-plan {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  column-gap: 1.15rem;
+  row-gap: .17rem;
+  width: 5.3rem;
+  padding: .36rem;
+  border: 2px solid #759b82;
+  border-radius: .5rem;
+  background: #d3ddad;
+}
+.garden-plan span {
+  height: .50rem;
+  border-radius: .12rem;
+  border: 1px solid #aa9173;
+  background: repeating-linear-gradient(90deg, #6e503d 0 3px, #896b4f 3px 4px);
+}

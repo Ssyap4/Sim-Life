@@ -363,7 +363,7 @@ export function applyCareer(source: GameState, role: CharacterId, command: Recor
     if((newDesktop||notebook)&&!use)return fail('Купи и установи рабочий стол либо используй ноутбук');
     const target=use?use.route.path.at(-1)??use.route.from:
       shift.mode==='remote'&&device==='desktop'?points.desk:station.approach;
-    const obstacles = placeObstacles(place,state.furnishing), floor = floorFor(place);
+    const obstacles = placeObstacles(place,state.furnishing,undefined,state.garden?.installed), floor = floorFor(place);
     const actor = state.characters[role], partnerRole = role === 'vlad' ? 'alina' : 'vlad';
     const partner = partnerOnline && state.world.places[partnerRole] === place ? state.characters[partnerRole] : undefined;
     const destination = partner ? unoccupiedDestination(target,partner,obstacles,floor) : target;

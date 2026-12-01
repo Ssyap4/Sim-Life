@@ -11,8 +11,11 @@ import type { BasketLine, MarketCategory } from './market';
 import { COUNTER, HOME_DECOR, KITCHEN_WORK, HOME_FURNITURE, HOME_PLACEMENTS, HOUSE_ENTRY, HOME_STRUCTURE_OBSTACLES, HOME_FLOOR, HOME_YARD } from './home';
 
 import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './resort';
+import { GARDEN_BEDS, GARDEN_ENTRY, GARDEN_OBSTACLES, GARDEN_TAP, GARDEN_WATER, GREENHOUSE } from './garden';
+
 export const PLACES = {
   resort:{name:'Лазурный берег',icon:'🏝️',detail:'Премиальный загородный отдых'},
+  'garden-shop': { name: 'Зелёный уголок', icon: '🌱', detail: 'Семена, теплицы и садовое оборудование · на автомобиле' },
   home: { name: 'Дом', icon: '⌂', detail: 'Дом и семейный участок' },
   district: {name:'Район',icon:'🏘️',detail:'Соседи, торговая улица и площадь'},
   industrial: {name:'Промышленная зона',icon:'🏭',detail:'Склады Ozon и Wildberries'},
@@ -69,6 +72,8 @@ export function meeting(place: PlaceId, role: CharacterId): Point {
 }
 
 type SiteAction =
+  | { kind: 'garden'; bed?: number; setup?: true }
+  | { kind: 'garden-shop'; section: 'seeds' | 'equipment' | 'fertilizer' | 'checkout' }
   | {kind:'resort';facility:ResortFacility}
   | {kind:'lake';facility:'rental'|'pitch'|'fish'|'fire'|'rest'|'toilet'|'wash'|'swim'|'dog'}
   | {kind:'venue';facility:import('./venue').VenueGame|'reception'}
@@ -162,6 +167,9 @@ export const HOME_STATIONS: readonly Station[] = [
   site('cupboard', 'Кухонные полки', COUNTER.x - 1.72, COUNTER.z - .56, .70, .46, { kind: 'cupboard' }, { blocks: false, approach: KITCHEN_WORK.tea.position }),
   site('courier-handoff','Курьер Максим',COURIER_PORCH.x,COURIER_PORCH.z,.64,.64,{kind:'courier'},{blocks:false,approach:COURIER_APPROACH}),
   site('parcel', 'Заказы у двери', 1.48, 4.59, 0.51, 0.38, { kind: 'parcel' }, { approach: { x: 1.48, z: 3.92 } }),
+  site('garden-install','Место для теплицы',GARDEN_ENTRY.x-.85,GARDEN_ENTRY.z,.38,.20,{kind:'garden',setup:true},{blocks:false,approach:GARDEN_ENTRY}),
+  site('garden-water','Теплица',GARDEN_TAP.x,GARDEN_TAP.z,.70,.70,{kind:'garden'},{blocks:false,approach:GARDEN_WATER}),
+  ...GARDEN_BEDS.map((bed,index)=>site('garden-bed-'+index,'Грядка '+(index+1),bed.x,bed.z,GREENHOUSE.bedWidth,GREENHOUSE.bedDepth,{kind:'garden',bed:index},{blocks:false,approach:bed.approach})),
   site('home-doorstep', 'Дом', HOUSE_ENTRY.x, HOUSE_ENTRY.z, 1.4,.20, { kind:'waypoint' },
     { blocks:false,approach:{x:HOUSE_ENTRY.x,z:HOUSE_ENTRY.z-.66} }),
 ];
@@ -181,6 +189,13 @@ export const DISTRICT_STATIONS: readonly Station[] = [
 
 export const STATIONS: Record<PlaceId, readonly Station[]> = {
   home: HOME_STATIONS,
+  'garden-shop': [
+    site('garden-seeds','Семена',-3.52,-2.62,2.95,.78,{kind:'garden-shop',section:'seeds'}),
+    site('garden-equipment','Теплицы и полив',2.93,-2.62,4.12,1.05,{kind:'garden-shop',section:'equipment'}),
+    site('garden-fertilizer','Грунт и удобрения',-4.08,.64,1.45,2.01,{kind:'garden-shop',section:'fertilizer'},{approach:{x:-2.75,z:.64}}),
+    site('garden-checkout','Касса',3.75,1.68,2.16,.83,{kind:'garden-shop',section:'checkout'}),
+    door('garden-shop-exit','Вернуться к машине','district',0,4.46,true),
+  ],
   district:DISTRICT_STATIONS,
   industrial:[
     site('warehouse-ozon','Склад Ozon',-4.65,-2.60,6.65,4.3,{kind:'warehouse',job:'ozon'},{approach:{x:-4.65,z:.35}}),
@@ -420,7 +435,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
   if (station.action.kind !== 'dog' && station.action.kind !== 'swing' && station.action.kind !== 'picnic' && station.action.kind !== 'dine' && station.action.kind !== 'rest') return station.approach;
   return { x: station.approach.x + (role === 'vlad' ? -0.40 : 0.40), z: station.approach.z };
 }
-export function placeObstacles(place: PlaceId, furnishing?: import('./furniture').FurnishingState, agilityPass?:DogAgilityAction) {
+export function placeObstacles(place: PlaceId, furnishing?: import('./furniture').FurnishingState, agilityPass?:DogAgilityAction, gardenInstalled = false) {
   const obstacles = STATIONS[place].flatMap(({ blocks, center, width, depth }) => blocks ? [{
     minX: center.x - width / 2 - 0.26, maxX: center.x + width / 2 + 0.26,
     minZ: center.z - depth / 2 - 0.26, maxZ: center.z + depth / 2 + 0.26,
@@ -432,6 +447,7 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
     ...Object.entries(HOME_FURNITURE).filter(([id])=>!furnishing?.soldFixtures?.includes(id as import('./furniture').StaticFurnitureId)).map(([,bounds]) => ({
     minX: bounds.minX - .27, maxX: bounds.maxX + .27, minZ: bounds.minZ - .27, maxZ: bounds.maxZ + .27,
   })));
+  if (place === 'home' && gardenInstalled) obstacles.push(...GARDEN_OBSTACLES);
   if (place === 'home' && furnishing) obstacles.push(...furnishingObstacles(furnishing));
   if(place==='dev-studio')obstacles.push(...([[-5.32,-4.23,.43,.43],[-5.27,3.8,.43,.43],[.25,-4.68,2.15,.46],[2.35,2.38,1.76,1.58],[4.45,2.38,1.76,1.58]] as const).map(([x,z,w,d])=>({minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26})));
   if(place==='salon')obstacles.push(...([[-.12,-1.7,.54,.47],[-1.95,-2.8,.54,.47],[5.20,-.35,.4,.4],[-5.25,.25,.4,.4],[-.92,-4.69,1.64,.55],[4.68,-4.65,1.25,.55],[1.8,-4.82,1.78,.34],[-3.6,-4.82,1.78,.34]] as const).map(([x,z,w,d])=>({minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26})));
@@ -442,6 +458,9 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   if (place === 'cafe') obstacles.push({ minX: -2.57, maxX: 2.57, minZ: -4.62, maxZ: -3.7 },{minX:-2.54,maxX:-.16,minZ:-4.25,maxZ:-2.77});
   if(place==='district')obstacles.push(...DISTRICT_WORLD_OBSTACLES);
   if (place === 'market') obstacles.push(CASHIER_OBSTACLE);
+  if (place === 'garden-shop') obstacles.push({minX:3.34,maxX:4.16,minZ:.39,maxZ:1.04},
+    ...[[-5.34,-3.85],[5.41,-3.81],[-4.67,3.60],[4.77,3.68],[-2.15,4.42],[2.18,4.42]].map(([x,z])=>
+      ({minX:x-.44,maxX:x+.44,minZ:z-.44,maxZ:z+.44})));
   for (const { x,z,w,d } of WORK_DECOR[place] ?? []) obstacles.push({
     minX:x-w/2-.26,maxX:x+w/2+.26,minZ:z-d/2-.26,maxZ:z+d/2+.26,
   });
@@ -522,6 +541,7 @@ export function initialWorld(): WorldState {
 }
 export type LocalActivity = import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
 export type WorldCommand =
+  | import('./garden').GardenCommand
   | import('./homeConsumables').HomeConsumableCommand
   | import('./resort').ResortCommand
   | import('./venue').VenueCommand
@@ -552,7 +572,7 @@ export type WorldCommand =
   | { type:'clothing_buy'|'clothing_wear'; look:string }
   | {type:'clothing_auto';enabled:boolean}
   | {type:'clothing_context';context:import('./previewWardrobe').OutfitContext;look:string|null}
-  | { type: 'car_travel'; place:'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId;car?:'mini' }
+  | { type: 'car_travel'; place:'garden-shop'|'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId;car?:'mini' }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }
   | { type: 'store_pay'; lines: BasketLine[]; sequence: number }

@@ -36,9 +36,9 @@ const clamp = (number: number): number => Math.max(0, Math.min(100, number));
 
 export function petCarePoint(state: GameState, id: PetId, action?: PetAction, role:CharacterId='vlad') {
   if(action==='bathe')return id==='verdell'?DOG_BATH_OWNER:undefined;
-  if(action==='feed'||action==='loadFeeder'){const station=feedingStation(state.furnishing,id);return station.item?feedingOwnerPoint(station,state.characters[role],placeObstacles('home',state.furnishing),HOME_FLOOR):petApproach(station.point,placeObstacles('home',state.furnishing),HOME_FLOOR);}
+  if(action==='feed'||action==='loadFeeder'){const station=feedingStation(state.furnishing,id);return station.item?feedingOwnerPoint(station,state.characters[role],placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR):petApproach(station.point,placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);}
   return petApproach(state.pets[id].position,
-    placeObstacles('home',state.furnishing), HOME_FLOOR);
+    placeObstacles('home',state.furnishing,undefined,state.garden?.installed), HOME_FLOOR);
 }
 
 export function pausePetRoutine(state: GameState, id: PetId, now: number): void {
@@ -69,7 +69,7 @@ function arrivesAt(route:WalkRoute,point:FloorPoint):boolean {
 /** A call finds an unobstructed floor point near, but not INSIDE, the owner. */
 function ownerPetPoint(state:GameState,id:PetId,role:CharacterId,position?:FloorPoint,lesson=false) {
   const actor=position??state.characters[role];
-  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
   const otherPet=state.pets[id==='verdell'?'simba':'verdell'];
   const other=otherPet.routine?.kind==='beg'&&otherPet.routine.goal?otherPet.routine.goal:otherPet.position;
   const offsets=lesson?[[0,1.65],[1.65,0],[-1.65,0],[0,-1.65],[1.2,1.2],[-1.2,1.2],[1.2,-1.2],[-1.2,-1.2],[0,1],[1,0],[-1,0],[0,-1],[.8,.8],[-.8,.8],[.8,-.8],[-.8,-.8]]:[[0,1],[1,0],[-1,0],[0,-1],[.8,.8],[-.8,.8],[.8,-.8],[-.8,-.8],[0,1.65],[1.65,0],[-1.65,0],[0,-1.65],[1.2,1.2],[-1.2,1.2],[1.2,-1.2],[-1.2,-1.2]];
@@ -85,7 +85,7 @@ function ownerPetPoint(state:GameState,id:PetId,role:CharacterId,position?:Floor
 /** Both automatic and manual climbs must have a real floor launch, empty
  * furniture, clear arc and an obstacle-safe floor route. */
 function safeCatPerch(state:GameState,from:FloorPoint,nearest=false,first=0,blocked?:(site:CatPerch)=>boolean,prefer=false) {
-  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
   const places=catPerchCandidates(state.furnishing);
   const ordered=nearest
     ? [...places].sort((a,b)=>Math.hypot(a.approach.x-from.x,a.approach.z-from.z)-
@@ -106,7 +106,7 @@ function safeCatPerch(state:GameState,from:FloorPoint,nearest=false,first=0,bloc
         person.pose!=='idle'&&Math.hypot(person.x-site.surface.x,person.z-site.surface.z)<2.25;
     }))continue;
     if(!pointIsClear(site.approach,geometry.obstacles,geometry.floor))continue;
-    const other=placeObstacles('home',state.furnishing).filter(rect=>
+    const other=placeObstacles('home',state.furnishing,undefined,state.garden?.installed).filter(rect=>
       !(site.surface.x>=rect.minX-.02&&site.surface.x<=rect.maxX+.02&&
         site.surface.z>=rect.minZ-.02&&site.surface.z<=rect.maxZ+.02));
     if(!segmentIsClear(site.approach,site.surface,other,HOME_FLOOR))continue;
@@ -145,7 +145,7 @@ function findPetBed(state:GameState,id:PetId,explore=false) {
     (explore?Number(pet.furniturePreferences?.[a.sku]!==undefined)-Number(pet.furniturePreferences?.[b.sku]!==undefined):furniturePreference(pet,b.sku)-furniturePreference(pet,a.sku)||Number(b.id===pet.favoriteBedId)-Number(a.id===pet.favoriteBedId)) ||
     Math.hypot(a.x-pet.position.x,a.z-pet.position.z)-
       Math.hypot(b.x-pet.position.x,b.z-pet.position.z));
-  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
   const other=state.pets[id==='verdell'?'simba':'verdell'];
   for(const item of beds){
     const goal={x:item.x,z:item.z};
@@ -161,7 +161,7 @@ function findPetBed(state:GameState,id:PetId,explore=false) {
 /** A cat walks to the OPEN side of an installed scratcher, not through the post. */
 function findScratcher(state:GameState,explore=false) {
   const pet=state.pets.simba;
-  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+  const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
   const points=[[0,.84],[.84,0],[-.84,0],[0,-.84],[.68,.68],[-.68,.68]];
   const posts=[...petScratchers(state.furnishing)].sort((a,b)=>
     (explore?Number(pet.furniturePreferences?.[a.sku]!==undefined)-Number(pet.furniturePreferences?.[b.sku]!==undefined):furniturePreference(pet,b.sku)-furniturePreference(pet,a.sku))||
@@ -183,7 +183,7 @@ function findScratcher(state:GameState,explore=false) {
 /** A lesson belongs to a stationary trainer and a reachable nearby goal. */
 export function dogTrainingOwnerReady(state:GameState,routine:PetRoutine):boolean {
   const t=routine.training,g=routine.goal;if(!t||!g)return false;
-  const owner=state.characters[t.role],geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+  const owner=state.characters[t.role],geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
   return state.world.places[t.role]==='home'&&owner.pose==='idle'&&
     Math.hypot(owner.x-g.x,owner.z-g.z)<1.95&&
     pointIsClear(g,geometry.obstacles,geometry.floor);
@@ -246,7 +246,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const invalidToy=previous?.kind==='toy'&&(()=>{
       const toy=homeToysFor(id)[previous.target];
       if(!toy||'id' in toy&&!toyOwned(pet,toy.id))return true;
-      const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+      const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       if(previous.manualToy){const p=previous.manualToy;return id!=='simba'||!('manual' in toy)||!toy.manual||state.world.places[p.owner]!=='home'||!previous.goal||!pointIsClear(p.point,geometry.obstacles,geometry.floor)||!pointIsClear(previous.goal,geometry.obstacles,geometry.floor);}
       if('manual' in toy&&toy.manual)return true;
       return !pointIsClear(toy,geometry.obstacles,geometry.floor)||!pointIsClear(homeToyApproach(id,previous.target),geometry.obstacles,geometry.floor);
@@ -359,7 +359,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     }
     // Purchased cat toys compete with furniture play, but never basic needs.
     if(id==='simba'&&kind==='wander'&&previous?.kind!=='toy'&&pet.ownedToys?.length&&pet.energy>=65&&pet.satiety>=45&&pet.bladder>=64&&random()<.55){
-      const toys=homeToysFor(id),geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+      const toys=homeToysFor(id),geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       const start=Math.floor(random()*toys.length);
       const indices=toys.map((_,i)=>(start+i)%toys.length);
       if(random()<.64)indices.sort((a,b)=>(pet.toyPreferences?.[(toys[b] as import('../src/shared/petToys').ToyProduct).id]??2)-(pet.toyPreferences?.[(toys[a] as import('../src/shared/petToys').ToyProduct).id]??2));
@@ -381,7 +381,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     }
     // Play independently with the real household toys, indoors and on the lawn.
     if(id==='verdell'&&kind==='wander'&&previous?.kind!=='toy'&&pet.energy>=45&&pet.satiety>=45&&pet.bladder>=64&&random()<.45){
-      const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+      const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       const toys=homeToysFor(id).map((toy,index)=>({toy,index})).filter(({toy})=>!('id' in toy)||toyOwned(pet,toy.id));
       const start=Math.floor(random()*toys.length)%toys.length;
       const choices=toys.map((_,i)=>toys[(start+i)%toys.length]);
@@ -400,7 +400,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       const owner=(['vlad','alina'] as const).find(role=>state.world.places[role]==='home'&&state.characters[role].pose==='idle'&&Math.hypot(state.characters[role].x-pet.position.x,state.characters[role].z-pet.position.z)<4);
       const near=owner&&pet.bond>=45&&random()<.60?ownerPetPoint(state,id,owner):null;
       if(near&&routeLength(near.route)<6){chosenGoal=near.point;chosenRoute=near.route;target=owner==='vlad'?0:1;chosenEvent=id==='verdell'?'welcome':'blink';}
-      else{const g=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);if(pointIsClear(pet.position,g.obstacles,g.floor)){chosenGoal={...pet.position};chosenRoute={from:chosenGoal,path:[]};target=0;chosenEvent=id==='verdell'?'sniff':'groom';}}
+      else{const g=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);if(pointIsClear(pet.position,g.obstacles,g.floor)){chosenGoal={...pet.position};chosenRoute={from:chosenGoal,path:[]};target=0;chosenEvent=id==='verdell'?'sniff':'groom';}}
       if(chosenEvent){kind='event';pet.lastEventAt=Math.floor(now);}
     }
     // Two pets must not reserve the exact same roaming destination.
@@ -408,7 +408,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const otherId = id === 'verdell' ? 'simba' : 'verdell';
     const other = state.pets[otherId].routine;
     if(kind==='wander'){
-      const nav=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);
+      const nav=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       const familyFull=(['vlad','alina'] as const).some(role=>state.autonomy[role]==='full'&&state.world.places[role]==='home');
       const weather=familyFull?weatherAt(state.clock):undefined;
       const shelter=!!weather&&['rain','storm','snow'].includes(weather.kind);
@@ -425,7 +425,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       : kind === 'sleep' ? 16 : kind === 'scratch'?10 : kind==='toy'?12:kind==='beg'?16:kind==='event'?12:kind === 'wander' ? 8 + Math.floor(random() * 5) : 10;
     if(kind==='eat')chosenGoal=station.goal;
     const route = chosenRoute ?? (kind==='wander'?null:planPetRoute(pet.position, petDestination(id, { kind, target,goal:chosenGoal }),
-      petNavigationGeometry(placeObstacles('home',state.furnishing), HOME_FLOOR)));
+      petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed), HOME_FLOOR)));
     const travel=route&& (chosenEquipment||chosenPerch||kind==='wander'||kind==='toy'||kind==='beg'||kind==='event'||kind==='eat'&&!!station.item)
       ? Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED[id]) : 0;
     pet.routine = route&&(kind!=='eat'||arrivesAt(route,station.goal)) ? { kind, target, startedAt: now, until: now + duration+travel, route,
@@ -445,7 +445,7 @@ export function applyCatPlay(source:GameState,role:CharacterId,toyId:unknown,dir
  if(cat.satiety<40||cat.energy<35||cat.bladder<35||['eat','toilet','sleep'].includes(cat.routine?.kind??''))return {ok:false,reason:'Симбе нужно поесть, отдохнуть или сходить в туалет'};
  if(cat.routine?.manualToy&&cat.routine.manualToy.owner!==role&&cat.routine.until>now)return {ok:false,reason:'Симба уже играет со вторым хозяином'};
  if(cat.routine?.kind==='perch'||cat.furnitureYield&&cat.furnitureYield.clearAt>now)return {ok:false,reason:'Сначала позови Симбу с мебели'};
- const next=structuredClone(source),p=next.pets.simba,geometry=petNavigationGeometry(placeObstacles('home',next.furnishing),HOME_FLOOR);
+ const next=structuredClone(source),p=next.pets.simba,geometry=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR);
  const at=Math.floor(now);if(p.routine)p.position=sampleWalk(p.routine.route,Math.max(0,at-p.routine.startedAt)*PET_SPEED.simba/GAME_MINUTES_PER_REAL_SECOND).from;
  const [dx,dz]=([[0,-1],[1,0],[0,1],[-1,0]] as const)[CAT_DIRECTIONS.indexOf(direction as never)]??[0,0];
  const index=homeToysFor('simba').findIndex(t=>'id' in t&&t.id===toy.id);
@@ -565,7 +565,7 @@ export function applyPetAction(
     if(kind==='toy'){
       if(id==='verdell'&&next.world.dogWalker)return {ok:false,reason:'Верделл на прогулке'};
       if(data.energy<45)return {ok:false,reason:spec.name+' сначала нужно отдохнуть'};
-      const geometry=petNavigationGeometry(placeObstacles('home',next.furnishing),HOME_FLOOR);
+      const geometry=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR);
       const choices=homeToysFor(id).map((toy,index)=>({toy,index})).filter(({toy})=>'id' in toy&&!toy.manual&&toyOwned(data,toy.id));
       if(!choices.length)return {ok:false,reason:'Сначала купи игрушку в зоомагазине'};
       const previous=data.routine?.kind==='toy'?data.routine.target:-1;

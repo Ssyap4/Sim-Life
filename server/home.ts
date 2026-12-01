@@ -18,7 +18,7 @@ const selfCare: Record<Exclude<VitalNeed, 'hunger'>, ActionId> = {
 export function planLeisure(state: GameState, role: CharacterId, activity: HomeLeisure) {
   if(activity==='stroll'){
     if(state.autonomy[role]!=='full')return null;
-    const obstacles=placeObstacles('home',state.furnishing),from=state.characters[role],offset=(Math.floor(state.clock.minute/95)+(role==='alina'?2:0))%HOME_STROLL_STOPS.length;
+    const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),from=state.characters[role],offset=(Math.floor(state.clock.minute/95)+(role==='alina'?2:0))%HOME_STROLL_STOPS.length;
     for(let i=0;i<HOME_STROLL_STOPS.length;i++){const goal=HOME_STROLL_STOPS[(offset+i)%HOME_STROLL_STOPS.length];if(Math.hypot(goal.x-from.x,goal.z-from.z)<1.4)continue;const route=planWalk(from,goal,obstacles,HOME_FLOOR),end=route?.path.at(-1);if(route&&end&&Math.hypot(end.x-goal.x,end.z-goal.z)<.02)return route;}
     return null;
   }
@@ -30,7 +30,7 @@ export function planLeisure(state: GameState, role: CharacterId, activity: HomeL
       !(activity==='tv'&&catSeatError(state,'starter:sofa',homeSeat('sofa',role).position))){
       const target=activity==='tv'?points.sofa:points.desk;
       const original=planWalk(state.characters[role],target,
-        placeObstacles('home',state.furnishing),HOME_FLOOR);
+        placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       if(original)return original;
     }
     const action=activity==='tv'?'free_tv':'deskGames';
@@ -43,7 +43,7 @@ export function planLeisure(state: GameState, role: CharacterId, activity: HomeL
   }
   const target=activity==='chat'?meeting('home',role):petCarePoint(state,activity);
   return target && planWalk(state.characters[role],target,
-    placeObstacles('home',state.furnishing),HOME_FLOOR);
+    placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
 }
 
 /** Give residents enough time to walk across a large house AND actually

@@ -606,13 +606,15 @@ test('073 live autonomy cooks and eats an available meal below 16 percent energy
  }finally{await ctx.close();}
 });
 
-test('open car and fridge menus hold the resident until explicit close or departure',async()=>{
+test('open car, fridge and greenhouse menus hold the resident until explicit close or departure',async()=>{
  const seed=initialState();
  const {CAR_APPROACH,MINI_APPROACH,stationById,approachFor}=await import('../../src/shared/locations');
  const fridge=approachFor(stationById('home','fridge')!,'vlad');
+ const bed=approachFor(stationById('home','garden-bed-0')!,'vlad');
  // Start at each target so the check crosses the idle deadline, not just the walking grace.
- for(const [role,station,point,depart] of [['vlad','family-car',CAR_APPROACH,false],['alina','alina-car',MINI_APPROACH,false],['vlad','fridge',fridge,false],['vlad','family-car',CAR_APPROACH,true],['alina','alina-car',MINI_APPROACH,true]] as const){
+ for(const [role,station,point,depart] of [['vlad','family-car',CAR_APPROACH,false],['alina','alina-car',MINI_APPROACH,false],['vlad','fridge',fridge,false],['vlad','garden-bed-0',bed,false],['vlad','family-car',CAR_APPROACH,true],['alina','alina-car',MINI_APPROACH,true]] as const){
   const s=structuredClone(seed);Object.assign(s.characters[role],point,{bladder:12});
+  if(station==='garden-bed-0'){s.garden!.installed=true;s.garden!.equipment.kit=true;}
   s.meals.omelette=3;addReadyFood(s,'meal','omelette',3,'fridge');
   const ctx=await setup(s,true,60,2400,true);
   try{

@@ -5,7 +5,7 @@ import {isCareerPlace} from './careers';
 /** The map describes existing connections, not new teleport permissions. */
 export const WALK_DESTINATIONS:readonly PlaceId[]=['home','district',...DISTRICT_SITES.filter(s=>!isCareerPlace(s.place)).map(s=>s.place),'industrial'];
 export const CAR_LOCAL:readonly PlaceId[]=['market','cafe','park','clothing','electronics','petshop','buildshop','industrial'];
-export const CAR_REMOTE:readonly PlaceId[]=['lake','resort','venue','spa','fitness','clinic','barber','salon','dev-studio','grooming','work-clinic'];
+export const CAR_REMOTE:readonly PlaceId[]=['garden-shop','lake','resort','venue','spa','fitness','clinic','barber','salon','dev-studio','grooming','work-clinic'];
 export function carDestinations(state:GameState,role:CharacterId,mini=false):PlaceId[]{
  if(mini&&role!=='alina')return [];
  return [...CAR_LOCAL,...CAR_REMOTE.filter(id=>!(mini&&(id==='venue'||id==='resort'))&&!(id==='barber'&&role!=='vlad')&&!(id==='salon'&&role!=='alina')&&!(id==='dev-studio'&&(role!=='vlad'||!state.flagship.vlad.studio)))];

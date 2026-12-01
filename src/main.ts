@@ -1,8 +1,10 @@
+import { GARDEN_RECEIPT } from './shared/garden';
 import {iconMarkup,needIcons,prependIcon} from './uiIcons';
 import {isGrillRecipe} from './shared/food';
 import {cigaretteCraving,CIGARETTES,HOME_ALCOHOL,isCigarette,homeAlcoholCount,type HomeConsumable} from './shared/homeConsumables';
 import {GROCERIES} from './shared/food';
 import './renovation.css';
+import './garden.css';
 import {diagnostics} from './core/diagnostics';
 import {version as appVersion} from '../package.json';
 import {isDogAgility,DOG_AGILITY} from './shared/dogAgility';
@@ -1271,6 +1273,7 @@ const net = new LiveConnection({
     });
   },
   onWorldEvent(role, message) {
+    if (role===active&&message===GARDEN_RECEIPT)locationUI.gardenPurchased();
     if (role === active && !taskEcho(role,message)) notify(message);
   },
   onBillingEvent(messages) {

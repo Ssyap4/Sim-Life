@@ -65,7 +65,10 @@ export interface CharacterState extends Needs {
   sleepAutomatic?: true;
 }
 import {initialDust,type HomeDust,type DustRoomId} from './homeDust';
+import { initialGarden } from './garden';
+
 export interface GameState {
+  garden?: import('./garden').GardenState;
   needsFrozen?:boolean;
   lastCigaretteAt?:number;
   dailyAlcohol?:Partial<Record<CharacterId,{day:number;count:number}>>;
@@ -206,7 +209,7 @@ export const ACTIONS = {
 } as const satisfies Record<string, ActionDefinition>;
 export type ActionId = keyof typeof ACTIONS;
 
-export type TimedCommand = Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
+export type TimedCommand = import('./garden').GardenWork | Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
   | Extract<EducationCommand, { type: 'study' }>
   | { type: 'local_activity'; action: LocalActivity; station: string }
   | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }
@@ -320,7 +323,7 @@ export type ServerPacket =
 
 export function initialState(): GameState {
   return {
-    version: 2, revision: 0, homeDust: initialDust(), world: initialWorld(), clock: { ...INITIAL_CLOCK }, money: 10000,
+    version: 2, revision: 0, garden: initialGarden(), homeDust: initialDust(), world: initialWorld(), clock: { ...INITIAL_CLOCK }, money: 10000,
     furnishing: emptyFurnishing(),
     billing: initialServices(gameMinutes(INITIAL_CLOCK)),
     pantry: { ...EMPTY_PANTRY, eggs: 4, bread: 3 }, meals: { ...EMPTY_MEALS },

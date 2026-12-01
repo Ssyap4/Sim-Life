@@ -1,3 +1,5 @@
+import { buildGardenProp, disposeGardenInstances, GARDEN_SOIL_Y } from './GardenArt';
+import type { CropId, GardenWork } from '../shared/garden';
 import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
 import {deskHandRotation} from './DeskHandPose';
 import {buildDrinkware,disposeDrinkware,glassKind} from './Drinkware';
@@ -43,7 +45,7 @@ type Pose = 'idle' | 'sit' | 'work' | 'sleep';
 type Arrival = () => void;
 type HandTargets = readonly [left: THREE.Vector3, right: THREE.Vector3, mouse?: THREE.Vector3];
 type Steering = (from: FloorPoint, target: FloorPoint) => FloorPoint;
-export type DomesticMotion = 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
+export type DomesticMotion = 'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
 const COUNTER_ACTIONS: ReadonlySet<DomesticMotion> = new Set([
   'dishes', 'wash', 'washHands', 'grill', 'tidy', 'coffee', 'tea', 'prep',
 ]);
@@ -633,6 +635,7 @@ export class Actor {
   private homeWorkStyle:import("../shared/jobs").JobId|undefined;
   setHomeWorkStyle(style:import("../shared/jobs").JobId){this.homeWorkStyle=style;}
   setPose(pose: Pose): void {
+    this.clearGardenWork();
     this.resortRestDrink=false;
     this.smoking=false;this.cigarette.visible=false;this.clearDrinkware();
     this.clearWorkCoffee();
@@ -770,7 +773,67 @@ export class Actor {
     this.activityTime = 0;
   }
 
+  private garden?:{action:GardenWork['action'];target:THREE.Vector3;prop:ReturnType<typeof buildGardenProp>;hose:boolean};
+  private readonly gardenAim=new THREE.Vector3();
+  private readonly gardenPalm=new THREE.Vector3();
+
+  playGardenWork(action:GardenWork['action'], point:{x:number;y?:number;z:number},crop?:CropId,hose=false){
+    this.finishActivity();
+    this.setPose('idle');
+    this.playDomesticActivity('garden');
+    this.root.rotation.y=Math.atan2(point.x-this.root.position.x,point.z-this.root.position.z);
+    const prop=buildGardenProp(action,crop,hose);
+    this.root.add(prop.root);
+    const height=point.y??GARDEN_SOIL_Y+.012;
+    this.garden={action,target:new THREE.Vector3(point.x,height,point.z),prop,hose};
+  }
+
+  private animateGarden(a:number,amount:number){
+    const g=this.garden;
+    if(!g)return;
+    const phase=Math.sin(a*2.9),cycle=.5-.5*Math.cos(a*3.1);
+    const water=g.action==='water',harvest=g.action==='harvest'||g.action==='remove';
+    const target=this.gardenAim.copy(g.target);
+    if(water){
+      // A low, deliberate sweep over the bed edge; the nozzle stays in the grip.
+      this.root.localToWorld(target.set(.11+.12*phase,.93+.05*cycle,.29));
+    }else{
+      target.z+=(harvest?.024:.076)*phase;
+      target.y+=harvest?.018*phase:.04*cycle;
+      if(harvest){
+        this.root.localToWorld(this.gardenPalm.set(-.24,.75+.05*cycle,.25));
+        target.lerp(this.gardenPalm,THREE.MathUtils.smoothstep(cycle,.59,.97));
+      }
+    }
+    this.handDirection.set(0,water?-.32:-.76,water?.94:.65).applyAxisAngle(up,this.root.rotation.y).normalize();
+    this.target.copy(target).addScaledVector(this.handDirection,-.064);
+    this.reach(1,this.target,amount,.69);
+    this.aimHand(1,this.handDirection,amount);
+    if(harvest||water||g.action==='plant'){
+      if(harvest)this.root.localToWorld(this.gardenPalm.set(-.29,.71,.24));
+      else if(water)this.root.localToWorld(this.gardenPalm.set(-.094,.91+.045*cycle,.335));
+      else this.root.localToWorld(this.gardenPalm.set(-.13,.62,.40));
+      this.reach(0,this.gardenPalm,amount,.68);
+      this.aimHand(0,this.handDirection.set(.2,-.68,.7).applyAxisAngle(up,this.root.rotation.y),amount);
+    }
+    const grip=harvest?0:1;
+    this.rig.wrists[grip].localToWorld(this.gardenPalm.set(0,-.055,0));
+    g.prop.root.position.copy(this.root.worldToLocal(this.gardenPalm));
+    g.prop.root.rotation.set(water?(g.hose?.13:.26)+.10*cycle:harvest?-.04:g.action==='fertilize'?.63+.25*cycle:.28,water?.16*phase:0,harvest?-.10:.08);
+    if(harvest)g.prop.root.position.y-=.107;
+    g.prop.water.visible=water&&a>1.0&&a<(g.hose?5.4:8.7);
+  }
+
+  private clearGardenWork(){
+    if(!this.garden)return;
+    const {root}=this.garden.prop;
+    disposeGardenInstances(root);
+    root.removeFromParent();
+    this.garden=undefined;
+  }
   finishActivity(): void {
+    this.clearGardenWork();
+
     this.resortRestDrink=false;
     this.smoking=false;this.cigarette.visible=false;this.clearDrinkware();
     this.clearWorkCoffee();
@@ -1204,6 +1267,15 @@ export class Actor {
     const barbecueStep = this.activity === 'grill' ? grillMove(this.cookingRecipe,a) : undefined;
     if (this.activity) {
       switch (this.activity) {
+        case 'garden': {
+          const steady=THREE.MathUtils.smoothstep(a,.12,.87);
+          const water=this.garden?.action==='water',harvest=this.garden?.action==='harvest';
+          const highHarvest=harvest&&this.garden!.target.y>.9;
+          crouch=steady*(water?.04:highHarvest?.07:harvest?.18:.26);
+          lean=steady*(water?.12:highHarvest?.27:harvest?.36:.52);
+          gaze=steady*(water?.25:.54);
+          break;
+        }
         case 'cook':
           leftY = -.24;
           rightY = -.218 + Math.sin(a * (kitchenStep==='chop'?7:4.2))*.032;
@@ -2549,6 +2621,7 @@ export class Actor {
     this.bathPrivacy.update();
     this.selectionRing.position.x = this.figure.position.x;
     this.selectionRing.position.z = this.figure.position.z;
+    if(this.garden)this.animateGarden(a,Math.min(1,activityEase*alpha*8));
     // Resolve utensils after all body offsets and generic pose transforms.
     if(this.pan&&this.venueProp&&this.activity==='modeling'){
       const t=a*2.7;

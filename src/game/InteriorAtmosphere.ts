@@ -5,6 +5,7 @@ import {painted,type LocationResources} from './LocationArt';
 import {cube,finish,batchRigidParts} from './ArtKit';
 type Profile={w:number;d:number;x:number;z:number;y:number;warm:number;floor:number;key:number;fill:number;lamps:readonly number[]};
 const profiles:Partial<Record<PlaceId,Profile>>={
+ 'garden-shop':{w:12,d:10,x:0,z:0,y:.016,warm:0xfff0d7,floor:0xa3ad9c,key:1.75,fill:1.44,lamps:[-3.8,0,3.8]},
  market:{w:12,d:10,x:0,z:0,y:.016,warm:0xfff0d7,floor:0x9ca99e,key:1.75,fill:1.42,lamps:[-3.8,0,3.8]},
  cafe:{w:12,d:10,x:0,z:0,y:.008,warm:0xffd4a3,floor:0xaf8e70,key:1.48,fill:1.33,lamps:[-3.8,0,3.8]},
  buildshop:{w:12,d:10,x:0,z:0,y:.009,warm:0xffe6c6,floor:0xc2b7a3,key:1.73,fill:1.45,lamps:[-3.8,0,3.8]},

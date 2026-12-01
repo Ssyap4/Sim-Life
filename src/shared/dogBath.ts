@@ -12,7 +12,7 @@ export const dogCleanliness=(state:GameState)=>state.pets.verdell.cleanliness??1
 const length=(r:WalkRoute)=>r.path.reduce((n,p,i)=>{const a=r.path[i-1]??r.from;return n+Math.hypot(p.x-a.x,p.z-a.z);},0);
 export function dogBathPlan(state:GameState,role:CharacterId){
  if(state.world.places[role]!=='home'||state.world.dogWalker)return null;
- const obstacles=placeObstacles('home',state.furnishing),geometry=petNavigationGeometry(obstacles,HOME_FLOOR);
+ const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),geometry=petNavigationGeometry(obstacles,HOME_FLOOR);
  const owner=state.characters[role],dog=state.pets.verdell.position;
  const ownerPath=findRoute(owner,DOG_BATH_OWNER,obstacles,HOME_FLOOR);
  if(!ownerPath||!pointIsClear(DOG_BATH_APPROACH,geometry.obstacles,geometry.floor))return null;

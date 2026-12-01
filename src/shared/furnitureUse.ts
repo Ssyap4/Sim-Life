@@ -104,14 +104,14 @@ export function furnitureUseLocation(state:GameState,role:CharacterId,
   if(isLeisureAction(action)){
     const spec=LEISURE[action];
     if(item.sku==='hobby-workbench'){
-      const obstacles=placeObstacles('home',state.furnishing);
+      const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed);
       // Work only from the actual front, never snap inside the object.
       const p=rotate(item,0,info.depth/2+.34);
       const route=planWalk(from,p,obstacles,HOME_WORLD_FLOOR);
       return route?{item,action,route,pose:{...p,y:0,yaw:item.rotation*Math.PI/2+Math.PI}}:null;
     }
     if(action==='poolFloat'||action==='poolSwim'){
-      const obstacles=placeObstacles('home',state.furnishing);
+      const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed);
       const approaches=[[1.75+side*.35,info.depth/2+.38],[1.75+side*.35,info.depth/2+.65]];
       for(const [x,z] of approaches){const p=rotate(item,x,z);if(!pointIsClear(p,obstacles,HOME_FLOOR))continue;const route=planWalk(from,p,obstacles,HOME_FLOOR);if(!route)continue;
         const swim=poolSwimFrame(0,role);const center=action==='poolFloat'?rotate(item,floatX(role),FLOAT_Z+.88):rotate(item,swim.x,swim.z);
@@ -123,7 +123,7 @@ export function furnitureUseLocation(state:GameState,role:CharacterId,
     const target=board||action==='pingPong'?[0,side*(info.depth/2+.64)]:
       action==='billiards'?[side*(info.width/2+.65),0]:action==='dartsGame'?[side*.42,info.depth/2+1.35]:
       [swing?side*.47:0,info.depth/2+.58];
-    const obstacles=placeObstacles('home',state.furnishing);
+    const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed);
     const alternatives=board?[target,[-info.width/2-.49,side*.64],[info.width/2+.49,side*.64]]:
       hammock?[target,[0,-info.depth/2-.47],[-info.width/2-.48,0],[info.width/2+.48,0]]:
       swing?[target,[side*.47,info.depth/2+.37]]:
@@ -181,7 +181,7 @@ export function furnitureUseLocation(state:GameState,role:CharacterId,
     [info.width/2+.68,0],[-info.width/2-.68,0],
     [0,-distance],
   ];
-  const obstacles=placeObstacles('home',state.furnishing);
+  const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed);
   let selected:WalkRoute|null=null,shortest=Infinity;
   for(const [x,z] of approaches){
     const target=rotate(item,x,z);
