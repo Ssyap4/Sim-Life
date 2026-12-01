@@ -151,6 +151,7 @@ interface TaskView {
   freeRest?:boolean;
   resortDrinkMenu?:boolean;
   drinkUntil?:number;
+  drinkChoice?:ResortDrink;
   soloLounge?:boolean;
   pool?:boolean;
   answer?: { correct: boolean; message: string };
@@ -503,10 +504,11 @@ function drawTaskPanel(): void {
       if(task.freeRest&&task.resortDrinkMenu&&task.since!==null){
         const row=document.createElement('div');row.className='rest-drink-row';
         const select=document.createElement('select');select.setAttribute('aria-label','Напиток к месту отдыха');select.dataset.restDrinkChoice='';
-        for(const [id,d] of Object.entries(RESORT_DRINKS)){const option=document.createElement('option');option.value=id;option.textContent=d.name+' · '+formatRub(d.price);select.append(option);}select.value='water';
+        for(const [id,d] of Object.entries(RESORT_DRINKS)){const option=document.createElement('option');option.value=id;option.textContent=d.name+' · '+formatRub(d.price);select.append(option);}select.value=task.drinkChoice??'water';select.onchange=()=>{task.drinkChoice=select.value as ResortDrink;};
         const order=document.createElement('button');order.type='button';order.className='social-button';order.dataset.restDrinkOrder='';order.textContent='Заказать';
         order.onclick=()=>{if(net.social({type:'resort_rest_drink',taskId:task.taskId,drink:select.value as ResortDrink})){task.drinkUntil=taskNow()+1500;order.disabled=true;}};
-        row.append(select,order);box.append(row);
+        const finish=box.querySelector<HTMLButtonElement>('[data-social-finish]');
+        row.append(select,order);if(finish)row.append(finish);box.append(row);
       }
       if(task.paired&&['eat','takeout','cafeMeal'].includes(task.paired.action)){
         const finish=document.createElement('button');

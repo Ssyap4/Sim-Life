@@ -1692,6 +1692,7 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .world-map-grid{align-content:start;grid-auto-rows:min-content;}
 #app .world-map-grid:has(>.action-button:only-child){grid-template-columns:1fr;}
 
-#app .rest-drink-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+#app .rest-drink-row{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:5px;align-items:center}
 #app .rest-drink-row select{min-width:0;width:100%;min-height:44px;background:rgba(34,54,49,.92);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:4px 8px;font-size:12px}
-#app .rest-drink-row .social-button{min-width:78px}
+#app .rest-drink-row .social-button{min-width:66px;min-height:44px;padding:4px 7px;font-size:12px;white-space:nowrap}
+#app .rest-drink-row [data-social-finish]{min-width:56px;background:rgba(42,57,51,.88)}
