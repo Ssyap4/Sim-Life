@@ -9,7 +9,7 @@ if(!dataDir||!isAbsolute(dataDir)||confirmation!=='--confirm-server-stopped'||ex
 }else{
   try{
     const result=recoverHouseholdBackup(dataDir,extra[0]==='--checkpoint'?'checkpoint':'backup');
-    console.log('Restored revision '+result.revision+'; damaged file preserved at '+result.quarantine);
+    console.log('Restored revision '+result.revision+'; recovery evidence preserved at '+result.quarantine);
   }catch(error){
     console.error('Recovery refused:',error instanceof Error?error.message:error);
     process.exitCode=1;

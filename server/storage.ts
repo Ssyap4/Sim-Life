@@ -34,7 +34,7 @@ import { HOME_FLOOR } from '../src/shared/home';
 import { nearestClearPoint, pointIsClear, segmentIsClear } from '../src/game/navigation';
 import { petNavigationGeometry } from '../src/game/PetNavigation';
 import { randomBytes } from 'node:crypto';
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { initialState, points, type CharacterId, type CharacterState, type GameState } from '../src/shared/protocol';
 import { EMPTY_MEALS, EMPTY_PANTRY, EMPTY_TAKEOUT } from '../src/shared/food';
@@ -431,20 +431,28 @@ export function checkpointHousehold(dataDir:string,state:GameState,now=new Date(
  }
 }
 
+// A missing primary is not an implicit reset. Existing recovery evidence
+// must survive a failed startup or an interrupted write.
+function hasHouseholdEvidence(dataDir:string):boolean{
+ const root=checkpointDir(dataDir);
+ return currentGeneration(dataDir)!==undefined||
+  ['household.backup.json','household.tmp','household.backup.tmp'].some(name=>existsSync(join(dataDir,name)))||
+  (existsSync(root)&&readdirSync(root).some(name=>checkpointPattern.test(name)));
+}
 /**
- * Explicit OFFLINE recovery only. Missing household.json deliberately means
- * a fresh household, including approved release resets; never resurrect it.
- * A valid primary is never rolled back, even if an older backup exists.
- * Preserve the corrupt bytes and leave the validated backup untouched.
+ * Explicit OFFLINE recovery only. A missing primary may be restored from
+ * a validated current-generation backup/checkpoint, never automatically.
+ * A valid primary is never rolled back. Preserve corrupt bytes (or an
+ * audit marker for a missing primary) and leave the backup untouched.
  */
 export function recoverHouseholdBackup(dataDir: string,source: 'backup'|'checkpoint'='backup'): {revision:number;quarantine:string} {
   if(existsSync(join(dataDir,resetJournal)))throw Error('Pending household reset; restart server to complete it');
   const primary=join(dataDir,'household.json');
   const backup=join(dataDir,'household.backup.json');
-  if(!existsSync(primary))throw new Error('No primary household; refusing to undo a deliberate reset');
-  const original=readFileSync(primary);
+  const original=existsSync(primary)?readFileSync(primary):undefined;
+  if(!original&&!hasHouseholdEvidence(dataDir))throw Error('No household recovery evidence');
   let current:unknown;
-  try{current=JSON.parse(original.toString('utf8'));}catch{/* corrupt JSON */}
+  try{if(original)current=JSON.parse(original.toString('utf8'));}catch{/* corrupt JSON */}
   retirePainting(current);
   if(isValidState(current))throw new Error('Primary household is valid; refusing rollback');
   let bytes:Buffer;
@@ -462,13 +470,13 @@ export function recoverHouseholdBackup(dataDir: string,source: 'backup'|'checkpo
   if(!isValidState(restored))throw new Error('Invalid household backup state');
   assertGeneration(dataDir,restored);
   const suffix=randomBytes(8).toString('hex');
-  const quarantine=join(dataDir,'household.corrupt-'+suffix+'.json');
+  const quarantine=join(dataDir,original?'household.corrupt-'+suffix+'.json':'household.missing-'+suffix+'.txt');
   const temporary=join(dataDir,'household.recovery-'+suffix+'.tmp');
-  writeFileSync(quarantine,original,{flag:'wx'});
+  writeFileSync(quarantine,original??'Primary household was missing before explicit offline recovery.\n',{flag:'wx',flush:true});
   try{
-    writeFileSync(temporary,bytes,{flag:'wx'});
+    writeFileSync(temporary,bytes,{flag:'wx',flush:true});
     // Check once more before replacement; caller must have stopped the server.
-    if(!readFileSync(primary).equals(original))throw new Error('Primary changed during recovery');
+    if(original?(!existsSync(primary)||!readFileSync(primary).equals(original)):existsSync(primary))throw new Error('Primary changed during recovery');
     renameSync(temporary,primary);
   }finally{if(existsSync(temporary))unlinkSync(temporary);}
   return {revision:restored.revision,quarantine};
@@ -520,6 +528,10 @@ export function openServerFiles(dataDir: string): ServerFiles {
     writeFileSync(accessPath, JSON.stringify(access, null, 2) + '\n', { flag: 'wx', mode: 0o600 });
   }
   const statePath = join(dataDir, 'household.json');
+  // Normal writes only check metadata; inspect existing bytes again when an
+  // external edit/replacement is detected, before rotating the good backup.
+  const primaryStamp=()=>{const s=statSync(statePath);return [s.ino,s.size,s.mtimeMs,s.ctimeMs].join(':');};
+  let trustedPrimaryStamp:string|undefined;
   let lastCheckpoint='',checkpointRetryAt=0;
   const maybeCheckpoint=(state:GameState)=>{
     const now=new Date(),key=now.toISOString().slice(0,13)+'-'+checkpointGeneration(state);
@@ -533,13 +545,14 @@ export function openServerFiles(dataDir: string): ServerFiles {
     load(): GameState {
       finishPendingReset(dataDir);
       if (!existsSync(statePath)) {
-        if(currentGeneration(dataDir)!==undefined)throw Error('Current household missing after reset; refusing silent replacement');
+        if(hasHouseholdEvidence(dataDir))throw Error('Current household missing; refusing silent replacement. Explicit offline recovery required');
         return initialState();
       }
       const data: unknown = JSON.parse(readFileSync(statePath, 'utf8'));
       retirePainting(data);
       if (!isValidState(data)) throw new Error('Saved household is invalid. Refusing to discard player progress.');
       assertGeneration(dataDir,data);
+      trustedPrimaryStamp=primaryStamp();
       // Adopt already completed resets from older versions on their first load.
       if(data.householdGeneration&&!currentGeneration(dataDir))
         atomicHouseholdFile(join(dataDir,generationFence),data.householdGeneration+'\n');
@@ -657,6 +670,15 @@ export function openServerFiles(dataDir: string): ServerFiles {
     save(state: GameState): void {
       if(existsSync(join(dataDir,resetJournal)))throw Error('Pending household reset; refusing stale save');
       assertGeneration(dataDir,state);
+      if(!existsSync(statePath)&&hasHouseholdEvidence(dataDir))throw Error('Current household missing; refusing silent replacement. Explicit offline recovery required');
+      if(existsSync(statePath)&&primaryStamp()!==trustedPrimaryStamp){
+        let previous:unknown;
+        try{previous=JSON.parse(readFileSync(statePath,'utf8'));}catch{/* invalid disk state */}
+        retirePainting(previous);
+        if(!isValidState(previous))throw Error('Current household damaged; refusing to overwrite the recovery backup');
+        assertGeneration(dataDir,previous);
+        trustedPrimaryStamp=primaryStamp();
+      }
       protectNeeds(state);
       if (!isValidState(state)) throw new Error('Refusing to save invalid household');
       const temporary = join(dataDir, 'household.tmp');
@@ -667,6 +689,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
       copyFileSync(existsSync(statePath)?statePath:temporary,backupTemp);
       renameSync(backupTemp,join(dataDir,'household.backup.json'));
       renameSync(temporary, statePath);
+      trustedPrimaryStamp=primaryStamp();
       maybeCheckpoint(state);
     },
   };

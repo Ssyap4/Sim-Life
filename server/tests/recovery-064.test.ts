@@ -3,7 +3,7 @@ import {test} from 'node:test';
 import {mkdtempSync,readFileSync,rmSync,writeFileSync,unlinkSync,existsSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
-import {openServerFiles,recoverHouseholdBackup} from '../storage';
+import {openServerFiles,recoverHouseholdBackup,resetHouseholdOffline} from '../storage';
 
 function setup(fn:(dir:string)=>void){
   const dir=mkdtempSync(join(tmpdir(),'simourhome-recovery-064-'));
@@ -29,15 +29,23 @@ test('064 recovery restores only a validated backup, quarantines corruption and 
   assert.equal(readFileSync(join(dir,'trusted-devices.json'),'utf8'),'private fixture');
   assert.throws(()=>recoverHouseholdBackup(dir),/valid/);
 }));
-test('064 deliberate reset must never recover an older household',()=>setup(dir=>{
+test('missing legacy primary fails closed and explicit recovery preserves the previous backup',()=>setup(dir=>{
   const files=openServerFiles(dir),old=files.load();old.money=1234;files.save(old);
   old.money=5678;files.save(old);
-  const primary=join(dir,'household.json');
+  const primary=join(dir,'household.json'),backup=join(dir,'household.backup.json');
+  const bytes=readFileSync(backup),access=readFileSync(join(dir,'access.json'));
   unlinkSync(primary);
-  assert.throws(()=>recoverHouseholdBackup(dir),/reset/);
+  assert.throws(()=>files.load(),/refusing silent replacement/);
+  assert.throws(()=>files.save(old),/refusing silent replacement/);
   assert.equal(existsSync(primary),false);
+  assert.deepEqual(readFileSync(backup),bytes);
+  const recovery=recoverHouseholdBackup(dir);
+  assert.match(readFileSync(recovery.quarantine,'utf8'),/missing/);
+  assert.equal(files.load().money,1234);
+  assert.deepEqual(readFileSync(backup),bytes);
+  assert.deepEqual(readFileSync(join(dir,'access.json')),access);
+  resetHouseholdOffline(dir);
   assert.equal(files.load().money,10000);
-  files.save(files.load());
   writeFileSync(primary,"{broken fresh save");
   recoverHouseholdBackup(dir);
   assert.equal(files.load().money,10000);

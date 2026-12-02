@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtempSync,readFileSync,rmSync,writeFileSync,readdirSync} from 'node:fs';
+import {mkdtempSync,readFileSync,rmSync,writeFileSync,readdirSync,unlinkSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {checkpointHousehold,openServerFiles,recoverHouseholdBackup,resetHouseholdOffline} from '../storage';
@@ -48,4 +48,27 @@ test('checkpoint recovery fails closed if every current generation copy is corru
  writeFileSync(join(dir,'household.json'),'{bad primary');
  assert.throws(()=>recoverHouseholdBackup(dir,'checkpoint'),/No valid checkpoint/);
  assert.equal(readFileSync(join(dir,'household.json'),'utf8'),'{bad primary');
+}));
+
+test('missing primary with only checkpoints never creates a fresh household',()=>fixture(dir=>{
+ const files=openServerFiles(dir),state=files.load();state.money=54321;state.revision=7;files.save(state);
+ checkpointHousehold(dir,state,new Date('2027-01-01T10:00:00Z'));
+ unlinkSync(join(dir,'household.json'));unlinkSync(join(dir,'household.backup.json'));
+ assert.throws(()=>openServerFiles(dir).load(),/refusing silent replacement/);
+ assert.throws(()=>files.save(state),/refusing silent replacement/);
+ const restored=recoverHouseholdBackup(dir,'checkpoint');
+ assert.equal(restored.revision,7);assert.equal(files.load().money,54321);
+}));
+test('missing current-generation primary rejects old backups and restores only current checkpoints',()=>fixture(dir=>{
+ const files=openServerFiles(dir),old=files.load();old.money=83000;files.save(old);
+ const oldBytes=readFileSync(join(dir,'household.json'));
+ resetHouseholdOffline(dir);const current=files.load();current.money=13000;current.revision=9;files.save(current);
+ checkpointHousehold(dir,current,new Date('2027-01-01T11:00:00Z'));
+ unlinkSync(join(dir,'household.json'));writeFileSync(join(dir,'household.backup.json'),oldBytes);
+ assert.throws(()=>files.load(),/refusing silent replacement/);
+ assert.throws(()=>recoverHouseholdBackup(dir),/generation mismatch/);
+ const restored=recoverHouseholdBackup(dir,'checkpoint');
+ assert.equal(restored.revision,9);assert.equal(files.load().money,13000);
+ assert.equal(files.load().householdGeneration,current.householdGeneration);
+ assert.deepEqual(readFileSync(join(dir,'household.backup.json')),oldBytes);
 }));

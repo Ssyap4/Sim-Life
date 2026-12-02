@@ -68,8 +68,12 @@ test('Server preserves a backup and refuses to silently overwrite corrupted prog
     assert.throws(() => files.save(invalid), /invalid/);
     assert.equal(files.load().money, 2300);
 
+    const backupPath=join(dir,'household.backup.json'),goodBytes=readFileSync(backupPath);
     writeFileSync(join(dir, 'household.json'), '{broken json');
     assert.throws(() => files.load());
+    assert.throws(()=>files.save(updated),/refusing to overwrite the recovery backup/);
+    assert.deepEqual(readFileSync(backupPath),goodBytes);
+    assert.equal(readFileSync(join(dir,'household.json'),'utf8'),'{broken json');
     assert.equal(backup.revision, 1);
   } finally {
     rmSync(dir, { recursive: true, force: true });
