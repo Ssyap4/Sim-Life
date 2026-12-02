@@ -45,7 +45,7 @@ import {SPEAKER_MODELS,MUSIC_GENRES,trackInfo,type SpeakerSku,type MusicGenre} f
 import {roomAt} from './shared/homeDust';
 import {BARBER_SERVICES,barberSlots,type BarberAction,type BarberCommand} from './shared/barber';
 import {humanHealth,petHealth,healthStatus,healthBookingSlots,PET_CONDITIONS,type HealthCommand} from './shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,type FitnessCoachId,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fitnessStats,fitnessForm,fitnessBonuses,fitnessProfile,fitnessAccess,fitnessBookingSlots,type FitnessCommand,type FitnessPass} from './shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fitnessStats,fitnessForm,fitnessBonuses,fitnessProfile,fitnessAccess,fitnessBookingSlots,type FitnessCommand,type FitnessPass} from './shared/fitness';
 
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleInstalled,consoleGames,consoleLibrary,type ConsoleSku,type ConsoleCommand} from './shared/consoleCatalog';
 import {SPA_PASSES,SPA_ACTIVITIES,type SpaCommand} from './shared/spa';
@@ -223,15 +223,15 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       }
     }
     if(app==='fitness'){
-      const p=fitnessProfile(state,role),now=gameMinutes(state.clock),key=JSON.stringify([role,p,state.money,Math.floor(now/60),state.world.places[role],state.world.carDriver]);
+      const p=fitnessProfile(state,role),now=gameMinutes(state.clock),key=JSON.stringify([role,p,state.money,Math.floor(now/60),state.world.places[role],state.world.carDriver,fitnessCoachStatus(state,role)]);
       if(key!==fitnessKey){
         fitnessKey=key;const scroll=info.scrollTop;
         const formatTime=(at:number)=>{const c=clockAt(at);return 'День '+c.day+' · '+String(Math.floor(c.minute/60)).padStart(2,'0')+':'+String(c.minute%60).padStart(2,'0')};
         const card=block('PULSE Fitness',p.until>now?'Абонемент до: '+formatTime(p.until):p.visit?'Разовое посещение активно':p.ticket?'Разовый билет куплен':'Нет действующего абонемента');
         for(const pass of Object.keys(FITNESS_PASSES) as FitnessPass[]){const product=FITNESS_PASSES[pass],b=document.createElement('button');b.type='button';b.textContent=product.name+' · '+product.price.toLocaleString('ru-RU')+' ₽';b.disabled=state.money<product.price||pass==='single'&&(fitnessAccess(state,role)||!!p.ticket);b.onclick=()=>fitnessControl?.({type:'fitness_pass',pass});card.append(b);}
         if(state.world.places[role]==='home'&&!state.world.carDriver){const b=document.createElement('button');b.type='button';b.textContent='Поехать вдвоём';b.onclick=()=>fitnessControl?.({type:'fitness_trip'});card.append(b);}
-        const coach=activeFitnessCoach(state,role),coaching=block('Персональный тренер · 10 дней',coach?FITNESS_COACH_PASSES[coach.focus].name+' · до '+formatTime(coach.until)+' · '+(coach.startedDay===state.clock.day?'Сегодня программа уже начата':'Следующая тренировка начнётся в клубе автоматически'):'Абонемент включает вход, разминку, до трёх упражнений, перерыв, растяжку, сауну и душ. Нагрузка зависит от самочувствия.');
-        for(const [id,offer] of Object.entries(FITNESS_COACH_PASSES)){const b=document.createElement('button');b.type='button';b.textContent=offer.name+' · '+offer.price.toLocaleString('ru-RU')+' ₽';b.disabled=!!coach||state.money<offer.price;b.onclick=()=>fitnessControl?.({type:'fitness_coach_pass',focus:id as FitnessCoachId});const hint=document.createElement('small');hint.textContent=offer.description;coaching.append(b,hint);}
+        const coach=activeFitnessCoach(state,role),coaching=block('Персональный тренер · 10 дней',coach?FITNESS_COACH_PASSES[coach.focus].name+' · до '+formatTime(coach.until)+' · '+fitnessCoachStatus(state,role):'Абонемент включает вход, разминку, до трёх упражнений, перерыв, растяжку, сауну и душ. Нагрузка зависит от самочувствия.');
+        if(!coach)for(const [id,offer] of Object.entries(FITNESS_COACH_PASSES)){const b=document.createElement('button');b.type='button';b.textContent=offer.name.split(' · ')[1]+' · '+offer.price.toLocaleString('ru-RU')+' ₽';b.disabled=!!coach||state.money<offer.price;b.onclick=()=>fitnessControl?.({type:'fitness_coach_pass',focus:id as FitnessCoachId});const hint=document.createElement('small');hint.textContent=offer.description;coaching.append(b,hint);}
         const booking=block('Запись',p.booking!==undefined&&p.booking>=now?'Записан: '+formatTime(p.booking):'Выбери удобное время.');
         const select=document.createElement('select');select.setAttribute('aria-label','Время посещения');
         for(const at of fitnessBookingSlots(now)){const option=document.createElement('option');option.value=String(at);option.textContent=formatTime(at);select.append(option);}
@@ -246,7 +246,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
         for(const h of p.history??[]){const line=document.createElement('p');line.textContent='День '+h.day+' · '+(fitnessExercise(h.facility)?.name??'Тренировка');history.append(line);}
         const report=p.coachReport,summary=block('Последняя персональная тренировка',report?'День '+report.day+' · '+FITNESS_COACH_PASSES[report.focus].name+' · '+(report.complete?'Завершена':'Не завершена'):'Отчёт появится после начала персональной программы.');
         if(report){for(const line of ['Упражнения: '+report.exercises.length+'/'+report.planned,'Фитнес: +'+Math.round(report.xp*100)/100+' XP · форма +'+report.formGain.toFixed(1)+' п.п.','Усталость: '+Math.round(report.fatigueBefore)+' → '+Math.round(report.fatigueAfter)+'%','Сауна: '+(report.sauna?'посещена':'не посещена')+' · душ: '+(report.complete?'принят':'ещё нет'),...report.exercises.map(id=>fitnessExercise(id)?.name??id)]){const p=document.createElement('p');p.textContent=line;summary.append(p);}}
-        info.replaceChildren(card,coaching,summary,booking,programs,form,history);info.scrollTop=scroll;
+        info.replaceChildren(...(coach?[coaching,summary,form,card,booking,programs,history]:[card,coaching,summary,booking,programs,form,history]));info.scrollTop=scroll;
       }
     }
     if(app==='speakers'){

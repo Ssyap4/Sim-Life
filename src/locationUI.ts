@@ -63,7 +63,7 @@ import {salonRequestList,SALON_REQUEST_SOURCES,salonContactLimit,salonUnservedCo
 import {GENERATED_GOALS,generatedSalonClient} from './shared/salonGenerated';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
 function button(label: string, click: () => void, disabled = false) {
   const node = element('button', 'action-button', label);
   node.type = 'button';
@@ -671,8 +671,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(element('small','',fitnessAccess(place,role)?'Абонемент действует':'Выбери билет или абонемент'));
         for(const pass of Object.keys(FITNESS_PASSES) as FitnessPass[]){const p=FITNESS_PASSES[pass];options.append(button(p.name+' · '+formatRub(p.price),()=>send({type:'fitness_pass',pass}),place.money<p.price||pass==='single'&&(fitnessAccess(place,role)||!!fitnessProfile(place,role).ticket)));}
         const coach=activeFitnessCoach(place,role);
-        options.append(element('strong','','Персональный тренер · 10 дней'),element('small','',coach?FITNESS_COACH_PASSES[coach.focus].name+' · '+(coach.startedDay===place.clock.day?'Сегодняшняя тренировка уже начата':'Автоматический старт при готовности'):'Выбери направление. После приезда упражнения запускаются автоматически, без дополнительных списаний.'));
-        for(const [id,p] of Object.entries(FITNESS_COACH_PASSES))options.append(button(p.name+' · '+formatRub(p.price),()=>send({type:'fitness_coach_pass',focus:id as FitnessCoachId}),!!coach||place.money<p.price));
+        options.append(element('strong','','Персональный тренер · 10 дней'),element('small','',coach?FITNESS_COACH_PASSES[coach.focus].name+' · '+fitnessCoachStatus(place,role):'Выбери направление. После приезда упражнения запускаются автоматически, без дополнительных списаний.'));
+        if(!coach)for(const [id,p] of Object.entries(FITNESS_COACH_PASSES)){const offer=button(p.name.split(' · ')[1]+' · '+formatRub(p.price),()=>{if(send({type:'fitness_coach_pass',focus:id as FitnessCoachId}))close();},place.money<p.price);offer.classList.add('fitness-coach-offer');options.append(offer,element('small','',p.description));}
         options.append(element('strong','','Программы тренировок'));
         for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const p=FITNESS_PROGRAMS[id];options.append(button(p.name+' · '+p.stations.length+' упр.',()=>{if(send({type:'fitness_program',program:id}))close();},!fitnessAccess(place,role)));}
       }else if(station.action.facility==='sauna'){

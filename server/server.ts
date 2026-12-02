@@ -949,6 +949,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(bedPlacement&&plan.command.type==='pet_action')plan={...plan,command:{...plan.command,placement:bedPlacement.placement}};
     const dogCare=plan.command.type==='pet_action'&&plan.command.pet==='verdell';
     if(dogCare&&([...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell'&&(bath||assisted||t.plan.command.action==='bathe'||t.plan.command.action==='bedTogether'))||(bath||assisted)&&homeTasks.reserved('pet:verdell'))){if(!automatic) packet(socket,{type:'error',reason:'Верделл сейчас занят'});return;}
+    // A personal program reserves its upcoming equipment for the duration of the visit.
+    if(plan.resource?.startsWith('fitness:')&&[...queuedTasks.entries()].some(([owner,queue])=>owner!==role&&queue.some(e=>e.plan?.coached&&e.plan.resource===plan.resource))){if(!automatic)packet(socket,{type:'error',reason:'Тренажёр зарезервирован персональным тренером второго игрока'});return;}
     const occupied = plan.resource && [...running.values()].find(task => task.plan.resource === plan.resource);
     if ((plan.resource && homeTasks.reserved(plan.resource)) || (plan.command.type==='local_activity'&&
         plan.command.action==='unpack'&&homeTasks.reserved('shopping'))) {

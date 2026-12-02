@@ -1712,3 +1712,5 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 }
 
 #app .cafe-order-draft{display:grid;gap:6px;padding:8px;margin-bottom:8px;border:1px solid #9fae9c;border-radius:12px;background:#42675312;}
+
+#app .world-station-options > button.fitness-coach-offer {grid-column:1 / -1;min-height:44px;text-align:left;}
