@@ -625,7 +625,7 @@ function updateTaskProgress(): void {
       const waiting=arrived&&(task.arrivalGroup<0||world?.hasHomeArrival(peer)===true);
       taskWidth(nodes.fill,'0%');
       const status=nodes.status;
-      const label=waiting?"Синхронизация":arrived?"На месте":"В пути";
+      const label=world?.snowWaitingForDog(role)?"Ждём Верделла":waiting?"Синхронизация":arrived?"На месте":"В пути";
       if(status.textContent!==label)status.textContent=label;
       continue;
     }

@@ -223,8 +223,8 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     const z=-10.89+i*.269;
     arch(fixed,[10.4,.065,.265],[cx,-.02,z],i%5===0?0xaf7a53:i%3===0?0xc28b60:0xb88762);
   }
-  arch(fixed,[4.9,.13,4.1],[-12,-.065,2.43],wood);
-  arch(fixed,[3.2,.15,2.15],[-.25,-.08,-11.4],wood);
+  arch(fixed,[4.9,.13,4.1],[-12,-.030,2.43],wood);
+  arch(fixed,[3.2,.15,2.15],[-.25,-.040,-11.4],wood);
   for(const x of [-1.76,-.8,.22,1.15])arch(fixed,[.095,.99,.10],[x,.49,-12.4],dark);
   for(const y of [.48,.93])arch(fixed,[3.17,.085,.103],[-.25,y,-12.4],wood);
   for(const [facility,sign] of [['reception','СНЕЖНАЯ ДОЛИНА'],['cafe','У КАМИНА'],['tubing','ТЮБИНГ · ДВЕ ПОЛОСЫ'],['skate','СЕВЕРНЫЙ ЛЁД'],['lookout','ПАНОРАМА ДОЛИНЫ']] as const){

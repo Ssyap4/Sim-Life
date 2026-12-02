@@ -48,7 +48,13 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
       p.on('console',m=>{if(m.type()==='error'&&/Shader Error|GL_INVALID_OPERATION|THREE.WebGLProgram|Не загрузилась модель/i.test(m.text()))errors.push(m.text());});
       await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{
         constructor(...args){super(...args);if(!this.url.includes('/sync'))return;window.__qaSocket=this;
-          this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}
+          this.addEventListener('message',e=>{try{
+            const packet=JSON.parse(e.data);window.__qaPackets.push(packet);
+            if(packet.type==='task_active'){
+              window.__qaActiveFrame=JSON.parse(document.querySelector('#game-canvas')?.dataset.yardQA||'{}');
+              window.__qaActiveAt=performance.now();
+            }
+          }catch{}});}
       };});
       await p.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
       await p.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
@@ -143,7 +149,57 @@ try{
   const restOnly=process.argv.includes('--rest-only');
   const petsOnly=process.argv.includes('--pets-only');
   const petsRemainder=petsOnly&&process.argv.includes('--skip-verified-snowballs');
-  const mode=scenesOnly?'scenes':sportsOnly||restOnly||petsOnly?'actions':process.env.SNOW_QA_MODE??'all';
+  const dogFixes=process.argv.includes('--dog-fixes');
+  const dogInterior=process.argv.includes('--dog-interior');
+  const mode=dogFixes||dogInterior?'dog-fixes':scenesOnly?'scenes':sportsOnly||restOnly||petsOnly?'actions':process.env.SNOW_QA_MODE??'all';
+  const petFrame=page=>page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}'));
+  if(dogFixes){
+    for(const action of ['snowDogWalk','snowDogSnow']){
+      await scenario('walk',async({v,view,shot,start})=>{
+        await view('dog');
+        const requestedAt=await v.evaluate(()=>performance.now());
+        const finish=await start(action,{minimum:1});
+        const entry=await v.evaluate(()=>({frame:window.__qaActiveFrame,time:window.__qaActiveAt}));
+        const dog=entry.frame.pets.verdell.position,owner=entry.frame.actors.vlad.body;
+        assert.ok(entry.time-requestedAt>2000,'timer started before distant dog could approach');
+        assert.ok(Math.hypot(owner[0]-dog[0],owner[2]-dog[2])<1.2,'dog not beside resident on task_active');
+        const initial=await petFrame(v);
+        await shot('dog-'+action+'-start');
+        if(action==='snowDogWalk'){
+          await v.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').frames?.vlad?.elapsed>=9,undefined,{timeout:30000});
+          const later=await petFrame(v);
+          const p=later.actors.vlad.body,d=later.pets.verdell.position;
+          assert.ok(Math.hypot(p[0]-initial.actors.vlad.body[0],p[2]-initial.actors.vlad.body[2])>3,'resident did not actually walk');
+          assert.ok(Math.hypot(d[0]-initial.pets.verdell.position[0],d[2]-initial.pets.verdell.position[2])>3,'dog did not actually walk');
+          assert.ok(Math.hypot(p[0]-d[0],p[2]-d[2])<1.3,'dog did not walk with owner');
+          await shot('dog-walk-moving');
+        }else{
+          await v.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}');return q.actors?.vlad?.activity==='play'&&q.pets?.verdell?.motion?.reaction==='play';},undefined,{timeout:8000});
+          await shot('dog-snow-playing');
+        }
+        await finish();
+      },{scale:1});
+    }
+  }
+  if(dogInterior){
+    await scenario(undefined,async({v,view,shot})=>{
+      await view('pet');const first=await petFrame(v);await shot('pet-idle-start');
+      const positions=Object.fromEntries(['verdell','simba'].map(id=>[id,first.pets[id].position]));
+      await v.waitForFunction(positions=>{
+        const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}');
+        return ['verdell','simba'].every(id=>{const p=q.pets?.[id]?.position,from=positions[id];return p&&Math.hypot(p[0]-from[0],p[2]-from[2])>.65;});
+      },positions,{timeout:45000});
+      checks.push('both idle pets visibly move within chalet');await shot('pet-idle-moving');
+      await view('deck');await shot('deck-no-overlap');
+    },{scale:1});
+    await scenario('bed',async({v,view,shot,start,send})=>{
+      await view('bed');await start('snowSleep',{minimum:6});const q=await petFrame(v);
+      assert.equal(q.actors.vlad.pose,'sleep');assert.ok(Math.abs(q.actors.vlad.yaw)<.05);
+      await shot('bed-sleep-oriented');checks.push('bed sleeping direction');
+      const task=await v.evaluate(()=>window.__qaPackets.findLast(p=>p.type==='task_started'&&p.role==='vlad'));
+      await send(v,{type:'cancel_task',taskId:task.taskId});
+    },{scale:.36});
+  }
   if(sportsOnly||petsOnly)await scenario(undefined,async({view,shot})=>{await view('lookout');await shot('21-lookout');});
   if(restOnly)await scenario(undefined,async({view,shot})=>{
     for(const frame of ['bath','hearth','deck','lookout']){await view(frame);await shot('rest-'+frame);}

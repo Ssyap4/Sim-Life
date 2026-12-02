@@ -53,3 +53,11 @@ Cloud build and 8 rest/hygiene actions passed (fireside, breakfast, tub, hug, sh
 - Build of 8a62aaf passed locally and in cloud. Isolated LAN preview started on port 3127, separate new household 100000 RUB, no production changes; old greenhouse preview data preserved. Private media not copied into this test build.
 - Cloud 46782045541 completed paired snowballs and captured both throws without browser errors, but the snowman capture requested 23 seconds with an 18-second waiting limit at real-time scale. Corrected the harness timeout to account for action time; remainder-only flag skips already completed snowballs. This failure is not proof of snowman gameplay failure or success.
 - Lookout screenshot remained overly pale with ridge crest above framing. Moved viewpoint back and above terrace and increased existing ridge color contrast without adding geometry or lights. Visual result still needs a fresh capture.
+
+## On-device defect fixes after user test
+- User reported standing during dog walk/snow play, premature task bar, flickering deck, reversed bed pose and inert pets in chalet.
+- Dog activities now retain the arrival gate until Verdell reaches the resolved contact position; main HUD explicitly shows waiting for dog. Dog walk uses a checked continuous path driven by active task time for both owner and dog, starts/ends at station, no independent competing routes. Snow play repeats dog reactions with stronger owner crouch/beckon. Existing authoritative rewards remain unchanged.
+- Deck and lookout surfaces raised clear of the base snow plane; bed yaw and anchor corrected against pillow end.
+- Chalet pets now alternate reachable destinations and brief bed rests, maintain existing needs-driven routines, receive owner-awareness, and replan a lost route at a bounded interval. Fixed reset of dog mode only for the affected activity.
+- 23/23 targeted tests passed, including full path clearance and endpoints. Added browser probes that check actual visible positions, dog proximity at task_active, play reactions, autonomous pet displacement and sleep orientation, not merely task completion.
+- Previous remainder cloud run 46782903659 passed; that result predates these fixes. New focused browser evidence still needed. Production not modified.

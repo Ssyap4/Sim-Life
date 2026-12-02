@@ -234,6 +234,7 @@ export class Actor {
   resortCraftStage(walking:boolean,pedalTime=0){this.resortPedalTime=pedalTime;if(this.activity==='resortCatamaran')this.pose=walking?'idle':'sit';if(this.resortPaddle)this.resortPaddle.visible=!walking;}
   resortContactQA(){return {paddleTip:this.resortPaddle?.visible?this.resortPaddle.localToWorld(new THREE.Vector3(0,-1.255,0)).toArray():null,whisk:this.activity==='resortSauna'&&this.venueProp?.visible===true,ankles:this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()).toArray())};}
   private snowSkating=false;
+  private snowDogPlaying=false;
   private snowPlayClock?:{elapsed:number;paired:boolean};
   snowPlayTime(elapsed:number,paired:boolean){this.snowPlayClock={elapsed,paired};}
   snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
@@ -662,7 +663,7 @@ export class Actor {
     this.waypoints = [];
     this.callback = null;
     if(this.pose!==pose)this.restTime=0;
-    this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;
+    this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
     this.partnerGesture = null;
@@ -907,9 +908,10 @@ export class Actor {
     this.foodContainer.visible = false;
   }
 
-  playPetActivity(kind: Exclude<PetAction, 'buyFood'>, petContact?: THREE.Vector3 | ((target:THREE.Vector3,stroke?:number)=>THREE.Vector3)): void {
+  playPetActivity(kind: Exclude<PetAction, 'buyFood'>, petContact?: THREE.Vector3 | ((target:THREE.Vector3,stroke?:number)=>THREE.Vector3),snowPlay=false): void {
     this.setPose('idle');
     this.activity = kind;
+    this.snowDogPlaying=snowPlay;
     this.syncBathPrivacy();
     this.petContact = petContact instanceof THREE.Vector3 ? petContact.clone() : petContact;
     this.activityTime = 0;
@@ -1640,6 +1642,12 @@ export class Actor {
           leftZ = rightZ = 0.42;
           crouch = 0.14;
           gaze = 0.24;
+          if(this.snowDogPlaying){
+            const beat=.5+.5*Math.sin(a*Math.PI*2/3);
+            crouch=.19+.32*beat;lean=.21+.38*beat;
+            gaze=.30+.18*beat;leftY=-.38+.12*beat;rightY=-.30+.24*beat;
+            leftZ=.27+.16*beat;rightZ=.30+.19*beat;
+          }
           break;
         default:
           crouch = this.activity === 'feed' ? 0.42 : this.activity==='pet'?.60:0.32;

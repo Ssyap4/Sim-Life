@@ -71,7 +71,7 @@ export const SNOW_LAYOUT = {
   cafe:{name:'Горное кафе «У камина»',x:-9.45,z:8.45,w:3,d:1.80},
   lookout:{name:'Смотровая площадка',x:-.25,z:-11.2,w:2.9,d:.83},
   pets:{name:'Уголок питомцев',x:-12.32,z:-3.4,w:2.2,d:1.25,approach:{x:-9.54,z:-2.85},blocks:false},
-  walk:{name:'Тропа по долине',x:-14.8,z:5.2,w:1.6,d:1.1,blocks:false},
+  walk:{name:'Тропа по долине',x:-14.8,z:5.2,w:1.6,d:1.1,blocks:false,approach:{x:-14.8,z:5.2}},
 } as const;
 // Visual contact anchors, shared by furniture, serving props and resident poses.
 export const SNOW_REST_SURFACES={
@@ -231,10 +231,18 @@ export function snowBuildStage(elapsed:number,seconds:number,completed:boolean){
   return Math.min(4,Math.max(0,Math.floor(elapsed/Math.max(.01,seconds)*4.99)));
 }
 export const SNOW_PET_IDLE={
-  verdell:[{x:-12.85,z:-3.9},{x:-12.8,z:-3.09},{x:-10.4,z:-3.65}],
-  simba:[{x:-11.65,z:-3.9},{x:-11.65,z:-3.09},{x:-10.6,z:-2.95}],
+  verdell:[{x:-10.4,z:-3.65},{x:-8.15,z:-2.1},{x:-10.0,z:-5.75},{x:-12.8,z:-3.09}],
+  simba:[{x:-10.6,z:-2.95},{x:-9.75,z:-4.6},{x:-8.2,z:-6.15},{x:-11.65,z:-3.09}],
 } as const;
-export const SNOW_WALK_POINTS:readonly Point[]=[{x:-14.8,z:5.2},{x:-14.9,z:9.5},{x:-14.9,z:12.45},{x:-14.8,z:5.2}];
+export const SNOW_WALK_POINTS:readonly Point[]=[{x:-14.8,z:5.2},{x:-14.8,z:9.5},{x:-14.8,z:12.45},{x:-14.8,z:5.2}];
+// Start and finish on the actual station approach; two relaxed out-and-back
+// loops on the western path. Both bodies are driven by the same active clock.
+export function snowDogWalkFrame(role:CharacterId,elapsed:number){
+  const t=Math.max(0,Math.min(36,elapsed)),phase=t/36*Math.PI*4;
+  const x=-14.8+snowLane(role)*.43+.10*Math.sin(phase),z=5.2+3.625*(1-Math.cos(phase));
+  const yaw=Math.atan2(.10*Math.cos(phase),3.625*Math.sin(phase));
+  return {x,z,yaw,dogX:x-.68,dogZ:z+.12*Math.sin(phase)};
+}
 
 export type SnowCommand=
   | {type:'snow_rest_order';taskId:number;item:SnowMenuItem}

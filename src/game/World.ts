@@ -1,4 +1,4 @@
-import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,SNOW_WALK_POINTS,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
+import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,snowDogWalkFrame,snowNeedsDog,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
 import { buildGardenArt, gardenHarvestPoint } from './GardenArt';
 import { GARDEN_BEDS, gardenWorkPoint } from '../shared/garden';
 import {consumableTarget,isCigarette,homeDrinkColor,HOME_ALCOHOL} from '../shared/homeConsumables';
@@ -362,6 +362,10 @@ export class World {
   private gardenArt?:ReturnType<typeof buildGardenArt>;
   private readonly pendingConsumables=new Map<CharacterId,{arrived:boolean;active:boolean;start:()=>void}>();
   hasHomeArrival(role:CharacterId):boolean{return this.homeArrived.has(role);}
+  snowWaitingForDog(role:CharacterId):boolean{
+    const session=this.snowSessions.get(role);
+    return !!session?.arrived&&snowNeedsDog(session.action)&&!this.homeArrived.has(role);
+  }
   dogTrainingArrival(role:CharacterId){
     const r=this.household?.pets.verdell.routine,t=r?.training,g=r?.goal,dog=this.pets.verdell,owner=this.actors[role];
     if(this.place!=='home'||!r||!t?.awaitingArrival||t.role!==role||!g||!owner.root.visible||owner.isWalking()||!dog.trainingArrivalReady(g)||Math.hypot(owner.root.position.x-g.x,owner.root.position.z-g.z)>1.95)return undefined;
@@ -1689,6 +1693,7 @@ export class World {
   private beginSnowSession(role:CharacterId){
     const session=this.snowSessions.get(role);
     if(!session?.arrived||!session.clock||session.started||this.place!=='snow-valley')return;
+    if(snowNeedsDog(session.action)&&!this.homeArrived.has(role))return;
     session.started=true;
     const d=snowActivity(session.action),site=SNOW_LAYOUT[d.facility],actor=this.actors[role],side=snowLane(role);
     const x=site.x,z=site.z;
@@ -1702,7 +1707,10 @@ export class World {
       actor.snowSkateStage(false);
       actor.playDomesticActivity('snowSkate');
     }else if(d.mode==='walk'){
-      actor.walkPath(SNOW_WALK_POINTS.slice(1).map(p=>new THREE.Vector3(p.x+side*.30,0,p.z)),()=>{});
+      const f=snowDogWalkFrame(role,0);
+      actor.setFurniturePose('idle',new THREE.Vector3(f.x,0,f.z),f.yaw);
+      this.pets.verdell.stop();
+      this.snowPetModes.verdell='snowDogWalk:active';
     }else if(d.mode==='angel'){
       actor.setFurniturePose('idle',new THREE.Vector3(3.55,.14,-4.1),Math.PI);
       actor.playDomesticActivity('snowAngel');
@@ -1714,11 +1722,11 @@ export class World {
       actor.playDomesticActivity('snowTubRest');
     }else if(session.action==='snowDogSnow'||session.action==='snowPetStroke'||session.action==='snowPetTreat'){
       const dog=this.pets.verdell;
-      actor.faceTowards(this.snowDogContactPoint(role));
+      actor.faceTowards(this.pets.verdell.root.position);
       actor.playPetActivity(session.action==='snowPetTreat'?'treat':session.action==='snowDogSnow'?'play':'pet',
-        (point,stroke)=>dog.coatContact(point,stroke));
+        (point,stroke)=>dog.coatContact(point,stroke),session.action==='snowDogSnow');
     }else if(d.mode==='sleep'){
-      actor.setFurniturePose('sleep',new THREE.Vector3(x+side*.53,.67,z-.27),Math.PI);
+      actor.setFurniturePose('sleep',new THREE.Vector3(x+side*.53,.67,z+.27),0);
     }else if(d.mode==='shower'){
       actor.setFurniturePose('idle',new THREE.Vector3(x,SNOW_BATH_CONTACT.showerFloor,z),Math.PI);
       actor.playDomesticActivity('shower');
@@ -1756,6 +1764,10 @@ export class World {
   }
 
   private snowDogContactPoint(role:CharacterId){
+    const session=this.snowSessions.get(role);
+    if(session?.action==='snowDogWalk'){
+      const f=snowDogWalkFrame(role,0);return new THREE.Vector3(f.dogX,0,f.dogZ);
+    }
     const p=this.actors[role].root.position;
     return new THREE.Vector3(p.x-.60,0,p.z-.37);
   }
@@ -1785,6 +1797,11 @@ export class World {
       actor.snowSkateStage(active);
       actor.updateWaterAnchor(this.framePartPosition.set(THREE.MathUtils.lerp(actor.root.position.x,f.x,edge),
         active?f.y+.05:f.y*edge,THREE.MathUtils.lerp(actor.root.position.z,f.z,edge)),yaw,!active);
+    }
+    if(action==='snowDogWalk'){
+      const f=snowDogWalkFrame(role,elapsed);
+      position.set(f.x,0,f.z);yaw=f.yaw;
+      actor.updateWaterAnchor(position,yaw,true);
     }
     if(action==='snowSnowball')actor.snowPlayTime(elapsed,session.paired);
     this.snowSportFrames[role]={action,elapsed,seconds:snowActivity(action).seconds,paired:session.paired,position,yaw,tubeAlpha};
@@ -1836,7 +1853,11 @@ export class World {
       if(home?.pair)return this.startPair(role,command.type==='together'?command.action:snowId,home);
       const arrive=()=>{
         if(this.snowSessions.get(role)!==session)return;
-        session.arrived=true;this.homeArrived.add(role);this.beginSnowSession(role);
+        session.arrived=true;
+        // A dog activity is not ready merely because the owner has arrived.
+        // The pet routing loop releases the same server arrival gate at contact.
+        if(!snowNeedsDog(session.action))this.homeArrived.add(role);
+        this.beginSnowSession(role);
       };
       if(!home)return this.walkTo(role,approachFor(station,role),arrive);
       const actor=this.actors[role];
@@ -2196,7 +2217,9 @@ export class World {
     this.endAgility(role);
     for(const id of PET_IDS)this.pets[id].endOwnerReaction(role);
     this.clearLakeFood(role);
-    if(this.snowSessions.delete(role)){
+    if(this.snowSessions.has(role)){
+      const snow=this.snowSessions.get(role)!;this.snowSessions.delete(role);
+      if(snowNeedsDog(snow.action)){this.snowPetModes.verdell=undefined;this.snowPetGoals.verdell=undefined;}
       delete this.snowSportFrames[role];
       const actor=this.actors[role],saved=this.household?.characters[role];
       actor.setPose('idle');
@@ -2233,7 +2256,9 @@ export class World {
     this.endAgility(role);
     for(const id of PET_IDS)this.pets[id].endOwnerReaction(role);
     this.clearLakeFood(role);
-    if(this.snowSessions.delete(role)){
+    if(this.snowSessions.has(role)){
+      const snow=this.snowSessions.get(role)!;this.snowSessions.delete(role);
+      if(snowNeedsDog(snow.action)){this.snowPetModes.verdell=undefined;this.snowPetGoals.verdell=undefined;}
       delete this.snowSportFrames[role];
       const actor=this.actors[role],saved=this.household?.characters[role];
       actor.setPose('idle');
@@ -4056,22 +4081,32 @@ export class World {
       const target={x:c.x+.55,z:c.z-.22};const distance=Math.hypot(target.x-p.x,target.z-p.z);
       if(distance>.18){const step=Math.min(1,dt*2.5),next={x:p.x+(target.x-p.x)*step,z:p.z+(target.z-p.z)*step};if(pointIsClear(next,this.currentObstacles(),floorFor(this.place))){pet.root.rotation.y=Math.atan2(target.x-p.x,target.z-p.z);pet.root.position.set(next.x,0,next.z);}}
     }
+    if(this.place==='snow-valley'&&dog.root.visible){
+      const owner=(['vlad','alina'] as const).find(role=>this.snowSessions.get(role)?.started&&this.snowSessions.get(role)?.action==='snowDogWalk');
+      const frame=owner&&this.snowSportFrames[owner];
+      if(owner&&frame){
+        const f=snowDogWalkFrame(owner,frame.elapsed),p=dog.root.position;
+        const moved=Math.hypot(f.dogX-p.x,f.dogZ-p.z);
+        dog.root.rotation.y=f.yaw;p.set(f.dogX,0,f.dogZ);
+        this.dogTravel+=moved;pace=petStepPace(moved,dt,1.8,1);
+      }
+    }
     if (this.household) {
       for (const id of PET_IDS) {
         const pet = this.household.pets[id];
         let owner:THREE.Vector3|undefined,ownerGap=2.8;
         const assigned=pet.routine&&(pet.routine.kind==='beg'||pet.routine.kind==='event'&&(pet.routine.event==='welcome'||pet.routine.event==='blink'))
           ?pet.routine.target===0?'vlad':'alina':undefined;
-        if(this.place==='home')for(const role of ['vlad','alina'] as const){
+        if(this.place==='home'||this.place==='snow-valley')for(const role of ['vlad','alina'] as const){
           if(assigned&&assigned!==role)continue;
           const resident=this.actors[role],point=resident.root.position;
-          if(!resident.root.visible||this.sleepingOffline.has(role)||this.household.world.places[role]!=='home'||
+          if(!resident.root.visible||this.sleepingOffline.has(role)||this.household.world.places[role]!==this.place||
             this.household.activeShifts[role]||this.household.characters[role].pose==='sleep')continue;
           const gap=Math.hypot(point.x-this.pets[id].root.position.x,point.z-this.pets[id].root.position.z);
           if(gap<ownerGap){owner=point;ownerGap=gap;}
         }
         // Keep seated diners eligible, but do not greet somebody behind a wall.
-        const nearby=!!owner&&(!!assigned||segmentIsClear(this.pets[id].root.position,owner,this.petGeometry.obstacles,this.petGeometry.floor));
+        const nearby=!!owner&&(!!assigned||segmentIsClear(this.pets[id].root.position,owner,this.place==='snow-valley'?this.currentObstacles():this.petGeometry.obstacles,this.place==='snow-valley'?floorFor('snow-valley'):this.petGeometry.floor));
         this.pets[id].lookAtOwner(nearby?owner:undefined);
         this.pets[id].setAmbient({
           satiety: pet.satiety, energy: pet.energy, happiness: pet.happiness,
@@ -4146,23 +4181,37 @@ export class World {
     if(this.place==='snow-valley'&&this.household?.world.snowValley){
       const visit=this.household.world.snowValley;
       const dogOwner=(['vlad','alina'] as const).find(role=>{
-        const action=this.snowSportFrames[role]?.action;
-        return action==='snowDogWalk'||action==='snowDogSnow'||action==='snowPetStroke'||action==='snowPetTreat';
+        const session=this.snowSessions.get(role);
+        return !!session?.arrived&&snowNeedsDog(session.action);
       });
       for(const id of visit.pets??[]){
         const care=visit.petCare?.[id],pet=this.pets[id],anchor=SNOW_PETS[id];
         const owner=id==='verdell'?dogOwner:undefined;
-        const interaction=owner?this.snowSportFrames[owner]?.action:undefined;
-        const slot=Math.floor(clockMinutes(this.household.clock)/22)%SNOW_PET_IDLE[id].length;
+        const session=owner?this.snowSessions.get(owner):undefined;
+        const interaction=session?.action;
+        if(interaction==='snowDogWalk'&&session?.started)continue;
+        // Local idle clock keeps pets exploring even between household snapshots.
+        // Longer routes finish before the next leisure destination is chosen.
+        const slot=Math.floor(this.neighborMinute/6.5+(id==='simba'?2:0))%(SNOW_PET_IDLE[id].length+1);
+        const idleNap=slot===SNOW_PET_IDLE[id].length;
         const mode=interaction??care?.kind??'home:'+slot;
         const goal=this.snowPetGoals[id];
         if(mode===this.snowPetModes[id]||mode+':contact'===this.snowPetModes[id]){
-          if(owner&&interaction!=='snowDogWalk'&&mode===this.snowPetModes[id]&&goal&&pet.trainingArrivalReady(goal)){
-            this.snowPetModes[id]=mode+':contact';
-            pet.react(interaction==='snowPetTreat'?'treat':interaction==='snowDogSnow'?'play':'pet',owner);
+          if(owner&&goal&&mode===this.snowPetModes[id]&&pet.trainingArrivalReady(goal)){
+            this.homeArrived.add(owner);
+            this.beginSnowSession(owner);
+            if(session?.started&&interaction!=='snowDogWalk'){
+              this.snowPetModes[id]=mode+':contact';
+              pet.react(interaction==='snowPetTreat'?'treat':interaction==='snowDogSnow'?'play':'pet',owner);
+            }
           }
-          continue;
+          if(owner&&session?.started&&interaction==='snowDogSnow'&&mode+':contact'===this.snowPetModes[id]&&!pet.audioMotion().reaction)
+            pet.react('play',owner);
+          if(goal&&mode===this.snowPetModes[id]&&!pet.audioMotion().walking&&!pet.audioMotion().reaction&&Math.hypot(pet.root.position.x-goal.x,pet.root.position.z-goal.z)>.22){
+            delete this.snowPetModes[id]; // Replan a lost route on the bounded retry clock.
+          }else continue;
         }
+        if(!interaction&&!care&&this.snowPetModes[id]?.startsWith('home:')&&pet.audioMotion().walking)continue;
         // A failed path is retried at most once per second, never every frame.
         if(this.visualSeconds<(this.snowPetRetry[id]??0))continue;
         this.snowPetRetry[id]=this.visualSeconds+1;
@@ -4171,25 +4220,17 @@ export class World {
         const blocks=this.currentObstacles(),floor=floorFor('snow-valley');
         const origin=nearestClearPoint(pet.root.position,blocks,floor);
         if(!origin)continue;
-        if(interaction==='snowDogWalk'){
-          const points=SNOW_WALK_POINTS.map(p=>({x:p.x-.44,z:p.z+.23}));
-          const path:Point[]=[];
-          let from=origin,valid=true;
-          for(const point of points){
-            const goal=nearestClearPoint(point,blocks,floor);
-            const route=goal&&findRoute(from,goal,blocks,floor);
-            if(!goal||!route){valid=false;break;}
-            path.push(...route);from=goal;
-          }
-          if(valid){this.snowPetModes[id]=mode;pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');}
-        }else{
-          const target=owner?this.snowDogContactPoint(owner):mode==='eat'?anchor.feed:mode==='toilet'?anchor.toilet:mode==='sleep'?anchor.bed:SNOW_PET_IDLE[id][slot];
+        {
+          const target=owner?this.snowDogContactPoint(owner):mode==='eat'?anchor.feed:mode==='toilet'?anchor.toilet:mode==='sleep'||!interaction&&!care&&idleNap?anchor.bed:SNOW_PET_IDLE[id][slot];
           const goal=nearestClearPoint(target,blocks,floor);
           const path=goal&&findRoute(origin,goal,blocks,floor);
           if(goal&&path){
+            // A resolved start can differ from a pet's spawn inside furniture.
+            // Reconcile only the minimal initial clearance correction.
+            if(!pointIsClear(pet.root.position,blocks,floor))pet.syncGround(origin.x,origin.z);
             this.snowPetModes[id]=mode;this.snowPetGoals[id]=goal;
             pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),
-              owner?'wander':care?.kind??'wander',mode==='eat'?Math.PI:owner?Math.atan2(.60,.37):undefined,undefined,undefined,mode==='sleep',mode==='sleep'?.195:undefined);
+              owner?'wander':care?.kind??(idleNap?'sleep':'wander'),mode==='eat'?Math.PI:owner?Math.atan2(.60,.37):undefined,undefined,undefined,mode==='sleep'||!interaction&&!care&&idleNap,mode==='sleep'||!interaction&&!care&&idleNap?.195:undefined);
           }
         }
       }

@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
-import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowDogWalkFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
 import { applyWorld,validWorld } from '../locations';
 import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
@@ -342,5 +342,26 @@ test('completed snowman remains visible during repeat play and pet idle targets 
   for(const id of ['verdell','simba'] as const)for(const p of SNOW_PET_IDLE[id]){
     assert.ok(p.x>-13.6&&p.x<-3.2&&p.z>-10.9&&p.z<.4);
     assert.ok(findRoute(SNOW_PETS[id].feed,p,blocks,floor),id+JSON.stringify(p));
+  }
+});
+
+test('dog walk follows the same clear trail for the resident and dog and returns to the actual station',()=>{
+  const floor=floorFor('snow-valley'),blocks=placeObstacles('snow-valley');
+  for(const role of ['vlad','alina'] as const){
+    const station=approachFor(stationById('snow-valley','snow-walk')!,role);
+    const start=snowDogWalkFrame(role,0),end=snowDogWalkFrame(role,36);
+    assert.ok(Math.hypot(start.x-station.x,start.z-station.z)<.001);
+    assert.ok(Math.hypot(start.x-end.x,start.z-end.z)<.001);
+    assert.ok(snowDogWalkFrame(role,9).z-start.z>7);
+    for(let t=0;t<=36;t+=.25){
+      const f=snowDogWalkFrame(role,t),dog={x:f.dogX,z:f.dogZ};
+      assert.ok(pointIsClear(f,blocks,floor),role+' resident '+JSON.stringify(f));
+      assert.ok(pointIsClear(dog,blocks,floor),role+' dog '+JSON.stringify(dog));
+      assert.ok(Math.hypot(f.x-dog.x,f.z-dog.z)>.6);
+      if(t>0){const prev=snowDogWalkFrame(role,t-.25);
+        assert.ok(segmentIsClear(prev,f,blocks,floor));
+        assert.ok(segmentIsClear({x:prev.dogX,z:prev.dogZ},dog,blocks,floor));
+      }
+    }
   }
 });
