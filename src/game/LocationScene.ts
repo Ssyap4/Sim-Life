@@ -1,3 +1,5 @@
+import {buildArenaWingZone} from './ArenaWing105';
+import {ARENA_ZONES,ARENA_ZONE_IDS} from '../shared/arena105';
 import {buildSnowValley,snowPickGroup} from './SnowValleyArt';
 import { buildGardenShop, buildGardenShopCounter, gardenSharedGeometry } from './GardenArt';
 import {freezeLocalTransforms} from './StaticTransforms';
@@ -698,12 +700,18 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     const clerk=marketCashier(resources,{title:'Прокат',color:0x527151,shirt:0xe9dfbd,animated:true});clerk.position.set(-9.05,.08,9.12);root.add(clerk);
     animatePark=(seconds)=>{lakeArt!.animate(seconds);for(const g of stations.values())g.userData.fire?.userData.animate(seconds);};
   }else if(place==='venue'){
-    shape(floor,[20.3,.36,14.3],[0,-.20,0],0x3e4c57,cube);
-    shape(floor,[20,.06,14],[0,-.03,0],0xb8a38b,cube);
-    shape(floor,[20.15,2.85,.18],[0,1.42,-7.05],0x465b68,cube);shape(floor,[.18,2.85,14.1],[-10.04,1.42,0],0x526c76,cube);
+    shape(floor,[44.3,.36,14.3],[12,-.20,0],0x3e4c57,cube);
+    shape(floor,[44,.06,14],[12,-.03,0],0xb8a38b,cube);
+    shape(floor,[24,.014,14],[22,.004,0],0x435864,cube);
+    shape(floor,[24,.018,1.30],[22,.014,.02],0x7d939a,cube);
+    for(let x=10.4;x<33.7;x+=1.2)shape(floor,[.025,.012,1.26],[x,.026,.02],0x526c76,cube);
+    for(const z of [-.61,.65])shape(floor,[24,.014,.035],[22,.028,z],0xc8bd9f,cube);
+    shape(floor,[44.15,2.85,.18],[12,1.42,-7.05],0x465b68,cube);shape(floor,[.18,2.85,14.1],[-10.04,1.42,0],0x526c76,cube);
     for(const x of [-8,-4,0,4,8]){shape(floor,[2.8,.08,.14],[x,2.60,-6.88],0xf3dcaa,cube);shape(floor,[2.7,1.32,.08],[x,1.48,-6.88],0x7d9198,cube);}
     for(const x of [-6.2,-1.6,2.3,6.9])shape(floor,[x===-6.2?3.5:3.0,.016,x===-6.2?8.2:5.1],[x,.006,-1.9],0x80999b,cube);
     sign(floor,'P L A Y  A R E N A',2.52,-6.86,5.2,0xf5ebda,textures,materials);
+    for(const id of ARENA_ZONE_IDS){const a=ARENA_ZONES[id];shape(floor,[a.w,.09,.16],[a.x,2.64,-6.84],a.color,cube);const marker=new THREE.Group();marker.position.set(a.x,0,a.z<0?-6.65:6.40);sign(marker,a.sign,a.z<0?2.23:1.55,a.z<0?0:.14,Math.min(a.w-.20,4.0),0xf5ebda,textures,materials);if(a.z>0){shape(marker,[Math.min(a.w-.1,4.1),.68,.17],[0,1.55,-.05],0x344c5a,softCube);shape(marker,[.16,1.45,.16],[-1.2,.72,-.05],0x344c5a,cube);shape(marker,[.16,1.45,.16],[1.2,.72,-.05],0x344c5a,cube);sign(marker,a.sign,1.55,-.16,Math.min(a.w-.20,4.0),0xf5ebda,textures,materials);const back=marker.children.at(-1);if(back)back.rotation.y=Math.PI;marker.rotation.y=Math.PI;}floor.add(marker);}
+    shape(floor,[.18,.18,14.1],[34.04,.09,0],0x526c76,cube);
     const clerk=marketCashier(resources,{title:'Администратор',color:0x526d7b,shirt:0xf5ebda,animated:true});clerk.position.set(-7.5,0,4.02);root.add(clerk);
     animateCafe=(seconds)=>{for(const g of stations.values())animateVenueStation(g,seconds,root.userData.venuePlay as VenuePlay|undefined);};
   } else if(place==='spa'){
@@ -989,7 +997,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   if(place!=='garden-shop')batchRigidParts(floor, optimizeFloor||place === 'market' || place === 'education' || Boolean(animateWork),optimizeFloor);
   if(optimizeFloor)freezeLocalTransforms(floor);
   for (const station of STATIONS[place]) {
-    const custom = place==='snow-valley'&&station.action.kind==='snow-valley'?snowPickGroup(station,resources):place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
+    const custom = place==='snow-valley'&&station.action.kind==='snow-valley'?snowPickGroup(station,resources):place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place==='venue'&&station.action.kind==='arena-preview'?buildArenaWingZone(station.action.zone):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
         : place === 'education' ? educationStation(station, resources)
           : isCareerPlace(place)&&station.action.kind==='career' ? careerStation(station,careerAt(place),resources) : null;
     const group = custom ?? buildStation(station, textures, materials);

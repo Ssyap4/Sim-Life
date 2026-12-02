@@ -3742,7 +3742,8 @@ export class World {
     if(this.place==='snow-valley'){const target=new THREE.Vector3(-3.2,.65,2.1);return {target,position:target.clone().add(new THREE.Vector3(5,37,45))};}
     if(this.place==='resort'&&this.remote)return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,this.remote.horizontal,this.remote.vertical,[.10,1.22,1.0],120);
     if(this.place==='lake'){const p=this.household?.characters[this.localRole]??{x:-5,z:7};const target=new THREE.Vector3(p.x+2,.45,p.z-3);return {target,position:target.clone().add(new THREE.Vector3(-12,19,21))};}
-    if(this.remote&&(this.place==='fitness'||this.place==='venue'))return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,this.remote.horizontal,this.remote.vertical,[.12,1.12,1.0],88);
+    if(this.remote&&this.place==='venue')return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,this.remote.horizontal,this.remote.vertical,[2,1.55,.65],88);
+    if(this.remote&&this.place==='fitness')return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,this.remote.horizontal,this.remote.vertical,[.12,1.12,1.0],88);
     if (this.remote && this.place === 'market')
       return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,this.remote.horizontal,this.remote.vertical,[.14,1.09,1.0],88);
     if (compact && this.remote) return portraitHomeFrame(this.camera.fov, this.camera.aspect, band,

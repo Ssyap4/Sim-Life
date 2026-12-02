@@ -1,3 +1,4 @@
+import {ARENA_ZONES,ARENA_ZONE_IDS} from './arena105';
 import {SNOW_FLOOR,SNOW_LAYOUT,SNOW_ICE,snowStation,type SnowFacility} from './snowValley';
 import {COURIER_APPROACH,COURIER_PORCH} from './courier';
 import { CASHIER_OBSTACLE } from './locationLayout';
@@ -46,7 +47,7 @@ export const PLACES = {
 export type PlaceId = keyof typeof PLACES;
 export type Point = { x: number; z: number };
 export const LAKE_FLOOR={minX:-15.6,maxX:9.4,minZ:-13.6,maxZ:13.6};
-export const VENUE_FLOOR={minX:-9.62,maxX:9.62,minZ:-6.62,maxZ:6.62};
+export const VENUE_FLOOR={minX:-9.62,maxX:33.62,minZ:-6.62,maxZ:6.62};
 export const SPA_FLOOR={minX:-13.62,maxX:9.62,minZ:-6.62,maxZ:5.82};
 export const FITNESS_FLOOR={minX:-8.62,maxX:14.62,minZ:-6.62,maxZ:6.62};
 export const ELECTRONICS_FLOOR={minX:-5.62,maxX:10.62,minZ:-4.62,maxZ:4.62};
@@ -83,6 +84,7 @@ type SiteAction =
   | {kind:'resort';facility:ResortFacility}
   | {kind:'lake';facility:'rental'|'pitch'|'fish'|'fire'|'rest'|'toilet'|'wash'|'swim'|'dog'}
   | {kind:'venue';facility:import('./venue').VenueGame|'reception'}
+  | {kind:'arena-preview';zone:import('./arena105').ArenaZone}
   | {kind:'spa'; facility:import('./spa').SpaAction|'reception'}
   | {kind:'grooming';facility:'reception'|'care'}
   | {kind:'dev-studio';facility:'desk'|'meeting'|'rack'}
@@ -216,6 +218,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('venue-jenga','Дженга',-1.6,2.4,1.7,1.55,{kind:'venue',facility:'venueJenga'}),
     site('venue-uno','UNO',2.3,2.4,1.7,1.55,{kind:'venue',facility:'venueUno'}),
     site('venue-ufc','PS5 · UFC 6',6.9,-1.5,3.7,4.9,{kind:'venue',facility:'venueUfc'}),
+    ...ARENA_ZONE_IDS.map(id=>{const a=ARENA_ZONES[id];return site('arena-'+id,a.name,a.x,a.z,a.w,a.d,{kind:'arena-preview',zone:id},{approach:{x:a.x,z:a.z+(a.z<0?1:-1)*(a.d/2+.63)}});}),
     door('venue-exit','Выход','district',0,6.6,true),
   ],
   'snow-valley':[
@@ -439,6 +442,7 @@ export const stationById = (place: PlaceId, id: unknown) => STATIONS[place].find
 export function approachFor(station: Station, role: CharacterId): Point {
   if (station.action.kind === 'education' && station.action.room !== 'reception')
     return { x: station.approach.x + (role === 'vlad' ? -.63 : .63), z: station.approach.z + .35 };
+  if(station.action.kind==='arena-preview')return {x:station.approach.x+(role==='vlad'?-.53:.53),z:station.approach.z};
   if(station.action.kind==='venue'&&station.action.facility!=='reception'){
     const {x,z}=station.center,side=role==='vlad'?-1:1;
     if(station.action.facility==='venueBowling'||station.action.facility==='venueUfc')return {x:x+side*.65,z:station.approach.z};

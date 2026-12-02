@@ -393,6 +393,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(station.id!=='service'&&station.id!=='records')options.append(element('small','','Осмотр и лечение — у смотрового стола, лекарства — у стойки записей.'));
     } else if(station.action.kind==='grooming'){
       const visit=place.world.groomVisit;if(visit&&place.pets[visit.pet].groomedUntil!>clockMinutes(place.clock))options.append(element('small','','Ухоженный питомец · эффект до дня '+(Math.floor(place.pets[visit.pet].groomedUntil!/1440)+1)));options.append(element('small','',visit?.pet==='verdell'?'Верделл · уход за шпицем':'Симба · деликатный уход'));if(station.action.facility==='care'){for(const [id,d] of Object.entries(GROOM_SERVICES))if(visit?.pet===d.pet)options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.seconds+' сек.',()=>{if(send({type:'local_activity',station:station.id,action:id as keyof typeof GROOM_SERVICES}))close();},!!groomingDenial(place,role,id as keyof typeof GROOM_SERVICES)));}else options.append(element('small','','Оплата после завершения процедуры.'));
+    } else if(station.action.kind==='arena-preview'){
+      options.append(element('strong','','Новая зона PLAY ARENA'));
+      options.append(element('small','','Площадка подготовлена. Управляемая игра ещё в разработке; оплата и результаты пока отключены.'));
     } else if(station.action.kind==='venue'){
       const id=station.action.facility;
       if(id==='reception')options.append(element('small','','Оплата каждой партии только после завершения. Выберите игровую зону.'));

@@ -17,7 +17,7 @@ const profiles:Partial<Record<PlaceId,FinishProfile>>={
  'work-detail':room(0x52646c,0x879697,'#52646c'),
  'work-clinic':room(0x739c89,0xa0bcab,'#739c89'),
  fitness:{...room(0x647b80,0x596e76,'#4d6e70'),left:-9,right:15,rear:-6.94,front:7,top:2.8},
- venue:{...room(0x758a96,0x455b67,'#526d7b'),left:-10,right:10,rear:-6.94,front:7,top:2.8},
+ venue:{...room(0x758a96,0x455b67,'#526d7b'),left:-10,right:34,rear:-6.94,front:7,top:2.8},
  spa:{...room(0x9d8b72,0x86aaa2,'#6c9489'),left:-14,right:10,rear:-6.94,front:6.2,top:2.8},
 };
 export const finishedLocations=Object.keys(profiles) as PlaceId[];
