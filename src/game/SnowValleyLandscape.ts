@@ -22,7 +22,9 @@ export function buildSnowLandscape(root:THREE.Group,resources:LocationResources)
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeVertexNormals();
-    const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,flatShading:name.startsWith('Alpine ridge')});
+    const material=name.startsWith('Alpine ridge')?
+      new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide}):
+      new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
     resources.materials.push(material);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;scenery.add(mesh);return mesh;
   }
@@ -40,10 +42,10 @@ export function buildSnowLandscape(root:THREE.Group,resources:LocationResources)
     const r=base+[0,5,12,21,30][row]+(row===2?detail*2:0)-north*(layer===0?4:2);
     const crag=Math.sin(v*17)*.72+Math.cos(v*29)*.28;
     const height=(layer===0?7+ridge*8+detail*2.4:12+ridge*13+detail*3.1)+north*(layer===0?1:2)+crag*(layer===0?1.8:3.1);
-    const y=[.55,3.8+ridge*2.2,height,height*.36,-1][row];
+    const y=[.55,2.1+ridge*2.8+detail*.9,height,height*.36,-1][row];
     // Muted exposed rock on the rising faces, brighter snow along the crest.
     // Stronger value separation survives the winter daylight fill.
-    const tint=row===2?(detail>.22?0xb0c3d2:0xf0f6fa):row===1?(detail>-.12?0x566d83:0x9fb8ca):row===3?0x94aabd:0xb8ccdc;
+    const tint=row===2?(detail>.22?0xb4c9d8:0xe9f1f7):row===1?(detail>-.12?0x5d748b:0x829eb4):row===3?0x92a9be:0xaebfce;
     return [cx+Math.cos(a)*r,y,Math.sin(a)*r,tint];
   });
   // Low-poly treeline: two instanced batches, no individual scene nodes or lights.

@@ -725,7 +725,7 @@ export class World {
     const session=this.snowSessions.get(role),body=this.actors[role].bodyPosition(this.pairCameraVlad);
     const walk=session?.action==='snowDogWalk'||session?.action==='snowWalk';
     this.pairCameraTarget.copy(body);
-    if(session?.action==='snowDogWalk'&&this.pets.verdell.root.visible)
+    if(session?.action==='snowDogWalk'&&this.pets.verdell.root.visible&&(session.started||body.distanceTo(this.pets.verdell.root.position)<2))
       this.pairCameraTarget.lerp(this.pets.verdell.root.position,.32);
     this.pairCameraTarget.y+=walk?.50:.72;
     const dir=this.snowFocusDirection;
@@ -733,8 +733,8 @@ export class World {
       // Stay outside the chalet instead of watching through its walls.
       dir.set(body.x+8.4,0,body.z+5.25).normalize();
       if(dir.lengthSq()<.01)dir.set(-1,0,0);
-      dir.multiplyScalar(5.8);dir.y=3.45;
-    }else dir.set(3.2,3.6,6.3);
+      dir.multiplyScalar(4.7);dir.y=5.1;
+    }else dir.set(2.1,5.6,4.2);
     this.pairCameraEye.copy(this.pairCameraTarget).add(dir);
   }
   snowCamera(view:'overview'|'arrival'|'chalet'|'dining'|'hearth'|'bed'|'bath'|'window'|'deck'|'tubing'|'skate'|'snow'|'cafe'|'lookout'|'pet'|'dog'|'sport-close'|'media'|'basin'|'bath-seat'|'toilet'|'shower'){
@@ -755,7 +755,7 @@ export class World {
       window:[[-8.4,1.45,-8.85],[.92,1.48,5.25]],deck:[[-12.1,.75,2.6],[-3.4,3.3,4.7]],
       tubing:[[11,1.5,-2.5],[-10,16,19]],skate:[[3.6,.6,5.6],[-5,8,11]],
       snow:[[2.05,.85,-4.3],[2.65,5.1,8.6]],cafe:[[-9.35,1.1,8.35],[3.2,3.0,4.35]],
-      lookout:[[SNOW_LAYOUT.lookout.x,5.2,-22],[.9,5.8,28.5]],
+      lookout:[[SNOW_LAYOUT.lookout.x,6.1,-28],[.9,-2.6,31.0]],
       pet:[[-11.55,.48,-3.42],[3.4,3.5,5.45]],
       dog:[[-15.0,.62,5.2],[1.7,3.8,5.9]],
     };
@@ -813,8 +813,11 @@ export class World {
     this.pairCameraTarget.copy(v).add(a).multiplyScalar(.5);
     const winterSports=this.place==='snow-valley'&&['snowTube','snowSkate'].includes(this.snowSessions.get(this.localRole)?.action??'');
     this.pairCameraTarget.y+=winterSports?.65:1.06;
-    const distance=pairViewDistance(v,a,this.pairCameraDirection,this.camera.fov,this.camera.aspect)*(winterSports?1.12:1);
-    this.pairCameraEye.copy(this.pairCameraTarget).addScaledVector(this.pairCameraDirection,distance);
+    // A higher downhill view keeps foreground fir crowns and finish rails
+    // out of the riders' silhouettes. Home framing remains unchanged.
+    const axis=winterSports?this.snowFocusDirection.set(.28,1.35,.90).normalize():this.pairCameraDirection;
+    const distance=pairViewDistance(v,a,axis,this.camera.fov,this.camera.aspect)*(winterSports?1.10:1);
+    this.pairCameraEye.copy(this.pairCameraTarget).addScaledVector(axis,distance);
     this.controls.maxDistance=Math.max(this.controls.maxDistance,distance+.1);
   }
 
@@ -4300,7 +4303,7 @@ export class World {
       }
     }
     if(this.snowFocusRole){
-      if(this.place!=='snow-valley'||!this.snowSessions.get(this.snowFocusRole)?.started){
+      if(this.place!=='snow-valley'||!this.snowSessions.has(this.snowFocusRole)){
         this.snowFocusRole=null;this.cameraMove=null;this.setActivityFocus(false);
       }else{
         this.updateSnowMovingFrame(this.snowFocusRole);

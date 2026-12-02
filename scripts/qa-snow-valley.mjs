@@ -200,6 +200,12 @@ try{
     assert.ok(a[0]>-4,'owner must reach east side');assert.ok(Math.hypot(a[0]-b[0],a[2]-b[2])<1.3);
     await shot('walk-east-chalet');await finish();
   },{scale:.50});
+  if(upgrade==='visual-scenery'){
+    await scenario(undefined,async({view,shot})=>{
+      await view('lookout');await shot('final-alpine-view');
+      await view('overview');await shot('final-valley-overview');
+    });
+  }
   if(upgrade==='visual-interior'){
     await scenario(undefined,async({view,shot})=>{
       for(const frame of ['lookout','pet','bath','basin','shower','toilet']){await view(frame);await shot('polish-'+frame);}

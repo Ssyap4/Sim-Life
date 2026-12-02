@@ -176,8 +176,8 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   arch(fixed,[33,.54,32],[-.5,-.29,0],rock,true);
   buildSnowLandscape(root,resources);
   // Keep the original authored ridge as the farthest backdrop, behind the new relief.
-  model('mountains',root,[0,-6,-35],0,1.30);
-  const treeSpots=[[-17.9,-13],[-12.4,-16.3],[-9,-16.5],[-5.2,-16.5],[-2.8,-16.8],[6.3,-13.25],[15.2,-13.1],[15.4,-9],[15.1,-5.7],[15.3,-1.2],[15.21,3.2],[15.32,7.9],[15.2,12.82],[12.68,14.4],[8.65,14.7],[5.3,13.3],[-7.6,14.4],[-14.6,14.4],[-16.08,11.8],[-16.13,8.2],[-18.1,4.2],[-18.2,-.3],[-18.1,-3.6],[-18.1,-8.6],[7,-9],[5,-5.5],[1,-.8],[1.35,-5.4]].filter(([x,z])=>snowWalkClearance({x,z})>1.45);
+  model('mountains',root,[0,-5,-57],0,.95);
+  const treeSpots=[[-17.9,-13],[-12.4,-16.3],[-9,-16.5],[-5.2,-16.5],[-2.8,-16.8],[6.3,-13.25],[15.2,-13.1],[15.4,-9],[15.1,-5.7],[15.3,-1.2],[15.21,3.2],[15.32,7.9],[17.4,14.8],[16.9,19.5],[7.8,20.0],[5.0,17.8],[-7.6,14.4],[-14.6,14.4],[-16.08,11.8],[-16.13,8.2],[-18.1,4.2],[-18.2,-.3],[-18.1,-3.6],[-18.1,-8.6],[7,-9],[5,-5.5],[5.9,-.6],[5.4,-13.7]].filter(([x,z])=>snowWalkClearance({x,z})>1.45);
   if(typeof window!=='undefined')void load('fir').then(scene=>{
     if(disposed)return;scene.updateMatrixWorld(true);
     scene.traverse(o=>{
@@ -622,6 +622,7 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
       }
     },
     dispose(){
+      if(screenKey==='ufc6')stopUfcHighlight();
       disposed=true;
       for(const geometry of owning)geometry.dispose();
       atmosphere.geometry.dispose();

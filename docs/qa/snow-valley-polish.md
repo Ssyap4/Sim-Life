@@ -76,3 +76,9 @@ All three focused Chromium jobs in 46788331467 passed, including a real touch on
 - Existing ground texture now paints the complete walking circuit. Moved/filter trees out of the verified human/dog corridor and smoothed turn heading. No new draw calls from path.
 - Revised existing landscape material and crest shape to make the alpine view more readable without new lights or mesh batches.
 - New visual QA probes follow framing at several actual timestamps and head position, not merely task completion. Results pending. 27/27 focused tests passed before the final camera/crest adjustment; verify final build. No production deployment/full regression. No physical iPhone FPS claim.
+
+## Final follow-camera and scenery review
+All 3 jobs in run 46789898656 passed. Personally reviewed all 15 captured frames. The bed head-position assertion passed; body and pillow placement visibly improved. PS5 both players and screen fit in the frame. Both riders remained in the frame, and the dog and owner completed the route. Still found foreground fir occlusion in two finish/walk shots and a pale mountain wall in the lookout.
+- Moved finish-area and east-side firs away from the view corridors, raised the opt-in moving camera, adjusted the lookout to a lower upward-looking composition, pushed legacy mountain mesh farther back, and baked ridge colors independently of daylight intensity. Still five landscape draw batches, no extra lighting or gameplay changes.
+- Landscape test, TypeScript and QA script syntax passed; targeted follow-camera/scenery recapture requested. Earlier 27 focused tests and gameplay checks remain valid for the unchanged server logic. Physical phone FPS and new captures still need confirmation. Production unchanged.
+- Optional focus now follows the approach before task start; scene disposal also stops an active UFC highlight.\n
