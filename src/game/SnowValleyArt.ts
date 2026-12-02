@@ -4,7 +4,7 @@ import { batchRigidParts,cube,drum,plane,softCube,type XYZ } from './ArtKit';
 import { lettering,painted,part,type LocationResources } from './LocationArt';
 import { buildFamilyCar } from './FamilyCarArt';
 import { marketCashier } from './MarketArt';
-import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,snowHill,snowLane,snowMeal,snowWeather,type SnowAction } from '../shared/snowValley';
+import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
 import type { Station } from '../shared/locations';
 import type { CharacterId,GameState } from '../shared/protocol';
 import { clockMinutes } from '../shared/locations';
@@ -240,7 +240,24 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   model('bed',root,[SNOW_LAYOUT.bed.x,0,SNOW_LAYOUT.bed.z],0);
   model('tub',root,[SNOW_TUB.x,0,SNOW_TUB.z]);
   const tubeModels=Object.fromEntries(roles.map(role=>[role,model('tube-'+role,root)])) as Record<CharacterId,THREE.Group>;
-  const skateModels=Object.fromEntries(roles.map(role=>[role,[model('skate',root),model('skate',root)]])) as Record<CharacterId,THREE.Group[]>;
+  // Original GLB runner was nearly flush with the boot sole. Give it a
+  // separate curved steel edge with two supports, sized for each resident.
+  const runnerShape=new THREE.Shape();
+  runnerShape.moveTo(-.159,.022);runnerShape.quadraticCurveTo(-.152,-.019,-.108,SNOW_SKATE_CONTACT.blade);
+  runnerShape.lineTo(.103,SNOW_SKATE_CONTACT.blade);runnerShape.quadraticCurveTo(.151,-.025,.171,.016);
+  runnerShape.lineTo(.171,.035);runnerShape.lineTo(-.159,.035);runnerShape.closePath();
+  const runnerGeo=new THREE.ExtrudeGeometry(runnerShape,{depth:.014,bevelEnabled:false,curveSegments:5});
+  runnerGeo.rotateY(-Math.PI/2);runnerGeo.translate(.007,0,0);
+  const runnerMat=new THREE.MeshStandardMaterial({color:0xb8c9d1,metalness:.45,roughness:.27});
+  resources.materials.push(runnerMat);
+  const skateModels=Object.fromEntries(roles.map(role=>[role,[0,1].map(()=>{
+    const m=model('skate',root,[0,0,0],0,snowSkateScale(role));
+    m.add(new THREE.Mesh(runnerGeo,runnerMat));
+    for(const z of [-.092,.078]){
+      const support=new THREE.Mesh(cube,runnerMat);support.scale.set(.026,.054,.041);support.position.set(0,.036,z);m.add(support);
+    }
+    return m;
+  })])) as Record<CharacterId,THREE.Group[]>;
   const waterMap=painted(resources,256,256,ctx=>{
     const tint=ctx.createRadialGradient(114,105,14,128,128,139);
     tint.addColorStop(0,'#83c8cf');tint.addColorStop(.63,'#62aab8');tint.addColorStop(1,'#477f94');
@@ -460,8 +477,8 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
       for(const role of roles){
         const sport=sports[role],tube=tubeModels[role];
         tube.visible=!!sport?.tubeAlpha;
-        if(sport?.tubeAlpha){tube.position.copy(sport.position);tube.rotation.y=sport.yaw;}
-        for(const m of skateModels[role])m.visible=sport?.action==='snowSkate'&&sport.elapsed>1&&sport.elapsed<sport.seconds-1;
+        if(sport?.tubeAlpha){tube.position.copy(sport.position);tube.rotation.set(snowTubeFrame(role,sport.elapsed).pitch,sport.yaw,0,'YXZ');}
+        for(const m of skateModels[role])m.visible=sport?.action==='snowSkate'&&snowSkateActive(sport.elapsed);
         if(sport?.action==='snowSnowball'&&role==='vlad'){
           const t=(sport.elapsed%4)/4;
           hasBall=t>.2&&t<.84;

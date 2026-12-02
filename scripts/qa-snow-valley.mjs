@@ -139,7 +139,9 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
 
 try{
   const scenesOnly=process.argv.includes('--scenes-only');
-  const mode=scenesOnly?'scenes':process.env.SNOW_QA_MODE??'all';
+  const sportsOnly=process.argv.includes('--sports-only');
+  const mode=scenesOnly?'scenes':sportsOnly?'actions':process.env.SNOW_QA_MODE??'all';
+  if(sportsOnly)await scenario(undefined,async({view,shot})=>{await view('lookout');await shot('21-lookout');});
   if(mode==='all'||mode==='scenes'){
     await scenario(undefined,async({view,shot})=>{
       for(const [name,frame] of [
@@ -172,10 +174,11 @@ try{
       ['snow','snow','snowTogetherBalls','18-snowball',8],
       ['snow','snow','snowTogetherBuild','19-snowman',23],
     ]){
-      if(selected&&selected!==station)continue;
+      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station))continue;
       await scenario(station,async({v,a,view,shot,start,send})=>{
         await view(frame);
         const finish=await start(action,{social:true,minimum});
+        if(sportsOnly)await view('sport-close');
         await shot(name);
         if(action==='snowTogetherTub'){
           const partner=await v.evaluate(()=>window.__qaPackets.findLast(p=>p.type==='task_started'&&p.role==='alina'));
@@ -184,14 +187,14 @@ try{
         }
         await finish();
         if(action==='snowTogetherBuild')await shot('19b-snowman-complete');
-      },{pair:true});
+      },{pair:true,scale:sportsOnly?1:.36});
     }
     if(!selected||selected==='tubing')for(const [role,id] of [['vlad','13-vlad-tubing'],['alina','14-alina-tubing']]){
       await scenario('tubing',async({view,shot,start})=>{
-        await view('tubing');const finish=await start('snowTube',{role,minimum:12});await shot(id);await finish();
-      },{pair:role==='alina'});
+        await view('tubing');const finish=await start('snowTube',{role,minimum:12});if(sportsOnly)await view('sport-close');await shot(id);await finish();
+      },{pair:role==='alina',scale:sportsOnly?1:.36});
     }
-    if(!selected||selected==='walk')await scenario('walk',async({v,view,shot,start})=>{
+    if(!sportsOnly&&(!selected||selected==='walk'))await scenario('walk',async({v,view,shot,start})=>{
       await view('dog');const finish=await start('snowDogWalk',{minimum:6});
       await v.waitForFunction(()=>{
         const dog=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.verdell;

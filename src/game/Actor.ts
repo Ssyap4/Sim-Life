@@ -232,9 +232,20 @@ export class Actor {
   private resortPedalTime=0;
   resortCraftStage(walking:boolean,pedalTime=0){this.resortPedalTime=pedalTime;if(this.activity==='resortCatamaran')this.pose=walking?'idle':'sit';if(this.resortPaddle)this.resortPaddle.visible=!walking;}
   resortContactQA(){return {paddleTip:this.resortPaddle?.visible?this.resortPaddle.localToWorld(new THREE.Vector3(0,-1.255,0)).toArray():null,whisk:this.activity==='resortSauna'&&this.venueProp?.visible===true,ankles:this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()).toArray())};}
+  private snowSkating=false;
   snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
-  snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,.95);}
+  snowSkateStage(active:boolean){this.snowSkating=active;}
+  snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,1,0);}
+  snowPalm(hand:0|1,target:THREE.Vector3){return this.rig.wrists[hand].localToWorld(target.set(0,-.055,0));}
+  snowShoulder(hand:0|1,target:THREE.Vector3){return (hand===0?this.leftArm:this.rightArm).getWorldPosition(target);}
   skiAnkle(index:number,target:THREE.Vector3){return this.rig.ankles[index].getWorldPosition(target);}
+  /** The visible support blade, not the navigation root, defines skate height.
+   * Correct only the visible figure after its normal IK update. */
+  snowIceSupport(ankleHeight:number){
+    const y=Math.min(this.rig.ankles[0].getWorldPosition(this.toolTip).y,this.rig.ankles[1].getWorldPosition(this.toolSurface).y);
+    this.figure.position.y+=THREE.MathUtils.clamp(ankleHeight-y,-.18,.18);
+    this.figure.updateMatrixWorld(true);
+  }
   resortSeatOffset(top:number){return top-(this.rig.waistY-.035);}
   private catchProp?:THREE.Group;
   private catchKey='';
@@ -1402,11 +1413,12 @@ export class Actor {
           gaze = .10 + Math.sin(a * 2.1) * .08;
           break;
         case 'snowTube':
-          lean=.12+.08*Math.sin(a*.66);leftY=rightY=-.45;leftZ=rightZ=.15;armSpread=.36;gaze=.05;
+          if(seated){lean=.27+.055*Math.sin(a*.66);leftY=rightY=-.42;leftZ=rightZ=.19;armSpread=.36;gaze=.025;}
           break;
         case 'snowSkate': {
-          const stroke=Math.sin(a*4.25);
-          lean=.16;gaze=.03;crouch=.09+.028*Math.abs(stroke);armSpread=.37;
+          if(!this.snowSkating)break;
+          const stroke=Math.sin(a*3.65);
+          lean=.18;gaze=.025;crouch=.065+.025*Math.abs(stroke);armSpread=.29;
           leftY=-.23+.085*stroke;rightY=-.23-.085*stroke;leftZ=.17;rightZ=.17;
           break;
         }
@@ -2106,11 +2118,13 @@ export class Actor {
         foot.y=THREE.MathUtils.lerp(foot.y,Math.max(foot.y,-data.shinLength-.09),highSeat);
         foot.toePitch*=1-this.seatBlend;
       }
-      if(this.activity==='snowSkate'){
-        const glide=Math.sin(a*4.25+i*Math.PI),recovery=Math.max(0,-glide);
-        foot.z+=.17*glide;foot.y+=.075*recovery;foot.toePitch=.10*recovery;
+      if(this.activity==='snowSkate'&&this.snowSkating){
+        const glide=Math.sin(a*3.65+i*Math.PI),recovery=Math.max(0,-glide);
+        foot.z+=.145*glide;foot.y+=.042*recovery;foot.toePitch=.045*recovery;
       }else if(this.activity==='snowTube'&&seated){
-        foot.y+=.17;foot.z+=.16;foot.toePitch=-.19;
+        // The global hill elevation is not the height of a chair. Use
+        // pelvis-relative targets so feet stay tucked into the moving tube.
+        foot.y=-.065;foot.z=data.thighLength*.91+i*.018;foot.toePitch=-.12;
       }else if(this.activity==='snowAngel'){
         foot.z+=.07*Math.sin(a*2.8+i*Math.PI);
       }
@@ -2137,7 +2151,7 @@ export class Actor {
       }else{
         this.bend(upper,knee,data.thighLength,data.shinLength,foot.y,foot.z,1,legBlend);
         upper.rotation.y=THREE.MathUtils.lerp(upper.rotation.y,0,legBlend);
-        upper.rotation.z=THREE.MathUtils.lerp(upper.rotation.z,this.activity==='snowSkate'?(i===0?1:-1)*(.09+.14*Math.max(0,Math.sin(a*4.25+i*Math.PI))):this.activity==='snowAngel'?(i===0?1:-1)*(.12+.18*Math.sin(a*2.8)):0,legBlend);
+        upper.rotation.z=THREE.MathUtils.lerp(upper.rotation.z,this.activity==='snowSkate'&&this.snowSkating?(i===0?1:-1)*(.065+.10*Math.max(0,Math.sin(a*3.65+i*Math.PI))):this.activity==='snowAngel'?(i===0?1:-1)*(.12+.18*Math.sin(a*2.8)):0,legBlend);
       }
       const ankle = data.ankles[i];
       ankle.rotation.x = THREE.MathUtils.lerp(ankle.rotation.x,

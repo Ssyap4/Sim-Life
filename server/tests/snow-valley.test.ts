@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
-import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
 import { applyWorld,validWorld } from '../locations';
 import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
@@ -293,4 +293,32 @@ test('repeated winter sports spend energy even while positive rewards cool down'
   assert.ok(second.ok);
   assert.equal(second.state.characters.vlad.energy,70);
   assert.equal(second.state.characters.vlad.fun,48);
+});
+test('tube pose follows slope and releases both grip and seated pose at the end',()=>{
+  assert.equal(snowTubeStage(0).seated,0);
+  assert.equal(snowTubeStage(0).walking,true);
+  assert.equal(snowTubeStage(5).seated,1);
+  assert.equal(snowTubeStage(26).walking,false);
+  assert.equal(snowTubeStage(42).seated,0);
+  assert.equal(snowTubeStage(42).walking,true);
+  for(let t=0;t<=42;t+=.25){
+    const f=snowTubeFrame('vlad',t);
+    assert.ok(f.pitch>=0&&f.pitch<.4);
+    assert.ok(snowTubeStage(t).seated>=0&&snowTubeStage(t).seated<=1);
+  }
+  assert.ok(snowTubeFrame('vlad',5).pitch>snowTubeFrame('vlad',36).pitch);
+});
+
+test('winter skate props are active only on ice and pair uses the two inner hands',()=>{
+  assert.equal(snowSkateActive(3.99),false);
+  assert.equal(snowSkateActive(4),true);
+  assert.equal(snowSkateActive(42.99),true);
+  assert.equal(snowSkateActive(43),false);
+  for(let t=4;t<43;t+=.25){
+    const v=snowSkateFrame('vlad',t,true),a=snowSkateFrame('alina',t,true);
+    assert.equal(snowInnerHand(v,a),0);
+    assert.equal(snowInnerHand(a,v),1);
+  }
+  assert.ok(snowSkateScale('alina')<snowSkateScale('vlad'));
+  assert.ok(SNOW_SKATE_CONTACT.ankle>SNOW_SKATE_CONTACT.blade);
 });

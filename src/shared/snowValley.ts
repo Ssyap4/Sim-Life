@@ -177,7 +177,9 @@ export function snowLane(role:CharacterId){return role==='vlad'?-1:1;}
 export function snowTubeFrame(role:CharacterId,seconds:number){
   const t=Math.max(0,Math.min(1,(seconds-5)/32)),progress=t*t*(3-2*t);
   const x=11.2+snowLane(role)*1.12+.55*Math.sin(progress*Math.PI*2);
-  return {x,z:-11.5+progress*21.1,y:snowHill(progress),yaw:Math.atan2(.55*Math.PI*2*Math.cos(progress*Math.PI*2),21.1)};
+  const dx=.55*Math.PI*2*Math.cos(progress*Math.PI*2);
+  const slope=3.65*(-2*(1-progress)*(1+.4*progress)+.4*(1-progress)**2);
+  return {x,z:-11.5+progress*21.1,y:snowHill(progress),yaw:Math.atan2(dx,21.1),pitch:Math.atan2(-slope,Math.hypot(dx,21.1))};
 }
 export function snowHill(t:number){return 3.65*(1-t)*(1-t)*(1+.4*t)+.06;}
 export function snowSkateFrame(role:CharacterId,seconds:number,paired:boolean){
@@ -185,8 +187,24 @@ export function snowSkateFrame(role:CharacterId,seconds:number,paired:boolean){
   const rx=2.19+side*(paired?.37:.64),rz=1.82+side*(paired?.37:.55);
   return {x:SNOW_ICE.x+Math.sin(angle)*rx,z:SNOW_ICE.z+Math.cos(angle)*rz,y:SNOW_ICE.surface,yaw:Math.atan2(Math.cos(angle)*rx,-Math.sin(angle)*rz)};
 }
+const snowEase=(t:number)=>{const x=Math.max(0,Math.min(1,t));return x*x*(3-2*x);};
 export function snowTubeMount(t:number){
   return Math.min(1,Math.max(0,t/5));
+}
+/** The authored seat is 0.175 m above the GLB origin. Grip centers are
+ * the upper crossbars of its two 0.43 m spaced side handles. */
+export const SNOW_TUBE_CONTACT={seat:.175,gripX:.43,gripY:.36,gripZ:0} as const;
+export function snowTubeStage(t:number){
+  const mount=snowTubeMount(t),unmount=snowEase((t-37.5)/4.5);
+  const seated=snowEase((t-4.05)/.95)*(1-unmount);
+  return {mount,unmount,seated,walking:t<4.2||t>39.8};
+}
+export function snowSkateActive(t:number){return t>=4&&t<43;}
+export function snowSkateScale(role:CharacterId){return role==='vlad'?.86:.79;}
+export const SNOW_SKATE_CONTACT={ankle:.172,blade:-.028} as const;
+export function snowInnerHand(self:{x:number;z:number;yaw:number},other:{x:number;z:number}):0|1 {
+  const localRight=(other.x-self.x)*Math.cos(self.yaw)-(other.z-self.z)*Math.sin(self.yaw);
+  return localRight<0?0:1;
 }
 export const SNOW_WALK_POINTS:readonly Point[]=[{x:-14.8,z:5.2},{x:-14.9,z:9.5},{x:-14.9,z:12.45},{x:-14.8,z:5.2}];
 

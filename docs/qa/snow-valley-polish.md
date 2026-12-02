@@ -17,3 +17,13 @@ Production remains 949f804. No production data or deployment changes.
 - TypeScript check successful before final small track/lantern adjustment; final candidate check and browser evidence to be recorded separately.
 - New visuals require a fresh cloud capture and human review. No physical iPhone FPS claim.
 - Animation/wardrobe and further interaction polish remain separate work.
+
+## Landscape visual acceptance — 46778089748
+Cloud build and 13 real Chromium screenshots passed. No reported WebGL errors.
+Day overview: 178 calls / 211087 triangles / 287 geometries / 49 textures; night: 178 calls / 204527 triangles / 282 geometries / 49 textures. Earlier Codex overview: 171 calls. All 13 screenshots reviewed. Chalet and continuous snowfield improved; lookout was still aimed too steeply downward, with the mountains outside the picture. Revised camera in the sports polish.
+
+## Sports polish
+- Tube follows the derivative of the terrain slope. Seat and leg targets are local to the tube rather than absolute hill elevation. Hand contact targets come from the GLB side handle centers; mount/unmount are separated.
+- Visible curved metal runner below each skate, role-specific size, support height corrected against the ice; boots replaced only during the actual glide. Inner hand is selected from relative positions and heading, rather than a fixed wrong side.
+- Added real-pose contact diagnostics (blade clearance, tube grip error and paired palm gap), close activity camera for browser QA, and tests for slope, mounting, blade phase and inner hands.
+- 17 winter server tests passed locally; full regression not repeated. Typecheck passed prior to final lookout framing. Sports screenshots and contact measurements still require cloud review.
