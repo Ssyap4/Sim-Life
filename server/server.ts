@@ -1,3 +1,4 @@
+import {isSalonStep,salonStepIdentity} from '../src/shared/salon';
 import {snowTrip,snowCheckout,snowLocalActivity} from './snowValley';
 import {SNOW_PASSES,isSnowPass,isSnowAction,type SnowPass,snowMeal,snowScore,snowActivity,snowNeedsDog,newSnowTubeRun,snowTubeResult} from '../src/shared/snowValley';
 import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
@@ -967,6 +968,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget,true):
       evaluateTask(fitnessRoute?.ok?fitnessRoute.state:state, role, plan.command);
     if (!validation.ok) { if(!automatic) packet(socket, { type: 'error', reason: validation.reason }); return; }
+    const salonIdentity=plan.command.type==='local_activity'&&isSalonStep(plan.command.action)?salonStepIdentity(state):undefined;
     const errand=plan.command.type==='act'&&isKitchenErrand(plan.command.actionId)?kitchenErrandPlan(state,role,plan.command.actionId):undefined;
     if(errand===null){if(!automatic)packet(socket,{type:'error',reason:'Освободи проход к столу, холодильнику или раковине'});return;}
     if (occupied) stopTask(occupied.role, 'Место освободилось для игрока');
@@ -1033,7 +1035,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // players cannot create food, rewards or inventory from stale resources.
       const support=current.agility?{cue:current.agility.cue,helper:current.agility.helper&&state.world.places[current.agility.helper]==='park'?current.agility.helper:undefined}:undefined;
       const bedRoutine=state.pets.verdell.routine;
-      const result = snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
+      const result = salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity?{ok:false as const,reason:'Запись клиентки изменилась — начни этап заново'}:snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
       if (!result.ok) {
         if(plan.fitnessProgram)clearQueue(role);
         if(bath||assisted){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
@@ -1083,6 +1085,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     let startSpaProgress:(()=>void)|undefined;
     let gardenWaiting=false;
     const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;
+      if(salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity){stopTask(role,'Запись клиентки изменилась — начни этап заново');return;}
       const gatedTarget=gardenTarget??snowTarget;
       if(gatedTarget){
         const wait=gardenStarted+(snowTarget?snowArrivalMs:gardenArrivalMs)-pauseTimers.now();

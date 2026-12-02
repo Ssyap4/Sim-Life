@@ -320,6 +320,10 @@ export function salonBookings(s:GameState):SalonVisit[]{
 }
 export const salonCurrentBooking=(s:GameState)=>salonBookings(s)[0];
 export const salonBookingActive=(s:GameState)=>!!salonCurrentBooking(s);
+/** Stable identity of the visit and the work already agreed for this step. */
+export function salonStepIdentity(s:GameState):string|undefined{
+ const b=salonCurrentBooking(s);return b?JSON.stringify([b.client,b.at,b.service,b.program,b.phase,b.startedDay,b.decision,b.returnCase]):undefined;
+}
 // Only owned rooms support several bookings. The active slot stays the
 // existing booking field so no parallel client/task pipeline is needed.
 export function syncSalonBookings(s:GameState){

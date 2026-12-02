@@ -100,7 +100,10 @@ export function applySalon(source:GameState,role:CharacterId,cmd:Record<string,u
    if(cmd.sequence!==s.world.sequence[role]||!isSalonCustomer(p,cmd.client)||typeof cmd.at!=='number')return fail('Запись уже изменилась');
    if(p.booking?.client===cmd.client&&p.booking.at===cmd.at){const used=p.booking.phase===2;delete p.booking;syncSalonBookings(s);message=used?'Запись отменена. Использованные материалы не возвращаются.':'Запись отменена';}
    else{const i=p.queue?.findIndex(b=>b.client===cmd.client&&b.at===cmd.at)??-1;if(i<0)return fail('Нет записи');p.queue!.splice(i,1);if(!p.queue!.length)delete p.queue;message='Будущая запись отменена';}
-  }else{if(!p.booking)return fail('Нет записи');const used=p.booking.phase===2;delete p.booking;message=used?'Запись отменена. Использованные материалы не возвращаются.':'Запись отменена';}
+  }else{if(!p.booking)return fail('Нет записи');
+   // Legacy clients may omit all three fields; modern requests must identify the exact visit.
+   if((cmd.client!==undefined||cmd.at!==undefined||cmd.sequence!==undefined)&&(cmd.sequence!==s.world.sequence[role]||cmd.client!==p.booking.client||cmd.at!==p.booking.at))return fail('Запись уже изменилась');
+   const used=p.booking.phase===2;delete p.booking;message=used?'Запись отменена. Использованные материалы не возвращаются.':'Запись отменена';}
  }else return fail('Неизвестная операция');
  if(cmd.type!=='salon_stock')s.world.sequence[role]++;return {ok:true as const,state:s,message};
 }

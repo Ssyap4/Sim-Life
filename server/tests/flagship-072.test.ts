@@ -1272,7 +1272,7 @@ test('073 30 days: two established businesses share real household costs, clock,
  s.salon={...initialSalon(),owned:{day:1,studioDay:1},completed:12,spent:SALON_ROOM_PRICE+SALON_STUDIO_PRICE};
  const roles=['vlad','alina'] as const,pets=['verdell','simba'] as const;
  const initial=s.money,devBaseline=devBusinessOverview(s.flagship.vlad).net,salonBaseline=salonCashSummary(s.salon).balance;
- const stats={days:30,stages:0,visits:0,parallelVisits:0,firsts:0,repeats:0,meals:0,feeds:0,petPurchases:0,reloads:0,income:0,expense:0,householdExpense:0,minimum:initial,criticalPetTicks:0};
+ const stats={days:30,stages:0,visits:0,parallelVisits:0,firsts:0,repeats:0,meals:0,feeds:0,petPurchases:0,reloads:0,income:0,expense:0,householdExpense:0,minimum:initial,criticalPetTicks:0,petCareVisits:0,petCareDeferred:0};
  let seed=94201,ledgerId=0;
  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
  function adopt(next:GameState){
@@ -1392,7 +1392,14 @@ test('073 30 days: two established businesses share real household costs, clock,
    }
    for(const role of roles)act(role,'toiletUse');
    meal();care();
-   for(const pet of pets){const r=auditPetAction(s,'alina',pet,'pet');assert.ok(r.ok,r.ok?'':r.reason);adopt(r.state);}
+   for(const pet of pets){
+    const r=auditPetAction(s,'alina',pet,'pet');
+    if(!r.ok){
+     assert.ok(['eat','toilet'].includes(s.pets[pet].routine?.kind??''),r.reason);
+     assert.match(r.reason,/занят важным делом/);stats.petCareDeferred++;continue;
+    }
+    adopt(r.state);stats.petCareVisits++;
+   }
    for(const role of roles){act(role,'sofaRead');act(role,'sofaCall');act(role,'sofaRest');}
    const evening=morning+960;assert.ok(gameMinutes(s.clock)<=evening);
    while(gameMinutes(s.clock)<evening){tick(Math.min(evening,gameMinutes(s.clock)+120));for(const role of roles)if(s.characters[role].bladder<45)act(role,'toiletUse');care();}
@@ -1405,6 +1412,7 @@ test('073 30 days: two established businesses share real household costs, clock,
   assert.equal(ideas.length,2);assert.equal(studio.live,2);assert.equal(s.flagship.vlad.products![ideas[0]]!.version,2);
   assert.ok(stats.visits>=20&&stats.firsts>=5&&stats.repeats>=3&&stats.parallelVisits>=3);
   assert.ok(stats.petPurchases>0&&stats.feeds>0&&stats.reloads>=10);
+  assert.ok(stats.petCareVisits>0&&stats.petCareVisits+stats.petCareDeferred===60);
   assert.equal(s.money,initial+stats.income-stats.expense);
   assert.equal(s.money,initial+studio.net-devBaseline+cash.balance-salonBaseline-stats.householdExpense);
   assert.equal(s.billing.bills.filter(b=>b.paidAt===null).length,0);

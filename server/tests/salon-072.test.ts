@@ -535,3 +535,44 @@ test('Career journey from clean skills and clients through real consultation set
  const dir=mkdtempSync(join(tmpdir(),'sim-salon-journey-'));try{const files=openServerFiles(dir);files.save(s);const restored=files.load();assert.deepEqual(salonCareerProgress(restored),salonCareerProgress(s));assert.equal(restored.money,s.money);}finally{rmSync(dir,{recursive:true,force:true});}
  console.log('SALON_JOURNEY',JSON.stringify({startMoney,remaining:s.money,lessons,stages,consultations:s.flagship.alina.completed,visits:s.salon!.completed,expenses:s.salon!.spent,revenue:s.salon!.revenue,days:s.clock.day}));
 });
+
+test('rented salon cancellation identifies the exact booking and rejects stale retries',()=>{
+ let s=studio(fresh());
+ for(const id of ['care-first','care-budget'] as const)clientOutcome(s,'alina',id,gameMinutes(s.clock),95,5000,0,false,false);
+ const at=salonSlots(gameMinutes(s.clock))[0];
+ s=op(s,{type:'salon_book',client:'care-first',service:'salonLight',at});
+ const cancel={type:'salon_cancel',client:'care-first',at,sequence:s.world.sequence.alina};
+ s=op(s,cancel);
+ s=op(s,{type:'salon_book',client:'care-budget',service:'salonLight',at});
+ const before=structuredClone(s);
+ assert.equal(applyWorld(s,'alina',cancel).ok,false);
+ assert.equal(applyWorld(s,'alina',{...cancel,sequence:s.world.sequence.alina}).ok,false);
+ assert.deepEqual(s,before);
+ s=op(s,{...cancel,client:'care-budget',sequence:s.world.sequence.alina});
+ assert.equal(s.salon!.booking,undefined);
+});
+test('a pending wash cannot transfer to the next client when the original appointment expires',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'salon-identity-100-')),files=openServerFiles(dir);
+ let s=studio(fresh());s.clock=clockAt(600);s.salon={rentDay:0,stock:12,history:[],completed:0,revenue:0,spent:0,owned:{day:1}};
+ for(const id of ['care-first','care-budget'] as const)clientOutcome(s,'alina',id,gameMinutes(s.clock),95,5000,0,false,false);
+ s=op(s,{type:'salon_book',client:'care-first',service:'salonLight',at:660});
+ s=op(s,{type:'salon_book',client:'care-budget',service:'salonLight',at:840});
+ s.clock=clockAt(749);s=op(s,{type:'approach',place:'salon',station:'salon-wash'});s.autonomy={vlad:'off',alina:'off'};
+ s.characters.alina.energy=100;s.characters.alina.hunger=100;files.save(s);
+ let ms=0;const server=await startServer({port:0,dataDir:dir,requireSoloArrival:true,taskTimeScale:.03,lifeClock:{now:()=>ms,tickMs:15},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const sockets:WebSocket[]=[];
+ try{
+  const a=await enter(server.port,'alina',files.access.alina);sockets.push(a);
+  const started=next(a,p=>p.type==='task_started'&&p.role==='alina');
+  a.send(JSON.stringify({type:'local_activity',station:'salon-wash',action:'salonWash'}));
+  const pending=await started;assert.ok(pending.type==='task_started');
+  // The server intentionally caps each clock tick at 30 real seconds.
+  for(let i=0;i<5;i++){const later=next(a,p=>p.type==='snapshot'&&gameMinutes(p.state.clock)>749+i*12);ms+=24000;await later;}
+  const later=next(a,p=>p.type==='snapshot'&&gameMinutes(p.state.clock)>=810);ms+=4000;await later;
+  assert.equal(salonCurrentBooking(files.load())?.client,'care-budget');
+  const rejected=next(a,p=>p.type==='task_ended'&&p.taskId===pending.taskId);
+  a.send(JSON.stringify({type:'pair_arrival',taskId:pending.taskId,group:pending.arrivalGroup}));
+  const ended=await rejected;assert.ok(ended.type==='task_ended');assert.notEqual(ended.outcome,'completed');
+  const saved=files.load();assert.equal(salonCurrentBooking(saved)?.phase,undefined);assert.equal(saved.salon!.stock,12);assert.equal(saved.money,s.money);
+ }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
