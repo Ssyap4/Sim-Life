@@ -186,3 +186,43 @@ test('Groceries vanish on reaching home and both clients share stock without a d
     assert.equal(persisted.pantry.milk,beforeMilk+GROCERIES.milk.quantity);
   }finally{await server?.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {spawn,CAFE_MENU} from '../../src/shared/locations';
+import {HOME_WALK_SPEED} from '../../src/shared/home';
+
+test('production mode waits for actual shop and cafe approach time before debiting or seating',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-life-station-arrival-100-'));let server:RunningServer|null=null;
+ try{
+  const seed=initialState();seed.world.places={vlad:'market',alina:'cafe'};
+  Object.assign(seed.characters.vlad,spawn('market','vlad'),{pose:'idle'});
+  Object.assign(seed.characters.alina,spawn('cafe','alina'),{pose:'idle'});
+  const files=openServerFiles(dir);files.save(seed);
+  server=await startServer({port:0,dataDir:dir,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+  const v=await connection(server.port),a=await connection(server.port);
+  try{
+   v.send({type:'auth',role:'vlad',code:files.access.vlad});a.send({type:'auth',role:'alina',code:files.access.alina});
+   await Promise.all([v.next('ready'),a.next('ready')]);
+   v.send({type:'approach',place:'market',station:'checkout'});
+   a.send({type:'approach',place:'cafe',station:'cafe-center'});
+   const [vp,ap]=await Promise.all([v.next('world_path',p=>p.role==='vlad'&&p.station==='checkout'),a.next('world_path',p=>p.role==='alina'&&p.station==='cafe-center')]);
+   const pay={type:'store_pay',sequence:0,lines:[{id:'grocery:milk',quantity:1}]};
+   const sit={type:'cafe_seat',station:'cafe-center'};
+   v.send(pay);a.send(sit);
+   await Promise.all([v.next('error',p=>p.reason.includes('подойдёт')),a.next('error',p=>p.reason.includes('подойдёт'))]);
+   assert.equal(files.load().money,seed.money);assert.equal(files.load().world.sequence.vlad,0);
+   assert.equal(files.load().characters.alina.pose,'idle');
+   const travel=(points:{x:number;z:number}[],role:'vlad'|'alina')=>points.reduce((sum,p,i)=>{const prev=points[i-1]??seed.characters[role];return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0)/HOME_WALK_SPEED*1000;
+   await new Promise(r=>setTimeout(r,Math.max(travel(vp.path,'vlad'),travel(ap.path,'alina'))+250));
+   v.send(pay);a.send(sit);
+   await v.next('snapshot',p=>p.state.world.sequence.vlad===1);
+   await a.next('snapshot',p=>p.state.characters.alina.pose==='sit');
+   a.send({type:'cafe_order',table:'cafe-center',item:'tea',sequence:0});
+   await a.next('snapshot',p=>p.state.world.cafe.alina?.item==='tea');
+   const after=files.load();
+   assert.equal(after.money,seed.money-GROCERIES.milk.price-CAFE_MENU.tea.price);
+   assert.equal(after.ledger.length,2);
+   v.send(pay);await v.next('error',p=>p.reason.includes('уже обработана'));
+   assert.equal(files.load().money,after.money);
+  }finally{await Promise.all([v.close(),a.close()]);}
+ }finally{await server?.close();rmSync(dir,{recursive:true,force:true});}
+});

@@ -2027,7 +2027,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(running.has(role)){queuedTasks.set(role,tagged.slice(1).map(plan=>({id:++nextQueueId,plan,label:plan.label})));publishQueue(role);}
         return;
       }
-      if(message.type==='dog_leash'&&([...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell')||homeTasks.reserved('pet:verdell'))){packet(socket,{type:'error',reason:'Верделл сейчас занят'});return;}
+      if((message.type==='dog_leash'||(message.type==='travel'||message.type==='car_travel')&&message.dog===true)&&([...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell')||homeTasks.reserved('pet:verdell'))){packet(socket,{type:'error',reason:'Верделл сейчас занят'});return;}
       if(message.type==='car_travel'&&(message.place==='work-clinic'||message.place==='grooming')&&(message.pet==='verdell'||message.pet==='simba')&&([...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet===message.pet)||homeTasks.reserved('pet:'+message.pet))){packet(socket,{type:'error',reason:'Питомец занят'});return;}
       if(message.type==='renovation_install'){
         const fixture=coveringById(message.sku)?.fixture;
@@ -2040,9 +2040,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       if (typeof message.type === 'string' && worldMessages.has(message.type)) {
         const winter=state.world.places[role]==='snow-valley',walking=walkingHome.get(role);
-        if(winter&&walking&&['snow_order','snow_extend','travel'].includes(message.type)&&
-          pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/HOME_WALK_SPEED*1000-140){
-          packet(socket,{type:'error',reason:'Подождите, пока персонаж дойдёт до места'});return;
+        // Current clients open a station menu after walking. Do not treat
+        // the saved route endpoint as proof that the avatar has arrived.
+        const stationTransaction=['store_pay','cafe_seat','cafe_order','cafe_pickup','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','dog_leash','snow_order','snow_extend'].includes(message.type);
+        if(walking&&(winter&&['snow_order','snow_extend','travel'].includes(message.type)||options.requireSoloArrival===true&&stationTransaction)&&
+          pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/HOME_WALK_SPEED*1000-240){
+          packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт к месту'});return;
         }
         if(message.type==='travel'||message.type==='car_travel'||message.type==='walk')clearQueue(role);
         const interrupted = message.type==='walk'||message.type==='approach' ? walkingHome.get(role) : undefined;
@@ -2067,7 +2070,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           homeTasks.replay(socket);
         }
         if (result.path) {
-          if (['home','district','garden-shop','snow-valley'].includes(state.world.places[role])) walkingHome.set(role,{
+          if (options.requireSoloArrival===true||['home','district','garden-shop','snow-valley'].includes(state.world.places[role])) walkingHome.set(role,{
             route:{from:{x:from.x,z:from.z},path:result.path},started:pauseTimers.now(),station:result.station,
           });
           if(state.world.places[role]==='home'&&result.station){

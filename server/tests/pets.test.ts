@@ -172,7 +172,12 @@ test('071 leash cannot take Verdell away during a second owners care',async()=>{
   const rejected=next(a,p=>p.type==='error');
   a.send(JSON.stringify({type:'dog_leash'}));const result=await rejected;
   assert.equal(result.type,'error');assert.match(result.reason,/занят/);
+  for(const command of [{type:'travel',place:'district',via:'home-gate',dog:true},{type:'car_travel',place:'lake',dog:true,pass:'day'}]){
+   const denied=next(a,p=>p.type==='error');a.send(JSON.stringify(command));const response=await denied;
+   assert.equal(response.type,'error');assert.match(response.reason,/занят/);
+  }
   assert.equal(files.load().world.dogWalker,null);
+  assert.equal(files.load().world.places.alina,'home');
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 

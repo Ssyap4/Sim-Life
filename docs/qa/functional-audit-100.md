@@ -65,3 +65,11 @@ Remaining: legacy ordinary meal sessions do not yet share the new per-chair rese
 - Another resident cannot redirect a cat owned by an active manual toy session through ordinary care or route commands. The current owner retains control. Interrupted/invalid routine rewards are further guarded by completion and route destination checks.
 - TypeScript passed. Initial five-file pet regression 23/23, new regressions 3/3, additional six-file bath/bed/toys/furniture/occupancy run 26/26, final four-file regression after ownership change 23/23. Runs overlap, not full regression.
 - Remaining: rendered mobile inspection of owner/pet contact, walk and resort interactions; pet autonomous route timing and feeder concurrency beyond covered tests. No changes to Simba resident collision, pet models, or actual household data. No production deployment.
+
+## Phase 7 — shops, venues and approach timing
+
+- Production-style solo-arrival mode retains the world walking route in all locations, not just the home/district/garden/winter subset. Subsequent movement can sample an interrupted route rather than begin from the saved endpoint.
+- Selected physical station transactions (market payment, cafe seating/order/pickup, pet/electronics/clothing purchases, lake equipment/camp transactions, resort meat and snow orders) reject premature requests while a tracked walk has not yet reached its estimated endpoint. Existing non-strict legacy test behavior is retained. This is a timing guard, not independent proof of rendered arrival.
+- Park leash uses the existing general pet-away predicate, including grooming and resort visits. Taking Verdell on foot or by car now shares the existing care-conflict guard.
+- Evidence: initial 2/2 new regressions; focused nine-file run 71/71 covering market, cafe, shop purchases, park agility, SPA, summer resort, shared sessions and routes. Final targeted run after dog travel guard 3/3; TypeScript and diff check passed. Runs overlap.
+- Remaining: lake/winter/venue and other services broader audit, client-side mobile verification including interaction timing, full regression. Legacy direct checkout protocol retained; no redesign of economy or delivery. No production deployment or real household change.

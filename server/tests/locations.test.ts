@@ -541,3 +541,14 @@ test('Old saves acquire home locations without changing economy, jobs or pets', 
     assert.deepEqual(world.places, { vlad: 'home', alina: 'home' });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('park leash cannot summon a dog already in another location',()=>{
+ const s=initialState();s.world.places.vlad='park';
+ Object.assign(s.characters.vlad,approachFor(STATIONS.park.find(x=>x.id==='park-dog')!,'vlad'));
+ s.world.groomVisit={owner:'alina',pet:'verdell'};
+ const before=structuredClone(s);
+ assert.equal(applyWorld(s,'vlad',{type:'dog_leash'}).ok,false);
+ assert.deepEqual(s,before);
+ delete s.world.groomVisit;
+ assert.ok(applyWorld(s,'vlad',{type:'dog_leash'}).ok);
+});

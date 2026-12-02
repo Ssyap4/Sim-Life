@@ -779,7 +779,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   }
 
   if (command.type === 'dog_leash') {
-    if(source.world.vetVisit?.pet==='verdell')return fail('Верделл сейчас в ветеринарке');
+    if(petAway(source,'verdell'))return fail('Верделл сейчас не дома');
     if (place !== 'park' || !at(source, role, stationById('park', 'park-dog'))) return fail('Подойди к площадке в парке');
     if (source.world.dogWalker && source.world.dogWalker !== role) return fail('Верделл уже гуляет со вторым игроком');
     const next = structuredClone(source);
