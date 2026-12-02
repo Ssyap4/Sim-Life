@@ -8,12 +8,13 @@ export const VENUE_GAMES={
  venueUno:{name:'UNO',price:450,seconds:65,fun:45,mood:20,energy:-2,seated:true},
  venueUfc:{name:'PS5 · UFC 6',price:1000,seconds:120,fun:55,mood:20,energy:-3,seated:true},
  venueDarts:{name:'Дартс',price:500,seconds:90,fun:44,mood:18,energy:-3,seated:false},
+ venueArchery:{name:'Стрельба из лука',price:800,seconds:90,fun:48,mood:20,energy:-4,seated:false},
  venueGallery:{name:'Интерактивный тир',price:700,seconds:90,fun:48,mood:20,energy:-4,seated:false},
 } as const;
 export type VenueGame=keyof typeof VENUE_GAMES;
 export type VenueCommand={type:'venue_trip'};
 export const isVenueGame=(v:unknown):v is VenueGame=>typeof v==='string'&&Object.hasOwn(VENUE_GAMES,v);
-export const venueStation=(game:VenueGame)=>game==='venueDarts'?'arena-darts':game==='venueGallery'?'arena-gallery':'venue-'+game.slice(5).toLowerCase();
+export const venueStation=(game:VenueGame)=>game==='venueDarts'?'arena-darts':game==='venueGallery'?'arena-gallery':game==='venueArchery'?'arena-archery':'venue-'+game.slice(5).toLowerCase();
 export function venueDenial(s:GameState,game:VenueGame,individual=false):string|undefined{
  if(individual||s.world.places.vlad!=='venue'||s.world.places.alina!=='venue')return 'Для игры вдвоём приезжайте в PLAY ARENA';
  if(s.money<VENUE_GAMES[game].price)return 'Недостаточно денег';

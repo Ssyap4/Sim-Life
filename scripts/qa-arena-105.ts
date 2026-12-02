@@ -9,7 +9,7 @@ const frames=document.querySelector('#frames')!;
 const shot=async(name:string,target:number[],eye:number[])=>{camera.position.set(...eye as [number,number,number]);camera.lookAt(...target as [number,number,number]);renderer.render(scene,camera);const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL();tile.append(img);const label=document.createElement('small');label.textContent=name;tile.append(label);frames.append(tile);await img.decode();};
 await shot('01 / complete arena',[12,.7,0],[24,42,38]);
 await shot('02 / target wing',[21.5,.9,-3],[22,13,9]);
-await shot('03 / dance and mole',[17,.75,3.3],[17,10,-6]);
+await shot('03 / expanded dance floor',[17,.75,3.3],[17,10,-6]);
 await shot('04 / gladiator',[28,.7,3.3],[34,10,-5]);
 await shot('05 / existing games',[0,.7,0],[5,18,18]);
 renderer.setSize(390,844);camera.aspect=390/844;camera.fov=46;camera.updateProjectionMatrix();const f=portraitHomeFrame(46,camera.aspect,{top:100/844,bottom:1-66/844},loc.horizontal,loc.vertical,[2,1.55,.65],88);await shot('06 / mobile overview',f.target.toArray(),f.position.toArray());

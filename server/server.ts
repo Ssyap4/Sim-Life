@@ -1692,7 +1692,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if(message.type==='pair_arrival'){const task=running.get(role);if(task?.waitingArrival&&task.id===message.taskId&&message.group===-task.id&&active.get(role)===socket){if(task.plan.spaPaired&&spaPair?.ids[role]===task.id){spaPair.arrived.add(role);if(spaPair.arrived.size===2)for(const r of spaRoles)running.get(r)?.beginActivity?.();}else task.beginActivity?.();}else homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
-      if(message.type==='table_throw'||message.type==='table_pull'){homeTasks.tableInput(role,socket,message);return;}
+      if(message.type==='table_throw'||message.type==='table_pull'||message.type==='table_draw'||message.type==='table_draw_cancel'){homeTasks.tableInput(role,socket,message);return;}
       if(message.type==='pool_shot'){homeTasks.poolInput(role,socket,message);return;}
       if(message.type==='hockey_move'){homeTasks.hockeyInput(role,socket,message);return;}
       if(message.type==='bowling_roll'){homeTasks.bowlingRoll(role,socket,message);return;}

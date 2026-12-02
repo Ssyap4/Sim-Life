@@ -8,7 +8,7 @@ import {createLocation} from '../../src/game/LocationScene';
 import {portraitHomeFrame} from '../../src/game/HomeFrame';
 test('expanded arena keeps old stations and gives both players a route to each new zone',()=>{
  const floor=floorFor('venue'),obstacles=placeObstacles('venue');
- assert.equal(ARENA_ZONE_IDS.length,7);
+ assert.equal(ARENA_ZONE_IDS.length,5);
  assert.deepEqual(stationById('venue','venue-bowling')!.center,{x:-6.2,z:-1.7});
  for(const id of ARENA_ZONE_IDS){
   const a=ARENA_ZONES[id],s=stationById('venue','arena-'+id)!;
