@@ -765,6 +765,8 @@ export class Actor {
     this.activityTime = 0;
   }
 
+  updateMarketReach(target:THREE.Vector3){if(this.activity==='reach')this.pan?.copy(target);}
+
   playDomesticActivity(kind: DomesticMotion, target?: THREE.Vector3, recipe?: RecipeId): void {
     this.clearVanity();
     if(kind!=='consolePlay')this.hideGamepad();

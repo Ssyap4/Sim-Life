@@ -1,3 +1,4 @@
+import {marketBasket,marketPackage,marketReachTarget} from './MarketProps106';
 import {parcelObservationPoint} from '../shared/petHouseholdEvents';
 import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,snowDogWalkFrame,snowNeedsDog,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_BED_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
 import { buildGardenArt, gardenHarvestPoint } from './GardenArt';
@@ -268,6 +269,11 @@ export class World {
   private localRole: CharacterId = 'vlad';
   private cart: THREE.Group | null = null;
   private cartSize = 0;
+  private marketBasketModel?:ReturnType<typeof marketBasket>;
+  private marketItem?:THREE.Group;
+  private marketCue?:{role:CharacterId;start:number;station:Station;kind:'pick'|'pay'};
+  private readonly marketGrip=new THREE.Vector3();
+  private readonly marketTarget=new THREE.Vector3();
   private dogTravel = 0;
   private parkDogUntil=0;
   private agilityOwner?:CharacterId;
@@ -3138,30 +3144,52 @@ export class World {
     this.computerScreens.preview(device,scene);
   }
 
-  setCart(count: number): void {
-    if (!this.cart) {
-      this.cart = carryingBag();
-      const basket = this.cart.children[0] as THREE.Group;
-      for (let i = 0; i < 4; i++) {
-        const item = new THREE.Mesh(cube, finish([0xe4c58e, 0x829e87, 0xc88368, 0x9ba6b5][i]));
-        item.position.set((i % 2 - .5) * .14, .34 + i * .017, i > 1 ? -.051 : .063);
-        item.scale.set(.115, .17, .11);
-        basket.add(item);
-      }
-      this.scene.add(this.cart);
+  setCart(count:number,station?:Station):void {
+    if(!this.marketBasketModel&&count>0){
+      this.marketBasketModel=marketBasket();this.cart=this.marketBasketModel.root;this.scene.add(this.cart);
     }
-    if (count > this.cartSize && this.place === 'market') {
-      const actor = this.actors[this.localRole];
-      actor.playDomesticActivity('tidy');
-      this.preparations.set(this.localRole, { remaining: .85, next: () => actor.finishActivity() });
+    const increased=count>this.cartSize;this.cartSize=count;
+    if(this.cart){this.cart.visible=count>0&&this.place==='market';this.marketBasketModel?.setCount(count);}
+    if(increased&&station?.action.kind==='shelf'){this.beginMarketCue(station,'pick');if(this.marketCue?.kind==='pick')this.marketBasketModel?.setCount(Math.max(0,count-1));}
+  }
+  marketReceipt(station:Station){if(station.action.kind==='checkout')this.beginMarketCue(station,'pay');}
+  marketQueueBusy():boolean{return this.place==='market'&&this.remote?.root.userData.marketQueueBusy===true;}
+  private beginMarketCue(station:Station,kind:'pick'|'pay'){
+    const actor=this.actors[this.localRole];
+    if(this.place!=='market'||actor.isWalking()||!actor.root.visible||Math.hypot(actor.root.position.x-station.approach.x,actor.root.position.z-station.approach.z)>1.1)return;
+    const motion=actor.audioMotion();if(motion.activity&&motion.activity!=='reach'||motion.pose!=='idle')return;
+    if(!this.marketItem){this.marketItem=marketPackage();this.scene.add(this.marketItem);}
+    this.marketItem.visible=false;
+    this.marketCue={role:this.localRole,start:this.visualSeconds,station,kind};
+    actor.faceTowards(this.marketTarget.set(station.center.x,0,station.center.z));
+    actor.playDomesticActivity('reach',this.marketTarget.set(station.center.x,1.05,station.center.z+station.depth/2+.03));
+  }
+  private clearMarketCue(){
+    if(this.marketItem)this.marketItem.visible=false;
+    if(this.marketCue){const a=this.actors[this.marketCue.role];if(a.audioMotion().activity==='reach')a.finishActivity();}
+    this.marketBasketModel?.setCount(this.cartSize);
+    this.marketCue=undefined;
+  }
+  private updateMarketProps(){
+    const actor=this.actors[this.localRole],cue=this.marketCue;
+    if(this.cart?.visible){actor.snowPalm(0,this.cart.position);this.cart.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}
+    if(!cue)return;
+    const a=this.actors[cue.role],elapsed=this.visualSeconds-cue.start,station=cue.station;
+    if(this.place!=='market'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||elapsed>1.75){this.clearMarketCue();return;}
+    const t=Math.max(0,elapsed);
+    if(cue.kind==='pick')this.marketBasketModel?.setCount(t<1.48?Math.max(0,this.cartSize-1):this.cartSize);
+    a.snowPalm(0,this.marketGrip);this.marketGrip.y-=.14;
+    marketReachTarget(station,a.root.position,this.marketGrip,cue.kind,t,this.marketTarget);
+    a.updateMarketReach(this.marketTarget);
+    if(this.marketItem){
+      this.marketItem.visible=cue.kind==='pick'?t>.40&&t<1.48:t>.15&&t<1.42;
+      a.snowPalm(1,this.marketItem.position);
+      this.marketItem.rotation.set(0,a.root.rotation.y,0);
     }
-    this.cartSize = count;
-    this.cart.visible = count > 0 && this.place === 'market';
-    const products = this.cart.children[0].children.slice(-4);
-    products.forEach((object, i) => { object.visible = i < count; });
   }
 
   private switchPlace(place: PlaceId): void {
+    this.clearMarketCue();
     this.setActivityFocus(false);
     const switchStarted=performance.now();
     this.followingPair=false;
@@ -3230,6 +3258,7 @@ export class World {
       ...Object.values(this.bags), ...this.meals.values());
     for (const meal of this.meals.values()) {meal.visible=false;delete meal.userData.cafeKey;}
     if (this.cart) { this.cart.visible = false; this.scene.add(this.cart); }
+    if(this.marketItem){this.marketItem.visible=false;this.scene.add(this.marketItem);}
     this.homeEffects.reset();
     this.grillCooking = false;
     this.kitchenCooking=false;
@@ -4074,7 +4103,7 @@ export class World {
       prep.remaining -= this.homeTasks.get(role)?.station==='workCoffee'?coffeeDt:dt;
       if (prep.remaining <= 0) { this.preparations.delete(role); prep.next(); }
     }
-    if (this.cart?.visible) this.followBag(this.cart, this.actors[this.localRole]);
+    this.updateMarketProps();
     const walker = this.household?.world.dogWalker;
     const dog = this.pets.verdell;
     let pace = 0;

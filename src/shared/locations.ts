@@ -132,7 +132,7 @@ const door = (id: string, name: string, destination: PlaceId, x: number, z: numb
   site(id, name, x, z, 1.22, 0.22, { kind: 'door', destination },
     { blocks: !front, approach: front ? { x, z: z - 0.70 } : undefined });
 const shelf = (id: string, name: string, x: number, z: number, categories: MarketCategory[]) =>
-  site(id, name, x, z, 1.86, 0.68, { kind: 'shelf', categories });
+  site(id, name, x, z, id==='gifts'||id==='pet-shelf'?1.86:z< -5?2.70:2.42, 0.68, { kind: 'shelf', categories });
 
 export const HOME_LAPTOP = 'career-laptop';
 const workSites: Record<CareerId, readonly [number, number, number, number][]> = {
@@ -401,7 +401,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     shelf('gifts', 'Подарки', 4, -.15, ['gifts']),
     shelf('pet-shelf', 'Для питомцев', 6.8, -.15, ['pets']),
     site('checkout', 'Касса', 0, 1.83, 1.50, 0.72, { kind: 'checkout' }),
-    site('self-checkout', 'Касса самообслуживания', 4.1, 2.1, 1.45, .90, { kind: 'checkout' }),
+    site('self-checkout', 'Касса самообслуживания', 4.1, 2.1, 1.45, .90, { kind: 'checkout' },{approach:{x:3.85,z:3.02}}),
     door('market-exit', 'Выход на улицу', 'district', -2.75, 4.60, true),
   ],
   cafe: [
@@ -499,7 +499,7 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   if (place === 'park') obstacles.push({ minX: -1.8, maxX: 1.6, minZ: -3.32, maxZ: -0.58 },...PARK_TREES.map(([x,z])=>({minX:x-.37,maxX:x+.37,minZ:z-.37,maxZ:z+.37})),...agilityObstacles(agilityPass));
   if (place === 'cafe') obstacles.push({ minX: -2.57, maxX: 2.57, minZ: -4.62, maxZ: -3.7 },{minX:-2.54,maxX:-.16,minZ:-4.25,maxZ:-2.77},{minX:9.02,maxX:9.62,minZ:3.18,maxZ:4.32});
   if(place==='district')obstacles.push(...DISTRICT_WORLD_OBSTACLES);
-  if (place === 'market') obstacles.push(CASHIER_OBSTACLE);
+  if (place === 'market') obstacles.push(CASHIER_OBSTACLE,...[-7.3,7.3].map(x=>({minX:x-.45,maxX:x+.45,minZ:3.34,maxZ:4.16})));
   if (place === 'garden-shop') obstacles.push({minX:3.34,maxX:4.16,minZ:.39,maxZ:1.04},
     {minX:GARDEN_SHOP_DISPLAY.x-GARDEN_SHOP_DISPLAY.width/2-.26,maxX:GARDEN_SHOP_DISPLAY.x+GARDEN_SHOP_DISPLAY.width/2+.26,
      minZ:GARDEN_SHOP_DISPLAY.z-GARDEN_SHOP_DISPLAY.depth/2-.26,maxZ:GARDEN_SHOP_DISPLAY.z+GARDEN_SHOP_DISPLAY.depth/2+.26},

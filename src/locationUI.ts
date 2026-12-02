@@ -86,6 +86,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let ingredient: IngredientId | null = null;
   let storagePage:'ready'|'ingredients'|'picnic'='ready';
   let pending: number | null = null;
+  let pendingMarketStation:Station|null=null;
   const cafeDrinkAction=(item:CafeItem)=>['drinks','wine'].includes(CAFE_MENU[item].group)?'Выпить напиток':'Съесть блюдо';
   let cafeChoice: CafeItem | null = null;
   let cafeDraft:CafeItem[]=[];
@@ -101,7 +102,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let fittingIndex=0;
   const cart = new Map<string, number>();
   const list = (): BasketLine[] => [...cart].map(([id, quantity]) => ({ id, quantity }));
-  const showCart = () => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0));
+  const showCart = () => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0),current??undefined);
 
   function close() {
     salonKey='';devStudioKey='';studioNameDraft=undefined;salonSearch='';salonPage=0;portfolioSearch='';portfolioPage=0;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
@@ -133,7 +134,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   }
   function transaction(operation: WorldCommand): void {
     if (pending !== null || !state) return;
-    if (send(operation)) { pending = state.world.sequence[role]; draw(); }
+    if (send(operation)) { pending = state.world.sequence[role]; pendingMarketStation=operation.type==='store_pay'?current:null; draw(); }
   }
   function mapStateKey(){return state?JSON.stringify([location,role,mapMode,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.dogWalker,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet]):'';}
   function drawMap(){
@@ -798,7 +799,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const missing=favoriteRecipeIngredients(place,role);
         for (const product of products.sort((a,b)=>Number(favoriteProduct(place,role,b))-Number(favoriteProduct(place,role,a))||Number(missing.has(b.stockKey))-Number(missing.has(a.stockKey)))) options.append(productRow(product.id));
         options.append(element('small', '', 'Выбранные товары оплачиваются на кассе.'));
+        if(lines.length){
+          if(getWorld().marketQueueBusy())options.append(element('small','','У обычной кассы покупатели · можно выбрать самообслуживание.'));
+          for(const [id,label] of [['checkout','К обычной кассе'],['self-checkout','К самообслуживанию']] as const)
+            options.append(button(label,()=>{if(send({type:'approach',place:'market',station:id}))close();},pending!==null));
+        }
       } else {
+        if(station.id==='checkout'&&getWorld().marketQueueBusy())options.append(button('Перейти к самообслуживанию',()=>{if(send({type:'approach',place:'market',station:'self-checkout'}))close();},pending!==null));
         if(station.id==='self-checkout') options.append(element('small','','Самообслуживание · проверь товары и оплати всю корзину одним касанием.'));
         for (const line of lines) options.append(productRow(line.id));
         if(!place.world.picnic)options.append(button('🧺 Корзина для пикника · '+formatRub(PICNIC_BASKET_PRICE),()=>send({type:'picnic_buy'}),place.money<PICNIC_BASKET_PRICE));
@@ -1090,14 +1097,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         entrance=null;
         if(location==='garden-shop')gardenUI.reset();
         if(location==='clothing')clothesCart.clear();if(location==='electronics'){consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;}if(location==='petshop')petCart=undefined;
-        if (location === 'market') { cart.clear(); showCart(); }
+        if (location === 'market') { cart.clear(); showCart();pending=null;pendingMarketStation=null; }
         location = next.world.places[nextRole];
         role = nextRole;
         close(); closeMap();
         if(onward&&onward!==location)queueMicrotask(()=>go(onward));
       }
       if (pending !== null && next.world.sequence[role] > pending) {
-        if (current?.action.kind === 'checkout') { cart.clear(); showCart(); }
+        if (pendingMarketStation) { const paid=pendingMarketStation;pendingMarketStation=null;cart.clear();showCart();if(location==='market')getWorld().marketReceipt(paid); }
         if(current?.action.kind==='dine')cafeDraft=[];
         if(current?.action.kind==='renovation-home'){renovationPreview=undefined;getWorld().previewRenovation();}
         pending = null;
@@ -1112,7 +1119,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       draw();
     },
     gardenPurchased() { gardenUI.purchased(); draw(); },
-    reject() { gardenUI.reject(); entrance=null; pending = null; draw(); },
-    reset() { entrance=null; consoleCart=undefined;petCart=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; showCart(); close(); closeMap(); },
+    reject() { gardenUI.reject(); entrance=null; pending = null; pendingMarketStation=null; draw(); },
+    reset() { entrance=null; consoleCart=undefined;petCart=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; pendingMarketStation=null; showCart(); close(); closeMap(); },
   };
 }

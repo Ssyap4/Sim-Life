@@ -1,3 +1,4 @@
+import {marketBasketStand} from './MarketProps106';
 import * as THREE from 'three';
 import { batchRigidParts, colors as C, type XYZ } from './ArtKit';
 import { CASHIER_SPOT } from '../shared/locationLayout';
@@ -25,9 +26,9 @@ function labelOnBox(root: THREE.Group, x: number, y: number, z: number, w: numbe
   part(root,[w*.53,h*.20,.009],[x,y+.002,z+.004],ink);
 }
 
-function groceries(root: THREE.Group, kind: Display, row: number, tones: number[], base: number) {
-  for(let i=0;i<5;i++) {
-    const x=(i-2)*.294;
+function groceries(root: THREE.Group, kind: Display, row: number, tones: number[], base: number, count:number, spacing:number) {
+  for(let i=0;i<count;i++) {
+    const x=(i-(count-1)/2)*spacing;
     const color=tones[(i+row)%tones.length];
     if (kind==='baked' || kind==='produce') {
       for(const z of [-.065,.134]) {
@@ -87,7 +88,7 @@ function shelf(station: Station, resources: LocationResources): THREE.Group {
   const root = new THREE.Group();
   root.position.set(station.center.x,0,station.center.z);
   const {kind,palette,frame,sign}=displays[station.id];
-  const w=station.width,d=station.depth;
+  const w=station.width,d=station.depth,count=w>2.5?8:w>2?7:5,spacing=(w-.32)/count;
   const wall=station.center.z< -5;
   const tall=wall ? 1.80 : kind==='produce' ? 1.18 : kind==='baked' ? 1.48 : 1.50;
   const back=kind==='cold'||kind==='meat' ? 0x91aca0 : 0xb59b7a;
@@ -101,30 +102,30 @@ function shelf(station: Station, resources: LocationResources): THREE.Group {
   for(const [row,base] of levels.entries()){
     trim(root,[w-.095,.072,d-.046],[0,base,0],kind==='produce' ? 0xa08061 : frame);
     part(root,[w-.067,.061,.036],[0,base+.018,d*.489],0xd1b788);
-    for(let i=0;i<5;i++) {
-      const x=(i-2)*.294;
+    for(let i=0;i<count;i++) {
+      const x=(i-(count-1)/2)*spacing;
       part(root,[.141,.031,.008],[x,base+.019,d*.52],C.paper);
       part(root,[.035,.011,.008],[x+.023,base+.019,d*.528],0x89947c);
     }
-    groceries(root,kind,row,palette,base+.047);
+    groceries(root,kind,row,palette,base+.047,count,spacing);
     if(kind==='produce')for(const x of [-.60,0,.60]){
       part(root,[.035,.10,.46],[x,base+.10,.02],0xb18a61);
       part(root,[.54,.038,.028],[x,base+.06,.30],0xc09a70);
     }
     if(kind==='cold'||kind==='meat'){
-      for(const x of [-.81,.81])part(root,[.034,.23,.025],[x,base+.18,.327],0xb2d0c6);
-      part(root,[1.70,.032,.024],[0,base+.30,.33],0xa8c6bc);
+      for(const x of [-w/2+.11,w/2-.11])part(root,[.034,.23,.025],[x,base+.18,.327],0xb2d0c6);
+      part(root,[w-.16,.032,.024],[0,base+.30,.33],0xa8c6bc);
     }
     part(root,[w-.15,.025,.024],[0,base+.072,d*.48],kind==='cold'||kind==='meat'?0xb4e1da:0xe8c99a);
-    for(let i=0;i<5;i++){
-      const x=(i-2)*.294;
+    for(let i=0;i<count;i++){
+      const x=(i-(count-1)/2)*spacing;
       part(root,[.056,.009,.009],[x-.025,base+.021,d*.531],0x526359);
       part(root,[.017,.017,.009],[x+.053,base+.021,d*.531],palette[(i+row)%palette.length]);
     }
   }
   trim(root,[w,.12,d],[0,tall-.013,-.003],frame);
   part(root,[w-.095,.035,.025],[0,tall-.036,d*.51],0xe4c79b);
-  const signWidth=station.id==='produce'?1.79:1.66;
+  const signWidth=w-.14;
   const title=lettering(root,resources,[0,tall+.128,.32],signWidth,.29,station.name,sign);
   title.rotation.x=-.24;
   batchRigidParts(root,true);
@@ -288,6 +289,8 @@ export function buildMarket(floor: THREE.Group, resources: LocationResources) {
   lettering(floor,resources,[0,2.98,-7.79],4.7,.44,'СУПЕРМАРКЕТ',['#285e50','#f6f7df'],'Свежие продукты каждый день');
   // Keep the sight line between aisles open; all department signs are mounted on fixtures.
   for(const x of [-7.3,7.3]){part(floor,[.9,.045,1.2],[x,.035,3.75],0x668d7d);}
+  const basketStand=marketBasketStand();basketStand.position.set(-7.3,0,3.75);floor.add(basketStand);
+  const spare=marketBasketStand();spare.position.set(7.3,0,3.75);floor.add(spare);
   // Flush wall-mounted graphic strips do not introduce new collision geometry.
   for(const x of [-6,-2,2,6]){
     part(floor,[2.72,.20,.035],[x,1.92,-7.84],0x527f70);
@@ -298,17 +301,18 @@ export function buildMarket(floor: THREE.Group, resources: LocationResources) {
 function selfCheckout(station:Station,resources:LocationResources){
   const g=new THREE.Group();g.position.set(station.center.x,0,station.center.z);
   trim(g,[1.42,.15,.86],[0,.08,0],0x527e72);
-  trim(g,[.60,.79,.60],[.39,.53,-.05],0xe8ebe5);
-  trim(g,[.70,.10,.65],[.38,.98,-.04],0x527e72);
-  trim(g,[.64,.46,.085],[.35,1.44,-.23],0x344c50).rotation.x=-.14;
-  part(g,[.54,.34,.016],[.35,1.44,-.177],0xa8d8c6).rotation.x=-.14;
-  lettering(g,resources,[.35,1.44,-.158],.48,.21,'ОПЛАТА',['#a8d8c6','#31564d']);
-  trim(g,[.36,.018,.30],[.38,1.045,.06],0x273b3d);
-  part(g,[.29,.009,.018],[.38,1.06,.06],0xd77b67);
-  trim(g,[.64,.81,.62],[-.38,.52,.02],0xb8c9c1);
-  trim(g,[.66,.08,.64],[-.38,.97,.02],0x697e7b);
-  for(const x of [-.65,-.10])part(g,[.024,.10,.60],[x,1.04,.02],0xcbd6cb);
-  part(g,[.085,.25,.085],[.60,1.77,-.23],0x4a9a78,shortCylinder);
+  trim(g,[.60,.79,.60],[-.36,.53,-.05],0xe8ebe5);
+  trim(g,[.70,.10,.72],[-.36,.98,.08],0x527e72);
+  trim(g,[.12,.34,.12],[-.35,1.18,-.23],0x48635d);
+  trim(g,[.64,.46,.085],[-.35,1.44,-.23],0x344c50).rotation.x=-.14;
+  part(g,[.54,.34,.016],[-.35,1.44,-.177],0xa8d8c6).rotation.x=-.14;
+  lettering(g,resources,[-.35,1.44,-.158],.48,.21,'ОПЛАТА',['#a8d8c6','#31564d']);
+  trim(g,[.36,.018,.30],[-.36,1.045,.27],0x273b3d);
+  part(g,[.29,.009,.018],[-.36,1.06,.27],0xd77b67);
+  trim(g,[.64,.81,.62],[.38,.52,.02],0xb8c9c1);
+  trim(g,[.66,.08,.64],[.38,.97,.02],0x697e7b);
+  for(const x of [.10,.65])part(g,[.024,.10,.60],[x,1.04,.02],0xcbd6cb);
+  part(g,[.085,.25,.085],[-.60,1.77,-.23],0x4a9a78,shortCylinder);
   lettering(g,resources,[0,.64,.44],1.28,.27,'САМООБСЛУЖИВАНИЕ',['#377867','#f7f5e7']);
   batchRigidParts(g,true);return g;
 }

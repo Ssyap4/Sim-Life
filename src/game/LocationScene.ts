@@ -892,7 +892,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     buildMarket(floor, resources);
     const fallback=marketCashier(resources);root.add(fallback);
     const shoppers=buildMarketVisitors(root);disposeSalon=shoppers.dispose;
-    animateCafe=(seconds)=>{shoppers.update(seconds,root.userData.marketPeople??[],root.userData.marketMinute??720);fallback.visible=!shoppers.ready();root.userData.marketVisitorQA=shoppers.snapshot();};
+    animateCafe=(seconds)=>{shoppers.update(seconds,root.userData.marketPeople??[],root.userData.marketMinute??720);fallback.visible=!shoppers.ready();root.userData.marketVisitorQA=shoppers.snapshot();root.userData.marketQueueBusy=shoppers.busy();};
   } else if (place === 'education') buildEducationCenter(floor, resources);
   else if (!animateWork) {
     shape(floor, [outdoor?21.3:place==='cafe'?16.3:12.3, .40, outdoor?14.3:10.3], [outdoor?2.5:place==='cafe'?2:0, -.23, 0], outdoor ? 0x536649 : C.walnut, softCube, true);
