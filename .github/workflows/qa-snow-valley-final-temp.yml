@@ -1,0 +1,28 @@
+name: Snow Valley final focused QA
+on:
+  push:
+    branches: [qa/snow-valley-final-a553f40]
+permissions:
+  contents: read
+jobs:
+  remainder:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-snow-valley.mjs --pets-only --skip-verified-snowballs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: snow-valley-final-remainder
+          path: /tmp/simourhome-snow-qa
+          if-no-files-found: warn
+          retention-days: 7
