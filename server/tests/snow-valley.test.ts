@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
-import { snowAccess,snowMeal,snowSkateFrame,snowTubeFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
 import { applyWorld,validWorld } from '../locations';
 import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
@@ -267,4 +267,30 @@ test('pausing and cancelling a winter activity preserve the stay for reconnect a
     assert.equal(restarted.ready.state.world.places.alina,'home');
     assert.deepEqual(restarted.ready.state.world.snowValley,state.world.snowValley);
   }finally{await live.close();}
+});
+
+test('reception shows the imminent meal during the staff preparation window',()=>{
+  const state=booking();
+  state.clock.minute=481;
+  assert.equal(snowMeal(state)?.served,false);
+  assert.deepEqual(snowNextMeal(state),{meal:'breakfast',at:clockMinutes(state.clock)+5});
+  state.clock.minute=486;
+  assert.equal(snowMeal(state)?.served,true);
+  assert.equal(snowNextMeal(state)?.meal,'lunch');
+  state.clock.day+=1;
+  assert.equal(snowNextMeal(state),undefined);
+});
+
+test('repeated winter sports spend energy even while positive rewards cool down',()=>{
+  let state=booking();
+  state.characters.vlad.energy=80;
+  state.characters.vlad.fun=20;
+  const first=snowLocalActivity(state,'vlad','snowTube','snow-tubing',true);
+  assert.ok(first.ok);state=first.state;
+  assert.equal(state.characters.vlad.energy,75);
+  assert.equal(state.characters.vlad.fun,48);
+  const second=snowLocalActivity(state,'vlad','snowTube','snow-tubing',true);
+  assert.ok(second.ok);
+  assert.equal(second.state.characters.vlad.energy,70);
+  assert.equal(second.state.characters.vlad.fun,48);
 });

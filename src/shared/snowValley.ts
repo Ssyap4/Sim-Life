@@ -162,7 +162,9 @@ export function snowMeal(state:GameState) {
 }
 export function snowNextMeal(state:GameState){
   const visit=state.world.snowValley,now=gameMinutes(state.clock);
-  if(!visit)return;
+  if(!visit||now>=visit.until)return;
+  const current=snowMeal(state);
+  if(current&&!current.served)return {meal:current.meal,at:current.readyAt};
   for(let day=Math.floor(now/1440);day*1440<visit.until;day++){
     for(const meal of Object.keys(RESORT_MEALS) as ResortMeal[]){
       const slot=RESORT_MEALS[meal],start=Math.max(visit.from,day*1440+slot.start);

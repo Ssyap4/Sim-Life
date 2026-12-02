@@ -170,11 +170,14 @@ export function snowReward(state:GameState,role:CharacterId,action:SnowAction,pa
     state.pets[pet].satiety=Math.min(100,state.pets[pet].satiety+45);
   }
   const uses=(visit.completions??={})[role]??={};
-  if(uses[action]===undefined||now-uses[action]>=90||d.meal||['sleep','bath','shower','wash','toilet'].includes(d.mode)){
-    for(const [field,amount] of Object.entries(d.effects??{})){
-      const key=field as keyof NonNullable<ReturnType<typeof snowActivity>['effects']>;
-      c[key]=Math.max(0,Math.min(100,c[key]+amount));
-    }
+  const earnsReward=uses[action]===undefined||now-uses[action]>=90||!!d.meal||['sleep','bath','shower','wash','toilet'].includes(d.mode);
+  for(const [field,amount] of Object.entries(d.effects??{})){
+    // Repeating a sport still costs energy; only positive bonuses have a cooldown.
+    if(amount>0&&!earnsReward)continue;
+    const key=field as keyof NonNullable<ReturnType<typeof snowActivity>['effects']>;
+    c[key]=Math.max(0,Math.min(100,c[key]+amount));
+  }
+  if(earnsReward){
     if(paired)c.social=Math.min(100,c.social+16);
     uses[action]=now;
   }
