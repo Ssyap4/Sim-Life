@@ -324,7 +324,7 @@ export function createMarketUI(
         if(pending)return;
         const before=new Map(cart);for(const r of rows)if(r.add)cart.set('grocery:'+r.ingredient,(cart.get('grocery:'+r.ingredient)??0)+r.add);
         if(!cartFit()){cart.clear();for(const [id,n] of before)cart.set(id,n);planNotice='Недостаточно места. Уменьшите план или освободите запасы.';redraw();return;}
-        currentTab='cart';redraw();
+        currentTab='cart';redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});
       },'market-recipe-order',pending||!rows.some(r=>r.add)));
       if(planNotice)scroll.append(el('p','market-hint',planNotice));
       if(lines.length)scroll.append(button('Очистить общий план',()=>{if(confirm('Очистить общий план готовки?'))sendPlan({type:'meal_plan_clear',version:plan.version});},'market-recipe-order',pending));

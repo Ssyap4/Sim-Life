@@ -51,6 +51,17 @@ test('the exported Simba rig plants its paws and reaches a physical cushion befo
       'lying on upholstery must tuck the real rig head toward its chest');
     assert.deepEqual(simba.root.position.toArray(), [perch.approach.x, 0, perch.approach.z]);
 
+    // New breathing/attention phases must not destabilize the settled cushion.
+    for(let i=0;i<550;i++){
+      simba.update(.04);
+      if(i%25===0){
+        assert.ok(Math.abs(bounds().min.y-cushion)<.16,'long rest cushion contact '+bounds().min.y);
+        for(const name of ['ForeLPaw','ForeRPaw','HindLPaw','HindRPaw']){
+          const y=scene.getObjectByName(name)!.getWorldPosition(new THREE.Vector3()).y;
+          assert.ok(y>cushion-.13&&y<cushion+.25,name+' long rest contact '+y);
+        }
+      }
+    }
     const exit = new THREE.Vector3(perch.approach.x + 1, 0, perch.approach.z);
     simba.followRoute([exit], 'wander');
     simba.update(.1);
