@@ -111,6 +111,7 @@ export interface GameState {
   computerLibrary: Record<CharacterId, ComputerLibrary>;
   relationship: Relationship;
   autonomy: AutonomySettings;
+  galleryHistory?: import('./manualTableGames').TableResult[];
   dartsHistory?: import('./manualTableGames').TableResult[];
   jengaHistory?: import('./manualTableGames').TableResult[];
   poolHistory?: import('./manualPool').PoolResult[];

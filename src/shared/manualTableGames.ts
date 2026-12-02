@@ -1,5 +1,6 @@
 import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
+import {galleryContact,GALLERY_ROUNDS,GALLERY_COOLDOWN,type GalleryHit} from './arenaGallery';
 export const TABLE_STEP=50,TABLE_LIMIT=300000,DART_ROUNDS=5;
 const roles=['vlad','alina'] as const,other=(r:CharacterId):CharacterId=>r==='vlad'?'alina':'vlad';
 const clamp=(v:number,a:number,b:number)=>Math.max(a,Math.min(b,v));
@@ -9,10 +10,12 @@ export type TableResult={at:number;vlad:number;alina:number;source?:'arena'};
 type Base={id:number;tick:number;sequence:number;turn:CharacterId;score:Record<CharacterId,number>;finished:boolean;last:string;readyAt:number};
 export type DartsMatch=Base&{game:'darts';item:string;throws:Record<CharacterId,number[]>;hits:{role:CharacterId;x:number;y:number;points:number}[]};
 export type JengaMatch=Base&{game:'jenga';rows:number[];strain:number;lastBlock?:{row:number;slot:number};collapsed?:CharacterId};
-export type TableMatch=DartsMatch|JengaMatch;
+export type GalleryMatch=Base&{game:'gallery';shots:Record<CharacterId,number[]>;hits:GalleryHit[];combo:Record<CharacterId,number>};
+export type TableMatch=DartsMatch|JengaMatch|GalleryMatch;
 export type TableCommand={type:'table_throw';id:number;sequence:number;x:number;y:number;power?:number}|{type:'table_pull';id:number;sequence:number;row:number;slot:number;force:number};
 const base=(id:number,turn:CharacterId):Base=>({id,tick:0,sequence:0,turn,score:{vlad:0,alina:0},finished:false,last:'Начинаем!',readyAt:0});
 export const newDarts=(id:number,turn:CharacterId,item:string):DartsMatch=>({...base(id,turn),game:'darts',item,throws:{vlad:[],alina:[]},hits:[]});
+export const newGallery=(id:number,turn:CharacterId):GalleryMatch=>({...base(id,turn),game:'gallery',shots:{vlad:[],alina:[]},hits:[],combo:{vlad:0,alina:0}});
 export const newJenga=(id:number,turn:CharacterId):JengaMatch=>({...base(id,turn),game:'jenga',rows:Array(12).fill(7),strain:0});
 export const DART_SECTORS=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
 export function dartPoints(x:number,y:number){const r=Math.hypot(x,y);if(r>1)return 0;if(r<=.037)return 50;if(r<=.093)return 25;
@@ -32,6 +35,12 @@ export function jengaRisk(m:JengaMatch,row:number,slot:number){
 }
 export function tableAction(m:TableMatch,role:CharacterId,c:Record<string,unknown>){
  if(m.finished||m.turn!==role||m.tick<m.readyAt||c.id!==m.id||c.sequence!==m.sequence)return false;
+ if(m.game==='gallery'){
+  if(c.type!=='table_throw'||typeof c.x!=='number'||typeof c.y!=='number'||!Number.isFinite(c.x)||!Number.isFinite(c.y)||Math.abs(c.x)>1||Math.abs(c.y)>1||m.shots[role].length>=GALLERY_ROUNDS)return false;
+  const hit=galleryContact(c.x,c.y,m.tick,m.sequence);m.combo[role]=hit.points?m.combo[role]+1:0;const points=hit.points?hit.points+Math.min(5,m.combo[role]-1)*2:0;
+  m.score[role]+=points;m.shots[role].push(points);m.hits.push({role,x:c.x,y:c.y,points,target:hit.target,tick:m.tick});m.sequence++;m.readyAt=m.tick+GALLERY_COOLDOWN;m.last=points?'Попадание: +'+points:'Промах';
+  m.finished=roles.every(r=>m.shots[r].length===GALLERY_ROUNDS);m.turn=other(role);return true;
+ }
  if(m.game==='darts'){
   if(c.type!=='table_throw'||typeof c.x!=='number'||typeof c.y!=='number'||!Number.isFinite(c.x)||!Number.isFinite(c.y)||Math.abs(c.x)>1||Math.abs(c.y)>1)return false;
   const arena=m.item===ARENA_DARTS_ITEM;
@@ -52,5 +61,5 @@ export function tableAction(m:TableMatch,role:CharacterId,c:Record<string,unknow
  if(m.sequence>=30||!m.rows.some((mask,row)=>bits(mask)>1&&row<m.rows.length-2)){m.finished=true;m.score={vlad:1,alina:1};m.last='Башня устояла · ничья';}
  return true;
 }
-export function recordTable(s:GameState,m:TableMatch){const h=m.game==='darts'?(s.dartsHistory??=[]):(s.jengaHistory??=[]);h.unshift({at:gameMinutes(s.clock),vlad:m.score.vlad,alina:m.score.alina,...(m.game==='darts'&&m.item===ARENA_DARTS_ITEM?{source:'arena' as const}:{})});if(h.length>60)h.length=60;}
-export function validTableHistory(v:unknown,game:'darts'|'jenga'):v is TableResult[]{return Array.isArray(v)&&v.length<=60&&v.every(r=>!!r&&Number.isSafeInteger(r.at)&&r.at>=0&&(r.source===undefined||game==='darts'&&r.source==='arena')&&roles.every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=(game==='darts'?900:1))&&(game==='darts'||r.vlad+r.alina>=1));}
+export function recordTable(s:GameState,m:TableMatch){const h=m.game==='darts'?(s.dartsHistory??=[]):m.game==='gallery'?(s.galleryHistory??=[]):(s.jengaHistory??=[]);h.unshift({at:gameMinutes(s.clock),vlad:m.score.vlad,alina:m.score.alina,...(m.game==='darts'&&m.item===ARENA_DARTS_ITEM?{source:'arena' as const}:{})});if(h.length>60)h.length=60;}
+export function validTableHistory(v:unknown,game:'darts'|'jenga'|'gallery'):v is TableResult[]{return Array.isArray(v)&&v.length<=60&&v.every(r=>!!r&&Number.isSafeInteger(r.at)&&r.at>=0&&(r.source===undefined||game==='darts'&&r.source==='arena')&&roles.every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=(game==='darts'?900:game==='gallery'?480:1))&&(game!=='jenga'||r.vlad+r.alina>=1));}

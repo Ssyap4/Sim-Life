@@ -23,10 +23,10 @@ export function buildArenaWingZone(id:ArenaZone){
   for(const side of [-1,1]){
    const x=side*1.03,z=-a.d/2+.36;
    if(id==='gallery'){
-    p([1.66,1.2,.12],[x,1.42,z],0x172b38);
+    p([1.75,1.35,.17],[x,1.42,z-.02],0x526d7b,softCube);p([1.66,1.2,.12],[x,1.42,z],0x172b38);p([1.53,.045,.045],[x,2.025,z+.09],0x74d3cf);p([1.53,.045,.045],[x,.82,z+.09],0x74d3cf);
     for(let i=0;i<3;i++)target(g,x+(i-1)*.48,1.40+(i%2)*.25,z+.10,.18,[0x417c9d,cream,0xe79b62]);
     p([1.52,.88,.36],[x,.48,a.d/2-.46],ink,softCube);
-    p([1.56,.09,.43],[x,.96,a.d/2-.46],a.color);
+    p([1.56,.09,.43],[x,.96,a.d/2-.46],a.color);p([.65,.10,.26],[x,1.04,a.d/2-.46],0x192f3e,softCube);p([.18,.06,.18],[x-.15,1.12,a.d/2-.46],0x70c7be,drum);p([.13,.05,.13],[x+.15,1.12,a.d/2-.46],0xf1bd76,drum);
    }else{
     if(id==='axes')for(let i=0;i<6;i++)p([1.63,.32,.11],[x,.57+i*.32,z],i%2?0xa58057:0xbd956a);
     target(g,x,1.49,z+.15,id==='darts'?.57:.68,id==='darts'?[0x243b42,0x9e5048,cream,0x3e776e,0xc65854]:id==='axes'?[0x845d3e,0xd4b385,0x936745,0xd4b385,0xa54e43]:[cream,0x353c44,0x4e83aa,0xb85d57,0xe9c663]);

@@ -137,6 +137,7 @@ const isValidState = (value: unknown): value is GameState => {
   if (state.billing !== undefined && !validBilling(state.billing)) return false;
   if (state.savings !== undefined && !validFamilyBudget(state.savings)) return false;
   if (state.relationship !== undefined && !validRelationship(state.relationship)) return false;
+  if(state.galleryHistory!==undefined&&!validTableHistory(state.galleryHistory,'gallery'))return false;
   if(state.dartsHistory!==undefined&&!validTableHistory(state.dartsHistory,'darts')||state.jengaHistory!==undefined&&!validTableHistory(state.jengaHistory,'jenga'))return false;
   if(state.poolHistory!==undefined&&!validPoolHistory(state.poolHistory))return false;
   if(state.hockeyHistory!==undefined&&!validHockeyHistory(state.hockeyHistory))return false;
@@ -614,7 +615,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         relationship: data.relationship ?? initialRelationship(),
         autonomy: data.autonomy ?? { ...INITIAL_AUTONOMY },
         personalCollections: data.personalCollections ?? {},
-        dartsHistory:data.dartsHistory??[],jengaHistory:data.jengaHistory??[],
+        dartsHistory:data.dartsHistory??[],jengaHistory:data.jengaHistory??[],...(data.galleryHistory!==undefined?{galleryHistory:data.galleryHistory}:{}) ,
         poolHistory:data.poolHistory??[],
         hockeyHistory:data.hockeyHistory??[],
         bowlingHistory:data.bowlingHistory??[],

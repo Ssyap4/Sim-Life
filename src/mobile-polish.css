@@ -595,3 +595,5 @@
 .cat-drag-mode{min-height:36px;border:1px solid #adbcaf;border-radius:8px;background:#eeeae0;color:#354b41;font-size:12px;touch-action:manipulation}.cat-drag-mode[aria-pressed=true]{background:#b7d7c6;border-color:#789f87}
 
 .agility-cue{min-height:36px;width:100%;touch-action:manipulation}.agility-cue.cue-ready{background:#b4d8bd;color:#244c34;border-color:#629a73}.agility-cue:disabled{opacity:.65}
+
+.gallery-board{position:relative;width:min(100%,360px,59dvh);aspect-ratio:4/3;margin:0 auto;border-radius:12px;overflow:hidden;touch-action:none;user-select:none;box-shadow:0 3px 12px #17292338}.gallery-board canvas{display:block;width:100%;height:100%;pointer-events:none}.manual-table .table-detail{white-space:pre-line}

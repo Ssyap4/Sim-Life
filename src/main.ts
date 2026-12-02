@@ -1174,7 +1174,7 @@ const feedback = needFeedback(document.querySelector<HTMLElement>('#need-gain')!
 const bowlingUI=createBowlingUI(document.querySelector<HTMLElement>('#manual-bowling')!,()=>active,command=>net.bowlingRoll(command),()=>net.social({type:'social_propose',action:'venueBowling',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
 const hockeyUI=createHockeyUI(document.querySelector<HTMLElement>('#manual-hockey')!,()=>active,command=>net.hockeyMove(command),()=>net.social({type:'social_propose',action:'venueHockey',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
 const poolUI=createPoolUI(document.querySelector<HTMLElement>('#manual-pool')!,()=>active,command=>net.poolShot(command),()=>net.social({type:'social_propose',action:'venueBilliards',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
-const tableUI=createTableUI(document.querySelector<HTMLElement>('#manual-table')!,()=>active,command=>net.tableAction(command),m=>net.social(m.game==='darts'?{type:'social_propose',action:m.item==='arena-darts'?'venueDarts':'leisureTogether',item:m.item==='arena-darts'?undefined:m.item,manual:true}:{type:'social_propose',action:'venueJenga',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
+const tableUI=createTableUI(document.querySelector<HTMLElement>('#manual-table')!,()=>active,command=>net.tableAction(command),m=>net.social(m.game==='gallery'?{type:'social_propose',action:'venueGallery',manual:true}:m.game==='darts'?{type:'social_propose',action:m.item==='arena-darts'?'venueDarts':'leisureTogether',item:m.item==='arena-darts'?undefined:m.item,manual:true}:{type:'social_propose',action:'venueJenga',manual:true}),()=>{if(active){const task=tasks.get(active);if(task)net.cancelTask(task.taskId);}});
 const connectionNotice=document.createElement('section');
 connectionNotice.className='connection-notice';
 connectionNotice.hidden=true;
@@ -1430,7 +1430,7 @@ const net = new LiveConnection({
   onMovieOfferClosed(inviteId,message) { invites.close(inviteId);notify(message); },
   onTaskEnded(role, taskId, outcome, message, effects) {
     const previous = tasks.get(role);
-    if(role===active&&previous?.taskId===taskId&&previous.paired?.manual){if(previous.paired.action==='venueJenga'||previous.paired.action==='venueDarts'||previous.paired.action==='leisureTogether')tableUI.complete(outcome==='completed');else if(previous.paired.action==='venueBilliards')poolUI.complete(outcome==='completed');else if(previous.paired.action==='venueHockey')hockeyUI.complete(outcome==='completed');else bowlingUI.complete(outcome==='completed');}
+    if(role===active&&previous?.taskId===taskId&&previous.paired?.manual){if(previous.paired.action==='venueJenga'||previous.paired.action==='venueDarts'||previous.paired.action==='venueGallery'||previous.paired.action==='leisureTogether')tableUI.complete(outcome==='completed');else if(previous.paired.action==='venueBilliards')poolUI.complete(outcome==='completed');else if(previous.paired.action==='venueHockey')hockeyUI.complete(outcome==='completed');else bowlingUI.complete(outcome==='completed');}
     if(previous?.taskId===taskId)lastTaskNotice.set(role,{message,at:performance.now()});
     if (previous?.taskId === taskId) {
       if (outcome === 'completed') {

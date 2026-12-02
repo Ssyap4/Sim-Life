@@ -16,7 +16,7 @@ test('PLAY ARENA is separate, accessible by paired car trip, all approaches are 
  const scene=createLocation('venue');try{assert.equal(scene.stations.size,STATIONS.venue.length);scene.animate?.(1);}finally{scene.dispose();}
 });
 test('all six venue games have real paired routes, shared outcome, one charge and memories',()=>{
- for(const id of (Object.keys(VENUE_GAMES) as VenueGame[]).filter(id=>id!=='venueDarts')){
+ for(const id of (Object.keys(VENUE_GAMES) as VenueGame[]).filter(id=>!['venueDarts','venueGallery'].includes(id))){
   const s=initialState();const command={type:'together' as const,action:id};assert.ok(cooperationDenial(s,'vlad',command));
   const trip=venueTogetherTrip(s,'vlad');assert.ok(trip.ok);const state=trip.state;
   state.characters.vlad.fun=state.characters.alina.fun=10;
