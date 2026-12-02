@@ -93,7 +93,7 @@ test('paid groceries awaiting collection are not proposed for a duplicate purcha
  assert.ok(updated.ordered>0);assert.equal(updated.missing,Math.max(0,row.missing-updated.ordered));assert.equal(updated.stock,0);
 });
 
-import {plannedRecipeAccess,actionableCookingPlan} from '../../src/shared/mealPlanning';
+import {plannedRecipeAccess,actionableCookingPlan,mealPlannerView} from '../../src/shared/mealPlanning';
 import {levelXP} from '../../src/shared/education';
 import {applyFoodAction} from '../food';
 import {LAKE_FISH,emptyFishing} from '../../src/shared/lake';
@@ -134,4 +134,17 @@ test('holiday and one real fish catch cannot generate purchases for multiple una
  const species=Object.keys(LAKE_FISH)[0] as keyof typeof LAKE_FISH;
  s.world.fishing=emptyFishing();s.world.fishing.fish.push({species,grams:LAKE_FISH[species].min,expires:gameMinutes(s.clock)+60});
  assert.deepEqual(actionableCookingPlan(s,lines),[{recipe:'lakeUkha',batches:1}]);
+});
+
+test('planner refresh projection ignores raw plant growth and sublevel XP but detects a changed forecast',()=>{
+ const s=initialState();assert.ok(s.garden);s.garden.installed=true;s.garden.equipment.kit=true;s.garden.drip=true;
+ s.garden.beds[0].plant={crop:'tomato',grown:0};
+ const before=JSON.stringify(mealPlannerView(s));
+ s.garden.beds[0].plant.grown+=1;
+ assert.equal(JSON.stringify(mealPlannerView(s)),before);
+ s.garden.beds[0].plant.remaining=5;
+ assert.notEqual(JSON.stringify(mealPlannerView(s)),before);
+ const grown=JSON.stringify(mealPlannerView(s));
+ s.garden.installed=false;
+ assert.notEqual(JSON.stringify(mealPlannerView(s)),grown);
 });

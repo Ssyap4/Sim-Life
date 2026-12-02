@@ -94,6 +94,15 @@ export function cookingShopping(state: Pick<GameState,'pantry'> & Partial<Pick<G
   });
 }
 
+/** Only information actually rendered in the shopping planner belongs in its
+ * refresh key. Raw greenhouse growth ticks and XP changes below a level
+ * threshold must not destroy a focused mobile touch target. */
+export function mealPlannerView(state:GameState){
+ return [state.mealPlan,!!state.garden?.installed,harvestForecast(state,3*1440),
+  freshFish(state).length,skillRank(state.education.characters.vlad.xp.cooking).level,
+  skillRank(state.education.characters.alina.xp.cooking).level,state.clock.day];
+}
+
 export type MealPlanState={version:number;lines:PlannedCooking[]};
 export type MealPlanCommand={type:'meal_plan_change';version:number;recipe:RecipeId;batches:number}|{type:'meal_plan_clear';version:number};
 export const initialMealPlan=():MealPlanState=>({version:0,lines:[]});

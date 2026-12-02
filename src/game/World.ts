@@ -3515,7 +3515,7 @@ export class World {
         }
         continue;
       }
-      const routineKey=routine.kind+':'+routine.startedAt+':'+(routine.training?'lesson:'+routine.training.command+':'+routine.training.role:routine.until)+':' +
+      const routineKey=routine.kind+':'+(routine.event??'')+':'+routine.startedAt+':'+(routine.training?'lesson:'+routine.training.command+':'+routine.training.role:routine.until)+':' +
         (routine.perch?.key??'')+':'+(routine.goal?.x??'')+':'+(routine.goal?.z??'')+
         ':'+(routine.equipment?.id??'')+':'+(routine.manualToy?.owner??'')+':'+routine.target+
         (routine.kind==='eat'?':'+station.point.x+':'+station.point.z+':'+station.yaw:'')+(routine.dogBed?.assisted?':assisted:'+Boolean(routine.dogBed.awaitingPlacement):'');

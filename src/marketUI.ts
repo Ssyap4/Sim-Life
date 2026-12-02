@@ -17,7 +17,7 @@ import type { CharacterId,GameState } from './shared/protocol';
 import { qualitySuffix } from './shared/foodQuality';
 import { addReadyFood, readyFoodName, readyFoodRemaining, readyFoodTableUsage, TABLE_READY_CAPACITY } from './shared/readyFood';
 
-import {plannedRecipeAccess,actionableCookingPlan,cookingShopping,harvestForecast,initialMealPlan,MAX_PLANNED_RECIPES,MAX_PLANNED_BATCHES,type MealPlanCommand} from './shared/mealPlanning';
+import {plannedRecipeAccess,actionableCookingPlan,cookingShopping,harvestForecast,mealPlannerView,initialMealPlan,MAX_PLANNED_RECIPES,MAX_PLANNED_BATCHES,type MealPlanCommand} from './shared/mealPlanning';
 import {recipeAvailability} from './shared/recipeAvailability';
 import {COOKING_ORDER} from './shared/cookingProgression';
 import {skillRank} from './shared/education';
@@ -70,7 +70,7 @@ export function createMarketUI(
   const householdView=(household:GameState)=>JSON.stringify([
     household.money,household.pantry,household.meals,household.takeout,
     household.petFood,household.petBowls,household.readyFood,household.ledger,household.gifts,household.world.deliveries,
-    household.mealPlan,household.garden,household.world.fishing,household.education.characters.vlad.xp.cooking,household.education.characters.alina.xp.cooking,
+    mealPlannerView(household),
     household.billing,household.foodTastes?.vlad?.favorites,household.foodTastes?.alina?.favorites,tastes?.role(),Math.floor(clockMinutes(household.clock)/30),
   ]);
   function cartFit(id?:string,delta=0):boolean {
