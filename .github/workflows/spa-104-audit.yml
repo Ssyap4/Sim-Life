@@ -1,7 +1,7 @@
-name: SPA 104 isolated final regression
+﻿name: SPA 104 isolated final regression
 on:
-  push:
-    branches: [qa/spa-104-regression]
+  pull_request:
+    branches: [feat/spa-wellness-104]
 permissions:
   contents: read
 jobs:
@@ -20,3 +20,4 @@ jobs:
       - run: npm run audit:furniture
       - run: node --test scripts/release-bundle.test.mjs
       - run: npm run build
+
