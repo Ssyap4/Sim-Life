@@ -67,3 +67,12 @@ test('one shared desktop cannot be used from two unrelated purchased desks',()=>
  s.furnishing.placed.shift();
  assert.equal(furnitureSource(s,2,'deskGames').ok,true);
 });
+
+test('autonomy does not offer seated table actions without an actual chair',()=>{
+ const s=initialState();s.autonomy.vlad='full';s.characters.vlad.comfort=20;s.characters.vlad.social=20;
+ s.furnishing.soldFixtures=['table'];s.furnishing.placed=[{id:1,sku:'table-family',finish:'sage',x:2.39,z:-2.22,rotation:0}];s.furnishing.nextId=2;
+ const offered=()=>autonomyCandidates(s,'vlad').filter(c=>c.command.type==='furniture_use'&&c.command.furnitureId===1&&c.command.action.startsWith('table'));
+ assert.equal(offered().length,0);
+ s.furnishing.placed.push({id:2,sku:'chair-dining',finish:'sage',x:2.39,z:-.91,rotation:2});
+ assert.ok(offered().length>0);
+});

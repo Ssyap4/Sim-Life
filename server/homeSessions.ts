@@ -14,7 +14,7 @@ import type { CatPerch } from '../src/shared/CatPerches';
 import { HOME_WORLD_FLOOR } from '../src/shared/district';
 import { taskAccessError } from '../src/shared/serviceAccess';
 import { LEISURE, isLeisureAction, isFreeLeisureRest, FREE_REST_SECONDS, freeRestReward } from '../src/shared/leisure';
-import { furnitureUseLocation, FURNITURE_ACTIONS, installedTvSeat } from '../src/shared/furnitureUse';
+import { furnitureUseLocation, FURNITURE_ACTIONS, installedTvSeat, hasHomeTvSeat } from '../src/shared/furnitureUse';
 import { FURNITURE_BY_ID } from '../src/shared/furniture';
 import WebSocket from 'ws';
 import {bathCare} from '../src/shared/vanity';
@@ -600,6 +600,8 @@ export function createHomeSessions(hooks: Hooks) {
     const command = plan.command;
     const food=(command.type==='movie'||command.type==='youtube')?command.food:undefined;
     if(food&&foodCount(hooks.state(),food)<roles.length){if(!automatic)error(initiator,'Недостаточно свежих порций');return;}
+    const sharedMedia=roles.length===2&&(command.type==='movie'||command.type==='youtube');
+    if(sharedMedia&&!hasHomeTvSeat(hooks.state(),true)){if(!automatic)error(initiator,'Нужен диван на двоих перед телевизором');return;}
     const material = command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined;
     const denial = command.type==='together'&&cooperation?cooperationDenial(hooks.state(),cooperation.from,command):taskAccessError(hooks.state(), command);
     if (denial) { if (!automatic) error(initiator, denial); return; }
@@ -648,10 +650,15 @@ export function createHomeSessions(hooks: Hooks) {
       pair=pairScenes(hooks.state(),cooperation.from,command)??undefined;
       if(!pair){error(initiator,'Не удалось найти подход после остановки движения');return;}
     }
+    const mediaPair=sharedMedia&&hooks.state().furnishing.soldFixtures?.includes('sofa')
+      ?pairScenes(hooks.state(),roles[0],{type:'together',action:command.type==='movie'?'film':'youtube',item:command.type==='movie'?command.genre:undefined}):undefined;
+    if(sharedMedia&&hooks.state().furnishing.soldFixtures?.includes('sofa')&&!mediaPair){
+      if(!automatic)error(initiator,'Не удалось найти два свободных подхода к дивану');return;
+    }
     for (const role of roles) {
       const reason = material && studyDenial(hooks.state(), role, material, hooks.gameTime());
       if (reason) { error(initiator, reason); return; }
-      let home = pair?.[role]??presentation(role, command);
+      let home = pair?.[role]??(mediaPair?{...mediaPair[role],pair:undefined}:presentation(role, command));
       if(home&&food&&mediaFoodKind(food)==='meal'){const state=hooks.state(),from=state.characters[role],obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),pickup=planWalk(from,dishPickupPoint(state,role),obstacles,HOME_WORLD_FLOOR);const onward=pickup&&planWalk(pickup.path.at(-1)??pickup.from,home.route.path.at(-1)??home.route.from,obstacles,HOME_WORLD_FLOOR);home=pickup&&onward?{...home,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650}:null;}
       if (!home) {
         const meal=command.type==='eat_takeout'||command.type==='eat'&&!command.drinkSeat&&!isGrillRecipe(command.recipe);
@@ -662,11 +669,19 @@ export function createHomeSessions(hooks: Hooks) {
       }
       // The table and its chair are distinct objects; direct chair rest
       // must not overlap a diner already occupying that chair (or vice versa).
-      const chairKey=(h:HomePresentation)=>h.chairId??(h.furnitureSeat&&h.furnitureId!==undefined&&['chair','stool','armchair','bench','ottoman'].includes(FURNITURE_BY_ID.get(hooks.state().furnishing.placed.find(i=>i.id===h.furnitureId)?.sku??'')?.shape??'')?h.furnitureId:undefined);
-      const chair=chairKey(home);
-      if(chair!==undefined&&([...sessions.values()].some(s=>s.participants.some(p=>p.role!==role&&p.packet.home&&chairKey(p.packet.home)===chair))||
-        participants.some(p=>p.packet.home&&chairKey(p.packet.home)===chair))){
-        if(!automatic)error(initiator,'Этот стул уже занят другим персонажем');return;
+      const conflict=(other:HomePresentation)=>{
+        const chairKey=(h:HomePresentation)=>h.chairId??(h.furnitureSeat&&h.furnitureId!==undefined&&['chair','stool','armchair','bench','ottoman'].includes(FURNITURE_BY_ID.get(hooks.state().furnishing.placed.find(i=>i.id===h.furnitureId)?.sku??'')?.shape??'')?h.furnitureId:undefined);
+        const chair=chairKey(home);
+        if(chair!==undefined&&chairKey(other)===chair)return true;
+        if(home.station==='officeChair'&&other.station==='officeChair')return true;
+        if(home.furnitureId===undefined||home.furnitureId!==other.furnitureId||!home.furnitureSeat||!other.furnitureSeat)return false;
+        const spec=FURNITURE_BY_ID.get(hooks.state().furnishing.placed.find(i=>i.id===home.furnitureId)?.sku??'');
+        return !!spec&&['sofa','corner'].includes(spec.shape)&&(spec.width<1.8||
+          (!!home.furniturePose&&!!other.furniturePose&&Math.hypot(home.furniturePose.x-other.furniturePose.x,home.furniturePose.z-other.furniturePose.z)<.48));
+      };
+      if([...sessions.values()].some(s=>s!==occupant&&s.participants.some(p=>p.role!==role&&p.packet.home&&conflict(p.packet.home)))||
+        participants.some(p=>p.packet.home&&conflict(p.packet.home))){
+        if(!automatic)error(initiator,'Это место уже занято другим персонажем');return;
       }
       const catReason=catHomeSeatError(hooks.state(),role,home);
       if(catReason){if(!automatic)error(initiator,catReason);return;}
@@ -752,7 +767,7 @@ export function createHomeSessions(hooks: Hooks) {
     const session: Session = { mediaOffset,plan: { ...plan, resource }, participants, started: now(), activeAt: null, study,freeRest,
       cooperation:cooperation?{...cooperation,moment:story}:undefined,
       duration:restDuration, arrivalReady:gate?new Set<CharacterId>():undefined, activate,
-      timer:gate?schedule(()=>{const first=participants[0];if(sessions.get(first.role)===session&&session.activeAt===null)cancel(first.role,'Не удалось добраться до места вдвоём. Освободите проход и повторите.',first.packet.taskId);},Math.max(45000,Math.round(travel*hooks.timeScale)+30000)):schedule(activate,Math.round(travel*hooks.timeScale)) };
+      timer:gate?schedule(()=>{const first=participants[0];if(sessions.get(first.role)===session&&session.activeAt===null)cancel(first.role,participants.length===2?'Не удалось добраться до места вдвоём. Освободите проход и повторите.':'Не удалось добраться до места. Освободи проход и повтори.',first.packet.taskId);},Math.max(45000,Math.round(travel*hooks.timeScale)+30000)):schedule(activate,Math.round(travel*hooks.timeScale)) };
     for (const participant of participants) {
       sessions.set(participant.role, session);
       hooks.all(participant.packet);
@@ -1055,6 +1070,7 @@ export function createHomeSessions(hooks: Hooks) {
       if(food&&foodCount(hooks.state(),food as MediaFood)<2)return error(socket,'Нужно две свежие порции');
       const denial = taskAccessError(hooks.state(), mediaCommand(genre as MediaGenre,food as MediaFood|undefined,selection as MediaSelection|undefined));
       if (denial) return error(socket, denial);
+      if(!hasHomeTvSeat(hooks.state(),true))return error(socket,'Нужен диван на двоих перед телевизором');
       if (!hooks.socket(otherRole(role))) return error(socket,'Второй игрок пока не в сети');
       if (invite||socialInvite) return error(socket,'Другое приглашение уже ждёт ответа');
       if (!available(role) || !available(otherRole(role)) || reserved('tv') || [role,otherRole(role)].some(r=>hooks.state().world.places[r]!=='home'))
@@ -1072,6 +1088,7 @@ export function createHomeSessions(hooks: Hooks) {
     const {from,genre,food,selection} = invite;
     const denial = taskAccessError(hooks.state(), mediaCommand(genre,food,selection));
     if (denial) return closeInvite(denial);
+    if(!hasHomeTvSeat(hooks.state(),true))return closeInvite('Нужен диван на двоих перед телевизором');
     if (!available(from) || !available(role) || reserved('tv') || [from,role].some(r=>hooks.state().world.places[r]!=='home')) {
       closeInvite('Кто-то занят или вышел из дома. Попробуйте ещё раз'); return;
     }
@@ -1128,6 +1145,7 @@ export function createHomeSessions(hooks: Hooks) {
     if (invite) {
       const reason = taskAccessError(hooks.state(), mediaCommand(invite.genre,invite.food));
       if (reason) closeInvite(reason);
+      else if(!hasHomeTvSeat(hooks.state(),true))closeInvite('Нужен диван на двоих перед телевизором');
     }
   }
 

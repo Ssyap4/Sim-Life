@@ -11,7 +11,7 @@ import { recipeAvailability,teaBreakCommand } from './recipeAvailability';
 import { BOOKS, type BookId } from './homeLife';
 import { COMPUTER_GAMES, VIDEO_CLIPS, type VideoClipId } from './computerGames';
 import { furnitureComfort } from './furnitureComfort';
-import { canFurniturePerform, furnitureSource } from './furnitureUse';
+import { canFurniturePerform, furnitureSource, diningLocation } from './furnitureUse';
 import { CALM_VARIANTS, THOUGHT_VARIANTS } from './thoughtNarrative';
 import type { CharacterId, GameState, TimedCommand } from './protocol';
 
@@ -63,7 +63,7 @@ export function autonomyCandidates(state: GameState, role: CharacterId): AutoCho
     // Installed replacements are real stations. No ghost use of a sold
     // starter couch, desk or table and no fixed number of purchased items.
     for(const item of [...state.furnishing.placed].sort((a,b)=>furnitureComfort(b.sku)-furnitureComfort(a.sku))){
-      if(!isNotebookDesk(item.sku)&&furnitureSource(state,item.id,action).ok)
+      if(!isNotebookDesk(item.sku)&&furnitureSource(state,item.id,action).ok&&(!action.startsWith('table')||diningLocation(state,role,item.id)?.seated))
         offer(need,{type:'furniture_use',furnitureId:item.id,action},reason);
     }
   };
@@ -131,7 +131,7 @@ export function autonomyCandidates(state: GameState, role: CharacterId): AutoCho
           if(!state.furnishing.soldFixtures?.includes('bookcase'))
             offer(need,{type:'read_book',book:'prince'},'Есть настроение почитать.');
           else for(const item of state.furnishing.placed){
-            if(canFurniturePerform(item,'read_book'))
+            if(furnitureSource(state,item.id,'read_book').ok)
               offer(need,{type:'furniture_use',furnitureId:item.id,action:'read_book',book:'prince'},
                 'Почитаю что-нибудь на свободном месте.');
           }

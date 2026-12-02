@@ -38,3 +38,13 @@ Remaining: legacy ordinary meal sessions do not yet share the new per-chair rese
 - Kitchen serving, leftovers and washing dishes use a shared exact-stop route planner. It resolves the installed tabletop or legitimate counter fallback, checks access to all stops, and rejects blocked targets rather than snapping to an arbitrary nearby point. Table layout changes or newly inaccessible kitchen stops cancel the legacy errand. Existing safe walking recovery remains unchanged.
 - TypeScript checks passed. First focused regression: 29/29. Two newly added meal/grill tests: 2/2 (including real two-player WebSocket reservation, incorrect/stale/duplicate arrival acknowledgements, cancellation, exact portion and dish counts). Final kitchen/dish/leftovers regression: 19/19, including production solo arrival barrier and exact-stop geometry test. These runs overlap; not a full regression.
 - Remaining: manual mobile browser verification of actual meal and kitchen animations, broader action-route audit (especially non-kitchen legacy tasks and joint actions), physical-device performance. The food stock model still uses a shared household tabletop rather than per-table inventories. The protocol is a client arrival acknowledgement, not independent authoritative proof of every rendered step. No production deployment or real save change.
+
+## Phase 4 — shared media seating and autonomy
+
+- Movie/YouTube invitations now require a compatible two-person sofa both when offered and accepted. Pending invitations are rechecked if the seating changes.
+- Replacement-sofa media sessions use the existing pair route planner to select the same physically compatible sofa with separate seats and approaches, rather than independently choosing the first sofa.
+- Single-seat sofas cannot be shared across separate TV/rest sessions with different resource keys. Existing two-person sofa seating remains usable by different residents, with a pose-distance conflict check.
+- Autonomy no longer proposes seated purchased-table actions without a reachable correctly oriented chair. Reading suggestions use the shared furniture source check.
+- Solo arrival timeout now uses a solo-specific message.
+- TypeScript passed; focused regression 42/43 initially. The failed new fixture placed the wide sofa outside the viewing cone; corrected fixture placement without relaxing production geometry. Both focused shared-media/seat-conflict tests then passed (2/2). No full regression.
+- Remaining: manual mobile browser verification of both residents, wider autonomy/legacy idle and non-media shared-action audit. No production deployment or real save change.

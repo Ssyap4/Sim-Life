@@ -368,3 +368,36 @@ test('solo arrival barrier starts only after the owner arrives and preserves foo
   r.advance(120000);assert.equal(r.state().takeout.pizzaCheese,1);assert.ok(r.packets.some(p=>p.type==='task_ended'&&p.outcome==='cancelled'));
  }finally{r.s.dispose();}
 });
+
+test('shared film invitation skips a one-seat sofa and uses a common two-seat replacement',()=>{
+ const r=rig(2,true,true,true);
+ try{
+  const s=r.state();s.furnishing.soldFixtures=['sofa'];
+  s.furnishing.placed=[{id:1,sku:'sofa-micro',finish:'sage',x:-2.36,z:2.02,rotation:2}];s.furnishing.nextId=2;
+  r.s.invitation('vlad',r.sockets.vlad,{type:'movie_invite',genre:'comedy'});
+  assert.ok(!r.packets.some(p=>p.type==='movie_offer'));
+  assert.ok(r.packets.some(p=>p.type==='error'&&p.reason.includes('двоих')));
+  s.furnishing.placed[0].z=4.2; s.furnishing.placed.push({id:2,sku:'sofa-nord',finish:'sage',x:-2.36,z:2.02,rotation:2});s.furnishing.nextId=3;
+  r.invite('youtube');
+  const tasks=r.packets.filter((p):p is Extract<ServerPacket,{type:'task_started'}>=>p.type==='task_started');
+  assert.equal(tasks.length,2);
+  assert.ok(tasks.every(p=>p.home?.furnitureId===2));
+  assert.notDeepEqual(tasks[0].home?.furniturePose,tasks[1].home?.furniturePose);
+  r.s.confirmArrival(tasks[0].role,r.sockets[tasks[0].role],tasks[0].taskId,tasks[0].arrivalGroup);
+  r.advance(10000);assert.ok(!r.packets.some(p=>p.type==='task_active'));
+  r.s.confirmArrival(tasks[1].role,r.sockets[tasks[1].role],tasks[1].taskId,tasks[1].arrivalGroup);
+  assert.equal(r.packets.filter(p=>p.type==='task_active').length,2);
+ }finally{r.s.dispose();}
+});
+test('single-seat replacement cannot be occupied by TV viewer and independent resting resident',()=>{
+ const r=rig(2,true,true,true);
+ try{
+  const s=r.state();s.furnishing.soldFixtures=['sofa'];
+  s.furnishing.placed=[{id:1,sku:'sofa-micro',finish:'sage',x:-2.36,z:2.02,rotation:2}];s.furnishing.nextId=2;
+  assert.ok(r.s.start(['vlad'],planTask({type:'free_tv'})!,r.sockets.vlad));
+  assert.ok(!r.s.start(['alina'],planTask({type:'furniture_use',furnitureId:1,action:'sofaRest'})!,r.sockets.alina));
+  assert.ok(r.packets.some(p=>p.type==='error'&&p.reason.includes('занят')));
+  r.s.cancel('vlad','cancel');
+  assert.ok(r.s.start(['alina'],planTask({type:'furniture_use',furnitureId:1,action:'sofaRest'})!,r.sockets.alina));
+ }finally{r.s.dispose();}
+});
