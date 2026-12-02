@@ -83,7 +83,8 @@ import { openServerFiles } from './storage';
 import { planTask, evaluateTask, type TaskPlan } from './tasks';
 import { createHomeSessions, usesHomeSession } from './homeSessions';
 import { gains } from './needs';
-import { dirtyDishStops } from '../src/shared/dirtyDishes';
+import { isKitchenErrand,kitchenErrandPlan } from '../src/shared/kitchenErrand';
+import { diningSurface } from '../src/shared/diningSurface';
 import { advanceLife } from './life';
 import { expireReadyFood, readyFoodName } from '../src/shared/readyFood';
 import { CLOCK_SYNC_MS, GAME_MINUTES_PER_REAL_SECOND } from '../src/shared/life';
@@ -959,6 +960,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget,true):
       evaluateTask(fitnessRoute?.ok?fitnessRoute.state:state, role, plan.command);
     if (!validation.ok) { if(!automatic) packet(socket, { type: 'error', reason: validation.reason }); return; }
+    const errand=plan.command.type==='act'&&isKitchenErrand(plan.command.actionId)?kitchenErrandPlan(state,role,plan.command.actionId):undefined;
+    if(errand===null){if(!automatic)packet(socket,{type:'error',reason:'Освободи проход к столу, холодильнику или раковине'});return;}
     if (occupied) stopTask(occupied.role, 'Место освободилось для игрока');
     for (const [resident, routine] of leisure) {
       const resource = routine.activity === 'computer' ? 'desk' : 'pet:' + routine.activity;
@@ -992,15 +995,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const cookBudget = plan.command.type === 'cook' ? 19_000 : 0;
     // Dishwashing makes an actual collection trip past the dirty tables and
     // back to the kitchen. Never end the timer before the actor reaches sink.
-    const dishStops = plan.command.type === 'act' && plan.command.actionId === 'kitchenDishes'
-      ? dirtyDishStops(state.dirtyDishes, role,state) : [];
-    const dishPath = [position, ...dishStops, KITCHEN_WORK.dishes.position];
-    const dishDistance = dishPath.slice(1).reduce((sum, p, index) => {
-      const prev = dishPath[index];
-      return sum + Math.hypot(p.x - prev.x, p.z - prev.z);
-    }, 0);
-    const dishBudget = dishStops.length
-      ? Math.round(dishDistance / HOME_WALK_SPEED * 1000 + dishStops.length * 1500 + 8500) : 0;
+    const dishBudget=errand?Math.round(errand.distance/HOME_WALK_SPEED*1000+errand.stops.length*1500+8500):0;
     const personalCare = plan.command.type === 'act' && Object.hasOwn(BATH_ACTIONS, plan.command.actionId);
     const bathRoute=bath?dogBathPlan(state,role):null;
     if(bath&&!bathRoute){if(!automatic) packet(socket,{type:'error',reason:'Нет свободного подхода к ванной'});return;}
@@ -1825,7 +1820,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
               const c=task.plan.command;
               const direct=moved&&('furnitureId' in c&&c.furnitureId===moved.id||task.plan.resource==='furniture:'+moved.id);
               const crossing=routeHitsLayout({from:before.characters[resident],path:[]},block);
-              if(direct||crossing||c.type==='sleep_approach'&&fixture==='bed'&&c.bed==='starter'||taskAccessError(state,c))stopTask(resident,'Мебель переставлена — место занятия изменилось');
+              const kitchenChanged=c.type==='act'&&isKitchenErrand(c.actionId)&&(!kitchenErrandPlan(state,resident,c.actionId)||JSON.stringify(diningSurface(before))!==JSON.stringify(diningSurface(state)));
+              if(direct||crossing||kitchenChanged||c.type==='sleep_approach'&&fixture==='bed'&&c.bed==='starter'||taskAccessError(state,c))stopTask(resident,'Мебель переставлена — место занятия изменилось');
             }
             const rest=leisure.get(resident);
             if(rest&&(routeHitsLayout(leisureRoute(resident,now),block)||fixture==='sofa'&&rest.activity==='tv'||fixture==='desk'&&rest.activity==='computer'))stopLeisure(resident,now);

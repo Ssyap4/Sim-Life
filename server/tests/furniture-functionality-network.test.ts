@@ -173,3 +173,50 @@ test('bought chair is reserved by the actual diner, and sale interrupts the exac
   assert.ok(files.load().characters.vlad.energy<=40);
  }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('regular meals reserve their actual chair and only consume food after valid arrival',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-life-meal-arrival-')),files=openServerFiles(dir);
+ const s=files.load();s.furnishing.soldFixtures=['table'];
+ s.furnishing.placed=[{id:1,sku:'table-haven',finish:'sage',x:2.39,z:-2.22,rotation:0},{id:2,sku:'chair-mellow',finish:'sage',x:2.39,z:-.91,rotation:2}];s.furnishing.nextId=3;
+ s.autonomy={vlad:'off',alina:'off'};s.characters.vlad.hunger=20;s.meals.omelette=2;addReadyFood(s,'meal','omelette',2,'table');files.save(s);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.01,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const sockets:WebSocket[]=[];
+ try{
+  const v=await joinServer(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await joinServer(server.port,'alina',files.access.alina);sockets.push(a);
+  const observed:ServerPacket[]=[];v.on('message',raw=>observed.push(JSON.parse(raw.toString())));
+  const send=(ws:WebSocket,c:object)=>ws.send(JSON.stringify(c));
+  const command={type:'eat',recipe:'omelette'} as const;
+  const start=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='eat');
+  send(v,command);const task=await start;assert.equal(task.type,'task_started');
+  assert.equal(task.home?.furnitureId,1);assert.equal(task.home?.chairId,2);assert.equal(task.arrivalGroup,-task.taskId);
+  const denied=next(a,p=>p.type==='error');send(a,command);
+  assert.match((await denied as Extract<ServerPacket,{type:'error'}>).reason,/занят/);
+  const deniedRest=next(a,p=>p.type==='error');send(a,{type:'furniture_use',furnitureId:2,action:'officeChairSit'});
+  assert.match((await deniedRest as Extract<ServerPacket,{type:'error'}>).reason,/занят/);
+  send(a,{type:'pair_arrival',taskId:task.taskId,group:task.arrivalGroup});
+  send(v,{type:'pair_arrival',taskId:task.taskId+1,group:task.arrivalGroup});
+  await new Promise(r=>setTimeout(r,700));
+  assert.equal(files.load().meals.omelette,2);assert.equal(files.load().dirtyDishes.table,0);assert.equal(files.load().characters.vlad.hunger,20);
+  assert.ok(!observed.some(p=>(p.type==='task_active'||p.type==='task_ended')&&p.taskId===task.taskId));
+  const cancelled=next(v,p=>p.type==='task_ended'&&p.taskId===task.taskId&&p.outcome==='cancelled');
+  send(v,{type:'cancel_task',taskId:task.taskId});await cancelled;
+  const again=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='eat');
+  send(v,command);const current=await again;assert.equal(current.type,'task_started');
+  send(v,{type:'pair_arrival',taskId:task.taskId,group:task.arrivalGroup});
+  await new Promise(r=>setTimeout(r,200));assert.equal(files.load().meals.omelette,2);
+  const active=next(v,p=>p.type==='task_active'&&p.taskId===current.taskId);
+  const complete=next(v,p=>p.type==='task_ended'&&p.taskId===current.taskId);
+  send(v,{type:'pair_arrival',taskId:current.taskId,group:current.arrivalGroup});
+  send(v,{type:'pair_arrival',taskId:current.taskId,group:current.arrivalGroup});
+  await active;const done=await complete;assert.equal(done.type,'task_ended');assert.equal(done.outcome,'completed');
+  assert.equal(files.load().meals.omelette,1);assert.equal(files.load().dirtyDishes.table,1);assert.ok(files.load().characters.vlad.hunger>20);
+  assert.equal(observed.filter(p=>p.type==='task_active'&&p.taskId===current.taskId).length,1);
+  const meal=next(a,p=>p.type==='task_started'&&p.role==='alina'&&p.command.type==='eat');
+  send(a,command);const third=await meal;assert.equal(third.type,'task_started');assert.equal(third.home?.chairId,2);
+  const removed=next(a,p=>p.type==='task_ended'&&p.taskId===third.taskId&&p.outcome==='cancelled');
+  send(v,{type:'furniture_sell',id:2});await removed;
+  send(a,{type:'pair_arrival',taskId:third.taskId,group:third.arrivalGroup});
+  await new Promise(r=>setTimeout(r,400));assert.equal(files.load().meals.omelette,1);assert.equal(files.load().dirtyDishes.table,1);
+ }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

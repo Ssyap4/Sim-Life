@@ -124,7 +124,7 @@ const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&comma
 
 export function usesHomeSession(command: TimedCommand): boolean {
   return snowSoloTub(command)||!!resortSoloRest(command)||command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
-    (command.type === 'eat' && (isGrillRecipe(command.recipe)||!!command.drinkSeat)) || command.type === 'act' &&
+    command.type === 'eat' || command.type === 'eat_takeout' || command.type === 'act' &&
     (Object.hasOwn(BATH_ACTIONS, command.actionId) ||
       ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo'].includes(command.actionId));
 }
@@ -351,6 +351,18 @@ export function createHomeSessions(hooks: Hooks) {
       if(station==='officeChair'&&[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='officeChair')))return null;
       const pickup=walk(from,dishPickupPoint(state,role));const onward=pickup&&walk(pickup.path.at(-1)??pickup.from,homeSeat(station,role).approach);
       return pickup&&onward&&{station,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650};}
+    if(command.type==='eat_takeout'||command.type==='eat'&&!isGrillRecipe(command.recipe)){
+      const state=hooks.state();
+      const purchased=command.furnitureId!==undefined||state.furnishing.soldFixtures?.includes('table');
+      if(purchased){
+        const seat=diningLocation(state,role,command.furnitureId);
+        if(!seat)return null;
+        return {station:'furniture',route:seat.route,furnitureId:seat.item.id,chairId:seat.chairId,
+          furniturePose:seat.pose,furnitureSeat:seat.seated};
+      }
+      const route=walk(from,homeSeat('table',role).approach);
+      return route&&{route,station:'table'};
+    }
     if (command.type === 'cook' || command.type === 'eat') {
       if(command.type==='cook'&&!isGrillRecipe(command.recipe)){
         const pantry=walk(from,stationById('home','fridge')!.approach);
@@ -444,7 +456,10 @@ export function createHomeSessions(hooks: Hooks) {
         const message = completeStudy(state, role, session.study!.material, Math.floor(hooks.gameTime()));
         state.revision++;
         return { ok: true as const, state, message };
-      })() : evaluateTask(next, role, session.plan.command, session.participants.length === 2);
+      })() : evaluateTask(next, role, (packet.home?.furnitureId!==undefined&&
+        (session.plan.command.type==='eat'||session.plan.command.type==='eat_takeout'))
+        ? {...session.plan.command,furnitureId:packet.home.furnitureId}
+        : session.plan.command, session.participants.length === 2);
       if (!result.ok) { end(session, 'failed', result.reason); return; }
       const route = packet.home!.route;
       const seat = packet.home!.station;
@@ -639,6 +654,8 @@ export function createHomeSessions(hooks: Hooks) {
       let home = pair?.[role]??presentation(role, command);
       if(home&&food&&mediaFoodKind(food)==='meal'){const state=hooks.state(),from=state.characters[role],obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),pickup=planWalk(from,dishPickupPoint(state,role),obstacles,HOME_WORLD_FLOOR);const onward=pickup&&planWalk(pickup.path.at(-1)??pickup.from,home.route.path.at(-1)??home.route.from,obstacles,HOME_WORLD_FLOOR);home=pickup&&onward?{...home,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650}:null;}
       if (!home) {
+        const meal=command.type==='eat_takeout'||command.type==='eat'&&!command.drinkSeat&&!isGrillRecipe(command.recipe);
+        if(meal){if(!automatic)error(initiator,'Поставь обеденный стол, к которому можно подойти');return;}
         const tableAction=command.type==='furniture_use'&&['tableRest','tableTalk','tablePlan'].includes(command.action);
         if (!automatic) error(initiator,tableAction?'Поставь рядом доступный стул лицом к столу':'Не удалось найти свободный маршрут');
         return;

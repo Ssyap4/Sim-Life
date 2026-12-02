@@ -98,7 +98,8 @@ import { StableModelParts } from './StableModelParts';
 import { petStepPace } from './PetMotion';
 import { subtleHaptic } from '../mobileHaptics';
 import { Actor, type DomesticMotion } from './Actor';
-import { dirtyDishStops, type DishStation } from '../shared/dirtyDishes';
+import { kitchenErrandPlan } from '../shared/kitchenErrand';
+import { type DishStation } from '../shared/dirtyDishes';
 import { diningSurface, tabletopPoint } from '../shared/diningSurface';
 import { mealServingScale } from './MealGesture';
 import { ceramicPlate, selectIndoorDish } from './MealArt';
@@ -1390,6 +1391,19 @@ export class World {
           actor.setFurniturePose('work',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw,this.placedDeskKeys(home.furnitureId));
         }else actor.faceTowards(new THREE.Vector3(pose.x,0,pose.z));
         if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);return;}
+        if(command.type==='eat'||command.type==='eat_takeout'){
+          const table=this.household?.furnishing.placed.find(i=>i.id===home.furnitureId);
+          const info=table&&FURNITURE_BY_ID.get(table.sku);
+          if(table&&info){
+            if(!home.furnitureSeat){actor.setPose('idle');actor.faceTowards(new THREE.Vector3(table.x,0,table.z));}
+            const yaw=table.rotation*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw);
+            const dx=pose.x-table.x,dz=pose.z-table.z,near=servingOffset(info.width,info.depth,dx*c-dz*s,dx*s+dz*c);
+            const dish=command.type==='eat_takeout'?command.item:command.recipe;
+            const plate=this.showMeal(role,table.x+near.x*c+near.z*s,info.height+.025,table.z-near.x*s+near.z*c,dish);
+            actor.playActivity('eat',plate,dish);
+          }
+          return;
+        }
         if(command.type==='vanity_care'){actor.playVanity(command.care);const started=this.careElapsed.get(role);if(started!==undefined)actor.syncCareElapsed(started);if(this.inspected===role)this.careReframe=role;return;}
         if(command.type==='read_book'||study?.channel==='book')actor.playDomesticActivity('read');
         if(study?.channel==='practice')actor.playDomesticActivity('journal');
@@ -1426,6 +1440,11 @@ export class World {
       else if (study?.channel === 'practice') actor.playDomesticActivity('journal');
       else if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){actor.finishActivity();actor.playResortDrink(command.type==='cook'?0x9b6332:0x75462f,true);}
       else if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);}
+      else if(station==='table'&&(command.type==='eat'||command.type==='eat_takeout')){
+        const dish=command.type==='eat_takeout'?command.item:command.recipe;
+        const plate=this.showMeal(role,seat.position.x+(role==='vlad'?-.59:.59),DINING_TOP+.014,seat.position.z,dish);
+        actor.playActivity('eat',plate,dish);
+      }
       else if (station === 'yardTable' && command.type === 'eat') {
         const point=this.showMeal(role, seat.position.x, DINING_TOP, HOME_PLACEMENTS.yardTable.z + .22, command.recipe);
         actor.playActivity('eat',point,command.recipe);
@@ -2118,21 +2137,23 @@ export class World {
             batch.portions>0 && batch.expiresAt>gameMinutes(this.household!.clock))) return false;
         const actor=this.actors[role];
         const fridge=stationById('home','fridge')!;
-        return this.walkTo(role,fridge.approach,()=>{
+        const route=kitchenErrandPlan(this.household,role,'kitchenServe');if(!route)return false;
+        return this.walkTo(role,route.stops[0],()=>{
           if(!current())return;
           actor.faceTowards(new THREE.Vector3(fridge.center.x,.93,fridge.center.z));
           actor.playDomesticActivity('reach');
           this.preparations.set(role,{remaining:.7,next:()=>{
             if(!current())return;
             actor.carryFoodContainer();
-            void this.walkTo(role,homeSeat('table',role).approach,()=>{
+            void this.walkTo(role,route.stops[1],()=>{
               if(!arrived())return;
               actor.hideFoodContainer();
-              actor.faceTowards(new THREE.Vector3(HOME_PLACEMENTS.table.x,.9,HOME_PLACEMENTS.table.z));
+              const top=diningSurface(this.household!);
+              actor.faceTowards(new THREE.Vector3(top.x,top.height,top.z));
               actor.playDomesticActivity('tidy');
-            });
+            },true);
           }});
-        });
+        },true);
       }
       if (command.actionId === 'kitchenLeftovers') {
         // Pick up REAL table portions, walk them to the fridge, and only
@@ -2141,26 +2162,29 @@ export class World {
             batch.portions>0 && batch.expiresAt>gameMinutes(this.household!.clock))) return false;
         const actor=this.actors[role];
         const fridge=stationById('home','fridge')!;
-        return this.walkTo(role,homeSeat('table',role).approach,()=>{
+        const route=kitchenErrandPlan(this.household,role,'kitchenLeftovers');if(!route)return false;
+        return this.walkTo(role,route.stops[0],()=>{
           if(!current())return;
+          const top=diningSurface(this.household!);actor.faceTowards(new THREE.Vector3(top.x,top.height,top.z));
           actor.playDomesticActivity('reach');
           this.preparations.set(role,{remaining:.75,next:()=>{
             if(!current())return;
             actor.carryFoodContainer();
-            void this.walkTo(role,fridge.approach,()=>{
+            void this.walkTo(role,route.stops[1],()=>{
               if(!arrived())return;
               actor.hideFoodContainer();
               actor.faceTowards(new THREE.Vector3(fridge.center.x,.93,fridge.center.z));
               actor.playDomesticActivity('tidy');
-            });
+            },true);
           }});
-        });
+        },true);
       }
       if (command.actionId === 'kitchenDishes') {
         // One errand collects plates at the used tables, then brings them to
         // the kitchen sink. Both players see the same server-backed counters.
-        const stops = this.household ? dirtyDishStops(this.household.dirtyDishes, role,this.household) : [];
-        if (!stops.length) return false;
+        const route=this.household&&kitchenErrandPlan(this.household,role,'kitchenDishes');
+        if(!route||route.stops.length<2)return false;
+        const stops=route.stops.slice(0,-1);
         const actor = this.actors[role];
         const sink = KITCHEN_WORK.dishes;
         const visit = (index: number): boolean => {
@@ -2171,7 +2195,7 @@ export class World {
               const target = new THREE.Vector3().copy(sink.target);
               actor.faceTowards(target);
               actor.playDomesticActivity('dishes', target);
-            });
+            },true);
           }
           return this.walkTo(role, stops[index], () => {
             if (!current()) return;
@@ -2181,7 +2205,7 @@ export class World {
               actor.carryDirtyPlate();
               visit(index + 1);
             } });
-          });
+          },true);
         };
         const started = visit(0);
         if (started) this.dishTasks.add(role);
@@ -3018,11 +3042,11 @@ export class World {
     return new THREE.Vector3(x,y+.08,z);
   }
 
-  walkTo(role: CharacterId, target: { x: number; z: number }, onArrive = () => {}): boolean {
+  walkTo(role: CharacterId, target: { x: number; z: number }, onArrive = () => {}, exact=false): boolean {
     const actor = this.actors[role];
     const obstacles = this.currentObstacles();
     const from = nearestClearPoint(actor.root.position, obstacles, floorFor(this.place));
-    const to = nearestClearPoint(target, obstacles, floorFor(this.place));
+    const to = exact?(pointIsClear(target,obstacles,floorFor(this.place))?target:null):nearestClearPoint(target, obstacles, floorFor(this.place));
     const routeStarted=diagnostics.start();
     let path = from && to ? findRoute(from, to, obstacles, floorFor(this.place)) : null;
     if(this.place==='spa'&&from&&to){

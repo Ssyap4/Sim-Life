@@ -35,10 +35,13 @@ export function tabletopPoint(top:DiningSurface,x:number,z:number){
     z:top.z-x*Math.sin(yaw)+z*Math.cos(yaw)};
 }
 /** Dirty dish pickup always follows the visible tabletop or kitchen sink. */
-export function dishPickupPoint(state:GameState,role:CharacterId):Point{
+export function reachableDishPickupPoint(state:GameState,role:CharacterId):Point|null{
   const surface=diningSurface(state);
   if(surface.kind==='starter')return homeSeat('table',role).approach;
   if(surface.kind==='counter')return KITCHEN_WORK.dishes.position;
   const target=furnitureUseLocation(state,role,surface.furnitureId!,'tableRest');
-  return target?.route.path.at(-1)??target?.route.from??KITCHEN_WORK.dishes.position;
+  return target?.route.path.at(-1)??target?.route.from??null;
+}
+export function dishPickupPoint(state:GameState,role:CharacterId):Point{
+  return reachableDishPickupPoint(state,role)??KITCHEN_WORK.dishes.position;
 }

@@ -220,3 +220,27 @@ test('Production solo arrival barrier: dishes and another domestic action never 
   }
  }finally{vlad?.terminate();alina?.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {kitchenErrandPlan} from '../../src/shared/kitchenErrand';
+import {diningSurface} from '../../src/shared/diningSurface';
+import {stationById} from '../../src/shared/locations';
+test('kitchen errands follow a replacement tabletop, never the sold fixture or a snapped destination',()=>{
+ const s=initialState();
+ s.dirtyDishes={table:2,yardTable:1};
+ for(const role of ['vlad','alina'] as const){
+  const dishes=kitchenErrandPlan(s,role,'kitchenDishes');assert.ok(dishes);
+  assert.deepEqual(dishes.stops,[homeSeat('table',role).approach,homeSeat('yardTable',role).approach,KITCHEN_WORK.dishes.position]);
+ }
+ s.furnishing.soldFixtures=['table'];
+ s.furnishing.placed=[{id:1,sku:'table-haven',finish:'sage',x:2.39,z:-2.22,rotation:0}];s.furnishing.nextId=2;
+ const serve=kitchenErrandPlan(s,'vlad','kitchenServe');assert.ok(serve);
+ assert.deepEqual(serve.stops[0],stationById('home','fridge')!.approach);
+ assert.notDeepEqual(serve.stops[1],homeSeat('table','vlad').approach);
+ const leftover=kitchenErrandPlan(s,'vlad','kitchenLeftovers');assert.ok(leftover);
+ assert.deepEqual(leftover.stops,[serve.stops[1],serve.stops[0]]);
+ s.furnishing.placed=[];
+ assert.equal(diningSurface(s).kind,'counter');
+ assert.deepEqual(kitchenErrandPlan(s,'vlad','kitchenServe')?.stops[1],KITCHEN_WORK.dishes.position);
+ s.furnishing.placed=[{id:2,sku:'table-family',finish:'sage',x:KITCHEN_WORK.dishes.position.x,z:KITCHEN_WORK.dishes.position.z,rotation:0}];
+ assert.equal(kitchenErrandPlan(s,'vlad','kitchenDishes'),null);
+});

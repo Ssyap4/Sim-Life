@@ -177,3 +177,12 @@ test('a nearby chair on the other side of a wall is not a dining seat',()=>{
  assert.equal(table.chairId,undefined);
  assert.equal(evaluateTask(s,'vlad',{type:'furniture_use',furnitureId:1,action:'tableRest'}).ok,false);
 });
+
+test('grilled food remains at the yard table when the indoor table was sold',()=>{
+ const s=initialState();s.furnishing.soldFixtures=['table'];
+ s.meals.grillChicken=2;addReadyFood(s,'meal','grillChicken',2,'table');
+ const result=evaluateTask(s,'vlad',{type:'eat',recipe:'grillChicken'});
+ assert.ok(result.ok);assert.equal(result.state.meals.grillChicken,1);assert.equal(result.state.dirtyDishes.yardTable,1);assert.equal(result.state.dirtyDishes.table,0);
+ s.furnishing.placed=[install('table-family',1,2.39,-2.22)];
+ assert.equal(evaluateTask(s,'vlad',{type:'eat',recipe:'grillChicken',furnitureId:1}).ok,false);
+});

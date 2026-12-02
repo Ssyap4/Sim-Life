@@ -391,6 +391,10 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
   if (command.type === 'pet_action') return command.action==='bedTogether'&&command.placement?assistedDogBedResult(state,role,command.placement):applyPetAction(state, role, command.pet, command.action);
   if (command.type==='eat'||command.type==='eat_takeout'){
     if(command.type==='eat'&&command.drinkSeat){if(!isHomeDrink(command.recipe)||!isDrinkSeat(command.drinkSeat)||state.world.places[role]!=='home'||(command.furnitureId===undefined&&state.furnishing.soldFixtures?.includes(command.drinkSeat as 'sofa'|'officeChair'|'table')))return {ok:false,reason:'Место для напитка недоступно'};const seat=command.furnitureId===undefined?null:command.drinkSeat==='table'?diningLocation(state,role,command.furnitureId):furnitureUseLocation(state,role,command.furnitureId,command.drinkSeat==='sofa'?'sofaRest':'officeChairSit');if(command.furnitureId!==undefined&&(!seat||command.drinkSeat==='table'&&(!('seated' in seat)||!seat.seated)))return {ok:false,reason:'Место для напитка недоступно'};const result=applyFoodAction(state,role,{type:'eat',recipe:command.recipe,drinkSeat:command.drinkSeat});if(result.ok&&seat)Object.assign(result.state.characters[role],seat.route.path.at(-1)??seat.route.from,{pose:'sit'});return result;}
+    if(command.type==='eat'&&isGrillRecipe(command.recipe)){
+      if(command.furnitureId!==undefined)return {ok:false,reason:'Блюда с мангала подаются за столом во дворе'};
+      return applyFoodAction(state,role,{type:'eat',recipe:command.recipe});
+    }
     const purchased=command.furnitureId!==undefined||state.furnishing.soldFixtures?.includes('table');
     const location=purchased?diningLocation(state,role,command.furnitureId):null;
     if(purchased&&!location)return {ok:false,reason:'Поставь обеденный стол, к которому можно подойти'};
