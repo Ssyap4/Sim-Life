@@ -244,7 +244,9 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
         for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const program=FITNESS_PROGRAMS[id],b=document.createElement('button');b.type='button';b.textContent=program.name+' · '+program.stations.length+' упр.';b.disabled=state.world.places[role]!=='fitness'||!fitnessAccess(state,role);b.onclick=()=>{if(fitnessControl?.({type:'fitness_program',program:id}))close();};programs.append(b);}
         const history=block('Последние упражнения',p.history?.length?'':'Тренировок пока нет.');
         for(const h of p.history??[]){const line=document.createElement('p');line.textContent='День '+h.day+' · '+(fitnessExercise(h.facility)?.name??'Тренировка');history.append(line);}
-        info.replaceChildren(card,coaching,booking,programs,form,history);info.scrollTop=scroll;
+        const report=p.coachReport,summary=block('Последняя персональная тренировка',report?'День '+report.day+' · '+FITNESS_COACH_PASSES[report.focus].name+' · '+(report.complete?'Завершена':'Не завершена'):'Отчёт появится после начала персональной программы.');
+        if(report){for(const line of ['Упражнения: '+report.exercises.length+'/'+report.planned,'Фитнес: +'+Math.round(report.xp*100)/100+' XP · форма +'+report.formGain.toFixed(1)+' п.п.','Усталость: '+Math.round(report.fatigueBefore)+' → '+Math.round(report.fatigueAfter)+'%','Сауна: '+(report.sauna?'посещена':'не посещена')+' · душ: '+(report.complete?'принят':'ещё нет'),...report.exercises.map(id=>fitnessExercise(id)?.name??id)]){const p=document.createElement('p');p.textContent=line;summary.append(p);}}
+        info.replaceChildren(card,coaching,summary,booking,programs,form,history);info.scrollTop=scroll;
       }
     }
     if(app==='speakers'){

@@ -57,8 +57,11 @@ export function buildFitnessCoaches(parent:THREE.Group){
    if(m.phase==='coaching'){
     const s=stationById('fitness',wanted),e=s?.action.kind==='fitness'?fitnessExercise(s.action.facility):undefined;
     const rep=.5+.5*Math.sin(t*1.7),cue=Math.sin(t*2.7),demo=(t%8)<4;
-    if(demo&&e?.axis==='strength'){rot('ArmL',-.30,.15);rot('ArmR',-.30,-.15);rot('ElbowL',-.55-.72*rep);rot('ElbowR',-.55-.72*rep);}
+    const legs=s?.action.kind==='fitness'&&['legpress','legextension','legcurl','rack'].includes(s.action.facility);
+    if(demo&&legs){rot('ThighL',-.19*rep);rot('ThighR',-.19*rep);rot('KneeL',.38*rep);rot('KneeR',.38*rep);rot('ArmL',-.48,.16);rot('ArmR',-.48,-.16);rot('ElbowL',-.32);rot('ElbowR',-.32);}
+    else if(demo&&e?.axis==='strength'){rot('ArmL',-.30,.15);rot('ArmR',-.30,-.15);rot('ElbowL',-.55-.72*rep);rot('ElbowR',-.55-.72*rep);}
     else if(demo&&e?.axis==='flexibility'){rot('ArmL',-.2,.48+.4*rep);rot('ArmR',-.2,-.48-.4*rep);}
+    else if(demo&&e?.axis==='endurance'){const pace=Math.sin(t*4.5);rot('ArmL',-.30+.27*pace,.10);rot('ArmR',-.30-.27*pace,-.10);rot('ElbowL',-.8);rot('ElbowR',-.8);}
     else{rot('ArmR',-.60+.14*cue,-.14);rot('ElbowR',-.55-.2*cue);rot('ArmL',-.1,.1);}
     rot('Head',.085+.05*Math.sin(t*2.0));
    }

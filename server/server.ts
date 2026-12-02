@@ -18,7 +18,7 @@ import {activeHomeWork,workCoffeeChoices,workCompanionChoices} from '../src/shar
 import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,type SpaAction} from '../src/shared/spa';
 import {addLedger as spaLedger} from '../src/shared/economy';
 import {advancePetHealth} from '../src/shared/health';
-import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,fitnessCoachSaunaReady,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
+import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,fitnessCoachSaunaReady,beginFitnessReport,recordFitnessReport,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
 import {applySpeaker,type SpeakerCommand} from '../src/shared/speaker';
 import {dustRoute} from '../src/shared/dustRoute';
 import {isNotebookDesk} from '../src/shared/furniture';
@@ -1063,6 +1063,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(earned>0)result.message+=' · 🍲 Кулинария +'+earned+' XP';
       }
       if(!automatic){result.message+=creditHobby(result.state,role,plan.command);result.message+=creditLifeEvent(result.state,role,plan.command);}
+      if(plan.coached&&plan.command.type==='local_activity'){const station=stationById('fitness',plan.command.station);recordFitnessReport(state,result.state,role,plan.command.action,station?.action.kind==='fitness'?station.action.facility:undefined);}
       recordCompletedActivity(result.state,role,plan.command);
       recordDailyCompletion(result.state,role,plan.command);
       result.message+=fulfillWish(result.state,role,wish,state);
@@ -1090,7 +1091,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         all({ type: 'food_event', role, action: plan.command.type === 'eat_takeout' ? 'eat' : plan.command.type, message: result.message });
       }
       all({ type: 'snapshot', state });
-      if(plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessShower')all({type:'world_event',role,message:'Персональная тренировка завершена · душ принят. Форма и история обновлены.'});
+      if(plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessShower')all({type:'world_event',role,message:'Персональная тренировка завершена · '+(fitnessProfile(state,role).coachReport?.exercises.length??0)+' упр. · фитнес +'+(fitnessProfile(state,role).coachReport?.xp??0)+' XP · отчёт в телефоне'});
       if(plan.command.type==='local_activity'&&isLakeFishAction(plan.command.action)&&!state.world.lake?.[role]?.catch&&active.get(role)===socket)beginTask(role,socket,plan,automatic);
     };
     const arrivalTimeoutMs=Math.max(45000,Math.round(duration*scale)+30000);
@@ -1251,7 +1252,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // Do not suppress exercise XP: these are paid, owner-selected activities, not idle autonomy.
     beginTask(role,socket,tagged[0]);
     if(!running.has(role))return;
-    const next=structuredClone(state);fitnessProfile(next,role).coach!.startedDay=next.clock.day;next.revision++;
+    const next=structuredClone(state);fitnessProfile(next,role).coach!.startedDay=next.clock.day;beginFitnessReport(next,role,coach.focus,selected.length);next.revision++;
     try{files.save(next);}catch{stopTask(role,'Не удалось сохранить персональную тренировку');return;}
     state=next;
     queuedTasks.set(role,tagged.slice(1).map(plan=>({id:++nextQueueId,plan,label:plan.label})));publishQueue(role);

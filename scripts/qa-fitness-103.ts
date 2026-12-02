@@ -18,9 +18,19 @@ const shot=async(name:string,target:number[],eye:number[])=>{camera.position.set
 function pose(role:'vlad'|'alina',id:string){const s=stationById('fitness',id)!;if(s.action.kind!=='fitness')throw Error('station');const f=s.action.facility,e=fitnessExercise(f)!,a=actors[role],x=s.center.x,z=s.center.z;a.finishActivity();if(['bike','rower','legpress','latpull','seatedrow','chestpress','legextension','legcurl'].includes(f)){const h=f==='bike'?.16:f==='rower'?-.40:f==='legpress'?-.32:-.12;a.setFurniturePose('sit',new THREE.Vector3(x,h+(role==='alina'?.05:0),z+(f==='bike'?.34:.24)),Math.PI);}else if(f==='treadmill')a.setFurniturePose('idle',new THREE.Vector3(x,.26,z+.1),Math.PI);else if(f==='mat')a.setFurniturePose('idle',new THREE.Vector3(x,.04,z),0);else if(f==='stepper'||f==='elliptical')a.setFurniturePose('idle',new THREE.Vector3(x,.28,z+.25),Math.PI);else {a.setFurniturePose('idle',new THREE.Vector3(x,0,z+.75),Math.PI);}a.playDomesticActivity(e.motion);return s;}
 let t=0;
 function advance(seconds:number){for(let i=0;i<Math.round(seconds*60);i++){t+=1/60;loc.animate?.(t);for(const a of Object.values(actors))a.update(1/60);}}
+for(const a of Object.values(actors))a.root.visible=false;
+loc.root.userData.fitnessMinute=720;loc.root.userData.fitnessBlocked=[];loc.animate?.(0);
+for(let k=0;k<160;k++){if(loc.root.userData.fitnessVisitorQA?.length===2)break;await new Promise(r=>setTimeout(r,50));loc.animate?.(0);}
+if(loc.root.userData.fitnessVisitorQA?.length!==2)throw Error('Visitor asset failed');
+advance(35);
+for(const q of loc.root.userData.fitnessVisitorQA){if(q.phase!=='exercise')throw Error('Visitor failed to reach '+q.station);const p=q.position;await shot('Visitor / '+q.station,[p.x,1,p.z],[p.x+2.7,2.7,p.z+3.1]);}
+const reserved=loc.root.userData.fitnessVisitorQA[0].station;
+loc.root.userData.fitnessBlocked=[reserved];advance(.2);
+if(loc.root.userData.fitnessVisitorQA.some(q=>q.visible&&q.station===reserved))throw Error('Visitor blocks player');
+for(const a of Object.values(actors))a.root.visible=true;
 const groups=[['fitness-mat-a','fitness-mat-b'],['fitness-legpress','fitness-treadmill-b'],['fitness-chestpress','fitness-bike'],['fitness-latpull','fitness-elliptical'],['fitness-crossover','fitness-legcurl'],['fitness-mat-a','fitness-mat-b']];
 for(const [i,[v,a]] of groups.entries()){
-const sv=pose('vlad',v),sa=pose('alina',a);if(i===0||i===groups.length-1)for(const actor of Object.values(actors))actor.playDomesticActivity(i===0?'gymWarmup':'gymCooldown');loc.root.userData.fitnessCoachTargets={vlad:v,alina:a};loc.animate?.(t);
+const sv=pose('vlad',v),sa=pose('alina',a);if(i===0||i===groups.length-1)for(const actor of Object.values(actors))actor.playDomesticActivity(i===0?'gymWarmup':'gymCooldown');loc.root.userData.fitnessCoachTargets={vlad:v,alina:a};loc.root.userData.fitnessBlocked=[v,a];loc.animate?.(t);
 if(i===0){for(let k=0;k<160;k++){if(loc.root.userData.fitnessCoachQA?.vlad?.ready&&loc.root.userData.fitnessCoachQA?.alina?.ready)break;await new Promise(r=>setTimeout(r,50));loc.animate?.(t);}if(!loc.root.userData.fitnessCoachQA?.vlad?.ready||!loc.root.userData.fitnessCoachQA?.alina?.ready)throw Error('Missing coach asset');await shot('Hall / coaches approaching',[2,1,0],[12,17,25]);}
 advance(24);
 for(const [role,station] of [['vlad',sv],['alina',sa]] as const){const a=actors[role],phase=a.audioMotion().activityTime;if(station.action.kind==='fitness'){const p=fitnessGripPoints(station,phase);animateFitnessGrip(loc.stations.get(station.id)!,station.action.facility,phase,true);if(p)a.syncFitnessGrip(p);}}

@@ -284,6 +284,7 @@ test('paid coaching automatically runs the full eight-stage visit with arrival a
   assert.equal(final.state.money,100000-FITNESS_COACH_PASSES.strength.price);
   assert.equal(fitnessProfile(final.state,'vlad').coach?.startedDay,final.state.clock.day);
   assert.ok(final.state.education.characters.vlad.xp.fitness>0);assert.equal(fitnessProfile(final.state,'vlad').saunaDay,final.state.clock.day);
+  const report=fitnessProfile(final.state,'vlad').coachReport!;assert.equal(report.complete,true);assert.equal(report.sauna,true);assert.equal(report.exercises.length,3);assert.ok(report.xp>0);assert.ok(report.formGain>0);assert.ok(validWorld(final.state.world));
  },true,'strength');
 });
 test('coached load adapts to needs without selecting too much fatigue',()=>{
@@ -294,7 +295,7 @@ test('coached load adapts to needs without selecting too much fatigue',()=>{
  s.characters.vlad.energy=20;assert.equal(fitnessCoachExerciseBudget(s,'vlad',ids,facility).length,0);
 });
 test('cancelling coached training clears the queue and does not restart the same day',async()=>{
- await gymClient(async(send,take)=>{const first=await take('task_started');assert.equal(first.arrivalGroup,-first.taskId);await take('task_queue',p=>p.tasks.length===7);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);},true,'endurance');
+ await gymClient(async(send,take)=>{const first=await take('task_started');assert.equal(first.arrivalGroup,-first.taskId);await take('task_queue',p=>p.tasks.length===7);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);assert.equal(fitnessProfile(snapshot.state,'vlad').coachReport?.complete,false);},true,'endurance');
 });
 
 test('sauna is included for all personal passes, once per day; ordinary passes still cost 500',()=>{for(const focus of Object.keys(FITNESS_COACH_PASSES) as FitnessCoachId[]){let s=initialState();s.money=100000;const bought=applyWorld(s,'vlad',{type:'fitness_coach_pass',focus});if(!bought.ok)assert.fail(bought.reason);s=bought.state;s.world.places.vlad='fitness';Object.assign(s.characters.vlad,approachFor(stationById('fitness','fitness-sauna')!,'vlad'),{energy:80,hunger:80});const before=s.money;s.world.fitness!.vlad.fatigue=50;assert.equal(fitnessSaunaPrice(s,'vlad'),0);assert.equal(fitnessSaunaPrice(s,'alina'),500);assert.ok(fitnessCoachSaunaReady(s,'vlad'));const done=localActivity(s,'vlad','fitnessSauna','fitness-sauna');if(!done.ok)assert.fail(done.reason);assert.equal(done.state.money,before);assert.equal(done.state.world.fitness!.vlad.fatigue,15);assert.equal(fitnessCoachSaunaReady(done.state,'vlad'),false);assert.equal(localActivity(done.state,'vlad','fitnessSauna','fitness-sauna').ok,false);s.characters.vlad.energy=25;assert.equal(fitnessCoachSaunaReady(s,'vlad'),false);}});

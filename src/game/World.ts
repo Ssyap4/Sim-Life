@@ -4584,7 +4584,7 @@ export class World {
       for(const r of ['vlad','alina'] as const){if(this.household.world.places[r]!=='cafe')continue;const seat=cafeSeatAt(this.household,r),order=this.household.world.cafe[r],actor=this.actors[r],goal=actor.walkingDestination();if(seat)guests[r]=seat.id;if(order?.table)blocked.add(order.table);for(const station of STATIONS.cafe){if(station.action.kind!=='dine')continue;const near=(p:{x:number;z:number})=>Math.hypot(p.x-station.center.x,p.z-station.center.z)<1.9;if(near(actor.root.position)||goal&&near(goal)||seat?.id===station.id)blocked.add(station.id);}}
       this.remote.root.userData.cafeGuests=guests;this.remote.root.userData.cafeBlockedTables=[...blocked];
     }
-    if(this.place==='fitness'&&this.remote)this.remote.root.userData.fitnessCoachTargets=Object.fromEntries(this.fitnessCoachTargets);
+    if(this.place==='fitness'&&this.remote){const data=this.remote.root.userData;data.fitnessCoachTargets=Object.fromEntries(this.fitnessCoachTargets);data.fitnessMinute=this.household?clockMinutes(this.household.clock):720;const blocked=new Set<string>(this.fitnessCoachTargets.values());for(const r of ['vlad','alina'] as const){const a=this.actors[r];if(!a.root.visible)continue;const goal=a.walkingDestination();for(const station of STATIONS.fitness){if(station.action.kind!=='fitness')continue;const near=(p:{x:number;z:number})=>Math.hypot(p.x-station.center.x,p.z-station.center.z)<1.9;if(near(a.root.position)||goal&&near(goal))blocked.add(station.id);}}data.fitnessBlocked=[...blocked];data.fitnessPeople=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible).map(r=>{const p=this.actors[r].root.position;return {x:p.x,z:p.z};});}
     this.remote?.animate?.(this.visualSeconds);
     if(this.place==='cafe'&&this.remote&&this.household)this.syncCafeServings(this.household);
     if(this.place==='fitness'&&this.remote){
@@ -4594,7 +4594,8 @@ export class World {
         const station=stationById('fitness',id)!;
         if(station.action.kind!=='fitness'||!belt&&!crank&&!stack&&!group.userData.fitnessGrip&&!group.userData.fitnessCross&&!['elliptical','stepper'].includes(station.action.facility))continue;
         const role=roles.find(r=>{const actor=this.actors[r],pos=approachFor(station,r);return actor.root.visible&&actor.audioMotion().activity?.startsWith('gym')&&Math.hypot(actor.root.position.x-pos.x,actor.root.position.z-pos.z)<.75;});
-        const t=role?this.actors[role].audioMotion().activityTime:0;
+        const visitor=!role&&this.remote.root.userData.fitnessVisitorQA?.some((v:{station?:string;phase:string})=>v.station===id&&v.phase==='exercise');
+        const t=role?this.actors[role].audioMotion().activityTime:visitor?this.visualSeconds:0;
         animateFitnessGrip(group,station.action.facility,t,!!role);
         if(role){const points=fitnessGripPoints(station,t);if(points)this.actors[role].syncFitnessGrip(points);}
         if(belt)belt.position.z=-(t*.52%.18);

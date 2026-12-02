@@ -4,7 +4,7 @@ import {type LocationResources} from './LocationArt';
 import {STATIONS,type PlaceId} from '../shared/locations';
 import {VENUE_GAMES} from '../shared/venue';
 import {SPA_PASSES,SPA_MASSAGE_PRICE} from '../shared/spa';
-import {FITNESS_PASSES,FITNESS_BAR,SAUNA_PRICE} from '../shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,FITNESS_BAR,SAUNA_PRICE} from '../shared/fitness';
 import {BARBER_SERVICES} from '../shared/barber';
 import {CLINIC_SERVICES} from '../shared/health';
 import {signs,type Label} from './ShopDetail061';
@@ -86,9 +86,11 @@ export function addLeisureDetail(root:THREE.Group,place:PlaceId,resources:Locati
   // rotate the left-wall board and its back in place to face the hall.
   const last=labels.at(-1)!;last.angle=Math.PI/2;
   const back=g.children.at(-1)!;back.position.set(-8.88,1.70,4.2);back.rotation.y=Math.PI/2;
+  labels.push({position:[-8.82,1.56,1.8],size:[2.0,1.16],title:'ПЕРСОНАЛЬНЫЙ ТРЕНЕР',lines:Object.entries(FITNESS_COACH_PASSES).map(([,v])=>v.name.split(' · ')[1]+' '+rub(v.price)),color:'#315e62',angle:Math.PI/2});
   const bar=STATIONS.fitness.find(s=>s.id==='fitness-bar')!;
   labels.push({position:[bar.center.x,1.48,bar.center.z+.04],size:[2.02,.52],title:'FIT BAR',lines:lines(Object.values(FITNESS_BAR).slice(0,3)),color:'#4c716b',angle:Math.PI});
   for(let i=0;i<4;i++)bottle(bar.center.x-.65+i*.23,1.02,bar.center.z-.18,[0x97c6d6,0xe7b57a,0xe5e0cb,0x91b69d][i]);
+  towel(bar.center.x+.71,1.04,bar.center.z+.12,0xe9e5d8);
   labels.push({position:[7.1,2.18,2.20],size:[1.82,.38],title:'САУНА',lines:[rub(SAUNA_PRICE)+' · с тренером включена'],color:'#806c56'});
  }else if(place==='spa'){
   board([-6.2,1.8,-6.69],[3.15,.88],'LAGUNA SPA',lines(Object.values(SPA_PASSES)),'#557c70');

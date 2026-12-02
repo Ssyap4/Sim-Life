@@ -24,3 +24,5 @@ test('two actual Blender coaches reach different machines, demonstrate and retur
  for(const q of Object.values(coaches.snapshot())){assert.equal(q.visible,false);assert.equal(q.phase,'idle');}
  }finally{coaches.dispose();assert.equal(parent.children.length,0);}
 });
+
+test('advanced rotations still have a reachable coach spot',()=>{for(const r of ['vlad','alina'] as const)for(let visit=0;visit<10;visit++)for(const f of Object.keys(FITNESS_COACH_PASSES) as FitnessCoachId[])for(const id of fitnessCoachStations(f,r,new Set(),visit,4))assert.ok(fitnessCoachSpot(id,r),id);});
