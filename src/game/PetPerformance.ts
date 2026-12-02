@@ -14,8 +14,8 @@ export const newPetPerformance=():PetPerformance=>({
  pawY:[0,0,0,0],pawZ:[0,0,0,0],pawPitch:[0,0,0,0],knee:[0,0,0,0],
 });
 export const PET_PERFORMANCES={
- verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck'],
- simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach'],
+ verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap'],
+ simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw'],
 } as const satisfies Record<PetId,readonly PetIdleGesture[]>;
 const ease=(t:number,a:number,b:number)=>MathUtils.smoothstep(t,a,b);
 const window=(t:number,a:number,b:number,c:number,d:number)=>ease(t,a,b)*(1-ease(t,c,d));
@@ -26,6 +26,17 @@ export function samplePetPerformance(p:PetPerformance,id:PetId,gesture:PetIdleGe
  const dog=id==='verdell',beat=Math.sin(t*7),front=[0,2],hind=[1,3];
  const fold=(legs:number[],v:number)=>{for(const i of legs){p.pawY[i]+=v*.11;p.knee[i]+=v*.58;p.pawPitch[i]-=v*.38;}};
  switch(gesture){
+ case 'dogPlayTap':{
+  const a=window(t,.08,.42,2.4,3.10)*w,k=Math.max(0,Math.sin(t*7));
+  p.y=-.018*a;p.pitch=.05*a;p.headPitch=.14*a;p.headRoll=.10*a;
+  p.pawY[0]=.12*a*k;p.pawZ[0]=.19*a*k;p.pawPitch[0]=-.55*a*k;p.knee[0]=.35*a*k;
+  p.tail=.45*a*Math.sin(t*11);break;
+ }
+ case 'catPlayPaw':{
+  const a=window(t,.18,.55,2.35,3.12)*w,k=window(t,.72,.96,1.30,1.70)+window(t,1.82,2.02,2.20,2.55);
+  p.y=-.045*a;p.roll=.07*a;p.headYaw=.18*a;p.headPitch=.12*a;
+  p.pawY[2]=.11*a*k;p.pawZ[2]=.24*a*k;p.pawPitch[2]=-.52*a*k;p.tail=.35*a*Math.sin(t*4);break;
+ }
  case 'headTilt': {
   const a=window(t,.12,.48,2.1,3.1)*w;
   p.headRoll=.30*a*Math.cos(t*2.7);p.headYaw=.23*a*Math.sin(t*2.7);

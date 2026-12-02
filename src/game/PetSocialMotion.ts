@@ -1,4 +1,5 @@
 import {MathUtils} from 'three';
+import type {PetEvent} from '../shared/petPreferences';
 import type {PetId,PetAction} from '../shared/pets';
 import type {PetIdleGesture} from './PetIdle';
 import type {PetPerformance} from './PetPerformance';
@@ -16,6 +17,19 @@ export function petSocialGesture(id:PetId,kind:'beg'|'welcome',elapsed:number):P
  return kind==='beg'
   ?id==='verdell'?(['beg','sitLook','beg'] as const)[slot]:(['pawWave','catInspect','pawWave'] as const)[slot]
   :id==='verdell'?(['happyHop','greet','sitLook'] as const)[slot]:(['nuzzle','slowBlink','catInspect'] as const)[slot];
+}
+/** Event phrases mix gestures and calm pauses. No random client divergence. */
+export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleGesture|null{
+ if(event==='welcome'||event==='blink')return petSocialGesture(id,'welcome',elapsed);
+ if(event==='watchCook')return 'observe';
+ if(event==='invitePlay')return 'dogInvite';
+ if(event==='visitFriend')return id==='verdell'?'scentCheck':'catInspect';
+ const slot=Math.floor(Math.max(0,elapsed)/3.4)%6;
+ if(event==='pairPlay'||event==='pairPlayReturn')return (id==='verdell'?['dogInvite','dogPlayTap','dogPrance',null,'headTilt','dogBounce']:['catInspect','catPlayPaw','catBound',null,'catListen','catBat'])[slot] as PetIdleGesture|null;
+ if(event==='quietRest')return (id==='verdell'?['downRest','yawn','downRest',null,'sitLook',null]:['catLoaf','slowBlink','catLoaf',null,'faceWash',null])[slot] as PetIdleGesture|null;
+ if(event==='yardSniff')return (['sniffSweep','scentCheck','observe',null,'sniffSweep','lookBack'] as const)[slot];
+ if(event==='houseSurvey')return (['catListen','catInspect','lookBack',null,'catReach','catListen'] as const)[slot];
+ return event;
 }
 /** Blend phased expression into the same local skeletal channels as idle poses. */
 export function addPetReaction(p:PetPerformance,id:PetId,action:PetAction|null,t:number,w:number):void{

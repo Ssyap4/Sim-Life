@@ -12,7 +12,7 @@ import { createDogToy, createPetPlayToy,createShopToy } from './PetToys';
 import { petTrafficStep, PET_PET_CLEARANCE } from './PetTraffic';
 import { petStepPace, petPaceBlend, perchBodyYaw, petTurnMotion, petDreamMotion, samplePetStride, dogLegAngles } from './PetMotion';
 import {newPetPerformance,samplePetPerformance,PET_PERFORMANCES} from './PetPerformance';
-import {addPetReaction,petReactionSeconds,petReactionWeight,petSocialGesture} from './PetSocialMotion';
+import {addPetReaction,petReactionSeconds,petReactionWeight,petSocialGesture,petEventGesture} from './PetSocialMotion';
 import {toyPhrase} from './PetToyMotion';
 import { nearestClearPoint, pointIsClear } from './navigation';
 import { petTemporaryDetour, FailedPetRouteMemo } from './PetNavigation';
@@ -603,7 +603,7 @@ export class PetActor {
       this.idleTime = 0;
       this.idleCooldown = Math.max(this.idleCooldown, 2.0);
     } else if(this.routine==='event'&&this.event){
-      const gesture:PetIdleGesture=this.event==='welcome'||this.event==='blink'?petSocialGesture(this.id,'welcome',this.settled):this.event==='watchCook'?'observe':this.event==='invitePlay'?'dogInvite':this.event==='visitFriend'?(this.id==='verdell'?'scentCheck':'catInspect'):this.event==='yardSniff'?'sniffSweep':this.event==='houseSurvey'?'catListen':this.event;
+      const gesture=petEventGesture(this.id,this.event,this.settled);
       if(this.idleGesture!==gesture){this.idleGesture=gesture;this.idleTime=0;}
       this.idleTime=(this.idleTime+dt)%PET_IDLE_SECONDS;
     } else if(this.routine==='beg'){
