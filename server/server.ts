@@ -1,5 +1,6 @@
 import {snowTrip,snowCheckout,snowLocalActivity} from './snowValley';
-import {SNOW_PASSES,isSnowPass,isSnowAction,type SnowPass,snowMeal,snowScore,snowActivity} from '../src/shared/snowValley';
+import {SNOW_PASSES,isSnowPass,isSnowAction,type SnowPass,snowMeal,snowScore,snowActivity,newSnowTubeRun,snowTubeResult} from '../src/shared/snowValley';
+import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
 import { advanceGarden, gardenStation, parseGardenBedWork } from '../src/shared/garden';
 import { gardenBatch, gardenCheckout, gardenRouteCrossesSite, gardenSetup } from './garden';
 import type {WorkBreakEvent} from '../src/shared/workContext';
@@ -1016,6 +1017,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok)state=fitnessRoute.state;
     const id = ++nextTaskId;
+    const tubeRun=snowCommand?.action==='snowTube'?newSnowTubeRun():undefined;
+    const game=snowCommand&&isSnowAction(snowCommand.action)?snowActivity(snowCommand.action).game:undefined;
+    const snowMatch=game&&CONSOLE_GAMES[game].mode==='versus'?newConsoleMatch(false,role):undefined;
     const wish=automatic?undefined:wishAtStart(state,role,plan.command);
     const completeTask = () => {
       const current = running.get(role);
@@ -1046,6 +1050,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       recordCompletedActivity(result.state,role,plan.command);
       recordDailyCompletion(result.state,role,plan.command);
       result.message+=fulfillWish(result.state,role,wish,state);
+      if(tubeRun)result.message+=' · '+snowTubeResult(role,tubeRun);
+      if(snowMatch)result.message+=' · Победитель: '+consoleMatchWinner(snowMatch);
       if(current.snow?.hits.size)result.message+=' · Точность '+current.snow.hits.size+'/3';
       try { files.save(result.state); }
       catch (error) {
@@ -1139,7 +1145,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil((durationMs+(arrivalGate?arrivalTimeoutMs:0))/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
     all({ type: 'task_started', role, taskId: id, label: plan.label,
       durationMs, command: plan.command, automatic, arrivalGroup:arrivalGate?-id:undefined,
-      home:snowRoute?{station:'furniture',route:snowRoute}:undefined,effects: gains(state,validation.state,role) });
+      home:snowRoute?{station:'furniture',route:snowRoute,snowTubeRun:tubeRun,consoleMatch:snowMatch}:undefined,effects: gains(state,validation.state,role) });
   };
   /** Sleep is an authentic, long-running action: the next queued command
    * waits for recovery or explicit waking, just like other completed tasks. */

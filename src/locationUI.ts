@@ -402,7 +402,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const access=snowAccess(place,role),partner=role==='vlad'?'alina':'vlad',meal=snowMeal(place),next=snowNextMeal(place);
       const time=stay?Math.max(0,stay.until-now):0,order=stay?.orders[role];
       options.append(element('small','car-menu-note',access?'Шале · остаток '+Math.floor(time/60)+' ч '+time%60+' мин':'Срок аренды истёк'));
-      const run=(action:SnowAction)=>{if(send({type:'local_activity',station:station.id,action}))close();};
+      const counter=station.id==='snow-cafe-counter';
+      const run=(action:SnowAction)=>{if(send({type:'local_activity',station:counter?'snow-cafe':station.id,action}))close();};
       if(facility==='reception'){
         options.append(element('small','',meal?.served?'Питание уже подано в шале':next?'Следующая подача · '+Math.floor(next.at%1440/60)+':'+String(next.at%60).padStart(2,'0'):'Следующий приём пищи за пределами аренды'));
         const extend=fold('snow-extend','Продлить проживание',false);
@@ -411,7 +412,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         },!access||place.money<tariff.price||time+tariff.minutes>4320));
         options.append(extend,button('Общий вид курорта',()=>{getWorld().snowCamera('overview');close();}),button('Вернуться домой',()=>go('home')));
         const guide=fold('snow-directory','Куда пойдём?',true);
-        for(const key of ['hearth','dining','tub','tubing','skate','snow','cafe','lookout','walk'] as const){
+        for(const key of ['hearth','dining','media','tub','tubing','skate','snow','cafe','lookout','walk'] as const){
           const site=stationById(location,snowStation(key))!;
           guide.append(button(SNOW_LAYOUT[key].name,()=>{if(send({type:'approach',place:location,station:site.id}))close();}));
         }
@@ -422,8 +423,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(button('Обзор долины',()=>{getWorld().snowCamera('lookout');close();}));
         if(photo)options.append(button('Сделать фото для семейного альбома',photo));
       }
+      if(counter)options.append(element('p','map-place-detail','Закажите напиток или блюдо у стойки. Когда заказ готов, нажмите «Забрать заказ» — персонаж сам сядет за столик.'));
       if(facility==='cafe'||facility==='hearth'||facility==='tub'){
-        if(order)options.append(element('small','',SNOW_MENU[order.item].name+' · '+(order.readyAt<=now?'заказ готов':'готовится · '+(order.readyAt-now)+' мин')));
+        if(order)options.append(element('small','',SNOW_MENU[order.item].name+' · '+(order.readyAt<=now?'заказ готов':'готовится · '+(order.readyAt-now)+' мин')+(order.target!==facility?' · заказ уже в другом месте: '+SNOW_LAYOUT[order.target].name:'')));
         else{
           const menu=fold('snow-menu',facility==='cafe'?'Меню кафе':'Горячие напитки',facility==='cafe');
           for(const [id,item] of Object.entries(SNOW_MENU)){
@@ -435,19 +437,21 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           options.append(menu);
         }
       }
+      if(facility==='media')options.append(element('strong','','PS5 · все игры включены в аренду'),element('small','','Одиночные и совместные игры на большом ТВ. Покупать игры для шале не нужно.'));
+      if(facility==='tubing')options.append(element('small','','Каждый заезд разный: скорость, заносы, развороты и смешные падения. Вдвоём — гонка на время.'));
       for(const id of Object.keys(SNOW_ACTIONS) as SnowAction[]){
-        const d=snowActivity(id);if(d.facility!==facility)continue;
+        const d=snowActivity(id);if(d.facility!==facility||counter&&id!=='snowCafeOrder')continue;
         if(id==='snowFireOn'&&stay?.fire||id==='snowFireOff'&&!stay?.fire)continue;
         if(d.meal&&d.meal!==meal?.meal||d.delivery&&order?.target!==d.delivery)continue;
-        if(id==='snowSnowball')continue;
+        if(id==='snowSnowball'||d.game&&CONSOLE_GAMES[d.game].mode==='coop')continue;
         const unavailable=d.meal&&(!meal?.served||!meal.remaining.includes(role))?'Порция недоступна':
           d.delivery&&order&&order.readyAt>now?'Готовится':
           (snowNeedsDog(id)&&!stay?.pets?.includes('verdell')||facility==='pets'&&!stay?.pets?.length)?'Питомцы дома':undefined;
-        const entry=button(d.name+(unavailable?' · '+unavailable:''),()=>run(id),!access||!!unavailable);
+        const entry=button((id==='snowCafeOrder'?'Забрать заказ за столиком':d.name)+(unavailable?' · '+unavailable:''),()=>run(id),!access||!!unavailable);
         entry.dataset.snowAction=id;options.append(entry);
       }
       if(cafeSocial)for(const [id,pair] of Object.entries(SNOW_PAIR_ACTIONS)){
-        const d=snowActivity(pair.action);if(d.facility!==facility||d.meal&&d.meal!==meal?.meal)continue;
+        const d=snowActivity(pair.action);if(counter||d.facility!==facility||d.meal&&d.meal!==meal?.meal)continue;
         const other=snowAccess(place,partner),blocked=d.meal&&(!meal?.served||meal.remaining.length!==2);
         const entry=button(pair.title+(!other?' · нужен второй гость':''),()=>{if(cafeSocial(id))close();},!access||!other||!!blocked);
         entry.dataset.snowTogether=id;options.append(entry);

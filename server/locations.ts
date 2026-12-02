@@ -428,7 +428,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(next.money<price)return fail('Недостаточно денег');
     next.money-=price;addLedger(next,role,'expense','services',price,'Прокат · '+label);return done(next,'Арендовано: '+label);
   }
-  if(command.type==='snow_extend'||command.type==='snow_order')return snowTransaction(source,role,command,at(source,role,stationById(place,command.type==='snow_extend'?'snow-reception':'snow-'+String(command.target))));
+  if(command.type==='snow_extend'||command.type==='snow_order')return snowTransaction(source,role,command,at(source,role,stationById(place,command.type==='snow_extend'?'snow-reception':'snow-'+String(command.target)))||command.type==='snow_order'&&command.target==='cafe'&&at(source,role,stationById(place,'snow-cafe-counter')));
   if(command.type==='resort_buy_meat'){
     const item=command.item;if(!isResortGrill(item)||!resortAccess(source,role)||!at(source,role,stationById('resort','resort-bar')))return fail('Подойди к бару комплекса и выбери набор для мангала');const d=RESORT_GRILL[item],v=source.world.resort!;if((v.raw?.[item]??0)>=3)return fail('На кухне уже есть три набора');if(source.money<d.price)return fail('Недостаточно денег');const next=structuredClone(source),stock=next.world.resort!.raw??={};stock[item]=(stock[item]??0)+1;next.money-=d.price;addLedger(next,role,'expense','groceries',d.price,'Лазурный берег · '+d.name);return done(next,'Набор доставлен в холодильник коттеджа · 2 порции');
   }

@@ -151,10 +151,11 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
     const d=snowPair(a.id),station=d&&stationById('snow-valley',snowStation(snowActivity(d.action).facility));
     if(!d||!station||place!=='snow-valley')return null;
     const homes={} as Record<CharacterId,HomePresentation>;
+    const game=snowActivity(d.action).game,match=game&&CONSOLE_GAMES[game].mode==='versus'?newConsoleMatch(true,from):undefined;
     for(const role of ['vlad','alina'] as const){
       const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);
       if(!route)return null;
-      homes[role]={route,station:'furniture',pair:{motion:'sitTalk',place,from,item:d.action,target:station.center}};
+      homes[role]={route,station:'furniture',consoleMatch:match,pair:{motion:'sitTalk',place,from,item:d.action,target:station.center}};
     }
     return homes;
   }
@@ -492,6 +493,8 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
         if(reason)return fail(reason);
         if(['snowTube','snowSkate'].includes(pair.action))practiceXP(state,role,'snow:'+pair.action,'fitness',a.title,8,12);
       }
+      const game=snowActivity(pair.action).game;
+      if(game)message=CONSOLE_GAMES[game].name+' · '+(CONSOLE_GAMES[game].mode==='coop'?'Совместный уровень пройден!':'Победитель: '+consoleMatchWinner(homes.vlad.consoleMatch??newConsoleMatch(true,from)));
       break;
     }
     case 'resortRelax':{if(!resortPairRest(a.id)||roles.some(role=>!resortAccess(source,role)))return fail('Аренда завершена');for(const role of roles)change(state,role,isResortCraft(resortPairRest(a.id)?.action)?{social:25,fun:35,mood:20,energy:-12}:{social:25,comfort:15,mood:12});break;}

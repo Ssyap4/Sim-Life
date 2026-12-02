@@ -11,12 +11,15 @@ import { clockMinutes } from '../shared/locations';
 import { ceramicPlate,selectIndoorDish } from './MealArt';
 import { buildSnowLandscape } from './SnowValleyLandscape';
 import { buildSnowBathroom } from './SnowValleyBathroom';
+import {drawConsoleFrame} from './ConsoleFrames';
+import {buildConsoleModel} from './ConsoleArt';
+import {stopUfcHighlight} from './UfcHighlights';
 
 const wood=0x9b6240, dark=0x43332a, paper=0xf5ebd9, rock=0x5d686b, copper=0xbe8555;
 const ice=0x93c6d9;
 const arch=(parent:THREE.Object3D,size:XYZ,at:XYZ,color:number,soft=false)=>part(parent,size,at,color,soft?softCube:cube);
 const ball=new THREE.IcosahedronGeometry(1,1);
-type Sport={action:SnowAction;elapsed:number;seconds:number;paired:boolean;position:THREE.Vector3; yaw:number; tubeAlpha:number};
+type Sport={action:SnowAction;elapsed:number;seconds:number;paired:boolean;position:THREE.Vector3; yaw:number; tubeAlpha:number;tubeRun?:import('../shared/snowValley').SnowTubeRun;consoleMatch?:import('../shared/consoleCatalog').ConsoleMatch;spill?:number};
 const roles=['vlad','alina'] as const;
 const signColors:[string,string]=['#332d2c','#fbe6c5'];
 
@@ -28,6 +31,11 @@ export function snowPickGroup(station:Station,resources:LocationResources) {
   const hit=new THREE.Mesh(cube,material);
   hit.position.y=.59;
   hit.scale.set(station.width,1.18,station.depth);
+  if(station.id==='snow-cafe-counter'){hit.position.y=.79;hit.scale.y=1.58;}
+  if(station.id==='snow-media'){
+    const tvHit=new THREE.Mesh(cube,material);tvHit.position.set(0,1.53,-10.39-station.center.z);tvHit.scale.set(2.65,1.52,.25);group.add(tvHit);
+  }
+  if(station.id==='snow-cafe'){hit.position.z=.42;hit.scale.z=1.03;}
   group.add(hit);
   return group;
 }
@@ -345,10 +353,36 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     arch(fixed,[.45,.014,.64],[x,.85,z],0xc8b6a0);
   }
   table(dTable.x,dTable.z);table(SNOW_LAYOUT.cafe.x,SNOW_LAYOUT.cafe.z+.30);
-  for(const [x,z,w0,d0] of [[-5.52,-9.92,2.55,.9]]){
-    arch(fixed,[w0,.78,d0],[x,.42,z],0x556365,true);arch(fixed,[w0+.07,.11,d0+.04],[x,.86,z],paper,true);
-    for(let i=0;i<Math.round(w0/.48);i++)arch(fixed,[.29,.033,.044],[x-w0/2+.26+i*.46,.66,z+d0*.5],copper,true);
+  // Premium PS5 lounge replaces the unused kitchenette; TV is on the north wall.
+  const media=SNOW_LAYOUT.media;
+  model('sofa',root,[media.x,0,media.z],Math.PI);
+  arch(fixed,[2.72,.47,.49],[media.x,.255,-10.20],dark,true);
+  arch(fixed,[2.78,.075,.53],[media.x,.524,-10.20],wood,true);
+  for(const side of [-1,1])arch(fixed,[1.15,.27,.028],[media.x+side*.67,.28,-9.94],0xb58a61,true);
+  arch(fixed,[2.65,1.52,.11],[media.x,1.53,-10.39],0x18202b,true);
+  const screenCanvas=typeof document!=='undefined'?document.createElement('canvas'):undefined;
+  if(screenCanvas){screenCanvas.width=256;screenCanvas.height=144;}
+  const screenCtx=screenCanvas?.getContext('2d');
+  const screenTex=screenCanvas?new THREE.CanvasTexture(screenCanvas):undefined;
+  if(screenTex){screenTex.colorSpace=THREE.SRGBColorSpace;screenTex.generateMipmaps=false;screenTex.minFilter=THREE.LinearFilter;resources.textures.push(screenTex);}
+  const screenMat=new THREE.MeshBasicMaterial({color:screenTex?0xffffff:0x26374a,map:screenTex});
+  resources.materials.push(screenMat);
+  const screen=new THREE.Mesh(plane,screenMat);
+  screen.position.set(media.x,1.53,-10.326);screen.scale.set(2.51,1.412,1);root.add(screen);
+  const ps5=buildConsoleModel('console-ps5');ps5.position.set(media.x+.84,.563,-10.17);ps5.scale.setScalar(1.22);root.add(ps5);
+  let screenKey='',screenFrame=-1;
+  function updateScreen(sports:Partial<Record<CharacterId,Sport>>){
+    if(!screenCtx||!screenTex)return;
+    const active=roles.map(role=>sports[role]).find(s=>s&&snowActivity(s.action).game);
+    const game=active&&snowActivity(active.action).game;
+    const key=game??'idle',frame=game?Math.floor(active!.elapsed*12):0;
+    if(key===screenKey&&frame===screenFrame)return;
+    screenKey=key;screenFrame=frame;
+    if(game)drawConsoleFrame(screenCtx,game,active!.elapsed,active!.consoleMatch);
+    else{stopUfcHighlight();screenCtx.fillStyle='#13233b';screenCtx.fillRect(0,0,256,144);screenCtx.fillStyle='#edf5ff';screenCtx.font='bold 30px sans-serif';screenCtx.textAlign='center';screenCtx.fillText('PS5',128,69);screenCtx.font='12px sans-serif';screenCtx.fillText('SNOW VALLEY',128,95);}
+    screenTex.needsUpdate=true;
   }
+  updateScreen({});
   const partitions=new THREE.Group();chalet.add(partitions);
   for(const [x,z,w0,d0] of [[-11.49,-.06,4.13,.14],[-9.47,-1.19,.13,2.1],[-5.42,-.49,4.10,.14],[-7.10,-1.80,.14,2.64]]){
     arch(partitions,[w0,.77,d0],[x,.385,z],0x906044);
@@ -370,12 +404,12 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     arch(fixed,[3.65,.01,.018],[-5.10,.043,-3.52+i*.49],0xb0bec0);
     if(i<7)arch(fixed,[.018,.01,3.77],[-6.93+i*.59,.043,-1.74],0xb0bec0);
   }
-  for(const [x,z] of [[-12.31,-8.07],[-5.51,-7.1],[-13.0,-.55]]){
+  for(const [x,z] of [[-12.31,-8.07],[-3.82,-8.89],[-13.0,-.55]]){
     arch(fixed,[.39,.09,.38],[x,.055,z],dark,true);
     arch(fixed,[.055,1.34,.052],[x,.71,z],copper);
     arch(fixed,[.35,.27,.30],[x,1.38,z],0xffcd86,true);
   }
-  for(const z of [-8.7,-8.59,-8.48,-8.33])arch(fixed,[.23,.20,.085],[-5.31,1.05,z],0xbc7e61,true);
+  rug(media.x,-9.02,2.65,1.25);
   arch(fixed,[1.34,.13,.61],[-12.17,.41,-8.92],wood,true);
   for(const x of [-12.66,-11.68])arch(fixed,[.11,.40,.48],[x,.23,-8.92],dark,true);
   arch(fixed,[.87,.47,.77],[-12.02,.29,-7.01],0x8a6c58,true);
@@ -436,7 +470,12 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   cashier.position.set(SNOW_LAYOUT.reception.x,0,SNOW_LAYOUT.reception.z-.40);root.add(cashier);
   arch(fixed,[2.8,.88,.61],[SNOW_LAYOUT.reception.x,.47,SNOW_LAYOUT.reception.z+.18],dark,true);
   arch(fixed,[2.86,.11,.68],[SNOW_LAYOUT.reception.x,.965,SNOW_LAYOUT.reception.z+.18],wood,true);
+  const barista=marketCashier(resources,{title:'',color:0x5b7467,shirt:0xf5ebda,animated:true});
+  barista.position.set(SNOW_LAYOUT.cafe.x-.48,0,SNOW_LAYOUT.cafe.z-.34);barista.rotation.y=Math.PI;root.add(barista);
   arch(fixed,[2.90,.82,.39],[SNOW_LAYOUT.cafe.x,.48,SNOW_LAYOUT.cafe.z-.72],dark,true);
+  arch(fixed,[2.90,.10,.46],[SNOW_LAYOUT.cafe.x,.93,SNOW_LAYOUT.cafe.z-.72],wood,true);
+  const cafeSign=lettering(root,resources,[SNOW_LAYOUT.cafe.x,.70,SNOW_LAYOUT.cafe.z-.96],1.7,.24,'МЕНЮ · ЗАКАЗ',signColors,undefined,false);
+  cafeSign.rotation.y=Math.PI;
   arch(fixed,[.64,.52,.33],[SNOW_LAYOUT.cafe.x+.87,1.08,SNOW_LAYOUT.cafe.z-.71],rock,true);
   for(let i=0;i<5;i++)part(fixed,[.105,.075,.09],[SNOW_LAYOUT.cafe.x-.9+i*.23,.99,SNOW_LAYOUT.cafe.z-.7],0xd6a368,ball);
   // Small-scale hospitality details stay on existing furniture / decorative footprints.
@@ -455,14 +494,7 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   // Existing side table: layered books and cup, no new floor obstacle.
   for(let i=0;i<3;i++)arch(fixed,[.30-i*.028,.045,.22-i*.02],[-12.36,.497+i*.046,-8.92], [0x385c60,0xb77858,0xe2d1af][i],true);
   part(fixed,[.075,.095,.075],[-11.87,.529,-8.94],paper,drum);
-  // Kitchen upper storage and backsplash, contained within its existing footprint.
-  arch(fixed,[2.50,.52,.045],[-5.52,1.13,-10.33],0xa9b6b1);
-  for(let i=0;i<4;i++){
-    const x=-6.43+i*.60;
-    arch(fixed,[.56,.58,.34],[x,1.86,-10.19],0x987452,true);
-    arch(fixed,[.46,.46,.028],[x,1.86,-10.004],0xbd956d,true);
-    arch(fixed,[.12,.025,.04],[x,1.68,-9.983],dark,true);
-  }
+  // The old upper kitchen cabinets were removed together with the kitchenette.
   // Cafe counter: dark display tray, stacked cups and a warm timber fascia.
   const cafe=SNOW_LAYOUT.cafe;
   arch(fixed,[1.45,.055,.31],[cafe.x-.45,.928,cafe.z-.70],dark,true);
@@ -517,6 +549,7 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     },
     skateModels,wardrobes,snowThrow,
     update(seconds:number,state:GameState|undefined,sports:Partial<Record<CharacterId,Sport>>,night:boolean) {
+      updateScreen(sports);
       const visit=state?.world.snowValley, service=state&&snowMeal(state);
       const now=state?clockMinutes(state.clock):0;
       const progress=sports.vlad?.action==='snowBuild'?sports.vlad:sports.alina?.action==='snowBuild'?sports.alina:undefined;
@@ -524,7 +557,7 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
       for(const role of roles){
         const sport=sports[role],tube=tubeModels[role];
         tube.visible=!!sport?.tubeAlpha;
-        if(sport?.tubeAlpha){tube.position.copy(sport.position);tube.rotation.set(snowTubeFrame(role,sport.elapsed).pitch,sport.yaw,0,'YXZ');}
+        if(sport?.tubeAlpha){tube.position.copy(sport.position);tube.rotation.set(snowTubeFrame(role,sport.elapsed,sport.tubeRun).pitch,sport.yaw,0,'YXZ');}
         for(const m of skateModels[role])m.visible=sport?.action==='snowSkate'&&snowSkateActive(sport.elapsed);
       }
       snowman.children.forEach((child,i)=>child.visible=assembling>i);

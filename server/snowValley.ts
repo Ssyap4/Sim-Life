@@ -126,6 +126,7 @@ export function snowReward(state:GameState,role:CharacterId,action:SnowAction,pa
   const visit=state.world.snowValley;
   if(!visit||!visit.guests.includes(role))return 'Аренда завершена';
   const d=snowActivity(action),c=state.characters[role],now=clockMinutes(state.clock);
+  if(d.game&&(!paired&&['itTakesTwo','splitFiction'].includes(d.game)||paired&&['forza6','gta6'].includes(d.game)))return 'Для этой игры нужен другой режим';
   if(d.meal){
     const meal=snowMeal(state);
     if(meal?.meal!==d.meal||!meal.served||!meal.remaining.includes(role))return 'Порция ещё не подана или уже получена';

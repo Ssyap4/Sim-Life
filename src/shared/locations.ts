@@ -221,6 +221,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     ...Object.entries(SNOW_LAYOUT).map(([id,d])=>site(snowStation(id as SnowFacility),d.name,d.x,d.z,d.w,d.d,
       {kind:'snow-valley',facility:id as SnowFacility},
       {...('approach' in d?{approach:d.approach}:{}),...('blocks' in d?{blocks:d.blocks}:{})})),
+    site('snow-cafe-counter','Стойка кафе · меню и заказ',-9.45,7.73,2.9,.45,{kind:'snow-valley',facility:'cafe'},{approach:{x:-9.45,z:6.92},blocks:false}),
     door('snow-valley-exit','Выезд из долины','district',-5.2,15.48,true),
   ],
   resort:[
@@ -474,6 +475,7 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
     {minX:-13.94,maxX:-9.03,minZ:.18,maxZ:.67},
     {minX:-7.19,maxX:-2.95,minZ:.18,maxZ:.67},
     {minX:-9.45,maxX:-7.55,minZ:-8.23,maxZ:-7.12},
+    {minX:-6.94,maxX:-3.70,minZ:-10.73,maxZ:-9.69},
   );
   if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.7},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.82,1.85],[1,11.65,.82,1.85],[3.6,11.65,.82,1.85]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
   if(place==='lake')obstacles.push({minX:4.61,maxX:9.5,minZ:-13.7,maxZ:-4.05},{minX:4.61,maxX:9.5,minZ:-1.95,maxZ:13.7});

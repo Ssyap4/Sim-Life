@@ -4,6 +4,7 @@ import type { Point } from './locations';
 import type { RecipeId } from './food';
 import { RESORT_MEALS, type ResortMeal, type ResortPetCare } from './resort';
 import type { PetId } from './pets';
+import {CONSOLE_GAMES,consoleGames,type ConsoleGameId} from './consoleCatalog';
 
 export const SNOW_PASSES = {
   day: { name: '1 сутки', price: 22_900, minutes: 1440 },
@@ -59,7 +60,7 @@ export const SNOW_LAYOUT = {
   hearth:{name:'Камин и диван',x:-9.95,z:-8.5,w:3.55,d:2.5},
   dining:{name:'Стол в шале',x:-6.16,z:-5.43,w:2.20,d:1.72,approach:{x:-6.53,z:-4.27}},
   bed:{name:'Двуспальная кровать',x:-11.72,z:-1.48,w:2.7,d:2.02},
-  kitchen:{name:'Кухня шале',x:-5.52,z:-9.92,w:2.55,d:.90},
+  media:{name:'PlayStation 5 · игровой диван',x:-5.32,z:-7.92,w:2.55,d:.92,approach:{x:-5.32,z:-6.91}},
   basin:{name:'Раковина',x:-5.52,z:-3.15,w:.80,d:.58},
   shower:{name:'Душ',x:-4.16,z:-3.12,w:.94,d:.98,approach:{x:-4.65,z:-2.30}},
   bath:{name:'Ванна',x:-4.43,z:-.95,w:1.56,d:.92},
@@ -88,11 +89,18 @@ export type SnowFacility=keyof typeof SNOW_LAYOUT;
 export const snowStation=(facility:SnowFacility)=>'snow-'+facility;
 
 type SnowActivity={
-  name:string;facility:SnowFacility;seconds:number; meal?:ResortMeal; delivery?:SnowDrinkTarget;
+  name:string;facility:SnowFacility;seconds:number; meal?:ResortMeal; delivery?:SnowDrinkTarget;game?:ConsoleGameId;
   mode:'sit'|'stand'|'sleep'|'wash'|'shower'|'bath'|'toilet'|'tub'|'tube'|'skate'|'angel'|'build'|'snowball'|'walk'|'read'|'eat';
   effects?:Partial<Record<'hunger'|'comfort'|'mood'|'social'|'energy'|'fun'|'hygiene'|'bladder',number>>;
 };
+export const SNOW_PS5_GAMES=consoleGames('console-ps5');
+export type SnowGameAction=`snowGame-${ConsoleGameId}`;
+export const snowGameAction=(game:ConsoleGameId):SnowGameAction=>`snowGame-${game}`;
+const snowGameActions=Object.fromEntries(SNOW_PS5_GAMES.map(game=>[
+  snowGameAction(game),{name:CONSOLE_GAMES[game].name,facility:'media',mode:'sit',seconds:CONSOLE_GAMES[game].seconds,game,effects:{fun:55,mood:18,comfort:15}}
+])) as Record<SnowGameAction,SnowActivity>;
 export const SNOW_ACTIONS = {
+  ...snowGameActions,
   snowFireOn:{name:'Разжечь камин',facility:'hearth',seconds:5,mode:'stand'},
   snowFireOff:{name:'Потушить камин',facility:'hearth',seconds:4,mode:'stand'},
   snowFireside:{name:'Устроиться под пледом',facility:'hearth',seconds:43,mode:'sit',effects:{comfort:24,mood:12}},
@@ -112,8 +120,8 @@ export const SNOW_ACTIONS = {
   snowAngel:{name:'Сделать снежного ангела',facility:'snow',seconds:18,mode:'angel',effects:{fun:15,mood:8}},
   snowBuild:{name:'Слепить снеговика',facility:'snow',seconds:38,mode:'build',effects:{fun:22,mood:11}},
   snowView:{name:'Полюбоваться долиной',facility:'lookout',seconds:24,mode:'sit',effects:{comfort:10,mood:12}},
-  snowWalk:{name:'Прогуляться по долине',facility:'walk',seconds:36,mode:'walk',effects:{fun:12,energy:-3}},
-  snowDogWalk:{name:'Погулять с Верделлом',facility:'walk',seconds:36,mode:'walk',effects:{mood:9}},
+  snowWalk:{name:'Прогуляться по долине',facility:'walk',seconds:78,mode:'walk',effects:{fun:12,energy:-3}},
+  snowDogWalk:{name:'Погулять с Верделлом',facility:'walk',seconds:78,mode:'walk',effects:{mood:9}},
   snowDogSnow:{name:'Поиграть с Верделлом в снегу',facility:'walk',seconds:24,mode:'stand',effects:{fun:12,mood:8}},
   snowPetPlay:{name:'Поиграть с питомцами',facility:'pets',seconds:20,mode:'stand',effects:{mood:8}},
   snowPetStroke:{name:'Погладить Верделла',facility:'pets',seconds:12,mode:'stand',effects:{mood:5}},
@@ -130,12 +138,16 @@ export type SnowAction=keyof typeof SNOW_ACTIONS;
 export const snowActivity=(id:SnowAction):SnowActivity=>SNOW_ACTIONS[id];
 export const isSnowAction=(id:unknown):id is SnowAction=>typeof id==='string'&&Object.hasOwn(SNOW_ACTIONS,id);
 export const snowNeedsDog=(action:SnowAction)=>action==='snowDogWalk'||action==='snowDogSnow'||action==='snowPetStroke'||action==='snowPetTreat';
+const snowGamePairs=Object.fromEntries(SNOW_PS5_GAMES.filter(game=>CONSOLE_GAMES[game].mode!=='solo').map(game=>[
+  'snowTogetherGame-'+game,{action:snowGameAction(game),title:CONSOLE_GAMES[game].name+' · вдвоём',line:'Сыграем вместе на PS5? '+CONSOLE_GAMES[game].name}
+])) as Record<`snowTogetherGame-${ConsoleGameId}`,{action:SnowGameAction;title:string;line:string}>;
 export const SNOW_PAIR_ACTIONS={
+  ...snowGamePairs,
   snowTogetherHug:{action:'snowFireside',title:'Обнять у камина',line:'Согреемся рядом у огня?'},
   snowTogetherKiss:{action:'snowView',title:'Поцеловать на смотровой',line:'Запомним этот вид и этот момент?'},
   snowTogetherTalk:{action:'snowView',title:'Поговорить о долине',line:'Мне так нравится этот снег. А какое место тебе здесь понравилось?'},
   snowTogetherFire:{action:'snowFireside',title:'Отдохнуть вдвоём у камина',line:'Посидим под пледом?'},
-  snowTogetherTube:{action:'snowTube',title:'Спуститься вдвоём на тюбингах',line:'Съедем рядом? У каждого своя полоса.'},
+  snowTogetherTube:{action:'snowTube',title:'Гонка на тюбингах · кто быстрее?',line:'Устроим гонку? У каждого своя полоса и случайный спуск.'},
   snowTogetherSkate:{action:'snowSkate',title:'Покататься за руку',line:'Давай прокатимся вместе, я подстроюсь под твой шаг.'},
   snowTogetherTub:{action:'snowHotTub',title:'Расслабиться вдвоём в купели',line:'Зайдём в купель и посмотрим, как падает снег?'},
   snowTogetherBuild:{action:'snowBuild',title:'Слепить снеговика вместе',line:'Я возьмусь за нижний шар. Выберешь ему шарф?'},
@@ -185,12 +197,40 @@ export function snowNextMeal(state:GameState){
 }
 
 export function snowLane(role:CharacterId){return role==='vlad'?-1:1;}
-export function snowTubeFrame(role:CharacterId,seconds:number){
-  const t=Math.max(0,Math.min(1,(seconds-5)/32)),progress=t*t*(3-2*t);
-  const x=11.2+snowLane(role)*1.12+.55*Math.sin(progress*Math.PI*2);
+export type SnowTubeRun={seconds:number;style:'smooth'|'drift'|'spin'|'doubleSpin'|'spill';direction:1|-1};
+export function newSnowTubeRun(random=Math.random):SnowTubeRun{
+  const roll=random();
+  const style:SnowTubeRun['style']=roll<.25?'smooth':roll<.50?'drift':roll<.72?'spin':roll<.85?'doubleSpin':'spill';
+  return {style,seconds:Math.round((18+random()*9+(style==='spill'?3:0))*100)/100,direction:random()<.5?-1:1};
+}
+export function snowTubeRunLabel(run:SnowTubeRun){
+  return ({smooth:'чистый спуск',drift:'занос',spin:'разворот на 360°',doubleSpin:'двойной разворот',spill:'падение · спуск сидя по снегу'})[run.style];
+}
+export function snowTubeResult(role:CharacterId,run:SnowTubeRun){
+  return (role==='vlad'?'Влад':'Алина')+' — '+run.seconds.toFixed(2)+' с, '+snowTubeRunLabel(run);
+}
+export function snowTubeRaceSummary(runs:readonly {role:CharacterId;run:SnowTubeRun}[]){
+  const order=[...runs].sort((a,b)=>a.run.seconds-b.run.seconds);
+  if(order.length!==2)return '';
+  return (Math.abs(order[0].run.seconds-order[1].run.seconds)<.005?'Ничья!':'Победитель: '+(order[0].role==='vlad'?'Влад':'Алина'))+' · '+order.map(p=>snowTubeResult(p.role,p.run)).join(' · ');
+}
+export function snowTubeFrame(role:CharacterId,seconds:number,run?:SnowTubeRun){
+  const duration=run?.seconds??32;
+  const t=Math.max(0,Math.min(1,(seconds-5)/duration)),progress=t*t*(3-2*t);
+  const direction=run?.direction??1;
+  const drift=run?.style==='drift'?.20*Math.sin(progress*Math.PI*4):0;
+  const x=11.2+snowLane(role)*1.12+.55*Math.sin(progress*Math.PI*2)+drift;
   const dx=.55*Math.PI*2*Math.cos(progress*Math.PI*2);
   const slope=3.65*(-2*(1-progress)*(1+.4*progress)+.4*(1-progress)**2);
-  return {x,z:-11.5+progress*21.1,y:snowHill(progress),yaw:Math.atan2(dx,21.1),pitch:Math.atan2(-slope,Math.hypot(dx,21.1))};
+  const spin=(run?.style==='spin'?1:run?.style==='doubleSpin'?2:0)*direction*Math.PI*2*snowEase((progress-.18)/.60);
+  const spill=run?.style==='spill'?snowEase((progress-.48)/.12):0;
+  const yaw=Math.atan2(dx,21.1)+spin+(run?.style==='drift'?direction*.65*Math.sin(progress*Math.PI*3):0);
+  const z=-11.5+progress*21.1,y=snowHill(progress);
+  const ahead=Math.min(1,progress+spill*1.22/21.1);
+  // After a spill the empty tube glides ahead; the seated resident continues
+  // on the same timed lane, so the recorded finish is the rider's finish.
+  return {x,z,y,yaw,pitch:Math.atan2(-slope,Math.hypot(dx,21.1)),progress,spill,finished:t>=1,
+    tubeX:x-snowLane(role)*.24*spill,tubeY:snowHill(ahead),tubeZ:z+1.22*spill};
 }
 export function snowHill(t:number){return 3.65*(1-t)*(1-t)*(1+.4*t)+.06;}
 export function snowSkateFrame(role:CharacterId,seconds:number,paired:boolean){
@@ -205,10 +245,11 @@ export function snowTubeMount(t:number){
 /** The authored seat is 0.175 m above the GLB origin. Grip centers are
  * the upper crossbars of its two 0.43 m spaced side handles. */
 export const SNOW_TUBE_CONTACT={seat:.175,gripX:.43,gripY:.36,gripZ:0} as const;
-export function snowTubeStage(t:number){
-  const mount=snowTubeMount(t),unmount=snowEase((t-37.5)/4.5);
+export function snowTubeStage(t:number,run?:SnowTubeRun){
+  const exit=run?5+run.seconds+1:37.5;
+  const mount=snowTubeMount(t),unmount=snowEase((t-exit)/4.5);
   const seated=snowEase((t-4.05)/.95)*(1-unmount);
-  return {mount,unmount,seated,walking:t<4.2||t>39.8};
+  return {mount,unmount,seated,walking:t<4.2||t>exit+2.3};
 }
 export function snowSkateActive(t:number){return t>=4&&t<43;}
 export function snowSkateScale(role:CharacterId){return role==='vlad'?.86:.79;}
@@ -234,14 +275,23 @@ export const SNOW_PET_IDLE={
   verdell:[{x:-10.4,z:-3.65},{x:-8.15,z:-2.1},{x:-10.0,z:-5.75},{x:-12.8,z:-3.09}],
   simba:[{x:-10.6,z:-2.95},{x:-9.75,z:-4.6},{x:-8.2,z:-6.15},{x:-11.65,z:-3.09}],
 } as const;
-export const SNOW_WALK_POINTS:readonly Point[]=[{x:-14.8,z:5.2},{x:-14.8,z:9.5},{x:-14.8,z:12.45},{x:-14.8,z:5.2}];
-// Start and finish on the actual station approach; two relaxed out-and-back
-// loops on the western path. Both bodies are driven by the same active clock.
+export const SNOW_WALK_POINTS:readonly Point[]=[
+  {x:-14.8,z:5.2},{x:-15.0,z:1.0},{x:-15.0,z:-5.5},{x:-15.0,z:-12.9},
+  {x:-11.9,z:-13.5},{x:-6.3,z:-13.5},{x:3.0,z:-13.1},
+  {x:3.0,z:-9.5},{x:-1.55,z:-9.5},{x:-1.55,z:-7.0},{x:-1.55,z:0.9},{x:-2.7,z:4.7},
+  {x:-8.8,z:5.2},{x:-14.8,z:5.2},
+];
+export const SNOW_WALK_SECONDS=78;
+const walkLengths=SNOW_WALK_POINTS.slice(1).map((p,i)=>Math.hypot(p.x-SNOW_WALK_POINTS[i].x,p.z-SNOW_WALK_POINTS[i].z));
+const walkLength=walkLengths.reduce((a,b)=>a+b,0);
+// Continuous, distance-based circuit around the chalet, including its rear
+// mountain view and front terrace. Both bodies use exactly the same clock.
 export function snowDogWalkFrame(role:CharacterId,elapsed:number){
-  const t=Math.max(0,Math.min(36,elapsed)),phase=t/36*Math.PI*4;
-  const x=-14.8+snowLane(role)*.43+.10*Math.sin(phase),z=5.2+3.625*(1-Math.cos(phase));
-  const yaw=Math.atan2(.10*Math.cos(phase),3.625*Math.sin(phase));
-  return {x,z,yaw,dogX:x-.68,dogZ:z+.12*Math.sin(phase)};
+  let distance=Math.max(0,Math.min(1,elapsed/SNOW_WALK_SECONDS))*walkLength;
+  let i=0;while(i<walkLengths.length-1&&distance>walkLengths[i])distance-=walkLengths[i++];
+  const a=SNOW_WALK_POINTS[i],b=SNOW_WALK_POINTS[i+1],f=distance/walkLengths[i];
+  const x=a.x+(b.x-a.x)*f+snowLane(role)*.43,z=a.z+(b.z-a.z)*f;
+  return {x,z,yaw:Math.atan2(b.x-a.x,b.z-a.z),dogX:x-.68,dogZ:z};
 }
 
 export type SnowCommand=
@@ -254,7 +304,7 @@ export type SnowCommand=
 
 export function snowResource(action:SnowAction){
   const facility=snowActivity(action).facility;
-  return snowNeedsDog(action)?'pet:verdell':['basin','bath','toilet','shower','snow','pets'].includes(facility)?snowStation(facility):null;
+  return snowNeedsDog(action)?'pet:verdell':['basin','bath','toilet','shower','snow','pets','media'].includes(facility)?snowStation(facility):null;
 }
 
 export function snowWeather(clock:{day:number;minute:number}){

@@ -8,11 +8,13 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
-import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowDogWalkFrame,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowDogWalkFrame,newSnowTubeRun,snowTubeRaceSummary,snowActivity,snowGameAction,SNOW_PS5_GAMES,snowPair,snowResource,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
 import { applyWorld,validWorld } from '../locations';
 import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
 import { runPetRoutines } from '../pets';
+import {CONSOLE_GAMES,consoleGames} from '../../src/shared/consoleCatalog';
+import {planTask} from '../tasks';
 import { startServer } from '../server';
 import { openServerFiles } from '../storage';
 
@@ -349,11 +351,11 @@ test('dog walk follows the same clear trail for the resident and dog and returns
   const floor=floorFor('snow-valley'),blocks=placeObstacles('snow-valley');
   for(const role of ['vlad','alina'] as const){
     const station=approachFor(stationById('snow-valley','snow-walk')!,role);
-    const start=snowDogWalkFrame(role,0),end=snowDogWalkFrame(role,36);
+    const start=snowDogWalkFrame(role,0),end=snowDogWalkFrame(role,78);
     assert.ok(Math.hypot(start.x-station.x,start.z-station.z)<.001);
     assert.ok(Math.hypot(start.x-end.x,start.z-end.z)<.001);
-    assert.ok(snowDogWalkFrame(role,9).z-start.z>7);
-    for(let t=0;t<=36;t+=.25){
+    assert.ok(snowDogWalkFrame(role,9).z<start.z-4);
+    for(let t=0;t<=78;t+=.25){
       const f=snowDogWalkFrame(role,t),dog={x:f.dogX,z:f.dogZ};
       assert.ok(pointIsClear(f,blocks,floor),role+' resident '+JSON.stringify(f));
       assert.ok(pointIsClear(dog,blocks,floor),role+' dog '+JSON.stringify(dog));
@@ -364,4 +366,64 @@ test('dog walk follows the same clear trail for the resident and dog and returns
       }
     }
   }
+});
+
+test('cafe counter accepts actual paid orders while a distant visitor cannot buy',()=>{
+  const state=booking(),counter=stationById('snow-valley','snow-cafe-counter')!;
+  const command={type:'snow_order',target:'cafe',item:'chocolate'};
+  assert.equal(applyWorld(state,'vlad',command,true).ok,false);
+  Object.assign(state.characters.vlad,approachFor(counter,'vlad'));
+  const paid=applyWorld(state,'vlad',command,true);
+  assert.ok(paid.ok);assert.equal(paid.state.money,state.money-390);
+  assert.equal(paid.state.world.snowValley?.orders.vlad?.target,'cafe');
+  assert.equal(applyWorld(paid.state,'vlad',command,true).ok,false);
+  paid.state.clock.minute+=4;
+  const eaten=snowLocalActivity(paid.state,'vlad','snowCafeOrder','snow-cafe',true);
+  assert.ok(eaten.ok);assert.equal(eaten.state.world.snowValley?.orders.vlad,undefined);
+  assert.equal(eaten.state.money,paid.state.money);
+});
+
+test('all PS5 titles are included in chalet, with correct multiplayer modes and one screen lease',()=>{
+  const s=booking(),seat=stationById('snow-valley','snow-media')!;
+  Object.assign(s.characters.vlad,approachFor(seat,'vlad'));
+  assert.deepEqual(SNOW_PS5_GAMES,consoleGames('console-ps5'));
+  assert.equal(SNOW_PS5_GAMES.length,6);
+  assert.equal(stationById('snow-valley','snow-kitchen'),undefined);
+  for(const game of SNOW_PS5_GAMES){
+    const action=snowGameAction(game),d=CONSOLE_GAMES[game],plan=planTask({type:'local_activity',station:seat.id,action});
+    assert.equal(snowActivity(action).game,game);
+    assert.equal(snowResource(action),'snow-media');assert.equal(plan?.resource,'snow-media');
+    assert.equal(!!snowPair('snowTogetherGame-'+game),d.mode!=='solo');
+    const play=snowLocalActivity(s,'vlad',action,seat.id,true,true);
+    assert.equal(play.ok,d.mode!=='coop');
+    if(play.ok){assert.equal(play.state.money,s.money);assert.deepEqual(play.state.consoleLibrary,s.consoleLibrary);}
+  }
+  assert.equal(snowPair('snowTogetherGame-marioKart'),undefined);
+  assert.equal(planTask({type:'local_activity',station:seat.id,action:'snowGame-marioKart'}),null);
+});
+
+test('five randomized tube styles finish on their own time, stay in lanes and report the faster rider',()=>{
+  const runs=[.1,.35,.6,.78,.96].map((roll,i)=>{
+    const draws=[roll,i*.2,.2];return newSnowTubeRun(()=>draws.shift()!);
+  });
+  assert.deepEqual(runs.map(r=>r.style),['smooth','drift','spin','doubleSpin','spill']);
+  for(const run of runs){
+    assert.equal(snowTubeFrame('vlad',5+run.seconds-.02,run).finished,false);
+    assert.equal(snowTubeFrame('vlad',5+run.seconds,run).finished,true);
+    assert.equal(snowTubeStage(42,run).seated,0);
+    for(let t=5;t<=5+run.seconds;t+=.1){
+      const v=snowTubeFrame('vlad',t,run),a=snowTubeFrame('alina',t,run);
+      assert.ok(v.x<a.x-2);assert.ok(v.tubeX<a.tubeX-1.6);
+      assert.ok(v.y>=.06&&a.y>=.06&&v.tubeY>=.06);
+      assert.ok(v.progress>=0&&v.progress<=1);
+      const bend=.55*Math.sin(v.progress*Math.PI*2);
+      assert.ok(Math.abs(v.x-11.2-bend)<1.4);
+      if(run.style==='spill'&&v.spill>.99)assert.ok(v.tubeZ-v.z>1.2);
+    }
+  }
+  const clean=runs[0],spin=runs[2],double=runs[3];
+  assert.ok(Math.abs(snowTubeFrame('vlad',5+spin.seconds,spin).yaw-snowTubeFrame('vlad',5,spin).yaw+2*Math.PI)<1e-8);
+  assert.ok(Math.abs(snowTubeFrame('vlad',5+double.seconds,double).yaw-snowTubeFrame('vlad',5,double).yaw+4*Math.PI)<1e-8);
+  assert.match(snowTubeRaceSummary([{role:'alina',run:runs[4]},{role:'vlad',run:clean}]),/Победитель: Влад/);
+  assert.match(snowTubeRaceSummary([{role:'vlad',run:clean},{role:'alina',run:clean}]),/Ничья/);
 });

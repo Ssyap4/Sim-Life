@@ -237,6 +237,8 @@ export class Actor {
   private snowDogPlaying=false;
   private snowPlayClock?:{elapsed:number;paired:boolean};
   snowPlayTime(elapsed:number,paired:boolean){this.snowPlayClock={elapsed,paired};}
+  private tubeSpill=0;
+  snowTubeSpill(value:number){this.tubeSpill=value;}
   snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
   snowSkateStage(active:boolean){this.snowSkating=active;}
   snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,1,0);}
@@ -663,7 +665,7 @@ export class Actor {
     this.waypoints = [];
     this.callback = null;
     if(this.pose!==pose)this.restTime=0;
-    this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;
+    this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;this.tubeSpill=0;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
     this.partnerGesture = null;
@@ -1418,7 +1420,7 @@ export class Actor {
           gaze = .10 + Math.sin(a * 2.1) * .08;
           break;
         case 'snowTube':
-          if(seated){lean=.27+.055*Math.sin(a*.66);leftY=rightY=-.42;leftZ=rightZ=.19;armSpread=.36;gaze=.025;}
+          if(seated){lean=.27+.055*Math.sin(a*.66)-.42*this.tubeSpill;leftY=rightY=-.42+.37*this.tubeSpill;leftZ=rightZ=.19+.12*this.tubeSpill;armSpread=.36+.23*this.tubeSpill;gaze=.025+.18*this.tubeSpill;}
           break;
         case 'snowSkate': {
           if(!this.snowSkating)break;
@@ -2142,7 +2144,7 @@ export class Actor {
       }else if(this.activity==='snowTube'&&seated){
         // The global hill elevation is not the height of a chair. Use
         // pelvis-relative targets so feet stay tucked into the moving tube.
-        foot.y=-.065;foot.z=data.thighLength*.91+i*.018;foot.toePitch=-.12;
+        foot.y=-.065+.055*this.tubeSpill;foot.z=data.thighLength*(.91+.48*this.tubeSpill)+i*.018;foot.toePitch=-.12-.12*this.tubeSpill;
       }else if(this.activity==='snowAngel'){
         foot.z+=.07*Math.sin(a*2.8+i*Math.PI);
       }

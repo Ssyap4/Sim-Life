@@ -1,5 +1,5 @@
 import {snowReward,snowTransaction} from './snowValley';
-import {snowAccess,snowPair,snowActivity,snowScore} from '../src/shared/snowValley';
+import {snowAccess,snowPair,snowActivity,snowScore,newSnowTubeRun,snowTubeRaceSummary} from '../src/shared/snowValley';
 import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat,RESORT_DRINKS,RESORT_ACTIONS,type ResortDrink,type ResortAction} from '../src/shared/resort';
 import {dishPickupPoint} from '../src/shared/diningSurface';
 import {workCoffeeRoute,otherResident} from '../src/shared/workCoffee';
@@ -473,6 +473,10 @@ export function createHomeSessions(hooks: Hooks) {
     const {from,choice}=session.cooperation!;
     const result=completeTogether(before,from,command,roles,choice,socialHomes(session),true,session.bowling,session.hockey,session.pool,session.table);
     if(!result.ok){end(session,'failed',result.reason);return;}
+    if(snowPair(command.action)?.action==='snowTube'){
+      const runs=session.participants.flatMap(p=>p.packet.home?.snowTubeRun?[{role:p.role,run:p.packet.home.snowTubeRun}]:[]);
+      if(runs.length===2)result.message+=' · '+snowTubeRaceSummary(runs);
+    }
     if(session.snowCues){
       const scores=roles.map(role=>session.snowCues?.[role]?.size??0);
       if(scores.some(Boolean)){
@@ -633,6 +637,8 @@ export function createHomeSessions(hooks: Hooks) {
       const pet = socialPet(command);
       if (pet) hooks.pausePet?.(pet);
     }
+    if(command.type==='together'&&snowPair(command.action)?.action==='snowTube')
+      for(const p of participants)if(p.packet.home)p.packet.home.snowTubeRun=newSnowTubeRun();
     const travel = Math.max(0,...participants.map(p => p.arriveMs));
     const story=command.type==='together'&&cooperation&&command.moment
       ?familyMoments(hooks.state(),cooperation.from).find(m=>m.id===command.moment):undefined;

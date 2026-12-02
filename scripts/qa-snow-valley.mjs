@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {snowTubeRaceSummary} from '../src/shared/snowValley.ts';
 import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
 import {resolve,join} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -126,10 +128,10 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
         return data.frames?.[role]?.elapsed>=minimum;
       },[role,minimum],{timeout:Math.max(18000,Math.ceil(minimum*scale*1000)+12000)});
       return async()=>{
-        await v.waitForFunction(([id,role])=>window.__qaPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role],{timeout:65000});
+        await v.waitForFunction(([id,role])=>window.__qaPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role],{timeout:Math.max(65000,task.durationMs+15000)});
         const event=await v.evaluate(([id,role])=>window.__qaPackets.find(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role]);
         assert.equal(event.outcome,'completed',JSON.stringify(event));
-        checks.push(action);
+        checks.push(action);return event;
       };
     }
     await body({v,a,send,view,shot,start});
@@ -151,8 +153,53 @@ try{
   const petsRemainder=petsOnly&&process.argv.includes('--skip-verified-snowballs');
   const dogFixes=process.argv.includes('--dog-fixes');
   const dogInterior=process.argv.includes('--dog-interior');
-  const mode=dogFixes||dogInterior?'dog-fixes':scenesOnly?'scenes':sportsOnly||restOnly||petsOnly?'actions':process.env.SNOW_QA_MODE??'all';
+  const upgrade=process.argv.find(arg=>arg.startsWith('--upgrade='))?.split('=')[1];
+  const mode=upgrade?'upgrades':dogFixes||dogInterior?'dog-fixes':scenesOnly?'scenes':sportsOnly||restOnly||petsOnly?'actions':process.env.SNOW_QA_MODE??'all';
   const petFrame=page=>page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}'));
+  if(upgrade==='cafe-media'){
+    await scenario('cafe-counter',async({v,view,shot})=>{
+      await view('cafe');
+      const pose=await v.locator('#game-canvas').evaluate(el=>({q:JSON.parse(el.dataset.cameraPose),rect:el.getBoundingClientRect().toJSON()}));
+      const camera=new THREE.PerspectiveCamera(pose.q.fov,pose.q.aspect,.1,pose.q.far);
+      camera.position.fromArray(pose.q.eye);camera.quaternion.fromArray(pose.q.quaternion);camera.updateMatrixWorld(true);
+      const p=new THREE.Vector3(-9.45,.96,7.73).project(camera);
+      await v.touchscreen.tap(pose.rect.left+(p.x+1)*pose.rect.width/2,pose.rect.top+(1-p.y)*pose.rect.height/2);
+      const panel=v.locator('[data-station="snow-cafe-counter"]');
+      await panel.waitFor({state:'visible',timeout:20000});
+      await shot('cafe-counter-menu');
+      await panel.getByRole('button',{name:/Горячий шоколад/}).tap();
+      await v.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.snowValley?.orders.vlad?.item==='chocolate'),undefined,{timeout:10000});
+      checks.push('real cafe counter tap and paid chocolate');
+    });
+    await scenario('media',async({v,view,shot,start})=>{
+      await view('media');await shot('ps5-lounge');
+      const finish=await start('snowGame-forza6',{minimum:15});
+      const q=await petFrame(v);assert.equal(q.actors.vlad.pose,'sit');
+      await shot('ps5-forza');await finish();
+    },{scale:.20});
+    await scenario('media',async({v,view,shot,start})=>{
+      await view('media');const finish=await start('snowTogetherGame-ufc6',{social:true,minimum:12});
+      const q=await petFrame(v);assert.equal(q.actors.vlad.pose,'sit');assert.equal(q.actors.alina.pose,'sit');
+      await shot('ps5-pair');const event=await finish();assert.match(event.message,/Победитель/);
+    },{scale:.20,pair:true});
+  }
+  if(upgrade==='race')await scenario('tubing',async({v,view,shot,start})=>{
+    await view('tubing');const finish=await start('snowTogetherTube',{social:true,minimum:12});
+    const runs=await v.evaluate(()=>window.__qaPackets.filter(p=>p.type==='task_started'&&p.command?.action==='snowTogetherTube').map(p=>({role:p.role,run:p.home?.snowTubeRun})));
+    assert.equal(runs.length,2);assert.ok(runs.every(p=>p.run?.seconds>=18&&p.run.seconds<=30));
+    await view('sport-close');await shot('tube-race');
+    const event=await finish();assert.ok(event.message.includes(snowTubeRaceSummary(runs)));
+  },{pair:true,scale:1});
+  if(upgrade==='walk')await scenario('walk',async({v,view,shot,start})=>{
+    await view('overview');const finish=await start('snowDogWalk',{minimum:24});
+    const first=await petFrame(v),p=first.actors.vlad.body,d=first.pets.verdell.position;
+    assert.ok(p[2]<-10,'owner must reach rear of chalet');assert.ok(Math.hypot(p[0]-d[0],p[2]-d[2])<1.3);
+    await shot('walk-rear-chalet');
+    await v.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').frames?.vlad?.elapsed>=55,undefined,{timeout:50000});
+    const later=await petFrame(v),a=later.actors.vlad.body,b=later.pets.verdell.position;
+    assert.ok(a[0]>-4,'owner must reach east side');assert.ok(Math.hypot(a[0]-b[0],a[2]-b[2])<1.3);
+    await shot('walk-east-chalet');await finish();
+  },{scale:.50});
   if(dogFixes){
     for(const action of ['snowDogWalk','snowDogSnow']){
       await scenario('walk',async({v,view,shot,start})=>{
