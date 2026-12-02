@@ -4,7 +4,7 @@ import {initialState} from '../src/shared/protocol';
 import {checkFurniturePlacement,findDogStairPlacement} from '../src/shared/furnishingPlacement';
 import {DOG_STAIRS,chooseDogBed} from '../src/shared/dogBed';
 import {applyPetAction} from '../server/pets';
-import {furnitureActionList,furnitureUseLocation,furnitureSource,type FurnitureUseAction} from '../src/shared/furnitureUse';
+import {furnitureActionList,furnitureUseLocation,furnitureSource,availableFurnitureActions,isTvFurnitureAction,sofaFacesTv,laptopWorkplace,type FurnitureUseAction} from '../src/shared/furnitureUse';
 import {isSleepBed,selectSleepBed} from '../src/shared/bedSleep';
 import {applyFurnishing} from '../server/furnishing';
 import {planTask,evaluateTask} from '../server/tasks';
@@ -114,8 +114,6 @@ for(const info of selected){
         if(!found.ok)throw Error('SLEEP ROUTE '+role+' '+found.reason);
       }
       for(const action of actual){
-        const location=furnitureUseLocation(state,role,1,action);
-        if(!location)throw Error('NO ROUTE '+role+' '+action);
         const cmd={type:'furniture_use',furnitureId:1,action,
           ...(action==='read_book'?{book}:{}),
           ...(action==='movie'?{genre}:{})};
@@ -124,6 +122,29 @@ for(const info of selected){
         const deniedRole=role==='vlad'&&['alinaStudy','alinaConsult'].includes(action)||
            role==='alina'&&['vladOrder','vladStudy'].includes(action);
         const applied=evaluateTask(state,role,plan.command);
+        const source=furnitureSource(state,1,action);
+        if(!source.ok){
+          if(applied.ok||availableFurnitureActions(state,role,item).includes(action))throw Error('CONTEXT ACTION LEAK '+role+' '+action);
+          if(isTvFurnitureAction(action)){
+            let validTv=false;
+            const candidateState=structuredClone(state);
+            for(const z of [2.02,2.4,2.8,3.2,3.6,4]) {
+              if(validTv)break;
+              for(const x of [-2.36,-1.9,-1.4,-.9,-3]){
+                const p={...item,x,z,rotation:2 as const};
+                if(!sofaFacesTv(p)||!checkFurniturePlacement(candidateState,p).valid)continue;
+                candidateState.furnishing.placed=candidateState.furnishing.placed.map(row=>row.id===item.id?p:row);
+                if(furnitureUseLocation(candidateState,role,1,action)&&evaluateTask(candidateState,role,plan.command).ok){validTv=true;break;}
+              }
+            }
+            if(!validTv)throw Error('NO VALID TV PLACEMENT '+role+' '+action);
+          }else if(isNotebookDesk(info.id)){
+            if(!laptopWorkplace(state,role))throw Error('NO LAPTOP ROUTE '+role);
+          }else throw Error('UNEXPECTED CONTEXT DENIAL '+source.reason);
+          actionsVerified++;continue;
+        }
+        const location=furnitureUseLocation(state,role,1,action);
+        if(!location)throw Error('NO ROUTE '+role+' '+action);
         const prerequisite=isNotebookDesk(info.id)||info.shape==='table'&&info.height>=.63;
         if(!applied.ok && !deniedRole && !prerequisite)throw Error('DENIED '+role+' '+action+': '+applied.reason);
         if(!applied.ok&&prerequisite&&!deniedRole&&!/Открой ноутбук|Поставь рядом стул/.test(applied.reason))throw Error('UNEXPECTED PREREQUISITE '+applied.reason);
@@ -160,6 +181,12 @@ for(const info of selected){
      if(isSleepBed(movedItem)&&!selectSleepBed(state,role,1).ok)
        throw Error('NO SLEEP AFTER MOVE '+role);
      for(const action of actual){
+       const source=furnitureSource(state,1,action);
+       if(!source.ok){
+         if(availableFurnitureActions(state,role,movedItem).includes(action))throw Error('CONTEXT ACTION LEAK AFTER MOVE');
+         if(isNotebookDesk(info.id)&&!laptopWorkplace(state,role))throw Error('NO LAPTOP ROUTE AFTER MOVE');
+         continue;
+       }
        if(!furnitureUseLocation(state,role,1,action))
          throw Error('NO ROUTE AFTER MOVE '+role+' '+action);
      }
