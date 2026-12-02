@@ -394,8 +394,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     } else if(station.action.kind==='grooming'){
       const visit=place.world.groomVisit;if(visit&&place.pets[visit.pet].groomedUntil!>clockMinutes(place.clock))options.append(element('small','','Ухоженный питомец · эффект до дня '+(Math.floor(place.pets[visit.pet].groomedUntil!/1440)+1)));options.append(element('small','',visit?.pet==='verdell'?'Верделл · уход за шпицем':'Симба · деликатный уход'));if(station.action.facility==='care'){for(const [id,d] of Object.entries(GROOM_SERVICES))if(visit?.pet===d.pet)options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.seconds+' сек.',()=>{if(send({type:'local_activity',station:station.id,action:id as keyof typeof GROOM_SERVICES}))close();},!!groomingDenial(place,role,id as keyof typeof GROOM_SERVICES)));}else options.append(element('small','','Оплата после завершения процедуры.'));
     } else if(station.action.kind==='arena-preview'){
-      options.append(element('strong','','Новая зона PLAY ARENA'));
-      options.append(element('small','','Площадка подготовлена. Управляемая игра ещё в разработке; оплата и результаты пока отключены.'));
+      if(station.action.zone==='darts'){
+        const g=VENUE_GAMES.venueDarts,h=(place.dartsHistory??[]).filter(r=>r.source==='arena');
+        options.append(element('strong','','Дартс · 5 раундов по 3 броска'),element('small','','Прицел, сила, ручные броски · '+formatRub(g.price)+' за завершённую партию на двоих'));
+        if(cafeSocial)options.append(button('Играть вдвоём',()=>{if(cafeSocial('venueDartsManual'))close();},place.money<g.price||place.world.places[role==='vlad'?'alina':'vlad']!=='venue'));
+        if(h.length){options.append(element('small','','Победы: Влад '+h.filter(r=>r.vlad>r.alina).length+' : '+h.filter(r=>r.alina>r.vlad).length+' Алина'),element('small','','Рекорды: Влад '+Math.max(...h.map(r=>r.vlad))+' · Алина '+Math.max(...h.map(r=>r.alina))));for(const r of h.slice(0,5))options.append(element('small','','Матч '+r.vlad+' : '+r.alina));}
+      }else{options.append(element('strong','','Новая зона PLAY ARENA'));options.append(element('small','','Площадка подготовлена. Управляемая игра ещё в разработке; оплата и результаты пока отключены.'));}
     } else if(station.action.kind==='venue'){
       const id=station.action.facility;
       if(id==='reception')options.append(element('small','','Оплата каждой партии только после завершения. Выберите игровую зону.'));
