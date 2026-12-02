@@ -19,6 +19,8 @@ export function buildArenaWingZone(id:ArenaZone){
  for(const z of [-a.d/2+.065,a.d/2-.065])p([a.w,.08,.07],[0,.07,z],cream);
  if(id==='darts'||id==='gallery'||id==='archery'){
   p([a.w-.18,2.1,.18],[0,1.10,-a.d/2+.16],ink);
+  p([a.w-.22,.075,.22],[0,2.16,-a.d/2+.19],a.color);
+  for(const x of [-a.w/2+.22,a.w/2-.22])p([.10,1.94,.075],[x,1.12,-a.d/2+.29],steel);
   for(const x of [-a.w/2+.12,0,a.w/2-.12])p([.11,1.18,a.d-.35],[x,.63,-.12],steel);
   for(const side of [-1,1]){
    const x=side*(id==='archery'?2.30:1.03),z=-a.d/2+.36;
@@ -32,13 +34,14 @@ export function buildArenaWingZone(id:ArenaZone){
     if(id==='darts')for(let i=0;i<20;i++){const t=i*Math.PI/10,m=p([.018,.50,.017],[x+Math.sin(t)*.28,1.49+Math.cos(t)*.28,z+.27],i%2?0xc1baad:0x52615d);m.rotation.z=-t;}
    }
    p([1.62,.018,.065],[x,.071,a.d/2-.62],cream);
+   for(const dx of [-.68,.68])p([.045,.018,1.52],[x+dx,.072,a.d/2-1.42],a.color);
   }
  }else if(id==='dance'){
   for(const side of [-1,1]){
    const x=side*1.65;p([2.10,.19,2.45],[x,.14,-.16],ink,softCube);
-   for(let i=0;i<9;i++)p([.57,.026,.64],[x+(i%3-1)*.63,.25,-.16+(Math.floor(i/3)-1)*.70],i===4?cream:[0x9878c4,0x5ca9bc,0xd2769c][i%3]);
+   for(let i=0;i<9;i++){const dx=i%3-1,dz=Math.floor(i/3)-1,px=x+dx*.63,pz=-.16+dz*.70;const c=i===4?cream:dx===-1&&dz===0?0x72c6e8:dx===1&&dz===0?0xf0c46d:dx===0&&dz===-1?0xd586a9:dx===0&&dz===1?0xa58ae6:0x536577;p([.57,.026,.64],[px,.25,pz],c);if(Math.abs(dx)+Math.abs(dz)===1){const arrow=new THREE.Group();arrow.position.set(px,.266,pz);arrow.rotation.y=Math.atan2(dx,dz);const tip=piece(arrow,[.17,.008,.035],[-.056,0,.095],ink);tip.rotation.y=-.72;const tip2=piece(arrow,[.17,.008,.035],[.056,0,.095],ink);tip2.rotation.y=.72;piece(arrow,[.045,.008,.25],[0,0,-.035],ink);g.add(arrow);}}
    p([1.92,1.15,.22],[x,1.77,1.34],ink);p([1.66,.86,.04],[x,1.77,1.20],0x344e69);
-   for(let i=0;i<4;i++)p([.26,.32,.025],[x+(i-1.5)*.37,1.75,1.17],[0x5ca9bc,0xd2769c,0x9878c4,0xe7be67][i]);
+   for(let i=0;i<4;i++){p([.26,.32,.025],[x+(i-1.5)*.37,1.75,1.17],[0x72c6e8,0xd586a9,0xa58ae6,0xf0c46d][i]);p([.26,.045,.02],[x+(i-1.5)*.37,1.40,1.16],0xb8c3c6);}
    p([.16,1.20,.18],[x,.75,1.34],steel);
   }
  }else{

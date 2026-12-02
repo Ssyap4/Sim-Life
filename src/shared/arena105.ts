@@ -1,5 +1,4 @@
-/** Spatial plan for the new wing. Until the manual game engines are connected,
- * these are inspection/approach points, not paid or simulated games. */
+/** Spatial plan for the five interactive arena stations. */
 export const ARENA_ZONES={
  darts:{name:'Дартс',sign:'DARTS',x:12.9,z:-3.5,w:4.2,d:4.4,color:0x547f85},
  gallery:{name:'Интерактивный тир',sign:'TARGET LAB',x:18.5,z:-3.5,w:4.2,d:4.4,color:0x5577a4},

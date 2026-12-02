@@ -1,0 +1,22 @@
+import * as THREE from 'three';
+import {createLocation} from '../src/game/LocationScene';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(520,360);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe4e8df);
+scene.add(new THREE.HemisphereLight(0xffe6c6,0xaf8e70,1.33));const light=new THREE.DirectionalLight(0xffd4a3,1.48);light.position.set(-5,12,8);scene.add(light);
+const loc=createLocation('venue');scene.add(loc.root);const camera=new THREE.PerspectiveCamera(42,520/360,.1,110);
+const frames=document.querySelector('#frames')!;
+const shot=async(name:string,target:number[],eye:number[])=>{camera.position.set(...eye as [number,number,number]);camera.lookAt(...target as [number,number,number]);renderer.render(scene,camera);const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL();tile.append(img);const label=document.createElement('small');label.textContent=name;tile.append(label);frames.append(tile);await img.decode();};
+let t=0;loc.root.userData.arenaMinute=720;
+for(let i=0;i<180;i++){loc.animate?.(t+=.05);if(loc.root.userData.arenaVisitorQA?.every((p:any)=>p.ready))break;await new Promise(r=>setTimeout(r,50));}
+const before=structuredClone(loc.root.userData.arenaVisitorQA);if(!before?.every((p:any)=>p.ready&&p.visible))throw Error('Missing arena NPC '+JSON.stringify(before));
+await shot('01 / reception and original games',[-3,.8,2],[-1,12,15]);
+await shot('02 / administrator',[-7.5,1.0,4.2],[-5.8,2.7,7.6]);
+await shot('03 / complete hall',[12,.7,0],[24,42,38]);
+for(let i=0;i<220;i++)loc.animate?.(t+=.05);
+const after=structuredClone(loc.root.userData.arenaVisitorQA);if(!after.slice(1).some((p:any,i:number)=>Math.hypot(p.position.x-before[i+1].position.x,p.position.z-before[i+1].position.z)>1))throw Error('Visitors did not walk');
+await shot('04 / arcade corridor and target stations',[21.5,.9,-1.0],[23,14,9]);
+await shot('05 / dance equipment',[15.8,.85,3.3],[15,5,-2.8]);
+await shot('06 / gladiator arena',[27.3,.85,3.3],[28,6,-3.8]);
+loc.root.userData.arenaPeople=after.slice(1).map((p:any)=>p.position);loc.animate?.(t+=.1);const yielding=structuredClone(loc.root.userData.arenaVisitorQA);if(yielding.slice(1).some((p:any)=>p.visible))throw Error('Guests failed to yield');
+loc.root.userData.arenaMinute=60;loc.root.userData.arenaPeople=[];loc.animate?.(t+=.1);const night=structuredClone(loc.root.userData.arenaVisitorQA);if(night.slice(1).some((p:any)=>p.visible))throw Error('Night guest schedule');
+document.body.dataset.contact=JSON.stringify({before,after,yielding,night});document.body.dataset.ready='true';

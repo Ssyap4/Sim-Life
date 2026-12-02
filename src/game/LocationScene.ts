@@ -1,3 +1,4 @@
+import {buildArenaVisitors} from './ArenaVisitors105';
 import {buildArenaWingZone} from './ArenaWing105';
 import {ARENA_ZONES,ARENA_ZONE_IDS} from '../shared/arena105';
 import {buildSnowValley,snowPickGroup} from './SnowValleyArt';
@@ -713,7 +714,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     for(const id of ARENA_ZONE_IDS){const a=ARENA_ZONES[id];shape(floor,[a.w,.09,.16],[a.x,2.64,-6.84],a.color,cube);const marker=new THREE.Group();marker.position.set(a.x,0,a.z<0?-6.65:6.40);sign(marker,a.sign,a.z<0?2.23:1.55,a.z<0?0:.14,Math.min(a.w-.20,4.0),0xf5ebda,textures,materials);if(a.z>0){shape(marker,[Math.min(a.w-.1,4.1),.68,.17],[0,1.55,-.05],0x344c5a,softCube);shape(marker,[.16,1.45,.16],[-1.2,.72,-.05],0x344c5a,cube);shape(marker,[.16,1.45,.16],[1.2,.72,-.05],0x344c5a,cube);sign(marker,a.sign,1.55,-.16,Math.min(a.w-.20,4.0),0xf5ebda,textures,materials);const back=marker.children.at(-1);if(back)back.rotation.y=Math.PI;marker.rotation.y=Math.PI;}floor.add(marker);}
     shape(floor,[.18,.18,14.1],[34.04,.09,0],0x526c76,cube);
     const clerk=marketCashier(resources,{title:'Администратор',color:0x526d7b,shirt:0xf5ebda,animated:true});clerk.position.set(-7.5,0,4.02);root.add(clerk);
-    animateCafe=(seconds)=>{for(const g of stations.values())animateVenueStation(g,seconds,root.userData.venuePlay as VenuePlay|undefined);};
+    const visitors=buildArenaVisitors(root);disposeSalon=visitors.dispose;
+    animateCafe=(seconds)=>{visitors.update(seconds,root.userData.arenaPeople??[],root.userData.arenaMinute??720);root.userData.arenaVisitorQA=visitors.snapshot();clerk.visible=!visitors.ready();for(const g of stations.values())animateVenueStation(g,seconds,root.userData.venuePlay as VenuePlay|undefined);};
   } else if(place==='spa'){
     shape(floor,[24.3,.36,13.5],[-2,-.20,-.4],0x6a8c8a,cube);
     shape(floor,[24,.06,13.2],[-2,-.03,-.4],0xe2d7c3,cube);

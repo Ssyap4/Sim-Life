@@ -77,6 +77,19 @@ export function addLeisureDetail(root:THREE.Group,place:PlaceId,resources:Locati
   }
   rail(2.26,.36,-6.71,1.8,.14,0x695a4d);
   counter(-7.5,4.7);
+  labels.push({position:[-7.5,.57,5.16],size:[1.48,.37],title:'PLAY ARENA',lines:[],color:'#354e62'});
+  labels.push({position:[-7.5,.57,4.24],size:[1.48,.37],title:'КАССА',lines:[],color:'#354e62',angle:Math.PI});
+  labels.push({position:[-9.83,1.66,3.8],size:[2.15,.88],title:'ПРАВИЛА ИГРЫ',lines:['Выберите игру','Пригласите партнёра','Оплата после матча'],color:'#426f72',angle:Math.PI/2});
+  // Recessed rear wall trim and acoustic panels, no walking obstacles.
+  for(const [x,w,c] of [[12.9,4.2,0x547f85],[18.5,4.2,0x5577a4],[26.9,9.4,0x6e8d70]] as const){
+   piece([w,.065,.09],[x,.38,-6.78],c);piece([w,.065,.09],[x,2.77,-6.78],c);
+   for(let j=0;j<Math.floor(w/.34);j++)piece([.045,.64,.035],[x-w/2+.18+j*.34,.83,-6.80],0x758993);
+  }
+  // Flat floor inlays in the corridor and around the two large arenas.
+  for(const x of [11.1,21.5,32.6]){for(const side of [-1,1]){piece([.42,.006,.035],[x,.035,side*.88],0xd6c6a2);const m=piece([.025,.006,.30],[x-.18,.035,side*1.03],0xd6c6a2);m.rotation.y=side*.45;}}
+  for(const [x,w,c] of [[15.8,9.4,0x8e699d],[27.3,10.2,0xa66472]] as const){for(const z of [1.01,5.72])piece([w-.15,.008,.045],[x,.038,z],c);}
+  // Color bands on the visible wall; no extra lights.
+  for(const x of [10.5,15.7,21.3,32.5]){piece([.12,2.3,.085],[x,1.18,-6.82],0x9daeb1);piece([.24,.15,.13],[x,2.38,-6.77],0xe9d2a4);}
  }else if(place==='fitness'){
   board([-6.0,2.16,-6.74],[4.0,.62],'CARDIO',['Разминка · выносливость'],'#3d626b');
   board([-.65,2.16,-6.74],[4.0,.62],'STRENGTH',['Силовая тренировка'],'#4d626a');
