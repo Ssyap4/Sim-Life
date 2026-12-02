@@ -15,8 +15,7 @@ import type { JobId } from '../shared/jobs';
 import type { SleepMode, TimeStatus } from '../shared/timeControl';
 import type { PetId, PetAction } from '../shared/pets';
 import type { Entertainment, MediaGenre, HomePresentation, NeedEffects } from '../shared/homeLife';
-import type { HomeLeisure } from '../shared/home';
-import type { WalkRoute } from '../game/navigation';
+import type { HomeLeisure, HomeLeisureRoute } from '../shared/home';
 import type { ClockSample } from '../shared/life';
 
 export type ConnectionPhase='connecting'|'offline'|'retrying'|'ready'|'stopped';
@@ -52,7 +51,7 @@ export interface ConnectionCallbacks {
   onBowlingState?(match:import('../shared/manualBowling').BowlingMatch):void;
   onMovieOffer(inviteId: number, from: CharacterId, genre: MediaGenre,food?:import('../shared/food').MediaFood,selection?:import('../shared/mediaCatalog').MediaSelection): void;
   onMovieOfferClosed(inviteId: number, message: string): void;
-  onHomeLeisure(roles: CharacterId[], activity: HomeLeisure | null, routes: Partial<Record<CharacterId, WalkRoute>>): void;
+  onHomeLeisure(roles: CharacterId[], activity: HomeLeisure | null, routes: Partial<Record<CharacterId, HomeLeisureRoute>>): void;
   onStorageEvent(role: CharacterId, station?: string): void;
   onTaskEnded(role: CharacterId, taskId: number, outcome: 'completed' | 'cancelled' | 'failed', message: string, effects?: NeedEffects): void;
   onSocialStart(kind: SocialKind, message: string): void;

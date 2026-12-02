@@ -3,7 +3,7 @@ import { homeSeat } from '../src/shared/home';
 import { RECIPES, TAKEOUT, type RecipeId, type TakeoutId } from '../src/shared/food';
 import { VITAL_NEEDS, type VitalNeed } from '../src/shared/life';
 import { points, type ActionId, type CharacterId, type GameState, type TimedCommand } from '../src/shared/protocol';
-import { HOME_FLOOR, HOME_STROLL_STOPS, HOME_WALK_SPEED, type HomeLeisure } from '../src/shared/home';
+import { HOME_FLOOR, HOME_STROLL_STOPS, HOME_WALK_SPEED, type HomeLeisure, type HomeLeisureRoute } from '../src/shared/home';
 import { meeting, placeObstacles } from '../src/shared/locations';
 import { planWalk, type WalkRoute } from '../src/game/navigation';
 import { canFurniturePerform, furnitureUseLocation } from '../src/shared/furnitureUse';
@@ -15,7 +15,7 @@ const selfCare: Record<Exclude<VitalNeed, 'hunger'>, ActionId> = {
 };
 
 
-export function planLeisure(state: GameState, role: CharacterId, activity: HomeLeisure) {
+export function planLeisureRoute(state: GameState, role: CharacterId, activity: HomeLeisure):HomeLeisureRoute|null {
   if(activity==='stroll'){
     if(state.autonomy[role]!=='full')return null;
     const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),from=state.characters[role],offset=(Math.floor(state.clock.minute/95)+(role==='alina'?2:0))%HOME_STROLL_STOPS.length;
@@ -37,13 +37,18 @@ export function planLeisure(state: GameState, role: CharacterId, activity: HomeL
     for(const item of state.furnishing.placed){
       if(!canFurniturePerform(item,action))continue;
       const use=furnitureUseLocation(state,role,item.id,action);
-      if(use&&!(activity==='tv'&&catSeatError(state,'placed:'+item.id,use.pose)))return use.route;
+      if(use&&!(activity==='tv'&&catSeatError(state,'placed:'+item.id,use.pose)))return {...use.route,furnitureId:item.id};
     }
     return null;
   }
   const target=activity==='chat'?meeting('home',role):petCarePoint(state,activity);
-  return target && planWalk(state.characters[role],target,
-    placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
+  return target?planWalk(state.characters[role],target,
+    placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR):null;
+}
+
+export function planLeisure(state:GameState,role:CharacterId,activity:HomeLeisure):WalkRoute|null{
+  const route=planLeisureRoute(state,role,activity);
+  return route&&{from:route.from,path:route.path};
 }
 
 /** Give residents enough time to walk across a large house AND actually

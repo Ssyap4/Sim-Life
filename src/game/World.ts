@@ -75,7 +75,7 @@ import { GROCERY_DETAILS } from '../shared/storageSpace';
 import {feedingStation,feedingOwnerPoint} from '../shared/petFeeders';
 import {DOG_BATH_OWNER,DOG_BATH_APPROACH,DOG_BATH_SURFACE} from '../shared/dogBath';
 import { BATH_FIXTURES, DINING_TOP, GRILL_WORK, LOUNGE_HOOKAH, HOME_FLOOR, HOME_PLACEMENTS, HOUSE_ENTRY,
-  KITCHEN_ACTIONS, KITCHEN_WORK, HOME_YARD, homeSeat, type BathFixture, type HomeLeisure } from '../shared/home';
+  KITCHEN_ACTIONS, KITCHEN_WORK, HOME_YARD, homeSeat, type BathFixture, type HomeLeisure, type HomeLeisureRoute } from '../shared/home';
 import * as THREE from 'three';
 import {stopUfcHighlight} from './UfcHighlights';
 import {diagnostics} from '../core/diagnostics';
@@ -116,7 +116,7 @@ import { petNavigationGeometry } from './PetNavigation';
 import { doorwayRefuge, inEntryZone, isPassageStep } from './DoorwayTraffic';
 import {newWalkStall,walkStalled,recoveryDestinationClear,type WalkStall} from './WalkRecovery';
 import { PETS, PET_IDS, PET_SPEED, PET_BOWL_CAPACITY, petHungerLevel, petApproach, type PetId, type PetAction } from '../shared/pets';
-import { findRoute, nearestClearPoint, pointIsClear, sampleWalk, segmentIsClear, type FloorRect, type WalkRoute } from './navigation';
+import { findRoute, nearestClearPoint, pointIsClear, sampleWalk, segmentIsClear, type FloorRect } from './navigation';
 import { ACTIONS, itemNames, points, type ItemId as SharedItemId, type ActionId, type CharacterId, type SocialKind, type GameState, type TimedCommand } from '../shared/protocol';
 import { decorateHome } from './HomeStyling';
 import {buildHomeSideWalls} from './HomeSideWalls';
@@ -129,7 +129,7 @@ import { buildFurnishingModel, createPlacementGhost } from './FurnishingArt';
 import {reconcileFurnitureModels,disposeFurnitureModel,preferredFurniture} from './FurnitureModels';
 import { FURNITURE_BY_ID, lampLevel, isStaticFurnitureId, type StaticFurnitureId, type FurnitureFinish, type PlacedFurniture, type Rotation } from '../shared/furniture';
 import { bedPose, selectSleepBed, type SleepBedId } from '../shared/bedSleep';
-import { canFurniturePerform, diningLocation, furnitureUseLocation,laptopWorkplace,laptopApproach } from '../shared/furnitureUse';
+import { diningLocation, furnitureUseLocation,laptopWorkplace,laptopApproach } from '../shared/furnitureUse';
 import { buildCottageLights } from './CottageLights';
 import { polishFurniture } from './FurnitureSurfaceArt';
 import { buildYard, grilledFood, selectGrilledFood } from './YardArt';
@@ -2383,7 +2383,7 @@ export class World {
     return true;
   }
 
-  setHomeLeisure(roles: CharacterId[], activity: HomeLeisure | null, routes?: Partial<Record<CharacterId, WalkRoute>>): void {
+  setHomeLeisure(roles: CharacterId[], activity: HomeLeisure | null, routes?: Partial<Record<CharacterId, HomeLeisureRoute>>): void {
     if (this.place !== 'home') return;
     if (!activity) {
       for (const role of roles) if (this.homeLeisure.delete(role)) {
@@ -2423,39 +2423,13 @@ export class World {
           const fixture=activity==='tv'?'sofa':'desk';
           const action=activity==='tv'?'free_tv':'deskGames';
           const pose=activity==='tv'?'sit':'work';
-          const endpoint=routes?.[role]?.path.at(-1)??routes?.[role]?.from;
-          let placed=false;
-          // The shared household position advances while the actor walks.
-          // Thus a freshly computed route may choose another approach side:
-          // match the original destination to the nearest compatible real
-          // furniture, not to an exact path endpoint that can change.
-          if(this.household&&endpoint){
-            let nearestUse:ReturnType<typeof furnitureUseLocation>=null;
-            let nearestDistance=Infinity;
-            for(const item of this.household.furnishing.placed){
-              if(!canFurniturePerform(item,action))continue;
-              const distance=Math.hypot(item.x-endpoint.x,item.z-endpoint.z);
-              if(distance>3.2||distance>=nearestDistance)continue;
-              const use=furnitureUseLocation(this.household,role,item.id,action);
-              if(!use)continue;
-              nearestUse=use;
-              nearestDistance=distance;
-            }
-            if(nearestUse){
-              this.actors[role].setFurniturePose(pose,
-                new THREE.Vector3(nearestUse.pose.x,nearestUse.pose.y,nearestUse.pose.z),
-                nearestUse.pose.yaw);
-              placed=true;
-            }
-          }
-          if(!placed){
-            if(!this.household?.furnishing.soldFixtures?.includes(fixture))
-              this.applyFurniturePose(role,fixture,pose);
-            else this.actors[role].setPose('idle');
-          }
-          if(activity==='computer'&&
-             (placed||!this.household?.furnishing.soldFixtures?.includes(fixture)))
-            this.actors[role].playDomesticActivity('games');
+          const id=routes?.[role]?.furnitureId;
+          const use=this.household&&id!==undefined?furnitureUseLocation(this.household,role,id,action):null;
+          const starter=id===undefined&&!this.household?.furnishing.soldFixtures?.includes(fixture);
+          if(use)this.actors[role].setFurniturePose(pose,new THREE.Vector3(use.pose.x,use.pose.y,use.pose.z),use.pose.yaw);
+          else if(starter)this.applyFurniturePose(role,fixture,pose);
+          else this.actors[role].setPose('idle');
+          if(activity==='computer'&&(use||starter))this.actors[role].playDomesticActivity('games');
         } else {
           const pet = this.pets[activity];
           this.actors[role].faceTowards(pet.root.position);

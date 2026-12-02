@@ -86,6 +86,7 @@ type Hooks = {
   busy(role: CharacterId): boolean;
   conversationPosition?(role:CharacterId):{x:number;z:number}|undefined;
   prepare(role: CharacterId, tv: boolean): void;
+  releaseIdle?(resource:string|null,homes:HomePresentation[]):void;
   nextId(): number;
   timeScale: number;
   gameTime(): number;
@@ -703,6 +704,7 @@ export function createHomeSessions(hooks: Hooks) {
           durationMs: duration, home, effects, automatic } });
     }
     if (occupant) cancel(occupant.participants[0].role,'Место освободилось для игрока');
+    hooks.releaseIdle?.(resource,participants.map(p=>p.packet.home!));
     // Pause a pet only after both routes and all participant checks are valid.
     if (cooperation && command.type === 'together') {
       const pet = socialPet(command);
@@ -1173,6 +1175,7 @@ export function createHomeSessions(hooks: Hooks) {
     return {id:session.participants[0].packet.taskId,command:session.plan.command};
   }
   return { confirmArrival,snowInput,snowDrink,soloCompanionTask,autoConversation,autoFamilyLeisure,stopAutoConversation,conversationActive:()=>!!conversation, diners:()=>new Map([...sessions.entries()].filter(([role,session])=>session.activeAt!==null&&(session.plan.command.type==='eat'&&!isHomeDrink(session.plan.command.recipe)||session.plan.command.type==='eat_takeout'||session.plan.command.type==='together'&&['eat','takeout','bring'].includes(session.plan.command.action)||((session.plan.command.type==='movie'||session.plan.command.type==='youtube')&&!!session.participants.find(p=>p.role===role)?.packet.home?.food&&!isHomeDrink(session.participants.find(p=>p.role===role)?.packet.home?.food)))).map(([role,session])=>{const route=session.participants.find(p=>p.role===role)!.packet.home!.route;return [role,route.path.at(-1)??route.from] as const;})),interruptLayout,busy, reserved, blocksCat:(site:CatPerch)=>[...sessions.values()].some(session=>session.participants.some(p=>p.packet.home&&catHomeSeatOverlap(site,p.role,p.packet.home))), start, cancel, replay, invitation, social, bowlingRoll, hockeyInput, poolInput, tableInput, recheckAccess, answer, checkpoint,
+    furnitureBusy:(id:number)=>[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.furnitureId===id||p.packet.home?.chairId===id)),
     automatic: (role: CharacterId) => sessions.get(role)?.participants[0]?.packet.automatic === true,
     closeInvite,
     dispose() {

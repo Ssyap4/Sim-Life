@@ -48,3 +48,11 @@ Remaining: legacy ordinary meal sessions do not yet share the new per-chair rese
 - Solo arrival timeout now uses a solo-specific message.
 - TypeScript passed; focused regression 42/43 initially. The failed new fixture placed the wide sofa outside the viewing cone; corrected fixture placement without relaxing production geometry. Both focused shared-media/seat-conflict tests then passed (2/2). No full regression.
 - Remaining: manual mobile browser verification of both residents, wider autonomy/legacy idle and non-media shared-action audit. No production deployment or real save change.
+
+## Phase 5 — background autonomy and furniture identity
+
+- Background TV/PC leisure now carries the exact selected installed furniture ID in the server route packet, including replay to a newly authenticated second client. The client no longer guesses the nearest furniture. Existing starter fixture behavior is retained.
+- Background selection avoids bought furniture in use by home sessions. After validated manual/home-session resource or seat acquisition, conflicting idle routines are released. Layout moves/sales interrupt a routine tied to the exact furniture ID. Resource comparisons consistently use the existing TV/desktop/pet keys, excluding null.
+- Urgent physical needs in active autonomy modes interrupt background leisure before the next idle decision. Legacy OFF mode remains intentional (occasional leisure and emergency rescue); no new needs thresholds or spending behavior.
+- TypeScript and diff check passed. Six initial focused tests passed; final nine-test run passed including both-player conversation, OFF-mode compatibility, needs-mode food, urgent toilet priority, replacement route identity, manual desktop priority, replay and sale cancellation.
+- Scope: no full regression or rendered mobile verification. Background activities still use the existing estimated-travel timing, not a new arrival protocol. This phase did not modify pet care, pet collision, or routine design; those need their own review. No production deployment or real save change.

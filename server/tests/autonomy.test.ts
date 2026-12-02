@@ -646,3 +646,45 @@ test('open car, fridge and greenhouse menus hold the resident until explicit clo
   }finally{await ctx.close();}
  }
 });
+
+test('background computer leisure carries the actual furniture ID and yields to manual use',async()=>{
+ const seed=initialState();
+ seed.autonomy={vlad:'full',alina:'needs'};
+ seed.furnishing.soldFixtures=['desk'];
+ seed.furnishing.placed=[{id:1,sku:'desk-large',finish:'sage',x:7.2,z:-6.7,rotation:0},{id:2,sku:'desk-simple',finish:'sage',x:12.7,z:-5,rotation:0}];seed.furnishing.nextId=3;
+ for(const role of ['vlad','alina'] as const)for(const n of ['energy','hunger','bladder','hygiene','fun','comfort','social','mood'] as const)seed.characters[role][n]=100;
+ const ctx=await setup(seed,true,150,2400,true);
+ try{
+  const v=await ctx.join('vlad');
+  const idle=waitFor(v,p=>p.type==='home_leisure'&&p.roles.includes('vlad')&&p.activity==='computer',5000);
+  ctx.startClock();
+  const packet=await idle;assert.equal(packet.type,'home_leisure');assert.equal(packet.routes.vlad?.furnitureId,1);
+  // Capture the replay before authenticating the second socket.
+  const a=new WebSocket('ws://127.0.0.1:'+ctx.server.port+'/sync');ctx.sockets.push(a);await once(a,'open');
+  const ready=waitFor(a,p=>p.type==='ready');
+  const replay=waitFor(a,p=>p.type==='home_leisure'&&p.roles.includes('vlad')&&p.activity==='computer');
+  send(a,{type:'auth',role:'alina',code:ctx.keys.alina});await ready;
+  const repeated=await replay;assert.equal(repeated.type,'home_leisure');assert.equal(repeated.routes.vlad?.furnitureId,1);
+  const stopped=waitFor(v,p=>p.type==='home_leisure'&&p.roles.includes('vlad')&&p.activity===null);
+  const started=waitFor(v,p=>p.type==='task_started'&&p.role==='alina'&&p.command.type==='furniture_use');
+  send(a,{type:'furniture_use',furnitureId:1,action:'deskGames'});
+  const [,task]=await Promise.all([stopped,started]);assert.equal(task.type,'task_started');assert.equal(task.home?.furnitureId,1);
+ }finally{await ctx.close();}
+});
+test('background replacement furniture is released on sale',async()=>{
+ const seed=initialState();
+ seed.autonomy={vlad:'full',alina:'needs'};
+ seed.furnishing.soldFixtures=['desk'];
+ seed.furnishing.placed=[{id:1,sku:'desk-large',finish:'sage',x:7.2,z:-6.7,rotation:0}];seed.furnishing.nextId=2;
+ for(const role of ['vlad','alina'] as const)for(const n of ['energy','hunger','bladder','hygiene','fun','comfort','social','mood'] as const)seed.characters[role][n]=100;
+ const ctx=await setup(seed,true,150,2400,true);
+ try{
+  const v=await ctx.join('vlad'),a=await ctx.join('alina');
+  const idle=waitFor(v,p=>p.type==='home_leisure'&&p.roles.includes('vlad')&&p.activity==='computer',5000);
+  ctx.startClock();
+  const packet=await idle;assert.equal(packet.type,'home_leisure');assert.equal(packet.routes.vlad?.furnitureId,1);
+  const stopped=waitFor(v,p=>p.type==='home_leisure'&&p.roles.includes('vlad')&&p.activity===null);
+  const sold=waitFor(a,p=>p.type==='snapshot'&&!p.state.furnishing.placed.some(i=>i.id===1));
+  send(a,{type:'furniture_sell',id:1});await Promise.all([stopped,sold]);
+ }finally{await ctx.close();}
+});

@@ -72,12 +72,12 @@ import { applyFoodAction } from './food';
 import { checkout } from './market';
 import { applyFurnishing,layoutBlock,routeHitsLayout,settleLayout } from './furnishing';
 import { applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
-import { leisureDurationMs, planLeisure, urgentHomeAction } from './home';
+import { leisureDurationMs, planLeisureRoute, urgentHomeAction } from './home';
 import { autonomyCandidates, fullLeisureCandidates, urgentPhysicalNeed, AUTONOMY_MODES } from '../src/shared/autonomy';
 import { homeHabitCommands } from '../src/shared/personalityHabits';
 import {dailyRoutineChoices,companionChoices,dailyCompleted,recordDailyCompletion} from '../src/shared/dailyRoutine';
 import { BATH_ACTIONS, HOME_WALK_SPEED, KITCHEN_ACTIONS, KITCHEN_WORK, homeSeat,
-  type HomeLeisure } from '../src/shared/home';
+  type HomeLeisure, type HomeLeisureRoute } from '../src/shared/home';
 import { otherRole } from './social';
 import { openServerFiles } from './storage';
 import { planTask, evaluateTask, type TaskPlan } from './tasks';
@@ -233,7 +233,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const legacyIdleMs=options.autonomyTiming?.idleMs??18000;
   const careCooldownMs=options.autonomyTiming?.careCooldownMs??3500;
   const leisureCooldownMs=options.autonomyTiming?.leisureCooldownMs??4500;
-  const leisure = new Map<CharacterId, { activity: HomeLeisure; startedAt: number; until: number; route: WalkRoute }>();
+  const leisure = new Map<CharacterId, { activity: HomeLeisure; startedAt: number; until: number; route: HomeLeisureRoute }>();
   // Keep full autonomy from repeating the same entertainment at every idle tick.
   const recentLeisure = new Map<CharacterId, HomeLeisure[]>();
   const fullHistory=new Map<CharacterId,FullHistory>();
@@ -332,7 +332,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   };
   const leisureRoute = (role: CharacterId, now: number) => {
     const task = leisure.get(role)!;
-    return sampleWalk(task.route, Math.max(0, Math.min(task.until, now) - task.startedAt) / 1000 * 1.8);
+    return {...sampleWalk(task.route, Math.max(0, Math.min(task.until, now) - task.startedAt) / 1000 * HOME_WALK_SPEED),furnitureId:task.route.furnitureId};
   };
   const sendLeisure = (socket: WebSocket): void => {
     const now = pauseTimers.now();
@@ -429,8 +429,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
     }, socialTtlMs:options.socialTtlMs,
     resourceBusy: resource => [...running.values()].some(task => task.plan.resource === resource||resource==='pet:verdell'&&task.plan.command.type==='pet_action'&&task.plan.command.action==='bathe')||(['vlad','alina'] as const).some(role=>workReserves(role,resource)),
-    prepare(role, tv) {
-      if (tv) for (const [other,routine] of leisure) if (routine.activity === 'tv') stopLeisure(other);
+    releaseIdle(resource,homes){
+      for(const [role,idle] of leisure)if(resource!==null&&leisureResource(idle.activity)===resource||idle.route.furnitureId!==undefined&&homes.some(h=>h.furnitureId===idle.route.furnitureId||h.chairId===idle.route.furnitureId))stopLeisure(role);
+    },
+    prepare(role) {
       closeStorage(role);
       stopLeisure(role);
       const walk = walkingHome.get(role);
@@ -618,6 +620,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const legacyIdle: CharacterId[] = [];
     for (const [role, socket] of active) {
       const mode=state.autonomy[role];
+      if(mode!=='off'&&urgentPhysicalNeed(state,role)&&leisure.has(role))stopLeisure(role);
       // Offline players, manual tasks, work, sleep, travelling and interactive
       // storage sessions are never taken over by the automatic decision engine.
       if(state.world.places[role]!=='home'||!inHomeGrounds(state.characters[role])||sleepers.has(role)||
@@ -778,12 +781,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         !(activity==='computer'&&(['vlad','alina'] as const).some(role=>workReserves(role,'desk')))&&
         !homeTasks.reserved(activity==='tv'?'tv':activity==='computer'?'desk':'pet:'+activity)&&
         ![...running.values()].some(task=>task.plan.resource===
-          (activity==='computer'?'desk':'pet:'+activity)));
+          leisureResource(activity)));
       const activity=oldChoices[Math.floor(Math.random()*oldChoices.length)];
       if(activity){
         const role=legacyIdle[Math.floor(Math.random()*legacyIdle.length)];
-        const route=planLeisure(state,role,activity);
-        if(route){
+        const route=planLeisureRoute(state,role,activity);
+        if(route&&(route.furnitureId===undefined||!homeTasks.furnitureBusy(route.furnitureId))){
           if(activity==='verdell'||activity==='simba'){
             pausePetRoutine(state,activity,liveGameTime());
             state.revision++;
@@ -835,7 +838,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(Math.floor(clockMinutes(state.clock)/125)%2===1&&homeTasks.autoFamilyLeisure(available[0]))return;
       const routes:Partial<Record<CharacterId,WalkRoute>>={};
       for(const role of available){
-        const route=planLeisure(state,role,'chat');
+        const route=planLeisureRoute(state,role,'chat');
         if(!route)return;
         routes[role]=route;
       }
@@ -859,8 +862,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if([...leisure.values()].some(current=>current.activity===activity)||
            homeTasks.reserved(resource)||
            [...running.values()].some(task=>task.plan.resource===resource))continue;
-        const route=planLeisure(state,role,activity);
-        if(!route)continue;
+        const route=planLeisureRoute(state,role,activity);
+        if(!route||route.furnitureId!==undefined&&homeTasks.furnitureBusy(route.furnitureId))continue;
         if(activity==='verdell'||activity==='simba'){
           pausePetRoutine(state,activity,liveGameTime());
           state.revision++;
@@ -964,8 +967,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(errand===null){if(!automatic)packet(socket,{type:'error',reason:'Освободи проход к столу, холодильнику или раковине'});return;}
     if (occupied) stopTask(occupied.role, 'Место освободилось для игрока');
     for (const [resident, routine] of leisure) {
-      const resource = routine.activity === 'computer' ? 'desk' : 'pet:' + routine.activity;
-      if (resource === plan.resource) stopLeisure(resident);
+      const resource = leisureResource(routine.activity);
+      if (resource !== null && resource === plan.resource) stopLeisure(resident);
     }
     // Filling the bowl must not interrupt a pet that is walking to eat.
     if (plan.command.type === 'pet_action' && plan.command.action !== 'feed' && plan.command.action !== 'loadFeeder' &&
@@ -1824,7 +1827,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
               if(direct||crossing||kitchenChanged||c.type==='sleep_approach'&&fixture==='bed'&&c.bed==='starter'||taskAccessError(state,c))stopTask(resident,'Мебель переставлена — место занятия изменилось');
             }
             const rest=leisure.get(resident);
-            if(rest&&(routeHitsLayout(leisureRoute(resident,now),block)||fixture==='sofa'&&rest.activity==='tv'||fixture==='desk'&&rest.activity==='computer'))stopLeisure(resident,now);
+            if(rest&&(moved!==undefined&&rest.route.furnitureId===moved.id||routeHitsLayout(leisureRoute(resident,now),block)||fixture==='sofa'&&rest.activity==='tv'||fixture==='desk'&&rest.activity==='computer'))stopLeisure(resident,now);
           }
           const reroutes:{role:CharacterId;path:import('../src/game/navigation').FloorPoint[];station?:string}[]=[];
           for(const [resident,walk] of walkingHome){

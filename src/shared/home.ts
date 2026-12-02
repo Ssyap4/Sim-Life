@@ -247,4 +247,6 @@ export const GRILL_WORK = { position: { x: HOME_PLACEMENTS.grill.x, z: HOME_PLAC
   target: { x: HOME_PLACEMENTS.grill.x, y: .93, z: HOME_PLACEMENTS.grill.z + .12 } };
 export type BathFixture = keyof typeof BATH_FIXTURES;
 export type HomeLeisure = 'tv' | 'computer' | 'verdell' | 'simba' | 'chat' | 'stroll';
+/** The server selects the furniture; the client must not guess from proximity. */
+export type HomeLeisureRoute = import('../game/navigation').WalkRoute & {furnitureId?:number};
 export const HOME_STROLL_STOPS = [{x:-2.8,z:9.0},{x:2.65,z:8.0},{x:4.65,z:9.35},{x:6.85,z:8.10}] as const;

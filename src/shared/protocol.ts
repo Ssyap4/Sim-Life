@@ -22,10 +22,9 @@ import type { FurnitureUseCommand } from './furnitureUse';
 import type { ShiftAssignment } from './jobs';
 import { INITIAL_PETS, INITIAL_PET_FOOD, INITIAL_PET_BOWLS, type PetFamily, type PetFoodStock, type PetBowlStock } from './pets';
 import { INITIAL_CLOCK, INITIAL_DAILY_NEEDS, gameMinutes, type ClockSample, type GameClock } from './life';
-import { BATH_FIXTURES, GRILL_WORK, LIBRARY_APPROACH, HOME_PLACEMENTS, KITCHEN_WORK, homeSeat, type BathFixture, type HomeLeisure } from './home';
+import { BATH_FIXTURES, GRILL_WORK, LIBRARY_APPROACH, HOME_PLACEMENTS, KITCHEN_WORK, homeSeat, type BathFixture, type HomeLeisure, type HomeLeisureRoute } from './home';
 import type { BookId, Entertainment, MediaGenre, HomePresentation, NeedEffects } from './homeLife';
 import { initialHappiness, type HappinessState, type RewardId } from './happiness';
-import type { WalkRoute } from '../game/navigation';
 export type { PetId, PetAction } from './pets';
 export type { IngredientId, RecipeId } from './food';
 
@@ -286,7 +285,7 @@ export type ServerPacket =
   | { type: 'time_status'; status: import('./timeControl').TimeStatus }
   | { type: 'clock_sync'; sample: ClockSample }
   | { type: 'storage_event'; role: CharacterId; station?: string }
-  | { type: 'home_leisure'; roles: CharacterId[]; activity: HomeLeisure | null; routes: Partial<Record<CharacterId, WalkRoute>> }
+  | { type: 'home_leisure'; roles: CharacterId[]; activity: HomeLeisure | null; routes: Partial<Record<CharacterId, HomeLeisureRoute>> }
   | { type: 'device_token'; role: CharacterId; token: string }
   | { type: 'world_path'; role: CharacterId; place: PlaceId; path: Point[]; station?: string; careerArrival?:{nonce:number;arrivalId:number} }
   | {type:'agility_feedback';taskId:number;role:CharacterId;quality?:number}
