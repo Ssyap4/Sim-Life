@@ -101,3 +101,44 @@ test('tea and fruit are included once per guest and partial consumption cannot d
  }
  assert.equal(s.money,money);
 });
+
+test('paired SPA requires matching consent, waits for both arrivals, and cancels both on request',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'spa-together-104-')),files=openServerFiles(dir),initial=initialState();
+ initial.autonomy={vlad:'off',alina:'off'};initial.money=100000;
+ const trip=spaTogetherTrip(initial,'vlad','package');assert.ok(trip.ok);const s=trip.state;
+ for(const role of roles){s.world.spa![role]!.changed=true;Object.assign(s.characters[role],{energy:85,hunger:85});}files.save(s);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.03,requireSoloArrival:true,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const sockets:WebSocket[]=[],inbox:ServerPacket[]=[];
+ async function connect(role:'vlad'|'alina'){const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);ws.on('message',m=>{if(role==='vlad')inbox.push(JSON.parse(m.toString()));});await once(ws,'open');ws.send(JSON.stringify({type:'auth',role,code:files.access[role]}));return ws;}
+ const send=(ws:WebSocket,o:object)=>ws.send(JSON.stringify(o));
+ async function take<K extends ServerPacket['type']>(kind:K,where:(e:Extract<ServerPacket,{type:K}>)=>boolean=()=>true){
+  const end=Date.now()+10000;while(Date.now()<end){const i=inbox.findIndex(e=>e.type===kind&&where(e as Extract<ServerPacket,{type:K}>));if(i>=0)return inbox.splice(i,1)[0] as Extract<ServerPacket,{type:K}>;await new Promise(r=>setTimeout(r,10));}throw Error('Missing '+kind+' '+JSON.stringify(inbox.filter(e=>e.type==='error')));}
+ try{
+  const v=await connect('vlad');await take('ready');const a=await connect('alina');await take('online',p=>p.online.length===2);
+  send(v,{type:'spa_program',program:'recovery',together:true});await take('world_event',p=>p.role==='alina');
+  assert.ok(!inbox.some(p=>p.type==='task_started'));
+  send(a,{type:'spa_program',program:'recovery',together:true});
+  const first=await take('task_started',p=>p.role==='vlad'),second=await take('task_started',p=>p.role==='alina');
+  send(v,{type:'pair_arrival',taskId:first.taskId,group:first.arrivalGroup});await new Promise(r=>setTimeout(r,250));
+  assert.ok(!inbox.some(p=>p.type==='task_active'));
+  send(a,{type:'pair_arrival',taskId:second.taskId,group:second.arrivalGroup});
+  await take('task_active',p=>p.role==='vlad');await take('task_active',p=>p.role==='alina');
+  await take('task_ended',p=>p.role==='vlad'&&p.outcome==='completed');await take('task_ended',p=>p.role==='alina'&&p.outcome==='completed');
+  const next=await take('task_started',p=>p.role==='vlad');await take('task_started',p=>p.role==='alina');
+  assert.ok(next.command.type==='local_activity'&&next.command.action==='spaJacuzzi');
+  send(a,{type:'spa_program_cancel'});await take('task_ended',p=>p.role==='vlad'&&p.outcome==='cancelled');await take('task_ended',p=>p.role==='alina'&&p.outcome==='cancelled');
+  assert.equal(files.load().money,95100);assert.ok(roles.every(r=>files.load().world.spa![r]!.used.includes('spaHammam')));
+  // A cancelled visit can restart the remaining stages without replaying rewards.
+  send(v,{type:'spa_program',program:'recovery',together:true});await take('world_event',p=>p.role==='alina'&&p.message.includes('предлагает SPA'));
+  send(a,{type:'spa_program',program:'recovery',together:true});
+  for(const action of ['spaJacuzzi','spaMassage','spaSalt','spaShower','spaTea','spaFruit']){
+   const x=await take('task_started',p=>p.role==='vlad'&&p.command.type==='local_activity'&&p.command.action===action);
+   const y=await take('task_started',p=>p.role==='alina'&&p.command.type==='local_activity'&&p.command.action===action);
+   send(v,{type:'pair_arrival',taskId:x.taskId,group:x.arrivalGroup});send(a,{type:'pair_arrival',taskId:y.taskId,group:y.arrivalGroup});
+   await take('task_ended',p=>p.taskId===x.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===y.taskId&&p.outcome==='completed');
+  }
+  await take('world_event',p=>p.role==='vlad'&&p.message==='Совместная программа SPA завершена');
+  const end=files.load();assert.equal(end.money,95100);for(const r of roles)assert.equal(end.world.spa![r]!.used.length,7);
+
+ }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

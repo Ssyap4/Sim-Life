@@ -60,6 +60,7 @@ export interface TaskPlan {
   fitnessProgram?:import('../src/shared/fitness').FitnessProgramId|import('../src/shared/fitness').FitnessCoachId;
   coached?:boolean;
   spaProgram?:import('../src/shared/spa').SpaProgram;
+  spaPaired?:boolean;
   gardenBatch?: boolean;
 }
 export type EvaluatedTask = { ok: true; state: GameState; message: string } | { ok: false; reason: string };

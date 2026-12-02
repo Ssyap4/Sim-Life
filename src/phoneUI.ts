@@ -48,7 +48,7 @@ import {humanHealth,petHealth,healthStatus,healthBookingSlots,PET_CONDITIONS,typ
 import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fitnessStats,fitnessForm,fitnessBonuses,fitnessProfile,fitnessAccess,fitnessBookingSlots,type FitnessCommand,type FitnessPass} from './shared/fitness';
 
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleInstalled,consoleGames,consoleLibrary,type ConsoleSku,type ConsoleCommand} from './shared/consoleCatalog';
-import {SPA_PASSES,SPA_ACTIVITIES,SPA_PROGRAMS,spaProgramSteps,type SpaProgram,type SpaCommand} from './shared/spa';
+import {SPA_PASSES,SPA_ACTIVITIES,SPA_PROGRAMS,spaProgramSteps,spaPairSteps,type SpaProgram,type SpaCommand} from './shared/spa';
 import {apps,createPhoneLauncher,type App} from './phoneLauncher';
 const billingApps = new Set<App>(['finance','subscriptions','utilities','internet','mobile']);
 
@@ -181,11 +181,12 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       }
     }
     if(app==='spa'){
-      const visit=state.world.spa?.[role],key=JSON.stringify([visit,state.money,state.world.places,state.world.carDriver,online]);
+      const visit=state.world.spa?.[role],key=JSON.stringify([visit,state.world.spa,state.money,state.world.places,state.world.carDriver,online]);
       if(key!==spaKey){spaKey=key;const card=block('SPA «Лагуна»',visit?'Посещение оплачено · '+SPA_PASSES[visit.pass].name:'Бассейн, джакузи, сауна и зона отдыха. Одиночный вход — у машины.');
       if(visit){
         card.append(block('Автоматические программы','Выбери программу один раз — персонаж сам пройдёт доступные процедуры. Массаж включён только в пакет за 4900 ₽. Для совместного отдыха выберите одну программу вдвоём.'));
-        for(const [id,p] of Object.entries(SPA_PROGRAMS)){const section=block(p.name,p.description),b=document.createElement('button');b.type='button';b.textContent='Начать программу';b.disabled=!spaProgramSteps(state,role,id as SpaProgram).length;b.onclick=()=>spaControl?.({type:'spa_program',program:id as SpaProgram});section.append(b);card.append(section);}
+        for(const [id,p] of Object.entries(SPA_PROGRAMS)){const section=block(p.name,p.description),b=document.createElement('button');b.type='button';b.textContent='Начать программу';b.disabled=!spaProgramSteps(state,role,id as SpaProgram).length;b.onclick=()=>spaControl?.({type:'spa_program',program:id as SpaProgram});const pair=document.createElement('button');pair.type='button';pair.textContent='Вдвоём';pair.disabled=online.length!==2||!spaPairSteps(state,id as SpaProgram).length;pair.onclick=()=>spaControl?.({type:'spa_program',program:id as SpaProgram,together:true});section.append(b,pair);card.append(section);}
+        const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Отменить программу / приглашение';cancel.onclick=()=>spaControl?.({type:'spa_program_cancel'});card.append(cancel);
         for(const [id,a] of Object.entries(SPA_ACTIVITIES)){if(id==='spaLocker')continue;const p=document.createElement('p');p.textContent=a.name+' · '+(visit.used.includes(id as keyof typeof SPA_ACTIVITIES)?'выполнено':'доступно');card.append(p);}}
       else {card.append(block('Один гость',formatRub(SPA_PASSES.single.price)+' · поездка через семейную машину'));
       for(const pass of ['pair','package'] as const){const b=document.createElement('button');b.type='button';b.textContent=SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price);b.disabled=state.money<SPA_PASSES[pass].price||online.length!==2||!!state.world.carDriver||Object.values(state.world.places).some(p=>p!=='home');b.onclick=()=>spaControl?.({type:'spa_trip',pass});card.append(b);}

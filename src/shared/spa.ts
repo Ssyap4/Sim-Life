@@ -1,7 +1,7 @@
 import type {CharacterId,GameState} from './protocol';
 export const SPA_PASSES={single:{name:'SPA · один гость',price:1800},pair:{name:'SPA · вдвоём',price:3200},package:{name:'SPA · пакет с массажем',price:4900}} as const;
 export type SpaPass=keyof typeof SPA_PASSES;
-export type SpaCommand={type:'spa_trip';pass:'pair'|'package'}|{type:'spa_program';program:SpaProgram};
+export type SpaCommand={type:'spa_trip';pass:'pair'|'package'}|{type:'spa_program';program:SpaProgram;together?:boolean}|{type:'spa_program_cancel'};
 export const SPA_ACTIVITIES={
  spaLocker:{name:'Переодеться',seconds:12,comfort:0,mood:0,energy:0,fun:0},
  spaShower:{name:'Принять душ',seconds:30,comfort:8,mood:5,energy:0,fun:0},
@@ -30,6 +30,12 @@ export function spaProgramSteps(s:GameState,r:CharacterId,p:SpaProgram):{action:
  if(v.changed===false)actions.unshift('spaLocker');
  const stations:Record<SpaAction,string>={spaLocker:'spa-locker-'+suffix,spaShower:'spa-shower-'+suffix,spaPool:'spa-pool',spaJacuzzi:'spa-jacuzzi',spaSauna:'spa-sauna',spaLounge:'spa-lounge-'+suffix,spaMassage:'spa-massage-'+suffix,spaHammam:'spa-hammam',spaSalt:'spa-salt',spaTea:'spa-tea',spaFruit:'spa-fruit'};
  return actions.map(action=>({action,station:stations[action]}));
+}
+/** Match only mutually available procedures; neither partner is charged for a skipped stage. */
+export function spaPairSteps(s:GameState,p:SpaProgram){
+ const v=spaProgramSteps(s,'vlad',p),a=spaProgramSteps(s,'alina',p);
+ if(v.some(x=>x.action==='spaLocker')!==a.some(x=>x.action==='spaLocker'))return [];
+ return v.flatMap(x=>{const y=a.find(y=>y.action===x.action);return y?[{vlad:x,alina:y}]:[];});
 }
 export const isSpaAction=(v:unknown):v is SpaAction=>typeof v==='string'&&Object.hasOwn(SPA_ACTIVITIES,v);
 export const SPA_MASSAGE_PRICE=1100;

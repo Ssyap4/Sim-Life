@@ -15,7 +15,7 @@ import {autoPetAvailable,activityIdentity,rememberFull,rankFull,rankCareChoices,
 import {isLakeFishAction} from '../src/shared/lake';
 import {LAKE_PASSES,lakePass,type LakePass} from '../src/shared/lake';
 import {activeHomeWork,workCoffeeChoices,workCompanionChoices} from '../src/shared/workCoffee';
-import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,isSpaProgram,spaProgramSteps,SPA_PROGRAMS,type SpaAction} from '../src/shared/spa';
+import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,isSpaProgram,spaProgramSteps,spaPairSteps,SPA_PROGRAMS,type SpaAction} from '../src/shared/spa';
 import {addLedger as spaLedger} from '../src/shared/economy';
 import {advancePetHealth} from '../src/shared/health';
 import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,fitnessCoachSaunaReady,beginFitnessReport,recordFitnessReport,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
@@ -260,6 +260,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // never serialized into the household save; revalidation happens at execution.
   type QueuedEntry={id:number;label:string;plan?:TaskPlan;sleep?:{mode:SleepMode;furnitureId?:number}};
   const queuedTasks = new Map<CharacterId, QueuedEntry[]>();
+  let spaOffer:{from:CharacterId;program:import('../src/shared/spa').SpaProgram;expires:number}|undefined;
+  let spaPair:{program:import('../src/shared/spa').SpaProgram;steps:ReturnType<typeof spaPairSteps>;index:number;arrived:Set<CharacterId>;done:Set<CharacterId>;ids:Partial<Record<CharacterId,number>>}|undefined;
+  const spaRoles=['vlad','alina'] as const;
   let nextQueueId = 0;
   let nextTaskId = 0;
 
@@ -301,6 +304,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     broadcastPacket(active.values(),event);
     // Defer until all completion bookkeeping and saves have finished.
     // This also works for homeSessions (including toilet -> hand washing).
+    if(event.type==='task_ended'&&spaPair?.ids[event.role]===event.taskId){const pair=spaPair;if(event.outcome!=='completed'){setTimeout(()=>{if(spaPair===pair)cancelSpaPair('Совместная программа прервана');},0);}else{pair.done.add(event.role);if(pair.done.size===2)setTimeout(()=>{if(spaPair===pair)advanceSpaPair();},0);}}
     if(event.type==='task_ended' && (queuedTasks.get(event.role)?.length??0)>0)
       setTimeout(()=>startNextQueued(event.role),0);
   };
@@ -312,6 +316,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   });
   const publishQueue=(role:CharacterId)=>all(queueSnapshot(role));
   const clearQueue=(role:CharacterId)=>{
+    if(spaPair)cancelSpaPair('Совместная программа отменена');
     if(!queuedTasks.has(role))return;
     queuedTasks.delete(role);
     publishQueue(role);
@@ -333,6 +338,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     isPaused = value;
     lastLifeTick = lifeNow();
     announceTime();
+    if(!value&&spaPair?.done.size===2)setTimeout(advanceSpaPair,0);
     if(!value)for(const role of active.keys())if(queuedTasks.get(role)?.length)setTimeout(()=>startNextQueued(role),0);
   };
   const leisureRoute = (role: CharacterId, now: number) => {
@@ -927,6 +933,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return [...running.values()].some(t=>t.plan.command.type==='sleep_approach'?site.key===(t.plan.command.bed==='starter'?'starter:bed':'placed:'+t.plan.command.bed):t.plan.command.type==='act'&&['bedSleep','bedNap','bedMake','bedStretch'].includes(t.plan.command.actionId)&&site.key==='starter:bed');
   }
   const beginTask = (role: CharacterId, socket: WebSocket, plan: TaskPlan, automatic = false): void => {
+    if(spaPair&&!plan.spaPaired){if(!automatic)packet(socket,{type:'error',reason:'Сначала заверши совместную программу SPA'});return;}
     if (usesHomeSession(plan.command)) {
       homeTasks.start([role], plan, socket, automatic);
       return;
@@ -1029,7 +1036,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
     const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
     const gymArrivalMs=gymRoute?1000*pathLengthForTalk(gymRoute)/HOME_WALK_SPEED*scale:0;
-    const arrivalGate=!!gymRoute||!!snowRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=!!plan.spaPaired||!!gymRoute||!!snowRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok&&!gymRoute)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -1259,6 +1266,23 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     state=next;
     queuedTasks.set(role,tagged.slice(1).map(plan=>({id:++nextQueueId,plan,label:plan.label})));publishQueue(role);
     all({type:'snapshot',state});all({type:'world_event',role,message:FITNESS_COACH_PASSES[coach.focus].name+' · тренировка началась'});
+  }
+  function cancelSpaPair(reason:string){
+    const pair=spaPair;spaPair=undefined;spaOffer=undefined;if(!pair)return;
+    for(const r of spaRoles){if(running.get(r)?.plan.spaPaired)stopTask(r,reason);all({type:'world_event',role:r,message:reason});}
+  }
+  function spaAvailable(r:CharacterId){return active.has(r)&&state.world.places[r]==='spa'&&!!state.world.spa?.[r]&&!isPaused&&!activeCarRide(state,r)&&!running.has(r)&&!homeTasks.busy(r)&&!sleepers.has(r)&&!state.activeShifts[r]&&!state.careers.residents[r].shift&&!queuedTasks.get(r)?.length;}
+  function advanceSpaPair(){
+    const pair=spaPair;if(!pair||isPaused||closing||pair.done.size!==2)return;
+    if(!spaRoles.every(spaAvailable)){cancelSpaPair('Совместная программа прервана');return;}
+    while(pair.index<pair.steps.length&&spaRoles.some(r=>spaDenial(state,r,pair.steps[pair.index][r].action)))pair.index++;
+    if(pair.index>=pair.steps.length){spaPair=undefined;for(const r of spaRoles)all({type:'world_event',role:r,message:'Совместная программа SPA завершена'});return;}
+    const stage=pair.steps[pair.index++];pair.arrived.clear();pair.done.clear();pair.ids={};
+    for(const r of spaRoles){
+      const plan=planTask({type:'local_activity',...stage[r]});if(!plan){cancelSpaPair('Процедура недоступна');return;}
+      beginTask(r,active.get(r)!,{...plan,spaProgram:pair.program,spaPaired:true,label:SPA_PROGRAMS[pair.program].name+' · вместе · '+plan.label});
+      const task=running.get(r);if(!task){cancelSpaPair('Не удалось начать совместную процедуру');return;}pair.ids[r]=task.id;
+    }
   }
   function startNextQueued(role: CharacterId): void {
     if (isPaused||closing) return;
@@ -1667,7 +1691,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(confirmDogTrainingArrival(next,role,message.startedAt,message.command,message.point,liveGameTime())){try{files.save(next);}catch{return;}state=next;all({type:'snapshot',state});}
         return;
       }
-      if(message.type==='pair_arrival'){const task=running.get(role);if(task?.waitingArrival&&task.id===message.taskId&&message.group===-task.id&&active.get(role)===socket)task.beginActivity?.();else homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
+      if(message.type==='pair_arrival'){const task=running.get(role);if(task?.waitingArrival&&task.id===message.taskId&&message.group===-task.id&&active.get(role)===socket){if(task.plan.spaPaired&&spaPair?.ids[role]===task.id){spaPair.arrived.add(role);if(spaPair.arrived.size===2)for(const r of spaRoles)running.get(r)?.beginActivity?.();}else task.beginActivity?.();}else homeTasks.confirmArrival(role,socket,message.taskId,message.group);return;}
       if(message.type==='table_throw'||message.type==='table_pull'){homeTasks.tableInput(role,socket,message);return;}
       if(message.type==='pool_shot'){homeTasks.poolInput(role,socket,message);return;}
       if(message.type==='hockey_move'){homeTasks.hockeyInput(role,socket,message);return;}
@@ -1826,6 +1850,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if(message.type==='cancel_queued_task'){
+        if(spaPair){cancelSpaPair('Совместная программа отменена');return;}
         const tasks=queuedTasks.get(role)??[];
         const index=tasks.findIndex(item=>item.id===message.queueId);
         if(index<0){packet(socket,{type:'error',reason:'Задание уже вышло из очереди'});return;}
@@ -2030,6 +2055,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if (billingMessages.length) all({type:'billing_event',messages:billingMessages});
         return;
       }
+      if(message.type==='spa_program_cancel'){spaOffer=undefined;if(spaPair)cancelSpaPair('Совместная программа отменена');else if(running.get(role)?.plan.spaProgram)stopTask(role,'Программа SPA отменена');return;}
+      if(spaPair&&queueable){packet(socket,{type:'error',reason:'Сначала заверши совместную программу SPA'});return;}
       if ((running.has(role) || homeTasks.busy(role)) && !queueable) {
         packet(socket, { type: 'error', reason: 'Персонаж сейчас занят — заверши или отмени действие' });
         return;
@@ -2076,6 +2103,15 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if(message.type==='spa_program'){
+        if(spaPair){packet(socket,{type:'error',reason:'Совместная программа уже идёт'});return;}
+        if(message.together===true){
+          if(!isSpaProgram(message.program)||!spaRoles.every(spaAvailable)){spaOffer=undefined;packet(socket,{type:'error',reason:'Оба игрока должны быть онлайн, свободны и в SPA'});return;}
+          const steps=spaPairSteps(state,message.program);if(!steps.some(x=>x.vlad.action!=='spaLocker')){packet(socket,{type:'error',reason:'Нет общих доступных процедур. Проверьте одежду и выполненные этапы'});return;}
+          const now=pauseTimers.now();
+          if(!spaOffer||spaOffer.from===role||spaOffer.program!==message.program||spaOffer.expires<now){spaOffer={from:role,program:message.program,expires:now+60000};all({type:'world_event',role:otherRole(role),message:names[role]+' предлагает SPA: '+SPA_PROGRAMS[message.program].name+'. Выбери эту программу и нажми «Вдвоём»'});packet(socket,{type:'world_event',role,message:'Ожидаем согласия второго игрока'});return;}
+          spaOffer=undefined;spaPair={program:message.program,steps,index:0,arrived:new Set(),done:new Set(spaRoles),ids:{}};advanceSpaPair();return;
+        }
+        spaOffer=undefined;
         if(!isSpaProgram(message.program)||state.world.places[role]!=='spa'||!state.world.spa?.[role]||isPaused||activeCarRide(state,role)||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||state.activeShifts[role]||state.careers.residents[role].shift||queuedTasks.get(role)?.length){packet(socket,{type:'error',reason:'Для программы SPA нужен свободный персонаж и оплаченный визит'});return;}
         const steps=spaProgramSteps(state,role,message.program),plans=steps.map(step=>planTask({type:'local_activity',...step}));
         if(!plans.length||plans.some(p=>!p)){packet(socket,{type:'error',reason:'Нет доступных процедур программы'});return;}
@@ -2334,7 +2370,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         stopTask(role, names[role] + ': действие отменено из-за отключения');
         homeTasks.closeInvite('Игрок отключился');
         commitLife();
-        fitnessTripOffer=undefined;
+        fitnessTripOffer=undefined;spaOffer=undefined;
         active.delete(role);
         if (pauseRequestedBy === role) {clearPauseRequest();announceTime();}
         else if (pauseRequestedBy && active.size === 1) setPaused(true);
