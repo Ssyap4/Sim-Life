@@ -200,6 +200,54 @@ try{
     assert.ok(a[0]>-4,'owner must reach east side');assert.ok(Math.hypot(a[0]-b[0],a[2]-b[2])<1.3);
     await shot('walk-east-chalet');await finish();
   },{scale:.50});
+  if(upgrade==='visual-interior'){
+    await scenario(undefined,async({view,shot})=>{
+      for(const frame of ['lookout','pet','bath','basin','shower','toilet']){await view(frame);await shot('polish-'+frame);}
+    });
+    await scenario('bed',async({v,view,shot,start,send})=>{
+      await view('bed');await start('snowSleep',{minimum:5});
+      const q=await v.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}'));
+      const h=q.sleeping.vlad.head;
+      assert.ok(h[1]>.77,'head intersects pillow: '+JSON.stringify(h));
+      assert.ok(h[2]>-2.60&&h[2]<-1.70,'head misses pillow: '+JSON.stringify(h));
+      await shot('bed-above-blanket');
+      const task=await v.evaluate(()=>window.__qaPackets.findLast(p=>p.type==='task_started'&&p.role==='vlad'));
+      await send(v,{type:'cancel_task',taskId:task.taskId});
+    },{scale:.5});
+    await scenario('media',async({v,view,shot,start})=>{
+      await view('media');await shot('ps5-wide-idle');
+      const finish=await start('snowTogetherGame-ufc6',{social:true,minimum:12});
+      await view('media');await shot('ps5-wide-pair');await finish();
+    },{pair:true,scale:.20});
+  }
+  if(upgrade==='visual-race')await scenario('tubing',async({v,view,shot,start})=>{
+    const finish=await start('snowTogetherTube',{social:true,minimum:10});
+    await v.locator('[data-focus-shared]').first().tap();
+    for(const seconds of [16,24,32]){
+      await v.waitForFunction(t=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').frames?.vlad?.elapsed>=t,seconds,{timeout:30000});
+      const p=await v.evaluate(()=>({q:JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose),snow:JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA),actors:JSON.parse(document.querySelector('#game-canvas').dataset.yardQA).actors}));
+      assert.equal(p.snow.camera.pair,true,'pair tracking stopped');
+      const camera=new THREE.PerspectiveCamera(p.q.fov,p.q.aspect,.1,p.q.far);camera.position.fromArray(p.q.eye);camera.quaternion.fromArray(p.q.quaternion);camera.updateMatrixWorld(true);
+      for(const role of roles){const point=new THREE.Vector3().fromArray(p.actors[role].body);point.y+=.65;point.project(camera);
+        assert.ok(Math.abs(point.x)<.88&&point.y>-.57&&point.y<.76,role+' cropped '+JSON.stringify(point.toArray()));}
+      await shot('race-follow-'+seconds);
+    }
+    await finish();
+  },{pair:true,scale:1});
+  if(upgrade==='visual-walk')await scenario('walk',async({v,view,shot,start})=>{
+    const finish=await start('snowDogWalk',{minimum:8});
+    await v.locator('[data-focus-shared]').first().tap();
+    for(const seconds of [16,37,56]){
+      await v.waitForFunction(t=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').frames?.vlad?.elapsed>=t,seconds,{timeout:45000});
+      const p=await v.evaluate(()=>({q:JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose),snow:JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA),yard:JSON.parse(document.querySelector('#game-canvas').dataset.yardQA)}));
+      assert.equal(p.snow.camera.solo,'vlad','walking follow stopped');
+      const camera=new THREE.PerspectiveCamera(p.q.fov,p.q.aspect,.1,p.q.far);camera.position.fromArray(p.q.eye);camera.quaternion.fromArray(p.q.quaternion);camera.updateMatrixWorld(true);
+      for(const a of [p.yard.actors.vlad.body,p.yard.pets.verdell.position]){const point=new THREE.Vector3().fromArray(a);point.y+=.38;point.project(camera);
+        assert.ok(Math.abs(point.x)<.88&&point.y>-.68&&point.y<.76,'walk cropped '+JSON.stringify(point.toArray()));}
+      await shot('walk-follow-'+seconds);
+    }
+    await finish();
+  },{scale:.65});
   if(dogFixes){
     for(const action of ['snowDogWalk','snowDogSnow']){
       await scenario('walk',async({v,view,shot,start})=>{

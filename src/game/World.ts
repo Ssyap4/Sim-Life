@@ -1,4 +1,4 @@
-import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,snowDogWalkFrame,snowNeedsDog,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
+import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,snowDogWalkFrame,snowNeedsDog,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_BED_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
 import { buildGardenArt, gardenHarvestPoint } from './GardenArt';
 import { GARDEN_BEDS, gardenWorkPoint } from '../shared/garden';
 import {consumableTarget,isCigarette,homeDrinkColor,HOME_ALCOHOL} from '../shared/homeConsumables';
@@ -427,6 +427,8 @@ export class World {
   private readonly pairCameraVlad = new THREE.Vector3();
   private readonly pairCameraAlina = new THREE.Vector3();
   private readonly pairCameraDirection = new THREE.Vector3(.46,.76,1).normalize();
+  private snowFocusRole:CharacterId|null=null;
+  private readonly snowFocusDirection=new THREE.Vector3();
   private readonly followPoint = new THREE.Vector3();
   private readonly followDelta = new THREE.Vector3();
   private cameraMove: Frame | null = null;
@@ -701,38 +703,61 @@ export class World {
   focusSnowActivity(){
     const session=this.snowSessions.get(this.localRole);
     if(!session)return;
+    if(snowActivity(session.action).facility==='media'){this.snowCamera('media');return;}
     if(session.paired&&this.focusSharedActivity())return;
     if(['snowTube','snowSkate','snowDogWalk','snowWalk'].includes(session.action)){
-      this.showcase(this.localRole);
+      this.focusSnowMoving(this.localRole);
       return;
     }
     const facility=snowActivity(session.action).facility;
-    const frame={tub:'deck',hearth:'hearth',dining:'dining',bed:'bed',basin:'bath',bath:'bath',toilet:'bath',shower:'bath',
+    const frame={tub:'deck',hearth:'hearth',dining:'dining',bed:'bed',basin:'basin',bath:'bath-seat',toilet:'toilet',shower:'shower',
       tubing:'tubing',skate:'skate',cafe:'cafe',snow:'snow',pets:'pet',lookout:'lookout',walk:'dog',media:'media'} as const;
     this.snowCamera(facility in frame?frame[facility as keyof typeof frame]:'overview');
   }
-  snowCamera(view:'overview'|'arrival'|'chalet'|'dining'|'hearth'|'bed'|'bath'|'window'|'deck'|'tubing'|'skate'|'snow'|'cafe'|'lookout'|'pet'|'dog'|'sport-close'|'media'){
+  private focusSnowMoving(role:CharacterId){
+    this.setFollowPlayer(false);this.inspected=null;this.neighborhoodView=false;this.manualCameraHeight=false;
+    this.controls.minDistance=2;this.controls.maxDistance=96;this.controls.maxPolarAngle=1.40;
+    this.snowFocusRole=role;this.setActivityFocus(true);
+    this.updateSnowMovingFrame(role);
+    this.cameraMove={target:this.pairCameraTarget.clone(),position:this.pairCameraEye.clone()};
+  }
+  private updateSnowMovingFrame(role:CharacterId){
+    const session=this.snowSessions.get(role),body=this.actors[role].bodyPosition(this.pairCameraVlad);
+    const walk=session?.action==='snowDogWalk'||session?.action==='snowWalk';
+    this.pairCameraTarget.copy(body);
+    if(session?.action==='snowDogWalk'&&this.pets.verdell.root.visible)
+      this.pairCameraTarget.lerp(this.pets.verdell.root.position,.32);
+    this.pairCameraTarget.y+=walk?.50:.72;
+    const dir=this.snowFocusDirection;
+    if(walk){
+      // Stay outside the chalet instead of watching through its walls.
+      dir.set(body.x+8.4,0,body.z+5.25).normalize();
+      if(dir.lengthSq()<.01)dir.set(-1,0,0);
+      dir.multiplyScalar(5.8);dir.y=3.45;
+    }else dir.set(3.2,3.6,6.3);
+    this.pairCameraEye.copy(this.pairCameraTarget).add(dir);
+  }
+  snowCamera(view:'overview'|'arrival'|'chalet'|'dining'|'hearth'|'bed'|'bath'|'window'|'deck'|'tubing'|'skate'|'snow'|'cafe'|'lookout'|'pet'|'dog'|'sport-close'|'media'|'basin'|'bath-seat'|'toilet'|'shower'){
     if(this.place!=='snow-valley')return;
     if(view==='sport-close'){
       const sports=Object.values(this.snowSportFrames).filter(f=>f.action==='snowTube'||f.action==='snowSkate');
       if(!sports.length)return;
-      const target=sports[0].position.clone();if(sports.length>1)target.lerp(sports[1].position,.5);
-      target.y+=.75;
-      const offset=new THREE.Vector3(3.0,2.05,4.8).applyAxisAngle(new THREE.Vector3(0,1,0),sports[0].yaw);
-      this.setFollowPlayer(false);this.inspected=null;this.controls.minDistance=2;this.controls.maxPolarAngle=1.40;
-      this.cameraMove={target,position:target.clone().add(offset)};return;
+      if(sports.length>1&&this.focusSharedActivity())return;
+      this.focusSnowMoving(this.snowSportFrames[this.localRole]?this.localRole:this.localRole==='vlad'?'alina':'vlad');return;
     }
     const frames:Record<typeof view,readonly [readonly number[],readonly number[]]>={
       overview:[[-.4,.4,.0],[3,53,49]],arrival:[[-4.7,1.0,12.85],[-1.2,6.6,9.3]],
       chalet:[[-8.3,1.9,-4.7],[-7,12.5,24.7]],hearth:[[-10.0,1.05,-8.8],[5.3,2.95,2.0]],dining:[[-6.3,.99,-5.5],[1.98,2.4,4.0]],
-      media:[[-5.32,1.05,-9.0],[-2.15,2.65,4.6]],
-      bed:[[-11.7,.76,-1.7],[2.65,2.7,4.35]],bath:[[-4.98,1,-1.8],[3.6,3.1,4.9]],
+      media:[[-5.32,.85,-8.95],[-3.1,3.8,6.9]],
+      bed:[[-11.7,.76,-1.7],[2.65,2.7,4.35]],bath:[[-4.98,.83,-1.95],[3.1,3.7,6.1]],
+      basin:[[-5.52,1.02,-3.15],[-2.2,2.5,4.9]],shower:[[-4.16,1.02,-3.12],[-2.6,2.6,4.9]],
+      toilet:[[-6.16,.83,-.95],[2.35,2.65,4.7]],'bath-seat':[[-4.43,.79,-.95],[-2.9,2.65,4.7]],
       window:[[-8.4,1.45,-8.85],[.92,1.48,5.25]],deck:[[-12.1,.75,2.6],[-3.4,3.3,4.7]],
       tubing:[[11,1.5,-2.5],[-10,16,19]],skate:[[3.6,.6,5.6],[-5,8,11]],
       snow:[[2.05,.85,-4.3],[2.65,5.1,8.6]],cafe:[[-9.35,1.1,8.35],[3.2,3.0,4.35]],
-      lookout:[[SNOW_LAYOUT.lookout.x,5.5,-18],[.65,-.5,18.8]],
-      pet:[[SNOW_PETS.simba.bed.x,.29,SNOW_PETS.simba.bed.z],[1.75,2.3,-2.85]],
-      dog:[[-14.8,.62,7.7],[.55,4.4,6.45]],
+      lookout:[[SNOW_LAYOUT.lookout.x,5.2,-22],[.9,5.8,28.5]],
+      pet:[[-11.55,.48,-3.42],[3.4,3.5,5.45]],
+      dog:[[-15.0,.62,5.2],[1.7,3.8,5.9]],
     };
     const [look,offset]=frames[view];
     this.setFollowPlayer(false);
@@ -756,6 +781,7 @@ export class World {
 
   setFollowPlayer(enabled: boolean): void {
     this.setActivityFocus(false);
+    this.snowFocusRole=null;
     if(enabled)this.manualCameraHeight=false;
     this.followingPair = false;
     this.followingPlayer = enabled;
@@ -785,8 +811,9 @@ export class World {
     const v=this.actors.vlad.bodyPosition(this.pairCameraVlad);
     const a=this.actors.alina.bodyPosition(this.pairCameraAlina);
     this.pairCameraTarget.copy(v).add(a).multiplyScalar(.5);
-    this.pairCameraTarget.y+=1.06;
-    const distance=pairViewDistance(v,a,this.pairCameraDirection,this.camera.fov,this.camera.aspect);
+    const winterSports=this.place==='snow-valley'&&['snowTube','snowSkate'].includes(this.snowSessions.get(this.localRole)?.action??'');
+    this.pairCameraTarget.y+=winterSports?.65:1.06;
+    const distance=pairViewDistance(v,a,this.pairCameraDirection,this.camera.fov,this.camera.aspect)*(winterSports?1.12:1);
     this.pairCameraEye.copy(this.pairCameraTarget).addScaledVector(this.pairCameraDirection,distance);
     this.controls.maxDistance=Math.max(this.controls.maxDistance,distance+.1);
   }
@@ -799,7 +826,7 @@ export class World {
       return this.focusVenueStation(station);
     }
     if(this.place!=='home'&&this.place!=='snow-valley'||!this.actors.vlad.root.visible||!this.actors.alina.root.visible)return false;
-    if(this.followingPlayer)this.setFollowPlayer(false);
+    if(this.followingPlayer||this.snowFocusRole)this.setFollowPlayer(false);
     this.inspected=null;
     this.followSubject=null;
     this.neighborhoodView=false;
@@ -865,6 +892,7 @@ export class World {
     this.fittingStage.rotate(angle);
   }
   showcase(subject: CharacterId | PetId | null): void {
+    this.snowFocusRole=null;
     if (!subject || subject !== this.inspected) this.setActivityFocus(false);
     this.heldReframe=null;
     this.manualCameraHeight=false;
@@ -1729,7 +1757,7 @@ export class World {
       actor.playPetActivity(session.action==='snowPetTreat'?'treat':session.action==='snowDogSnow'?'play':'pet',
         (point,stroke)=>dog.coatContact(point,stroke),session.action==='snowDogSnow');
     }else if(d.mode==='sleep'){
-      actor.setFurniturePose('sleep',new THREE.Vector3(x+side*.53,.67,z+.27),0);
+      actor.setFurniturePose('sleep',new THREE.Vector3(x+side*SNOW_BED_CONTACT.lane,SNOW_BED_CONTACT.anchorY,z+SNOW_BED_CONTACT.footZ),0);
     }else if(d.mode==='shower'){
       actor.setFurniturePose('idle',new THREE.Vector3(x,SNOW_BATH_CONTACT.showerFloor,z),Math.PI);
       actor.playDomesticActivity('shower');
@@ -3113,6 +3141,7 @@ export class World {
     this.sleepingOffline.clear();
     for (const pet of Object.values(this.pets)) pet.stop();
     this.dogTrail = [];
+    this.snowFocusRole=null;
     this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
     for(const role of ['vlad','alina'] as const){
       const actor=this.actors[role];
@@ -4270,11 +4299,21 @@ export class World {
         this.cameraMove.position.add(this.followDelta);
       }
     }
+    if(this.snowFocusRole){
+      if(this.place!=='snow-valley'||!this.snowSessions.get(this.snowFocusRole)?.started){
+        this.snowFocusRole=null;this.cameraMove=null;this.setActivityFocus(false);
+      }else{
+        this.updateSnowMovingFrame(this.snowFocusRole);
+        const fraction=1-Math.exp(-dt*5.5);
+        this.controls.target.lerp(this.pairCameraTarget,fraction);
+        this.camera.position.lerp(this.pairCameraEye,fraction);this.cameraMove=null;
+      }
+    }
     if(this.followingPair){
       // Actors may move several metres between the opt-in tap and reaching
       // their station. Follow their midpoint rather than a frozen click position.
-      if(this.place!=='home'||!this.actors.vlad.root.visible||!this.actors.alina.root.visible){
-        this.followingPair=false;
+      if((this.place!=='home'&&this.place!=='snow-valley')||this.place==='snow-valley'&&!this.snowSessions.get(this.localRole)||!this.actors.vlad.root.visible||!this.actors.alina.root.visible){
+        this.followingPair=false;this.setActivityFocus(false);
       }else{
         this.updatePairFrame();
         const poolHome=this.homeTasks.get(this.localRole),poolModel=poolHome?.furnitureId!==undefined?this.furnishingModels.get(poolHome.furnitureId):undefined;
@@ -4625,7 +4664,9 @@ export class World {
             const name=this.canvas.dataset.snowView as Parameters<World['snowCamera']>[0];
             delete this.canvas.dataset.snowView;this.snowCamera(name);
           }
-          if(this.cameraQA)this.canvas.dataset.snowValleyQA=JSON.stringify({assets:this.remote.root.userData.snowAssets,actions:Object.fromEntries(this.snowSessions),frames:this.snowSportFrames,contacts});
+          if(this.cameraQA)this.canvas.dataset.snowValleyQA=JSON.stringify({assets:this.remote.root.userData.snowAssets,actions:Object.fromEntries(this.snowSessions),frames:this.snowSportFrames,contacts,
+            sleeping:Object.fromEntries((['vlad','alina'] as const).filter(role=>this.actors[role].isSleeping()).map(role=>[role,this.actors[role].sanitaryQA()])),
+            camera:{pair:this.followingPair,solo:this.snowFocusRole}});
         }
         try{this.renderer.render(this.scene,this.camera);}finally{this.gpuFrameProbe?.end();}
         this.finishPhoto();

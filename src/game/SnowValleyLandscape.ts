@@ -22,7 +22,7 @@ export function buildSnowLandscape(root:THREE.Group,resources:LocationResources)
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
     geometry.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geometry.setIndex(indices);geometry.computeVertexNormals();
-    const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide});
+    const material=new THREE.MeshLambertMaterial({vertexColors:true,side:THREE.DoubleSide,flatShading:name.startsWith('Alpine ridge')});
     resources.materials.push(material);
     const mesh=new THREE.Mesh(geometry,material);mesh.name=name;scenery.add(mesh);return mesh;
   }
@@ -37,12 +37,13 @@ export function buildSnowLandscape(root:THREE.Group,resources:LocationResources)
     const v=a+layer*.63,ridge=peak(v),detail=ripple(v);
     // The north-facing lookout deserves a nearer, more legible alpine skyline.
     const north=Math.max(0,-Math.sin(a))**6;
-    const r=base+[0,5,12,21,30][row]+(row===2?detail*2:0)-north*(layer===0?10:5);
-    const height=(layer===0?8+ridge*8+detail*1.6:13+ridge*14+detail*2.7)+north*(layer===0?5:3);
+    const r=base+[0,5,12,21,30][row]+(row===2?detail*2:0)-north*(layer===0?4:2);
+    const crag=Math.sin(v*17)*.72+Math.cos(v*29)*.28;
+    const height=(layer===0?7+ridge*8+detail*2.4:12+ridge*13+detail*3.1)+north*(layer===0?1:2)+crag*(layer===0?1.8:3.1);
     const y=[.55,3.8+ridge*2.2,height,height*.36,-1][row];
     // Muted exposed rock on the rising faces, brighter snow along the crest.
     // Stronger value separation survives the winter daylight fill.
-    const tint=row===2?(detail>.36?0xb8c9d6:0xe2edf4):row===1?(detail>-.04?0x657d91:0x9eb4c6):row===3?0x9eb4c8:0xb8ccdc;
+    const tint=row===2?(detail>.22?0xb0c3d2:0xf0f6fa):row===1?(detail>-.12?0x566d83:0x9fb8ca):row===3?0x94aabd:0xb8ccdc;
     return [cx+Math.cos(a)*r,y,Math.sin(a)*r,tint];
   });
   // Low-poly treeline: two instanced batches, no individual scene nodes or lights.

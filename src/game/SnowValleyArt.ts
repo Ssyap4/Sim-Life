@@ -4,7 +4,7 @@ import { batchRigidParts,cube,drum,plane,softCube,type XYZ } from './ArtKit';
 import { lettering,painted,part,type LocationResources } from './LocationArt';
 import { buildFamilyCar } from './FamilyCarArt';
 import { marketCashier } from './MarketArt';
-import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,SNOW_MENU,snowServingPoint,snowActivity,snowBallFrame,snowBuildStage,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
+import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,SNOW_MENU,SNOW_WALK_POINTS,snowWalkClearance,snowServingPoint,snowActivity,snowBallFrame,snowBuildStage,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
 import type { Station } from '../shared/locations';
 import type { CharacterId,GameState } from '../shared/protocol';
 import { clockMinutes } from '../shared/locations';
@@ -106,7 +106,7 @@ function floorMap(resources:LocationResources) {
     wash.addColorStop(0,'#d4e4ee');wash.addColorStop(.52,'#edf4f7');wash.addColorStop(1,'#dce9ee');
     ctx.fillStyle=wash;ctx.fillRect(0,0,tot,tot);
     ctx.translate(17*tot/33,16*scale);ctx.scale(tot/33,scale);
-    const paths=[[[-5.2,15],[-4.8,11],[-3.4,8],[-1.3,1.0],[-.25,-11]],[[-4.8,11],[-11.2,10.8],[-14.8,7.3],[-14.8,1.5],[-8.1,1.6]],[[-4.8,11],[3.6,11.1],[7.2,11],[11.2,10.5]],[[8,11],[7.6,1],[7.55,-12.8],[11.2,-13.3]]];
+    const paths=[[[-5.2,15],[-4.8,11],[-3.4,8],[-1.3,1.0],[-.25,-11]],[[-4.8,11],[-11.2,10.8],[-14.8,7.3],[-14.8,1.5],[-8.1,1.6]],[[-4.8,11],[3.6,11.1],[7.2,11],[11.2,10.5]],[[8,11],[7.6,1],[7.55,-12.8],[11.2,-13.3]],SNOW_WALK_POINTS.map(p=>[p.x-.32,p.z])];
     for(const points of paths){
       ctx.beginPath();ctx.moveTo(...points[0] as [number,number]);
       for(const [x,z] of points.slice(1))ctx.lineTo(x,z);
@@ -177,7 +177,7 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   buildSnowLandscape(root,resources);
   // Keep the original authored ridge as the farthest backdrop, behind the new relief.
   model('mountains',root,[0,-6,-35],0,1.30);
-  const treeSpots=[[-16.1,-13],[-12.4,-12.8],[-9,-13.1],[-5.2,-13.5],[-2.8,-13.8],[6.3,-13.25],[15.2,-13.1],[15.4,-9],[15.1,-5.7],[15.3,-1.2],[15.21,3.2],[15.32,7.9],[15.2,12.82],[12.68,14.4],[8.65,14.7],[5.3,13.3],[-7.6,14.4],[-14.6,14.4],[-16.08,11.8],[-16.13,8.2],[-16,4.2],[-16.18,-.3],[-16,-3.6],[-15.98,-8.6],[7,-9],[5,-5.5],[1,-.8],[-1,-5.4]];
+  const treeSpots=[[-17.9,-13],[-12.4,-16.3],[-9,-16.5],[-5.2,-16.5],[-2.8,-16.8],[6.3,-13.25],[15.2,-13.1],[15.4,-9],[15.1,-5.7],[15.3,-1.2],[15.21,3.2],[15.32,7.9],[15.2,12.82],[12.68,14.4],[8.65,14.7],[5.3,13.3],[-7.6,14.4],[-14.6,14.4],[-16.08,11.8],[-16.13,8.2],[-18.1,4.2],[-18.2,-.3],[-18.1,-3.6],[-18.1,-8.6],[7,-9],[5,-5.5],[1,-.8],[1.35,-5.4]].filter(([x,z])=>snowWalkClearance({x,z})>1.45);
   if(typeof window!=='undefined')void load('fir').then(scene=>{
     if(disposed)return;scene.updateMatrixWorld(true);
     scene.traverse(o=>{

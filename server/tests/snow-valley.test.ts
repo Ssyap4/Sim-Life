@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
-import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowDogWalkFrame,newSnowTubeRun,snowTubeRaceSummary,snowActivity,snowGameAction,SNOW_PS5_GAMES,snowPair,snowResource,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowDogWalkFrame,snowWalkClearance,SNOW_BED_CONTACT,newSnowTubeRun,snowTubeRaceSummary,snowActivity,snowGameAction,SNOW_PS5_GAMES,snowPair,snowResource,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
 import { applyWorld,validWorld } from '../locations';
 import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
@@ -426,4 +426,13 @@ test('five randomized tube styles finish on their own time, stay in lanes and re
   assert.ok(Math.abs(snowTubeFrame('vlad',5+double.seconds,double).yaw-snowTubeFrame('vlad',5,double).yaw+4*Math.PI)<1e-8);
   assert.match(snowTubeRaceSummary([{role:'alina',run:runs[4]},{role:'vlad',run:clean}]),/Победитель: Влад/);
   assert.match(snowTubeRaceSummary([{role:'vlad',run:clean},{role:'alina',run:clean}]),/Ничья/);
+});
+
+test('walking corridor excludes the old interfering tree positions and bed anchor clears the duvet',()=>{
+  assert.ok(snowWalkClearance({x:-16,z:4.2})<1.45);
+  assert.ok(snowWalkClearance({x:-18.1,z:4.2})>1.45);
+  assert.ok(snowWalkClearance({x:-9,z:-13.1})<1.45);
+  assert.ok(snowWalkClearance({x:-9,z:-16.5})>1.45);
+  assert.ok(SNOW_BED_CONTACT.anchorY>SNOW_BED_CONTACT.duvetTop+.12);
+  assert.ok(SNOW_BED_CONTACT.footZ<=1.04);
 });

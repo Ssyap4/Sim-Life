@@ -84,6 +84,7 @@ export function snowServingPoint(target:SnowDrinkTarget,role:CharacterId){
   const site=SNOW_LAYOUT[target],s=SNOW_REST_SURFACES[target],side=snowLane(role);
   return {x:site.x+(target==='tub'?s.x+side*.13:s.x*side),y:s.y,z:site.z+s.z};
 }
+export const SNOW_BED_CONTACT={footZ:.92,anchorY:.89,lane:.53,pillowZ:-.63,duvetTop:.73} as const;
 export const SNOW_BATH_CONTACT={seat:.24,water:.43,rim:.58,showerHead:2.08,showerFloor:.086,basinTop:.92,toiletSeat:.47,sofaSeat:.57} as const;
 export type SnowFacility=keyof typeof SNOW_LAYOUT;
 export const snowStation=(facility:SnowFacility)=>'snow-'+facility;
@@ -284,14 +285,31 @@ export const SNOW_WALK_POINTS:readonly Point[]=[
 export const SNOW_WALK_SECONDS=78;
 const walkLengths=SNOW_WALK_POINTS.slice(1).map((p,i)=>Math.hypot(p.x-SNOW_WALK_POINTS[i].x,p.z-SNOW_WALK_POINTS[i].z));
 const walkLength=walkLengths.reduce((a,b)=>a+b,0);
+// Distance to the complete walking corridor (two residents and a dog).
+export function snowWalkClearance(p:Point){
+  let best=Infinity;
+  for(let i=0;i<walkLengths.length;i++){
+    const a=SNOW_WALK_POINTS[i],b=SNOW_WALK_POINTS[i+1],dx=b.x-a.x,dz=b.z-a.z;
+    for(const offset of [-1.11,-.43,-.25,.43]){
+      const x=a.x+offset,z=a.z;
+      const t=Math.max(0,Math.min(1,((p.x-x)*dx+(p.z-z)*dz)/(dx*dx+dz*dz)));
+      best=Math.min(best,Math.hypot(p.x-x-dx*t,p.z-z-dz*t));
+    }
+  }
+  return best;
+}
 // Continuous, distance-based circuit around the chalet, including its rear
 // mountain view and front terrace. Both bodies use exactly the same clock.
-export function snowDogWalkFrame(role:CharacterId,elapsed:number){
+function snowWalkPoint(elapsed:number){
   let distance=Math.max(0,Math.min(1,elapsed/SNOW_WALK_SECONDS))*walkLength;
   let i=0;while(i<walkLengths.length-1&&distance>walkLengths[i])distance-=walkLengths[i++];
   const a=SNOW_WALK_POINTS[i],b=SNOW_WALK_POINTS[i+1],f=distance/walkLengths[i];
-  const x=a.x+(b.x-a.x)*f+snowLane(role)*.43,z=a.z+(b.z-a.z)*f;
-  return {x,z,yaw:Math.atan2(b.x-a.x,b.z-a.z),dogX:x-.68,dogZ:z};
+  return {x:a.x+(b.x-a.x)*f,z:a.z+(b.z-a.z)*f};
+}
+export function snowDogWalkFrame(role:CharacterId,elapsed:number){
+  const p=snowWalkPoint(elapsed),prev=snowWalkPoint(elapsed-.38),next=snowWalkPoint(elapsed+.38);
+  const x=p.x+snowLane(role)*.43,z=p.z;
+  return {x,z,yaw:Math.atan2(next.x-prev.x,next.z-prev.z),dogX:x-.68,dogZ:z};
 }
 
 export type SnowCommand=
