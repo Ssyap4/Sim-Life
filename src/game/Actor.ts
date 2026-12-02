@@ -223,6 +223,9 @@ export class Actor {
   private restTime=0;
   private gesture: SocialKind | null = null;
   private gestureTime = 0;
+  private arenaDancePulse:{lane:number;time:number}|null=null;
+  private arenaDanceMode=false;
+  playArenaDanceStep(lane:number){if(!Number.isInteger(lane)||lane<0||lane>3)return;this.arenaDanceMode=true;this.arenaDancePulse={lane,time:0};this.playPartnerGesture('dance',true);}
   private partnerGesture: { motion:PairMotion; leads:boolean; target?:THREE.Vector3; partner?:Actor; time:number }|null=null;
   private activity: 'cook' | 'eat' | Exclude<PetAction, 'buyFood'> | DomesticMotion | null = null;
   private activityTime = 0;
@@ -669,7 +672,7 @@ export class Actor {
     this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;this.tubeSpill=0;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
-    this.partnerGesture = null;
+    this.partnerGesture = null;this.arenaDancePulse=null;this.arenaDanceMode=false;
     this.loungeSmoke.visible=this.loungeMouthpiece.visible=this.loungeHose.visible=false;
     this.activity = null;
     this.bathPrivacy.set(false);
@@ -885,7 +888,7 @@ export class Actor {
     this.hideGamepad();
     this.props.phone.visible=false;
     if(this.partnerGesture?.motion==='bedRest')this.setPose('idle');
-    this.partnerGesture=null;
+    this.partnerGesture=null;this.arenaDancePulse=null;this.arenaDanceMode=false;
     this.loungeHose.visible=this.loungeMouthpiece.visible=this.loungeSmoke.visible=false;
     this.gesture=null;
     if(this.activity?.startsWith('gym'))this.setPose('idle');
@@ -1140,6 +1143,7 @@ export class Actor {
     this.activityTime += dt;
 
     if(this.partnerGesture)this.partnerGesture.time+=dt;
+    if(this.arenaDancePulse){this.arenaDancePulse.time+=dt;if(this.arenaDancePulse.time>.42)this.arenaDancePulse=null;}
     const poolStep=this.poolStepTravel;this.poolStepTravel=0;
     // Timed coffee delivery must keep up with the authoritative route clock.
     // Substep movement only, retaining the existing steering/obstacle checks.
@@ -1792,6 +1796,8 @@ export class Actor {
           partnerYaw=(this.id==='vlad'?.18:-.18)*contact;
           gaze+=.025*Math.sin(sec*1.6);break;
         case 'dance':
+          if(this.arenaDancePulse){const p=this.arenaDancePulse,k=Math.sin(Math.PI*Math.min(1,p.time/.42)),side=p.lane===0?-1:p.lane===3?1:0;partnerRoll=side*.16*k;partnerSide=side*.045*k;crouch+=.035*k;leftY+=.30*k*(side<=0?1:.4);rightY+=.30*k*(side>=0?1:.4);leftZ+=.13*k;rightZ+=.13*k;expression+=.35*k;break;}
+          if(this.arenaDanceMode)break;
           partnerRoll=Math.sin(sec*3.6)*.16*contact; crouch+=.055*(1+Math.cos(sec*4.2))*contact;
           leftY+=.36*(.60+.4*Math.sin(sec*3.6))*contact; rightY+=.36*(.60-.4*Math.sin(sec*3.6))*contact;
           leftZ+=.20*contact;rightZ+=.22*contact;expression+=.45*contact;break;
@@ -2179,6 +2185,7 @@ export class Actor {
       }else if(this.activity==='gymRow'){
         foot.z+=.09*(1+Math.cos(a*3));
       }
+      if(this.arenaDancePulse&&!rest){const p=this.arenaDancePulse,k=Math.sin(Math.PI*Math.min(1,p.time/.42)),active=p.lane===0?i===0:p.lane===3?i===1:p.lane===1?i===1:i===0;if(active){foot.y+=.10*k;foot.z+=(p.lane===1?-.10:p.lane===2?.18:.02)*k;}}
       if(rest){
         const p=rest.legs[i];
         upper.rotation.x=THREE.MathUtils.lerp(upper.rotation.x,p.x,legBlend);
@@ -2188,7 +2195,7 @@ export class Actor {
       }else{
         this.bend(upper,knee,data.thighLength,data.shinLength,foot.y,foot.z,1,legBlend);
         upper.rotation.y=THREE.MathUtils.lerp(upper.rotation.y,0,legBlend);
-        upper.rotation.z=THREE.MathUtils.lerp(upper.rotation.z,this.activity==='snowSkate'&&this.snowSkating?(i===0?1:-1)*(.065+.10*Math.max(0,Math.sin(a*3.65+i*Math.PI))):this.activity==='snowAngel'?(i===0?1:-1)*(.12+.18*Math.sin(a*2.8)):0,legBlend);
+        upper.rotation.z=THREE.MathUtils.lerp(upper.rotation.z,this.activity==='snowSkate'&&this.snowSkating?(i===0?1:-1)*(.065+.10*Math.max(0,Math.sin(a*3.65+i*Math.PI))):this.activity==='snowAngel'?(i===0?1:-1)*(.12+.18*Math.sin(a*2.8)):this.arenaDancePulse&&((this.arenaDancePulse.lane===0&&i===0)||(this.arenaDancePulse.lane===3&&i===1))?(i===0?1:-1)*.23*Math.sin(Math.PI*Math.min(1,this.arenaDancePulse.time/.42)):0,legBlend);
       }
       const ankle = data.ankles[i];
       ankle.rotation.x = THREE.MathUtils.lerp(ankle.rotation.x,

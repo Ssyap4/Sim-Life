@@ -1,5 +1,6 @@
 import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
+import {danceChart,newDanceProgress,danceAdvance,dancePress,danceDone,type DanceNote,type DancePlayers} from './arenaDance';
 import {ARCHERY_ROUNDS,ARCHERY_FLIGHT_TICKS,archeryCharge,archeryFlight,archeryTarget,archeryPoints} from './arenaArchery';
 import {galleryContact,GALLERY_ROUNDS,GALLERY_COOLDOWN,type GalleryHit} from './arenaGallery';
 export const TABLE_STEP=50,TABLE_LIMIT=300000,DART_ROUNDS=5;
@@ -14,12 +15,14 @@ export type JengaMatch=Base&{game:'jenga';rows:number[];strain:number;lastBlock?
 export type GalleryMatch=Base&{game:'gallery';shots:Record<CharacterId,number[]>;hits:GalleryHit[];combo:Record<CharacterId,number>};
 export type ArcheryFlight={role:CharacterId;startTick:number;endTick:number;x:number;y:number;arc:number;charge:number;target:{x:number;y:number};points:number};
 export type ArcheryMatch=Base&{game:'archery';shots:Record<CharacterId,number[]>;drawAt?:number;flight?:ArcheryFlight;hits:ArcheryFlight[]};
-export type TableMatch=DartsMatch|JengaMatch|GalleryMatch|ArcheryMatch;
-export type TableCommand={type:'table_draw'|'table_draw_cancel';id:number;sequence:number}|{type:'table_throw';id:number;sequence:number;x:number;y:number;power?:number}|{type:'table_pull';id:number;sequence:number;row:number;slot:number;force:number};
+export type DanceMatch=Base&{game:'dance';chart:DanceNote[];players:DancePlayers};
+export type TableMatch=DartsMatch|JengaMatch|GalleryMatch|ArcheryMatch|DanceMatch;
+export type TableCommand={type:'table_dance';id:number;beat:number;lane:number}|{type:'table_draw'|'table_draw_cancel';id:number;sequence:number}|{type:'table_throw';id:number;sequence:number;x:number;y:number;power?:number}|{type:'table_pull';id:number;sequence:number;row:number;slot:number;force:number};
 const base=(id:number,turn:CharacterId):Base=>({id,tick:0,sequence:0,turn,score:{vlad:0,alina:0},finished:false,last:'Начинаем!',readyAt:0});
 export const newDarts=(id:number,turn:CharacterId,item:string):DartsMatch=>({...base(id,turn),game:'darts',item,throws:{vlad:[],alina:[]},hits:[]});
 export const newArchery=(id:number,turn:CharacterId):ArcheryMatch=>({...base(id,turn),game:'archery',shots:{vlad:[],alina:[]},hits:[]});
-export function stepTable(m:TableMatch){m.tick++;if(m.game!=='archery'||!m.flight||m.tick<m.flight.endTick)return;const f=m.flight;m.hits.push(f);m.shots[f.role].push(f.points);m.score[f.role]+=f.points;m.last=f.points?'Попадание: +'+f.points:'Промах';m.flight=undefined;m.turn=other(f.role);m.sequence++;m.readyAt=m.tick+5;m.finished=roles.every(r=>m.shots[r].length===ARCHERY_ROUNDS);}
+export function stepTable(m:TableMatch){if(m.finished)return;m.tick++;if(m.game==='dance'){for(const role of roles){danceAdvance(m.chart,m.players[role],m.tick);m.score[role]=m.players[role].score;}m.finished=danceDone(m.chart,m.tick);return;}if(m.game!=='archery'||!m.flight||m.tick<m.flight.endTick)return;const f=m.flight;m.hits.push(f);m.shots[f.role].push(f.points);m.score[f.role]+=f.points;m.last=f.points?'Попадание: +'+f.points:'Промах';m.flight=undefined;m.turn=other(f.role);m.sequence++;m.readyAt=m.tick+5;m.finished=roles.every(r=>m.shots[r].length===ARCHERY_ROUNDS);}
+export const newDance=(id:number,turn:CharacterId):DanceMatch=>{const chart=danceChart(id);return {...base(id,turn),game:'dance',chart,players:{vlad:newDanceProgress(chart),alina:newDanceProgress(chart)}};};
 export const newGallery=(id:number,turn:CharacterId):GalleryMatch=>({...base(id,turn),game:'gallery',shots:{vlad:[],alina:[]},hits:[],combo:{vlad:0,alina:0}});
 export const newJenga=(id:number,turn:CharacterId):JengaMatch=>({...base(id,turn),game:'jenga',rows:Array(12).fill(7),strain:0});
 export const DART_SECTORS=[20,1,18,4,13,6,10,15,2,17,3,19,7,16,8,11,14,9,12,5];
@@ -39,6 +42,7 @@ export function jengaRisk(m:JengaMatch,row:number,slot:number){
  return clamp(.08+above*.013+eccentric+m.strain*.28+(bits(remaining)===1?.12:0),.09,.92);
 }
 export function tableAction(m:TableMatch,role:CharacterId,c:Record<string,unknown>){
+ if(m.game==='dance'){if(m.finished||c.id!==m.id||c.type!=='table_dance'||!dancePress(m.chart,m.players[role],m.tick,c.beat,c.lane))return false;m.score[role]=m.players[role].score;m.sequence++;return true;}
  if(m.finished||m.turn!==role||m.tick<m.readyAt||c.id!==m.id||c.sequence!==m.sequence)return false;
  if(m.game==='archery'){
   if(m.flight||m.shots[role].length>=ARCHERY_ROUNDS)return false;
@@ -73,5 +77,5 @@ export function tableAction(m:TableMatch,role:CharacterId,c:Record<string,unknow
  if(m.sequence>=30||!m.rows.some((mask,row)=>bits(mask)>1&&row<m.rows.length-2)){m.finished=true;m.score={vlad:1,alina:1};m.last='Башня устояла · ничья';}
  return true;
 }
-export function recordTable(s:GameState,m:TableMatch){const h=m.game==='darts'?(s.dartsHistory??=[]):m.game==='gallery'?(s.galleryHistory??=[]):m.game==='archery'?(s.archeryHistory??=[]):(s.jengaHistory??=[]);h.unshift({at:gameMinutes(s.clock),vlad:m.score.vlad,alina:m.score.alina,...(m.game==='darts'&&m.item===ARENA_DARTS_ITEM?{source:'arena' as const}:{})});if(h.length>60)h.length=60;}
-export function validTableHistory(v:unknown,game:'darts'|'jenga'|'gallery'|'archery'):v is TableResult[]{return Array.isArray(v)&&v.length<=60&&v.every(r=>!!r&&Number.isSafeInteger(r.at)&&r.at>=0&&(r.source===undefined||game==='darts'&&r.source==='arena')&&roles.every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=(game==='darts'?900:game==='gallery'?480:game==='archery'?80:1))&&(game!=='jenga'||r.vlad+r.alina>=1));}
+export function recordTable(s:GameState,m:TableMatch){const h=m.game==='darts'?(s.dartsHistory??=[]):m.game==='gallery'?(s.galleryHistory??=[]):m.game==='archery'?(s.archeryHistory??=[]):m.game==='dance'?(s.danceHistory??=[]):(s.jengaHistory??=[]);h.unshift({at:gameMinutes(s.clock),vlad:m.score.vlad,alina:m.score.alina,...(m.game==='darts'&&m.item===ARENA_DARTS_ITEM?{source:'arena' as const}:{})});if(h.length>60)h.length=60;}
+export function validTableHistory(v:unknown,game:'darts'|'jenga'|'gallery'|'archery'|'dance'):v is TableResult[]{return Array.isArray(v)&&v.length<=60&&v.every(r=>!!r&&Number.isSafeInteger(r.at)&&r.at>=0&&(r.source===undefined||game==='darts'&&r.source==='arena')&&roles.every(k=>Number.isSafeInteger(r[k])&&r[k]>=0&&r[k]<=(game==='darts'?900:game==='gallery'?480:game==='archery'?80:game==='dance'?6240:1))&&(game!=='jenga'||r.vlad+r.alina>=1));}

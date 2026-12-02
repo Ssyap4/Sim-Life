@@ -76,8 +76,8 @@ export function validRelationship(value:unknown):value is Relationship {
 export function cooperationDenial(state:GameState,from:CharacterId,command:SocialIntent,individual=false):string|undefined {
   const a=SOCIAL_BY_ID.get(command.action);
   if (!a) return 'Неизвестное совместное занятие';
-  if(command.manual&&!['venueBowling','venueHockey','venueBilliards','venueJenga','venueDarts','venueGallery','venueArchery','leisureTogether'].includes(command.action))return 'Ручной режим пока недоступен';
-  if(['venueDarts','venueGallery','venueArchery'].includes(command.action)&&!command.manual)return 'Эта игра доступна только в ручном режиме';
+  if(command.manual&&!['venueBowling','venueHockey','venueBilliards','venueJenga','venueDarts','venueGallery','venueArchery','venueDance','leisureTogether'].includes(command.action))return 'Ручной режим пока недоступен';
+  if(['venueDarts','venueGallery','venueArchery','venueDance'].includes(command.action)&&!command.manual)return 'Эта игра доступна только в ручном режиме';
   if(command.manual&&command.action==='leisureTogether'&&!state.furnishing.placed.some(i=>String(i.id)===command.item&&i.sku==='leisure-darts'))return 'Для ручного дартса нужна установленная мишень';
   const restriction=socialRestriction(a,state,from,individual,command.furnitureId);
   if(command.furnitureId!==undefined&&a.object==='eat'&&isGrillRecipe(command.item as RecipeId))return 'Готовые блюда с гриля подаются во дворе';
@@ -503,8 +503,8 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
     case 'resortMedia':{if(roles.length!==2||!resortMedia(a.id)?.paired)return fail('Нужны оба гостя');for(const role of roles)change(state,role,{fun:65,mood:20,comfort:15,social:35});break;}
     case 'venue':{
       if(!isVenueGame(a.id)||roles.length!==2||!remember)return fail('Нужны оба участника');
-      if(['venueDarts','venueGallery','venueArchery'].includes(a.id)&&!command.manual)return fail('Нужна ручная партия');
-      const d=VENUE_GAMES[a.id],match=homes.vlad.consoleMatch;if((command.manual?!(a.id==='venueBowling'?bowling?.finished:a.id==='venueHockey'?hockey?.finished:a.id==='venueBilliards'?pool?.finished:a.id==='venueJenga'?table?.game==='jenga'&&table.finished:a.id==='venueDarts'?table?.game==='darts'&&table.item==='arena-darts'&&table.finished:a.id==='venueGallery'?table?.game==='gallery'&&table.finished:a.id==='venueArchery'?table?.game==='archery'&&table.finished:false):!match)||state.money<d.price)return fail('Партия недоступна');
+      if(['venueDarts','venueGallery','venueArchery','venueDance'].includes(a.id)&&!command.manual)return fail('Нужна ручная партия');
+      const d=VENUE_GAMES[a.id],match=homes.vlad.consoleMatch;if((command.manual?!(a.id==='venueBowling'?bowling?.finished:a.id==='venueHockey'?hockey?.finished:a.id==='venueBilliards'?pool?.finished:a.id==='venueJenga'?table?.game==='jenga'&&table.finished:a.id==='venueDarts'?table?.game==='darts'&&table.item==='arena-darts'&&table.finished:a.id==='venueGallery'?table?.game==='gallery'&&table.finished:a.id==='venueArchery'?table?.game==='archery'&&table.finished:a.id==='venueDance'?table?.game==='dance'&&table.finished:false):!match)||state.money<d.price)return fail('Партия недоступна');
       state.money-=d.price;addLedger(state,from,'expense','services',d.price,'PLAY ARENA · '+d.name);
       for(const role of roles)change(state,role,{fun:d.fun,mood:d.mood,energy:d.energy,social:12});
       const v=table?table.score.vlad:pool?pool.score.vlad:hockey?hockey.score.vlad:bowling?bowlingScore(bowling.frames.vlad):0,al=table?table.score.alina:pool?pool.score.alina:hockey?hockey.score.alina:bowling?bowlingScore(bowling.frames.alina):0;

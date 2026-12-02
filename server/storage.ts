@@ -137,6 +137,7 @@ const isValidState = (value: unknown): value is GameState => {
   if (state.billing !== undefined && !validBilling(state.billing)) return false;
   if (state.savings !== undefined && !validFamilyBudget(state.savings)) return false;
   if (state.relationship !== undefined && !validRelationship(state.relationship)) return false;
+  if(state.danceHistory!==undefined&&!validTableHistory(state.danceHistory,'dance'))return false;
   if(state.archeryHistory!==undefined&&!validTableHistory(state.archeryHistory,'archery'))return false;
   if(state.galleryHistory!==undefined&&!validTableHistory(state.galleryHistory,'gallery'))return false;
   if(state.dartsHistory!==undefined&&!validTableHistory(state.dartsHistory,'darts')||state.jengaHistory!==undefined&&!validTableHistory(state.jengaHistory,'jenga'))return false;
@@ -616,7 +617,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         relationship: data.relationship ?? initialRelationship(),
         autonomy: data.autonomy ?? { ...INITIAL_AUTONOMY },
         personalCollections: data.personalCollections ?? {},
-        dartsHistory:data.dartsHistory??[],jengaHistory:data.jengaHistory??[],...(data.galleryHistory!==undefined?{galleryHistory:data.galleryHistory}:{}),...(data.archeryHistory!==undefined?{archeryHistory:data.archeryHistory}:{}) ,
+        dartsHistory:data.dartsHistory??[],jengaHistory:data.jengaHistory??[],...(data.galleryHistory!==undefined?{galleryHistory:data.galleryHistory}:{}),...(data.archeryHistory!==undefined?{archeryHistory:data.archeryHistory}:{}),...(data.danceHistory!==undefined?{danceHistory:data.danceHistory}:{}) ,
         poolHistory:data.poolHistory??[],
         hockeyHistory:data.hockeyHistory??[],
         bowlingHistory:data.bowlingHistory??[],

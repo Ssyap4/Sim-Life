@@ -49,9 +49,10 @@ export function addLeisureDetail(root:THREE.Group,place:PlaceId,resources:Locati
   board([-1.45,1.52,-6.76],[3.3,.86],'АРКАДА',lines(games.slice(1,3)),'#426f72');
   board([2.35,1.52,-6.76],[3.25,.86],'НАСТОЛЬНЫЕ ИГРЫ',lines(games.slice(3,5)),'#746885');
   board([6.9,1.52,-6.76],[3.6,.86],'PS5 · UFC 6',lines(games.slice(5,6)),'#354e75');
-  board([12.9,1.52,-6.76],[3.3,.86],'DARTS',lines(games.slice(6,7)),'#426f72');
+  board([12.9,1.52,-6.76],[3.3,.86],'DARTS',lines([VENUE_GAMES.venueDarts]),'#426f72');
   board([18.5,1.52,-6.76],[3.3,.86],'TARGET LAB',lines([VENUE_GAMES.venueGallery]),'#426f72');
   board([26.9,1.52,-6.76],[4.3,.86],'ARCHERY',lines([VENUE_GAMES.venueArchery]),'#426f72');
+  board([15.8,1.52,6.54],[4.3,.86],'DANCE DUEL',lines([VENUE_GAMES.venueDance]),'#785d88');
   // Colored wall stripes delineate each zone. No floor-level obstacles.
   for(const [x,w,c] of [[-6.2,3.8,0x6a8fae],[-1.6,3.2,0x72a59b],[2.3,3.2,0x9a88ac],[6.9,4.0,0x6e8cb6]] as const){
    piece([w,.12,.08],[x,2.50,-6.74],c);
