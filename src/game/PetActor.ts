@@ -191,7 +191,7 @@ export class PetActor {
       model.scale.setScalar(1);
       for(const child of model.children){if(child.name==='Puzzle lid'){child.position.z=0;child.rotation.x=0;}if(child.name==='Feather stalk')child.rotation.set(0,0,0);}
       if(i!==this.toyIndex||!weight||!model.visible)continue;
-      const phrase=toyPhrase(time,toy.kind);
+      const phrase=toyPhrase(time,toy.kind,!this.manualToyPoint);
       if(toy.kind==='ball'){
         const nudge=phrase.displaced*weight;
         model.position.z+=nudge*.18;
@@ -681,7 +681,7 @@ export class PetActor {
     // Head tracks a real nearby owner rather than staring in a random direction.
     // Only use this channel during social attention; never for food/sleep/routes.
     const socialLook=this.ownerLook&&!this.route.length&&!descending&&!dogDescending&&
-      (this.routine==='beg'||this.routine==='event'&&(this.event==='welcome'||this.event==='blink'||this.event==='watchCook'||this.event==='invitePlay')||
+      (this.routine==='beg'||this.routine==='event'&&(this.event==='welcome'||this.event==='blink'||this.event==='watchCook'||this.event==='invitePlay'||this.event==='bagLook'||this.event==='seeOff')||
         this.idleGesture==='greet'||this.idleGesture==='happyHop'||this.idleGesture==='nuzzle')?this.ownerLook:undefined;
     if(socialLook){
       const yaw=Math.atan2(socialLook.x-this.root.position.x,socialLook.z-this.root.position.z)-this.root.rotation.y;
@@ -690,11 +690,11 @@ export class PetActor {
     }
     const toy=this.toyIndex!==undefined?this.toys[this.toyIndex]:undefined;
     const toyApproach=this.manualToyPoint?{x:this.manualToyPoint.x,z:this.manualToyPoint.z-.39}:toy?homeToyApproach(this.id,this.toyIndex!):undefined;
+    const toyBeat=this.settled;
+    const phrase=toy?toyPhrase(toyBeat,toy.kind,!this.manualToyPoint):undefined;
     const toyPlay=toy&&toyApproach&&this.routine==='toy'&&!this.route.length&&this.homeToys.children[this.toyIndex!]?.visible
       &&Math.hypot(this.root.position.x-toyApproach.x,this.root.position.z-toyApproach.z)<.22
-      ?Math.min(1,this.settled*2):0;
-    const toyBeat=this.settled;
-    const phrase=toy?toyPhrase(toyBeat,toy.kind):undefined;
+      ?Math.min(1,this.settled*2)*(phrase?.activity??1):0;
     if(toyPlay&&phrase&&dog){
       performance.headDrop+=toyPlay*phrase.lower*.16;
       performance.headPitch+=toyPlay*phrase.lower*.24-toyPlay*phrase.grip*.18;

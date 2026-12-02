@@ -26,6 +26,8 @@ export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleG
  if(event==='visitFriend')return id==='verdell'?'scentCheck':'catInspect';
  const slot=Math.floor(Math.max(0,elapsed)/3.4)%6;
  if(event==='pairPlay'||event==='pairPlayReturn')return (id==='verdell'?['dogInvite','dogPlayTap','dogPrance',null,'headTilt','dogBounce']:['catInspect','catPlayPaw','catBound',null,'catListen','catBat'])[slot] as PetIdleGesture|null;
+ if(event==='parcelLook'||event==='bagLook')return (id==='verdell'?['scentCheck','sniffSweep','headTilt',null,'pawOffer','observe']:['catInspect','catBat','catListen',null,'catReach','catInspect'])[slot] as PetIdleGesture|null;
+ if(event==='seeOff')return (['sitLook','lookBack','headTilt',null,'observe','sitLook'] as const)[slot];
  if(event==='quietRest')return (id==='verdell'?['downRest','yawn','downRest',null,'sitLook',null]:['catLoaf','slowBlink','catLoaf',null,'faceWash',null])[slot] as PetIdleGesture|null;
  if(event==='yardSniff')return (['sniffSweep','scentCheck','observe',null,'sniffSweep','lookBack'] as const)[slot];
  if(event==='houseSurvey')return (['catListen','catInspect','lookBack',null,'catReach','catListen'] as const)[slot];

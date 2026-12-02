@@ -52,7 +52,7 @@ import {dogBathPlan} from '../src/shared/dogBath';
 import {seatedTalkPoint} from '../src/shared/nearbyTalk';
 import {manualDogBedPlan,chooseDogBed,dogBedSleeping} from '../src/shared/dogBed';
 import {isTrainingAction} from '../src/shared/dogTraining';
-import { recordCarRide,isCarReturn } from '../src/shared/carRide';
+import { recordCarRide,isCarReturn,activeCarRide } from '../src/shared/carRide';
 import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService} from '../src/shared/resort';
 import { applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
 import { openDevices } from './devices';
@@ -531,8 +531,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     for(const [role,task] of running)if(task.plan.command.type==='eat'||task.plan.command.type==='eat_takeout'){const r=diningLocation(next.state,role,task.plan.command.furnitureId)?.route;diners.set(role,r?(r.path.at(-1)??r.from):homeSeat('table',role).approach);}
     const lessonOwner=next.state.pets.verdell.routine?.training?.role;
     if(lessonOwner&&(!active.has(lessonOwner)||running.has(lessonOwner)||homeTasks.busy(lessonOwner)||sleepers.has(lessonOwner)||walkingHome.has(lessonOwner)||leisure.has(lessonOwner)))pausePetRoutine(next.state,'verdell',clockMinutes(next.state.clock));
-    const availableOwners=new Set([...active.keys()].filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!next.state.activeShifts[role]&&!next.state.careers.residents[role].shift));
-    runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners,{cooks:homeTasks.cooks(),availableOwners,returns:petReturns(next.state.world.places,clockMinutes(next.state.clock))});
+    const availableOwners=new Set([...active.keys()].filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!next.state.activeShifts[role]&&!next.state.careers.residents[role].shift&&!activeCarRide(next.state,role)));
+    runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners,{cooks:homeTasks.cooks(),availableOwners,returns:petReturns(next.state.world.places,clockMinutes(next.state.clock)),departing:new Map([...walkingHome].flatMap(([role,walk])=>next.state.world.places[role]==='home'&&['home-gate','family-car','alina-car'].includes(walk.station??'')?[[role,walk.route.path.at(-1)??walk.route.from] as const]:[]))});
     if(online().length)advancePetHealth(next.state,gameMinutes);
     applyLifeMoments(next.state,clockMinutes(state.clock),[...active.keys()].filter(role=>
       !sleepers.has(role)&&!running.has(role)&&!homeTasks.busy(role)&&
