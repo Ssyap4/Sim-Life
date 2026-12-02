@@ -1,0 +1,40 @@
+name: Food and pet 101 isolated acceptance
+on:
+  pull_request:
+    branches: [feat/food-pet-life-101]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-food-pet-101.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: food-pet-101-visual
+          path: /tmp/simourhome-food-pet-101/
+          if-no-files-found: warn
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
