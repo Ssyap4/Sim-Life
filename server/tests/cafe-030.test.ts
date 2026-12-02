@@ -203,3 +203,11 @@ test('all four wine styles and three named coffees have balanced effects and dis
  for(const id of ['cafeRedSemi','cafeWhiteDry','cafeRedDry','cafeWhiteSemi'] as const){assert.equal(CAFE_MENU[id].energy,0);assert.ok(CAFE_MENU[id].mood>0&&CAFE_MENU[id].comfort>0);}
  for(const id of ['cappuccino','cafeMocha','cafeFlatWhite'] as const)assert.equal(CAFE_MENU[id].energy,25);
 });
+
+test('joint dinner advances both paid courses and the final coffee and wine once',()=>{
+ let s=guests();s.money=100000;
+ for(const role of ['vlad','alina'] as const){s=send(s,role,{type:'cafe_seat',station:'cafe-center'});s=send(s,role,{type:'cafe_order',table:'cafe-center',item:role==='vlad'?'cafeSalmon':'cafeLinguine',courses:[role==='vlad'?'cafeRedDry':'cafeFlatWhite'],sequence:0});}
+ const money=s.money;
+ for(let i=0;i<2;i++){s=advanceLife(s,35,['vlad','alina']);const cmd={type:'together' as const,action:'cafeMeal'};assert.equal(cooperationDenial(s,'vlad',cmd),undefined);const scenes=pairScenes(s,'vlad',cmd)!;const result=completeTogether(s,'vlad',cmd,['vlad','alina'],0,scenes);if(!result.ok)assert.fail(result.reason);s=result.state;assert.equal(s.money,money);assert.ok(validWorld(s.world));}
+ assert.equal(s.world.cafe.vlad,undefined);assert.equal(s.world.cafe.alina,undefined);assert.equal(s.dailyAlcohol?.vlad?.count,1);assert.equal(s.coffeeDaily.alina.cups,1);
+});

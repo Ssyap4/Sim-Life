@@ -86,6 +86,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let ingredient: IngredientId | null = null;
   let storagePage:'ready'|'ingredients'|'picnic'='ready';
   let pending: number | null = null;
+  const cafeDrinkAction=(item:CafeItem)=>['drinks','wine'].includes(CAFE_MENU[item].group)?'Выпить напиток':'Съесть блюдо';
   let cafeChoice: CafeItem | null = null;
   let cafeDraft:CafeItem[]=[];
   let cafeTopicsOpen=false;
@@ -973,7 +974,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       }
       if(seated&&!order&&!cafeChoice&&!cafeDraft.length)options.append(element('small','','Официант: Добро пожаловать! Выбирайте блюда и напитки, я принесу заказ к вашему столику.'));
       if(!seated)options.append(button('Сесть за столик',()=>send({type:'cafe_seat',station:station.id})));
-      else if(order?.pickedUp)options.append(local('Съесть блюдо','dine'));
+      else if(order?.pickedUp)options.append(local(cafeDrinkAction(order.item),'dine'));
       else if(order?.table===station.id){
         const meal=CAFE_MENU[order.item];
         const remaining=Math.max(0,order.readyAt-now);
@@ -984,7 +985,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           progress.max=Math.max(1,order.readyAt-(order.orderedAt??(order.readyAt-meal.minutes))); progress.value=Math.max(0,progress.max-remaining);
           progress.setAttribute('aria-label','Приготовление заказа');
           options.append(element('small','','Готовится · '+remaining+' игровых мин.'),progress);
-        }else options.append(local('Съесть блюдо','dine'));
+        }else options.append(local(cafeDrinkAction(order.item),'dine'));
       }else if(order)options.append(element('small','','Сначала закончи предыдущий заказ за своим столиком.'));
       else if(cafeChoice){
         const meal=CAFE_MENU[cafeChoice];

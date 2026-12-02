@@ -45,4 +45,10 @@ loc.root.userData.cafeOrders={vlad:{item:'cafeMocha',table:'cafe-date',readyAt:M
 await runUntil(20);
 if(captured.size!==3)throw Error('Missing service phases '+[...captured]);
 await shot('Bar · wine bottles and glasses',[1.7,1.8,-4.5],[3.3,3.0,-.8]);
+// Real resident rigs, food meshes and recipe-specific eating choreography.
+const samples=new THREE.Group();scene.add(samples);
+for(const [role,id] of [['vlad','cafePumpkinSoup'],['alina','cafeBruschetta']] as const){
+ const g=new THREE.Group(),x=role==='vlad'?6.65:7.45;g.position.set(x,1.01,1.55);g.add(ceramicPlate());const dish=new THREE.Group();dish.position.y=.035;selectIndoorDish(dish,id);g.add(dish);samples.add(g);actors[role].playActivity('eat',new THREE.Vector3(x,1.09,1.55),id);
+}
+for(let i=0;i<420;i++){for(const actor of Object.values(actors))actor.update(1/60);if([119,179,239,359].includes(i))await shot('Soup / bruschetta · '+(i/60).toFixed(1)+'s',[7.05,1.1,2.0],[8.5,2.5,-.4]);}
 document.body.dataset.ready='true';console.log('CAFE_READY',JSON.stringify(loc.root.userData.cafeWaiterQA));

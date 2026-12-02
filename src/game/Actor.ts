@@ -1,3 +1,4 @@
+import type {CafeItem} from '../shared/locations';
 import {snowBallFrame} from '../shared/snowValley';
 import { buildGardenProp, disposeGardenInstances, GARDEN_SOIL_Y } from './GardenArt';
 import type { CropId, GardenWork } from '../shared/garden';
@@ -406,7 +407,7 @@ export class Actor {
     this.poseOffset.copy(p);this.badmintonFrame={hit,height,aim};
   }
   private cookingRecipe: RecipeId | undefined;
-  private diningDish: RecipeId | TakeoutId | undefined;
+  private diningDish: RecipeId | TakeoutId | CafeItem | undefined;
   private readonly props: ReturnType<typeof activityProps>;
   private carryingBook = false;
   private closingBook = 0;
@@ -743,7 +744,7 @@ export class Actor {
   }
   eatingElapsed(): number | null { return this.activity === 'eat' ? this.activityTime : null; }
 
-  playActivity(kind: 'cook' | 'eat', pan?: THREE.Vector3, recipe?: RecipeId|TakeoutId, slow=false): void {
+  playActivity(kind: 'cook' | 'eat', pan?: THREE.Vector3, recipe?: RecipeId|TakeoutId|CafeItem, slow=false): void {
     // World has already placed the actor at the visual station.
     this.clearVenueProp();this.clearVanity();this.hideGamepad();
     this.carryingBook=false;this.closingBook=0;this.props.hideBook();

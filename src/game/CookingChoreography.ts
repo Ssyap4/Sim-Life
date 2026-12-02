@@ -1,3 +1,4 @@
+import type {CafeItem} from '../shared/locations';
 import {isHomeDrink,isShopSnack,type RecipeId,type TakeoutId} from '../shared/food';
 
 export type KitchenMove = 'chop' | 'whisk' | 'knead' | 'stir' | 'flip' | 'plate';
@@ -31,8 +32,10 @@ export function grillMove(recipe: RecipeId | undefined, seconds: number): GrillM
 }
 
 /** The helper prepares ingredients rather than mirroring the lead cook. */
-export function mealUtensil(dish: RecipeId | TakeoutId | undefined): 'hands'|'spoon'|'fork' {
+export function mealUtensil(dish: RecipeId | TakeoutId | CafeItem | undefined): 'hands'|'spoon'|'fork' {
   if(isHomeDrink(dish))return 'hands';
+  if(dish==='cafeBruschetta'||dish==='cafeCroissant'||dish==='brioche')return 'hands';
+  if(dish==='tomYum'||dish==='cafePumpkinSoup'||dish==='cafeRisotto'||dish==='cafeCheesecake'||dish==='cafeFondant'||dish==='cafePannaCotta')return 'spoon';
   if(isShopSnack(dish)&&dish!=='vanillaIceCream'&&dish!=='berryIceCream')return 'hands';
   if(dish==='vanillaIceCream'||dish==='berryIceCream'||dish==='berryCheesecake')return 'spoon';
   if(dish==='butterCroissant'||dish==='brownie'||dish==='toast'||dish==='sandwich'||dish==='homemadePizza'||

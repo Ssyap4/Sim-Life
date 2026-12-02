@@ -888,3 +888,37 @@ test('Azure Shore Nintendo real two-client consent uses one free synchronized se
  try{const v=await f.connect('vlad'),a=await f.connect('alina');const offer=await propose(v,a,'resortGame-marioWonder');assert.equal(f.files.load().money,81100);await accept(v,a,offer.id);const vp=await started(v,'vlad'),ap=await started(a,'alina');assert.equal(vp.home?.pair?.motion,'resortMedia');assert.deepEqual(vp.home?.consoleMatch,ap.home?.consoleMatch);assert.notDeepEqual(vp.home?.furniturePose,ap.home?.furniturePose);assert.equal((await ended(v,'vlad',vp.taskId)).outcome,'completed');assert.equal((await ended(a,'alina',ap.taskId)).outcome,'completed');const saved=f.files.load();assert.equal(saved.money,81100);assert.ok(saved.characters.vlad.fun>10&&saved.characters.alina.fun>10);assert.ok(saved.relationship.memories.some(m=>m.action==='resortGame-marioWonder'));}
  finally{await f.close();}
 });
+
+test('two actual cafe clients place paid multi-course orders independently without repeat debit',async()=>{
+ const state=initialState();state.money=100000;
+ const station=stationById('cafe','cafe-date')!;
+ for(const role of residents){state.world.places[role]='cafe';Object.assign(state.characters[role],approachFor(station,role),{pose:'sit',hunger:20});}
+ const f=await meet({state,fixedClock:true,scale:.015});
+ try{
+  const v=await f.connect('vlad'),a=await f.connect('alina');
+  const menu=await import('../../src/shared/locations');const now=menu.clockMinutes(state.clock);
+  v.send({type:'cafe_order',item:'cafeSalmon',courses:['cafeRedDry'],table:station.id,sequence:0});
+  await v.take('world_event',p=>p.role==='vlad'&&p.message.includes('Заказ оплачен'));
+  a.send({type:'cafe_order',item:'cafeLinguine',courses:['cafeFlatWhite'],table:station.id,sequence:0});
+  await a.take('world_event',p=>p.role==='alina'&&p.message.includes('Заказ оплачен'));
+  const paid=f.files.load(),cost=menu.CAFE_MENU.cafeSalmon.price+menu.CAFE_MENU.cafeRedDry.price+menu.CAFE_MENU.cafeLinguine.price+menu.CAFE_MENU.cafeFlatWhite.price;
+  assert.equal(paid.money,100000-cost);assert.equal(paid.world.cafe.vlad?.courses?.[0],'cafeRedDry');assert.equal(paid.world.cafe.alina?.courses?.[0],'cafeFlatWhite');
+  v.send({type:'cafe_order',item:'cafeSalmon',courses:['cafeRedDry'],table:station.id,sequence:0});await v.take('error');
+  assert.equal(f.files.load().money,paid.money);
+  assert.ok(paid.world.cafe.vlad!.readyAt>now);
+ }finally{await f.close();}
+});
+
+test('two actual cafe clients share a ready dinner with different drinks and consume each once',async()=>{
+ const state=initialState();state.money=100000;
+ const station=stationById('cafe','cafe-date')!,now=gameMinutes(state.clock);
+ for(const role of residents){state.world.places[role]='cafe';Object.assign(state.characters[role],approachFor(station,role),{pose:'sit',energy:20,mood:20});state.world.cafe[role]={item:role==='vlad'?'cafeRedDry':'cafeFlatWhite',readyAt:now,orderedAt:Math.max(0,now-12),table:station.id,pickedUp:false};}
+ const f=await meet({state,fixedClock:true,scale:.02});
+ try{
+  const v=await f.connect('vlad'),a=await f.connect('alina');const offer=await propose(v,a,'cafeMeal');await accept(v,a,offer.id);
+  const x=await started(v,'vlad'),y=await started(a,'alina');
+  assert.equal(x.home?.pair?.item,'cafeRedDry');assert.equal(y.home?.pair?.item,'cafeFlatWhite');
+  assert.equal((await ended(v,'vlad',x.taskId)).outcome,'completed');assert.equal((await ended(a,'alina',y.taskId)).outcome,'completed');
+  const saved=f.files.load();assert.equal(saved.world.cafe.vlad,undefined);assert.equal(saved.world.cafe.alina,undefined);assert.equal(saved.money,100000);assert.equal(saved.dailyAlcohol?.vlad?.count,1);assert.equal(saved.coffeeDaily.alina.cups,1);
+ }finally{await f.close();}
+});

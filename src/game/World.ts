@@ -1698,7 +1698,7 @@ export class World {
           const site=stationById(this.place,pair.station)!;
           const plate=this.showMeal(role,site.center.x+(role==='vlad'?-.40:.40),site.action.kind==='picnic'?.21:1.01,site.center.z-.10,pair.item as CafeItem|RecipeId|TakeoutId|undefined);
           if(this.place==='cafe'&&this.playCafeDrink(role,pair.item))this.meals.get(role)!.visible=false;
-          else actor.playActivity('eat',plate,pair.item as RecipeId|undefined,this.place==='park');
+          else actor.playActivity('eat',plate,pair.item as RecipeId|CafeItem|undefined,this.place==='park');
         }break;
       }
       case 'feed': {
@@ -2067,7 +2067,7 @@ export class World {
         if (command.action === 'dine' && (this.household?.world.cafe[role]?.pickedUp || this.household?.world.cafe[role]?.table===station.id)) {
           const plate=this.showMeal(role, station.center.x + (role === 'vlad' ? -.40 : .40), 1.01, station.center.z - .10,this.household?.world.cafe[role]?.item);
           if(this.playCafeDrink(role,this.household?.world.cafe[role]?.item))this.meals.get(role)!.visible=false;
-          else actor.playActivity('eat',plate);
+          else actor.playActivity('eat',plate,this.household?.world.cafe[role]?.item);
         }
       };
       if(isDogAgility(command.action)&&Math.hypot(actor.root.position.x-station.center.x,actor.root.position.z-station.center.z)<1.9){start();return true;}
