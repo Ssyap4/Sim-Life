@@ -1,3 +1,4 @@
+import {creditPlannedCooking} from '../src/shared/mealPlanning';
 import {applyFavoriteMeal} from '../src/shared/foodTastes';
 import {recordRecipe} from '../src/shared/personalCollections';
 import {freshFish,isCatchRecipe} from '../src/shared/lake';
@@ -56,6 +57,7 @@ export function applyFoodAction(source: GameState, role: CharacterId, command: F
     addReadyFood(state,'meal',id,recipe.servings,'table',undefined,quality);
     const space=storageCanFit(source,state);
     if(!space.ok)return {ok:false,reason:space.reason};
+    creditPlannedCooking(state,id);
     recordRecipe(state,role,id,quality);
     recordEmotion(state,role,quality==='bad'||quality==='average'?'cookBad':'cookGood');
     actor.energy = Math.max(0, actor.energy - effort);

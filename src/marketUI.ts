@@ -17,9 +17,9 @@ import type { CharacterId,GameState } from './shared/protocol';
 import { qualitySuffix } from './shared/foodQuality';
 import { addReadyFood, readyFoodName, readyFoodRemaining, readyFoodTableUsage, TABLE_READY_CAPACITY } from './shared/readyFood';
 
-import {cookingShopping,harvestForecast,initialMealPlan,MAX_PLANNED_RECIPES,MAX_PLANNED_BATCHES,type MealPlanCommand} from './shared/mealPlanning';
-import {recipeAvailability,holidayRecipeOpen} from './shared/recipeAvailability';
-import {COOKING_RECIPES} from './shared/cookingProgression';
+import {plannedRecipeAccess,actionableCookingPlan,cookingShopping,harvestForecast,initialMealPlan,MAX_PLANNED_RECIPES,MAX_PLANNED_BATCHES,type MealPlanCommand} from './shared/mealPlanning';
+import {recipeAvailability} from './shared/recipeAvailability';
+import {COOKING_ORDER} from './shared/cookingProgression';
 import {skillRank} from './shared/education';
 import {CROPS} from './shared/garden';
 import type {RecipeId} from './shared/food';
@@ -70,7 +70,7 @@ export function createMarketUI(
   const householdView=(household:GameState)=>JSON.stringify([
     household.money,household.pantry,household.meals,household.takeout,
     household.petFood,household.petBowls,household.readyFood,household.ledger,household.gifts,household.world.deliveries,
-    household.mealPlan,household.garden,household.education.characters.vlad.xp.cooking,household.education.characters.alina.xp.cooking,
+    household.mealPlan,household.garden,household.world.fishing,household.education.characters.vlad.xp.cooking,household.education.characters.alina.xp.cooking,
     household.billing,household.foodTastes?.vlad?.favorites,household.foodTastes?.alina?.favorites,tastes?.role(),Math.floor(clockMinutes(household.clock)/30),
   ]);
   function cartFit(id?:string,delta=0):boolean {
@@ -286,22 +286,31 @@ export function createMarketUI(
     } else if(currentTab==='plan'&&sendPlan){
       const plan=state.mealPlan??initialMealPlan(), lines=plan.lines;
       const update=(recipe:RecipeId,batches:number)=>{planNotice='';sendPlan({type:'meal_plan_change',version:plan.version,recipe,batches});};
-      scroll.append(el('h3','market-subtitle','Семейный план готовки'),el('p','market-hint','Общий для Влада и Алины. План ничего не покупает и не резервирует. Выбирайте блюда и число приготовлений на ближайшие дни.'));
+      scroll.append(el('h3','market-subtitle','Семейный план готовки'),el('p','market-hint','Общий для Влада и Алины. План ничего не покупает и не резервирует. После успешной готовки одно приготовление автоматически вычитается из списка.'));
       const picker=el('select','market-search-input');picker.setAttribute('aria-label','Выбрать рецепт');
       const ranks=(['vlad','alina'] as const).map(r=>skillRank(state!.education.characters[r].xp.cooking).level);
-      const recipes=Object.keys(RECIPES) as RecipeId[];
-      for(const id of recipes){const option=el('option','',RECIPES[id].name+' · '+RECIPES[id].servings+' порц.');option.value=id;option.disabled=COOKING_RECIPES[id].minLevel>Math.max(...ranks)||!holidayRecipeOpen(state,id);picker.append(option);}
-      if(picker.querySelector<HTMLOptionElement>('option[value="'+planRecipe+'"]')?.disabled)planRecipe=recipes.find(id=>COOKING_RECIPES[id].minLevel<=Math.max(...ranks)&&holidayRecipeOpen(state!,id))??'omelette';
+      scroll.append(el('div','market-capacity','Кулинария: Влад '+ranks[0]+' ур. · Алина '+ranks[1]+' ур.'));
+      const cookLabel=(cooks:readonly CharacterId[])=>cooks.length===2?'Оба':cooks[0]==='vlad'?'Влад':cooks[0]==='alina'?'Алина':'Никто';
+      const recipes=COOKING_ORDER;
+      const actionable=actionableCookingPlan(state,lines);
+      for(const id of recipes){const access=plannedRecipeAccess(state,id);const option=el('option','',RECIPES[id].name+' · ур. '+access.level+' · '+RECIPES[id].servings+' порц. · '+(access.holiday?cookLabel(access.cooks):'Праздник'));option.value=id;option.disabled=!access.allowed;picker.append(option);}
+      if(picker.querySelector<HTMLOptionElement>('option[value="'+planRecipe+'"]')?.disabled)planRecipe=recipes.find(id=>plannedRecipeAccess(state!,id).allowed)??'omelette';
       picker.value=planRecipe;picker.addEventListener('change',()=>{planRecipe=picker.value as RecipeId;redraw();});
       const selected=lines.find(l=>l.recipe===planRecipe);
-      scroll.append(picker,button('Добавить приготовление',()=>update(planRecipe,(selected?.batches??0)+1),'market-recipe-order',pending||!!selected&&selected.batches>=MAX_PLANNED_BATCHES||!selected&&lines.length>=MAX_PLANNED_RECIPES));
+      const selectedAccess=plannedRecipeAccess(state,planRecipe);
+      scroll.append(el('p','market-hint','Выбранное блюдо: уровень '+selectedAccess.level+' · может приготовить: '+cookLabel(selectedAccess.cooks)));
+      scroll.append(picker,button('Добавить приготовление',()=>update(planRecipe,(selected?.batches??0)+1),'market-recipe-order',pending||!selectedAccess.allowed||!!selected&&selected.batches>=MAX_PLANNED_BATCHES||!selected&&lines.length>=MAX_PLANNED_RECIPES));
       for(const line of lines){
         const row=el('div','market-stock-row market-recipe');
         row.append(el('strong','',RECIPES[line.recipe].name+' · '+line.batches*RECIPES[line.recipe].servings+' порц.'));
-        if(role){const availability=recipeAvailability(state,role,line.recipe);if(!availability.available)row.append(el('small','',availability.reason));}
-        const step=el('div','market-stepper');step.append(button('−',()=>update(line.recipe,line.batches-1),'market-adjust',pending),el('span','',String(line.batches)),button('+',()=>update(line.recipe,line.batches+1),'market-adjust',pending||line.batches>=MAX_PLANNED_BATCHES));row.append(step);scroll.append(row);
+        const access=plannedRecipeAccess(state,line.recipe);
+        row.append(el('small','','Уровень '+access.level+' · '+cookLabel(access.cooks)+(access.holiday?'':' · только в праздник')));
+        for(const cook of access.cooks){const availability=recipeAvailability(state,cook,line.recipe);row.append(el('small','',(cook==='vlad'?'Влад: ':'Алина: ')+(availability.available?'можно готовить сейчас':availability.reason)));}
+        const readyBatches=actionable.find(l=>l.recipe===line.recipe)?.batches??0;
+        if(readyBatches<line.batches)row.append(el('small','','В закупку включено '+readyBatches+' из '+line.batches+' приготовлений: '+(!access.allowed?'рецепт пока недоступен':'не хватает свежего улова')));
+        const step=el('div','market-stepper');step.append(button('−',()=>update(line.recipe,line.batches-1),'market-adjust',pending),el('span','',String(line.batches)),button('+',()=>update(line.recipe,line.batches+1),'market-adjust',pending||!access.allowed||line.batches>=MAX_PLANNED_BATCHES));row.append(step);scroll.append(row);
       }
-      const rows=cookingShopping(state,lines,[...cart].map(([id,quantity])=>({id,quantity})));
+      const rows=cookingShopping(state,actionable,[...cart].map(([id,quantity])=>({id,quantity})));
       scroll.append(el('h3','market-subtitle','Список покупок'));
       for(const r of rows)scroll.append(el('div','market-stock-row',r.name+' · нужно '+r.required+' / дома '+r.stock+' / в корзине '+r.inCart+(r.ordered?' / в доставке '+r.ordered:'')+(r.missing?' / не хватает '+r.missing:' · закупка не нужна')+(r.uncovered?' · вне лимита '+r.uncovered:'')));
       const total=rows.reduce((sum,r)=>sum+r.cost,0);

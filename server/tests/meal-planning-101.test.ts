@@ -92,3 +92,46 @@ test('paid groceries awaiting collection are not proposed for a duplicate purcha
  const updated=cookingShopping(s,plan).find(r=>r.ingredient===row.ingredient)!;
  assert.ok(updated.ordered>0);assert.equal(updated.missing,Math.max(0,row.missing-updated.ordered));assert.equal(updated.stock,0);
 });
+
+import {plannedRecipeAccess,actionableCookingPlan} from '../../src/shared/mealPlanning';
+import {levelXP} from '../../src/shared/education';
+import {applyFoodAction} from '../food';
+import {LAKE_FISH,emptyFishing} from '../../src/shared/lake';
+test('skill gate is shared with real cooking; only qualified partner unlocks advanced dish',()=>{
+ const s=initialState();
+ s.education.characters.vlad.xp.cooking=levelXP(0);
+ s.education.characters.alina.xp.cooking=levelXP(0);
+ assert.deepEqual(plannedRecipeAccess(s,'lasagna').cooks,[]);
+ assert.equal(applyMealPlan(s,{type:'meal_plan_change',version:0,recipe:'lasagna',batches:1}).ok,false);
+ s.education.characters.alina.xp.cooking=levelXP(7);
+ assert.deepEqual(plannedRecipeAccess(s,'lasagna').cooks,['alina']);
+ const result=applyMealPlan(s,{type:'meal_plan_change',version:0,recipe:'lasagna',batches:1});
+ assert.ok(result.ok);
+ result.state.education.characters.alina.xp.cooking=0;
+ assert.deepEqual(actionableCookingPlan(result.state,result.state.mealPlan!.lines),[]);
+ assert.ok(applyMealPlan(result.state,{type:'meal_plan_change',version:1,recipe:'lasagna',batches:0}).ok);
+});
+test('successful actual cooking removes one planned batch, failure leaves plan and pantry untouched',()=>{
+ const s=initialState();s.pantry={...EMPTY_PANTRY};
+ const result=applyMealPlan(s,{type:'meal_plan_change',version:0,recipe:'omelette',batches:2});assert.ok(result.ok);
+ const p=result.state;
+ assert.equal(applyFoodAction(p,'vlad',{type:'cook',recipe:'omelette'}).ok,false);
+ assert.equal(p.mealPlan?.lines[0].batches,2);
+ for(const [id,n] of ingredientList('omelette'))p.pantry[id]=n*2;
+ p.characters.vlad.energy=100;
+ const cooked=applyFoodAction(p,'vlad',{type:'cook',recipe:'omelette'});assert.ok(cooked.ok);
+ assert.deepEqual(cooked.state.mealPlan,{version:2,lines:[{recipe:'omelette',batches:1}]});
+ assert.equal(p.mealPlan?.lines[0].batches,2);
+});
+test('holiday and one real fish catch cannot generate purchases for multiple unavailable batches',()=>{
+ const s=initialState();
+ s.education.characters.vlad.xp.cooking=levelXP(20);
+ s.clock.day=20;
+ assert.equal(plannedRecipeAccess(s,'christmasApples').allowed,false);
+ assert.equal(applyMealPlan(s,{type:'meal_plan_change',version:0,recipe:'christmasApples',batches:1}).ok,false);
+ const lines=[{recipe:'lakeUkha' as const,batches:2},{recipe:'lakeFriedFish' as const,batches:1}];
+ assert.deepEqual(actionableCookingPlan(s,lines),[]);
+ const species=Object.keys(LAKE_FISH)[0] as keyof typeof LAKE_FISH;
+ s.world.fishing=emptyFishing();s.world.fishing.fish.push({species,grams:LAKE_FISH[species].min,expires:gameMinutes(s.clock)+60});
+ assert.deepEqual(actionableCookingPlan(s,lines),[{recipe:'lakeUkha',batches:1}]);
+});

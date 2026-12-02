@@ -3,6 +3,36 @@ import { gardenYield, growthMinutes, type CropId } from './garden';
 import { marketProduct, type BasketLine } from './market';
 import { gameMinutes } from './life';
 import type { GameState } from './protocol';
+import {COOKING_RECIPES} from './cookingProgression';
+import {skillRank} from './education';
+import {holidayRecipeOpen} from './recipeAvailability';
+import {freshFish,isCatchRecipe} from './lake';
+
+export function plannedRecipeAccess(state:GameState,recipe:RecipeId){
+  const level=COOKING_RECIPES[recipe].minLevel;
+  const cooks=(['vlad','alina'] as const).filter(role=>skillRank(state.education.characters[role].xp.cooking).level>=level);
+  const holiday=holidayRecipeOpen(state,recipe);
+  return {level,cooks,holiday,allowed:holiday&&cooks.length>0};
+}
+/** A fish catch can be used once; don't propose shopping for impossible batches. */
+export function actionableCookingPlan(state:GameState,lines:readonly PlannedCooking[]){
+  let fish=freshFish(state).length;
+  return lines.flatMap(line=>{
+    if(!plannedRecipeAccess(state,line.recipe).allowed)return [];
+    const batches=isCatchRecipe(line.recipe)?Math.min(fish,line.batches):line.batches;
+    if(isCatchRecipe(line.recipe))fish-=batches;
+    return batches?[{recipe:line.recipe,batches}]:[];
+  });
+}
+/** Only call after a successful authoritative cook, never from an UI packet. */
+export function creditPlannedCooking(state:GameState,recipe:RecipeId){
+  const plan=state.mealPlan;
+  if(!plan||plan.version>=Number.MAX_SAFE_INTEGER)return;
+  const index=plan.lines.findIndex(l=>l.recipe===recipe);
+  if(index<0)return;
+  if(--plan.lines[index].batches===0)plan.lines.splice(index,1);
+  plan.version++;
+}
 
 export type PlannedCooking = { recipe: RecipeId; batches: number };
 export type HarvestForecast = { crop: CropId; ripe: number; expected: number; conditional: number };
@@ -82,6 +112,11 @@ export function applyMealPlan(state:GameState,cmd:Record<string,unknown>):{ok:tr
     if(typeof cmd.recipe!=='string'||!Object.hasOwn(RECIPES,cmd.recipe)||!Number.isSafeInteger(cmd.batches)||Number(cmd.batches)<0||Number(cmd.batches)>MAX_PLANNED_BATCHES)return fail('Некорректный рецепт или количество.');
     const recipe=cmd.recipe as RecipeId,batches=Number(cmd.batches);
     const index=lines.findIndex(l=>l.recipe===recipe);
+    if(batches>(index<0?0:lines[index].batches)){
+      const access=plannedRecipeAccess(state,recipe);
+      if(!access.holiday)return fail('Блюдо доступно только в соответствующий праздник.');
+      if(!access.cooks.length)return fail('Нужен уровень кулинарии '+access.level+' хотя бы у одного из вас.');
+    }
     if(batches===0){if(index>=0)lines.splice(index,1);}
     else if(index>=0)lines[index]={recipe,batches};
     else lines.push({recipe,batches});
