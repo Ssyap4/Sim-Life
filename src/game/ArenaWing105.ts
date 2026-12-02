@@ -45,10 +45,11 @@ export function buildArenaWingZone(id:ArenaZone){
   p([a.w-.28,.16,a.d-.24],[0,.14,0],0x627c91,softCube);
   for(let i=0;i<6;i++)p([a.w-.36,.012,.022],[0,.23,-1.65+i*.66],0x91aab6);
   for(const side of [-1,1]){
-   p([1.45,.42,1.42],[side*1.8,.42,0],ink,softCube);
-   p([1.48,.13,1.45],[side*1.4,.69,0],side<0?0xc97577:0x699ec2,softCube);
+   p([1.45,.42,1.42],[side*1.25,.42,0],ink,softCube);
+   p([1.48,.13,1.45],[side*1.25,.69,0],side<0?0x699ec2:0xc97577,softCube);
   }
-  p([1.42,.16,.68],[0,.64,0],0xc1a893,softCube);
+  p([1.02,.12,.82],[0,.62,0],0x8199a7,softCube);
+  for(const side of [-1,1]){p([1.5,.035,.075],[side*1.25,.775,-.60],cream);p([1.5,.035,.075],[side*1.25,.775,.60],cream);}
   for(const side of [-1,1])for(const x of [-a.w/2+.20,a.w/2-.20])p([.20,.70,.20],[x,.45,side*(a.d/2-.20)],a.color,softCube);
  }
  batchRigidParts(g,true);return g;

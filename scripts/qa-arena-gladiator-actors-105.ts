@@ -1,0 +1,21 @@
+import * as THREE from 'three';
+import {createLocation} from '../src/game/LocationScene';
+import {loadResidents} from '../src/game/BlenderCharacter';
+import {Actor} from '../src/game/Actor';
+import {stationById} from '../src/shared/locations';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(520,360);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe4e8df);
+scene.add(new THREE.HemisphereLight(0xffe6c6,0xaf8e70,1.33));const light=new THREE.DirectionalLight(0xffd4a3,1.48);light.position.set(-5,12,8);scene.add(light);
+const loc=createLocation('venue');scene.add(loc.root);const camera=new THREE.PerspectiveCamera(42,520/360,.1,100);
+const people=await loadResidents();if(!people.vlad||!people.alina)throw Error('Missing resident');
+const actors={vlad:new Actor('vlad',[0,0],people.vlad),alina:new Actor('alina',[0,0],people.alina)},s=stationById('venue','arena-gladiator')!;
+for(const role of ['vlad','alina'] as const){const a=actors[role];scene.add(a.root);a.root.position.set(s.center.x+(role==='vlad'?-1.4:1.4),0,s.center.z-2.9);a.beginArenaGladiator(new THREE.Vector3(s.center.x+(role==='vlad'?-1.25:1.25),.755,s.center.z));}
+const frames=document.querySelector('#frames')!;
+const advance=(n:number)=>{for(let i=0;i<n;i++)for(const a of Object.values(actors))a.update(1/60);};
+const shot=async(name:string,target:number[],eye:number[])=>{camera.position.set(...eye as [number,number,number]);camera.lookAt(...target as [number,number,number]);renderer.render(scene,camera);const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL();tile.append(img);const label=document.createElement('small');label.textContent=name;tile.append(label);frames.append(tile);await img.decode();};
+advance(90);const contact=Object.fromEntries(Object.entries(actors).map(([k,a])=>[k,a.resortContactQA().ankles.map(p=>p[1])]));document.body.dataset.contact=JSON.stringify(contact);
+await shot('01 / ready on padded platforms',[s.center.x,1,s.center.z],[s.center.x+1,4.5,s.center.z-6.5]);
+actors.vlad.syncArenaGladiator(97,'bump',false);actors.alina.syncArenaGladiator(72,'guard',false);advance(20);await shot('02 / soft props and balance',[s.center.x,1,s.center.z],[s.center.x,3.8,s.center.z-5.8]);
+actors.alina.syncArenaGladiator(0,null,true);advance(90);await shot('03 / fall on mat',[s.center.x+.4,.8,s.center.z],[s.center.x+.4,5.2,s.center.z-8.8]);
+actors.vlad.syncArenaGladiator(100,null,false);actors.alina.syncArenaGladiator(100,null,false);advance(90);await shot('04 / new round',[s.center.x,1,s.center.z],[s.center.x,4.2,s.center.z-6]);
+document.body.dataset.ready='true';

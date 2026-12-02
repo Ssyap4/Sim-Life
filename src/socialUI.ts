@@ -89,7 +89,7 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
             card.append(picker);
           }
           const offer=button('Пригласить партнёра',()=>{
-            if(send({type:'social_propose',action:a.id,item:picker?.value,...(['venueDarts','venueGallery','venueArchery','venueDance'].includes(a.id)?{manual:true}:{})}))root.hidden=true;
+            if(send({type:'social_propose',action:a.id,item:picker?.value,...(['venueDarts','venueGallery','venueArchery','venueDance','venueGladiator'].includes(a.id)?{manual:true}:{})}))root.hidden=true;
           });
           offer.dataset.socialPropose=a.id;card.append(offer);
           card.append(node('small',a.object?'Оба игрока подходят к объекту после согласия.':'Короткая сцена с ответом партнёра.'));

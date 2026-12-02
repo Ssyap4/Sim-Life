@@ -223,6 +223,9 @@ export class Actor {
   private restTime=0;
   private gesture: SocialKind | null = null;
   private gestureTime = 0;
+  private gladPose?:{anchor:THREE.Vector3;side:number;balance:number;move:import('../shared/arenaGladiator').ArenaMove|null;fallen:boolean};
+  beginArenaGladiator(anchor:THREE.Vector3){const side=this.id==='vlad'?-1:1;this.setFurniturePose('idle',anchor,-side*Math.PI/2);this.snapFurnitureOffset();this.gladPose={anchor:anchor.clone(),side,balance:100,move:null,fallen:false};const g=new THREE.Group(),color=this.id==='vlad'?0x71b9e0:0xe697a5;const grip=new THREE.Mesh(drum,finish(0x435361,'fabric'));grip.scale.set(.055,.24,.055);g.add(grip);const pad=new THREE.Mesh(drum,finish(color,'fabric'));pad.scale.set(.15,.43,.15);pad.position.y=.30;g.add(pad);const cap=new THREE.Mesh(orb,finish(color,'fabric'));cap.scale.set(.15,.15,.15);cap.position.y=.52;g.add(cap);g.rotation.x=Math.PI/2;g.position.set(0,-.045,.04);this.rig.wrists[1].add(g);this.venueProp=g;}
+  syncArenaGladiator(balance:number,move:import('../shared/arenaGladiator').ArenaMove|null,fallen:boolean){const p=this.gladPose;if(!p)return;p.balance=balance;p.move=move;p.fallen=fallen;const anchor=p.anchor.clone();if(fallen){anchor.x+=p.side*.93;anchor.y=.35;}this.poseOffset.copy(anchor.sub(this.root.position).applyAxisAngle(up,-this.root.rotation.y));if(this.venueProp){this.venueProp.visible=!fallen;this.venueProp.rotation.x=move==='bump'?Math.PI*.82:move==='guard'?Math.PI*.32:Math.PI/2;}}
   private arenaDancePulse:{lane:number;time:number}|null=null;
   private arenaDanceMode=false;
   playArenaDanceStep(lane:number){if(!Number.isInteger(lane)||lane<0||lane>3)return;this.arenaDanceMode=true;this.arenaDancePulse={lane,time:0};this.playPartnerGesture('dance',true);}
@@ -672,7 +675,7 @@ export class Actor {
     this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;this.tubeSpill=0;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
-    this.partnerGesture = null;this.arenaDancePulse=null;this.arenaDanceMode=false;
+    this.partnerGesture = null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;
     this.loungeSmoke.visible=this.loungeMouthpiece.visible=this.loungeHose.visible=false;
     this.activity = null;
     this.bathPrivacy.set(false);
@@ -888,7 +891,7 @@ export class Actor {
     this.hideGamepad();
     this.props.phone.visible=false;
     if(this.partnerGesture?.motion==='bedRest')this.setPose('idle');
-    this.partnerGesture=null;this.arenaDancePulse=null;this.arenaDanceMode=false;
+    this.partnerGesture=null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;
     this.loungeHose.visible=this.loungeMouthpiece.visible=this.loungeSmoke.visible=false;
     this.gesture=null;
     if(this.activity?.startsWith('gym'))this.setPose('idle');
@@ -1816,6 +1819,7 @@ export class Actor {
       }
     }
 
+    if(this.gladPose){const p=this.gladPose;const sway=(100-p.balance)/100;partnerRoll=Math.sin(t*4)*.13*sway;lean=-.10*sway;crouch+=p.fallen?0:.045;leftY+=.22;rightY+=p.move==='guard'?.39:.24;rightZ+=p.move==='bump'?.38:.20;leftZ+=.12;expression+=p.fallen?.28:.12;}
     // Continuous, small expressions across ordinary idle and walking.
     // Active cooking, seats, hugs and sleep keep their original authored poses.
     const moodWeight=this.needReaction?0:this.idleGesture?.35:1;
@@ -2250,7 +2254,7 @@ export class Actor {
     this.figure.position.x += motion * 0.011 * Math.sin(stridePhase) + restlessSway * 0.15 + partnerSide;
     this.figure.position.z += partnerForward;
     if(this.activity==='spaSwim'){this.figure.position.y+=.045*Math.sin(a*2.7);if(!this.authoredWaterAnchor)this.figure.position.z+=.36*Math.sin(a*.42);}
-    this.figure.rotation.x = THREE.MathUtils.lerp(this.figure.rotation.x, this.activity==='spaMassage'?Math.PI/2:this.activity==='snowAngel'?Math.PI/2:resting||this.activity==='spaSwim' ? -Math.PI / 2 : 0, alpha);
+    this.figure.rotation.x = THREE.MathUtils.lerp(this.figure.rotation.x, this.gladPose?.fallen?-1.40:this.activity==='spaMassage'?Math.PI/2:this.activity==='snowAngel'?Math.PI/2:resting||this.activity==='spaSwim' ? -Math.PI / 2 : 0, alpha);
     this.figure.rotation.y = THREE.MathUtils.lerp(this.figure.rotation.y,rest?.roll??0,alpha);
     if(rest)this.figure.position.y+=rest.lift+.004*breath;
     if(this.activity==='consolePlay'&&this.activePad){

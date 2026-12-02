@@ -1583,6 +1583,7 @@ export class World {
     return true;
   }
 
+  syncArenaGladiator(match:import('../shared/manualTableGames').TableMatch){if(match.game!=='gladiator'||this.place!=='venue')return;for(const role of ['vlad','alina'] as const){if(this.homeTasks.get(role)?.pair?.item!=='venueGladiator'||!this.pairStages.get(role)?.playing)continue;const p=match.arena.players[role];this.actors[role].syncArenaGladiator(p.balance,p.move,match.arena.fallen.includes(role));}}
   private arenaDanceSeen:Partial<Record<CharacterId,string>>={};
   syncArenaDance(match:import('../shared/manualTableGames').TableMatch){if(match.game!=='dance'||this.place!=='venue')return;for(const role of ['vlad','alina'] as const){if(this.homeTasks.get(role)?.pair?.item!=='venueDance'||!this.pairStages.get(role)?.playing)continue;const grades=match.players[role].grades;let i=grades.length-1;while(i>=0&&grades[i]===null)i--;if(i<0)continue;const key=match.id+':'+i;if(this.arenaDanceSeen[role]===key)continue;this.arenaDanceSeen[role]=key;if(!match.finished&&grades[i]!=='miss'&&Math.abs(match.tick-match.chart[i].tick)<=7)this.actors[role].playArenaDanceStep(match.chart[i].lane);}}
   private playPair(role:CharacterId):void {
@@ -1625,7 +1626,7 @@ export class World {
       case 'breakfastServe':actor.hideFoodContainer();actor.playPartnerGesture('talk',true);break;
       case 'breakfastReceive':{if(!home.furniturePose)break;const p=home.furniturePose;const tray=new THREE.Vector3(0,0,.40).applyAxisAngle(new THREE.Vector3(0,1,0),p.yaw);const plate=this.showMeal(role,p.x+tray.x,p.y+.83,p.z+tray.z,pair.item as RecipeId);const serving=this.meals.get(role)!;serving.rotation.y=p.yaw;serving.getObjectByName('Breakfast tray')!.visible=!isHomeDrink(home.food);actor.playActivity('eat',plate,pair.item as RecipeId);break;}
       case 'resortMedia':{const d=resortMedia(pair.item);if(d?.game)actor.playConsole(d.game);else actor.watch(0);break;}
-      case 'venueManual':{actor.setPose('idle');if(pair.item==='venueDance'){const s=stationById('venue','arena-dance')!;actor.setFurniturePose('idle',new THREE.Vector3(s.center.x+(role==='vlad'?-1.65:1.65),.23,s.center.z-.16),0);actor.snapFurnitureOffset();delete this.arenaDanceSeen[role];}else if(focus)actor.faceTowards(focus);break;}
+      case 'venueManual':{actor.setPose('idle');if(pair.item==='venueDance'){const s=stationById('venue','arena-dance')!;actor.setFurniturePose('idle',new THREE.Vector3(s.center.x+(role==='vlad'?-1.65:1.65),.23,s.center.z-.16),0);actor.snapFurnitureOffset();delete this.arenaDanceSeen[role];}else if(pair.item==='venueGladiator'){const s=stationById('venue','arena-gladiator')!;actor.beginArenaGladiator(new THREE.Vector3(s.center.x+(role==='vlad'?-1.25:1.25),.755,s.center.z));}else if(focus)actor.faceTowards(focus);break;}
       case 'venue':{
         if(pair.item==='venueUfc')actor.playConsole('ufc6');
         else if(pair.item==='venueBowling')actor.playDomesticActivity('venueBowl');
@@ -1891,6 +1892,7 @@ export class World {
     if (!home) return false;
     this.homeArrived.delete(role);this.homeTasks.delete(role);this.sanitaryArrivals.delete(role);this.sanitaryPhase.delete(role);this.careElapsed.delete(role);this.hobbyWorks.delete(role);this.mediaFoodArrived.delete(role);this.mediaFoodStarted.delete(role);
     this.poolMotions.delete(role);
+    if(home.pair?.item==='venueGladiator')this.actors[role].setPose('idle');
     if(home.pair?.item==='venueDance'){delete this.arenaDanceSeen[role];this.actors[role].setPose('idle');}
     if(home.pair?.motion==='venue'&&this.remote){delete this.remote.root.userData.venuePlay;this.actors[role].setPose('idle');}
     this.pairStages.delete(role);

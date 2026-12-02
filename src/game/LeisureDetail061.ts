@@ -53,6 +53,7 @@ export function addLeisureDetail(root:THREE.Group,place:PlaceId,resources:Locati
   board([18.5,1.52,-6.76],[3.3,.86],'TARGET LAB',lines([VENUE_GAMES.venueGallery]),'#426f72');
   board([26.9,1.52,-6.76],[4.3,.86],'ARCHERY',lines([VENUE_GAMES.venueArchery]),'#426f72');
   board([15.8,1.52,6.54],[4.3,.86],'DANCE DUEL',lines([VENUE_GAMES.venueDance]),'#785d88');
+  board([27.3,1.52,6.54],[4.3,.86],'GLADIATOR',lines([VENUE_GAMES.venueGladiator]),'#91616e');
   // Colored wall stripes delineate each zone. No floor-level obstacles.
   for(const [x,w,c] of [[-6.2,3.8,0x6a8fae],[-1.6,3.2,0x72a59b],[2.3,3.2,0x9a88ac],[6.9,4.0,0x6e8cb6]] as const){
    piece([w,.12,.08],[x,2.50,-6.74],c);
