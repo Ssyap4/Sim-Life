@@ -529,7 +529,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     for(const [role,task] of running)if(task.plan.command.type==='eat'||task.plan.command.type==='eat_takeout'){const r=diningLocation(next.state,role,task.plan.command.furnitureId)?.route;diners.set(role,r?(r.path.at(-1)??r.from):homeSeat('table',role).approach);}
     const lessonOwner=next.state.pets.verdell.routine?.training?.role;
     if(lessonOwner&&(!active.has(lessonOwner)||running.has(lessonOwner)||homeTasks.busy(lessonOwner)||sleepers.has(lessonOwner)||walkingHome.has(lessonOwner)||leisure.has(lessonOwner)))pausePetRoutine(next.state,'verdell',clockMinutes(next.state.clock));
-    runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners);
+    const availableOwners=new Set([...active.keys()].filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!next.state.activeShifts[role]&&!next.state.careers.residents[role].shift));
+    runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners,{cooks:homeTasks.cooks(),availableOwners});
     if(online().length)advancePetHealth(next.state,gameMinutes);
     applyLifeMoments(next.state,clockMinutes(state.clock),[...active.keys()].filter(role=>
       !sleepers.has(role)&&!running.has(role)&&!homeTasks.busy(role)&&

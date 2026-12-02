@@ -4,7 +4,7 @@ import {weatherAt} from '../src/shared/weather';
 import {freshFish} from '../src/shared/lake';
 import {chooseDogBed,currentDogBed,dogBedSleeping,currentAssistedDogBed,manualDogBedPlan,type ManualDogBedPlacement} from '../src/shared/dogBed';
 import { HOUSE_ENTRY } from '../src/shared/home';
-import {discoverFurniture,furniturePreference,housePreferenceKey,type PetEvent} from '../src/shared/petPreferences';
+import {discoverFurniture,furniturePreference,housePreferenceKey,eventTargetsOwner,type PetEvent} from '../src/shared/petPreferences';
 import {feedingStation,feedingOwnerPoint,loadFeeder,dispenseFeeder,dryRefills,feederReserve} from '../src/shared/petFeeders';
 import {dogBathPlan,DOG_BATH_APPROACH,DOG_BATH_OWNER} from '../src/shared/dogBath';
 import {trainingCommand,trainingChance,finishTraining,DOG_COMMAND_NAMES} from '../src/shared/dogTraining';
@@ -204,7 +204,7 @@ export function confirmDogTrainingArrival(state:GameState,role:CharacterId,start
 }
 /** Called on the clock's isolated state. Routes are cosmetic, supplies are authoritative. */
 export function runPetRoutines(state: GameState, minutes: number, now: number,
-  occupied: ReadonlySet<PetId>, random = Math.random, blocked?:(site:CatPerch)=>boolean, diners:ReadonlyMap<CharacterId,FloorPoint>=new Map()): void {
+  occupied: ReadonlySet<PetId>, random = Math.random, blocked?:(site:CatPerch)=>boolean, diners:ReadonlyMap<CharacterId,FloorPoint>=new Map(),context:{cooks?:ReadonlyMap<CharacterId,FloorPoint>;availableOwners?:ReadonlySet<CharacterId>}={}): void {
   for (const id of PET_IDS) {
     const pet = state.pets[id];
     const drain = (value: number, rate: number) => state.needsFrozen?value:Math.round(clamp(value - minutes * rate / 60) * 100) / 100;
@@ -276,7 +276,12 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const invalidBeg=previous?.kind==='beg'&&(!wantBeg||!diners.has(previous.target===0?'vlad':'alina'));
     const invalidBowl=previous?.kind==='eat'&&(()=>{const target=previous.goal??petDestination(id,previous);return Math.hypot(target.x-station.goal.x,target.z-station.goal.z)>.035;})();
     const invalidTraining=previous?.training&&!dogTrainingOwnerReady(state,previous);
-    const invalidEvent=previous?.kind==='event'&&(previous.event==='welcome'||previous.event==='blink')&&(state.world.places[previous.target===0?'vlad':'alina']!=='home'||!previous.goal||Math.hypot(state.characters[previous.target===0?'vlad':'alina'].x-previous.goal.x,state.characters[previous.target===0?'vlad':'alina'].z-previous.goal.z)>2.4);
+    const eventOwner:CharacterId=previous?.target===0?'vlad':'alina';
+    const eventPoint=previous?.event==='watchCook'?context.cooks?.get(eventOwner):state.characters[eventOwner];
+    const invalidEvent=previous?.kind==='event'&&eventTargetsOwner(previous.event)&&
+      (state.world.places[eventOwner]!=='home'||!previous.goal||!eventPoint||
+       previous.event==='invitePlay'&&(!context.availableOwners?.has(eventOwner)||state.characters[eventOwner].pose!=='idle')||
+       Math.hypot(eventPoint.x-previous.goal.x,eventPoint.z-previous.goal.z)>2.4);
     const urgentInterrupt=previous && ['come','fetch','perch','scratch','toy','train','event'].includes(previous.kind) &&
       (pet.satiety<20||pet.energy<15||pet.bladder<18);
     if (previous && previous.until > now && !invalidPerch && !invalidEquipment && !invalidToy && !invalidBeg && !invalidTraining && !invalidBowl && !invalidEvent && !begRoute && !urgentInterrupt &&
@@ -366,6 +371,27 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     }
     if(begRoute&&diningOwner&&pet.bladder>=25&&pet.energy>=28&&!(pet.satiety<=PET_AUTO_EAT_BELOW&&state.petBowls[id]>0)){
       kind='beg';target=diningOwner==='vlad'?0:1;chosenRoute=begRoute.route;chosenGoal=begRoute.point;
+    }
+    // Real contextual events: a cat can watch an active cook, and a dog can
+    // invite a free owner to play. No needs or manually reserved actions are interrupted.
+    if(kind==='wander'&&previous?.kind!=='event'&&now-(pet.lastEventAt??-180)>=180&&pet.satiety>=55&&pet.energy>=65&&pet.bladder>=70){
+      const owner=(['vlad','alina'] as const).find(role=>{
+        if(state.world.places[role]!=='home')return false;
+        const point=id==='simba'?context.cooks?.get(role):context.availableOwners?.has(role)&&state.characters[role].pose==='idle'&&pet.bond>=35&&pet.happiness<=85?state.characters[role]:undefined;
+        return !!point&&Math.hypot(point.x-pet.position.x,point.z-pet.position.z)<(id==='simba'?7:5);
+      });
+      if(owner&&random()<.45){
+        const point=id==='simba'?context.cooks!.get(owner)!:state.characters[owner];
+        const near=ownerPetPoint(state,id,owner,point);
+        if(near&&routeLength(near.route)<(id==='simba'?8.5:7)){
+          const other=state.pets[id==='simba'?'verdell':'simba'];
+          const reserved=other.routine?.goal??other.position;
+          if(Math.hypot(near.point.x-reserved.x,near.point.z-reserved.z)>.65){
+            chosenGoal=near.point;chosenRoute=near.route;target=owner==='vlad'?0:1;
+            chosenEvent=id==='simba'?'watchCook':'invitePlay';kind='event';pet.lastEventAt=Math.floor(now);
+          }
+        }
+      }
     }
     // Occasional voluntary scratching is only a real action if there is
     // an installed and reachable scratcher; no virtual scratchers.

@@ -3572,7 +3572,7 @@ export class World {
         }
       }
       pet.followRoute(route.path.map(p => new THREE.Vector3(p.x, 0, p.z)), routine.kind,
-        scratchFace??routine.training?.yaw??((routine.kind==='beg'||routine.kind==='event'&&(routine.event==='welcome'||routine.event==='blink'))&&routine.goal?Math.atan2(state.characters[routine.target===0?'vlad':'alina'].x-routine.goal.x,state.characters[routine.target===0?'vlad':'alina'].z-routine.goal.z):routine.kind==='toy'?0:routine.kind === 'eat' ? station.yaw : routine.kind === 'sleep' ? Math.PI / 2 : undefined),
+        scratchFace??routine.training?.yaw??((routine.kind==='beg'||routine.kind==='event'&&(routine.event==='welcome'||routine.event==='blink'||routine.event==='watchCook'||routine.event==='invitePlay'))&&routine.goal?Math.atan2(state.characters[routine.target===0?'vlad':'alina'].x-routine.goal.x,state.characters[routine.target===0?'vlad':'alina'].z-routine.goal.z):routine.kind==='toy'?0:routine.kind === 'eat' ? station.yaw : routine.kind === 'sleep' ? Math.PI / 2 : undefined),
         perch??undefined,
         routine.kind==='fetch'&&routine.fetchPoint?{
           point:routine.fetchPoint,
@@ -4136,7 +4136,7 @@ export class World {
       for (const id of PET_IDS) {
         const pet = this.household.pets[id];
         let owner:THREE.Vector3|undefined,ownerGap=2.8;
-        const assigned=pet.routine&&(pet.routine.kind==='beg'||pet.routine.kind==='event'&&(pet.routine.event==='welcome'||pet.routine.event==='blink'))
+        const assigned=pet.routine&&(pet.routine.kind==='beg'||pet.routine.kind==='event'&&(pet.routine.event==='welcome'||pet.routine.event==='blink'||pet.routine.event==='watchCook'||pet.routine.event==='invitePlay'))
           ?pet.routine.target===0?'vlad':'alina':undefined;
         if(this.place==='home'||this.place==='snow-valley')for(const role of ['vlad','alina'] as const){
           if(assigned&&assigned!==role)continue;

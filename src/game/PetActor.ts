@@ -603,7 +603,7 @@ export class PetActor {
       this.idleTime = 0;
       this.idleCooldown = Math.max(this.idleCooldown, 2.0);
     } else if(this.routine==='event'&&this.event){
-      const gesture:PetIdleGesture=this.event==='welcome'||this.event==='blink'?petSocialGesture(this.id,'welcome',this.settled):this.event;
+      const gesture:PetIdleGesture=this.event==='welcome'||this.event==='blink'?petSocialGesture(this.id,'welcome',this.settled):this.event==='watchCook'?'observe':this.event==='invitePlay'?'dogInvite':this.event;
       if(this.idleGesture!==gesture){this.idleGesture=gesture;this.idleTime=0;}
       this.idleTime=(this.idleTime+dt)%PET_IDLE_SECONDS;
     } else if(this.routine==='beg'){
@@ -681,7 +681,7 @@ export class PetActor {
     // Head tracks a real nearby owner rather than staring in a random direction.
     // Only use this channel during social attention; never for food/sleep/routes.
     const socialLook=this.ownerLook&&!this.route.length&&!descending&&!dogDescending&&
-      (this.routine==='beg'||this.routine==='event'&&(this.event==='welcome'||this.event==='blink')||
+      (this.routine==='beg'||this.routine==='event'&&(this.event==='welcome'||this.event==='blink'||this.event==='watchCook'||this.event==='invitePlay')||
         this.idleGesture==='greet'||this.idleGesture==='happyHop'||this.idleGesture==='nuzzle')?this.ownerLook:undefined;
     if(socialLook){
       const yaw=Math.atan2(socialLook.x-this.root.position.x,socialLook.z-this.root.position.z)-this.root.rotation.y;

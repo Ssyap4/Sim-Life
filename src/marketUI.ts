@@ -122,7 +122,7 @@ export function createMarketUI(
       alert.append(el('small','',SERVICE_MESSAGES.mobile),button('Мобильная связь',openMobile,'billing-button'));
       panel.append(alert);
     }
-    const tabs = el('div','market-tabs');
+    const tabs = el('div','market-tabs'+(sendPlan?' market-tabs-with-plan':''));
     for (const [tab,label] of [['shop','Каталог'],['cart','Корзина · '+[...cart.values()].reduce((a,b)=>a+b,0)],['stock','Запасы'],['ledger','История']] as const) {
       const b=button(label,()=>{currentTab=tab;redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});},'market-tab'+(currentTab===tab?' selected':''));b.dataset.marketTab=tab;b.setAttribute('aria-current',currentTab===tab?'page':'false');tabs.append(b);
     }
@@ -286,7 +286,7 @@ export function createMarketUI(
     } else if(currentTab==='plan'&&sendPlan){
       const plan=state.mealPlan??initialMealPlan(), lines=plan.lines;
       const update=(recipe:RecipeId,batches:number)=>{planNotice='';sendPlan({type:'meal_plan_change',version:plan.version,recipe,batches});};
-      scroll.append(el('h3','market-subtitle','Семейный план готовки'),el('p','market-hint','Общий для Влада и Алины. План ничего не покупает и не резервирует. После успешной готовки одно приготовление автоматически вычитается из списка.'));
+      scroll.append(el('h3','market-subtitle','Семейный план готовки'),el('p','market-hint','Общий список на двоих. Готовые приготовления отмечаются автоматически. Покупки — только с подтверждением.'));
       const picker=el('select','market-search-input');picker.setAttribute('aria-label','Выбрать рецепт');
       const ranks=(['vlad','alina'] as const).map(r=>skillRank(state!.education.characters[r].xp.cooking).level);
       scroll.append(el('div','market-capacity','Кулинария: Влад '+ranks[0]+' ур. · Алина '+ranks[1]+' ур.'));
@@ -301,18 +301,24 @@ export function createMarketUI(
       scroll.append(el('p','market-hint','Выбранное блюдо: уровень '+selectedAccess.level+' · может приготовить: '+cookLabel(selectedAccess.cooks)));
       scroll.append(picker,button('Добавить приготовление',()=>update(planRecipe,(selected?.batches??0)+1),'market-recipe-order',pending||!selectedAccess.allowed||!!selected&&selected.batches>=MAX_PLANNED_BATCHES||!selected&&lines.length>=MAX_PLANNED_RECIPES));
       for(const line of lines){
-        const row=el('div','market-stock-row market-recipe');
+        const row=el('div','market-stock-row market-recipe meal-plan-recipe');
         row.append(el('strong','',RECIPES[line.recipe].name+' · '+line.batches*RECIPES[line.recipe].servings+' порц.'));
         const access=plannedRecipeAccess(state,line.recipe);
         row.append(el('small','','Уровень '+access.level+' · '+cookLabel(access.cooks)+(access.holiday?'':' · только в праздник')));
-        for(const cook of access.cooks){const availability=recipeAvailability(state,cook,line.recipe);row.append(el('small','',(cook==='vlad'?'Влад: ':'Алина: ')+(availability.available?'можно готовить сейчас':availability.reason)));}
+        const statuses=access.cooks.map(cook=>{const availability=recipeAvailability(state!,cook,line.recipe);return {cook,label:availability.available?'можно готовить сейчас':availability.reason};});
+        if(statuses.length===2&&statuses[0].label===statuses[1].label)row.append(el('small','','Оба: '+statuses[0].label));
+        else for(const status of statuses)row.append(el('small','',(status.cook==='vlad'?'Влад: ':'Алина: ')+status.label));
         const readyBatches=actionable.find(l=>l.recipe===line.recipe)?.batches??0;
         if(readyBatches<line.batches)row.append(el('small','','В закупку включено '+readyBatches+' из '+line.batches+' приготовлений: '+(!access.allowed?'рецепт пока недоступен':'не хватает свежего улова')));
-        const step=el('div','market-stepper');step.append(button('−',()=>update(line.recipe,line.batches-1),'market-adjust',pending),el('span','',String(line.batches)),button('+',()=>update(line.recipe,line.batches+1),'market-adjust',pending||!access.allowed||line.batches>=MAX_PLANNED_BATCHES));row.append(step);scroll.append(row);
+        const step=el('div','market-stepper meal-plan-stepper');step.append(button('−',()=>update(line.recipe,line.batches-1),'market-adjust',pending),el('span','',String(line.batches)),button('+',()=>update(line.recipe,line.batches+1),'market-adjust',pending||!access.allowed||line.batches>=MAX_PLANNED_BATCHES));row.append(step);scroll.append(row);
       }
       const rows=cookingShopping(state,actionable,[...cart].map(([id,quantity])=>({id,quantity})));
       scroll.append(el('h3','market-subtitle','Список покупок'));
-      for(const r of rows)scroll.append(el('div','market-stock-row',r.name+' · нужно '+r.required+' / дома '+r.stock+' / в корзине '+r.inCart+(r.ordered?' / в доставке '+r.ordered:'')+(r.missing?' / не хватает '+r.missing:' · закупка не нужна')+(r.uncovered?' · вне лимита '+r.uncovered:'')));
+      for(const r of rows){
+        const row=el('div','market-stock-row meal-plan-shopping');
+        row.append(el('strong','',r.name),el('small','','Нужно '+r.required+' · дома '+r.stock+(r.inCart?' · корзина '+r.inCart:'')+(r.ordered?' · доставка '+r.ordered:'')),el('small',r.missing?'meal-plan-missing':'meal-plan-stock-ok',r.missing?'Не хватает '+r.missing+(r.add?' · упаковок '+r.add:'')+(r.uncovered?' · вне лимита '+r.uncovered:''):'Закупка не нужна'));
+        scroll.append(row);
+      }
       const total=rows.reduce((sum,r)=>sum+r.cost,0);
       if(rows.length)scroll.append(el('p','market-hint','Дополнительно: '+formatRub(total)+' без доставки'),button('Добавить недостающее в корзину',()=>{
         if(pending)return;

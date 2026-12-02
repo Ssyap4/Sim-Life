@@ -1,0 +1,47 @@
+import '../src/renovation.css';
+import '../src/garden.css';
+import '../src/furnishing.css';
+import '../src/skillsHUD.css';
+import '../src/style.css';
+import '../src/mobile-polish.css';
+import '../src/queue-ui.css';
+import '../src/minimal-hud.css';
+import '../src/visual-polish-020.css';
+import '../src/mobile-controls-020.css';
+import '../src/mobile-ux-020.css';
+import '../src/district-minimal-021.css';
+import '../src/simourhome-059.css';
+import '../src/touch-feedback.css';
+import '../src/camera-height.css';
+import '../src/glass-hud.css';
+import '../src/weekends.css';
+import '../src/family-life.css';
+import '../src/mobile-refinement-062.css';
+import '../src/phone-launcher.css';
+import '../src/mobile-ui-readability.css';
+import '../src/premium-entry-icons.css';
+import {createMarketUI} from '../src/marketUI';
+import {initialState} from '../src/shared/protocol';
+import {levelXP} from '../src/shared/education';
+import {initialGarden,growthMinutes} from '../src/shared/garden';
+import {applyMealPlan} from '../src/shared/mealPlanning';
+import {addReadyFood} from '../src/shared/readyFood';
+import {gameMinutes} from '../src/shared/life';
+let state=initialState();
+state.money=100000;
+state.education.characters.vlad.xp.cooking=levelXP(3);
+state.education.characters.alina.xp.cooking=levelXP(8);
+state.mealPlan={version:1,lines:[{recipe:'omelette',batches:2},{recipe:'lasagna',batches:1}]};
+state.meals.omelette=2;addReadyFood(state,'meal','omelette',2,'table',gameMinutes(state.clock));
+if(new URLSearchParams(location.search).has('garden')){
+ state.garden=initialGarden();state.garden.installed=true;state.garden.equipment.kit=true;
+ state.garden.beds[0].plant={crop:'tomato',grown:growthMinutes('tomato'),remaining:5};
+ state.garden.beds[1].plant={crop:'herbs',grown:growthMinutes('herbs')-300};
+}
+const root=document.querySelector<HTMLElement>('#market-overlay')!;
+const market=createMarketUI(root,()=>false,()=>{},undefined,{role:()=> 'vlad',submit:()=>false},cmd=>{
+ const next=applyMealPlan(state,cmd);if(!next.ok)return false;state=next.state;queueMicrotask(()=>market.refresh(state));return true;
+});
+market.open(state);
+root.querySelector<HTMLButtonElement>('[data-market-tab=plan]')!.click();
+document.body.dataset.ready='true';

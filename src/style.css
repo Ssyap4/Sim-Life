@@ -1696,3 +1696,17 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .rest-drink-row select{box-sizing:border-box;min-width:0;width:100%;min-height:44px;background:rgba(34,54,49,.92);color:#fff;border:1px solid rgba(255,255,255,.25);border-radius:9px;padding:4px 8px;font-size:12px}
 #app .rest-drink-row .social-button{min-width:66px;min-height:44px;padding:4px 7px;font-size:12px;white-space:nowrap}
 #app .rest-drink-row [data-social-finish]{grid-column:auto;width:auto;min-width:56px;background:rgba(42,57,51,.88)}
+
+/* Family meal planning uses horizontal steppers even on narrow phones. */
+#app .meal-plan-recipe .meal-plan-stepper {display:flex;flex-direction:row;align-items:center;justify-content:flex-end;gap:12px;width:100%;margin-top:3px;}
+#app .meal-plan-stepper >span {min-width:24px;text-align:center;}
+#app .meal-plan-shopping {display:grid;gap:2px;}
+#app .meal-plan-shopping strong {font-size:12px;}
+#app .meal-plan-shopping small {font-size:11px;line-height:1.35;}
+#app .meal-plan-missing {color:#92572b;font-weight:800;}
+#app .meal-plan-stock-ok {color:#426d49;}
+@media(max-width:360px){
+ #app .market-tabs-with-plan {display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;}
+ #app .market-tabs-with-plan .market-tab {grid-column:span 2;overflow-wrap:normal;}
+ #app .market-tabs-with-plan .market-tab:nth-child(n+4) {grid-column:span 3;}
+}
