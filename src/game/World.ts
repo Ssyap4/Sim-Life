@@ -362,6 +362,7 @@ export class World {
   private readonly homeArrived=new Set<CharacterId>();
   private readonly gatedWalks=new Map<CharacterId,WalkStall>();
   private gardenArt?:ReturnType<typeof buildGardenArt>;
+  private readonly fitnessCoachTargets=new Map<CharacterId,string>();
   private readonly pendingConsumables=new Map<CharacterId,{arrived:boolean;active:boolean;start:()=>void}>();
   hasHomeArrival(role:CharacterId):boolean{return this.homeArrived.has(role);}
   snowWaitingForDog(role:CharacterId):boolean{
@@ -1903,7 +1904,8 @@ export class World {
   }
 
   previewSalonResult(result?:import('./SalonArt').SalonVisual){if(this.place==='salon'&&this.remote){this.remote.root.userData.salonPreview=result;}}
-  startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation, arrivalGroup?:number,visualDuration?:number): boolean {
+  startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation, arrivalGroup?:number,visualDuration?:number,coached=false): boolean {
+    if(coached&&command.type==='local_activity'&&command.action==='fitnessTrain')this.fitnessCoachTargets.set(role,command.station);else this.fitnessCoachTargets.delete(role);
     this.gatedWalks.delete(role);this.homeArrived.delete(role);
     if(arrivalGroup!==undefined)this.gatedWalks.set(role,newWalkStall());
     if (this.household && this.household.world.places[role] !== this.place) return true;
@@ -2282,6 +2284,7 @@ export class World {
   private clearLakeFood(role:CharacterId){if(this.place==='lake'&&this.remote)for(const g of this.remote.stations.values()){const f=g.userData.fire;if(f?.userData.cookRole===role){delete f.userData.cookRole;f.userData.setFood();}}}
   private endAgility(role:CharacterId){if(this.agilityOwner!==role){if(this.agilityCueOwner===role)this.agilityCueOwner=undefined;return;}const action=this.agilityAction;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;const dog=this.pets.verdell;dog.stop();this.parkDogUntil=0;this.dogTrail=[];this.lastDogPoint=null;const walker=this.household?.world.dogWalker;if(this.place==='park'&&walker&&dog.root.visible){const blocks=placeObstacles('park'),floor=floorFor('park'),position={x:dog.root.position.x,z:dog.root.position.z};let start=nearestClearPoint(position,blocks,floor),exit:Point[]=[];if(action&&!pointIsClear(position,blocks,floor)){const course=agilityPath(action),open=placeObstacles('park',undefined,action),ends=[course[0],course.at(-1)!].filter(p=>pointIsClear(p,blocks,floor)).sort((a,b)=>Math.hypot(a.x-position.x,a.z-position.z)-Math.hypot(b.x-position.x,b.z-position.z));for(const e of ends){const p=findRoute(position,e,open,floor);if(p){exit=p;start=e;break;}}}const goal=nearestClearPoint(this.household?.pets.verdell.parkPosition??this.actors[walker].root.position,blocks,floor),tail=start&&goal&&findRoute(start,goal,blocks,floor),route=tail?[...exit,...tail]:null;if(route?.length){dog.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');if(exit.length&&action)dog.setAgility(action);this.parkDogUntil=this.visualSeconds+Math.min(16,route.reduce((n,p,i)=>n+Math.hypot(p.x-(route[i-1]?.x??start!.x),p.z-(route[i-1]?.z??start!.z)),0)/PET_SPEED.verdell+1);}}}
   finishTimedAction(role: CharacterId): void {
+    this.fitnessCoachTargets.delete(role);
     this.pendingConsumables.delete(role);
     this.endAgility(role);
     for(const id of PET_IDS)this.pets[id].endOwnerReaction(role);
@@ -2321,6 +2324,7 @@ export class World {
   }
 
   cancelTimedAction(role: CharacterId): void {
+    this.fitnessCoachTargets.delete(role);
     this.pendingConsumables.delete(role);
     this.endAgility(role);
     for(const id of PET_IDS)this.pets[id].endOwnerReaction(role);
@@ -4577,6 +4581,7 @@ export class World {
       for(const r of ['vlad','alina'] as const){if(this.household.world.places[r]!=='cafe')continue;const seat=cafeSeatAt(this.household,r),order=this.household.world.cafe[r],actor=this.actors[r],goal=actor.walkingDestination();if(seat)guests[r]=seat.id;if(order?.table)blocked.add(order.table);for(const station of STATIONS.cafe){if(station.action.kind!=='dine')continue;const near=(p:{x:number;z:number})=>Math.hypot(p.x-station.center.x,p.z-station.center.z)<1.9;if(near(actor.root.position)||goal&&near(goal)||seat?.id===station.id)blocked.add(station.id);}}
       this.remote.root.userData.cafeGuests=guests;this.remote.root.userData.cafeBlockedTables=[...blocked];
     }
+    if(this.place==='fitness'&&this.remote)this.remote.root.userData.fitnessCoachTargets=Object.fromEntries(this.fitnessCoachTargets);
     this.remote?.animate?.(this.visualSeconds);
     if(this.place==='cafe'&&this.remote&&this.household)this.syncCafeServings(this.household);
     if(this.place==='fitness'&&this.remote){

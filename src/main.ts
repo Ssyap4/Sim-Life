@@ -1385,7 +1385,7 @@ const net = new LiveConnection({
     if (role === active && command.type === 'study') phone.close();
     drawTaskPanel();
     syncResidentLook(role);
-    const animated = world.startTimedAction(role, command, home,arrivalGroup,durationMs/1000);
+    const animated = world.startTimedAction(role, command, home,arrivalGroup,durationMs/1000,label.startsWith('Тренер · '));
     statusEl.textContent = names[role] + ': ' + label;
     if(!animated&&role===active&&arrivalGroup!==undefined)net.cancelTask(taskId);
     if (!animated && role === active) notify('Действие началось на сервере, путь анимации пока недоступен');

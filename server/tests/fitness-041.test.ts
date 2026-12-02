@@ -122,7 +122,7 @@ test('maximal fitness improves passive needs, sleeping and household work; inact
  assert.equal(aged.education.characters.vlad.xp.fitness,s.education.characters.vlad.xp.fitness);
 });
 
-import {FITNESS_PROGRAMS} from '../../src/shared/fitness';
+import {FITNESS_PROGRAMS,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachReady,fitnessCoachStations,type FitnessCoachId} from '../../src/shared/fitness';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -142,13 +142,14 @@ test('all compact programs contain only valid beginner-friendly stations',()=>{
   }
  }
 });
-async function gymClient(fn:(send:(o:object)=>void,take:<K extends ServerPacket['type']>(kind:K,where?:(e:Extract<ServerPacket,{type:K}>)=>boolean)=>Promise<Extract<ServerPacket,{type:K}>>)=>Promise<void>,paid=true){
+async function gymClient(fn:(send:(o:object)=>void,take:<K extends ServerPacket['type']>(kind:K,where?:(e:Extract<ServerPacket,{type:K}>)=>boolean)=>Promise<Extract<ServerPacket,{type:K}>>)=>Promise<void>,paid=true,coached?:FitnessCoachId){
  const dir=mkdtempSync(join(tmpdir(),'pulse-program-'));const files=openServerFiles(dir);
  const s=initialState();s.world.places.vlad='fitness';s.world.carDriver='vlad';s.world.fitness=initialFitness();
  if(paid)s.world.fitness.vlad.until=clockMinutes(s.clock)+1440;
+ if(coached){s.money=100000;const bought=applyWorld(s,'vlad',{type:'fitness_coach_pass',focus:coached});if(!bought.ok)assert.fail(bought.reason);Object.assign(s,bought.state);}
  Object.assign(s.characters.vlad,doorwayArrival('fitness','district','vlad'),{energy:100,hunger:100,hygiene:100});
  files.save(s);
- const server=await startServer({port:0,dataDir:dir,taskTimeScale:.015,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.015,...(coached?{lifeClock:{now:()=>0,tickMs:80}}:{}),autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
  const inbox:ServerPacket[]=[];ws.on('message',m=>inbox.push(JSON.parse(m.toString())));
  const send=(o:object)=>ws.send(JSON.stringify(o));
@@ -248,4 +249,32 @@ test('both live players consent to a club trip, exercise concurrently and return
   const final=await a.take('snapshot',p=>p.state.world.places.vlad==='home'&&p.state.world.places.alina==='home');
   assert.equal(final.state.world.carDriver,undefined);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('personal memberships are paid once, persist per resident and include club admission',()=>{
+ let s=initialState();s.money=100000;
+ const result=applyWorld(s,'vlad',{type:'fitness_coach_pass',focus:'strength'});if(!result.ok)assert.fail(result.reason);s=result.state;
+ assert.equal(s.money,100000-FITNESS_COACH_PASSES.strength.price);assert.ok(fitnessAccess(s,'vlad'));assert.equal(activeFitnessCoach(s,'vlad')?.focus,'strength');assert.equal(activeFitnessCoach(s,'alina'),undefined);assert.ok(validWorld(s.world));
+ assert.equal(applyWorld(s,'vlad',{type:'fitness_coach_pass',focus:'endurance'}).ok,false);
+ assert.equal(applyWorld(s,'alina',{type:'fitness_coach_pass',focus:'__proto__'}).ok,false);
+ assert.equal(fitnessCoachReady(s,'vlad'),false);
+ s.world.places.vlad='fitness';s.characters.vlad.energy=100;s.characters.vlad.hunger=100;assert.ok(fitnessCoachReady(s,'vlad'));
+ s.world.fitness!.vlad.coach!.startedDay=s.clock.day;assert.equal(fitnessCoachReady(s,'vlad'),false);
+ let next=s;for(let i=0;i<11;i++)next=advanceLife(next,1440,['vlad']);assert.equal(activeFitnessCoach(next,'vlad'),undefined);
+});
+test('all coached programs use real beginner exercises and assign different equipment to two clients',()=>{
+ for(const id of Object.keys(FITNESS_COACH_PASSES) as FitnessCoachId[]){
+  const a=fitnessCoachStations(id,'vlad'),b=fitnessCoachStations(id,'alina',new Set(a));assert.equal(a.length,3);assert.equal(b.length,3);assert.ok(b.every(x=>!a.includes(x)));
+  for(const key of [...a,...b]){const station=stationById('fitness',key);assert.ok(station?.action.kind==='fitness'&&fitnessExercise(station.action.facility)?.minLevel===0);}
+ }
+});
+test('paid coaching starts automatically after joining the gym, runs three tasks, no extra charge',async()=>{
+ await gymClient(async(_send,take)=>{
+  const ids=fitnessCoachStations('strength','vlad');let last;
+  for(const station of ids){const task=await take('task_started',p=>p.command.type==='local_activity'&&p.command.station===station);assert.ok(task.label.includes('Тренер'));last=await take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='completed');}
+  assert.ok(last);const final=await take('snapshot',p=>fitnessProfile(p.state,'vlad').workouts===3);assert.equal(final.state.money,100000-FITNESS_COACH_PASSES.strength.price);assert.equal(fitnessProfile(final.state,'vlad').coach?.startedDay,final.state.clock.day);assert.ok(final.state.education.characters.vlad.xp.fitness>0);
+ },true,'strength');
+});
+test('cancelling coached training clears the queue and does not restart the same day',async()=>{
+ await gymClient(async(send,take)=>{const first=await take('task_started');await take('task_queue',p=>p.tasks.length===2);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);},true,'endurance');
 });

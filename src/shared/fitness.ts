@@ -7,18 +7,36 @@ export const FITNESS_PASSES={
   family:{name:'Семейный на 30 дней',price:19900,days:30},
 } as const;
 export type FitnessPass=keyof typeof FITNESS_PASSES;
-export type FitnessProfile={until:number;booking?:number;ticket?:boolean;visit?:boolean;fatigue:number;saunaDay:number;stats?:FitnessStats;lastTrainingDay?:number;trainingDay?:number;dailyGain?:number;workouts?:number;history?:{day:number;facility:string}[]};
+export const FITNESS_COACH_PASSES={
+ strength:{name:'Персональный тренер · Сила',price:11900,days:10,description:'Силовая работа на ноги, спину и грудь'},
+ endurance:{name:'Персональный тренер · Выносливость',price:10900,days:10,description:'Кардио, дыхание и темп'},
+ agility:{name:'Персональный тренер · Ловкость',price:10900,days:10,description:'Координация движений, степпер и гибкость'},
+ balanced:{name:'Персональный тренер · Всё тело',price:12900,days:10,description:'Силовая нагрузка, кардио и растяжка'}
+} as const;
+export type FitnessCoachId=keyof typeof FITNESS_COACH_PASSES;
+export function isFitnessCoachId(id:unknown):id is FitnessCoachId{return typeof id==='string'&&Object.hasOwn(FITNESS_COACH_PASSES,id);}
+export type FitnessProfile={until:number;coach?:{focus:FitnessCoachId;until:number;startedDay?:number};booking?:number;ticket?:boolean;visit?:boolean;fatigue:number;saunaDay:number;stats?:FitnessStats;lastTrainingDay?:number;trainingDay?:number;dailyGain?:number;workouts?:number;history?:{day:number;facility:string}[]};
 export type FitnessState=Record<CharacterId,FitnessProfile>;
-export type FitnessCommand={type:'fitness_pass';pass:FitnessPass}|{type:'fitness_book';at:number}|{type:'fitness_cancel'}|{type:'fitness_program';program:FitnessProgramId}|{type:'fitness_trip'};
+export type FitnessCommand={type:'fitness_pass';pass:FitnessPass}|{type:'fitness_coach_pass';focus:FitnessCoachId}|{type:'fitness_book';at:number}|{type:'fitness_cancel'}|{type:'fitness_program';program:FitnessProgramId}|{type:'fitness_trip'};
 export const initialFitness=():FitnessState=>({vlad:{until:0,fatigue:0,saunaDay:0},alina:{until:0,fatigue:0,saunaDay:0}});
 export function fitnessProfile(s:GameState,r:CharacterId){return s.world.fitness?.[r]??initialFitness()[r]}
 export const fitnessAccess=(s:GameState,r:CharacterId)=>fitnessProfile(s,r).until>gameMinutes(s.clock)||!!fitnessProfile(s,r).visit&&s.world.places[r]==='fitness';
 export const SAUNA_PRICE=500;
+export function activeFitnessCoach(s:GameState,r:CharacterId){const c=fitnessProfile(s,r).coach;return c&&c.until>gameMinutes(s.clock)?c:undefined;}
+export function fitnessCoachReady(s:GameState,r:CharacterId){const coach=activeFitnessCoach(s,r),p=fitnessProfile(s,r),c=s.characters[r];return !!coach&&coach.startedDay!==s.clock.day&&s.world.places[r]==='fitness'&&fitnessAccess(s,r)&&c.energy>=45&&c.hunger>=40&&p.fatigue<=55;}
+// Each slot has interchangeable exercises; choose unoccupied equipment before committing.
+const COACH_ROUTES:Record<FitnessCoachId,readonly (readonly string[])[]>={
+ strength:[['fitness-legpress','fitness-legextension'],['fitness-chestpress','fitness-dumbbells'],['fitness-latpull','fitness-seatedrow']],
+ endurance:[['fitness-treadmill-a','fitness-treadmill-b'],['fitness-bike','fitness-elliptical'],['fitness-rower','fitness-stepper']],
+ agility:[['fitness-bike','fitness-elliptical'],['fitness-stepper','fitness-rower'],['fitness-mat-a','fitness-mat-b']],
+ balanced:[['fitness-treadmill-a','fitness-treadmill-b'],['fitness-legpress','fitness-legextension','fitness-chestpress'],['fitness-mat-a','fitness-mat-b']]
+};
+export function fitnessCoachStations(focus:FitnessCoachId,role:CharacterId,busy:ReadonlySet<string>=new Set()):string[]{const chosen:string[]=[];for(const slot of COACH_ROUTES[focus]){const candidates=role==='alina'?[...slot].reverse():slot;const id=candidates.find(id=>!busy.has(id)&&!chosen.includes(id));if(!id)return [];chosen.push(id);}return chosen;}
 export function validFitness(v:unknown):v is FitnessState{
   if(!v||typeof v!=='object')return false;
   const state=v as FitnessState;
   const integer=(n:unknown)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
-  return (['vlad','alina'] as const).every(r=>{const p=state[r];return !!p&&integer(p.until)&&integer(p.saunaDay)&&(p.ticket===undefined||typeof p.ticket==='boolean')&&(p.visit===undefined||typeof p.visit==='boolean')&&typeof p.fatigue==='number'&&Number.isFinite(p.fatigue)&&p.fatigue>=0&&p.fatigue<=100&&(p.booking===undefined||integer(p.booking))&&(p.lastTrainingDay===undefined||integer(p.lastTrainingDay))&&(p.trainingDay===undefined||integer(p.trainingDay))&&(p.dailyGain===undefined||Number.isFinite(p.dailyGain)&&p.dailyGain>=0&&p.dailyGain<=8)&&(p.workouts===undefined||integer(p.workouts))&&(p.history===undefined||Array.isArray(p.history)&&p.history.length<=8&&p.history.every(h=>h&&integer(h.day)&&!!fitnessExercise(h.facility)))&&(p.stats===undefined||(['strength','endurance','flexibility','recovery'] as const).every(k=>Number.isFinite(p.stats![k])&&p.stats![k]>=0&&p.stats![k]<=100))});
+  return (['vlad','alina'] as const).every(r=>{const p=state[r];return !!p&&integer(p.until)&&integer(p.saunaDay)&&(p.coach===undefined||!!p.coach&&isFitnessCoachId(p.coach.focus)&&integer(p.coach.until)&&p.coach.until<=p.until&&(p.coach.startedDay===undefined||integer(p.coach.startedDay)))&&(p.ticket===undefined||typeof p.ticket==='boolean')&&(p.visit===undefined||typeof p.visit==='boolean')&&typeof p.fatigue==='number'&&Number.isFinite(p.fatigue)&&p.fatigue>=0&&p.fatigue<=100&&(p.booking===undefined||integer(p.booking))&&(p.lastTrainingDay===undefined||integer(p.lastTrainingDay))&&(p.trainingDay===undefined||integer(p.trainingDay))&&(p.dailyGain===undefined||Number.isFinite(p.dailyGain)&&p.dailyGain>=0&&p.dailyGain<=8)&&(p.workouts===undefined||integer(p.workouts))&&(p.history===undefined||Array.isArray(p.history)&&p.history.length<=8&&p.history.every(h=>h&&integer(h.day)&&!!fitnessExercise(h.facility)))&&(p.stats===undefined||(['strength','endurance','flexibility','recovery'] as const).every(k=>Number.isFinite(p.stats![k])&&p.stats![k]>=0&&p.stats![k]<=100))});
 }
 export function fitnessBookingSlots(now:number){
   const start=Math.floor(now/60)*60+60;

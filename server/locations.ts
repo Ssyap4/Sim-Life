@@ -16,7 +16,7 @@ import {SALON_SERVICES,SALON_STEP_LABELS,isSalonStep,salonStepStation,salonDenia
 import {applySalon,finishSalon} from './salon';
 import {BARBER_SERVICES,isBarberAction,barberSlots,barberDenial,finishBarber} from '../src/shared/barber';
 import {VET_SERVICES,isVetAction,vetAvailable,completeVetService,isHealthPet,setVetBooking,takeVetMedicine,familyCare,CLINIC_SERVICES,isClinicAction,clinicAvailable,completeClinicService,medicinePrice,healthBookingSlots,setHealthBooking,takeGameMedicine} from '../src/shared/health';
-import {FITNESS_PASSES,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,SAUNA_PRICE,type FitnessPass} from '../src/shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,SAUNA_PRICE,type FitnessPass} from '../src/shared/fitness';
 import {skillRank} from '../src/shared/education';
 import { PURCHASABLE_FURNITURE } from '../src/shared/furniture';
 import { toyProduct,toyOwned } from '../src/shared/petToys';
@@ -165,7 +165,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
  return done(next,'Приехали вместе в «Добрый доктор»');
 }
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
-export const worldMessages = new Set(['salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
+export const worldMessages = new Set(['salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
   'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
@@ -252,6 +252,16 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const next=structuredClone(source);
     if(!takeGameMedicine(next,role))return fail('Нет назначенного лекарства');
     return done(next,'Лекарство принято · восстановление ускорено');
+  }
+  if(command.type==='fitness_coach_pass'){
+    if(!isFitnessCoachId(command.focus))return fail('Выбери направление персональной программы');
+    if(activeFitnessCoach(source,role))return fail('Персональный абонемент уже действует');
+    const product=FITNESS_COACH_PASSES[command.focus],now=clockMinutes(source.clock);
+    if(source.money<product.price)return fail('Недостаточно денег');
+    const next=structuredClone(source),p=(next.world.fitness??=initialFitness())[role],until=now+product.days*1440;
+    p.coach={focus:command.focus,until,...(p.coach?.startedDay===source.clock.day?{startedDay:source.clock.day}:{})};p.until=Math.max(p.until,until);
+    next.money-=product.price;addLedger(next,role,'expense','services',product.price,'PULSE · '+product.name);
+    return done(next,'Персональная программа оплачена. Тренировка начнётся автоматически в клубе.');
   }
   if(command.type==='fitness_pass'){
     if(typeof command.pass!=='string'||!Object.hasOwn(FITNESS_PASSES,command.pass))return fail('Неизвестный абонемент');

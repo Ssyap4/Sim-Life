@@ -17,7 +17,7 @@ import {activeHomeWork,workCoffeeChoices,workCompanionChoices} from '../src/shar
 import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,type SpaAction} from '../src/shared/spa';
 import {addLedger as spaLedger} from '../src/shared/economy';
 import {advancePetHealth} from '../src/shared/health';
-import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,type FitnessProgramId} from '../src/shared/fitness';
+import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
 import {applySpeaker,type SpeakerCommand} from '../src/shared/speaker';
 import {dustRoute} from '../src/shared/dustRoute';
 import {isNotebookDesk} from '../src/shared/furniture';
@@ -622,7 +622,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const lifeTicker = setInterval(() => {
     if (isPaused) return;
     reapFinishedWalks(pauseTimers.now());
-    if (!commitLife()) return;
+    const lifeChanged=commitLife();
+    for(const [role,socket] of active)startCoachedFitness(role,socket);
+    if (!lifeChanged) return;
     const now = pauseTimers.now();
     const available: CharacterId[] = [];
     const legacyIdle: CharacterId[] = [];
@@ -1219,6 +1221,26 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     lastIntent.set(role,pauseTimers.now());
     all({type:'task_started',role,taskId:id,label,durationMs,command:plan.command,automatic,arrivalGroup:-id});
     return true;
+  }
+  function startCoachedFitness(role:CharacterId,socket:WebSocket):void{
+    if(isPaused||closing||!fitnessCoachReady(state,role)||activeCarRide(state,role)||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||stationMenuOpen.has(role)||state.activeShifts[role]||state.careers.residents[role].shift||queuedTasks.get(role)?.length||pauseTimers.now()-(lastIntent.get(role)??0)<1200)return;
+    const coach=activeFitnessCoach(state,role)!;
+    const blocked=new Set<string>();
+    for(const [r,t] of running)if(r!==role&&t.plan.resource?.startsWith('fitness:'))blocked.add(t.plan.resource.slice(8));
+    for(const [r,queue] of queuedTasks)if(r!==role)for(const e of queue)if(e.plan?.resource?.startsWith('fitness:'))blocked.add(e.plan.resource.slice(8));
+    const stations=fitnessCoachStations(coach.focus,role,blocked);
+    if(!stations.length)return;
+    const plans=stations.map(station=>planTask({type:'local_activity',station,action:'fitnessTrain'}));
+    if(plans.some(p=>!p))return;
+    const tagged=plans.map(p=>({...p!,fitnessProgram:coach.focus,label:'Тренер · '+p!.label}));
+    // Do not suppress exercise XP: these are paid, owner-selected activities, not idle autonomy.
+    beginTask(role,socket,tagged[0]);
+    if(!running.has(role))return;
+    const next=structuredClone(state);fitnessProfile(next,role).coach!.startedDay=next.clock.day;next.revision++;
+    try{files.save(next);}catch{stopTask(role,'Не удалось сохранить персональную тренировку');return;}
+    state=next;
+    queuedTasks.set(role,tagged.slice(1).map(plan=>({id:++nextQueueId,plan,label:plan.label})));publishQueue(role);
+    all({type:'snapshot',state});all({type:'world_event',role,message:FITNESS_COACH_PASSES[coach.focus].name+' · тренировка началась'});
   }
   function startNextQueued(role: CharacterId): void {
     if (isPaused||closing) return;

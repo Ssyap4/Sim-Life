@@ -7,6 +7,7 @@ import {buildSalonStaff,type SalonDuty} from './SalonStaffNPC';
 import {buildDevStudio,devStudioStation} from './DevStudioArt';
 import {buildDevStudioEmployees} from './DevStudioNPC';
 import {buildCafeWaiter} from './CafeWaiter';
+import {buildFitnessCoaches} from './FitnessCoach';
 import {buildCafeVisitors} from './CafeVisitors';
 import {salonBasin,salonFootrest,SALON_WASH_SUPPORT} from './SalonFixtures';
 import type {SalonStep} from '../shared/salon';
@@ -763,7 +764,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     }
     for(const x of [-8.1,8.0])shape(floor,[.14,1.65,.10],[x,.83,-6.76],0x17272d,cube);
     const clerk=marketCashier(resources,{title:'Администратор',color:0x167d78,shirt:0xeeeeee,animated:true});clerk.position.set(-6.7,0,6.37);clerk.rotation.y=Math.PI;root.add(clerk);
-    animateCafe=(seconds)=>{const motion=clerk.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.y=Math.sin(seconds*.48)*.10;motion.arms.forEach((a,i)=>a.rotation.x=Math.sin(seconds*.7+i)*.04);};
+    const coaches=buildFitnessCoaches(root);disposeSalon=coaches.dispose;
+    animateCafe=(seconds)=>{const motion=clerk.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.y=Math.sin(seconds*.48)*.10;motion.arms.forEach((a,i)=>a.rotation.x=Math.sin(seconds*.7+i)*.04);coaches.update(seconds,root.userData.fitnessCoachTargets);root.userData.fitnessCoachQA=coaches.snapshot();};
   } else if(place==='industrial'){
     shape(floor,[18.8,.35,13.5],[0,-.20,.25],0x646c63,cube);
     shape(floor,[18.5,.055,13.2],[0,-.026,.25],0xb9bcb2,cube);
