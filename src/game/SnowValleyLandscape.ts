@@ -35,8 +35,10 @@ export function buildSnowLandscape(root:THREE.Group,resources:LocationResources)
   // A low foothill ridge and a more jagged distant chain, both genuinely 3D.
   for(const [layer,base] of [[0,34],[1,53]] as const)terrain('Alpine ridge '+layer,5,(row,a)=>{
     const v=a+layer*.63,ridge=peak(v),detail=ripple(v);
-    const r=base+[0,5,12,21,30][row]+(row===2?detail*2:0);
-    const height=layer===0?8+ridge*8+detail*1.6:13+ridge*14+detail*2.7;
+    // The north-facing lookout deserves a nearer, more legible alpine skyline.
+    const north=Math.max(0,-Math.sin(a))**6;
+    const r=base+[0,5,12,21,30][row]+(row===2?detail*2:0)-north*(layer===0?10:5);
+    const height=(layer===0?8+ridge*8+detail*1.6:13+ridge*14+detail*2.7)+north*(layer===0?5:3);
     const y=[.55,3.8+ridge*2.2,height,height*.36,-1][row];
     const tint=row===2?0xf0f6fa:row===1?(detail>.15?0x93aebf:0xbdcfdd):row===3?0xb9cbd9:0xc9dce6;
     return [cx+Math.cos(a)*r,y,Math.sin(a)*r,tint];

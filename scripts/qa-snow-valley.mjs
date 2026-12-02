@@ -141,8 +141,9 @@ try{
   const scenesOnly=process.argv.includes('--scenes-only');
   const sportsOnly=process.argv.includes('--sports-only');
   const restOnly=process.argv.includes('--rest-only');
-  const mode=scenesOnly?'scenes':sportsOnly||restOnly?'actions':process.env.SNOW_QA_MODE??'all';
-  if(sportsOnly)await scenario(undefined,async({view,shot})=>{await view('lookout');await shot('21-lookout');});
+  const petsOnly=process.argv.includes('--pets-only');
+  const mode=scenesOnly?'scenes':sportsOnly||restOnly||petsOnly?'actions':process.env.SNOW_QA_MODE??'all';
+  if(sportsOnly||petsOnly)await scenario(undefined,async({view,shot})=>{await view('lookout');await shot('21-lookout');});
   if(restOnly)await scenario(undefined,async({view,shot})=>{
     for(const frame of ['bath','hearth','deck','lookout']){await view(frame);await shot('rest-'+frame);}
   },{minute:1280});
@@ -179,12 +180,16 @@ try{
       ['snow','snow','snowTogetherBuild','19-snowman',23],
       ...(restOnly?[['hearth','hearth','snowTogetherHug','09b-fireside-hug',3]]:[]),
     ]){
-      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station)||restOnly&&!['hearth','dining','tub'].includes(station))continue;
+      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station)||restOnly&&!['hearth','dining','tub'].includes(station)||petsOnly&&station!=='snow')continue;
       await scenario(station,async({v,a,view,shot,start,send})=>{
         await view(frame);
         const finish=await start(action,{social:true,minimum});
         if(sportsOnly)await view('sport-close');
         await shot(name);
+        if(petsOnly&&action==='snowTogetherBalls'){
+          await v.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}').frames?.alina?.elapsed>=13.05,undefined,{timeout:16000});
+          await shot('18b-alina-snowball');
+        }
         if(action==='snowTogetherTub'){
           const partner=await v.evaluate(()=>window.__qaPackets.findLast(p=>p.type==='task_started'&&p.role==='alina'));
           await send(a,{type:'social_finish',taskId:partner.taskId});
@@ -192,9 +197,9 @@ try{
         }
         await finish();
         if(action==='snowTogetherBuild')await shot('19b-snowman-complete');
-      },{pair:true,scale:sportsOnly?1:.36});
+      },{pair:true,scale:sportsOnly||petsOnly?1:.36});
     }
-    if(!restOnly&&(!selected||selected==='tubing'))for(const [role,id] of [['vlad','13-vlad-tubing'],['alina','14-alina-tubing']]){
+    if(!petsOnly&&!restOnly&&(!selected||selected==='tubing'))for(const [role,id] of [['vlad','13-vlad-tubing'],['alina','14-alina-tubing']]){
       await scenario('tubing',async({view,shot,start})=>{
         await view('tubing');const finish=await start('snowTube',{role,minimum:12});if(sportsOnly)await view('sport-close');await shot(id);await finish();
       },{pair:role==='alina',scale:sportsOnly?1:.36});
@@ -213,7 +218,13 @@ try{
       await view('bath');const finish=await start(action,{minimum:2});await shot('rest-action-'+station);await finish();
     },{scale:1});
   }
-  if(mode==='transitions')await scenario(undefined,async({v,send,shot})=>{
+  if(petsOnly)for(const [station,action] of [['snow','snowAngel'],['pets','snowPetStroke'],['pets','snowPetTreat'],['pets','snowPetRest'],['pets','snowPetFeed']]){
+    await scenario(station,async({view,shot,start})=>{
+      await view(station==='snow'?'snow':'pet');
+      const finish=await start(action,{minimum:3});await shot('pet-'+action);await finish();
+    },{scale:1});
+  }
+  if(mode==='transitions'||petsOnly)await scenario(undefined,async({v,send,shot})=>{
     async function place(name){
       await v.waitForFunction(name=>JSON.parse(document.querySelector('#game-canvas').dataset.resourceReport||'{}').place===name,
         name,{timeout:35000});
@@ -225,6 +236,11 @@ try{
       await shot('transition-'+i+'-snow');
       await send(v,{type:'approach',place:'snow-valley',station:'snow-valley-exit'});
       await place('home');
+      await v.waitForFunction(()=>{
+        const data=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}');
+        const look=data.actors?.vlad?.look;
+        return typeof look==='string'&&!look.startsWith('snow-')&&look!=='spa-visit';
+      },undefined,{timeout:12000});
       await shot('transition-'+i+'-home');
     }
     assert.ok(metrics['transition-2-home'].geometries<=metrics['transition-1-home'].geometries+5);

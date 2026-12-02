@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { initialState,type CharacterId,type GameState,type ServerPacket } from '../../src/shared/protocol';
 import { approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS } from '../../src/shared/locations';
-import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
+import { snowAccess,snowMeal,snowNextMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowInnerHand,snowSkateScale,SNOW_SKATE_CONTACT,snowBallFrame,snowBuildStage,SNOW_PET_IDLE,snowScore,snowWeather,SNOW_PASSES,SNOW_PETS } from '../../src/shared/snowValley';
 import { findRoute,pointIsClear,segmentIsClear } from '../../src/game/navigation';
 import { applyWorld,validWorld } from '../locations';
 import { leaveSnowValley,snowCheckout,snowLocalActivity,snowTransaction,snowTrip } from '../snowValley';
@@ -321,4 +321,26 @@ test('winter skate props are active only on ice and pair uses the two inner hand
   }
   assert.ok(snowSkateScale('alina')<snowSkateScale('vlad'));
   assert.ok(SNOW_SKATE_CONTACT.ankle>SNOW_SKATE_CONTACT.blade);
+});
+
+test('snowball play alternates actual owners and preserves solo Alina throws',()=>{
+  for(let t=0;t<32;t+=.05){
+    const v=snowBallFrame('vlad',t,true),a=snowBallFrame('alina',t,true);
+    assert.ok(!(v.held&&a.held));assert.ok(!(v.flight&&a.flight));
+    assert.ok(v.progress>=0&&v.progress<=1&&a.progress>=0&&a.progress<=1);
+  }
+  assert.equal(snowBallFrame('vlad',1,true).flight,true);
+  assert.equal(snowBallFrame('alina',5,true).flight,true);
+  assert.equal(snowBallFrame('alina',1,false).flight,true);
+  assert.equal(snowBallFrame('vlad',5,true).reacting,true);
+});
+test('completed snowman remains visible during repeat play and pet idle targets stay inside chalet',()=>{
+  assert.equal(snowBuildStage(0,38,false),0);
+  assert.equal(snowBuildStage(38,38,false),4);
+  assert.equal(snowBuildStage(0,38,true),4);
+  const blocks=placeObstacles('snow-valley'),floor=floorFor('snow-valley');
+  for(const id of ['verdell','simba'] as const)for(const p of SNOW_PET_IDLE[id]){
+    assert.ok(p.x>-13.6&&p.x<-3.2&&p.z>-10.9&&p.z<.4);
+    assert.ok(findRoute(SNOW_PETS[id].feed,p,blocks,floor),id+JSON.stringify(p));
+  }
 });

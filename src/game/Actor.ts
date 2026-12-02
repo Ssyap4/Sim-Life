@@ -1,3 +1,4 @@
+import {snowBallFrame} from '../shared/snowValley';
 import { buildGardenProp, disposeGardenInstances, GARDEN_SOIL_Y } from './GardenArt';
 import type { CropId, GardenWork } from '../shared/garden';
 import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
@@ -233,6 +234,8 @@ export class Actor {
   resortCraftStage(walking:boolean,pedalTime=0){this.resortPedalTime=pedalTime;if(this.activity==='resortCatamaran')this.pose=walking?'idle':'sit';if(this.resortPaddle)this.resortPaddle.visible=!walking;}
   resortContactQA(){return {paddleTip:this.resortPaddle?.visible?this.resortPaddle.localToWorld(new THREE.Vector3(0,-1.255,0)).toArray():null,whisk:this.activity==='resortSauna'&&this.venueProp?.visible===true,ankles:this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()).toArray())};}
   private snowSkating=false;
+  private snowPlayClock?:{elapsed:number;paired:boolean};
+  snowPlayTime(elapsed:number,paired:boolean){this.snowPlayClock={elapsed,paired};}
   snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
   snowSkateStage(active:boolean){this.snowSkating=active;}
   snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,1,0);}
@@ -659,7 +662,7 @@ export class Actor {
     this.waypoints = [];
     this.callback = null;
     if(this.pose!==pose)this.restTime=0;
-    this.authoredWaterAnchor=false;this.poolStepTravel=0;
+    this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
     this.partnerGesture = null;
@@ -1429,9 +1432,12 @@ export class Actor {
           break;
         }
         case 'snowToss': {
-          const t=a%4,throwing=Math.sin(Math.min(1,Math.max(0,(t-.52)/.67))*Math.PI);
+          const clock=this.snowPlayClock;
+          const frame=snowBallFrame(this.id,clock?.elapsed??a,clock?.paired??false);
+          const t=frame.phase,throwing=Math.sin(Math.min(1,Math.max(0,(t-.38)/.83))*Math.PI);
           lean=.16*throwing;rightY=-.13+.41*throwing;rightZ=.18+.23*throwing;
-          leftY=-.21;leftZ=.24;crouch=t>2?.17*Math.sin((t-2)*1.57):.045;gaze=.14;
+          leftY=-.21;leftZ=.24;crouch=frame.reacting?.18:t>2&&t<3.6?.12*Math.sin((t-2)*1.96):.045;gaze=.14;
+          if(frame.reacting){leftY=rightY=.14;leftZ=rightZ=.25;gaze=.24;}
           break;
         }
         case 'snowAngel': {

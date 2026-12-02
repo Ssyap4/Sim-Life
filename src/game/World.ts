@@ -1,4 +1,4 @@
-import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,SNOW_WALK_POINTS,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
+import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,SNOW_WALK_POINTS,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
 import { buildGardenArt, gardenHarvestPoint } from './GardenArt';
 import { GARDEN_BEDS, gardenWorkPoint } from '../shared/garden';
 import {consumableTarget,isCigarette,homeDrinkColor,HOME_ALCOHOL} from '../shared/homeConsumables';
@@ -280,6 +280,8 @@ export class World {
   private snowSportFrames:Parameters<NonNullable<NonNullable<ReturnType<typeof createLocation>['snowArt']>['update']>>[2]={};
   private snowSportPosition={vlad:new THREE.Vector3(),alina:new THREE.Vector3()};
   private snowPetModes:Partial<Record<PetId,string>>={};
+  private snowPetGoals:Partial<Record<PetId,Point>>={};
+  private snowPetRetry:Partial<Record<PetId,number>>={};
   private resortPetModes:Partial<Record<PetId,string>>={};
   private lakeDogMode="";
   private parkDogToiletStamp=0;
@@ -723,7 +725,7 @@ export class World {
       window:[[-8.4,1.45,-8.85],[.92,1.48,5.25]],deck:[[-12.1,.75,2.6],[-3.4,3.3,4.7]],
       tubing:[[11,1.5,-2.5],[-10,16,19]],skate:[[3.6,.6,5.6],[-5,8,11]],
       snow:[[2.05,.85,-4.3],[2.65,5.1,8.6]],cafe:[[-9.35,1.1,8.35],[3.2,3.0,4.35]],
-      lookout:[[SNOW_LAYOUT.lookout.x,3.8,-19],[.6,6.2,15.2]],
+      lookout:[[SNOW_LAYOUT.lookout.x,2.65,-15.3],[.6,.7,8.5]],
       pet:[[SNOW_PETS.simba.bed.x,.29,SNOW_PETS.simba.bed.z],[1.75,2.3,-2.85]],
       dog:[[-14.8,.62,7.7],[.55,4.4,6.45]],
     };
@@ -1784,6 +1786,7 @@ export class World {
       actor.updateWaterAnchor(this.framePartPosition.set(THREE.MathUtils.lerp(actor.root.position.x,f.x,edge),
         active?f.y+.05:f.y*edge,THREE.MathUtils.lerp(actor.root.position.z,f.z,edge)),yaw,!active);
     }
+    if(action==='snowSnowball')actor.snowPlayTime(elapsed,session.paired);
     this.snowSportFrames[role]={action,elapsed,seconds:snowActivity(action).seconds,paired:session.paired,position,yaw,tubeAlpha};
   }
 
@@ -3076,7 +3079,13 @@ export class World {
     this.sleepingOffline.clear();
     for (const pet of Object.values(this.pets)) pet.stop();
     this.dogTrail = [];
-    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.snowPetModes={};this.snowSessions.clear();this.snowSportFrames={};
+    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
+    for(const role of ['vlad','alina'] as const){
+      const actor=this.actors[role];
+      const ordinary=actor.root.userData.snowOrdinary as string|undefined;
+      if(ordinary&&/^(snow-|spa-visit$)/.test(String(actor.root.userData.wornLook)))this.setResidentLook(role,ordinary);
+      delete actor.root.userData.snowOrdinary;
+    }
     for(const outfits of this.snowClothes)for(const mesh of outfits){mesh.removeFromParent();mesh.skeleton.dispose();}
     this.snowClothes=[];
     this.remote?.root.removeFromParent();
@@ -4144,25 +4153,44 @@ export class World {
         const care=visit.petCare?.[id],pet=this.pets[id],anchor=SNOW_PETS[id];
         const owner=id==='verdell'?dogOwner:undefined;
         const interaction=owner?this.snowSportFrames[owner]?.action:undefined;
-        const mode=interaction??care?.kind??'home';
+        const slot=Math.floor(clockMinutes(this.household.clock)/22)%SNOW_PET_IDLE[id].length;
+        const mode=interaction??care?.kind??'home:'+slot;
+        const goal=this.snowPetGoals[id];
         if(mode===this.snowPetModes[id]||mode+':contact'===this.snowPetModes[id]){
-          if(owner&&interaction!=='snowDogWalk'&&mode===this.snowPetModes[id]&&pet.trainingArrivalReady(this.snowDogContactPoint(owner))){
+          if(owner&&interaction!=='snowDogWalk'&&mode===this.snowPetModes[id]&&goal&&pet.trainingArrivalReady(goal)){
             this.snowPetModes[id]=mode+':contact';
             pet.react(interaction==='snowPetTreat'?'treat':interaction==='snowDogSnow'?'play':'pet',owner);
           }
           continue;
         }
-        this.snowPetModes[id]=mode;
+        // A failed path is retried at most once per second, never every frame.
+        if(this.visualSeconds<(this.snowPetRetry[id]??0))continue;
+        this.snowPetRetry[id]=this.visualSeconds+1;
         pet.stop();
+        delete this.snowPetGoals[id];
+        const blocks=this.currentObstacles(),floor=floorFor('snow-valley');
+        const origin=nearestClearPoint(pet.root.position,blocks,floor);
+        if(!origin)continue;
         if(interaction==='snowDogWalk'){
           const points=SNOW_WALK_POINTS.map(p=>({x:p.x-.44,z:p.z+.23}));
-          const route=findRoute({x:pet.root.position.x,z:pet.root.position.z},points[0],this.currentObstacles(),floorFor('snow-valley'));
-          if(route)pet.followRoute([...route,...points.slice(1)].map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');
+          const path:Point[]=[];
+          let from=origin,valid=true;
+          for(const point of points){
+            const goal=nearestClearPoint(point,blocks,floor);
+            const route=goal&&findRoute(from,goal,blocks,floor);
+            if(!goal||!route){valid=false;break;}
+            path.push(...route);from=goal;
+          }
+          if(valid){this.snowPetModes[id]=mode;pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),'wander');}
         }else{
-          const target=owner?this.snowDogContactPoint(owner):mode==='eat'?anchor.feed:mode==='toilet'?anchor.toilet:anchor.bed;
-          const path=findRoute({x:pet.root.position.x,z:pet.root.position.z},target,this.currentObstacles(),floorFor('snow-valley'));
-          if(path)pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),
-            owner?'wander':care?.kind??'wander',mode==='eat'?Math.PI:owner?Math.atan2(.60,.37):undefined,undefined,undefined,mode==='sleep',mode==='sleep'?.195:undefined);
+          const target=owner?this.snowDogContactPoint(owner):mode==='eat'?anchor.feed:mode==='toilet'?anchor.toilet:mode==='sleep'?anchor.bed:SNOW_PET_IDLE[id][slot];
+          const goal=nearestClearPoint(target,blocks,floor);
+          const path=goal&&findRoute(origin,goal,blocks,floor);
+          if(goal&&path){
+            this.snowPetModes[id]=mode;this.snowPetGoals[id]=goal;
+            pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),
+              owner?'wander':care?.kind??'wander',mode==='eat'?Math.PI:owner?Math.atan2(.60,.37):undefined,undefined,undefined,mode==='sleep',mode==='sleep'?.195:undefined);
+          }
         }
       }
     }
@@ -4497,6 +4525,17 @@ export class World {
           art.cutaway(this.camera.position,this.controls.target);
           art.update(this.visualSeconds,this.household??undefined,this.snowSportFrames,this.lastDayPhase==='night'||this.lastDayPhase==='evening');
           const contacts:Record<string,unknown>={};
+          for(const role of ['vlad','alina'] as const){
+            const sport=this.snowSportFrames[role],actor=this.actors[role];
+            const other=this.actors[role==='vlad'?'alina':'vlad'];
+            if(sport?.action==='snowSnowball'){
+              const frame=snowBallFrame(role,sport.elapsed,sport.paired);
+              const palm=actor.snowPalm(1,this.framePartPosition);
+              const target=sport.paired?other.snowShoulder(0,new THREE.Vector3()):new THREE.Vector3(SNOW_LAYOUT.snow.x-snowLane(role)*1.48,.65,SNOW_LAYOUT.snow.z+.31);
+              target.y-=.20;
+              art.snowThrow(role,frame,palm,target);
+            }else art.snowThrow(role);
+          }
           for(const role of ['vlad','alina'] as const){
             const actor=this.actors[role],sport=this.snowSportFrames[role],scale=snowSkateScale(role);
             if(sport?.action==='snowSkate'&&snowSkateActive(sport.elapsed)){

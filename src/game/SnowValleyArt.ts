@@ -4,7 +4,7 @@ import { batchRigidParts,cube,drum,plane,softCube,type XYZ } from './ArtKit';
 import { lettering,painted,part,type LocationResources } from './LocationArt';
 import { buildFamilyCar } from './FamilyCarArt';
 import { marketCashier } from './MarketArt';
-import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,SNOW_MENU,snowServingPoint,snowActivity,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
+import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,SNOW_MENU,snowServingPoint,snowActivity,snowBallFrame,snowBuildStage,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
 import type { Station } from '../shared/locations';
 import type { CharacterId,GameState } from '../shared/protocol';
 import { clockMinutes } from '../shared/locations';
@@ -399,14 +399,35 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   }
   const snowman=new THREE.Group();root.add(snowman);snowman.position.set(1.96,0,-4.75);
   const builder=new THREE.Group();root.add(builder);
-  for(const [i,r] of [.55,.41,.31].entries())part(snowman,[r,r,r],[0,[.45,1.12,1.67][i],0],0xf2f7fa,ball);
+  // Spheres use radii, with overlapping layers and a grounded base.
+  for(const [i,r] of [.50,.37,.27].entries())part(snowman,[r,r,r],[0,[.46,1.10,1.62][i],0],0xf2f7fa,ball);
   const decorations=new THREE.Group();snowman.add(decorations);arch(decorations,[.62,.17,.58],[0,1.40,0],0x9f4b51,true);
   arch(decorations,[.12,.10,.29],[0,1.66,.35],0xe28434,true);
-  for(const x of [-.11,.11])part(decorations,[.042,.042,.04],[x,1.76,.295],dark,ball);
+  for(const x of [-.11,.11])part(decorations,[.036,.036,.034],[x,1.71,.245],dark,ball);
+  for(const y of [.89,1.12,1.31])part(decorations,[.042,.042,.024],[0,y,.344],dark,ball);
+  for(const side of [-1,1]){
+    const twig=arch(decorations,[.035,.52,.039],[side*.48,1.20,0],dark);
+    twig.rotation.z=-side*1.14;
+  }
+  part(decorations,[.34,.05,.34],[0,1.88,0],0x38494f,drum);
+  part(decorations,[.23,.20,.23],[0,1.99,0],0x38494f,drum);
+  arch(decorations,[.15,.22,.036],[.20,1.26,.34],0x9f4b51,true);
   const angel=new THREE.Group();root.add(angel);angel.position.set(3.55,.008,-4.1);
   part(angel,[.49,.008,.94],[0,.006,0],0xc1d4df,ball);
   for(const side of [-1,1]){const wing=part(angel,[.65,.008,.42],[side*.48,.006,.02],0xbcd4e0,ball);wing.rotation.y=side*.45;}
-  const snowball=part(builder,[.11,.11,.11],[0,0,0],0xf6faff,ball);snowball.visible=false;
+  const throws=Object.fromEntries(roles.map(role=>{
+    const mesh=part(builder,[.065,.065,.065],[0,0,0],0xf6faff,ball);mesh.visible=false;
+    return [role,{mesh,origin:new THREE.Vector3(),destination:new THREE.Vector3(),flying:false}];
+  })) as Record<CharacterId,{mesh:THREE.Mesh;origin:THREE.Vector3;destination:THREE.Vector3;flying:boolean}>;
+  function snowThrow(role:CharacterId,frame?:ReturnType<typeof snowBallFrame>,palm?:THREE.Vector3,target?:THREE.Vector3){
+    const t=throws[role];
+    t.mesh.visible=!!frame&&(frame.held||frame.flight);
+    if(!frame||!palm||!target||!t.mesh.visible){t.flying=false;return;}
+    if(frame.held){t.flying=false;t.mesh.position.copy(palm);return;}
+    if(!t.flying){t.flying=true;t.origin.copy(palm);t.destination.copy(target);}
+    t.mesh.position.lerpVectors(t.origin,t.destination,frame.progress);
+    t.mesh.position.y+=Math.sin(frame.progress*Math.PI)*.52;
+  }
   const waiter=marketCashier(resources,{title:'',color:0x576964,shirt:0xe8c5a1,animated:true});
   const tray=arch(waiter,[.46,.045,.36],[0,.96,.48],wood,true);tray.visible=true;root.add(waiter);
   const mealMeshes=new Map<string,THREE.Group[]>();
@@ -494,26 +515,18 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
       partitions.visible=!room||camera.y>5.0;
       cafeRoof.visible=zoom>12||Math.abs(target.x-SNOW_LAYOUT.cafe.x)>2.7||Math.abs(target.z-SNOW_LAYOUT.cafe.z)>2.6;
     },
-    skateModels,wardrobes,
+    skateModels,wardrobes,snowThrow,
     update(seconds:number,state:GameState|undefined,sports:Partial<Record<CharacterId,Sport>>,night:boolean) {
       const visit=state?.world.snowValley, service=state&&snowMeal(state);
       const now=state?clockMinutes(state.clock):0;
-      let assembling=visit?.snowman?4:0;
       const progress=sports.vlad?.action==='snowBuild'?sports.vlad:sports.alina?.action==='snowBuild'?sports.alina:undefined;
-      if(progress)assembling=Math.floor(progress.elapsed/progress.seconds*4.99);
-      let hasBall=false;
+      const assembling=snowBuildStage(progress?.elapsed??0,progress?.seconds??1,!!visit?.snowman);
       for(const role of roles){
         const sport=sports[role],tube=tubeModels[role];
         tube.visible=!!sport?.tubeAlpha;
         if(sport?.tubeAlpha){tube.position.copy(sport.position);tube.rotation.set(snowTubeFrame(role,sport.elapsed).pitch,sport.yaw,0,'YXZ');}
         for(const m of skateModels[role])m.visible=sport?.action==='snowSkate'&&snowSkateActive(sport.elapsed);
-        if(sport?.action==='snowSnowball'&&role==='vlad'){
-          const t=(sport.elapsed%4)/4;
-          hasBall=t>.2&&t<.84;
-          snowball.position.set(2.1+(t-.5)*2.65,.92+Math.sin(t*Math.PI)*.82,-4.1);
-        }
       }
-      snowball.visible=hasBall;
       snowman.children.forEach((child,i)=>child.visible=assembling>i);
       angel.visible=!!visit?.angel;
       fire.visible=!!visit?.fire;

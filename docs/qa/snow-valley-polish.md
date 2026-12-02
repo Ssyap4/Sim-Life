@@ -38,3 +38,13 @@ Cloud build, four complete sports actions (pair tubing, pair skating, solo tubin
 - Dedicated fireside side tables and actual tub/cafe serving positions. Ready drinks have hollow cup and handle; ordered desserts use existing food art. Bounded reusable props and hide duplicate static serving while the guest consumes the same order/meal.
 - Refined hearth flame and embers; rotated lookout bench backrest to match outward-facing seated pose and revised lookout camera again.
 - 19/19 focused tests (snow-valley and snow-rest-art), final TypeScript check and script syntax check passed. A focused rest browser capture is needed before visual acceptance; no full regression or production deployment.
+
+## Chalet rest visual result — 46780815206
+Cloud build and 8 rest/hygiene actions passed (fireside, breakfast, tub, hug, shower, bath, wash and toilet), 12 screenshots, no reported browser errors. All reviewed. Bathroom and shared tub are visually improved. The lookout still lacked a readable skyline in the evening shot; revised camera and near northern ridge. Bathroom action frame for the toilet was partially obstructed by HUD, so this is not exhaustive contact validation.
+
+## Snow play, pet paths, and scene exit polish
+- Both residents can throw a snowball, alternating in paired play. Prop follows the actual right palm in preparation and interpolates toward the recipient during flight; receiving resident ducks/reacts on the same visual clock. No server reward or timing changes.
+- Snowman now includes hat, buttons, twig arms and scarf; a completed model remains visible if the activity is repeated.
+- Indoor pet idle destinations alternate on the existing clock, all route-tested. Route construction resolves clear points, verifies each dog walk segment and retries failed routes no more than once per second. Contact reaction uses actual resolved endpoint.
+- Restore saved ordinary outfit before detaching winter overlays and clear winter-only pose/clock/goal state. Closer north ridge stays outside navigation; lookout camera now lower.
+- Focused tests (winter, landscape and rest art) 22/22 passed. Focused browser suite for snow play, pets, lookout and two return journeys pending. No production deployment or full regression; no physical FPS measurement.

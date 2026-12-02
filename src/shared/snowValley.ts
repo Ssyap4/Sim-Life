@@ -217,6 +217,23 @@ export function snowInnerHand(self:{x:number;z:number;yaw:number},other:{x:numbe
   const localRight=(other.x-self.x)*Math.cos(self.yaw)-(other.z-self.z)*Math.sin(self.yaw);
   return localRight<0?0:1;
 }
+export function snowBallFrame(role:CharacterId,elapsed:number,paired:boolean){
+  // Two players alternate; solo play uses the same four-second throw cycle.
+  const cycle=paired?8:4,offset=paired&&role==='alina'?4:0;
+  const phase=((elapsed-offset)%cycle+cycle)%cycle;
+  const active=phase<4;
+  return {phase,held:active&&phase<.92,flight:active&&phase>=.92&&phase<1.78,
+    progress:Math.max(0,Math.min(1,(phase-.92)/.86)),
+    reacting:paired&&phase>=4.8&&phase<6.0};
+}
+export function snowBuildStage(elapsed:number,seconds:number,completed:boolean){
+  if(completed)return 4;
+  return Math.min(4,Math.max(0,Math.floor(elapsed/Math.max(.01,seconds)*4.99)));
+}
+export const SNOW_PET_IDLE={
+  verdell:[{x:-12.85,z:-3.9},{x:-12.8,z:-3.09},{x:-10.4,z:-3.65}],
+  simba:[{x:-11.65,z:-3.9},{x:-11.65,z:-3.09},{x:-10.6,z:-2.95}],
+} as const;
 export const SNOW_WALK_POINTS:readonly Point[]=[{x:-14.8,z:5.2},{x:-14.9,z:9.5},{x:-14.9,z:12.45},{x:-14.8,z:5.2}];
 
 export type SnowCommand=
