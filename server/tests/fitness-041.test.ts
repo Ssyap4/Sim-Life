@@ -122,7 +122,7 @@ test('maximal fitness improves passive needs, sleeping and household work; inact
  assert.equal(aged.education.characters.vlad.xp.fitness,s.education.characters.vlad.xp.fitness);
 });
 
-import {FITNESS_PROGRAMS,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachReady,fitnessCoachStations,type FitnessCoachId} from '../../src/shared/fitness';
+import {FITNESS_PROGRAMS,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,type FitnessCoachId} from '../../src/shared/fitness';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -268,13 +268,30 @@ test('all coached programs use real beginner exercises and assign different equi
   for(const key of [...a,...b]){const station=stationById('fitness',key);assert.ok(station?.action.kind==='fitness'&&fitnessExercise(station.action.facility)?.minLevel===0);}
  }
 });
-test('paid coaching starts automatically after joining the gym, runs three tasks, no extra charge',async()=>{
- await gymClient(async(_send,take)=>{
-  const ids=fitnessCoachStations('strength','vlad');let last;
-  for(const station of ids){const task=await take('task_started',p=>p.command.type==='local_activity'&&p.command.station===station);assert.ok(task.label.includes('Тренер'));last=await take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='completed');}
-  assert.ok(last);const final=await take('snapshot',p=>fitnessProfile(p.state,'vlad').workouts===3);assert.equal(final.state.money,100000-FITNESS_COACH_PASSES.strength.price);assert.equal(fitnessProfile(final.state,'vlad').coach?.startedDay,final.state.clock.day);assert.ok(final.state.education.characters.vlad.xp.fitness>0);
+test('paid coaching automatically runs the full seven-stage visit with arrival acknowledgements and no extra charge',async()=>{
+ await gymClient(async(send,take)=>{
+  const ids=fitnessCoachStations('strength','vlad'),stages=['fitnessWarmup','fitnessTrain','fitnessCoachWater','fitnessTrain','fitnessTrain','fitnessCooldown','fitnessShower'];
+  const stations=['fitness-mat-a',ids[0],ids[0],ids[1],ids[2],'fitness-mat-a','fitness-shower-v'];
+  for(const [i,action] of stages.entries()){
+   const task=await take('task_started',p=>p.command.type==='local_activity'&&p.command.action===action&&p.command.station===stations[i]);
+   assert.ok(task.label.includes('Тренер'));assert.equal(task.arrivalGroup,-task.taskId);
+   send({type:'pair_arrival',taskId:task.taskId,group:task.arrivalGroup});
+   await take('task_active',p=>p.taskId===task.taskId);
+   await take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='completed');
+  }
+  const final=await take('snapshot',p=>fitnessProfile(p.state,'vlad').workouts===3&&p.state.characters.vlad.hygiene===100);
+  assert.equal(final.state.money,100000-FITNESS_COACH_PASSES.strength.price);
+  assert.equal(fitnessProfile(final.state,'vlad').coach?.startedDay,final.state.clock.day);
+  assert.ok(final.state.education.characters.vlad.xp.fitness>0);
  },true,'strength');
 });
+test('coached load adapts to needs without selecting too much fatigue',()=>{
+ const s=initialState(),ids=fitnessCoachStations('strength','vlad'),facility=(id:string)=>{const station=stationById('fitness',id);return station?.action.kind==='fitness'?station.action.facility:undefined;};
+ Object.assign(s.characters.vlad,{energy:100,hunger:100});assert.equal(fitnessCoachExerciseBudget(s,'vlad',ids,facility).length,3);
+ Object.assign(s.characters.vlad,{energy:45,hunger:40});s.world.fitness=initialFitness();s.world.fitness.vlad.fatigue=55;
+ const shorter=fitnessCoachExerciseBudget(s,'vlad',ids,facility);assert.ok(shorter.length>0&&shorter.length<3);
+ s.characters.vlad.energy=20;assert.equal(fitnessCoachExerciseBudget(s,'vlad',ids,facility).length,0);
+});
 test('cancelling coached training clears the queue and does not restart the same day',async()=>{
- await gymClient(async(send,take)=>{const first=await take('task_started');await take('task_queue',p=>p.tasks.length===2);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);},true,'endurance');
+ await gymClient(async(send,take)=>{const first=await take('task_started');assert.equal(first.arrivalGroup,-first.taskId);await take('task_queue',p=>p.tasks.length===6);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);},true,'endurance');
 });

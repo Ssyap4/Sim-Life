@@ -1022,6 +1022,10 @@ export class Actor {
 
   // A social contact is authored at the palm, not the wrist joint.
   // Leave the two palms a small clearance so both hand meshes remain visible.
+  syncFitnessGrip(points:readonly [THREE.Vector3,THREE.Vector3]):void{
+    if(!this.activity?.startsWith('gym'))return;
+    for(const i of [0,1] as const)this.reachPartnerPalm(i,points[i],1,0);
+  }
   private reachPartnerPalm(hand:0|1,contact:THREE.Vector3,amount:number,clearance=.012):void{
     const shoulder=hand===0?this.leftArm:this.rightArm;
     shoulder.getWorldPosition(this.handDirection);

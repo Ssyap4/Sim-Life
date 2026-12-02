@@ -58,6 +58,7 @@ export interface TaskPlan {
   durationMs: number;
   resource: string | null;
   fitnessProgram?:import('../src/shared/fitness').FitnessProgramId|import('../src/shared/fitness').FitnessCoachId;
+  coached?:boolean;
   gardenBatch?: boolean;
 }
 export type EvaluatedTask = { ok: true; state: GameState; message: string } | { ok: false; reason: string };
@@ -161,6 +162,11 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if(isSalonStep(action)){if(command.station!==salonStepStation(action))return null;return {command:{type:'local_activity',station:command.station,action},label:localLabels[action],durationMs:salonStepSeconds(action)*1000,resource:'salon-client'};}
     if(isBarberAction(action)){if(command.station!=='barber-chair')return null;const d=BARBER_SERVICES[action];return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:'barber-chair'};}
     if(isClinicAction(action)){const s=CLINIC_SERVICES[action];if(command.station!==s.station)return null;return {command:{type:'local_activity',station:command.station,action},label:s.name,durationMs:s.seconds*1000,resource:'clinic:'+command.station};}
+    if(action==='fitnessWarmup'||action==='fitnessCooldown'||action==='fitnessCoachWater'){
+      const station=stationById('fitness',command.station);
+      if(station?.action.kind!=='fitness'||!fitnessExercise(station.action.facility)||(action!=='fitnessCoachWater'&&station.action.facility!=='mat'))return null;
+      return {command:{type:'local_activity',station:command.station,action},label:localLabels[action],durationMs:action==='fitnessWarmup'?12000:action==='fitnessCooldown'?14000:6500,resource:'fitness:'+command.station};
+    }
     if(action==='fitnessTrain'){
       const station=stationById('fitness',command.station),exercise=station?.action.kind==='fitness'?fitnessExercise(station.action.facility):undefined;
       if(!exercise)return null;

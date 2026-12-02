@@ -8,6 +8,7 @@ import {buildDevStudio,devStudioStation} from './DevStudioArt';
 import {buildDevStudioEmployees} from './DevStudioNPC';
 import {buildCafeWaiter} from './CafeWaiter';
 import {buildFitnessCoaches} from './FitnessCoach';
+import {fitnessGripFrame} from './FitnessGrip';
 import {buildCafeVisitors} from './CafeVisitors';
 import {salonBasin,salonFootrest,SALON_WASH_SUPPORT} from './SalonFixtures';
 import type {SalonStep} from '../shared/salon';
@@ -519,7 +520,7 @@ function fitnessStation(station:Station,textures:THREE.Texture[],materials:THREE
     rod([0,.3,-.32],[0,1.24,-.46],.055);monitor(1.37,-.46);
     if(f==='bike'){rod([0,.32,.34],[0,.86,.34],.05);seat(0,.88,.34);for(const x of [-.30,.30])b([.22,.055,.34],[x,.30,.05],black);}
     else for(const x of [-.29,.29]){b([.25,.075,.64],[x,.23,.30],black);rod([x,.26,.30],[x,1.38,-.43],.035);}
-    rod([-.4,1.12,-.44],[.4,1.12,-.44],.045);
+    rod([0,1.12,-.46],[0,1.12,-.22],.045);rod([-.40,1.12,-.22],[.40,1.12,-.22],.045);
   }else if(f==='rower'){
     b([.18,.18,d*.92],[0,.12,0],steel);b([.65,.08,.25],[0,.10,.82]);
     b([.58,.56,.62],[0,.32,-.72],black,softCube);seat(0,.31,.26);monitor(.86,-.73);
@@ -579,13 +580,18 @@ function fitnessStation(station:Station,textures:THREE.Texture[],materials:THREE
     for(const x of [-w*.38,w*.38]){b([.095,high,.10],[x,high/2,-d*.36]);b([.10,.08,d*.82],[x,.11,0]);}
     b([w*.78,.10,.12],[0,high,-d*.36]);b([.40,high*.60,.37],[-w*.25,high*.35,-d*.28],black);
     for(let i=0;i<5;i++)b([.34,.018,.40],[-w*.25,.18+i*.12,-d*.28],0x7d8a90);
-    seat(0,f==='legpress'?.38:.62,.24);b([.45,.65,.12],[0,.95,.43],pad,softCube).rotation.x=f==='legpress'?-0.6:0;
+    seat(0,f==='legpress'?.38:.62,.24);if(f==='legpress')b([.45,.61,.12],[0,.70,.54],pad,softCube).rotation.x=.38;else b([.45,.65,.12],[0,.95,.43],pad,softCube);
     if(f==='legpress')b([.65,.13,.60],[0,.81,-.45],black).rotation.x=.65;
-    else if(f==='latpull'){rod([0,high,-.24],[0,1.64,.04],.018);rod([-.49,1.64,.04],[.49,1.64,.04],.035);}
+    else if(f==='latpull'){/* Moving cable is attached after batching. */}
     else if(f==='legextension'||f==='legcurl'){rod([-.28,.34,.50],[.28,.34,.50],.075,pad);}
+    else if(f==='chestpress'||f==='seatedrow'){for(const x of [-.36,.36])rod([x,1.38,-.42],[x,1.03,-.20],.045);}
     else for(const x of [-.36,.36]){rod([x,1.38,-.42],[x,1.03,.20],.045);rod([x,1.03,.20],[x*.66,1.03,.43],.055,black);}
   }
   batchRigidParts(g,true);
+  const grip=fitnessGripFrame(f,0,false);if(grip&&['latpull','chestpress','seatedrow'].includes(f)){const handle=new THREE.Group();handle.name='PULSE grip';handle.position.set(0,grip.y,grip.z);
+    if(f==='latpull'){const bar=shape(handle,[.068,.91,.068],[0,0,0],0xb8c0c2,drum);bar.rotation.z=Math.PI/2;const cable=shape(g,[.024,1,.024],[0,0,0],0x929fa5,drum);cable.name='PULSE grip cable';g.userData.fitnessCable=cable;g.userData.fitnessCableTop=new THREE.Vector3(0,2.06,-d*.36);}
+    else for(const x of [-grip.x,grip.x]){shape(handle,[.12,.06,.37],[x,0,-.12],steel,cube);shape(handle,[.065,.16,.065],[x,0,0],black,drum);}
+    g.add(handle);g.userData.fitnessGrip=handle;}
   if(f==='treadmill'){
     const belt=new THREE.Group();belt.name='PULSE belt';
     for(let i=0;i<8;i++)shape(belt,[w*.69,.012,.018],[0,.277,-.66+i*.18],0x4a555b,cube);

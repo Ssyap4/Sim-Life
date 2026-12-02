@@ -16,7 +16,7 @@ import {SALON_SERVICES,SALON_STEP_LABELS,isSalonStep,salonStepStation,salonDenia
 import {applySalon,finishSalon} from './salon';
 import {BARBER_SERVICES,isBarberAction,barberSlots,barberDenial,finishBarber} from '../src/shared/barber';
 import {VET_SERVICES,isVetAction,vetAvailable,completeVetService,isHealthPet,setVetBooking,takeVetMedicine,familyCare,CLINIC_SERVICES,isClinicAction,clinicAvailable,completeClinicService,medicinePrice,healthBookingSlots,setHealthBooking,takeGameMedicine} from '../src/shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,SAUNA_PRICE,type FitnessPass} from '../src/shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,isFitnessCoachStage,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,SAUNA_PRICE,type FitnessPass} from '../src/shared/fitness';
 import {skillRank} from '../src/shared/education';
 import { PURCHASABLE_FURNITURE } from '../src/shared/furniture';
 import { toyProduct,toyOwned } from '../src/shared/petToys';
@@ -821,7 +821,7 @@ export const localLabels: Record<LocalActivity, string> = {
   salonLight:SALON_SERVICES.salonLight.name,salonWave:SALON_SERVICES.salonWave.name,salonCare:SALON_SERVICES.salonCare.name,salonMoisture:SALON_SERVICES.salonMoisture.name,salonColor:SALON_SERVICES.salonColor.name,salonRepair:SALON_SERVICES.salonRepair.name,salonSignatureWave:SALON_SERVICES.salonSignatureWave.name,salonSignatureMoisture:SALON_SERVICES.salonSignatureMoisture.name,salonSignatureColor:SALON_SERVICES.salonSignatureColor.name,salonSignatureRepair:SALON_SERVICES.salonSignatureRepair.name,
   barberFade:BARBER_SERVICES.barberFade.name,barberShave:BARBER_SERVICES.barberShave.name,barberStyle:BARBER_SERVICES.barberStyle.name,barberFace:BARBER_SERVICES.barberFace.name,barberFull:BARBER_SERVICES.barberFull.name,
   clinicExam:CLINIC_SERVICES.clinicExam.name,clinicDiagnosis:CLINIC_SERVICES.clinicDiagnosis.name,clinicProcedure:CLINIC_SERVICES.clinicProcedure.name,clinicFollowup:CLINIC_SERVICES.clinicFollowup.name,clinicMedicine:CLINIC_SERVICES.clinicMedicine.name,
-  fitnessSauna:'Сауна',fitnessTrain:'Тренировка',fitnessLocker:'Отдохнуть в раздевалке',fitnessShower:'Принять душ',fitnessToilet:'Воспользоваться туалетом',
+  fitnessSauna:'Сауна',fitnessTrain:'Тренировка',fitnessWarmup:'Разминка',fitnessCooldown:'Заминка и растяжка',fitnessCoachWater:'Перерыв на воду',fitnessLocker:'Отдохнуть в раздевалке',fitnessShower:'Принять душ',fitnessToilet:'Воспользоваться туалетом',
   fitnessWater:FITNESS_BAR.fitnessWater.name,fitnessIsotonic:FITNESS_BAR.fitnessIsotonic.name,fitnessShake:FITNESS_BAR.fitnessShake.name,fitnessSmoothie:FITNESS_BAR.fitnessSmoothie.name,fitnessSnack:FITNESS_BAR.fitnessSnack.name,fitnessMeal:FITNESS_BAR.fitnessMeal.name,
   lakeView:'Любоваться озером',lakeSwim:'Купание в озере',lakeDogFetch:'Палочка для Верделла',lakeDogRoll:'Игры с Верделлом',
   lakeCookPotato:'Картофель · готовим',lakeEatPotato:'Картофель · едим',lakeCookFoil:'Рыба в фольге · готовим',lakeEatFoil:'Рыба в фольге · едим',lakeCookSkewers:'Рыбный шашлык · готовим',lakeEatSkewers:'Рыбный шашлык · едим',
@@ -933,7 +933,7 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
     completeClinicService(next,role,action);next.characters[role].pose='idle';
     return done(next,service.name+' · выполнено');
   }
-  if (!station || (station.action.kind !== action && !(station.action.kind==='fitness'&&station.action.facility==='sauna'&&action==='fitnessSauna') && !(station.action.kind==='fitness'&&!!fitnessExercise(station.action.facility)&&action==='fitnessTrain') && !(station.action.kind==='fitness'&&(fitnessCareAction(station.action.facility)===action||station.action.facility==='bar'&&!!fitnessBarItem(action))) && !(station.action.kind==='dog'&&isParkDogAction(action)) && !(station.action.kind==='campfire'&&(action==='campIgnite'||isCampRecipe(action)))) || !at(source, role, station)) return fail('Сначала подойди к подходящему объекту');
+  if (!station || (station.action.kind !== action && !(station.action.kind==='fitness'&&station.action.facility==='sauna'&&action==='fitnessSauna') && !(station.action.kind==='fitness'&&!!fitnessExercise(station.action.facility)&&(action==='fitnessTrain'||isFitnessCoachStage(action))) && !(station.action.kind==='fitness'&&(fitnessCareAction(station.action.facility)===action||station.action.facility==='bar'&&!!fitnessBarItem(action))) && !(station.action.kind==='dog'&&isParkDogAction(action)) && !(station.action.kind==='campfire'&&(action==='campIgnite'||isCampRecipe(action)))) || !at(source, role, station)) return fail('Сначала подойди к подходящему объекту');
   if (isParkDogAction(action) && (!source.world.dogWalker||source.world.places[source.world.dogWalker]!=='park')) return fail('Сначала возьми Верделла на прогулку');
   if(isDogAgility(action)){const walker=source.world.dogWalker;if(place!=='park'||!walker||!station||Math.hypot(source.characters[walker].x-station.center.x,source.characters[walker].z-station.center.z)>4.5)return fail('Позови Верделла на площадку');if(!agilityReady(source.pets.verdell))return fail('Верделлу нужен отдых, еда или туалет');}
   if (action === 'unpack' && !source.world.tableBags) return fail('Нет покупок для распаковки');
@@ -948,6 +948,12 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
     else if(action==='fitnessToilet')c.bladder=100;
     else {c.comfort=Math.min(100,c.comfort+12);c.energy=Math.min(100,c.energy+3);}
     c.pose='idle';return done(next,localLabels[action]+' · готово');
+  }
+  if(isFitnessCoachStage(action)){
+    if(place!=='fitness'||!fitnessAccess(source,role)||!activeFitnessCoach(source,role)||station.action.kind!=='fitness'||(action!=='fitnessCoachWater'&&station.action.facility!=='mat'))return fail('Этот этап доступен с персональным тренером');
+    // These are included visual preparation/recovery stages, not extra farmable stat rewards.
+    const next=structuredClone(source);next.characters[role].pose='idle';
+    return done(next,localLabels[action]+' · готово');
   }
   if(action==='fitnessTrain'){
     if(place!=='fitness'||station.action.kind!=='fitness'||!fitnessAccess(source,role))return fail('Сначала оплати посещение клуба');

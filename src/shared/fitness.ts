@@ -14,6 +14,9 @@ export const FITNESS_COACH_PASSES={
  balanced:{name:'Персональный тренер · Всё тело',price:12900,days:10,description:'Силовая нагрузка, кардио и растяжка'}
 } as const;
 export type FitnessCoachId=keyof typeof FITNESS_COACH_PASSES;
+export type FitnessCoachStage='fitnessWarmup'|'fitnessCooldown'|'fitnessCoachWater';
+export function isFitnessCoachStage(action:unknown):action is FitnessCoachStage{return action==='fitnessWarmup'||action==='fitnessCooldown'||action==='fitnessCoachWater';}
+export function fitnessCoachExerciseBudget(s:GameState,role:CharacterId,exercises:readonly string[],facility:(id:string)=>string|undefined):string[]{let {energy,hunger}=s.characters[role],fatigue=fitnessProfile(s,role).fatigue;const chosen:string[]=[];for(const id of exercises){const e=fitnessExercise(facility(id));if(!e||energy<30||hunger<29||fatigue+e.fatigue>82)break;chosen.push(id);energy-=e.fatigue*.8+2+2;hunger-=e.fatigue*.45+2+1;fatigue+=e.fatigue;}return chosen;}
 export function isFitnessCoachId(id:unknown):id is FitnessCoachId{return typeof id==='string'&&Object.hasOwn(FITNESS_COACH_PASSES,id);}
 export type FitnessProfile={until:number;coach?:{focus:FitnessCoachId;until:number;startedDay?:number};booking?:number;ticket?:boolean;visit?:boolean;fatigue:number;saunaDay:number;stats?:FitnessStats;lastTrainingDay?:number;trainingDay?:number;dailyGain?:number;workouts?:number;history?:{day:number;facility:string}[]};
 export type FitnessState=Record<CharacterId,FitnessProfile>;

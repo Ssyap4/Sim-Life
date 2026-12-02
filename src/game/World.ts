@@ -29,6 +29,7 @@ import {GpuFrameProbe} from './GpuFrameProbe';
 import {WORK_COFFEE_DROP} from '../shared/workCoffee';
 import {isVenueGame,venueStation} from '../shared/venue';
 import {fitnessExercise,fitnessBarItem} from '../shared/fitness';
+import {fitnessGripPoints,animateFitnessGrip} from './FitnessGrip';
 import {speakerSurfaces,speakerHeight} from '../shared/speakerPlacement';
 import {isSurfaceDevice} from '../shared/consoleCatalog';
 import {VACUUM_MODELS,type VacuumSku} from '../shared/vacuumCatalog';
@@ -1905,7 +1906,7 @@ export class World {
 
   previewSalonResult(result?:import('./SalonArt').SalonVisual){if(this.place==='salon'&&this.remote){this.remote.root.userData.salonPreview=result;}}
   startTimedAction(role: CharacterId, command: TimedCommand, home?: HomePresentation, arrivalGroup?:number,visualDuration?:number,coached=false): boolean {
-    if(coached&&command.type==='local_activity'&&command.action==='fitnessTrain')this.fitnessCoachTargets.set(role,command.station);else this.fitnessCoachTargets.delete(role);
+    if(coached&&command.type==='local_activity'&&['fitnessTrain','fitnessWarmup','fitnessCooldown','fitnessCoachWater'].includes(command.action))this.fitnessCoachTargets.set(role,command.station);else this.fitnessCoachTargets.delete(role);
     this.gatedWalks.delete(role);this.homeArrived.delete(role);
     if(arrivalGroup!==undefined)this.gatedWalks.set(role,newWalkStall());
     if (this.household && this.household.world.places[role] !== this.place) return true;
@@ -2054,6 +2055,8 @@ export class World {
           else actor.faceTowards(new THREE.Vector3(x,0,z));
           actor.playDomesticActivity(e.motion);
         }
+        if(command.action==='fitnessWarmup'||command.action==='fitnessCooldown'){actor.setFurniturePose('idle',new THREE.Vector3(station.center.x,.04,station.center.z),0);actor.playDomesticActivity('gymStretch');}
+        if(command.action==='fitnessCoachWater'){actor.faceTowards(new THREE.Vector3(station.center.x,0,station.center.z));actor.playDomesticActivity('tea');}
         if(command.action==='fitnessLocker')actor.setFurniturePose('sit',new THREE.Vector3(station.center.x,role==='vlad'?-.25:-.20,station.center.z+.31),0);
         if(command.action==='fitnessShower'){actor.setFurniturePose('idle',new THREE.Vector3(station.center.x,.10,station.center.z-.2),Math.PI);actor.playDomesticActivity('shower');}
         if(command.action==='fitnessToilet'){actor.setFurniturePose('sit',new THREE.Vector3(station.center.x-.38,role==='vlad'?-.29:-.24,station.center.z-.06),0);actor.playDomesticActivity('toilet');}
@@ -4588,10 +4591,12 @@ export class World {
       const roles=['vlad','alina'] as const;
       for(const [id,group] of this.remote.stations){
         const belt=this.stableParts.get(group,'PULSE belt'),crank=this.stableParts.get(group,'PULSE crank'),stack=this.stableParts.get(group,'PULSE stack');
-        if(!belt&&!crank&&!stack)continue;
         const station=stationById('fitness',id)!;
+        if(station.action.kind!=='fitness'||!belt&&!crank&&!stack&&!group.userData.fitnessGrip&&!['elliptical','stepper'].includes(station.action.facility))continue;
         const role=roles.find(r=>{const actor=this.actors[r],pos=approachFor(station,r);return actor.root.visible&&actor.audioMotion().activity?.startsWith('gym')&&Math.hypot(actor.root.position.x-pos.x,actor.root.position.z-pos.z)<.75;});
         const t=role?this.actors[role].audioMotion().activityTime:0;
+        animateFitnessGrip(group,station.action.facility,t,!!role);
+        if(role){const points=fitnessGripPoints(station,t);if(points)this.actors[role].syncFitnessGrip(points);}
         if(belt)belt.position.z=-(t*.52%.18);
         if(crank)crank.rotation.x=t*5;
         if(stack)stack.position.y=role?(.5+.5*Math.sin(t*2.8))*.20:0;

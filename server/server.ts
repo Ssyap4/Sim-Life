@@ -17,7 +17,7 @@ import {activeHomeWork,workCoffeeChoices,workCompanionChoices} from '../src/shar
 import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,type SpaAction} from '../src/shared/spa';
 import {addLedger as spaLedger} from '../src/shared/economy';
 import {advancePetHealth} from '../src/shared/health';
-import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
+import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
 import {applySpeaker,type SpeakerCommand} from '../src/shared/speaker';
 import {dustRoute} from '../src/shared/dustRoute';
 import {isNotebookDesk} from '../src/shared/furniture';
@@ -958,7 +958,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(!automatic) packet(socket, { type: 'error', reason: 'Это место сейчас занято вторым игроком' });
       return;
     }
-    const fitnessRoute=plan.command.type==='local_activity'&&(plan.command.action==='fitnessTrain'&&state.world.places[role]==='fitness'||plan.command.action.startsWith('spa')&&state.world.places[role]==='spa')
+    const fitnessRoute=plan.command.type==='local_activity'&&((plan.command.action==='fitnessTrain'||plan.coached)&&state.world.places[role]==='fitness'||plan.command.action.startsWith('spa')&&state.world.places[role]==='spa')
       ?applyWorld(state,role,{type:'approach',place:state.world.places[role],station:plan.command.station},active.has(otherRole(role))):undefined;
     if(fitnessRoute&&!fitnessRoute.ok){if(!automatic) packet(socket,{type:'error',reason:fitnessRoute.reason});return;}
     const gardenWork=plan.command.type==='garden_work'?plan.command:undefined;
@@ -1023,9 +1023,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
     const snowRoute=snowApproach?.ok?{from:{x:position.x,z:position.z},path:snowApproach.path??[]}:undefined;
     const snowArrivalMs=snowRoute?1000*pathLengthForTalk(snowRoute)/HOME_WALK_SPEED:0;
-    const arrivalGate=!!snowRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
+    const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
+    const gymArrivalMs=gymRoute?1000*pathLengthForTalk(gymRoute)/HOME_WALK_SPEED*scale:0;
+    const arrivalGate=!!gymRoute||!!snowRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
-    if(fitnessRoute?.ok)state=fitnessRoute.state;
+    if(fitnessRoute?.ok&&!gymRoute)state=fitnessRoute.state;
     const id = ++nextTaskId;
     const tubeRun=snowCommand?.action==='snowTube'?newSnowTubeRun():undefined;
     const game=snowCommand&&isSnowAction(snowCommand.action)?snowActivity(snowCommand.action).game:undefined;
@@ -1084,6 +1087,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         all({ type: 'food_event', role, action: plan.command.type === 'eat_takeout' ? 'eat' : plan.command.type, message: result.message });
       }
       all({ type: 'snapshot', state });
+      if(plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessShower')all({type:'world_event',role,message:'Персональная тренировка завершена · душ принят. Форма и история обновлены.'});
       if(plan.command.type==='local_activity'&&isLakeFishAction(plan.command.action)&&!state.world.lake?.[role]?.catch&&active.get(role)===socket)beginTask(role,socket,plan,automatic);
     };
     const arrivalTimeoutMs=Math.max(45000,Math.round(duration*scale)+30000);
@@ -1092,9 +1096,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     let gardenWaiting=false;
     const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;
       if(salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity){stopTask(role,'Запись клиентки изменилась — начни этап заново');return;}
-      const gatedTarget=gardenTarget??snowTarget;
+      const gatedTarget=gardenTarget??snowTarget??gymTarget;
       if(gatedTarget){
-        const wait=gardenStarted+(snowTarget?snowArrivalMs:gardenArrivalMs)-pauseTimers.now();
+        const wait=gardenStarted+(gymTarget?gymArrivalMs:snowTarget?snowArrivalMs:gardenArrivalMs)-pauseTimers.now();
         if(wait>5){
           if(!gardenWaiting){
             gardenWaiting=true;
@@ -1125,7 +1129,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     else if(cmd.type==='local_activity'&&['dine','rest','swing'].includes(cmd.action))talkSpot=destination;
     const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floorFor(place));
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
-    running.set(role, { id, role, plan, timer, automatic,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute)?{route:(gardenRoute??snowRoute)!,started:gardenStarted}:undefined,beginActivity });
+    running.set(role, { id, role, plan, timer, automatic,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??gymRoute)?{route:(gardenRoute??snowRoute??gymRoute)!,started:gardenStarted}:undefined,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
       const a:SpaAction=cmd.action,task=running.get(role)!;
       startSpaProgress=()=>{
@@ -1230,9 +1234,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     for(const [r,queue] of queuedTasks)if(r!==role)for(const e of queue)if(e.plan?.resource?.startsWith('fitness:'))blocked.add(e.plan.resource.slice(8));
     const stations=fitnessCoachStations(coach.focus,role,blocked);
     if(!stations.length)return;
-    const plans=stations.map(station=>planTask({type:'local_activity',station,action:'fitnessTrain'}));
+    const selected=fitnessCoachExerciseBudget(state,role,stations,id=>{const s=stationById('fitness',id);return s?.action.kind==='fitness'?s.action.facility:undefined;});
+    if(!selected.length)return;
+    const mat=(role==='vlad'?['fitness-mat-a','fitness-mat-b']:['fitness-mat-b','fitness-mat-a']).find(id=>!blocked.has(id)&&(!stations.includes(id)||selected.includes(id)));
+    if(!mat)return;
+    const stages: {station:string;action:import('../src/shared/locations').LocalActivity}[]=[{station:mat,action:'fitnessWarmup'}];
+    for(const [i,station] of selected.entries()){stages.push({station,action:'fitnessTrain'});if(i===0&&selected.length>1)stages.push({station,action:'fitnessCoachWater'});}
+    stages.push({station:mat,action:'fitnessCooldown'},{station:role==='vlad'?'fitness-shower-v':'fitness-shower-a',action:'fitnessShower'});
+    const plans=stages.map(step=>planTask({type:'local_activity',...step}));
     if(plans.some(p=>!p))return;
-    const tagged=plans.map(p=>({...p!,fitnessProgram:coach.focus,label:'Тренер · '+p!.label}));
+    const tagged=plans.map(p=>({...p!,fitnessProgram:coach.focus,coached:true,label:'Тренер · '+p!.label}));
     // Do not suppress exercise XP: these are paid, owner-selected activities, not idle autonomy.
     beginTask(role,socket,tagged[0]);
     if(!running.has(role))return;
