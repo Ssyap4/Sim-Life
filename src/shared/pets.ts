@@ -130,6 +130,11 @@ export const PET_ROAM = [
   { x: .17, z: -.47 }, { x: -1.70, z: 4.00 }, { x: 1.12, z: 1.84 }, { x: 7.65, z: -3.72 },
   { x: -2.70, z: 8.20 }, { x: -3.65, z: 9.55 }, { x: -.96, z: 10.28 }, { x: 1.40, z: 8.85 },
   {x:3.2,z:8.1},{x:4.65,z:9.35},{x:6.85,z:8.1},{x:4.75,z:6.2},
+  // Append only: existing persisted target indices remain valid.
+  {x:-.08,z:-5.03},{x:1.08,z:-4.86},{x:-1.25,z:-4.86},
+  {x:-4.15,z:3.3},{x:5.2,z:-3.6},{x:7.1,z:-4.6},
+  {x:-4.4,z:8.7},{x:2.7,z:6.7},{x:.5,z:9.5},
+  {x:3.8,z:10.1},{x:-3.1,z:10.4},{x:7.3,z:6.9},
 ] as const;
 
 export function petApproach(position: FloorPoint, obstacles: readonly FloorRect[], floor: FloorRect) {

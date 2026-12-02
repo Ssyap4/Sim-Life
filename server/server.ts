@@ -33,6 +33,7 @@ import { catSeatOverlap } from '../src/shared/catOccupancy';
 import type { CatPerch } from '../src/shared/CatPerches';
 import { inHomeGrounds } from '../src/shared/district';
 import { applyServiceCommand, settleFamilyServices } from './services';
+import {createPetReturnTracker} from './petExploration';
 import {applyMealPlan} from '../src/shared/mealPlanning';
 import {applyWeekend} from '../src/shared/weekends';
 import {applyFamilyLife,offerLifeEvent,creditHobby,creditLifeEvent,occasionsAhead,OCCASIONS,LIFE_EVENTS} from '../src/shared/familyLife';
@@ -199,6 +200,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const freshPreview = previewNoCodes && options.previewStartMoney!==undefined &&
     !existsSync(resolve(files.dataDir,'household.json'));
   let state: GameState = files.load();
+  const petReturns=createPetReturnTracker(state.world.places);
   if(freshPreview){
     state.money=options.previewStartMoney!;
     files.save(state);
@@ -530,7 +532,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const lessonOwner=next.state.pets.verdell.routine?.training?.role;
     if(lessonOwner&&(!active.has(lessonOwner)||running.has(lessonOwner)||homeTasks.busy(lessonOwner)||sleepers.has(lessonOwner)||walkingHome.has(lessonOwner)||leisure.has(lessonOwner)))pausePetRoutine(next.state,'verdell',clockMinutes(next.state.clock));
     const availableOwners=new Set([...active.keys()].filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!next.state.activeShifts[role]&&!next.state.careers.residents[role].shift));
-    runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners,{cooks:homeTasks.cooks(),availableOwners});
+    runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners,{cooks:homeTasks.cooks(),availableOwners,returns:petReturns(next.state.world.places,clockMinutes(next.state.clock))});
     if(online().length)advancePetHealth(next.state,gameMinutes);
     applyLifeMoments(next.state,clockMinutes(state.clock),[...active.keys()].filter(role=>
       !sleepers.has(role)&&!running.has(role)&&!homeTasks.busy(role)&&

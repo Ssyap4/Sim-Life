@@ -1,0 +1,11 @@
+# Pet life 1.0.1 — exploration and movement QA
+
+Base: 84d5ad9 (food and first contextual events). Production remains e834b23.
+- Eight new additive skeletal motions: Verdell headTilt, pawOffer, dogPrance, scentCheck; Simba catBat, catListen, catLoaf, catReach. They are in the normal idle variety and explicit camera QA catalogue. No asset replacement or per-frame extra geometry.
+- 12 new roaming destinations appended to preserve saved target indices, all exact-route verified in original house with no greenhouse. Three initial obstructed positions were replaced. All chosen locations continue to respect dynamic furniture clearance.
+- Bounded multi-leg circuits: up to two extra stops for dog and one for cat, total route <=19 units and <=60 waypoints. Extra stops avoid companion reservations, prior target and weather shelter restrictions. Urgent needs preempt wandering.
+- A session-local return tracker identifies actual observed out-to-home transitions; no greeting on startup, expiry 75 game minutes, no duplicate for same pet/arrival. Greetings are optional and wait for normal routine boundaries; owner must be home and available.
+- Real companion visit to a resting/stationary pet, cancels if the companion leaves or becomes occupied, no forced change to companion sleep. New yard sniff / house survey events follow completed routes. All are optional and use existing pet state.
+- Focused regression before last visual tuning: 42/42, including 7 exploration tests, 6 contextual tests, rig performances, toy and personality compatibility. After visual tuning: 16/16 targeted motion/exploration tests and TypeScript check passed.
+- Real isolated rig QA in Chromium: 12 frames per pet, 3 phases for each new gesture. Reviewed both sheets, adjusted dog paw support and cat loaf tail curl; rerendered both sheets. Uses actual game PetActor and Simba GLB, simple floor, light and fixture-only contact ellipse, not full game scene or simulated art. Reproduce with Vite loopback port 19102 and node scripts/qa-pet-motion-cdp-local.mjs (CHROME_PATH optional).
+- Remaining: full game 3D route and motion end-to-end inspection on realistic layouts, physical mobile FPS and further diversity (e.g. active two-pet play). No production deployment or production save changes.

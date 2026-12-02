@@ -22,9 +22,12 @@ export function validFurniturePreferences(p:PetState,id:PetId){
   return entry===undefined?(isPetBed(sku,id)||id==='simba'&&isPetScratcher(sku)):id==='simba'&&sku.startsWith('pet-house-')&&['inside','jump'].includes(entry);
  });
 }
-export const PET_EVENTS=['welcome','sniff','groom','blink','watchCook','invitePlay'] as const;
+export const PET_EVENTS=['welcome','sniff','groom','blink','watchCook','invitePlay','visitFriend','yardSniff','houseSurvey'] as const;
 export type PetEvent=typeof PET_EVENTS[number];
 export const EVENT_TEXT:Record<PetEvent,{title:string;message:string;advice:string}>={
+ visitFriend:{title:'Проверить друга',message:'Питомец сам подошёл к другому питомцу и интересуется им.',advice:'Можно оставить их общаться.'},
+ yardSniff:{title:'Исследует двор',message:'Верделл остановился проверить интересный запах во дворе.',advice:'Пусть спокойно обследует участок.'},
+ houseSurvey:{title:'Обследует дом',message:'Симба прислушивается и осматривает новое место.',advice:'Кот исследует территорию самостоятельно.'},
  watchCook:{title:'Любопытный Симба',message:'Симба подошёл понаблюдать за готовкой.',advice:'Можно дать коту спокойно посмотреть.'},
  invitePlay:{title:'Верделл зовёт играть',message:'Верделл сам подошёл к хозяину и приглашает поиграть.',advice:'Можно поиграть с любимой игрушкой.'},
  welcome:{title:'🐾 Рад встрече',message:'Верделл сам подошёл поздороваться и радуется хозяину.',advice:'Можно погладить Верделла'},
@@ -32,5 +35,5 @@ export const EVENT_TEXT:Record<PetEvent,{title:string;message:string;advice:stri
  groom:{title:'🐈 Наводит красоту',message:'Симба устроил себе короткий сеанс умывания.',advice:'Не нужно купать кота'},
  blink:{title:'🐈 Кошачье приветствие',message:'Симба подошёл к хозяину и медленно моргает.',advice:'Можно ответить лаской'},
 };
-export const validEvent=(event:unknown,id:PetId)=>id==='verdell'?event==='welcome'||event==='sniff'||event==='invitePlay':event==='groom'||event==='blink'||event==='watchCook';
+export const validEvent=(event:unknown,id:PetId)=>id==='verdell'?event==='welcome'||event==='sniff'||event==='invitePlay'||event==='visitFriend'||event==='yardSniff':event==='groom'||event==='blink'||event==='watchCook'||event==='visitFriend'||event==='houseSurvey';
 export const eventTargetsOwner=(event:PetEvent|undefined)=>event==='welcome'||event==='blink'||event==='watchCook'||event==='invitePlay';

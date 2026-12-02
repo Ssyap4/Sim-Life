@@ -603,7 +603,7 @@ export class PetActor {
       this.idleTime = 0;
       this.idleCooldown = Math.max(this.idleCooldown, 2.0);
     } else if(this.routine==='event'&&this.event){
-      const gesture:PetIdleGesture=this.event==='welcome'||this.event==='blink'?petSocialGesture(this.id,'welcome',this.settled):this.event==='watchCook'?'observe':this.event==='invitePlay'?'dogInvite':this.event;
+      const gesture:PetIdleGesture=this.event==='welcome'||this.event==='blink'?petSocialGesture(this.id,'welcome',this.settled):this.event==='watchCook'?'observe':this.event==='invitePlay'?'dogInvite':this.event==='visitFriend'?(this.id==='verdell'?'scentCheck':'catInspect'):this.event==='yardSniff'?'sniffSweep':this.event==='houseSurvey'?'catListen':this.event;
       if(this.idleGesture!==gesture){this.idleGesture=gesture;this.idleTime=0;}
       this.idleTime=(this.idleTime+dt)%PET_IDLE_SECONDS;
     } else if(this.routine==='beg'){
@@ -988,8 +988,9 @@ export class PetActor {
       const entering=surface?.entry==='inside';
       const airborne=surface&&!entering?Math.sin(Math.PI*phase):0;
       const anticipation=surface?Math.sin(Math.PI*THREE.MathUtils.clamp(phase/.22,0,1))*.075:0;
-      const loaf=Math.max(curled,lookout*.72,catNap);
-      const coil=Math.max(curled,lookout*.36,catNap*.85);
+      const idleLoaf=this.idleGesture==='catLoaf'?idleWeight*.55:0;
+      const loaf=Math.max(curled,lookout*.72,catNap,idleLoaf);
+      const coil=Math.max(curled,lookout*.36,catNap*.85,idleLoaf);
       const crouch=.24*rest+.075*eating+.075*stretching+.105*toilet+.085*(playBow+pounce)+anticipation+catToy*(toy?.kind==='mouse'?.13*(1-catPounce):.04);
       // A real curled cat is a skeletal pose, not a stretched walking mesh.
       // Keep the silhouette recognizable; the bones do the actual tucking.
@@ -1038,7 +1039,7 @@ export class PetActor {
           :toyModel.localToWorld(this.toyContact.set(0,.055,0))):undefined;
       const animate=(target?:THREE.Vector3)=>this.simbaRig!.pose(
         t,gaitTravel/this.root.scale.x+(entering?phase*1.4:0),entering&&phase>.02&&phase<.72?.48:stepPace,crouch,scratching,grooming+.54*playful+.85*pawWave,eating,
-        this.tail.rotation.y-curled*2.50,rest,this.head.rotation,this.rig.ears,this.rig.eyes,
+        this.tail.rotation.y-curled*2.50,Math.max(rest,idleLoaf),this.head.rotation,this.rig.ears,this.rig.eyes,
         airborne+catPounce,rest,target,loaf,coil,restPoseId,restWeight,toyContact,catStrike,toy?.kind==='spring',performance);
       animate(contact);
       if(post){

@@ -14,8 +14,8 @@ export const newPetPerformance=():PetPerformance=>({
  pawY:[0,0,0,0],pawZ:[0,0,0,0],pawPitch:[0,0,0,0],knee:[0,0,0,0],
 });
 export const PET_PERFORMANCES={
- verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce'],
- simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound'],
+ verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck'],
+ simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach'],
 } as const satisfies Record<PetId,readonly PetIdleGesture[]>;
 const ease=(t:number,a:number,b:number)=>MathUtils.smoothstep(t,a,b);
 const window=(t:number,a:number,b:number,c:number,d:number)=>ease(t,a,b)*(1-ease(t,c,d));
@@ -26,6 +26,55 @@ export function samplePetPerformance(p:PetPerformance,id:PetId,gesture:PetIdleGe
  const dog=id==='verdell',beat=Math.sin(t*7),front=[0,2],hind=[1,3];
  const fold=(legs:number[],v:number)=>{for(const i of legs){p.pawY[i]+=v*.11;p.knee[i]+=v*.58;p.pawPitch[i]-=v*.38;}};
  switch(gesture){
+ case 'headTilt': {
+  const a=window(t,.12,.48,2.1,3.1)*w;
+  p.headRoll=.30*a*Math.cos(t*2.7);p.headYaw=.23*a*Math.sin(t*2.7);
+  p.headPitch=-.19*a;p.ear=.15*a;p.tail=.25*a*Math.sin(t*8);break;
+ }
+ case 'pawOffer': {
+  const a=window(t,.25,.78,2.15,3.08)*w;
+  // Standing three-legged support; the offered paw reaches out from the chest.
+  p.y=-.006*a;p.roll=.022*a;p.headRoll=-.10*a;
+  p.pawY[2]=.085*a;p.pawZ[2]=.20*a;p.pawPitch[2]=-.45*a;p.knee[2]=.33*a;
+  p.headPitch=-.15*a;p.tail=.22*a*Math.sin(t*7);break;
+ }
+ case 'dogPrance': {
+  const a=window(t,.08,.28,2.55,3.15)*w;
+  const phase=t*10;p.y=.028*a*(1+Math.sin(phase*2));p.pitch=.035*a*Math.sin(phase);
+  for(let i=0;i<4;i++){const k=Math.max(0,Math.sin(phase+(i===0||i===3?0:Math.PI)));
+   p.pawY[i]=.085*a*k;p.pawZ[i]=.075*a*k;p.knee[i]=.42*a*k;}
+  p.headPitch=-.12*a;p.tail=.40*a*Math.sin(t*12);break;
+ }
+ case 'scentCheck': {
+  const a=window(t,.18,.60,2.4,3.1)*w;
+  p.headPitch=-.40*a+.065*a*Math.sin(t*13);
+  p.headYaw=.38*a*Math.sin(t*2.4);p.headRoll=.08*a*Math.cos(t*3);
+  p.headDrop=-.025*a;p.ear=.16*a*Math.sin(t*6);p.tail=.12*a;break;
+ }
+ case 'catBat': {
+  const a=window(t,.2,.55,2.45,3.08)*w;
+  p.y=-.08*a;p.headPitch=.26*a;p.tail=.28*a*Math.sin(t*6);
+  const k=Math.max(0,Math.sin(t*9));const i=Math.floor(t*9/Math.PI)%2===0?0:2;
+  p.pawY[i]=.12*a*k;p.pawZ[i]=.15*a*k;p.pawPitch[i]=-.66*a*k;p.knee[i]=.45*a*k;break;
+ }
+ case 'catListen': {
+  const a=window(t,.09,.38,2.45,3.15)*w;
+  p.ear=.27*a*Math.sin(t*5);p.headYaw=.50*a*Math.sin(t*1.9);
+  p.headRoll=.09*a*Math.sin(t*4);p.headPitch=-.13*a;p.tail=.13*a*Math.sin(t*3);break;
+ }
+ case 'catLoaf': {
+  const a=window(t,.22,.85,2.35,3.15)*w;
+  p.y=-.11*a;p.headDrop=.04*a;p.eye=.53*a;p.spine=.08*a;
+  fold(front,.9*a);fold(hind,.85*a);
+  for(const i of front){p.pawZ[i]-=.08*a;p.pawPitch[i]+=.45*a;}
+  p.tail=.08*a*Math.sin(t*2);break;
+ }
+ case 'catReach': {
+  const a=window(t,.3,.9,2.1,3.04)*w;
+  p.pitch=-.24*a;p.y=.025*a;fold(hind,.3*a);
+  for(const i of front){p.pawY[i]=.13*a;p.pawZ[i]=.12*a;p.pawPitch[i]=-.30*a;p.knee[i]=.30*a;}
+  p.headPitch=-.30*a;p.tail=.22*a;break;
+ }
  case 'dogBounce':case 'catBound': {
   // Anticipation, push-off, flight and cushioned landing, not endless bobbing.
   const k=t%1.65;
