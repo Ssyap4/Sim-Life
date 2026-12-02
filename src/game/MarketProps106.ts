@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {cube,finish,batchRigidParts} from './ArtKit';
+import {cube,drum,orb,finish,batchRigidParts} from './ArtKit';
 
 export function marketPackage(color=0xe0bc7c){
  const g=new THREE.Group();g.name='Market packaged product';
@@ -33,7 +33,7 @@ export function marketBasket(){
  return {root,products,setCount:(count:number)=>products.forEach((g,i)=>g.visible=i<count)};
 }
 
-export function disposeMarketProp(root:THREE.Object3D){root.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==cube)o.geometry.dispose();});root.removeFromParent();}
+export function disposeMarketProp(root:THREE.Object3D){root.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==cube&&o.geometry!==drum&&o.geometry!==orb)o.geometry.dispose();});root.removeFromParent();}
 
 export function marketReachTarget(station:{id?:string;center:{x:number;z:number};depth:number},body:{x:number;z:number},grip:THREE.Vector3,kind:'pick'|'pay',elapsed:number,target:THREE.Vector3){
  const front=station.center.z+station.depth/2+.04;

@@ -3190,7 +3190,8 @@ export class World {
     const active=this.place==='market'&&actor.root.visible;
     const trolley=this.marketTrolleyModel;let rolling=false;
     if(trolley){
-      const pos=active&&this.marketTrolleyMode?marketTrolleyPosition(actor.root.position,actor.root.rotation.y,actor.isWalking(),this.currentObstacles(),floorFor('market')):null;
+      const others:Point[]=[];if(active&&this.marketTrolleyMode){const partner=this.actors[this.localRole==='vlad'?'alina':'vlad'];if(partner.root.visible)others.push(partner.root.position);for(const guest of this.remote?.root.userData.marketVisitorQA??[])if(guest.visible&&guest.position)others.push(guest.position);}
+      const pos=active&&this.marketTrolleyMode?marketTrolleyPosition(actor.root.position,actor.root.rotation.y,actor.isWalking(),this.currentObstacles(),floorFor('market'),others):null;
       rolling=!!pos;trolley.root.visible=rolling;
       if(pos){const old=trolley.root.position;const moved=Math.hypot(pos.x-old.x,pos.z-old.z);trolley.root.position.set(pos.x,0,pos.z);trolley.root.rotation.y=actor.root.rotation.y;for(const wheel of trolley.wheels)wheel.rotation.x+=Math.min(.15,moved)/.072;
         if(pos.pushing&&!cue){for(const [hand,x] of [[0,-.17],[1,.17]] as const){trolley.root.localToWorld(this.marketTrolleyGrip.set(x,.96,-.33));actor.snowLinkHand(hand,this.marketTrolleyGrip);}}

@@ -75,6 +75,8 @@ test('Trolley stays within market aisles, with safe side parking',async()=>{
  const floor=floorFor('market'),blocks=placeObstacles('market');
  const moving=marketTrolleyPosition({x:0,z:-4.3},0,true,blocks,floor);
  assert.ok(moving&&moving.pushing);
+ const occupied=marketTrolleyPosition({x:0,z:-4.3},0,true,blocks,floor,[moving!]);
+ assert.ok(!occupied||(!occupied.pushing&&Math.hypot(occupied.x-moving!.x,occupied.z-moving!.z)>.68));
  for(const s of STATIONS.market)for(const role of ['vlad','alina'] as const){
   const pos=approachFor(s,role),park=marketTrolleyPosition(pos,Math.PI,false,blocks,floor);
   if(park){assert.ok(pointIsClear(park,blocks,floor));assert.equal(park.pushing,false);}

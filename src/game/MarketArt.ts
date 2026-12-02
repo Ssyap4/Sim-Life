@@ -1,4 +1,5 @@
 import {marketBasketStand} from './MarketProps106';
+import {marketTrolley} from './MarketGoods106';
 import * as THREE from 'three';
 import { batchRigidParts, colors as C, type XYZ } from './ArtKit';
 import { CASHIER_SPOT } from '../shared/locationLayout';
@@ -151,6 +152,7 @@ function checkout(station: Station, resources: LocationResources): THREE.Group {
   terminal.rotation.x=-.12;
   part(group,[.124,.021,.063],[.57,1.098,.239],0xa2c3aa);
   for(const x of [.533,.581,.625]) part(group,[.023,.011,.027],[x,1.10,.307],x>.62 ? 0xbb9468 : 0xc1c6a9);
+  trim(group,[.29,.042,.25],[-.12,1.052,.20],0x293d3b);part(group,[.21,.008,.016],[-.12,1.077,.20],0xd47e64);
   const tag=lettering(group,resources,[0,.563,.417],1.01,.267,'КАССА',['#ead5ad','#3c5a4c']);
   tag.rotation.x=-.12;
   batchRigidParts(group,true);
@@ -290,7 +292,9 @@ export function buildMarket(floor: THREE.Group, resources: LocationResources) {
   // Keep the sight line between aisles open; all department signs are mounted on fixtures.
   for(const x of [-7.3,7.3]){part(floor,[.9,.045,1.2],[x,.035,3.75],0x668d7d);}
   const basketStand=marketBasketStand();basketStand.position.set(-7.3,0,3.75);floor.add(basketStand);
-  const spare=marketBasketStand();spare.position.set(7.3,0,3.75);floor.add(spare);
+  const spare=marketTrolley().root;spare.position.set(7.3,0,3.75);floor.add(spare);
+  lettering(floor,resources,[-7.3,.07,3.38],.74,.22,'КОРЗИНЫ',['#dce8da','#3d6556']).rotation.x=-Math.PI/2;
+  lettering(floor,resources,[7.3,.07,3.38],.74,.22,'ТЕЛЕЖКИ',['#dce8da','#3d6556']).rotation.x=-Math.PI/2;
   // Flush wall-mounted graphic strips do not introduce new collision geometry.
   for(const x of [-6,-2,2,6]){
     part(floor,[2.72,.20,.035],[x,1.92,-7.84],0x527f70);

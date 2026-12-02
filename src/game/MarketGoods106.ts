@@ -91,13 +91,13 @@ export function marketTrolley(){
  };
  return {root,wheels,setGoods};
 }
-export function marketTrolleyPosition(body:{x:number;z:number},yaw:number,walking:boolean,blocks:readonly FloorRect[],floor:FloorRect){
+export function marketTrolleyPosition(body:{x:number;z:number},yaw:number,walking:boolean,blocks:readonly FloorRect[],floor:FloorRect,people:readonly {x:number;z:number}[]=[]){
  const candidates=walking?[[0,.69],[-.65,.04],[.65,.04],[0,-.65]]:[[-.65,.02],[.65,.02],[0,-.65]];
  const sin=Math.sin(yaw),cos=Math.cos(yaw);
  for(const [x,z] of candidates){
   const pos={x:body.x+x*cos+z*sin,z:body.z-x*sin+z*cos};
   // Actor obstacle padding already covers the trolley's compact footprint.
-  if(pos.x>floor.minX+.11&&pos.x<floor.maxX-.11&&pos.z>floor.minZ+.11&&pos.z<floor.maxZ-.11&&pointIsClear(pos,blocks,floor)&&segmentIsClear(body,pos,blocks,floor))return {...pos,pushing:walking&&x===0&&z>0};
+  if(people.every(p=>Math.hypot(p.x-pos.x,p.z-pos.z)>.68)&&pos.x>floor.minX+.11&&pos.x<floor.maxX-.11&&pos.z>floor.minZ+.11&&pos.z<floor.maxZ-.11&&pointIsClear(pos,blocks,floor)&&blocks.every(b=>pos.x<b.minX-.08||pos.x>b.maxX+.08||pos.z<b.minZ-.08||pos.z>b.maxZ+.08)&&segmentIsClear(body,pos,blocks,floor))return {...pos,pushing:walking&&x===0&&z>0};
  }
  return null;
 }

@@ -88,6 +88,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let pending: number | null = null;
   let pendingMarketStation:Station|null=null;
   let pendingMarketProduct:string|undefined;let trolleyMode=false;
+  let marketFilter:'all'|'favorites'|'needed'='all';let marketSearch='';let marketKey='';
   const cafeDrinkAction=(item:CafeItem)=>['drinks','wine'].includes(CAFE_MENU[item].group)?'Выпить напиток':'Съесть блюдо';
   let cafeChoice: CafeItem | null = null;
   let cafeDraft:CafeItem[]=[];
@@ -218,10 +219,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let programDraft={name:'',service:'salonSignatureMoisture' as keyof typeof SALON_SIGNATURE_BASE,price:4100,intensive:false};
   let salonCompare:'before'|'after'|undefined;
   let salonSearch='',salonPage=0,portfolioSearch='',portfolioPage=0;
+  function marketStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.pantry,s.world.sequence[role],s.world.picnic,getWorld().marketQueueBusy(),s.foodTastes?.[role]?.favorites??[]]);}
   function draw() {
     if (!state || !current || panel.hidden) return;
     const station = current;
     const place = state;
+    if(station.action.kind==='shelf'||station.action.kind==='checkout')marketKey=marketStateKey(place);
     const header = element('div', 'actions-head');
     const mini=station.id==='alina-car';
     if(station.action.kind==='car'&&(mini?place.world.miniDriver||role!=='alina':place.world.carDriver))carPage='destinations';
@@ -231,6 +234,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     closeButton.setAttribute('aria-label', 'Закрыть');
     closeButton.addEventListener('click', close);
     const y = panel.scrollTop;
+    const searchFocused=document.activeElement instanceof HTMLInputElement&&document.activeElement.type==='search'&&panel.contains(document.activeElement);
     if(panel.dataset.salonDraw===station.id)for(const d of panel.querySelectorAll<HTMLDetailsElement>('details[data-location-section]')){const key=station.id+':'+d.dataset.locationSection;if(d.open){openSections.add(key);openSections.delete('closed:'+key);}else{openSections.delete(key);openSections.add('closed:'+key);}}
     const teamOpen=panel.querySelector<HTMLDetailsElement>('details[data-dev-studio-team]')?.open===true;
     const salonReception=station.id==='salon-reception'&&panel.dataset.salonDraw==='salon-reception';
@@ -790,33 +794,44 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         if(![...clothesCart].some(id=>!personal.owned.includes(id)))options.append(element('small','','Корзина пуста. Выбери комплект на стойке или в примерочной.'));
       }
     } else if (kind === 'shelf' || kind === 'checkout') {
-      const lines = list();
-      const summary = element('strong', 'world-cart-total', 'Корзина: ' + lines.reduce((n, line) => n + line.quantity, 0) + ' уп. · ' + formatRub(basketPrice(lines)));
-      options.append(summary);
-      if (station.action.kind === 'shelf')
-        options.append(button(trolleyMode?'🧺 Перейти на ручную корзину':'🛒 Взять тележку',()=>{trolleyMode=!trolleyMode;getWorld().setMarketTrolley(trolleyMode);draw();},pending!==null));
-      if (station.action.kind === 'shelf') {
-        const { categories } = station.action;
-        const products = MARKET_PRODUCTS.filter(p => station.id === 'drinks'
-          ? p.category==='drinks'||p.category==='tobacco'||p.stockKey === 'tea' || p.stockKey.startsWith('coffee') || p.stockKey.startsWith('beans') : categories.includes(p.category));
+      const lines=list(),total=basketPrice(lines),units=lines.reduce((n,line)=>n+line.quantity,0),remaining=place.money-total;
+      options.classList.add('market-106-options');
+      const overview=element('div','market-106-overview');
+      overview.append(element('strong','world-cart-total',(trolleyMode?'Тележка':'Корзина')+' · '+units+' уп. · '+formatRub(total)),element('small',remaining<0?'market-106-warning':'','После оплаты: '+formatRub(remaining)));
+      options.append(overview);
+      const navigate=(id:string)=>{if(send({type:'approach',place:'market',station:id}))close();};
+      const links=element('div','market-106-links');
+      if(station.action.kind==='shelf'){
+        links.append(button('Обычная касса',()=>navigate('checkout'),!lines.length||pending!==null),button('Самообслуживание',()=>navigate('self-checkout'),!lines.length||pending!==null));
+      }else links.append(button(station.id==='checkout'?'Самообслуживание':'Обычная касса',()=>navigate(station.id==='checkout'?'self-checkout':'checkout'),pending!==null));
+      if(station.id!=='self-checkout'&&getWorld().marketQueueBusy())options.append(element('small','market-106-note','У обычной кассы покупатели · можно выбрать самообслуживание.'));
+      options.append(links);
+      if(station.action.kind==='shelf'){
+        const {categories}=station.action;
+        const products=MARKET_PRODUCTS.filter(p=>station.id==='drinks'?p.category==='drinks'||p.category==='tobacco'||p.stockKey==='tea'||p.stockKey.startsWith('coffee')||p.stockKey.startsWith('beans'):categories.includes(p.category));
         const missing=favoriteRecipeIngredients(place,role);
-        for (const product of products.sort((a,b)=>Number(favoriteProduct(place,role,b))-Number(favoriteProduct(place,role,a))||Number(missing.has(b.stockKey))-Number(missing.has(a.stockKey)))) options.append(productRow(product.id));
-        options.append(element('small', '', 'Выбранные товары оплачиваются на кассе.'));
-        if(lines.length){
-          if(getWorld().marketQueueBusy())options.append(element('small','','У обычной кассы покупатели · можно выбрать самообслуживание.'));
-          for(const [id,label] of [['checkout','К обычной кассе'],['self-checkout','К самообслуживанию']] as const)
-            options.append(button(label,()=>{if(send({type:'approach',place:'market',station:id}))close();},pending!==null));
-        }
-      } else {
-        if(station.id==='checkout'&&getWorld().marketQueueBusy())options.append(button('Перейти к самообслуживанию',()=>{if(send({type:'approach',place:'market',station:'self-checkout'}))close();},pending!==null));
-        if(station.id==='self-checkout') options.append(element('small','','Самообслуживание · проверь товары и оплати всю корзину одним касанием.'));
-        for (const line of lines) options.append(productRow(line.id));
+        const tools=element('div','market-106-links');
+        tools.append(button(trolleyMode?'🧺 Корзина':'🛒 Тележка',()=>{trolleyMode=!trolleyMode;getWorld().setMarketTrolley(trolleyMode);draw();},pending!==null));
+        const departments=element('select');departments.setAttribute('aria-label','Перейти в отдел');
+        for(const s of STATIONS.market.filter(s=>s.action.kind==='shelf')){const o=element('option','',s.name);o.value=s.id;departments.append(o);}
+        departments.value=station.id;departments.disabled=pending!==null;departments.onchange=()=>navigate(departments.value);tools.append(departments);options.append(tools);
+        const search=element('input');search.type='search';search.placeholder='Найти в отделе';search.value=marketSearch;search.setAttribute('aria-label','Поиск товара');options.append(search);
+        const filters=element('div','market-106-filters');
+        for(const [id,label] of [['all','Все'],['favorites','Любимые'],['needed','Для блюд']] as const){const b=button(label,()=>{marketFilter=id;draw();});b.setAttribute('aria-pressed',String(marketFilter===id));filters.append(b);}options.append(filters);
+        const results=element('div','market-106-results');
+        const renderProducts=()=>{results.replaceChildren();const q=marketSearch.trim().toLocaleLowerCase('ru').replaceAll('ё','е');
+          const shown=products.filter(p=>p.name.toLocaleLowerCase('ru').replaceAll('ё','е').includes(q)&&(marketFilter==='all'||(marketFilter==='favorites'?favoriteProduct(place,role,p):missing.has(p.stockKey)))).sort((a,b)=>Number(favoriteProduct(place,role,b))-Number(favoriteProduct(place,role,a))||Number(missing.has(b.stockKey))-Number(missing.has(a.stockKey)));
+          for(const p of shown)results.append(productRow(p.id));if(!shown.length)results.append(element('small','','Нет подходящих товаров.'));};
+        search.oninput=()=>{marketSearch=search.value;renderProducts();};renderProducts();options.append(results);
+        if(lines.length){const review=fold('market-basket','В корзине · '+units+' уп.');for(const line of lines)review.append(productRow(line.id));}
+      }else{
+        if(station.id==='self-checkout')options.append(element('small','market-106-note','Самообслуживание · оплата всей корзины одним касанием.'));
+        for(const line of lines)options.append(productRow(line.id));
+        if(!lines.length)options.append(element('small','','Корзина пуста. Вернись в торговый зал.'));
         if(!place.world.picnic)options.append(button('🧺 Корзина для пикника · '+formatRub(PICNIC_BASKET_PRICE),()=>send({type:'picnic_buy'}),place.money<PICNIC_BASKET_PRICE));
-        const sequence = place.world.sequence[role];
-        const pay = button(pending === null ? 'Оплатить · ' + formatRub(basketPrice(lines)) : 'Подтверждаем…',
-          () => transaction({ type: 'store_pay', lines, sequence }), !lines.length || pending !== null);
-        pay.dataset.worldAction = 'pay';
-        options.append(pay, button('Очистить корзину', () => { cart.clear(); showCart(); draw(); }, !lines.length || pending !== null));
+        const pay=button(pending===null?'Оплатить · '+formatRub(total):'Подтверждаем…',()=>transaction({type:'store_pay',lines,sequence:place.world.sequence[role]}),!lines.length||pending!==null||remaining<0);pay.dataset.worldAction='pay';pay.classList.add('market-106-pay');
+        if(remaining<0)options.append(element('small','market-106-warning','Недостаточно денег. Убери часть товаров.'));
+        options.prepend(pay);options.append(button('Очистить корзину',()=>{cart.clear();showCart();draw();},!lines.length||pending!==null));
       }
     } else if (kind === 'employment') {
       const career=CAREERS[(station.action as {career:CareerId}).career];
@@ -1061,6 +1076,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     }
     panel.append(options);
     panel.scrollTop = y;
+    if(searchFocused)panel.querySelector<HTMLInputElement>('input[type=search]')?.focus({preventScroll:true});
   }
 
   function visit(station: Station) {
@@ -1070,6 +1086,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         travel(station.action.destination, station.id,dog);
         return;
       }
+      if(current?.id!==station.id){marketSearch='';marketFilter='all';}
       current = station;
       gardenUI.changeStation(station);
       cafeChoice=null;
@@ -1119,6 +1136,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='dev-studio'){const key=JSON.stringify([next.flagship.vlad.project,next.flagship.vlad.studio,next.education.characters.vlad.xp,next.activeShifts.vlad,next.careers.residents.vlad.shift,next.money,current.id,role]);if(key===devStudioKey)return;devStudioKey=key;}
       if(current?.action.kind==='salon'){if(current.id==='salon-reception'&&next.salon?.owned&&pending===null&&document.activeElement instanceof HTMLInputElement&&(document.activeElement.dataset.salonStudioName!==undefined||document.activeElement.dataset.salonProgramInput!==undefined))return;const key=JSON.stringify([next.salon,next.money,next.clock.day,Math.floor(clockMinutes(next.clock)/15),next.flagship.alina.clients,next.education.characters.alina.xp,next.world.sequence[role],current.id]);if(key===salonKey)return;salonKey=key;}
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
+      if(current?.action.kind==='shelf'||current?.action.kind==='checkout'){if(marketKey===marketStateKey(next))return;}
       draw();
     },
     gardenPurchased() { gardenUI.purchased(); draw(); },

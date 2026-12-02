@@ -1714,3 +1714,24 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .cafe-order-draft{display:grid;gap:6px;padding:8px;margin-bottom:8px;border:1px solid #9fae9c;border-radius:12px;background:#42675312;}
 
 #app .world-station-options > button.fitness-coach-offer {grid-column:1 / -1;min-height:44px;text-align:left;}
+
+/* Market 106: compact portrait shopping controls, no new overlay. */
+#app .market-106-options .market-106-overview{display:grid;gap:4px;padding:10px 12px;border-radius:12px;background:#e8efe2;color:#385743}
+#app .market-106-options .world-cart-total{font-size:15px;line-height:1.35}
+#app .market-106-options .market-106-links,#app .market-106-options .market-106-filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#app .market-106-options .market-106-filters{grid-template-columns:repeat(3,minmax(0,1fr))}
+#app .market-106-options :is(button,select,input){min-height:44px;min-width:0}
+#app .market-106-options input,#app .market-106-options select{width:100%;font-size:16px;border:1px solid #b5c5b3;border-radius:9px;padding:7px;background:#fffdf6;color:#334b3d;box-sizing:border-box}
+#app .market-106-options .market-106-filters button[aria-pressed=true],#app .market-106-options .market-106-pay{background:#527761;color:white;border-color:#527761}
+#app .market-106-options .market-106-results{display:grid;gap:5px}
+#app .market-106-options .world-product{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:6px 0;border-bottom:1px solid #dddccf;font-size:14px;line-height:1.35}
+#app .market-106-options .world-product .world-taste-heart{grid-column:1/-1;min-height:44px}
+#app .market-106-options .market-106-warning{color:#9e4938;font-weight:650}
+#app .market-106-options .market-106-note{color:#537160}
+
+#app .world-station-options.market-106-options{grid-template-columns:minmax(0,1fr);gap:7px}
+#app .world-station-options.market-106-options>*{grid-column:1/-1}
+#app .market-106-options .world-stepper button{width:44px;min-width:44px;flex:0 0 44px}
+#app .market-106-options .world-stepper strong{min-width:1.2em;text-align:center}
+#app .market-106-options .market-106-pay{min-height:48px;text-align:center;font-size:15px}
+#app .location-panel:has(.market-106-options){max-height:min(65dvh,545px)}
