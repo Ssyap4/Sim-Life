@@ -708,13 +708,13 @@ export class World {
   snowCamera(view:'overview'|'arrival'|'chalet'|'dining'|'hearth'|'bed'|'bath'|'window'|'deck'|'tubing'|'skate'|'snow'|'cafe'|'lookout'|'pet'|'dog'){
     if(this.place!=='snow-valley')return;
     const frames:Record<typeof view,readonly [readonly number[],readonly number[]]>={
-      overview:[[-.1,.4,.5],[4,43,48]],arrival:[[-4.7,1.0,12.85],[-1.2,6.6,9.3]],
+      overview:[[-.4,.4,.0],[3,53,49]],arrival:[[-4.7,1.0,12.85],[-1.2,6.6,9.3]],
       chalet:[[-8.3,1.9,-4.7],[-7,12.5,24.7]],hearth:[[-10.0,1.05,-8.8],[5.3,2.95,2.0]],dining:[[-6.3,.99,-5.5],[1.98,2.4,4.0]],
       bed:[[-11.7,.76,-1.7],[2.65,2.7,4.35]],bath:[[-4.98,1,-1.8],[3.6,3.1,4.9]],
       window:[[-8.4,1.45,-8.85],[.92,1.48,5.25]],deck:[[-12.1,.75,2.6],[-3.4,3.3,4.7]],
       tubing:[[11,1.5,-2.5],[-10,16,19]],skate:[[3.6,.6,5.6],[-5,8,11]],
       snow:[[2.05,.85,-4.3],[2.65,5.1,8.6]],cafe:[[-9.35,1.1,8.35],[3.2,3.0,4.35]],
-      lookout:[[SNOW_LAYOUT.lookout.x,.95,SNOW_LAYOUT.lookout.z],[2.35,3.65,5.8]],
+      lookout:[[SNOW_LAYOUT.lookout.x,2.25,SNOW_LAYOUT.lookout.z-6.4],[2.0,2.6,12.0]],
       pet:[[SNOW_PETS.simba.bed.x,.29,SNOW_PETS.simba.bed.z],[1.75,2.3,-2.85]],
       dog:[[-14.8,.62,7.7],[.55,4.4,6.45]],
     };

@@ -9,6 +9,7 @@ import type { Station } from '../shared/locations';
 import type { CharacterId,GameState } from '../shared/protocol';
 import { clockMinutes } from '../shared/locations';
 import { ceramicPlate,selectIndoorDish } from './MealArt';
+import { buildSnowLandscape } from './SnowValleyLandscape';
 
 const wood=0x9b6240, dark=0x43332a, paper=0xf5ebd9, rock=0x5d686b, copper=0xbe8555;
 const ice=0x93c6d9;
@@ -55,6 +56,19 @@ function track(root:THREE.Group) {
       }
     }
   }
+  // Close the elevated track sides with a snow embankment, instead of a
+  // floating sheet. The footprint stays exactly inside the existing rails.
+  for(const side of [-1,1]){
+    for(let row=0;row<=76;row++){
+      const t=row/76,z=-11.50+t*21.1,x=11.2+.55*Math.sin(t*Math.PI*2)+side*3.04,h=snowHill(t)+.52;
+      const j=positions.length/3;
+      positions.push(x,h,z,x,-.025,z);
+      for(const tint of [0xd4e5ef,0xb5cbd7]){
+        rgb.setHex(tint).multiplyScalar(.96+.04*Math.sin(row*.7));colors.push(rgb.r,rgb.g,rgb.b);
+      }
+      if(row)index.push(j-2,j,j-1,j,j+1,j-1);
+    }
+  }
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
   geo.setAttribute('color',new THREE.Float32BufferAttribute(colors,3));geo.setIndex(index);geo.computeVertexNormals();
@@ -80,7 +94,7 @@ function floorMap(resources:LocationResources) {
   return painted(resources,768,768,ctx=>{
     const tot=768,scale=tot/(SNOW_FLOOR.maxZ-SNOW_FLOOR.minZ);
     const wash=ctx.createLinearGradient(0,0,720,640);
-    wash.addColorStop(0,'#adbfd0');wash.addColorStop(.52,'#d7e4ea');wash.addColorStop(1,'#b7d5e0');
+    wash.addColorStop(0,'#d4e4ee');wash.addColorStop(.52,'#edf4f7');wash.addColorStop(1,'#dce9ee');
     ctx.fillStyle=wash;ctx.fillRect(0,0,tot,tot);
     ctx.translate(17*tot/33,16*scale);ctx.scale(tot/33,scale);
     const paths=[[[-5.2,15],[-4.8,11],[-3.4,8],[-1.3,1.0],[-.25,-11]],[[-4.8,11],[-11.2,10.8],[-14.8,7.3],[-14.8,1.5],[-8.1,1.6]],[[-4.8,11],[3.6,11.1],[7.2,11],[11.2,10.5]],[[8,11],[7.6,1],[7.55,-12.8],[11.2,-13.3]]];
@@ -88,8 +102,10 @@ function floorMap(resources:LocationResources) {
       ctx.beginPath();ctx.moveTo(...points[0] as [number,number]);
       for(const [x,z] of points.slice(1))ctx.lineTo(x,z);
       ctx.lineJoin='round';ctx.lineCap='round';ctx.strokeStyle='#a1b4be';ctx.lineWidth=1.89;ctx.stroke();
-      ctx.strokeStyle='#cecac0';ctx.lineWidth=1.53;ctx.stroke();
-      ctx.strokeStyle='#e3ded2';ctx.lineWidth=.11;ctx.setLineDash([.44,.38]);ctx.stroke();ctx.setLineDash([]);
+      ctx.strokeStyle='#d5cec2';ctx.lineWidth=1.53;ctx.stroke();
+      // Compacted snow over the path, without road-like dashed markings.
+      ctx.strokeStyle='#e7e4dc';ctx.lineWidth=1.19;ctx.stroke();
+      ctx.strokeStyle='#c9d2d6';ctx.lineWidth=.034;ctx.setLineDash([.24,.48]);ctx.stroke();ctx.setLineDash([]);
     }
     for(let i=0;i<1200;i++){
       const x=Math.sin(i*18.57)*16,z=Math.cos(i*i*13.611)*15.9;
@@ -149,8 +165,9 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   const surface= new THREE.Mesh(plane,new THREE.MeshStandardMaterial({map:floorMap(resources),color:0xffffff,roughness:.89}));
   resources.materials.push(surface.material);surface.rotation.x=-Math.PI/2;surface.scale.set(33,32,1);surface.position.x=-.5;fixed.add(surface);
   arch(fixed,[33,.54,32],[-.5,-.29,0],rock,true);
-  const mountain=model('mountains',root);
-  model('mountains',mountain,[3,-3,-9],.12,1.21);
+  buildSnowLandscape(root,resources);
+  // Keep the original authored ridge as the farthest backdrop, behind the new relief.
+  model('mountains',root,[0,-6,-35],0,1.30);
   const treeSpots=[[-16.1,-13],[-12.4,-12.8],[-9,-13.1],[-5.2,-13.5],[-2.8,-13.8],[6.3,-13.25],[15.2,-13.1],[15.4,-9],[15.1,-5.7],[15.3,-1.2],[15.21,3.2],[15.32,7.9],[15.2,12.82],[12.68,14.4],[8.65,14.7],[5.3,13.3],[-7.6,14.4],[-14.6,14.4],[-16.08,11.8],[-16.13,8.2],[-16,4.2],[-16.18,-.3],[-16,-3.6],[-15.98,-8.6],[7,-9],[5,-5.5],[1,-.8],[-1,-5.4]];
   if(typeof window!=='undefined')void load('fir').then(scene=>{
     if(disposed)return;scene.updateMatrixWorld(true);
@@ -179,12 +196,28 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   }
   const glassMaterial=new THREE.MeshStandardMaterial({color:0xb7d9de,transparent:true,opacity:.12,depthWrite:false,roughness:.21});
   resources.materials.push(glassMaterial);
-  for(const wall of [walls[0].g,front]){
+  glassMaterial.side=THREE.DoubleSide;glassMaterial.forceSinglePass=true;
+  const glazing=(parent:THREE.Group,x:number,width:number)=>{
     const panes=new THREE.Mesh(plane,glassMaterial);
-    panes.position.set(wall===front?cx:0,1.57,.026);panes.scale.set(wall===front?10.3:10.4,1.84,1);
-    // Keep the doorway at the centre of the front facade unobstructed.
-    if(wall!==front)wall.add(panes);
+    panes.position.set(x,1.55,.026);panes.scale.set(width,1.78,1);parent.add(panes);
+  };
+  glazing(walls[0].g,0,10.22);
+  // Separate front panes preserve the actual 1.84 m entrance opening.
+  for(const [a,b] of [[-13.6,-9.03],[-7.19,-3.2]])glazing(front,(a+b)/2,b-a-.16);
+  // Gable follows the roof, with timber bracing and a cool painted infill.
+  const gableGeo=new THREE.BufferGeometry();
+  gableGeo.setAttribute('position',new THREE.Float32BufferAttribute([cx-5.15,2.81,0,cx+5.15,2.81,0,cx,5.0,0],3));
+  gableGeo.computeVertexNormals();
+  const gableMat=new THREE.MeshStandardMaterial({color:0x78949b,roughness:.72,side:THREE.DoubleSide});
+  resources.materials.push(gableMat);
+  const gable=new THREE.Mesh(gableGeo,gableMat);front.add(gable);
+  arch(front,[10.4,.15,.23],[cx,2.88,.04],dark);
+  for(const side of [-1,1]){
+    const beam=arch(front,[5.59,.16,.23],[cx+side*2.6,3.96,.04],dark);
+    beam.rotation.z=-side*Math.atan2(2.2,5.2);
   }
+  arch(front,[.15,2.03,.22],[cx,3.86,.04],wood);
+  for(const side of [-1,1])arch(front,[.10,1.0,.17],[cx+side*2.55,3.37,.04],wood);
   for(let i=0;i<42;i++){
     const z=-10.89+i*.269;
     arch(fixed,[10.4,.065,.265],[cx,-.02,z],i%5===0?0xaf7a53:i%3===0?0xc28b60:0xb88762);
@@ -195,7 +228,9 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   for(const y of [.48,.93])arch(fixed,[3.17,.085,.103],[-.25,y,-12.4],wood);
   for(const [facility,sign] of [['reception','СНЕЖНАЯ ДОЛИНА'],['cafe','У КАМИНА'],['tubing','ТЮБИНГ · ДВЕ ПОЛОСЫ'],['skate','СЕВЕРНЫЙ ЛЁД'],['lookout','ПАНОРАМА ДОЛИНЫ']] as const){
     const d=SNOW_LAYOUT[facility];
-    lettering(root,resources,[d.x,facility==='tubing'?4.75:facility==='lookout'?1.52:2.55,d.z+.48],facility==='reception'?3.45:2.65,.53,sign,signColors,undefined,true);
+    const isView=facility==='lookout';
+    const signNode=lettering(root,resources,[d.x+(isView?1.50:0),facility==='tubing'?4.48:isView?1.12:2.53,d.z+(isView?-.78:.48)],facility==='reception'?2.85:isView?1.18:2.10,isView?.24:.39,sign,signColors,undefined,false);
+    if(isView)signNode.rotation.y=-.12;
   }
   model('pavilion',root,[SNOW_LAYOUT.reception.x,0,SNOW_LAYOUT.reception.z-.68]);
   const cafeRoof=model('pavilion',root,[SNOW_LAYOUT.cafe.x,0,SNOW_LAYOUT.cafe.z-.35],0,1.10);
@@ -206,7 +241,17 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   model('tub',root,[SNOW_TUB.x,0,SNOW_TUB.z]);
   const tubeModels=Object.fromEntries(roles.map(role=>[role,model('tube-'+role,root)])) as Record<CharacterId,THREE.Group>;
   const skateModels=Object.fromEntries(roles.map(role=>[role,[model('skate',root),model('skate',root)]])) as Record<CharacterId,THREE.Group[]>;
-  const waterMat=new THREE.MeshStandardMaterial({color:0x61b8c5,roughness:.29,metalness:.10});
+  const waterMap=painted(resources,256,256,ctx=>{
+    const tint=ctx.createRadialGradient(114,105,14,128,128,139);
+    tint.addColorStop(0,'#83c8cf');tint.addColorStop(.63,'#62aab8');tint.addColorStop(1,'#477f94');
+    ctx.fillStyle=tint;ctx.fillRect(0,0,256,256);
+    for(let i=0;i<17;i++){
+      ctx.strokeStyle=i%4?'#d8f6f31b':'#b0e7e22c';ctx.lineWidth=.9;
+      ctx.beginPath();const y=12+i*15;ctx.moveTo(0,y);
+      ctx.bezierCurveTo(64,y-9,173,y+8,256,y-2);ctx.stroke();
+    }
+  });
+  const waterMat=new THREE.MeshStandardMaterial({map:waterMap,color:waterMap?0xffffff:0x65b3c2,roughness:.32,metalness:.04});
   resources.materials.push(waterMat);
   const water=new THREE.Mesh(drum,waterMat);water.position.set(SNOW_TUB.x,SNOW_TUB.water,SNOW_TUB.z);water.scale.set(1.235,.035,1.235);root.add(water);
   const vapor=new THREE.InstancedMesh(ball,new THREE.MeshBasicMaterial({color:0xc2e3e7,transparent:true,opacity:.085,depthWrite:false}),8);
@@ -215,7 +260,7 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   const vaporTransform=new THREE.Object3D();
   const rings=new THREE.Group();rings.position.set(SNOW_TUB.x,SNOW_TUB.water+.022,SNOW_TUB.z);root.add(rings);
   const ringGeo=new THREE.RingGeometry(.92,1,29);
-  const steamMat=new THREE.MeshBasicMaterial({color:0xbbf0f3,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
+  const steamMat=new THREE.MeshBasicMaterial({color:0xd9f4f3,transparent:true,opacity:.095,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   resources.materials.push(steamMat);
   for(let i=0;i<3;i++){const m=new THREE.Mesh(ringGeo,steamMat);m.rotation.x=-Math.PI/2;rings.add(m);}
   const iceMap=painted(resources,384,384,ctx=>{
@@ -236,7 +281,17 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     for(const x of [ix-w/2+.24,ix+w/2-.24])if(side===-1)arch(fixed,[.08,.38,d],[x,.21,iz],wood);
     for(const x of [ix-w*.36,ix+w*.36])arch(fixed,[w*.28,.39,.09],[x,.21,iz+side*d/2],wood);
   }
-  for(const [x,z] of [[-5,13],[-4,3],[-14,6],[1.2,11.3],[6.7,1.6],[7,-9],[13.2,10.8],[-2.4,-11.2]]){
+  const lanternSites=[[-5,13],[-4,3],[-14,6],[1.2,11.3],[6.7,1.6],[7,-9],[13.2,10.8],[-2.4,-11.2]];
+  const lampMat=new THREE.MeshBasicMaterial({color:0xffcb83,toneMapped:false});
+  resources.materials.push(lampMat);
+  const lanternGlow=new THREE.InstancedMesh(ball,lampMat,lanternSites.length),lampPose=new THREE.Object3D();
+  lanternGlow.visible=false;root.add(lanternGlow);
+  for(const [i,[x,z]] of lanternSites.entries()){
+    lampPose.position.set(x,1.68,z);lampPose.scale.set(.168,.168,.168);lampPose.updateMatrix();
+    lanternGlow.setMatrixAt(i,lampPose.matrix);
+  }
+  lanternGlow.computeBoundingSphere();
+  for(const [x,z] of lanternSites){
     arch(fixed,[.20,.12,.2],[x,.06,z],rock,true);arch(fixed,[.084,1.55,.085],[x,.85,z],dark);
     arch(fixed,[.25,.25,.25],[x,1.68,z],0xf1ad64,true);arch(fixed,[.31,.09,.31],[x,1.84,z],dark,true);
   }
@@ -336,6 +391,44 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   arch(fixed,[2.90,.82,.39],[SNOW_LAYOUT.cafe.x,.48,SNOW_LAYOUT.cafe.z-.72],dark,true);
   arch(fixed,[.64,.52,.33],[SNOW_LAYOUT.cafe.x+.87,1.08,SNOW_LAYOUT.cafe.z-.71],rock,true);
   for(let i=0;i<5;i++)part(fixed,[.105,.075,.09],[SNOW_LAYOUT.cafe.x-.9+i*.23,.99,SNOW_LAYOUT.cafe.z-.7],0xd6a368,ball);
+  // Small-scale hospitality details stay on existing furniture / decorative footprints.
+  // Reception: carved trim, service bell, key rack and brochure holder.
+  const rx=SNOW_LAYOUT.reception.x,rz=SNOW_LAYOUT.reception.z;
+  arch(fixed,[2.65,.08,.08],[rx,.36,rz+.51],copper,true);
+  for(const x of [rx-.97,rx,rx+.97])arch(fixed,[.045,.52,.025],[x,.63,rz+.51],wood);
+  part(fixed,[.085,.075,.085],[rx+.62,1.06,rz+.20],copper,drum);
+  arch(fixed,[.28,.034,.20],[rx-.73,1.035,rz+.19],paper,true);
+  // Fireplace shelf: lanterns and a small log basket outside the seated poses.
+  for(const x of [hearth.x-.92,hearth.x+.92]){
+    arch(fixed,[.19,.04,.18],[x,1.51,hearth.z-1.42],dark,true);
+    arch(fixed,[.12,.19,.12],[x,1.63,hearth.z-1.42],0xf3bd79,true);
+    arch(fixed,[.17,.045,.17],[x,1.75,hearth.z-1.42],dark,true);
+  }
+  // Existing side table: layered books and cup, no new floor obstacle.
+  for(let i=0;i<3;i++)arch(fixed,[.30-i*.028,.045,.22-i*.02],[-12.36,.497+i*.046,-8.92], [0x385c60,0xb77858,0xe2d1af][i],true);
+  part(fixed,[.075,.095,.075],[-11.87,.529,-8.94],paper,drum);
+  // Kitchen upper storage and backsplash, contained within its existing footprint.
+  arch(fixed,[2.50,.52,.045],[-5.52,1.13,-10.33],0xa9b6b1);
+  for(let i=0;i<4;i++){
+    const x=-6.43+i*.60;
+    arch(fixed,[.56,.58,.34],[x,1.86,-10.19],0x987452,true);
+    arch(fixed,[.46,.46,.028],[x,1.86,-10.004],0xbd956d,true);
+    arch(fixed,[.12,.025,.04],[x,1.68,-9.983],dark,true);
+  }
+  // Cafe counter: dark display tray, stacked cups and a warm timber fascia.
+  const cafe=SNOW_LAYOUT.cafe;
+  arch(fixed,[1.45,.055,.31],[cafe.x-.45,.928,cafe.z-.70],dark,true);
+  for(let i=0;i<3;i++){
+    part(fixed,[.075,.08,.075],[cafe.x+.43,1.0+i*.074,cafe.z-.70],paper,drum);
+    part(fixed,[.05,.034,.05],[cafe.x+.43,1.042+i*.074,cafe.z-.70],0x8e7960,drum);
+  }
+  arch(fixed,[2.78,.075,.055],[cafe.x,.36,cafe.z-.49],copper,true);
+  // A permanent small bench sign is backed by a wooden post; no floating banner.
+  arch(fixed,[.075,.92,.075],[SNOW_LAYOUT.lookout.x+1.50,.46,SNOW_LAYOUT.lookout.z-.78],dark);
+  // Snow-covered edge of the private deck and lookout, below walkable surface.
+  for(const [x,z,width] of [[-12,4.52,4.9],[-.25,-12.47,3.2]]){
+    arch(fixed,[width,.08,.14],[x,.025,z],0xe8f2f7,true);
+  }
   batchRigidParts(fixed,true);
   const atmosphere=particleSnow(root,resources);
   const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -391,6 +484,8 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
       atmosphere.seconds.value=seconds;
       atmosphere.flakes.visible=!reduced&&!!state&&snowWeather(state.clock).kind==='snow';
       car.visible=!!visit;
+      lanternGlow.visible=night;
+      glassMaterial.emissive.setHex(night?0x9b6838:0x000000);glassMaterial.emissiveIntensity=night?.28:0;
       flameMaterial.color.setHex(night?0xffad5a:0xfb923b);
       const pending=roles.map(role=>visit?.orders[role]).find(o=>o&&o.readyAt>now);
       waiter.visible=!!pending||!!service&&!service.served;

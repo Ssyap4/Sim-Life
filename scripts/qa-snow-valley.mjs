@@ -138,7 +138,8 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
 }
 
 try{
-  const mode=process.env.SNOW_QA_MODE??'all';
+  const scenesOnly=process.argv.includes('--scenes-only');
+  const mode=scenesOnly?'scenes':process.env.SNOW_QA_MODE??'all';
   if(mode==='all'||mode==='scenes'){
     await scenario(undefined,async({view,shot})=>{
       for(const [name,frame] of [
@@ -148,7 +149,7 @@ try{
       ]){if(selected&&selected!==frame)continue;await view(frame);await shot(name);}
     });
     if(!selected||selected==='overview')await scenario(undefined,async({view,shot})=>{await view('overview');await shot('02-evening');},{minute:1280});
-    for(const [width,height] of selected&&selected!=='rental'?[]:[[320,568],[360,780],[390,844],[430,932]]){
+    for(const [width,height] of scenesOnly||selected&&selected!=='rental'?[]:[[320,568],[360,780],[390,844],[430,932]]){
       await scenario(undefined,async({v,send,shot})=>{
         await send(v,{type:'approach',place:'home',station:'family-car'});
         await v.locator('[data-car-page=snow-valley]').tap({timeout:20000});
