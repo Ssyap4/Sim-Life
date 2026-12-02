@@ -32,3 +32,20 @@ test('real Blender waiter routes, carries the selected dish and completes two si
   assert.equal(waiter.snapshot().served,2);assert.equal(waiter.snapshot().tray,false);assert.ok(maxContact<.025,'wrist target error '+maxContact);
  }finally{waiter.dispose();}
 });
+
+test('waiter greets a seated guest, records the order, then clears a consumed serving',async()=>{
+ const bytes=await readFile(new URL('../../src/assets/neighbors/neighbor-06.glb',import.meta.url));
+ const waiter=buildCafeWaiter(new THREE.Group());
+ try{
+  waiter.mount(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''));
+  const guests={vlad:'cafe-center'},orders:Partial<Record<'vlad'|'alina',CafeOrder>>={};let pad=false,dirty=false;
+  for(let i=0;i<1800;i++){
+   const t=i*.05;
+   if(i===240)orders.vlad={item:'cafeSalmon',table:'cafe-center',readyAt:22,pickedUp:false};
+   if(i===1100)delete orders.vlad;
+   waiter.update(t,orders,t*.5,[],guests);const s=waiter.snapshot();pad||=s.pad;dirty||=s.dirty;
+   assert.ok(pointIsClear(s.position,placeObstacles('cafe'),floorFor('cafe')));
+  }
+  assert.deepEqual(waiter.snapshot().service,{greeting:1,takingOrder:1,clearing:1});assert.ok(pad&&dirty);
+ }finally{waiter.dispose();}
+});

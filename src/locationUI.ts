@@ -971,6 +971,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const other=place.world.cafe[partner];
         if(order?.table===station.id&&other?.table===station.id&&order.readyAt<=now&&other.readyAt<=now)options.append(button('Поесть вместе',()=>{if(cafeSocial('cafeMeal'))close();}));
       }
+      if(seated&&!order&&!cafeChoice&&!cafeDraft.length)options.append(element('small','','Официант: Добро пожаловать! Выбирайте блюда и напитки, я принесу заказ к вашему столику.'));
       if(!seated)options.append(button('Сесть за столик',()=>send({type:'cafe_seat',station:station.id})));
       else if(order?.pickedUp)options.append(local('Съесть блюдо','dine'));
       else if(order?.table===station.id){

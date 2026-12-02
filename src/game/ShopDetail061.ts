@@ -80,6 +80,10 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
     piece([.069,.018,.069],[x-.43+j*.28,1.756,-4.67],0xdbc2a2,drum);
    }
   }
+  // Bottles, wine rack and bar supplies use the existing rear counter footprint.
+  rail(1.95,1.94,-4.72,1.20,.34,colors.wood);
+  for(let i=0;i<5;i++){const x=1.48+i*.23,color=[0x3e5138,0x56383d,0x687f45,0x75524b,0x626e43][i];piece([.112,.24,.112],[x,2.095,-4.65],color,drum);piece([.058,.12,.058],[x,2.265,-4.65],color,drum);piece([.061,.035,.061],[x,2.336,-4.65],0xbc9b5b,drum);piece([.08,.085,.014],[x,2.08,-4.588],colors.cream);}
+  for(const x of [.7,.93,1.16]){piece([.075,.012,.075],[x,1.61,-4.59],colors.steel,drum);piece([.016,.11,.016],[x,1.548,-4.59],colors.steel,drum);piece([.078,.075,.078],[x,1.48,-4.59],0xc6d8d0,orb);}
   // Open bakery case on the pickup counter, kept clear of the register.
   const pickup=STATIONS.cafe.find(s=>s.id==='pickup')!.center;
   piece([.74,.06,.36],[pickup.x+.29,1.30,pickup.z-.16],colors.wood);
