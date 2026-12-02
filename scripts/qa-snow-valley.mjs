@@ -140,8 +140,12 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
 try{
   const scenesOnly=process.argv.includes('--scenes-only');
   const sportsOnly=process.argv.includes('--sports-only');
-  const mode=scenesOnly?'scenes':sportsOnly?'actions':process.env.SNOW_QA_MODE??'all';
+  const restOnly=process.argv.includes('--rest-only');
+  const mode=scenesOnly?'scenes':sportsOnly||restOnly?'actions':process.env.SNOW_QA_MODE??'all';
   if(sportsOnly)await scenario(undefined,async({view,shot})=>{await view('lookout');await shot('21-lookout');});
+  if(restOnly)await scenario(undefined,async({view,shot})=>{
+    for(const frame of ['bath','hearth','deck','lookout']){await view(frame);await shot('rest-'+frame);}
+  },{minute:1280});
   if(mode==='all'||mode==='scenes'){
     await scenario(undefined,async({view,shot})=>{
       for(const [name,frame] of [
@@ -173,8 +177,9 @@ try{
       ['skate','skate','snowTogetherSkate','17-pair-skating',13],
       ['snow','snow','snowTogetherBalls','18-snowball',8],
       ['snow','snow','snowTogetherBuild','19-snowman',23],
+      ...(restOnly?[['hearth','hearth','snowTogetherHug','09b-fireside-hug',3]]:[]),
     ]){
-      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station))continue;
+      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station)||restOnly&&!['hearth','dining','tub'].includes(station))continue;
       await scenario(station,async({v,a,view,shot,start,send})=>{
         await view(frame);
         const finish=await start(action,{social:true,minimum});
@@ -189,18 +194,23 @@ try{
         if(action==='snowTogetherBuild')await shot('19b-snowman-complete');
       },{pair:true,scale:sportsOnly?1:.36});
     }
-    if(!selected||selected==='tubing')for(const [role,id] of [['vlad','13-vlad-tubing'],['alina','14-alina-tubing']]){
+    if(!restOnly&&(!selected||selected==='tubing'))for(const [role,id] of [['vlad','13-vlad-tubing'],['alina','14-alina-tubing']]){
       await scenario('tubing',async({view,shot,start})=>{
         await view('tubing');const finish=await start('snowTube',{role,minimum:12});if(sportsOnly)await view('sport-close');await shot(id);await finish();
       },{pair:role==='alina',scale:sportsOnly?1:.36});
     }
-    if(!sportsOnly&&(!selected||selected==='walk'))await scenario('walk',async({v,view,shot,start})=>{
+    if(!sportsOnly&&!restOnly&&(!selected||selected==='walk'))await scenario('walk',async({v,view,shot,start})=>{
       await view('dog');const finish=await start('snowDogWalk',{minimum:6});
       await v.waitForFunction(()=>{
         const dog=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.verdell;
         return dog?.visible&&dog.position[0]<-13.6&&dog.position[2]>5;
       },undefined,{timeout:28000});
       await shot('22-verdell');await finish();
+    },{scale:1});
+  }
+  if(restOnly)for(const [station,action] of [['shower','snowShower'],['bath','snowBath'],['basin','snowWash'],['toilet','snowToilet']]){
+    await scenario(station,async({view,shot,start})=>{
+      await view('bath');const finish=await start(action,{minimum:2});await shot('rest-action-'+station);await finish();
     },{scale:1});
   }
   if(mode==='transitions')await scenario(undefined,async({v,send,shot})=>{

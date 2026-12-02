@@ -4,12 +4,13 @@ import { batchRigidParts,cube,drum,plane,softCube,type XYZ } from './ArtKit';
 import { lettering,painted,part,type LocationResources } from './LocationArt';
 import { buildFamilyCar } from './FamilyCarArt';
 import { marketCashier } from './MarketArt';
-import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
+import { SNOW_CHALET,SNOW_FLOOR,SNOW_ICE,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_SKATE_CONTACT,SNOW_MENU,snowServingPoint,snowActivity,snowHill,snowLane,snowMeal,snowWeather,snowSkateActive,snowSkateScale,snowTubeFrame,type SnowAction } from '../shared/snowValley';
 import type { Station } from '../shared/locations';
 import type { CharacterId,GameState } from '../shared/protocol';
 import { clockMinutes } from '../shared/locations';
 import { ceramicPlate,selectIndoorDish } from './MealArt';
 import { buildSnowLandscape } from './SnowValleyLandscape';
+import { buildSnowBathroom } from './SnowValleyBathroom';
 
 const wood=0x9b6240, dark=0x43332a, paper=0xf5ebd9, rock=0x5d686b, copper=0xbe8555;
 const ice=0x93c6d9;
@@ -312,13 +313,29 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     arch(fixed,[.20,.12,.2],[x,.06,z],rock,true);arch(fixed,[.084,1.55,.085],[x,.85,z],dark);
     arch(fixed,[.25,.25,.25],[x,1.68,z],0xf1ad64,true);arch(fixed,[.31,.09,.31],[x,1.84,z],dark,true);
   }
-  const hearth=SNOW_LAYOUT.hearth, fire=new THREE.Group();root.add(fire);fire.position.set(hearth.x,.21,hearth.z-1.62);
+  const hearth=SNOW_LAYOUT.hearth;
+  for(const role of roles){
+    const p=snowServingPoint('hearth',role);
+    arch(fixed,[.30,.055,.35],[p.x,p.y-.0275,p.z],wood,true);
+    arch(fixed,[.23,p.y-.07,.24],[p.x,(p.y-.07)/2,p.z],dark,true);
+    arch(fixed,[.25,.04,.27],[p.x,.025,p.z],wood,true);
+  }
+  const fire=new THREE.Group();root.add(fire);fire.position.set(hearth.x,.21,hearth.z-1.62);
   const flameMaterial=new THREE.MeshBasicMaterial({color:0xfb923b}), flameCore=new THREE.MeshBasicMaterial({color:0xffdd85});
   resources.materials.push(flameMaterial,flameCore);
+  const flameGeo=new THREE.ConeGeometry(1,1,7,2);
   for(let i=0;i<7;i++){
-    const m=new THREE.Mesh(ball,i%2?flameMaterial:flameCore);
-    m.position.set((i-3)*.10,.12+(i%3)*.074,.12);m.scale.set(.083,.24,.093);fire.add(m);
+    const m=new THREE.Mesh(flameGeo,i%2?flameMaterial:flameCore);
+    m.position.set((i-3)*.10,.16+(i%3)*.055,.12);m.scale.set(.085,.32,.10);fire.add(m);
   }
+  const emberMat=new THREE.MeshBasicMaterial({color:0xb74a27});
+  resources.materials.push(emberMat);
+  const embers=new THREE.InstancedMesh(ball,emberMat,9),emberPose=new THREE.Object3D();
+  for(let i=0;i<9;i++){
+    emberPose.position.set((i-4)*.078,.035,.16+.065*Math.sin(i*2));emberPose.scale.set(.045,.018,.062);emberPose.updateMatrix();
+    embers.setMatrixAt(i,emberPose.matrix);
+  }
+  embers.computeBoundingSphere();fire.add(embers);
   const dTable=SNOW_LAYOUT.dining;
   function table(x:number,z:number){
     arch(fixed,[1.48,.10,.65],[x,.79,z],wood,true);
@@ -328,11 +345,10 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
     arch(fixed,[.45,.014,.64],[x,.85,z],0xc8b6a0);
   }
   table(dTable.x,dTable.z);table(SNOW_LAYOUT.cafe.x,SNOW_LAYOUT.cafe.z+.30);
-  for(const [x,z,w0,d0] of [[-5.52,-9.92,2.55,.9],[-5.52,-3.15,.8,.58]]){
+  for(const [x,z,w0,d0] of [[-5.52,-9.92,2.55,.9]]){
     arch(fixed,[w0,.78,d0],[x,.42,z],0x556365,true);arch(fixed,[w0+.07,.11,d0+.04],[x,.86,z],paper,true);
     for(let i=0;i<Math.round(w0/.48);i++)arch(fixed,[.29,.033,.044],[x-w0/2+.26+i*.46,.66,z+d0*.5],copper,true);
   }
-  const {bath,toilet,shower,basin}=SNOW_LAYOUT;
   const partitions=new THREE.Group();chalet.add(partitions);
   for(const [x,z,w0,d0] of [[-11.49,-.06,4.13,.14],[-9.47,-1.19,.13,2.1],[-5.42,-.49,4.10,.14],[-7.10,-1.80,.14,2.64]]){
     arch(partitions,[w0,.77,d0],[x,.385,z],0x906044);
@@ -365,21 +381,15 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   arch(fixed,[.87,.47,.77],[-12.02,.29,-7.01],0x8a6c58,true);
   arch(fixed,[.86,.52,.21],[-12.03,.71,-7.34],0xb08574,true);
   arch(fixed,[2.45,.46,.39],[-.25,.25,-11.30],wood,true);
-  arch(fixed,[2.44,.43,.105],[-.25,.65,-11.54],wood,true);
+  // Backrest on the valley bench's south edge; residents now face the mountains.
+  arch(fixed,[2.44,.43,.105],[-.25,.65,-11.06],wood,true);
   for(const x of [2.41,4.76]){
     arch(fixed,[.97,.10,.41],[x,.43,9.62],wood,true);
     for(const dx of [-.39,.39])arch(fixed,[.08,.41,.35],[x+dx,.23,9.62],dark);
   }
   arch(fixed,[2.1,1.45,.13],[3.6,.72,9.30],dark,true);
   for(const x of [3.05,3.6,4.15])model('skate',root,[x,.77,9.57],Math.PI*.16,.90);
-  arch(fixed,[1.52,.40,.88],[bath.x,.24,bath.z],paper,true);
-  arch(fixed,[1.29,.048,.67],[bath.x,.46,bath.z],0x99cad4,true);
-  arch(fixed,[.61,.39,.67],[toilet.x,.21,toilet.z],paper,true);
-  arch(fixed,[.58,.65,.27],[toilet.x,.44,toilet.z-.28],paper,true);
-  arch(fixed,[.93,.077,.96],[shower.x,.04,shower.z],rock,true);
-  arch(fixed,[.055,1.86,.049],[shower.x+.38,1.02,shower.z-.40],copper);
-  arch(fixed,[.32,.06,.22],[shower.x+.24,1.96,shower.z-.38],copper,true);
-  arch(fixed,[.32,.051,.23],[basin.x,.92,basin.z-.04],0x748e95,true);
+  const bathroom=buildSnowBathroom(root,resources);
   for(const id of ['verdell','simba'] as const){
     const p=SNOW_PETS[id];
     arch(fixed,[.79,.16,.66],[p.bed.x,.09,p.bed.z],wood,true);
@@ -449,11 +459,29 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   batchRigidParts(fixed,true);
   const atmosphere=particleSnow(root,resources);
   const reduced=typeof window!=='undefined'&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const orderCups=new Map<CharacterId,THREE.Group>();
-  for(const role of roles){
-    const g=new THREE.Group();root.add(g);orderCups.set(role,g);
-    part(g,[.086,.126,.086],[0,.064,0],0xd4e4df,drum);
-    part(g,[.062,.015,.062],[0,.123,0],0x7d4631,drum);
+  // Bounded per-menu cache keeps geometry attached for the location disposer.
+  const orderProps=new Map<string,THREE.Group>();
+  const cupGeo=new THREE.LatheGeometry([
+    new THREE.Vector2(0,0),new THREE.Vector2(.055,0),new THREE.Vector2(.064,.025),new THREE.Vector2(.071,.115),
+    new THREE.Vector2(.067,.126),new THREE.Vector2(.058,.123),new THREE.Vector2(.052,.026),new THREE.Vector2(0,.026)
+  ],20);
+  const handleGeo=new THREE.TorusGeometry(.041,.009,6,14);
+  const cupMaterial=new THREE.MeshStandardMaterial({color:0xeee4d0,roughness:.36});
+  resources.materials.push(cupMaterial);
+  function orderProp(role:CharacterId,item:keyof typeof SNOW_MENU){
+    const key=role+':'+item,existing=orderProps.get(key);
+    if(existing)return existing;
+    const g=new THREE.Group();root.add(g);orderProps.set(key,g);
+    const d=SNOW_MENU[item];
+    if('color' in d){
+      g.add(new THREE.Mesh(cupGeo,cupMaterial));
+      const handle=new THREE.Mesh(handleGeo,cupMaterial);handle.position.set(.085,.068,0);g.add(handle);
+      part(g,[.055,.008,.055],[0,.108,0],d.color,drum);
+    }else{
+      const plate=ceramicPlate();plate.scale.setScalar(.66);g.add(plate);
+      const food=new THREE.Group();selectIndoorDish(food,d.recipe);food.scale.setScalar(.65);food.position.y=.024;g.add(food);
+    }
+    return g;
   }
 
   return {
@@ -489,7 +517,8 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
       snowman.children.forEach((child,i)=>child.visible=assembling>i);
       angel.visible=!!visit?.angel;
       fire.visible=!!visit?.fire;
-      fire.children.forEach((f,i)=>{f.scale.y=.25+.073*Math.sin(seconds*7.1+i*3);f.rotation.z=Math.sin(seconds*4+i)*.15;});
+      fire.children.forEach((f,i)=>{if(f!==embers){f.scale.y=.32+.085*Math.sin(seconds*7.1+i*3);f.rotation.z=Math.sin(seconds*4+i)*.15;}});
+      bathroom.update(seconds,roles.some(role=>sports[role]?.action==='snowShower'),roles.some(role=>sports[role]?.action==='snowBath'));
       for(const [i,r] of rings.children.entries()){const t=(seconds*.29+i/3)%1;r.scale.setScalar(.17+t*.91);}
       for(let i=0;i<8;i++){
         const flow=(seconds*.21+i/8)%1,angle=i*2.39+flow*.45;
@@ -534,12 +563,16 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
           });
           mealMeshes.set(service.dishes.join(),models);
         }
-        roles.forEach((role,i)=>{models![i].visible=service.remaining.includes(role);});
+        roles.forEach((role,i)=>{models![i].visible=service.remaining.includes(role)&&!(sports[role]&&snowActivity(sports[role]!.action).meal===service.meal);});
       }
+      for(const prop of orderProps.values())prop.visible=false;
       for(const role of roles){
-        const o=visit?.orders[role],m=orderCups.get(role)!;
-        m.visible=!!o&&o.readyAt<=now;
-        if(o){const site=SNOW_LAYOUT[o.target];m.position.set(site.x+snowLane(role)*.33,o.target==='tub'?1.02:.86,site.z+(o.target==='hearth'?.77:.12));}
+        const o=visit?.orders[role];
+        if(!o||o.readyAt>now)continue;
+        const m=orderProp(role,o.item);
+        const active=sports[role]&&snowActivity(sports[role]!.action).delivery===o.target;
+        m.visible=!active;
+        const p=snowServingPoint(o.target,role);m.position.set(p.x,p.y+.006,p.z);
       }
     },
     dispose(){

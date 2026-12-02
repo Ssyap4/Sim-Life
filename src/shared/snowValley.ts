@@ -73,6 +73,17 @@ export const SNOW_LAYOUT = {
   pets:{name:'Уголок питомцев',x:-12.32,z:-3.4,w:2.2,d:1.25,approach:{x:-9.54,z:-2.85},blocks:false},
   walk:{name:'Тропа по долине',x:-14.8,z:5.2,w:1.6,d:1.1,blocks:false},
 } as const;
+// Visual contact anchors, shared by furniture, serving props and resident poses.
+export const SNOW_REST_SURFACES={
+  hearth:{x:1.52,z:.43,y:.69},
+  tub:{x:.91,z:.77,y:1.043},
+  cafe:{x:.46,z:.30,y:.85},
+} as const;
+export function snowServingPoint(target:SnowDrinkTarget,role:CharacterId){
+  const site=SNOW_LAYOUT[target],s=SNOW_REST_SURFACES[target],side=snowLane(role);
+  return {x:site.x+(target==='tub'?s.x+side*.13:s.x*side),y:s.y,z:site.z+s.z};
+}
+export const SNOW_BATH_CONTACT={seat:.24,water:.43,rim:.58,showerHead:2.08,showerFloor:.086,basinTop:.92,toiletSeat:.47,sofaSeat:.57} as const;
 export type SnowFacility=keyof typeof SNOW_LAYOUT;
 export const snowStation=(facility:SnowFacility)=>'snow-'+facility;
 

@@ -27,3 +27,14 @@ Day overview: 178 calls / 211087 triangles / 287 geometries / 49 textures; night
 - Visible curved metal runner below each skate, role-specific size, support height corrected against the ice; boots replaced only during the actual glide. Inner hand is selected from relative positions and heading, rather than a fixed wrong side.
 - Added real-pose contact diagnostics (blade clearance, tube grip error and paired palm gap), close activity camera for browser QA, and tests for slope, mounting, blade phase and inner hands.
 - 17 winter server tests passed locally; full regression not repeated. Typecheck passed prior to final lookout framing. Sports screenshots and contact measurements still require cloud review.
+
+## Sports visual result — 46779325062
+Cloud build, four complete sports actions (pair tubing, pair skating, solo tubing for each resident) and five captures passed, no browser errors. Reviewed all five screenshots. Sampled hand-to-tube-grip distances were numerically zero; sampled paired palm target gap numerically zero, supporting skate clearances zero, lifted skate clearances approximately 6.6–6.7 mm. These are sampled rig target measurements, not exhaustive collision or wardrobe tests. The panoramic frame still looked sparse/too close and required another revision.
+
+## Chalet rest and bathroom
+- Replaced block fixtures with compact hollow ceramic bath, separate toilet rim/cistern, vanity bowl/tap/mirror, and framed shower with a single 18-segment water effect only while active.
+- Shared anchors specify bathtub seat/water/rim, shower floor and head, sofa and toilet seats, and the two serving positions on each furniture surface. Bath seat physically raised; original navigation footprints maintained.
+- Separate clothed hot-tub rest pose, not the indoor bathroom animation. Restore the pose after a delivered drink; real partner reference for fireside embrace/kiss/conversation.
+- Dedicated fireside side tables and actual tub/cafe serving positions. Ready drinks have hollow cup and handle; ordered desserts use existing food art. Bounded reusable props and hide duplicate static serving while the guest consumes the same order/meal.
+- Refined hearth flame and embers; rotated lookout bench backrest to match outward-facing seated pose and revised lookout camera again.
+- 19/19 focused tests (snow-valley and snow-rest-art), final TypeScript check and script syntax check passed. A focused rest browser capture is needed before visual acceptance; no full regression or production deployment.
