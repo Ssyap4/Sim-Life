@@ -223,6 +223,9 @@ export class Actor {
   private restTime=0;
   private gesture: SocialKind | null = null;
   private gestureTime = 0;
+  private arenaTargetPose?:{kind:'darts'|'gallery'|'archery';active:boolean;draw:number;pulse:number};
+  beginArenaTarget(kind:'darts'|'gallery'|'archery',anchor:THREE.Vector3){this.setFurniturePose('idle',anchor,Math.PI);this.snapFurnitureOffset();this.arenaTargetPose={kind,active:false,draw:0,pulse:0};const g=new THREE.Group();g.name='arena-held-'+kind;const part=(size:[number,number,number],pos:[number,number,number],color:number,ball=false)=>{const m=new THREE.Mesh(ball?orb:drum,finish(color,'fabric'));m.scale.set(...size);m.position.set(...pos);g.add(m);return m;};if(kind==='archery'){for(let i=0;i<8;i++){const a=(i/8-.5)*Math.PI,b=((i+1)/8-.5)*Math.PI,from=new THREE.Vector3(0,.39*Math.sin(a),.16*Math.cos(a)),to=new THREE.Vector3(0,.39*Math.sin(b),.16*Math.cos(b));const m=part([.024,from.distanceTo(to),.024],[0,0,0],0xc99a58);m.position.copy(from.clone().add(to).multiplyScalar(.5));m.quaternion.setFromUnitVectors(up,to.sub(from).normalize());}for(const n of ['upper','lower'])part([.006,1,.006],[0,0,0],0xf1dfb6).name=n;}else if(kind==='darts'){const shaft=part([.018,.16,.018],[0,0,.08],0xd4c9a6);shaft.rotation.x=Math.PI/2;part([.041,.055,.041],[0,0,.025],0x64b7d2);}else{part([.085,.15,.085],[0,-.045,0],0x34596d);const head=part([.075,.16,.075],[0,.02,.055],0x67c7c7);head.rotation.x=Math.PI/2;part([.055,.055,.055],[0,.02,.145],0xe8c479,true);}g.visible=false;this.figure.add(g);this.venueProp=g;}
+  syncArenaTarget(active:boolean,draw:number,release:boolean){const p=this.arenaTargetPose;if(!p)return;p.active=active;p.draw=THREE.MathUtils.clamp(draw,0,1);if(release)p.pulse=.42;}
   private gladPose?:{anchor:THREE.Vector3;side:number;balance:number;move:import('../shared/arenaGladiator').ArenaMove|null;fallen:boolean};
   beginArenaGladiator(anchor:THREE.Vector3){const side=this.id==='vlad'?-1:1;this.setFurniturePose('idle',anchor,-side*Math.PI/2);this.snapFurnitureOffset();this.gladPose={anchor:anchor.clone(),side,balance:100,move:null,fallen:false};const g=new THREE.Group(),color=this.id==='vlad'?0x71b9e0:0xe697a5;const grip=new THREE.Mesh(drum,finish(0x435361,'fabric'));grip.scale.set(.055,.24,.055);g.add(grip);const pad=new THREE.Mesh(drum,finish(color,'fabric'));pad.scale.set(.15,.43,.15);pad.position.y=.30;g.add(pad);const cap=new THREE.Mesh(orb,finish(color,'fabric'));cap.scale.set(.15,.15,.15);cap.position.y=.52;g.add(cap);g.rotation.x=Math.PI/2;g.position.set(0,-.045,.04);this.rig.wrists[1].add(g);this.venueProp=g;}
   syncArenaGladiator(balance:number,move:import('../shared/arenaGladiator').ArenaMove|null,fallen:boolean){const p=this.gladPose;if(!p)return;p.balance=balance;p.move=move;p.fallen=fallen;const anchor=p.anchor.clone();if(fallen){anchor.x+=p.side*.93;anchor.y=.35;}this.poseOffset.copy(anchor.sub(this.root.position).applyAxisAngle(up,-this.root.rotation.y));if(this.venueProp){this.venueProp.visible=!fallen;this.venueProp.rotation.x=move==='bump'?Math.PI*.82:move==='guard'?Math.PI*.32:Math.PI/2;}}
@@ -675,7 +678,7 @@ export class Actor {
     this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;this.tubeSpill=0;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
-    this.partnerGesture = null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;
+    this.partnerGesture = null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;this.arenaTargetPose=undefined;
     this.loungeSmoke.visible=this.loungeMouthpiece.visible=this.loungeHose.visible=false;
     this.activity = null;
     this.bathPrivacy.set(false);
@@ -891,7 +894,7 @@ export class Actor {
     this.hideGamepad();
     this.props.phone.visible=false;
     if(this.partnerGesture?.motion==='bedRest')this.setPose('idle');
-    this.partnerGesture=null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;
+    this.partnerGesture=null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;this.arenaTargetPose=undefined;
     this.loungeHose.visible=this.loungeMouthpiece.visible=this.loungeSmoke.visible=false;
     this.gesture=null;
     if(this.activity?.startsWith('gym'))this.setPose('idle');
@@ -1146,6 +1149,7 @@ export class Actor {
     this.activityTime += dt;
 
     if(this.partnerGesture)this.partnerGesture.time+=dt;
+    if(this.arenaTargetPose)this.arenaTargetPose.pulse=Math.max(0,this.arenaTargetPose.pulse-dt);
     if(this.arenaDancePulse){this.arenaDancePulse.time+=dt;if(this.arenaDancePulse.time>.42)this.arenaDancePulse=null;}
     const poolStep=this.poolStepTravel;this.poolStepTravel=0;
     // Timed coffee delivery must keep up with the authoritative route clock.
@@ -2271,6 +2275,12 @@ export class Actor {
         this.reach(i,pad.localToWorld(this.target.set(side*CONTROLLER_GRIP,-.01,-.069)),1,.63);
         pad.getWorldQuaternion(this.parentRotation);
         this.aimHand(i,this.handDirection.set(-side*.30,-.12,1).applyQuaternion(this.parentRotation),1);
+      }
+    } else if(this.arenaTargetPose&&this.venueProp){
+      const p=this.arenaTargetPose,g=this.venueProp,live=p.active||p.pulse>0,k=p.pulse>0?Math.sin(Math.PI*p.pulse/.42):0;g.visible=live;
+      if(live){const bow=p.kind==='archery';const grip=this.figure.localToWorld(this.target.set(bow?-.24:.23,bow?1.32:p.kind==='darts'?1.39-.08*k:1.26,bow?.42:p.kind==='darts'?.23+.23*k:.35+.08*k));this.reach(bow?0:1,grip,1,.65);this.aimHand(bow?0:1,this.handDirection.set(0,-.15,1).applyAxisAngle(up,this.root.rotation.y),1);
+        const hand=this.rig.wrists[bow?0:1].getWorldPosition(new THREE.Vector3());g.position.copy(this.figure.worldToLocal(hand));g.rotation.set(0,0,0);
+        if(bow){const pull=new THREE.Vector3(.10,0,-.035-.21*p.draw);this.reach(1,g.localToWorld(pull.clone()),1,.65);for(const [name,y] of [['upper',.39],['lower',-.39]] as const){const s=g.getObjectByName(name)!;const end=new THREE.Vector3(0,y,0),axis=pull.clone().sub(end);s.position.copy(end.add(pull).multiplyScalar(.5));s.scale.y=axis.length();s.quaternion.setFromUnitVectors(up,axis.normalize());}}
       }
     } else if(this.activity==='resortSauna'&&this.venueProp){
       // Rest, then gently fan the front of the body. The whisk stays attached to the wrist.

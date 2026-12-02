@@ -1,0 +1,15 @@
+import * as THREE from 'three';
+import {createLocation} from '../src/game/LocationScene';
+import {loadResidents} from '../src/game/BlenderCharacter';
+import {Actor} from '../src/game/Actor';
+import {stationById} from '../src/shared/locations';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(520,360);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe4e8df);
+scene.add(new THREE.HemisphereLight(0xffe6c6,0xaf8e70,1.33));const light=new THREE.DirectionalLight(0xffd4a3,1.48);light.position.set(-5,12,8);scene.add(light);
+const loc=createLocation('venue');scene.add(loc.root);const camera=new THREE.PerspectiveCamera(42,520/360,.1,100);
+const people=await loadResidents();if(!people.vlad||!people.alina)throw Error('Missing resident');
+const actors={vlad:new Actor('vlad',[0,0],people.vlad),alina:new Actor('alina',[0,0],people.alina)};for(const a of Object.values(actors))scene.add(a.root);
+const frames=document.querySelector('#frames')!;
+const advance=(n:number)=>{for(let i=0;i<n;i++)for(const a of Object.values(actors))a.update(1/60);};
+const shot=async(name:string,target:number[],eye:number[])=>{camera.position.set(...eye as [number,number,number]);camera.lookAt(...target as [number,number,number]);renderer.render(scene,camera);const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL();tile.append(img);const label=document.createElement('small');label.textContent=name;tile.append(label);frames.append(tile);await img.decode();};
+for(const kind of ['darts','gallery','archery'] as const){const s=stationById('venue','arena-'+kind)!;for(const role of ['vlad','alina'] as const){const a=actors[role],x=s.approach.x+(role==='vlad'?-1:1)*(kind==='archery'?2.30:1.03);a.root.position.set(x,0,s.approach.z);a.beginArenaTarget(kind,new THREE.Vector3(x,0,s.approach.z));a.syncArenaTarget(role==='vlad',kind==='archery'?.9:0,false);}advance(90);await shot(kind+' / ready',[s.center.x,1,s.center.z+1.6],[s.center.x+2.0,4.2,s.center.z-(kind==='archery'?4.7:2.9)]);actors.vlad.syncArenaTarget(false,0,true);actors.alina.syncArenaTarget(true,.5,false);advance(9);await shot(kind+' / release and next turn',[s.center.x,1,s.center.z+1.8],[s.center.x-2.0,4.2,s.center.z-(kind==='archery'?4.7:2.9)]);for(const a of Object.values(actors)){a.setPose('idle');if(a.root.getObjectByName('arena-held-'+kind))throw Error('Prop leak');}}document.body.dataset.contact=JSON.stringify({cleanup:true});document.body.dataset.ready='true';

@@ -442,7 +442,7 @@ export const stationById = (place: PlaceId, id: unknown) => STATIONS[place].find
 export function approachFor(station: Station, role: CharacterId): Point {
   if (station.action.kind === 'education' && station.action.room !== 'reception')
     return { x: station.approach.x + (role === 'vlad' ? -.63 : .63), z: station.approach.z + .35 };
-  if(station.action.kind==='arena-preview')return {x:station.approach.x+(role==='vlad'?-1:1)*(station.action.zone==='archery'?2.30:station.action.zone==='dance'?1.65:station.action.zone==='gladiator'?1.40:.53),z:station.approach.z};
+  if(station.action.kind==='arena-preview')return {x:station.approach.x+(role==='vlad'?-1:1)*(station.action.zone==='archery'?2.30:station.action.zone==='dance'?1.65:station.action.zone==='gladiator'?1.40:1.03),z:station.approach.z};
   if(station.action.kind==='venue'&&station.action.facility!=='reception'){
     const {x,z}=station.center,side=role==='vlad'?-1:1;
     if(station.action.facility==='venueBowling'||station.action.facility==='venueUfc')return {x:x+side*.65,z:station.approach.z};
