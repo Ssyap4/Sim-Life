@@ -21,7 +21,7 @@ import { names, type CharacterId, type GameState } from '../src/shared/protocol'
 
 import { placeObstacles } from '../src/shared/locations';
 import { GAME_MINUTES_PER_REAL_SECOND, gameMinutes } from '../src/shared/life';
-import { sampleWalk, segmentIsClear, pointIsClear, type FloorPoint, type WalkRoute } from '../src/game/navigation';
+import { sampleWalk, segmentIsClear, pointIsClear, planWalk, type FloorPoint, type WalkRoute } from '../src/game/navigation';
 import { petNavigationGeometry, planPetRoute } from '../src/game/PetNavigation';
 import { preferredPetWanderTarget } from '../src/shared/petPersonality';
 import {petBeds,petScratchers,petEquipmentRef,currentPetEquipment,petScratchPoint,
@@ -294,19 +294,19 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
         if(food.lasting)pet.foodFullUntil=Math.floor(now)+food.lasting;
       }else{pet.satiety=clamp(pet.satiety+PET_EAT_SATIETY_GAIN);pet.happiness=clamp(pet.happiness+3);}
       if(!state.petBowls[id])delete pet.bowlFood;
-    } else if (previous?.kind === 'toilet') {
+    } else if (previous?.kind === 'toilet' && previous.until<=now) {
       pet.bladder = 100;
-    } else if (previous?.kind === 'sleep' && !invalidEquipment) {
+    } else if (previous?.kind === 'sleep' && !invalidEquipment && previous.until<=now) {
       pet.energy = clamp(pet.energy + 33);
       if(previous.equipment&&previous.until<=now){const value=discoverFurniture(pet,previous.equipment.sku,random);pet.happiness=clamp(pet.happiness+[-2,0,2,5][value]);pet.energy=clamp(pet.energy+[-3,0,3,6][value]);const old=state.furnishing.placed.find(i=>i.id===pet.favoriteBedId);if(!old||value>=furniturePreference(pet,old.sku))pet.favoriteBedId=previous.equipment.id;}
     } else if (previous?.kind==='scratch' && !invalidEquipment && previous.until<=now) {
       const value=previous.equipment?discoverFurniture(pet,previous.equipment.sku,random):1;
       pet.happiness=clamp(pet.happiness+9+[-3,0,2,5][value]);
       pet.bond=clamp(pet.bond+2);
-    } else if (previous?.kind==='come' && previous.until<=now && !pet.furnitureYield) {
+    } else if (previous?.kind==='come' && previous.until<=now && !urgentInterrupt && !pet.furnitureYield && (!previous.goal||arrivesAt(previous.route,previous.goal))) {
       pet.bond=clamp(pet.bond+3);
       pet.happiness=clamp(pet.happiness+2);
-    } else if (previous?.kind==='fetch' && previous.until<=now) {
+    } else if (previous?.kind==='fetch' && previous.until<=now && !urgentInterrupt && (!previous.goal||arrivesAt(previous.route,previous.goal))) {
       pet.bond=clamp(pet.bond+5);
       pet.happiness=clamp(pet.happiness+10);
       pet.energy=clamp(pet.energy-5);
@@ -515,6 +515,14 @@ export function applyPetAction(
   const spec = PETS[id];
   const actor = next.characters[role];
   let message = '';
+  const supplyOnly=['feed','loadFeeder','buyFood'].includes(kind);
+  if(!supplyOnly&&data.routine?.manualToy&&data.routine.manualToy.owner!==role&&data.routine.until>gameMinutes(next.clock))return {ok:false,reason:'Симба уже играет со вторым хозяином'};
+  if(!supplyOnly&&data.routine?.training)return {ok:false,reason:'Дождись окончания команды'};
+  if(['play','pet','brush','treat','fishTreat','bathe','bedTogether'].includes(kind)&&['eat','toilet'].includes(data.routine?.kind??''))return {ok:false,reason:spec.name+' сейчас занят важным делом'};
+  if(['feed','loadFeeder','play','pet','brush','treat','fishTreat'].includes(kind)){
+    const target=petCarePoint(next,id,kind,role);
+    if(!target||!planWalk(actor,target,placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR))return {ok:false,reason:'Нет свободного подхода к питомцу или миске'};
+  }
 
   if(kind==='bedTogether'||kind==='leaveBed'){
     if(id!=='verdell'||next.world.places[role]!=='home'||next.world.dogWalker)return {ok:false,reason:'Верделл должен быть дома'};

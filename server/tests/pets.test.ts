@@ -175,3 +175,44 @@ test('071 leash cannot take Verdell away during a second owners care',async()=>{
   assert.equal(files.load().world.dogWalker,null);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {planLeisureRoute} from '../home';
+
+test('home background leisure cannot visit a pet away from home or performing essential care',()=>{
+ const s=initialState();
+ for(const id of ['verdell','simba'] as const){
+  s.world.groomVisit={owner:'alina',pet:id};
+  assert.equal(planLeisureRoute(s,'vlad',id),null);
+  delete s.world.groomVisit;
+  s.world.vetVisit={owner:'alina',pet:id} as NonNullable<typeof s.world.vetVisit>;
+  assert.equal(planLeisureRoute(s,'vlad',id),null);
+  delete s.world.vetVisit;
+  const p=s.pets[id];
+  p.routine={kind:'eat',target:0,startedAt:480,until:500,route:{from:p.position,path:[]}};
+  assert.equal(planLeisureRoute(s,'vlad',id),null);
+  delete p.routine;
+  assert.ok(planLeisureRoute(s,'vlad',id));
+ }
+});
+test('essential pet routines cannot be interrupted by ordinary care or treats; feeding supplies remains possible',()=>{
+ const s=initialState();
+ for(const id of ['verdell','simba'] as const){
+  for(const kind of ['eat','toilet'] as const){
+   const p=s.pets[id];p.routine={kind,target:0,startedAt:480,until:500,route:{from:p.position,path:[]}};
+   const original=structuredClone(s);
+   for(const action of ['play','pet','brush','treat'])assert.equal(applyPetAction(s,'vlad',id,action).ok,false);
+   assert.deepEqual(s,original);
+   const result=applyPetAction(s,'vlad',id,'feed');assert.ok(result.ok);
+   assert.deepEqual(result.state.pets[id].routine,p.routine);
+   assert.equal(result.state.petBowls[id],3);
+  }
+  delete s.pets[id].routine;
+ }
+});
+test('manual cat toy belongs to its current owner and cannot be replaced by another owners care',()=>{
+ const s=initialState(),p=s.pets.simba;
+ p.routine={kind:'toy',target:0,startedAt:480,until:500,route:{from:p.position,path:[]},manualToy:{owner:'alina',point:p.position}};
+ assert.equal(applyPetAction(s,'vlad','simba','brush').ok,false);
+ for(const action of ['treat','call','perch','mat','scratch','toy'])assert.equal(applyPetAction(s,'vlad','simba',action).ok,false);
+ assert.equal(applyPetAction(s,'alina','simba','pet').ok,true);
+});

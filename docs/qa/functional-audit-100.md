@@ -56,3 +56,12 @@ Remaining: legacy ordinary meal sessions do not yet share the new per-chair rese
 - Urgent physical needs in active autonomy modes interrupt background leisure before the next idle decision. Legacy OFF mode remains intentional (occasional leisure and emergency rescue); no new needs thresholds or spending behavior.
 - TypeScript and diff check passed. Six initial focused tests passed; final nine-test run passed including both-player conversation, OFF-mode compatibility, needs-mode food, urgent toilet priority, replacement route identity, manual desktop priority, replay and sale cancellation.
 - Scope: no full regression or rendered mobile verification. Background activities still use the existing estimated-travel timing, not a new arrival protocol. This phase did not modify pet care, pet collision, or routine design; those need their own review. No production deployment or real save change.
+
+## Phase 6 — pet availability and care conflicts
+
+- Home background leisure checks the same pet availability predicate in both legacy and full autonomy modes, including away pets, critical needs and existing routines.
+- Ordinary care validates an accessible approach before applying effects. Pet actions cannot interrupt eating/toilet routines or ongoing training; supplying food remains separate from direct animal care.
+- Loading feeders and filling bowls no longer mark the pet as occupied for routine cancellation in the clock loop. Existing separate stock and portion accounting remains intact.
+- Another resident cannot redirect a cat owned by an active manual toy session through ordinary care or route commands. The current owner retains control. Interrupted/invalid routine rewards are further guarded by completion and route destination checks.
+- TypeScript passed. Initial five-file pet regression 23/23, new regressions 3/3, additional six-file bath/bed/toys/furniture/occupancy run 26/26, final four-file regression after ownership change 23/23. Runs overlap, not full regression.
+- Remaining: rendered mobile inspection of owner/pet contact, walk and resort interactions; pet autonomous route timing and feeder concurrency beyond covered tests. No changes to Simba resident collision, pet models, or actual household data. No production deployment.

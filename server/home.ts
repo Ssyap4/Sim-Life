@@ -8,6 +8,7 @@ import { meeting, placeObstacles } from '../src/shared/locations';
 import { planWalk, type WalkRoute } from '../src/game/navigation';
 import { canFurniturePerform, furnitureUseLocation } from '../src/shared/furnitureUse';
 import { petCarePoint } from './pets';
+import { autoPetAvailable } from '../src/shared/fullAutonomy';
 import { evaluateTask } from './tasks';
 
 const selfCare: Record<Exclude<VitalNeed, 'hunger'>, ActionId> = {
@@ -41,7 +42,8 @@ export function planLeisureRoute(state: GameState, role: CharacterId, activity: 
     }
     return null;
   }
-  const target=activity==='chat'?meeting('home',role):petCarePoint(state,activity);
+  if(activity!=='chat'&&!autoPetAvailable(state,activity))return null;
+  const target=activity==='chat'?meeting('home',role):petCarePoint(state,activity,undefined,role);
   return target?planWalk(state.characters[role],target,
     placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR):null;
 }

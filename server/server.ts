@@ -515,7 +515,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     protectNeeds(next.state);
     const occupiedPets = new Set<PetId>();
     for (const { plan } of running.values()) {
-      if (plan.command.type === 'pet_action') occupiedPets.add(plan.command.pet);
+      if (plan.command.type === 'pet_action'&&!['feed','loadFeeder'].includes(plan.command.action)) occupiedPets.add(plan.command.pet);
       if (plan.command.type === 'local_activity'&&isSnowAction(plan.command.action)&&plan.resource==='pet:verdell')occupiedPets.add('verdell');
     }
     for (const { activity } of leisure.values()) if (activity === 'verdell' || activity === 'simba') occupiedPets.add(activity);
@@ -777,6 +777,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         oldOptions.splice(oldOptions.indexOf('computer'),1);
       if(!state.world.dogWalker)oldOptions.push('verdell');
       const oldChoices=oldOptions.filter(activity=>
+        (activity!=='verdell'&&activity!=='simba'||autoPetAvailable(state,activity))&&
         ![...leisure.values()].some(current=>current.activity===activity)&&
         !(activity==='computer'&&(['vlad','alina'] as const).some(role=>workReserves(role,'desk')))&&
         !homeTasks.reserved(activity==='tv'?'tv':activity==='computer'?'desk':'pet:'+activity)&&
@@ -857,7 +858,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       let idleStarted=false;
       for(const activity of ordered){
         if(activity==='computer'&&(!serviceAvailable(state.billing,'internet',clockMinutes(state.clock))||(['vlad','alina'] as const).some(role=>workReserves(role,'desk'))))continue;
-        if(activity==='verdell'&&state.world.dogWalker)continue;
+        if((activity==='verdell'||activity==='simba')&&!autoPetAvailable(state,activity))continue;
         const resource=activity==='tv'?'tv':activity==='computer'?'desk':'pet:'+activity;
         if([...leisure.values()].some(current=>current.activity===activity)||
            homeTasks.reserved(resource)||
