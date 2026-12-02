@@ -1,3 +1,4 @@
+import {skillRank} from '../src/shared/education';
 import {isSalonStep,salonStepIdentity} from '../src/shared/salon';
 import {snowTrip,snowCheckout,snowLocalActivity} from './snowValley';
 import {SNOW_PASSES,isSnowPass,isSnowAction,type SnowPass,snowMeal,snowScore,snowActivity,snowNeedsDog,newSnowTubeRun,snowTubeResult} from '../src/shared/snowValley';
@@ -17,7 +18,7 @@ import {activeHomeWork,workCoffeeChoices,workCompanionChoices} from '../src/shar
 import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,type SpaAction} from '../src/shared/spa';
 import {addLedger as spaLedger} from '../src/shared/economy';
 import {advancePetHealth} from '../src/shared/health';
-import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
+import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,fitnessCoachSaunaReady,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
 import {applySpeaker,type SpeakerCommand} from '../src/shared/speaker';
 import {dustRoute} from '../src/shared/dustRoute';
 import {isNotebookDesk} from '../src/shared/furniture';
@@ -1046,7 +1047,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const bedRoutine=state.pets.verdell.routine;
       const result = salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity?{ok:false as const,reason:'Запись клиентки изменилась — начни этап заново'}:snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
       if (!result.ok) {
-        if(plan.fitnessProgram)clearQueue(role);
+        const skipSauna=plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessSauna';
+        if(plan.fitnessProgram&&!skipSauna)clearQueue(role);
+        if(skipSauna)setTimeout(()=>startNextQueued(role),0);
         if(bath||assisted){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
         all({ type: 'task_ended', role, taskId: id, outcome: 'failed', message: result.reason });
         return;
@@ -1232,7 +1235,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const blocked=new Set<string>();
     for(const [r,t] of running)if(r!==role&&t.plan.resource?.startsWith('fitness:'))blocked.add(t.plan.resource.slice(8));
     for(const [r,queue] of queuedTasks)if(r!==role)for(const e of queue)if(e.plan?.resource?.startsWith('fitness:'))blocked.add(e.plan.resource.slice(8));
-    const stations=fitnessCoachStations(coach.focus,role,blocked);
+    const visit=Math.max(0,10-Math.ceil((coach.until-clockMinutes(state.clock))/1440));
+    const stations=fitnessCoachStations(coach.focus,role,blocked,visit,skillRank(state.education.characters[role].xp.fitness).level);
     if(!stations.length)return;
     const selected=fitnessCoachExerciseBudget(state,role,stations,id=>{const s=stationById('fitness',id);return s?.action.kind==='fitness'?s.action.facility:undefined;});
     if(!selected.length)return;
@@ -1240,7 +1244,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(!mat)return;
     const stages: {station:string;action:import('../src/shared/locations').LocalActivity}[]=[{station:mat,action:'fitnessWarmup'}];
     for(const [i,station] of selected.entries()){stages.push({station,action:'fitnessTrain'});if(i===0&&selected.length>1)stages.push({station,action:'fitnessCoachWater'});}
-    stages.push({station:mat,action:'fitnessCooldown'},{station:role==='vlad'?'fitness-shower-v':'fitness-shower-a',action:'fitnessShower'});
+    stages.push({station:mat,action:'fitnessCooldown'},{station:'fitness-sauna',action:'fitnessSauna'},{station:role==='vlad'?'fitness-shower-v':'fitness-shower-a',action:'fitnessShower'});
     const plans=stages.map(step=>planTask({type:'local_activity',...step}));
     if(plans.some(p=>!p))return;
     const tagged=plans.map(p=>({...p!,fitnessProgram:coach.focus,coached:true,label:'Тренер · '+p!.label}));
@@ -1268,6 +1272,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const next=tasks.shift()!;
     if(!tasks.length)queuedTasks.delete(role);
     publishQueue(role);
+    if(next.plan?.coached&&next.plan.command.type==='local_activity'&&next.plan.command.action==='fitnessSauna'&&!fitnessCoachSaunaReady(state,role)){all({type:'world_event',role,message:'Сауна пропущена: восстановление или уже посещена сегодня. Следующий этап — душ.'});setTimeout(()=>startNextQueued(role),0);return;}
     if(next.sleep)startSleepRequest(role,socket,next.sleep);
     else if(next.plan){beginTask(role,socket,next.plan);if(next.plan.fitnessProgram&&!running.has(role))clearQueue(role);}
     // Invalid or stale queued work never strands later valid requests.

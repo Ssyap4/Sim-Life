@@ -16,7 +16,7 @@ import {SALON_SERVICES,SALON_STEP_LABELS,isSalonStep,salonStepStation,salonDenia
 import {applySalon,finishSalon} from './salon';
 import {BARBER_SERVICES,isBarberAction,barberSlots,barberDenial,finishBarber} from '../src/shared/barber';
 import {VET_SERVICES,isVetAction,vetAvailable,completeVetService,isHealthPet,setVetBooking,takeVetMedicine,familyCare,CLINIC_SERVICES,isClinicAction,clinicAvailable,completeClinicService,medicinePrice,healthBookingSlots,setHealthBooking,takeGameMedicine} from '../src/shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,isFitnessCoachStage,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,SAUNA_PRICE,type FitnessPass} from '../src/shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,isFitnessCoachStage,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,fitnessSaunaPrice,type FitnessPass} from '../src/shared/fitness';
 import {skillRank} from '../src/shared/education';
 import { PURCHASABLE_FURNITURE } from '../src/shared/furniture';
 import { toyProduct,toyOwned } from '../src/shared/petToys';
@@ -979,12 +979,12 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
   }
   if(action==='fitnessSauna'){
     if(place!=='fitness'||!fitnessAccess(source,role))return fail('Сначала оплати посещение клуба');
-    if(source.money<SAUNA_PRICE)return fail('Недостаточно денег');
+    const price=fitnessSaunaPrice(source,role);if(source.money<price)return fail('Недостаточно денег');
     if(fitnessProfile(source,role).saunaDay===source.clock.day)return fail('Сегодня ты уже посещал сауну');
     if(source.characters[role].energy<20||source.characters[role].hunger<20)return fail('Сначала отдохни и поешь');
     const next=structuredClone(source),profile=(next.world.fitness??=initialFitness())[role];
     profile.saunaDay=source.clock.day;profile.fatigue=Math.max(0,profile.fatigue-35);
-    next.money-=SAUNA_PRICE;addLedger(next,role,'expense','services',SAUNA_PRICE,'PULSE · Сауна');
+    if(price){next.money-=price;addLedger(next,role,'expense','services',price,'PULSE · Сауна');}
     const c=next.characters[role];c.comfort=Math.min(100,c.comfort+30);c.mood=Math.min(100,c.mood+15);
     return done(next,'Сауна · восстановление и комфорт');
   }

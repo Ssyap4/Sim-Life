@@ -63,7 +63,7 @@ import {salonRequestList,SALON_REQUEST_SOURCES,salonContactLimit,salonUnservedCo
 import {GENERATED_GOALS,generatedSalonClient} from './shared/salonGenerated';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,SAUNA_PRICE,type FitnessPass} from './shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
 function button(label: string, click: () => void, disabled = false) {
   const node = element('button', 'action-button', label);
   node.type = 'button';
@@ -676,7 +676,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(element('strong','','Программы тренировок'));
         for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const p=FITNESS_PROGRAMS[id];options.append(button(p.name+' · '+p.stations.length+' упр.',()=>{if(send({type:'fitness_program',program:id}))close();},!fitnessAccess(place,role)));}
       }else if(station.action.facility==='sauna'){
-        options.append(element('small','','20 игровых минут · восстановление и комфорт'),local('Посетить сауну · '+formatRub(SAUNA_PRICE),'fitnessSauna'));
+        options.append(element('small','','20 игровых минут · восстановление и комфорт'),local('Посетить сауну · '+(fitnessSaunaPrice(place,role)?formatRub(fitnessSaunaPrice(place,role)):'включено'),'fitnessSauna'));
       }else if(station.action.facility==='bar'){
         for(const [id,item] of Object.entries(FITNESS_BAR))options.append(local(item.name+' · '+formatRub(item.price),id as FitnessBarAction));
       }else if(fitnessCareAction(station.action.facility)){

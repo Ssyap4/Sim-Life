@@ -1538,6 +1538,16 @@ export class Actor {
         case 'gymCurl': {
           const curl=(1+Math.sin(a*3))/2;leftY=rightY=-.51+.55*curl;leftZ=rightZ=.11+.13*curl;armSpread=.08;break;
         }
+        case 'gymWarmup': {
+          const cycle=a%8;
+          if(cycle<4){const swing=Math.sin(a*2.7);leftY=-.32+.25*swing;rightY=-.32-.25*swing;leftZ=.30+.12*swing;rightZ=.30-.12*swing;armSpread=.22;lean=.025;crouch=.025*(1+Math.cos(a*5.4));}
+          else{const roll=.5+.5*Math.sin(a*1.6);leftY=rightY=-.34+.55*roll;leftZ=rightZ=.14+.10*roll;armSpread=.35+.26*roll;lean=.05;}
+          break;
+        }
+        case 'gymCooldown': {
+          const hold=Math.sin(a*.72);leftY=.02+.32*Math.max(0,hold);rightY=.02+.32*Math.max(0,-hold);leftZ=rightZ=.10;armSpread=.45;lean=.15+.055*Math.cos(a*.72);gaze=.06;
+          break;
+        }
         case 'gymStretch': {
           const wave=Math.sin(a*.85);leftY=rightY=.28+.12*wave;leftZ=rightZ=.12;armSpread=.38;lean=.10+.10*wave;break;
         }
@@ -2161,6 +2171,8 @@ export class Actor {
         const cycling=this.activity==='gymCycle';
         foot.y+=Math.max(0,Math.sin(phase))*(cycling?.13:.17);
         foot.z+=Math.cos(phase)*(cycling?.13:this.activity==='gymRun'?.24:.10);
+      }else if(this.activity==='gymWarmup'&&a%8<4){
+        const phase=a*5.4+i*Math.PI;foot.y+=.10*Math.max(0,Math.sin(phase));foot.z+=.08*Math.cos(phase);
       }else if(this.activity==='gymLeg'){
         const extension=(1+Math.sin(a*2.7))/2;
         foot.y+=.18*extension;foot.z+=.24*extension;

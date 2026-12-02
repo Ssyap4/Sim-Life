@@ -122,7 +122,7 @@ test('maximal fitness improves passive needs, sleeping and household work; inact
  assert.equal(aged.education.characters.vlad.xp.fitness,s.education.characters.vlad.xp.fitness);
 });
 
-import {FITNESS_PROGRAMS,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,type FitnessCoachId} from '../../src/shared/fitness';
+import {FITNESS_PROGRAMS,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,fitnessSaunaPrice,fitnessCoachSaunaReady,type FitnessCoachId} from '../../src/shared/fitness';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
@@ -142,12 +142,13 @@ test('all compact programs contain only valid beginner-friendly stations',()=>{
   }
  }
 });
-async function gymClient(fn:(send:(o:object)=>void,take:<K extends ServerPacket['type']>(kind:K,where?:(e:Extract<ServerPacket,{type:K}>)=>boolean)=>Promise<Extract<ServerPacket,{type:K}>>)=>Promise<void>,paid=true,coached?:FitnessCoachId){
+async function gymClient(fn:(send:(o:object)=>void,take:<K extends ServerPacket['type']>(kind:K,where?:(e:Extract<ServerPacket,{type:K}>)=>boolean)=>Promise<Extract<ServerPacket,{type:K}>>)=>Promise<void>,paid=true,coached?:FitnessCoachId,alreadySauna=false){
  const dir=mkdtempSync(join(tmpdir(),'pulse-program-'));const files=openServerFiles(dir);
  const s=initialState();s.world.places.vlad='fitness';s.world.carDriver='vlad';s.world.fitness=initialFitness();
  if(paid)s.world.fitness.vlad.until=clockMinutes(s.clock)+1440;
  if(coached){s.money=100000;const bought=applyWorld(s,'vlad',{type:'fitness_coach_pass',focus:coached});if(!bought.ok)assert.fail(bought.reason);Object.assign(s,bought.state);}
  Object.assign(s.characters.vlad,doorwayArrival('fitness','district','vlad'),{energy:100,hunger:100,hygiene:100});
+ if(alreadySauna)s.world.fitness!.vlad.saunaDay=s.clock.day;
  files.save(s);
  const server=await startServer({port:0,dataDir:dir,taskTimeScale:.015,...(coached?{lifeClock:{now:()=>0,tickMs:80}}:{}),autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
@@ -268,10 +269,10 @@ test('all coached programs use real beginner exercises and assign different equi
   for(const key of [...a,...b]){const station=stationById('fitness',key);assert.ok(station?.action.kind==='fitness'&&fitnessExercise(station.action.facility)?.minLevel===0);}
  }
 });
-test('paid coaching automatically runs the full seven-stage visit with arrival acknowledgements and no extra charge',async()=>{
+test('paid coaching automatically runs the full eight-stage visit with arrival acknowledgements and no extra charge',async()=>{
  await gymClient(async(send,take)=>{
-  const ids=fitnessCoachStations('strength','vlad'),stages=['fitnessWarmup','fitnessTrain','fitnessCoachWater','fitnessTrain','fitnessTrain','fitnessCooldown','fitnessShower'];
-  const stations=['fitness-mat-a',ids[0],ids[0],ids[1],ids[2],'fitness-mat-a','fitness-shower-v'];
+  const ids=fitnessCoachStations('strength','vlad'),stages=['fitnessWarmup','fitnessTrain','fitnessCoachWater','fitnessTrain','fitnessTrain','fitnessCooldown','fitnessSauna','fitnessShower'];
+  const stations=['fitness-mat-a',ids[0],ids[0],ids[1],ids[2],'fitness-mat-a','fitness-sauna','fitness-shower-v'];
   for(const [i,action] of stages.entries()){
    const task=await take('task_started',p=>p.command.type==='local_activity'&&p.command.action===action&&p.command.station===stations[i]);
    assert.ok(task.label.includes('Тренер'));assert.equal(task.arrivalGroup,-task.taskId);
@@ -282,7 +283,7 @@ test('paid coaching automatically runs the full seven-stage visit with arrival a
   const final=await take('snapshot',p=>fitnessProfile(p.state,'vlad').workouts===3&&p.state.characters.vlad.hygiene===100);
   assert.equal(final.state.money,100000-FITNESS_COACH_PASSES.strength.price);
   assert.equal(fitnessProfile(final.state,'vlad').coach?.startedDay,final.state.clock.day);
-  assert.ok(final.state.education.characters.vlad.xp.fitness>0);
+  assert.ok(final.state.education.characters.vlad.xp.fitness>0);assert.equal(fitnessProfile(final.state,'vlad').saunaDay,final.state.clock.day);
  },true,'strength');
 });
 test('coached load adapts to needs without selecting too much fatigue',()=>{
@@ -293,5 +294,10 @@ test('coached load adapts to needs without selecting too much fatigue',()=>{
  s.characters.vlad.energy=20;assert.equal(fitnessCoachExerciseBudget(s,'vlad',ids,facility).length,0);
 });
 test('cancelling coached training clears the queue and does not restart the same day',async()=>{
- await gymClient(async(send,take)=>{const first=await take('task_started');assert.equal(first.arrivalGroup,-first.taskId);await take('task_queue',p=>p.tasks.length===6);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);},true,'endurance');
+ await gymClient(async(send,take)=>{const first=await take('task_started');assert.equal(first.arrivalGroup,-first.taskId);await take('task_queue',p=>p.tasks.length===7);send({type:'cancel_task',taskId:first.taskId});await take('task_ended',p=>p.taskId===first.taskId&&p.outcome==='cancelled');await take('task_queue',p=>p.tasks.length===0);const snapshot=await take('snapshot',p=>fitnessProfile(p.state,'vlad').coach?.startedDay===p.state.clock.day);assert.equal(fitnessCoachReady(snapshot.state,'vlad'),false);},true,'endurance');
 });
+
+test('sauna is included for all personal passes, once per day; ordinary passes still cost 500',()=>{for(const focus of Object.keys(FITNESS_COACH_PASSES) as FitnessCoachId[]){let s=initialState();s.money=100000;const bought=applyWorld(s,'vlad',{type:'fitness_coach_pass',focus});if(!bought.ok)assert.fail(bought.reason);s=bought.state;s.world.places.vlad='fitness';Object.assign(s.characters.vlad,approachFor(stationById('fitness','fitness-sauna')!,'vlad'),{energy:80,hunger:80});const before=s.money;s.world.fitness!.vlad.fatigue=50;assert.equal(fitnessSaunaPrice(s,'vlad'),0);assert.equal(fitnessSaunaPrice(s,'alina'),500);assert.ok(fitnessCoachSaunaReady(s,'vlad'));const done=localActivity(s,'vlad','fitnessSauna','fitness-sauna');if(!done.ok)assert.fail(done.reason);assert.equal(done.state.money,before);assert.equal(done.state.world.fitness!.vlad.fatigue,15);assert.equal(fitnessCoachSaunaReady(done.state,'vlad'),false);assert.equal(localActivity(done.state,'vlad','fitnessSauna','fitness-sauna').ok,false);s.characters.vlad.energy=25;assert.equal(fitnessCoachSaunaReady(s,'vlad'),false);}});
+test('coach rotates machines and unlocks advanced crossover only at the configured skill',()=>{const beginner=fitnessCoachStations('strength','vlad',new Set(),2,0),advanced=fitnessCoachStations('strength','vlad',new Set(),2,4);assert.notDeepEqual(beginner,fitnessCoachStations('strength','vlad'));assert.ok(!beginner.includes('fitness-crossover'));assert.ok(advanced.includes('fitness-crossover'));});
+
+test('already used sauna is skipped and coached shower still completes',async()=>{await gymClient(async(send,take)=>{const expected=['fitnessWarmup','fitnessTrain','fitnessCoachWater','fitnessTrain','fitnessTrain','fitnessCooldown','fitnessShower'];for(const action of expected){const t=await take('task_started',p=>p.command.type==='local_activity'&&p.command.action===action);send({type:'pair_arrival',taskId:t.taskId,group:t.arrivalGroup});await take('task_active',p=>p.taskId===t.taskId);await take('task_ended',p=>p.taskId===t.taskId&&p.outcome==='completed');}await take('world_event',p=>p.message.includes('Сауна пропущена'));const final=await take('snapshot',p=>fitnessProfile(p.state,'vlad').workouts===3&&p.state.characters.vlad.hygiene===100);assert.equal(final.state.money,100000-FITNESS_COACH_PASSES.strength.price);},true,'strength',true);});

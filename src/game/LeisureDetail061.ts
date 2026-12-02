@@ -89,7 +89,7 @@ export function addLeisureDetail(root:THREE.Group,place:PlaceId,resources:Locati
   const bar=STATIONS.fitness.find(s=>s.id==='fitness-bar')!;
   labels.push({position:[bar.center.x,1.48,bar.center.z+.04],size:[2.02,.52],title:'FIT BAR',lines:lines(Object.values(FITNESS_BAR).slice(0,3)),color:'#4c716b',angle:Math.PI});
   for(let i=0;i<4;i++)bottle(bar.center.x-.65+i*.23,1.02,bar.center.z-.18,[0x97c6d6,0xe7b57a,0xe5e0cb,0x91b69d][i]);
-  labels.push({position:[7.1,2.18,2.20],size:[1.82,.38],title:'САУНА · '+rub(SAUNA_PRICE),lines:[],color:'#806c56'});
+  labels.push({position:[7.1,2.18,2.20],size:[1.82,.38],title:'САУНА',lines:[rub(SAUNA_PRICE)+' · с тренером включена'],color:'#806c56'});
  }else if(place==='spa'){
   board([-6.2,1.8,-6.69],[3.15,.88],'LAGUNA SPA',lines(Object.values(SPA_PASSES)),'#557c70');
   board([2.85,1.8,-6.69],[2.55,.76],'РЕЛАКС',['Массаж · '+rub(SPA_MASSAGE_PRICE),'Бассейн · джакузи · сауна'],'#638879');

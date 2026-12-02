@@ -25,16 +25,19 @@ export const initialFitness=():FitnessState=>({vlad:{until:0,fatigue:0,saunaDay:
 export function fitnessProfile(s:GameState,r:CharacterId){return s.world.fitness?.[r]??initialFitness()[r]}
 export const fitnessAccess=(s:GameState,r:CharacterId)=>fitnessProfile(s,r).until>gameMinutes(s.clock)||!!fitnessProfile(s,r).visit&&s.world.places[r]==='fitness';
 export const SAUNA_PRICE=500;
+export function fitnessSaunaPrice(s:GameState,r:CharacterId){return activeFitnessCoach(s,r)?0:SAUNA_PRICE;}
+export function fitnessSaunaReady(s:GameState,r:CharacterId){const c=s.characters[r];return fitnessAccess(s,r)&&fitnessProfile(s,r).saunaDay!==s.clock.day&&c.energy>=20&&c.hunger>=20;}
+export function fitnessCoachSaunaReady(s:GameState,r:CharacterId){return !!activeFitnessCoach(s,r)&&fitnessSaunaReady(s,r)&&s.characters[r].energy>=30&&s.characters[r].hunger>=25;}
 export function activeFitnessCoach(s:GameState,r:CharacterId){const c=fitnessProfile(s,r).coach;return c&&c.until>gameMinutes(s.clock)?c:undefined;}
 export function fitnessCoachReady(s:GameState,r:CharacterId){const coach=activeFitnessCoach(s,r),p=fitnessProfile(s,r),c=s.characters[r];return !!coach&&coach.startedDay!==s.clock.day&&s.world.places[r]==='fitness'&&fitnessAccess(s,r)&&c.energy>=45&&c.hunger>=40&&p.fatigue<=55;}
 // Each slot has interchangeable exercises; choose unoccupied equipment before committing.
 const COACH_ROUTES:Record<FitnessCoachId,readonly (readonly string[])[]>={
- strength:[['fitness-legpress','fitness-legextension'],['fitness-chestpress','fitness-dumbbells'],['fitness-latpull','fitness-seatedrow']],
+ strength:[['fitness-legpress','fitness-legextension','fitness-legcurl'],['fitness-chestpress','fitness-dumbbells'],['fitness-latpull','fitness-seatedrow']],
  endurance:[['fitness-treadmill-a','fitness-treadmill-b'],['fitness-bike','fitness-elliptical'],['fitness-rower','fitness-stepper']],
  agility:[['fitness-bike','fitness-elliptical'],['fitness-stepper','fitness-rower'],['fitness-mat-a','fitness-mat-b']],
  balanced:[['fitness-treadmill-a','fitness-treadmill-b'],['fitness-legpress','fitness-legextension','fitness-chestpress'],['fitness-mat-a','fitness-mat-b']]
 };
-export function fitnessCoachStations(focus:FitnessCoachId,role:CharacterId,busy:ReadonlySet<string>=new Set()):string[]{const chosen:string[]=[];for(const slot of COACH_ROUTES[focus]){const candidates=role==='alina'?[...slot].reverse():slot;const id=candidates.find(id=>!busy.has(id)&&!chosen.includes(id));if(!id)return [];chosen.push(id);}return chosen;}
+export function fitnessCoachStations(focus:FitnessCoachId,role:CharacterId,busy:ReadonlySet<string>=new Set(),visit=0,level=0):string[]{const chosen:string[]=[];for(const [i,slot] of COACH_ROUTES[focus].entries()){let candidates=role==='alina'?[...slot].reverse():[...slot];if(visit>0){const offset=(visit+i)%candidates.length;candidates=[...candidates.slice(offset),...candidates.slice(0,offset)];}if(level>=4&&visit%3===2&&focus==='strength'&&i===2)candidates.unshift('fitness-crossover');const id=candidates.find(id=>!busy.has(id)&&!chosen.includes(id));if(!id)return [];chosen.push(id);}return chosen;}
 export function validFitness(v:unknown):v is FitnessState{
   if(!v||typeof v!=='object')return false;
   const state=v as FitnessState;
@@ -51,7 +54,7 @@ export type FitnessStats=Record<FitnessAxis,number>;
 export const emptyFitnessStats=():FitnessStats=>({strength:0,endurance:0,flexibility:0,recovery:0});
 export function fitnessStats(s:GameState,r:CharacterId):FitnessStats{return fitnessProfile(s,r).stats??emptyFitnessStats()}
 export const fitnessForm=(s:GameState,r:CharacterId)=>Object.values(fitnessStats(s,r)).reduce((a,b)=>a+b,0)/4;
-export type FitnessMotion='gymRun'|'gymCycle'|'gymRow'|'gymPress'|'gymPull'|'gymSquat'|'gymCurl'|'gymStretch'|'gymStep'|'gymLeg';
+export type FitnessMotion='gymRun'|'gymCycle'|'gymRow'|'gymPress'|'gymPull'|'gymSquat'|'gymCurl'|'gymStretch'|'gymWarmup'|'gymCooldown'|'gymStep'|'gymLeg';
 type Exercise={name:string;minutes:number;axis:FitnessAxis;motion:FitnessMotion;fatigue:number;minLevel:number};
 export const FITNESS_EXERCISES:Record<string,Exercise>={
  treadmill:{name:'Бег на дорожке',minutes:15,axis:'endurance',motion:'gymRun',fatigue:14,minLevel:0},

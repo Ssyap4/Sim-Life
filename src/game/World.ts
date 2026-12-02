@@ -2055,13 +2055,13 @@ export class World {
           else actor.faceTowards(new THREE.Vector3(x,0,z));
           actor.playDomesticActivity(e.motion);
         }
-        if(command.action==='fitnessWarmup'||command.action==='fitnessCooldown'){actor.setFurniturePose('idle',new THREE.Vector3(station.center.x,.04,station.center.z),0);actor.playDomesticActivity('gymStretch');}
-        if(command.action==='fitnessCoachWater'){actor.faceTowards(new THREE.Vector3(station.center.x,0,station.center.z));actor.playDomesticActivity('tea');}
+        if(command.action==='fitnessWarmup'||command.action==='fitnessCooldown'){actor.setFurniturePose('idle',new THREE.Vector3(station.center.x,.04,station.center.z),0);actor.playDomesticActivity(command.action==='fitnessWarmup'?'gymWarmup':'gymCooldown');}
+        if(command.action==='fitnessCoachWater'){actor.faceTowards(new THREE.Vector3(station.center.x,0,station.center.z));actor.playResortDrink(0xb8dbed,false,'lemonade');}
         if(command.action==='fitnessLocker')actor.setFurniturePose('sit',new THREE.Vector3(station.center.x,role==='vlad'?-.25:-.20,station.center.z+.31),0);
         if(command.action==='fitnessShower'){actor.setFurniturePose('idle',new THREE.Vector3(station.center.x,.10,station.center.z-.2),Math.PI);actor.playDomesticActivity('shower');}
         if(command.action==='fitnessToilet'){actor.setFurniturePose('sit',new THREE.Vector3(station.center.x-.38,role==='vlad'?-.29:-.24,station.center.z-.06),0);actor.playDomesticActivity('toilet');}
         if(fitnessBarItem(command.action)){actor.faceTowards(new THREE.Vector3(station.center.x,0,station.center.z));actor.playDomesticActivity('tea');}
-        if(command.action==='fitnessSauna')actor.setFurniturePose('sit',new THREE.Vector3(station.center.x+(role==='vlad'?-.43:.43),role==='vlad'?-.15:-.10,station.center.z-.52),0);
+        if(command.action==='fitnessSauna'){actor.setSpaSeat(station.center.x+(role==='vlad'?-.43:.43),station.center.z-.52,.62,0);actor.playDomesticActivity('resortSauna');}
         if (command.action === 'exercise') actor.playDomesticActivity('stretch');
         if (command.action === 'unpack') actor.playDomesticActivity('tidy');
         if(isParkDogAction(command.action)){
@@ -4592,7 +4592,7 @@ export class World {
       for(const [id,group] of this.remote.stations){
         const belt=this.stableParts.get(group,'PULSE belt'),crank=this.stableParts.get(group,'PULSE crank'),stack=this.stableParts.get(group,'PULSE stack');
         const station=stationById('fitness',id)!;
-        if(station.action.kind!=='fitness'||!belt&&!crank&&!stack&&!group.userData.fitnessGrip&&!['elliptical','stepper'].includes(station.action.facility))continue;
+        if(station.action.kind!=='fitness'||!belt&&!crank&&!stack&&!group.userData.fitnessGrip&&!group.userData.fitnessCross&&!['elliptical','stepper'].includes(station.action.facility))continue;
         const role=roles.find(r=>{const actor=this.actors[r],pos=approachFor(station,r);return actor.root.visible&&actor.audioMotion().activity?.startsWith('gym')&&Math.hypot(actor.root.position.x-pos.x,actor.root.position.z-pos.z)<.75;});
         const t=role?this.actors[role].audioMotion().activityTime:0;
         animateFitnessGrip(group,station.action.facility,t,!!role);
