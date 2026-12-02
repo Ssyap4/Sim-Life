@@ -723,7 +723,8 @@ export class PetActor {
     const dogBedNap=this.dogBed?THREE.MathUtils.smoothstep(this.dogBedProgress,.78,1):0;
     this.napWeight=THREE.MathUtils.damp(this.napWeight,this.routine==='sleep'?settled:0,7,dt);
     const sleeping = Math.max(this.napWeight,curled*.92,dogBedNap);
-    const restPhase=petRestPhase(this.settled,Math.max(sleeping,lookout),!dog,lookout>.5);
+    // Keep authored landing/contact poses intact until fully settled.
+    const restPhase=petRestPhase(this.settled,Math.max(sleeping,lookout)*(surface?THREE.MathUtils.smoothstep(this.settled,3,5):1),!dog,lookout>.5);
     performance.headPitch+=restPhase.headPitch;performance.headYaw+=restPhase.headYaw;
     performance.headRoll+=restPhase.headRoll;performance.eye+=restPhase.eye;performance.ear+=restPhase.ear;
     const dream=petDreamMotion(this.clock,sleeping,this.id==='simba'?5:0);
@@ -998,7 +999,7 @@ export class PetActor {
       // A real curled cat is a skeletal pose, not a stretched walking mesh.
       // Keep the silhouette recognizable; the bones do the actual tucking.
       this.body.scale.set(1,
-        1+((restPreset?.height??1)-1)*restWeight+restPhase.breath,
+        1+((restPreset?.height??1)-1)*restWeight+(surface?0:restPhase.breath),
         1+((restPreset?.length??1)-1)*restWeight);
       // Rock back onto the hind paws so the forelegs can reach up the post.
       // Gentle spinal side-rest, not a full body roll: a 40° roll made
@@ -1027,7 +1028,7 @@ export class PetActor {
         this.root.worldToLocal(this.perchLocal);
         this.body.position.x=this.perchLocal.x*horizontal;
         this.body.position.z=this.perchLocal.z*horizontal;
-        this.body.position.y+=this.perchLocal.y*vertical+airborne*.31;
+        this.body.position.y+=this.perchLocal.y*vertical+airborne*.31+(.025/this.root.scale.y)*perched;
         const forward=surface.yaw-this.root.rotation.y;
         this.body.rotation.y=perchBodyYaw(phase,forward,restPreset?.yaw??(surface.kind==='curl'?Math.PI/2:0),descending&&this.leavingPerchWasSettled);
         this.body.rotation.x+=airborne*(.12-phase*.26);

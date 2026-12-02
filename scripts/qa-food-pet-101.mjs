@@ -9,6 +9,7 @@ import {growthMinutes} from '../src/shared/garden.ts';
 import {clockAt,gameMinutes} from '../src/shared/life.ts';
 import {weatherAt} from '../src/shared/weather.ts';
 import {PET_IDS} from '../src/shared/pets.ts';
+import {catPerchCandidates} from '../src/shared/CatPerches.ts';
 import {startPetPair} from '../server/petPairPlay.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
@@ -35,6 +36,11 @@ try{
     }if(chosen)break;}
     assert.ok(chosen,'real pair route');s=chosen;
    }
+   if(installed){
+    const perch=catPerchCandidates(s.furnishing).find(p=>p.key==='starter:sofa');
+    assert.ok(perch);const goal=perch.approach,now=gameMinutes(s.clock);
+    Object.assign(s.pets.simba,{position:goal,routine:{kind:'perch',target:0,perch,goal,startedAt:now,until:now+60,route:{from:goal,path:[]}}});
+   }
    const files=openServerFiles(dir);files.save(s);
    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
    page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -45,13 +51,20 @@ try{
    await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
    const canvas=page.locator('#game-canvas');
    await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.simba?.visible,undefined,{timeout:40000});
-   async function shot(name){const b=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:75});if(['pair-home','plan-no-garden','plan-garden','cart'].includes(name)){const x=b.toString('base64');for(let i=0;i<x.length;i+=3000)console.log('QA_IMAGE '+name+' '+x.slice(i,i+3000));}}
+   async function shot(name){const b=await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:75});if(['pair-home','pair-simba','simba-sofa','plan-no-garden','plan-garden-bottom','cart'].includes(name)){const x=b.toString('base64');for(let i=0;i<x.length;i+=3000)console.log('QA_IMAGE '+name+' '+x.slice(i,i+3000));}}
    if(!installed){
     const goals=Object.fromEntries(PET_IDS.map(id=>[id,s.pets[id].routine.goal]));
     await page.waitForFunction(goals=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets;return Object.keys(goals).every(id=>p?.[id]?.motion?.routine==='event'&&!p[id].motion.walking&&Math.hypot(p[id].position[0]-goals[id].x,p[id].position[2]-goals[id].z)<.18);},goals,{timeout:40000});
     await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=verdell]').click();
     await page.waitForFunction(()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}');return p.inspected==='verdell'&&!p.moving;},undefined,{timeout:35000});
     await shot('pair-home');await page.locator('#showcase-return').click();
+    await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=simba]').click();
+    await page.waitForFunction(()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}');return p.inspected==='simba'&&!p.moving;},undefined,{timeout:35000});
+    await shot('pair-simba');await page.locator('#showcase-return').click();
+   }else{
+    await page.locator('#showcase-toggle').click();await page.locator('[data-showcase=simba]').click();
+    await page.waitForFunction(()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}'),q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}');return p.inspected==='simba'&&!p.moving&&q.pets?.simba?.motion?.settled>3;},undefined,{timeout:35000});
+    await shot('simba-sofa');await page.locator('#showcase-return').click();
    }
    await page.locator('#phone-btn').click();await openPhoneApp(page,'delivery','click');
    const market=page.locator('.market-card').filter({visible:true});
@@ -65,12 +78,14 @@ try{
     assert.ok(await market.evaluate(el=>el.scrollWidth<=el.clientWidth+1),'market horizontal overflow '+w);
    }
    await shot(installed?'plan-garden':'plan-no-garden');
+   if(installed){await market.getByText('Теплица · ближайшие 3 дня',{exact:true}).scrollIntoViewIfNeeded();await shot('plan-garden-bottom');}
    await market.locator('.meal-plan-recipe').first().locator('.market-adjust').last().click();
    await page.waitForFunction(()=>document.querySelector('.meal-plan-recipe .meal-plan-stepper span')?.textContent==='3',undefined,{timeout:15000});
    assert.equal(files.load().mealPlan.lines[0].batches,3);
    await market.getByRole('button',{name:'Добавить недостающее в корзину',exact:true}).click();
    await market.locator('.market-cart-checkout').waitFor({state:'visible',timeout:15000});
    assert.equal(files.load().money,100000);
+   assert.ok(await market.locator('.market-scroll').evaluate(el=>el.scrollTop<2),'cart starts at top');
    await shot(installed?'cart-garden':'cart');
    summary.push({installed,plan:files.load().mealPlan,resources:await canvas.evaluate(e=>JSON.parse(e.dataset.resourceReport||'{}'))});
    assert.deepEqual(errors,[]);
