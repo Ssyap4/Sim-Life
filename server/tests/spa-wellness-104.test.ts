@@ -114,7 +114,7 @@ test('paired SPA requires matching consent, waits for both arrivals, and cancels
  async function take<K extends ServerPacket['type']>(kind:K,where:(e:Extract<ServerPacket,{type:K}>)=>boolean=()=>true){
   const end=Date.now()+10000;while(Date.now()<end){const i=inbox.findIndex(e=>e.type===kind&&where(e as Extract<ServerPacket,{type:K}>));if(i>=0)return inbox.splice(i,1)[0] as Extract<ServerPacket,{type:K}>;await new Promise(r=>setTimeout(r,10));}throw Error('Missing '+kind+' '+JSON.stringify(inbox.filter(e=>e.type==='error')));}
  try{
-  const v=await connect('vlad');await take('ready');const a=await connect('alina');await take('online',p=>p.online.length===2);
+  const v=await connect('vlad');await take('ready');let a=await connect('alina');await take('online',p=>p.online.length===2);
   send(v,{type:'spa_program',program:'recovery',together:true});await take('world_event',p=>p.role==='alina');
   assert.ok(!inbox.some(p=>p.type==='task_started'));
   send(a,{type:'spa_program',program:'recovery',together:true});
@@ -128,6 +128,12 @@ test('paired SPA requires matching consent, waits for both arrivals, and cancels
   assert.ok(next.command.type==='local_activity'&&next.command.action==='spaJacuzzi');
   send(a,{type:'spa_program_cancel'});await take('task_ended',p=>p.role==='vlad'&&p.outcome==='cancelled');await take('task_ended',p=>p.role==='alina'&&p.outcome==='cancelled');
   assert.equal(files.load().money,95100);assert.ok(roles.every(r=>files.load().world.spa![r]!.used.includes('spaHammam')));
+  send(v,{type:'spa_program',program:'recovery',together:true});await take('world_event',p=>p.role==='alina'&&p.message.includes('предлагает SPA'));
+  send(a,{type:'spa_program',program:'recovery',together:true});
+  await take('task_started',p=>p.role==='vlad');await take('task_started',p=>p.role==='alina');
+  a.terminate();await take('task_ended',p=>p.role==='vlad'&&p.outcome==='cancelled');
+  await take('online',p=>p.online.length===1);a=await connect('alina');await take('online',p=>p.online.length===2);
+
   // A cancelled visit can restart the remaining stages without replaying rewards.
   send(v,{type:'spa_program',program:'recovery',together:true});await take('world_event',p=>p.role==='alina'&&p.message.includes('предлагает SPA'));
   send(a,{type:'spa_program',program:'recovery',together:true});
@@ -141,4 +147,12 @@ test('paired SPA requires matching consent, waits for both arrivals, and cancels
   const end=files.load();assert.equal(end.money,95100);for(const r of roles)assert.equal(end.world.spa![r]!.used.length,7);
 
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+import {spaDryLook} from '../../src/shared/spa';
+test('temporary SPA dry outfits do not change purchased clothes or wet procedures',()=>{
+ const trip=spaTogetherTrip(initialState(),'vlad','pair');assert.ok(trip.ok);const s=trip.state;
+ for(const role of roles){s.world.spa![role]!.changed=true;const owned=JSON.stringify(s.world.wardrobe);
+ assert.equal(spaDryLook(s,role,'spa-tea'),role==='vlad'?'robeGrey':'pajamaCream');assert.equal(spaDryLook(s,role,'spa-massage-'+role[0]),undefined);assert.equal(spaDryLook(s,role,'spa-pool'),undefined);
+ s.world.spa![role]!.changed=false;assert.equal(spaDryLook(s,role,'spa-tea'),undefined);assert.equal(JSON.stringify(s.world.wardrobe),owned);}
 });

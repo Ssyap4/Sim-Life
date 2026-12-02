@@ -16,6 +16,8 @@ export const SPA_ACTIVITIES={
  spaMassage:{name:'Профессиональный массаж',seconds:45,comfort:45,mood:25,energy:20,fun:5}
 } as const;
 export type SpaAction=keyof typeof SPA_ACTIVITIES;
+export const SPA_DRY_LOOKS={vlad:'robeGrey',alina:'pajamaCream'} as const;
+export function spaDryLook(s:Pick<GameState,'world'>,r:CharacterId,station?:string){return s.world.places[r]==='spa'&&s.world.spa?.[r]?.changed!==false&&!!s.world.spa?.[r]&&!!station&&/^(spa-tea|spa-fruit|spa-salt|spa-lounge-[va])$/.test(station)?SPA_DRY_LOOKS[r]:undefined;}
 export const SPA_PROGRAMS={
  recovery:{name:'Восстановление после спорта',description:'Хамам, джакузи, массаж по пакету, солевая комната, душ, чай и фрукты.',actions:['spaHammam','spaJacuzzi','spaMassage','spaSalt','spaShower','spaTea','spaFruit']},
  calm:{name:'Глубокое расслабление',description:'Солевая комната, хамам, массаж по пакету, лежак, душ, чай и фрукты.',actions:['spaSalt','spaHammam','spaMassage','spaLounge','spaShower','spaTea','spaFruit']},

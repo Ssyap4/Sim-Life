@@ -1,3 +1,4 @@
+import {spaDryLook} from './shared/spa';
 import {isSnowAction,snowActivity,snowWeather,SNOW_MENU,type SnowMenuItem,snowCues,type SnowAction} from './shared/snowValley';
 import { GARDEN_RECEIPT } from './shared/garden';
 import {iconMarkup,needIcons,prependIcon} from './uiIcons';
@@ -850,7 +851,7 @@ function renderClock(): void {
 function syncResidentLook(role:CharacterId):void{
   if(!state||!world)return;
   const water=state.world.places[role]==='fitness'&&tasks.get(role)?.fitnessSauna||state.world.places[role]==='spa'&&state.world.spa?.[role]?.changed!==false||state.world.places[role]==='home'&&tasks.get(role)?.pool||state.world.places[role]==='lake'&&tasks.get(role)?.lakeSwim||state.world.places[role]==='resort'&&tasks.get(role)?.resortWater;
-  const worn=residentLook(state,role,!!water);
+  const worn=spaDryLook(state,role,tasks.get(role)?.spaStation)??residentLook(state,role,!!water);
   if(world.place==='snow-valley'){
     const ordinary=residentLook(state,role,false);
     world.actors[role].root.userData.snowOrdinary=ordinary;
