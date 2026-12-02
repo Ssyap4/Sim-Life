@@ -2018,6 +2018,7 @@ export class World {
  else if(a==='spaShower'){actor.setFurniturePose('idle',new THREE.Vector3(x,.12,z),Math.PI);actor.playDomesticActivity('shower');if(this.remote)(this.remote.root.userData.spaShowers??={})[role]=station.id;}
  else if(a==='spaPool'){actor.setFurniturePose('idle',new THREE.Vector3(x+(role==='vlad'?-1.35:1.35),.20,z+.45),0);actor.playDomesticActivity('spaSwim');if(this.remote)(this.remote.root.userData.spaWaterUsers??={})[role]=station.id;}
  else if(a==='spaJacuzzi'){actor.setSpaSeat(x+(role==='vlad'?-.70:.70),z-.60,.37,0);if(this.remote)(this.remote.root.userData.spaWaterUsers??={})[role]=station.id;}
+ else if(a==='spaHammam'||a==='spaSalt')actor.setSpaSeat(x+offset*1.65,z-.38,.60,0);
  else if(a==='spaSauna')actor.setFurniturePose('sit',new THREE.Vector3(x+offset,-.10,z-.28),0);
  else if(a==='spaLounge'||a==='spaMassage'){actor.setFurniturePose('idle',new THREE.Vector3(x,a==='spaMassage'?1.06:.71,z+.98),a==='spaMassage'?Math.PI:0);actor.playDomesticActivity(a==='spaMassage'?'spaMassage':'spaRecline');if(a==='spaMassage'&&this.remote)(this.remote.root.userData.spaMassages??={})[role]=station.id;}
  }

@@ -15,7 +15,7 @@ import {autoPetAvailable,activityIdentity,rememberFull,rankFull,rankCareChoices,
 import {isLakeFishAction} from '../src/shared/lake';
 import {LAKE_PASSES,lakePass,type LakePass} from '../src/shared/lake';
 import {activeHomeWork,workCoffeeChoices,workCompanionChoices} from '../src/shared/workCoffee';
-import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,type SpaAction} from '../src/shared/spa';
+import {isSpaAction,spaProgress,spaDenial,SPA_MASSAGE_PRICE,isSpaProgram,spaProgramSteps,SPA_PROGRAMS,type SpaAction} from '../src/shared/spa';
 import {addLedger as spaLedger} from '../src/shared/economy';
 import {advancePetHealth} from '../src/shared/health';
 import {fitnessTaskSpeed,fitnessProgram,fitnessAccess,fitnessProfile,fitnessCoachReady,fitnessCoachStations,fitnessCoachExerciseBudget,fitnessCoachSaunaReady,beginFitnessReport,recordFitnessReport,activeFitnessCoach,FITNESS_COACH_PASSES,type FitnessProgramId} from '../src/shared/fitness';
@@ -906,7 +906,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       all({type:'snapshot',state});
     }
     if(task.plan.command.type==='pet_action'&&(task.plan.command.action==='bathe'||task.plan.command.action==='bedTogether')){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
-    if(task.plan.fitnessProgram)clearQueue(role);
+    if(task.plan.fitnessProgram||task.plan.spaProgram)clearQueue(role);
     if(task.plan.command.type==='garden_work'){
       const waiting=queuedTasks.get(role);
       if(waiting&&task.plan.gardenBatch){
@@ -1050,7 +1050,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const result = salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity?{ok:false as const,reason:'Запись клиентки изменилась — начни этап заново'}:snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
       if (!result.ok) {
         const skipSauna=plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessSauna';
-        if(plan.fitnessProgram&&!skipSauna)clearQueue(role);
+        if((plan.fitnessProgram&&!skipSauna)||plan.spaProgram)clearQueue(role);
         if(skipSauna)setTimeout(()=>startNextQueued(role),0);
         if(bath||assisted){pausePetRoutine(state,'verdell',liveGameTime());state.revision++;all({type:'snapshot',state});}
         all({ type: 'task_ended', role, taskId: id, outcome: 'failed', message: result.reason });
@@ -1074,7 +1074,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(current.snow?.hits.size)result.message+=' · Точность '+current.snow.hits.size+'/3';
       try { files.save(result.state); }
       catch (error) {
-        if(plan.fitnessProgram)clearQueue(role);
+        if(plan.fitnessProgram||plan.spaProgram)clearQueue(role);
         console.error('Could not persist completed task:', error);
         all({ type: 'task_ended', role, taskId: id, outcome: 'failed', message: 'Не удалось сохранить результат' });
         return;
@@ -1276,8 +1276,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(!tasks.length)queuedTasks.delete(role);
     publishQueue(role);
     if(next.plan?.coached&&next.plan.command.type==='local_activity'&&next.plan.command.action==='fitnessSauna'&&!fitnessCoachSaunaReady(state,role)){all({type:'world_event',role,message:'Сауна пропущена: восстановление или уже посещена сегодня. Следующий этап — душ.'});setTimeout(()=>startNextQueued(role),0);return;}
+    if(next.plan?.spaProgram&&next.plan.command.type==='local_activity'&&isSpaAction(next.plan.command.action)&&spaDenial(state,role,next.plan.command.action)){all({type:'world_event',role,message:'SPA: процедура пропущена — '+spaDenial(state,role,next.plan.command.action)});setTimeout(()=>startNextQueued(role),0);return;}
     if(next.sleep)startSleepRequest(role,socket,next.sleep);
-    else if(next.plan){beginTask(role,socket,next.plan);if(next.plan.fitnessProgram&&!running.has(role))clearQueue(role);}
+    else if(next.plan){beginTask(role,socket,next.plan);if((next.plan.fitnessProgram||next.plan.spaProgram)&&!running.has(role))clearQueue(role);}
     // Invalid or stale queued work never strands later valid requests.
     if(!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&
         (queuedTasks.get(role)?.length??0)>0)
@@ -2072,6 +2073,15 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         for(const r of [role,partner]){walkingHome.delete(r);stopLeisure(r);closeStorage(r);clearQueue(r);lastIntent.set(r,now+(result.state.world.carRides?.[r]?.endsAt??Date.now())-Date.now());}
         state=result.state;all({type:'snapshot',state});
         for(const r of [role,partner])all({type:'world_event',role:r,message:result.message});
+        return;
+      }
+      if(message.type==='spa_program'){
+        if(!isSpaProgram(message.program)||state.world.places[role]!=='spa'||!state.world.spa?.[role]||isPaused||activeCarRide(state,role)||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||state.activeShifts[role]||state.careers.residents[role].shift||queuedTasks.get(role)?.length){packet(socket,{type:'error',reason:'Для программы SPA нужен свободный персонаж и оплаченный визит'});return;}
+        const steps=spaProgramSteps(state,role,message.program),plans=steps.map(step=>planTask({type:'local_activity',...step}));
+        if(!plans.length||plans.some(p=>!p)){packet(socket,{type:'error',reason:'Нет доступных процедур программы'});return;}
+        const program=message.program,tagged=plans.map(p=>({...p!,spaProgram:program,label:SPA_PROGRAMS[program].name+' · '+p!.label}));
+        beginTask(role,socket,tagged[0]);
+        if(running.has(role)){queuedTasks.set(role,tagged.slice(1).map(plan=>({id:++nextQueueId,plan,label:plan.label})));publishQueue(role);}
         return;
       }
       if(message.type==='fitness_program'){

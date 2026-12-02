@@ -1,0 +1,86 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState} from '../../src/shared/protocol';
+import {spaTogetherTrip,applyWorld,localActivity,validWorld} from '../locations';
+import {stationById,approachFor,floorFor,placeObstacles,spawn} from '../../src/shared/locations';
+import {findRoute} from '../../src/game/navigation';
+import {initialFitness} from '../../src/shared/fitness';
+import {spaProgress,validSpa,SPA_ACTIVITIES} from '../../src/shared/spa';
+import {planTask} from '../tasks';
+const roles=['vlad','alina'] as const;
+test('new wellness rooms support both guests, routes, independent rewards and no duplicate fees',()=>{
+ const initial=initialState();initial.world.fitness=initialFitness();initial.money=100000;
+ const trip=spaTogetherTrip(initial,'vlad','package');assert.ok(trip.ok);let s=trip.state;
+ for(const role of roles){
+  s.world.fitness![role].fatigue=60;s.characters[role].energy=80;s.characters[role].hunger=80;
+  for(const [id,action] of [['spa-hammam','spaHammam'],['spa-salt','spaSalt']] as const){
+   const station=stationById('spa',id)!;assert.ok(station);
+   assert.ok(findRoute(spawn('spa',role),approachFor(station,role),placeObstacles('spa'),floorFor('spa')),role+' '+id);
+   const plan=planTask({type:'local_activity',station:id,action});assert.equal(plan?.durationMs,SPA_ACTIVITIES[action].seconds*1000);assert.equal(plan?.resource,null);
+   const route=applyWorld(s,role,{type:'approach',place:'spa',station:id},true);assert.ok(route.ok);
+   const done=localActivity(route.state,role,action,id);assert.ok(done.ok);s=done.state;
+   assert.equal(localActivity(s,role,action,id).ok,false);
+  }
+  assert.equal(s.world.fitness![role].fatigue,40);
+ }
+ assert.equal(s.money,95100);assert.ok(validWorld(s.world));assert.ok(validSpa(s.world.spa));
+});
+test('partial recovery is monotonic, old visits remain valid and a tired guest cannot start hammam',()=>{
+ const trip=spaTogetherTrip(initialState(),'vlad','pair');assert.ok(trip.ok);const s=trip.state;
+ s.world.fitness=initialFitness();s.world.fitness.vlad.fatigue=50;
+ spaProgress(s,'vlad','spaSalt',.5);assert.equal(s.world.fitness.vlad.fatigue,46);
+ spaProgress(s,'vlad','spaSalt',.2);assert.equal(s.world.fitness.vlad.fatigue,46);
+ assert.ok(validSpa(s.world.spa));assert.ok(validSpa({vlad:{pass:'single',used:['spaPool']}}));
+ s.characters.vlad.energy=10;
+ const route=applyWorld(s,'vlad',{type:'approach',place:'spa',station:'spa-hammam'},true);assert.ok(route.ok);
+ assert.equal(localActivity(route.state,'vlad','spaHammam','spa-hammam').ok,false);
+});
+
+import {spaProgramSteps} from '../../src/shared/spa';
+test('wellness program respects pass, locker, prior completion, energy and private stations',()=>{
+ const trip=spaTogetherTrip(initialState(),'vlad','pair');assert.ok(trip.ok);const s=trip.state;
+ s.world.spa!.vlad!.changed=false;s.world.spa!.vlad!.used=['spaJacuzzi'];
+ s.characters.vlad.energy=80;s.characters.vlad.hunger=80;
+ const steps=spaProgramSteps(s,'vlad','recovery');
+ assert.deepEqual(steps.map(x=>x.action),['spaLocker','spaHammam','spaSalt','spaShower']);
+ assert.equal(steps[0].station,'spa-locker-v');assert.equal(steps.at(-1)?.station,'spa-shower-v');
+ s.world.spa!.alina!.pass='package';s.characters.alina.energy=15;
+ const other=spaProgramSteps(s,'alina','romance');
+ assert.ok(!other.some(x=>x.action==='spaPool'));assert.ok(other.some(x=>x.action==='spaMassage'&&x.station==='spa-massage-a'));
+ assert.ok(other.every(x=>!!planTask({type:'local_activity',...x})));
+ s.world.places.alina='home';assert.deepEqual(spaProgramSteps(s,'alina','calm'),[]);
+});
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {once} from 'node:events';
+import WebSocket from 'ws';
+import {startServer} from '../server';
+import {openServerFiles} from '../storage';
+import type {ServerPacket} from '../../src/shared/protocol';
+test('server starts a full wellness program, gates every procedure on arrival and keeps price unchanged',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'spa-program-104-')),files=openServerFiles(dir),initial=initialState();
+ initial.autonomy={vlad:'off',alina:'off'};initial.money=100000;
+ const trip=spaTogetherTrip(initial,'vlad','package');assert.ok(trip.ok);const s=trip.state;
+ s.world.spa!.vlad!.changed=false;
+ Object.assign(s.characters.vlad,{energy:85,hunger:85});files.save(s);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.015,requireSoloArrival:true,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');const inbox:ServerPacket[]=[];
+ ws.on('message',m=>inbox.push(JSON.parse(m.toString())));
+ const send=(o:object)=>ws.send(JSON.stringify(o));
+ async function take<K extends ServerPacket['type']>(kind:K,where:(e:Extract<ServerPacket,{type:K}>)=>boolean=()=>true){
+   const end=Date.now()+10000;
+   while(Date.now()<end){const i=inbox.findIndex(e=>e.type===kind&&where(e as Extract<ServerPacket,{type:K}>));if(i>=0)return inbox.splice(i,1)[0] as Extract<ServerPacket,{type:K}>;await new Promise(r=>setTimeout(r,10));}
+   throw Error('Missing '+kind+'; '+JSON.stringify(inbox.filter(e=>e.type==='error'||e.type==='task_ended')));
+ }
+ try{
+  await once(ws,'open');send({type:'auth',role:'vlad',code:files.access.vlad});await take('ready');
+  send({type:'spa_program',program:'recovery'});
+  for(const action of ['spaLocker','spaHammam','spaJacuzzi','spaMassage','spaSalt','spaShower']){
+   const task=await take('task_started',p=>p.role==='vlad'&&p.command.type==='local_activity'&&p.command.action===action);
+   if(task.arrivalGroup!==undefined)send({type:'pair_arrival',taskId:task.taskId,group:task.arrivalGroup});
+   await take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='completed');
+  }
+  const done=files.load();assert.equal(done.money,95100);assert.equal(done.world.spa!.vlad!.used.length,5);assert.equal(done.characters.vlad.hygiene,100);
+ }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

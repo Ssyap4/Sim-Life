@@ -257,6 +257,22 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       shape(root,[.035,1.1,.035],[0,1.1,-.38],0xc7d7d7,drum);
       shape(root,[.23,.045,.23],[0,1.94,-.20],0xaac4c3,drum);
       for(let i=0;i<9;i++){const q=shape(root,[.012,.29,.012],[(i%3-1)*.07,1.62-Math.floor(i/3)*.35,-.20+(Math.floor(i/3)-1)*.08],0xa4dce4,cube);q.name='spa-drop';q.visible=false;}
+    }else if(f==='spaHammam'||f==='spaSalt'){
+      const salt=f==='spaSalt',wall=salt?0xd4a08b:0x9dbab7,seat=salt?0xeed8bc:0xf0e9dd;
+      shape(root,[w,.12,d],[0,.06,0],salt?0xe4c3a6:0xc2d5d3,cube);
+      shape(root,[w,2.30,.16],[0,1.15,-d/2+.08],wall,cube);
+      for(const side of [-1,1])shape(root,[.14,1.85,d*.76],[side*(w/2-.07),.925,-d*.12],wall,cube);
+      shape(root,[w-.40,.14,.74],[0,.53,-.65],seat,softCube);
+      for(const x of [-1.46,0,1.46])shape(root,[.20,.47,.52],[x,.295,-.79],seat,softCube);
+      shape(root,[w-.42,.62,.18],[0,.90,-1.03],seat,softCube);
+      for(let i=0;i<8;i++)for(let j=0;j<4;j++){
+        const x=(i-3.5)*.43,y=.38+j*.43;
+        if(salt){const crystal=shape(root,[.37,.32,.13],[x,y,-d/2+.18], [0xe8a68b,0xf0c7a6,0xc58b77][(i+j)%3],softCube);crystal.rotation.z=((i*3+j)%5-2)*.07;}
+        else shape(root,[.40,.40,.025],[x,y,-d/2+.18],(i+j)%2?0xa9c8c4:0xd9e4dc,cube);
+      }
+      for(const x of [-1.42,1.42]){const lamp=shape(root,[.20,.26,.18],[x,1.97,-d/2+.22],salt?0xffbc82:0xffe6bf,softCube);const m=(lamp.material as THREE.MeshStandardMaterial).clone();m.emissive.setHex(salt?0xff9254:0xffdfaf);m.emissiveIntensity=.65;lamp.material=m;materials.push(m);}
+      if(!salt){for(const x of [-1.42,1.42]){shape(root,[.28,.27,.28],[x,.24,.68],0xd0d1c5,drum);shape(root,[.32,.08,.32],[x,.41,.68],0xe8e5db,drum);shape(root,[.21,.018,.21],[x,.46,.68],0xa9d0ce,drum);}
+      }else{for(const side of [-1,1])for(let i=0;i<5;i++){const crystal=shape(root,[.17+(i%3)*.06,.22+(i%3)*.1,.22],[side*(1.52+(i%2)*.08),.18+(i%3)*.05,.50+i*.14],[0xf0b395,0xe39c7c,0xf6d0ae][i%3],softCube);crystal.rotation.set(.16*i,.4*i,.13*side*i);}}
     }else if(f==='spaSauna'){
       shape(root,[w,.12,d],[0,.06,0],wood,cube);
       shape(root,[w,1.9,.13],[0,.95,-d/2+.065],wood,cube);
@@ -650,11 +666,11 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     const clerk=marketCashier(resources,{title:'Администратор',color:0x526d7b,shirt:0xf5ebda,animated:true});clerk.position.set(-7.5,0,4.02);root.add(clerk);
     animateCafe=(seconds)=>{for(const g of stations.values())animateVenueStation(g,seconds,root.userData.venuePlay as VenuePlay|undefined);};
   } else if(place==='spa'){
-    shape(floor,[19.3,.36,13.5],[.5,-.20,-.4],0x6a8c8a,cube);
-    shape(floor,[19,.06,13.2],[.5,-.03,-.4],0xe2d7c3,cube);
-    for(let i=-8;i<=9;i++)shape(floor,[.018,.006,13.2],[i,.003,-.4],0xbeb9a8,cube);
-    for(let i=-6;i<=5;i++)shape(floor,[19,.006,.018],[.5,.004,i],0xbeb9a8,cube);
-    shape(floor,[19.15,2.85,.18],[.5,1.42,-7.05],0xb0c8bb,cube);shape(floor,[.18,2.85,13.3],[-9.04,1.42,-.4],0xc4d8c8,cube);
+    shape(floor,[24.3,.36,13.5],[-2,-.20,-.4],0x6a8c8a,cube);
+    shape(floor,[24,.06,13.2],[-2,-.03,-.4],0xe2d7c3,cube);
+    for(let i=-13;i<=9;i++)shape(floor,[.018,.006,13.2],[i,.003,-.4],0xbeb9a8,cube);
+    for(let i=-6;i<=5;i++)shape(floor,[24,.006,.018],[-2,.004,i],0xbeb9a8,cube);
+    shape(floor,[24.15,2.85,.18],[-2,1.42,-7.05],0xb0c8bb,cube);shape(floor,[.18,2.85,13.3],[-14.04,1.42,-.4],0xc4d8c8,cube);
     for(const x of [-7,-4,-1,2,5]){shape(floor,[1.45,1.35,.04],[x,1.45,-6.93],0x6a9ca0,cube);shape(floor,[1.32,1.20,.04],[x,1.45,-6.90],0xb6d9d4,cube);}
     shape(floor,[4.0,.018,9.7],[8,.017,0],0xc4d6cf,cube);sign(floor,'ДУШ · РАЗДЕВАЛКИ',2.45,-6.88,3.5,0xf5ebda,textures,materials);floor.children.at(-1)!.position.x=7.6;
     sign(floor,'L A G U N A · SPA',2.52,-6.88,4.0,0xf5ebda,textures,materials);

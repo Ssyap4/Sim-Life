@@ -23,7 +23,7 @@ export const PLACES = {
   industrial: {name:'Промышленная зона',icon:'🏭',detail:'Склады Ozon и Wildberries'},
   venue:{name:'PLAY ARENA',icon:'🎳',detail:'Боулинг, аэрохоккей, бильярд, настолки и PS5'},
   lake:{name:'Лесное озеро',icon:'🏕️',detail:'Загородный клуб, кемпинг и рыбалка'},
-  spa:{name:'SPA «Лагуна»',icon:'♨️',detail:'Бассейн, джакузи, сауна и массаж'},
+  spa:{name:'SPA «Лагуна»',icon:'♨️',detail:'Бассейн, джакузи, сауна, хамам, солевая комната и массаж'},
   grooming:{name:'Пушистый люкс',icon:'🐾',detail:'Груминг и уход за питомцами'},
   'dev-studio':{name:'Студия разработки Влада',icon:'💻',detail:'Собственная студия, рабочее место и переговорная'},
   salon:{name:'Студия «Мягкий свет»',icon:'✂️',detail:'Аренда рабочего места и очные консультации Алины'},
@@ -47,7 +47,7 @@ export type PlaceId = keyof typeof PLACES;
 export type Point = { x: number; z: number };
 export const LAKE_FLOOR={minX:-15.6,maxX:9.4,minZ:-13.6,maxZ:13.6};
 export const VENUE_FLOOR={minX:-9.62,maxX:9.62,minZ:-6.62,maxZ:6.62};
-export const SPA_FLOOR={minX:-8.62,maxX:9.62,minZ:-6.62,maxZ:5.82};
+export const SPA_FLOOR={minX:-13.62,maxX:9.62,minZ:-6.62,maxZ:5.82};
 export const FITNESS_FLOOR={minX:-8.62,maxX:14.62,minZ:-6.62,maxZ:6.62};
 export const ELECTRONICS_FLOOR={minX:-5.62,maxX:10.62,minZ:-4.62,maxZ:4.62};
 export const CAFE_FLOOR = { minX: -5.62, maxX: 9.62, minZ: -4.62, maxZ: 4.62 };
@@ -262,6 +262,8 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     door('lake-exit','Выезд из клуба','district',-5,13.4,true),
   ],
   spa:[
+    site('spa-hammam','Хамам',-11.4,-3.8,3.8,3.0,{kind:'spa',facility:'spaHammam'},{approach:{x:-11.4,z:-1.8}}),
+    site('spa-salt','Солевая комната',-11.4,2.4,3.8,3.0,{kind:'spa',facility:'spaSalt'},{approach:{x:-11.4,z:.5}}),
     site('spa-reception','Ресепшен',-4,2.4,1.8,.7,{kind:'spa',facility:'reception'}),
     site('spa-pool','Бассейн',-3.8,-2.8,7.6,4.8,{kind:'spa',facility:'spaPool'}),
     site('spa-jacuzzi','Джакузи',2.5,-3.6,3.3,2.8,{kind:'spa',facility:'spaJacuzzi'}),
@@ -445,7 +447,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
   if(station.action.kind==='snow-valley')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='resort')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='lake'&&['fire','pitch'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
-  if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
+  if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna','spaHammam','spaSalt'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
   if(station.action.kind==='fitness'&&['sauna','bar'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.42:.42),z:station.approach.z};
   if(station.action.kind==='badminton')return {x:station.center.x,z:station.center.z+(role==='vlad'?1:-1)*1.85};
   if (station.action.kind !== 'dog' && station.action.kind !== 'swing' && station.action.kind !== 'picnic' && station.action.kind !== 'dine' && station.action.kind !== 'rest') return station.approach;
