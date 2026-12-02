@@ -28,6 +28,15 @@ export function petDreamMotion(seconds:number,weight:number,offset=0):number{
  return MathUtils.smoothstep(t,0,.65)*(1-MathUtils.smoothstep(t,1.9,2.7))*
   Math.sin(t*16)*MathUtils.clamp(weight,0,1);
 }
+/** Slow rest changes, with neutral beginning and end. No root displacement. */
+export function petRestPhase(seconds:number,weight:number,cat:boolean,watch=false){
+ const t=Math.max(0,seconds),w=MathUtils.clamp(weight,0,1);
+ const cycle=(t+(cat?3:0))%22;
+ const alert=MathUtils.smoothstep(cycle,11,12.5)*(1-MathUtils.smoothstep(cycle,15,17))*w;
+ const settling=MathUtils.smoothstep(t,0,.8)*(1-MathUtils.smoothstep(t,1.8,3.0))*w;
+ const shift=Math.sin(cycle*.38)*.06*w;
+ return {headPitch:(watch?-.16:-.09)*alert+.06*settling,headYaw:(watch?.34:.17)*alert*Math.sin(cycle*1.6),headRoll:shift,eye:watch?0:.10*w*(1-alert),ear:.07*alert,breath:Math.sin(t*1.65)*.012*w};
+}
 /** One distance-driven planted step. During stance the foot moves backward
  * exactly as far as the body advances, not at a sinusoidal ground speed.
  * The airborne return uses a cubic ease and zero lift at both endpoints. */

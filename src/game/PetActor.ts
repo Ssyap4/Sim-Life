@@ -10,7 +10,7 @@ import { petHungerSprite, warningTexture } from './PetHungerMarker';
 import { buildPetArt, simbaScale, verdellScale } from './PetArt';
 import { createDogToy, createPetPlayToy,createShopToy } from './PetToys';
 import { petTrafficStep, PET_PET_CLEARANCE } from './PetTraffic';
-import { petStepPace, petPaceBlend, perchBodyYaw, petTurnMotion, petDreamMotion, samplePetStride, dogLegAngles } from './PetMotion';
+import { petStepPace, petPaceBlend, perchBodyYaw, petTurnMotion, petDreamMotion, petRestPhase, samplePetStride, dogLegAngles } from './PetMotion';
 import {newPetPerformance,samplePetPerformance,PET_PERFORMANCES} from './PetPerformance';
 import {addPetReaction,petReactionSeconds,petReactionWeight,petSocialGesture,petEventGesture} from './PetSocialMotion';
 import {toyPhrase} from './PetToyMotion';
@@ -723,6 +723,9 @@ export class PetActor {
     const dogBedNap=this.dogBed?THREE.MathUtils.smoothstep(this.dogBedProgress,.78,1):0;
     this.napWeight=THREE.MathUtils.damp(this.napWeight,this.routine==='sleep'?settled:0,7,dt);
     const sleeping = Math.max(this.napWeight,curled*.92,dogBedNap);
+    const restPhase=petRestPhase(this.settled,Math.max(sleeping,lookout),!dog,lookout>.5);
+    performance.headPitch+=restPhase.headPitch;performance.headYaw+=restPhase.headYaw;
+    performance.headRoll+=restPhase.headRoll;performance.eye+=restPhase.eye;performance.ear+=restPhase.ear;
     const dream=petDreamMotion(this.clock,sleeping,this.id==='simba'?5:0);
     performance.ear+=dream*.055;performance.tail+=dream*.045;
     performance.pawPitch[0]+=dream*.055;performance.pawPitch[3]-=dream*.04;
@@ -781,7 +784,7 @@ export class PetActor {
       this.rig.back.morphTargetInfluences[0] = 0.17 + 0.15 * pulse + stretch + stretching * .45;
     }
     this.body.scale.y = 1 + pulse * (dog ? 0.016 : 0.011) - eating * 0.045 - curled*.21
-      - dogNap*.23 - catNap*.10;
+      - dogNap*.23 - catNap*.10+restPhase.breath;
     this.body.position.y = 0.081 + (dog ? lift * 0.083 : lift * 0.031 - playful * 0.028) - sleeping * .15
       + matNap*.14 + scratching*.13
       + greeting * Math.max(0, Math.sin(t * 7.5)) * .044 - stretching * (dog ? .027 : .032)
@@ -835,16 +838,16 @@ export class PetActor {
       const a=site.climbYaw-this.root.rotation.y,b=site.yaw-this.root.rotation.y;
       this.body.rotation.y=a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*final;
     }else if(dog)this.body.rotation.y=0;
-    this.head.position.y = (dog ? .728 : .542) - dogNap*.17 - catNap*.11 +
+    this.head.position.y = (dog ? .728 : .542) - dogNap*.29 - catNap*.11 +
       scratching*.08 + attention * (dog ? 0.038 : 0.057) - eating * (dog ? 0.056 : 0.073)
       - sniffing * .065 - grooming * .034 - stretching * .035
       - playBow * .065 + pawWave * .018 + pounce * .06 + begging * .032 + nuzzle*.018
       - curled*.12-sit*.035-lie*.15 - pickup*.33 - toyPlay*(toy?.kind==='marfa'?.15:.24);
-    this.head.position.z = (dog ? .241 : .405) + dogNap*.06 - catNap*.08 +
+    this.head.position.z = (dog ? .241 : .405) + dogNap*.11 - catNap*.08 +
       eating * (dog ? 0.027 : 0.053) + nuzzle*.065
       - curled*.075;
     this.head.rotation.x = THREE.MathUtils.lerp(this.head.rotation.x,
-      pulse * 0.018 + eating * ((dog ? 0.61 : 0.49) + Math.sin(mealBeat * (dog ? 8 : 6)) * 0.09)
+      pulse * 0.018 + dogNap*.20 + eating * ((dog ? 0.61 : 0.49) + Math.sin(mealBeat * (dog ? 8 : 6)) * 0.09)
         - attention * (dog ? 0.13 : 0.26) + (dog ? 0 : 0.22 * playful)
         + sniffing * .43 + grooming * .35 - stretching * .24
          + toyPlay*(toy?.kind==='ball'?.55:.30)-bark*.28-lie*.10+confused*.10 + pickup*.72 + foodLook * .37 + greeting * -.15 + tiredHungry * .12, smooth);
@@ -866,11 +869,11 @@ export class PetActor {
       : 1.7 + 2.2 * playful)) % (2 * Math.PI);
     const flick = Math.sin(this.tailPhase);
     this.tail.rotation.y = dog
-      ? (0.09 + 0.47 * weight + greeting * .74 + ownerWag) * flick
+      ? (0.09 + 0.47 * weight + greeting * .74 + ownerWag) * flick*(1-.88*dogNap)
       : (0.12 + 0.37 * playful + watching * .16 + catInterest) * flick + 0.038 * Math.sin(t * 3.5)
         - attention * 0.13 + grooming * .07 * Math.sin(t * 5) + nuzzle*.14*Math.sin(this.idleTime*3.1)
         + curled*2.50;
-    this.tail.rotation.x = dog ? 0.025 * pulse - foodLook * .22 - tiredHungry * .11
+    this.tail.rotation.x = dog ? 0.025 * pulse - foodLook * .22 - tiredHungry * .11 + dogNap*.42
       : 0.09 * pulse - attention * 0.10 - tiredHungry * .08 - curled*.82;
     // The lean cat's long tail relaxes along the seat instead of continuing
     // to stick straight up like a flagpole while he sleeps.
@@ -928,7 +931,7 @@ export class PetActor {
       if(dog){
         const phase=walkPhase;
         const swing=THREE.MathUtils.lerp(Math.max(0,-Math.cos(phase)),Math.max(0,-Math.cos(trotPhase)),trot);
-        const flex=swing*stepPace*.60 + dogNap*.69 + sleeping*.37
+        const flex=swing*stepPace*.60 + dogNap*.84 + sleeping*.37
           + (front ? .62*begging + .19*pawWave : .24*toilet)+sit*(front?.08:.78)+lie*(front?.65:.48);
         const knee=this.rig.knees?.[i];
         if(knee)knee.rotation.x=(flex+performance.knee[i])*(front?1:-1);
@@ -949,7 +952,7 @@ export class PetActor {
       // A lifted paw reaches the cat's face, rather than twitching on the floor.
       paw.position.z = (dog ? (front ? .24 : -.32) : (front ? .285 : -.395)) +
         (!dog && curled ? (front?-.13:.09)*curled : 0) +
-        (!dog && i === 0 ? grooming * .10 : 0) + (dog && front ? .075 * begging : 0)+sit*(front?.055:.13)+lie*(front?.24:.12);
+        (!dog && i === 0 ? grooming * .10 : 0) + (dog && front ? .075 * begging + .09*dogNap : 0)+sit*(front?.055:.13)+lie*(front?.24:.12);
       paw.position.x = (i < 2 ? -1 : 1) * (dog ? .16 : front ? .094 : .109) +
         (!dog && i === 0 ? grooming * .04 : 0)
         - (dog && front ? (i<2?-1:1)*.048*begging : 0);
@@ -995,7 +998,7 @@ export class PetActor {
       // A real curled cat is a skeletal pose, not a stretched walking mesh.
       // Keep the silhouette recognizable; the bones do the actual tucking.
       this.body.scale.set(1,
-        1+((restPreset?.height??1)-1)*restWeight,
+        1+((restPreset?.height??1)-1)*restWeight+restPhase.breath,
         1+((restPreset?.length??1)-1)*restWeight);
       // Rock back onto the hind paws so the forelegs can reach up the post.
       // Gentle spinal side-rest, not a full body roll: a 40° roll made
