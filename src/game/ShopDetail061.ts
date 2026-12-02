@@ -68,7 +68,8 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
   // Two real menu boards with prices from the current cafe catalog.
   const entries=Object.values(CAFE_MENU);
   const drinks=entries.filter(v=>v.group!=='meals'&&v.group!=='starters'&&v.group!=='wine'),meals=entries.filter(v=>v.group==='meals'||v.group==='starters'),wines=entries.filter(v=>v.group==='wine');
-  board([7.7,2.73,-4.75],[3.25,.36],'ВИННАЯ КАРТА',wines.map(v=>v.name+'  '+rub(v.price)),'#714c52');
+  piece([.075,1.05,2.55],[-5.80,1.43,2.65],colors.dark);
+  labels.push({position:[-5.75,1.43,2.65],size:[2.44,.96],title:'ВИННАЯ КАРТА',lines:wines.map(v=>v.name+'  '+rub(v.price)),color:'#714c52',angle:Math.PI/2});
   for(const [x,items,title,color] of [[-3.9,drinks,'КОФЕ И ДЕСЕРТЫ','#516858'],[3.9,meals,'ГОРЯЧИЕ БЛЮДА','#785745']] as const){
    for(let i=0;i<Math.ceil(items.length/4);i++)board([x,2.38-i*.55,-4.75],[3.25,.49],title+' '+(i+1),items.slice(i*4,i*4+4).map(v=>v.name+'  '+rub(v.price)),color);
   }

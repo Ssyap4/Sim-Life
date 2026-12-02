@@ -562,7 +562,7 @@ export class World {
       this.bags[id].visible = false;
       this.scene.add(this.bags[id]);
       const plate = new THREE.Group();
-      const dish = ceramicPlate();
+      const dish = ceramicPlate();dish.name='Serving ceramic';
       const food = new THREE.Group();
       food.name = 'Indoor serving';
       food.position.y = .035;
@@ -3000,6 +3000,18 @@ export class World {
       role === 'vlad' ? -.24 : -.19, station.center.z + (cafe ? .51 : .12)), cafe ? Math.PI : 0);
   }
 
+  private syncCafeServings(state:GameState){
+    const minute=clockMinutes(state.clock),ready=this.remote?.root.userData.cafeTableReady;
+    for(const id of ['vlad','alina'] as const){
+      const order=state.world.cafe[id],plate=this.meals.get(id)!,station=stationById('cafe',order?.table);
+      const eating=this.actors[id].audioMotion().activity==='eat';
+      if(eating)continue; // Task start owns the plate or held glass.
+      const visible=!!station&&!!order&&order.readyAt<=minute&&(!ready||ready(id,order,minute));
+      if(visible){const key=order!.item+':'+order!.readyAt+':'+station!.id;if(!plate.visible||plate.userData.cafeKey!==key){this.showMeal(id,station!.center.x+(id==='vlad'?-.40:.40),1.01,station!.center.z-.10,order!.item);plate.userData.cafeKey=key;}}
+      else if(plate.userData.cafeKey){plate.visible=false;delete plate.userData.cafeKey;}
+    }
+  }
+
   private playCafeDrink(role:CharacterId,item:unknown):boolean {
     if(!isCafeItem(item))return false;
     const actor=this.actors[role];
@@ -3018,6 +3030,8 @@ export class World {
     // Reinitialize on task START only, never regenerate meshes every frame.
     const indoor = meal.getObjectByName('Indoor serving')! as THREE.Group;
     indoor.scale.setScalar(1);
+    const ceramic=meal.getObjectByName('Serving ceramic');if(ceramic)ceramic.visible=!(this.place==='cafe'&&isCafeItem(dish)&&isCafeWine(dish));
+    indoor.position.y=this.place==='cafe'&&isCafeItem(dish)&&isCafeWine(dish)?0:.035;
     indoor.visible = !grilled;
     if(!grilled)selectIndoorDish(indoor,dish);
     const food = meal.getObjectByName('Grilled serving')!;
@@ -3402,19 +3416,6 @@ export class World {
       }
       if(!away&&!homeOrder&&priorOrder){this.actors[id].setPose('idle');}
       if (!away && !work && previousWork?.mode === 'remote') this.actors[id].setPose('idle');
-      if(place==='cafe'){
-        const order=state.world.cafe[id], plate=this.meals.get(id)!;
-        const station=stationById('cafe',order?.table);
-        const drinking=!!order&&(isCafeWine(order.item)||isCafeCoffee(order.item)||['tea','cafeCocoa','cafeLemonade'].includes(order.item))&&this.actors[id].audioMotion().activity==='eat';
-        const visible=!!station&&!!order&&order.readyAt<=minute&&!drinking;
-        if(visible){
-          const key=order!.item+':'+order!.readyAt+':'+station!.id;
-          if(!plate.visible||plate.userData.cafeKey!==key){
-            this.showMeal(id,station!.center.x+(id==='vlad'?-.40:.40),1.01,station!.center.z-.10,order!.item);
-            plate.userData.cafeKey=key;
-          }
-        }else if(plate.userData.cafeKey){plate.visible=false;delete plate.userData.cafeKey;}
-      }
       const carryingThroughGate = !changed && place==='home' && this.bags[id].visible &&
         !inHomeGrounds(this.actors[id].root.position);
       this.bags[id].visible = !away && (state.world.bags[id] > 0 || carryingThroughGate);
@@ -4570,7 +4571,11 @@ export class World {
     }
     if(this.place==='resort'&&this.remote){const data=this.remote.root.userData;data.resortCraftFrames=(['vlad','alina'] as const).flatMap(role=>{const actor=this.actors[role],m=actor.audioMotion();if(!actor.root.visible||!isResortCraft(m.activity))return [];const paired=isResortCraft(this.homeTasks.get(role)?.pair?.item),o=this.actors[role==='vlad'?'alina':'vlad'].audioMotion(),t=paired&&o.activity===m.activity?Math.min(o.activityTime,m.activityTime):m.activityTime;return [{role,paired,...resortCraftTimeline(t,m.activity,role,paired)}];});data.resortWaterUsers=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible&&this.actors[r].audioMotion().activity==='spaSwim').map(r=>{const actor=this.actors[r],f=resortSwimFrame(actor.audioMotion().activityTime,r,actor.root.position.x>6);return {x:f.x,z:f.z,y:actor.root.position.x>6?.10:.235};});data.resortJacuzzi=Object.keys(data.resortJacuzziRoles??{}).length>0;const pivot=this.remote.stations.get('resort-swing')?.getObjectByName('resort-swing-pivot');if(pivot)pivot.rotation.x=(['vlad','alina'] as const).some(r=>this.actors[r].root.visible&&this.actors[r].isParkSwing())?Math.sin(this.visualSeconds*1.7)*.15:0;}
     const salon=this.remote?.root.userData.salonAction;if(salon?.clock){salon.elapsed=advanceActiveVisualClock(salon.clock,now,this.paused);this.actors[salon.role as CharacterId].syncSalonElapsed(salon.elapsed);}
+    if(this.place==='cafe'&&this.remote&&this.household){
+      this.remote.root.userData.cafeClaimed=(['vlad','alina'] as const).filter(r=>this.actors[r].audioMotion().activity==='eat');
+    }
     this.remote?.animate?.(this.visualSeconds);
+    if(this.place==='cafe'&&this.remote&&this.household)this.syncCafeServings(this.household);
     if(this.place==='fitness'&&this.remote){
       const roles=['vlad','alina'] as const;
       for(const [id,group] of this.remote.stations){

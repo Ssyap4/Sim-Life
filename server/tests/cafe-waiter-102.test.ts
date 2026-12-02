@@ -22,13 +22,13 @@ test('real Blender waiter routes, carries the selected dish and completes two si
  try{
   waiter.mount(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''));
   const orders:Partial<Record<'vlad'|'alina',CafeOrder>>={vlad:{item:'cafeSalmon',table:'cafe-window',readyAt:8,pickedUp:false},alina:{item:'cafeFondant',table:'cafe-date',readyAt:8,pickedUp:false}};
-  const phases=new Set<string>(),guests=new Set<string>();let maxContact=0,sawFood=false;
+  const phases=new Set<string>(),guests=new Set<string>();let maxContact=0,sawFood=false,sawLateFood=false;
   for(let i=0;i<800;i++){
    waiter.update(i*.05,orders,i*.025);const s=waiter.snapshot();
-   phases.add(s.phase);if(s.role)guests.add(s.role);sawFood||=s.food;maxContact=Math.max(maxContact,s.contact);
+   phases.add(s.phase);if(s.role)guests.add(s.role);sawFood||=s.food;if(s.role==='vlad'&&i*.025>8&&s.food)sawLateFood=true;if(s.food&&s.role)assert.equal(waiter.tableReady(s.role,orders[s.role]!,i*.025),false);maxContact=Math.max(maxContact,s.contact);
    assert.ok(pointIsClear(s.position,placeObstacles('cafe'),floorFor('cafe')));
   }
-  assert.ok(sawFood);assert.ok(phases.has('serving'));assert.ok(phases.has('returning'));assert.equal(guests.size,2);
+  assert.ok(sawFood);assert.ok(sawLateFood,'second ready order must still carry food');assert.ok(phases.has('serving'));assert.ok(phases.has('returning'));assert.equal(guests.size,2);
   assert.equal(waiter.snapshot().served,2);assert.equal(waiter.snapshot().tray,false);assert.ok(maxContact<.025,'wrist target error '+maxContact);
  }finally{waiter.dispose();}
 });

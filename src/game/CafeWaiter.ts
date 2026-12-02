@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {releaseSalonAsset} from './SalonNPC';
 import {ceramicPlate,selectIndoorDish} from './MealArt';
-import {floorFor,placeObstacles,stationById,type CafeOrder} from '../shared/locations';
+import {floorFor,placeObstacles,stationById,isCafeWine,type CafeOrder} from '../shared/locations';
 import {findRoute,nearestClearPoint} from './navigation';
 
 type Guest='vlad'|'alina';
@@ -54,17 +54,19 @@ export function buildCafeWaiter(parent:THREE.Group){
     if(c)for(let i=0;i<c.count;i++){const light=.2126*c.getX(i)+.7152*c.getY(i)+.0722*c.getZ(i),t=new THREE.Color(p.getY(i)>hip+.10?0xece2d2:0x35463c).multiplyScalar(THREE.MathUtils.clamp(.65+light*1.35,.65,1.15));c.setXYZ(i,t.r,t.g,t.b);}if(c)c.needsUpdate=true;}
   }});
  };
- const update=(seconds:number,orders:Orders={},minute=0)=>{
+ const tableReady=(role:Guest,order:CafeOrder,minute:number)=>order.readyAt<=minute&&(!model||!queued.has(keyOf(role,order))||served.has(keyOf(role,order)));
+ const update=(seconds:number,orders:Orders={},minute=0,claimed:readonly Guest[]=[])=>{
   if(!model){if(!loading&&!failed&&typeof document!=='undefined'){loading=true;void new GLTFLoader().loadAsync(asset).then(mount).catch(e=>{failed=true;console.warn('Cafe waiter asset',e);}).finally(()=>loading=false);}return;}
   const dt=last===undefined?0:Math.max(0,Math.min(.10,seconds-last));last=seconds;
   const active=(Object.entries(orders) as [Guest,CafeOrder][]).filter(([,o])=>o.table&&!o.pickedUp).map(([role,order])=>({role,order,key:keyOf(role,order)}));
   for(const k of served)if(!active.some(j=>j.key===k))served.delete(k);
   for(const k of queued)if(!active.some(j=>j.key===k))queued.delete(k);
   for(const j of active)if(j.order.readyAt-minute<=8&&j.order.readyAt>=minute-2)queued.add(j.key);
-  if(job&&!active.some(j=>j.key===job!.key))returnHome();
+  for(const j of active)if(claimed.includes(j.role)&&j.order.readyAt<=minute)served.add(j.key);
+  if(job&&(!active.some(j=>j.key===job!.key)||claimed.includes(job.role)))returnHome();
   if(!job&&phase!=='returning'){
    const next=active.filter(j=>!served.has(j.key)&&queued.has(j.key)).sort((a,b)=>a.order.readyAt-b.order.readyAt||a.role.localeCompare(b.role))[0];
-   if(next){const target=destination(next.order.table!,next.role);if(target&&routeTo(target)){job=next;phase='walkingToTable';selectIndoorDish(dish,next.order.item);}}
+   if(next){const target=destination(next.order.table!,next.role);if(target&&routeTo(target)){job=next;phase='walkingToTable';selectIndoorDish(dish,next.order.item);plate.visible=!isCafeWine(next.order.item);dish.position.y=isCafeWine(next.order.item)?.002:.042;}}
   }
   let moving=false;
   if(path.length){const target=path[0],dx=target.x-current.x,dz=target.z-current.z,d=Math.hypot(dx,dz),step=dt*1.45;
@@ -75,7 +77,8 @@ export function buildCafeWaiter(parent:THREE.Group){
    root.rotation.y=Math.atan2(s.center.x-current.x,s.center.z-.18-current.z);
    if(minute>=job.order.readyAt){
     if(phase!=='serving'){phase='serving';servedAt=seconds;}
-    if(seconds-servedAt>=1.15){served.add(job.key);returnHome();}
+    if(seconds-servedAt>=.65)served.add(job.key);
+    if(seconds-servedAt>=1.15)returnHome();
    }else phase='waiting';
   }else if(!job&&!path.length){phase='idle';root.rotation.y=0;}
   const gait=moving?Math.sin(seconds*8):0;
@@ -85,9 +88,8 @@ export function buildCafeWaiter(parent:THREE.Group){
   rot('ArmL',gait*.16,.10);rot('ArmR',-gait*.16,-.10);rot('ElbowL',0);rot('ElbowR',0);
   rot('Head',phase==='serving'?.12:Math.sin(seconds*.65)*.025);
   tray.visible=!!job;
-  // The actual server-ready plate is authoritative; never draw a second portion
-  // on the tray once the table already has its food.
-  food.visible=!!job&&minute<job.order.readyAt;
+  // Presentation follows the actual delivery, including a queued second guest.
+  food.visible=!!job&&!served.has(job.key);
   if(job){
    tray.position.set(0,1.10,phase==='serving'?.39:.34);root.updateMatrixWorld(true);contact=0;
    for(const [side,x] of [['L',-.16],['R',.16]] as const){
@@ -97,5 +99,5 @@ export function buildCafeWaiter(parent:THREE.Group){
   }else contact=0;
   if(face?.morphTargetInfluences&&face.morphTargetDictionary){const blink=seconds%4.8;face.morphTargetInfluences[face.morphTargetDictionary.CloseLids]=blink<.2?Math.sin(blink/.2*Math.PI):0;}
  };
- return {root,mount,update,snapshot:()=>({ready:!!model,failed,phase,position:{...current},contact,role:job?.role,item:job?.order.item,tray:tray.visible,food:food.visible&&tray.visible,served:served.size}),dispose:()=>{disposed=true;if(model)releaseSalonAsset(model);platter.geometry.dispose();platter.material.dispose();dish.clear();root.removeFromParent();}};
+ return {root,mount,update,tableReady,snapshot:()=>({ready:!!model,failed,phase,position:{...current},contact,role:job?.role,item:job?.order.item,tray:tray.visible,food:food.visible&&tray.visible,served:served.size}),dispose:()=>{disposed=true;if(model)releaseSalonAsset(model);platter.geometry.dispose();platter.material.dispose();dish.clear();root.removeFromParent();}};
 }

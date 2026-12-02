@@ -126,14 +126,14 @@ test('cafe conversation keeps both seated while cooking continues, consumes no o
   assert.ok(cooperationDenial({...s,characters:{...s.characters,alina:{...s.characters.alina,pose:'idle'}}},'vlad',command));
 });
 
-test('six distinct cafe topics require the same seated table and preserve paid orders',()=>{
+test('nine distinct cafe topics require the same seated table and preserve paid orders',()=>{
   let s=guests();
   for(const role of ['vlad','alina'] as const){
     s=send(s,role,{type:'cafe_seat',station:'cafe-center'});
     s=send(s,role,{type:'cafe_order',table:'cafe-center',item:'bbqRibs',sequence:0});
   }
-  assert.equal(CAFE_TALK_TOPICS.length,6);
-  assert.equal(new Set(CAFE_TALK_TOPICS.map(t=>t.lines[0])).size,6);
+  assert.equal(CAFE_TALK_TOPICS.length,9);
+  assert.equal(new Set(CAFE_TALK_TOPICS.map(t=>t.lines[0])).size,9);
   for(const topic of CAFE_TALK_TOPICS){
     const command={type:'together' as const,action:topic.id};
     assert.equal(cooperationDenial(s,'vlad',command),undefined);

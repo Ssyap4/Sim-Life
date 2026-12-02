@@ -439,6 +439,15 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
     }else for(const x of [-.40,.40]){const chair=new THREE.Group();chair.position.set(x,0,.53);chair.rotation.y=Math.PI;bench(chair,.59);root.add(chair);}
     const vase=shape(root,[.084,.19,.084],[.11,1.09,-.29],C.leaf,drum);vase.rotation.z=.08;
     shape(root,[.072,.087,.059],[.13,1.22,-.29],0xd1a6a2,orb);
+    if(station.id==='cafe-date'||station.id==='cafe-window'){
+      for(const x of [-.47,.47]){
+        const napkin=shape(root,[.13,.012,.16],[x,1.005,-.51],0xe8ddc8,softCube);napkin.rotation.y=.12;
+        shape(root,[.018,.012,.13],[x+.09,1.015,-.50],0xb0aaa0,softCube);
+      }
+      shape(root,[.087,.085,.087],[-.11,1.045,-.36],0xd5b47c,drum);
+      shape(root,[.035,.051,.035],[-.11,1.110,-.36],0xf3cd76,orb);
+      for(let i=0;i<3;i++){const flower=shape(root,[.065,.070,.062],[.12+Math.cos(i*2.4)*.045,1.23+(i%2)*.03,-.29+Math.sin(i*2.4)*.04],i%2?0xe2bdaf:0xc88180,orb);flower.rotation.z=.2;}
+    }
   } else if (kind === 'rest') {
     bench(root, station.width);
   } else if (kind === 'terminal' || kind === 'pickup') {
@@ -878,7 +887,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     floor.add(coffee);
     batchRigidParts(coffee);
     const waiter=buildCafeWaiter(root);disposeSalon=waiter.dispose;
-    animateCafe=(seconds)=>{waiter.update(seconds,root.userData.cafeOrders,root.userData.cafeMinute);root.userData.cafeWaiterQA=waiter.snapshot();};
+    root.userData.cafeTableReady=waiter.tableReady;
+    animateCafe=(seconds)=>{waiter.update(seconds,root.userData.cafeOrders,root.userData.cafeMinute,root.userData.cafeClaimed);root.userData.cafeWaiterQA=waiter.snapshot();};
     shape(floor,[1.85,1.00,.56],[-1.35,.50,-3.36],C.walnut,softCube,true);
     shape(floor,[1.96,.10,.65],[-1.35,1.04,-3.36],C.oat);
     shape(floor,[.37,.27,.14],[-1.65,1.22,-3.39],C.ink);

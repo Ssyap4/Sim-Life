@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { drum, orb, softCube, batchRigidParts } from './ArtKit';
 import {HOME_DRINK_COLORS,isHomeDrink,type RecipeId,type TakeoutId} from '../shared/food';
 
+import {buildDrinkware} from './Drinkware';
 import type { CafeItem } from '../shared/locations';
 import type { CampRecipe } from '../shared/park';
 export type ServedDish = RecipeId | TakeoutId | CafeItem | CampRecipe | 'lakeFish' | 'lakeSoup';
@@ -256,7 +257,10 @@ function makeDish(id: ServedDish | 'default'): THREE.Group {
   const original=id;
   if(original==='cafeBruschetta'){const g=new THREE.Group();for(const x of [-.055,.055]){bit(g,palette.crust,x,.028,0,.084,.045,.139,softCube);bit(g,palette.bread,x,.055,0,.072,.012,.124,softCube);for(let i=0;i<5;i++){bit(g,palette.tomato,x+Math.sin(i*2.4)*.025,.072,-.046+i*.021,.028,.022,.023,softCube);bit(g,palette.leaf,x+.015,.084,-.040+i*.019,.015,.006,.020,orb);}}batchRigidParts(g,true);return g;}
   if(original==='cafePumpkinSoup'){const g=new THREE.Group();bit(g,0xe9ddd1,0,.045,0,.227,.091,.227,drum);bit(g,0xe5a34c,0,.092,0,.199,.012,.199,drum);for(let i=0;i<5;i++){const a=i*2.4;bit(g,palette.crust,Math.cos(a)*.06,.105,Math.sin(a)*.06,.025,.018,.025,softCube);bit(g,palette.cream,Math.cos(a)*.027,.1,Math.sin(a)*.027,.022,.006,.014,orb);}bit(g,palette.leaf,0,.109,0,.031,.006,.016,orb);batchRigidParts(g,true);return g;}
-  if(['cafeRedSemi','cafeRedDry','cafeWhiteSemi','cafeWhiteDry'].includes(original)){const g=new THREE.Group();const glass=0xe0e8df;const color=original==='cafeRedDry'?0x6a2639:original==='cafeRedSemi'?0x9d354b:original==='cafeWhiteDry'?0xe1ce8a:0xe9b968;bit(g,glass,0,.009,0,.10,.018,.10,drum);bit(g,glass,0,.058,0,.015,.092,.015,drum);bit(g,glass,0,.119,0,.105,.055,.105,orb);bit(g,color,0,.148,0,.093,.055,.093,drum);const rim=new THREE.Mesh(new THREE.TorusGeometry(.049,.003,6,24),material(glass));rim.rotation.x=Math.PI/2;rim.position.y=.201;g.add(rim);for(let i=0;i<2;i++)bit(g,glass,(i?1:-1)*.045,.174,0,.008,.058,.008,drum);batchRigidParts(g,true);return g;}
+  if(['cafeRedSemi','cafeRedDry','cafeWhiteSemi','cafeWhiteDry'].includes(original)){
+    const color=original==='cafeRedDry'?0x6a2639:original==='cafeRedSemi'?0x9d354b:original==='cafeWhiteDry'?0xe1ce8a:0xe9b968;
+    const glass=buildDrinkware('wine',color).group;glass.visible=true;return glass;
+  }
   if(original==='cafeMocha'||original==='cafeFlatWhite'){const g=new THREE.Group(),mocha=original==='cafeMocha',h=mocha?.132:.083;bit(g,0xe9ded2,0,h/2,0,.13,h,.13,drum);bit(g,mocha?0x805034:0xba8a5c,0,h+.003,0,.115,.008,.115,drum);const handle=new THREE.Mesh(new THREE.TorusGeometry(.025,.007,6,14),material(0xe9ded2));handle.position.set(.079,h*.55,0);g.add(handle);for(let i=0;i<5;i++)bit(g,mocha?0x56352c:0xf2e5cf,-.034+i*.016,h+.009,.012*Math.sin(i),.019,.005,.021,orb);batchRigidParts(g,true);return g;}
   if(original==='cafeLatte'){const g=new THREE.Group();bit(g,0xe7d9c4,0,.074,0,.12,.148,.12,drum);bit(g,0xc79462,0,.151,0,.105,.009,.105,drum);bit(g,0xf5ebd6,0,.158,0,.066,.007,.066,orb);return g;}
   id=cafeArtAliases[id as CafeItem]??id;
