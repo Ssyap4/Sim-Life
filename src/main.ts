@@ -18,7 +18,7 @@ import type {NoticeInput} from './shared/notices';
 import {isResortWaterAction,RESORT_DRINKS,resortPairRest,type ResortDrink} from './shared/resort';
 import {residentLook} from './shared/lake';
 import {CARE,careScore,careEffects,careRole,homeCare,bathCare,type CareId} from './shared/vanity';
-import {isNotebookDesk,RETIRED_DINING} from './shared/furniture';
+import {isNotebookDesk} from './shared/furniture';
 import { activeReward, rewardTime } from './shared/happiness';
 import { CAT_BLOCKED, CAT_DESCENDING, catOccupiedPerch } from './shared/catOccupancy';
 import {outfitChoices} from './shared/previewWardrobe';
@@ -1830,7 +1830,7 @@ function openPurchasedFurnitureActions(id:number,section:'main'|'food'|'drinks'=
   for(const action of (isNotebookDesk(item.sku)?[]:supported)){
     const b=document.createElement('button');
     b.type='button';b.className='action-button';b.textContent=action==='sofaRest'||action==='tableRest'?FURNITURE_ACTIONS[action]+' · до команды «Встать»':FURNITURE_ACTIONS[action];
-    const denial=taskAccessError(state,{type:'furniture_use',furnitureId:id,action})??(['tableRest','tableTalk','tablePlan'].includes(action)&&!RETIRED_DINING.some(p=>p.id===item.sku)&&!tableSeat?.seated?(tableSeat?'Поставь рядом стул лицом к столу':'Освободи подход к столу'):undefined);
+    const denial=taskAccessError(state,{type:'furniture_use',furnitureId:id,action})??(['tableRest','tableTalk','tablePlan'].includes(action)&&!tableSeat?.seated?(tableSeat?'Поставь рядом стул лицом к столу':'Освободи подход к столу'):undefined);
     if(denial){b.disabled=true;b.classList.add('action-menu-link');const why=document.createElement('small');why.textContent=denial;b.append(why);}
     b.addEventListener('click',()=>action==='movie'?chooseMovie():action==='read_book'?chooseBook():send(action));
     actionsEl.append(b);

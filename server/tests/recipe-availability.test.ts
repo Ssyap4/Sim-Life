@@ -53,8 +53,8 @@ test('Two chairs beside one rotated replacement table are assigned to separate r
   state.furnishing.soldFixtures=['table'];
   state.furnishing.placed=[
     {id:1,sku:'table-family',finish:'sage',x:2.39,z:-2.22,rotation:0},
-    {id:2,sku:'chair-dining',finish:'sage',x:1.03,z:-2.22,rotation:0},
-    {id:3,sku:'chair-dining',finish:'sage',x:3.75,z:-2.22,rotation:0},
+    {id:2,sku:'chair-dining',finish:'sage',x:1.03,z:-2.22,rotation:1},
+    {id:3,sku:'chair-dining',finish:'sage',x:3.75,z:-2.22,rotation:3},
   ];
   const v=diningLocation(state,'vlad',1);
   const a=diningLocation(state,'alina',1);

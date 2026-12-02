@@ -37,7 +37,7 @@ export function catBedError(state:GameState,key:string,pose:{x:number;z:number;y
 export function catHomeSeatOverlap(perch:CatPerch,role:CharacterId,home:HomePresentation):boolean {
   if(home.pair?.bed!==undefined&&home.furniturePose)return catBedOverlap(perch,home.pair.bed==='starter'?'starter:bed':'placed:'+home.pair.bed,home.furniturePose);
   if(home.furnitureId!==undefined&&home.furnitureSeat)
-    return catSeatOverlap(perch,'placed:'+home.furnitureId,home.furniturePose);
+    return catSeatOverlap(perch,'placed:'+(home.chairId??home.furnitureId),home.furniturePose);
   return home.station==='sofa'&&catSeatOverlap(perch,'starter:sofa',homeSeat('sofa',role).position);
 }
 export function catHomeSeatError(state:GameState,role:CharacterId,home:HomePresentation):string|undefined {

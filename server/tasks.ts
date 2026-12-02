@@ -6,7 +6,7 @@ import {isHomeConsumable,isCigarette,isConsumableSeat} from '../src/shared/homeC
 import {isLakeMealAction,LAKE_MEAL_ACTIONS,LAKE_MEALS,isLakeRestAction,LAKE_REST,isLakeCareAction,LAKE_CARE,isLakeLeisureAction,LAKE_LEISURE,isLakeFishAction,FISH_ACTIONS,LAKE_RODS} from '../src/shared/lake';
 import {CARE,isCare,finishCare,careRole,homeCare,bathCare,careStation} from '../src/shared/vanity';
 import {laptopDesk,laptopWorkplace} from '../src/shared/furnitureUse';
-import {isNotebookDesk,RETIRED_DINING} from '../src/shared/furniture';
+import {isNotebookDesk} from '../src/shared/furniture';
 import { seatingComfortBonus } from '../src/shared/furnitureComfort';
 import { catBedError, catSeatError } from '../src/shared/catOccupancy';
 import { bedPose } from '../src/shared/bedSleep';
@@ -269,12 +269,12 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
     const selected=furnitureSource(state,command.furnitureId,command.action);
     if(!selected.ok)return selected;
     if(state.world.places[role]!=='home')return {ok:false,reason:'Мебель находится дома'};
-    const tableAction=['tableRest','tableTalk','tablePlan'].includes(command.action)&&!RETIRED_DINING.some(p=>p.id===selected.item.sku);
+    const tableAction=['tableRest','tableTalk','tablePlan'].includes(command.action);
     const dining=tableAction?diningLocation(state,role,command.furnitureId):null;
     if(tableAction&&!dining?.seated)return {ok:false,reason:'Поставь рядом стул лицом к столу'};
     const position=dining??furnitureUseLocation(state,role,command.furnitureId,command.action);
     if(!position)return {ok:false,reason:'Не получается безопасно подойти к мебели'};
-    const reason=catSeatError(state,'placed:'+command.furnitureId,position.pose);
+    const reason=catSeatError(state,'placed:'+(dining?.chairId??command.furnitureId),position.pose);
     if(reason)return {ok:false,reason};
     const {action}=command;
     if(isNotebookDesk(selected.item.sku))return {ok:false,reason:'Открой ноутбук на этом столе'};

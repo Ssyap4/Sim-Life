@@ -2,10 +2,10 @@ import { LEISURE, isLeisureAction } from './leisure';
 import {floatX,FLOAT_Z,FLOAT_TOP,poolSwimFrame} from './oasisPool';
 import { FURNITURE_BY_ID, workstationLayout,isNotebookDesk,diningSeatTop, type FurnitureShape, type PlacedFurniture } from './furniture';
 import { HOME_WORLD_FLOOR } from './district';
-import { HOME_FLOOR, HOME_PLACEMENTS, HOUSE, WEST_WALL, EAST_WALL } from './home';
+import { HOME_FLOOR, HOME_PLACEMENTS, HOUSE, WEST_WALL, EAST_WALL, HOME_STRUCTURE_OBSTACLES } from './home';
 import { placeObstacles,stationById,HOME_LAPTOP } from './locations';
 import type { CharacterId, GameState } from './protocol';
-import { planWalk, pointIsClear, type WalkRoute } from '../game/navigation';
+import { planWalk, pointIsClear, segmentIsClear, type WalkRoute } from '../game/navigation';
 
 /** Only meaningful activities for the purchased item's actual 3D shape. */
 export const FURNITURE_ACTIONS = {
@@ -238,11 +238,12 @@ export const laptopDesk=(state:GameState)=>state.furnishing.placed.find(item=>is
 export const laptopWorkplace=(state:GameState,role:CharacterId)=>{const desk=laptopDesk(state);return desk?furnitureUseLocation(state,role,desk.id,'deskJournal'):null;};
 export function laptopApproach(state:GameState,role:CharacterId){const loc=laptopWorkplace(state,role);return loc?(loc.route.path.at(-1)??loc.route.from):stationById('home',HOME_LAPTOP)!.approach;}
 /** Eating always uses a real current table, never the sold starter's coordinates. */
-export function diningLocation(state:GameState,role:CharacterId,requestedId?:number){
+export type DiningLocation=FurnitureUseLocation&{seated:boolean;chairId?:number};
+export function diningLocation(state:GameState,role:CharacterId,requestedId?:number):DiningLocation|null{
   const requested=requestedId!==undefined?
     state.furnishing.placed.filter(item=>item.id===requestedId):
     state.furnishing.soldFixtures?.includes('table')?
-      state.furnishing.placed:[] ;
+      [...state.furnishing.placed].sort((a,b)=>a.id-b.id):[] ;
   for(const table of requested){
     if(!canFurniturePerform(table,'tableRest'))continue;
     const use=furnitureUseLocation(state,role,table.id,'tableRest');
@@ -251,7 +252,8 @@ export function diningLocation(state:GameState,role:CharacterId,requestedId?:num
     const available=state.furnishing.placed.filter(item=>
       item.id!==table.id&&seats.has(FURNITURE_BY_ID.get(item.sku)!.shape)&&
       Math.hypot(table.x-item.x,table.z-item.z)<=Math.max(1.35,info.width/2+1.1)&&
-      (diningSeatTop(item.sku)===undefined||FURNITURE_BY_ID.get(item.sku)!.shape==='stool'||
+      segmentIsClear(table,item,HOME_STRUCTURE_OBSTACLES,HOME_FLOOR)&&
+      (['stool','ottoman'].includes(FURNITURE_BY_ID.get(item.sku)!.shape)||
         ((table.x-item.x)*Math.sin(item.rotation*Math.PI/2)+(table.z-item.z)*Math.cos(item.rotation*Math.PI/2))>Math.hypot(table.x-item.x,table.z-item.z)*.5));
     // Two characters must not independently pick the first chair and sit
     // inside each other. Reserve opposite sides deterministically by role.
@@ -266,11 +268,16 @@ export function diningLocation(state:GameState,role:CharacterId,requestedId?:num
     const preferred=available.length>1&&role==='alina'?[...available].reverse():available;
     for(const chair of preferred){
       const seat=furnitureUseLocation(state,role,chair.id,'officeChairSit');
-      if(seat)return {...use,route:seat.route,pose:seat.pose,seated:true,chairId:chair.id};
+      if(seat){
+        const backless=['stool','ottoman'].includes(FURNITURE_BY_ID.get(chair.sku)!.shape);
+        const pose=backless?{...seat.pose,yaw:Math.atan2(table.x-seat.pose.x,table.z-seat.pose.z)}:seat.pose;
+        return {...use,route:seat.route,pose,seated:true,chairId:chair.id};
+      }
     }
     // No matching chair is physically installed, so the resident must
     // stand beside the table instead of sitting on an invisible chair.
-    return {...use,seated:false};
+    const end=use.route.path.at(-1)??use.route.from;
+    return {...use,pose:{...end,y:0,yaw:Math.atan2(table.x-end.x,table.z-end.z)},seated:false};
   }
   return null;
 }

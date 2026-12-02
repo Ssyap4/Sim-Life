@@ -277,7 +277,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
           if(!first||!second)break;
           route={from:first.from,path:[...first.path,...second.path]};pickup=first.path.length;
         }
-        homes[role]={route,station:'furniture',furnitureId:id,furniturePose:loc.pose,furnitureSeat:true,pickup,pickupMs:pickup!==undefined?600:undefined,pair:{motion:a.motion,place,from,item:p,carry:a.object==='read'?'book':undefined}};
+        homes[role]={route,station:'furniture',furnitureId:id,chairId:loc.chairId,furniturePose:loc.pose,furnitureSeat:true,pickup,pickupMs:pickup!==undefined?600:undefined,pair:{motion:a.motion,place,from,item:p,carry:a.object==='read'?'book':undefined}};
       }
       if(homes.vlad&&homes.alina)return homes;
     }

@@ -1392,6 +1392,7 @@ export class World {
         if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);return;}
         if(command.type==='vanity_care'){actor.playVanity(command.care);const started=this.careElapsed.get(role);if(started!==undefined)actor.syncCareElapsed(started);if(this.inspected===role)this.careReframe=role;return;}
         if(command.type==='read_book'||study?.channel==='book')actor.playDomesticActivity('read');
+        if(study?.channel==='practice')actor.playDomesticActivity('journal');
         if(command.type==='furniture_use'){
           if(command.action==='read_book'){actor.carryBook(BOOKS[command.book!][4]);actor.playDomesticActivity('read');}
           else if(['deskJournal','tablePlan'].includes(command.action))actor.playDomesticActivity('journal');

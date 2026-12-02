@@ -13,7 +13,7 @@ const roles=['vlad','alina'] as const;
 const item=(id:number,sku:string,x:number,z:number,rotation:0|1|2|3=0):PlacedFurniture=>({id,sku,x,z,rotation,finish:'oak'});
 function seed(){const s=initialState();s.money=100000;for(const role of roles)Object.assign(s.characters[role],{hunger:45,energy:80,comfort:50,mood:50});return s;}
 test('chosen purchased sofa is used even if starter sofa exists; media and hugs retain distinct seats',()=>{
- const s=seed();s.furnishing.placed=[item(1,'sofa-luna',-2.36,2.02),item(2,'sofa-micro',6.47,-2.84)];
+ const s=seed();s.furnishing.placed=[item(1,'sofa-luna',-2.36,2.02,2),item(2,'sofa-micro',6.47,-2.84)];
  for(const command of [{type:'together' as const,action:'sofaHug',furnitureId:1},{type:'together' as const,action:'tv',furnitureId:1}]){
   assert.equal(cooperationDenial(s,'vlad',command),undefined);
   const homes=pairScenes(s,'vlad',command);assert.ok(homes);
@@ -60,7 +60,7 @@ test('ready drink availability explains missing chairs without rejecting normal 
 });
 
 test('purchased furniture media and messaging use the same subscription checks as starter furniture',()=>{
- const s=seed();s.furnishing.placed=[item(1,'table-haven',2.39,-2.22),item(2,'chair-mellow',2.39,-.91,2),item(3,'sofa-luna',-2.36,2.02)];s.billing.services.mobile.paidUntil=0;
+ const s=seed();s.furnishing.placed=[item(1,'table-haven',2.39,-2.22),item(2,'chair-mellow',2.39,-.91,2),item(3,'sofa-luna',-2.36,2.02,2)];s.billing.services.mobile.paidUntil=0;
  const talk={type:'furniture_use' as const,furnitureId:1,action:'tableTalk' as const};
  assert.equal(taskAccessError(s,talk),SERVICE_MESSAGES.mobile);assert.deepEqual(evaluateTask(s,'vlad',talk),{ok:false,reason:SERVICE_MESSAGES.mobile});
  const movie={type:'furniture_use' as const,furnitureId:3,action:'movie' as const,genre:'comedy' as const};assert.equal(taskAccessError(s,movie),SERVICE_MESSAGES.netflix);assert.equal(evaluateTask(s,'vlad',movie).ok,false);

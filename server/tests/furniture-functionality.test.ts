@@ -107,7 +107,7 @@ test('a bought dining chair supplies a physical seat beside the replacement tabl
  s.furnishing.soldFixtures=['table'];
  s.furnishing.placed=[
    install('table-family',1,2.39,-2.22),
-   install('chair-dining',2,2.39,-.91),
+   install('chair-dining',2,2.39,-.91,2),
  ];
  s.furnishing.nextId=3;
  const chair=diningLocation(s,'vlad',1);
@@ -146,4 +146,34 @@ test('replacement desk powers desktop games and creative work without old invisi
  s.furnishing.placed=[];
  assert.equal(evaluateTask(s,'vlad',game.command).ok,false,'cannot play on uninstalled desk');
  assert.equal(evaluateTask(s,'vlad',work.command).ok,false,'cannot work on a sold desk');
+});
+
+// Regression fixtures intentionally include a physical barrier and legacy SKUs.
+test('legacy dining furniture never creates phantom chairs; stools face the selected table',()=>{
+ const s=initialState();
+ s.furnishing.soldFixtures=['table'];
+ const table=install('table-family',1,2.39,-2.22);
+ s.furnishing.placed=[table];
+ for(const action of ['tableRest','tableTalk','tablePlan'] as const)
+   assert.equal(evaluateTask(s,'vlad',{type:'furniture_use',furnitureId:1,action}).ok,false);
+ const legacy=install('chair-dining',2,2.39,-.91,0);
+ s.furnishing.placed.push(legacy);
+ assert.equal(diningLocation(s,'vlad',1)?.seated,false);
+ legacy.rotation=2;
+ assert.equal(diningLocation(s,'vlad',1)?.chairId,2);
+ assert.ok(evaluateTask(s,'vlad',{type:'furniture_use',furnitureId:1,action:'tableRest'}).ok);
+ s.furnishing.placed[1]=install('stool-basic',2,2.39,-.91,0);
+ const stool=diningLocation(s,'vlad',1);
+ assert.ok(stool?.seated);
+ assert.ok(Math.abs(Math.cos(stool.pose.yaw)+1)<.001);
+});
+test('a nearby chair on the other side of a wall is not a dining seat',()=>{
+ const s=initialState();
+ s.furnishing.soldFixtures=['table'];
+ s.furnishing.placed=[install('table-family',1,3.8,-5.1),install('chair-dining',2,5.55,-5.1,3)];
+ const table=diningLocation(s,'vlad',1);
+ assert.ok(table);
+ assert.equal(table.seated,false);
+ assert.equal(table.chairId,undefined);
+ assert.equal(evaluateTask(s,'vlad',{type:'furniture_use',furnitureId:1,action:'tableRest'}).ok,false);
 });

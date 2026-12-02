@@ -3,7 +3,7 @@ import { FURNITURE_BY_ID, type Rotation } from './furniture';
 import type { GameState, CharacterId } from './protocol';
 import type { Point } from './locations';
 import { homeSeat, KITCHEN_WORK } from './home';
-import { diningLocation } from './furnitureUse';
+import { furnitureUseLocation } from './furnitureUse';
 
 /** Used for plates and prepared food; supermarket groceries never use this. */
 export type DiningSurface={
@@ -39,6 +39,6 @@ export function dishPickupPoint(state:GameState,role:CharacterId):Point{
   const surface=diningSurface(state);
   if(surface.kind==='starter')return homeSeat('table',role).approach;
   if(surface.kind==='counter')return KITCHEN_WORK.dishes.position;
-  const target=diningLocation(state,role,surface.furnitureId);
+  const target=furnitureUseLocation(state,role,surface.furnitureId!,'tableRest');
   return target?.route.path.at(-1)??target?.route.from??KITCHEN_WORK.dishes.position;
 }

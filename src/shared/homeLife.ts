@@ -69,6 +69,7 @@ export type HomePresentation = {
   consoleGame?:import('./consoleCatalog').ConsoleGameId;
   consoleMatch?:import('./consoleCatalog').ConsoleMatch;
   furnitureId?:number;
+  chairId?:number;
   furniturePose?:{x:number;y:number;z:number;yaw:number};
   furnitureSeat?:boolean;
   lesson?: string;

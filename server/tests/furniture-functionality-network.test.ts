@@ -139,3 +139,37 @@ test('network invitation preserves selected furniture for both players',async()=
   const [first,second]=packets;assert.equal(first.type,'task_started');assert.equal(second.type,'task_started');assert.notDeepEqual(first.home?.furniturePose,second.home?.furniturePose);
  }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('bought chair is reserved by the actual diner, and sale interrupts the exact action',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-life-chair-binding-')),files=openServerFiles(dir);
+ const s=files.load();s.furnishing.soldFixtures=['table','officeChair'];
+ s.furnishing.placed=[{id:1,sku:'table-haven',finish:'sage',x:2.39,z:-2.22,rotation:0},{id:2,sku:'chair-mellow',finish:'sage',x:2.39,z:-.91,rotation:2}];s.furnishing.nextId=3;s.characters.vlad.energy=40;files.save(s);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.04,requireSoloArrival:true});
+ const sockets:WebSocket[]=[];
+ try{
+  const v=await joinServer(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await joinServer(server.port,'alina',files.access.alina);sockets.push(a);
+  const study=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='study');
+  v.send(JSON.stringify({type:'study',material:'book:logic:0'}));
+  const book=await study;assert.equal(book.type,'task_started');assert.equal(book.home?.furnitureId,1);assert.equal(book.home?.chairId,2);assert.ok(book.home?.furnitureSeat);
+  const endStudy=next(v,p=>p.type==='task_ended'&&p.taskId===book.taskId);
+  v.send(JSON.stringify({type:'cancel_task',taskId:book.taskId}));await endStudy;
+  const reading=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='read_book');
+  v.send(JSON.stringify({type:'read_book',book:'prince',seat:'officeChair'}));
+  const read=await reading;assert.equal(read.type,'task_started');assert.equal(read.home?.furnitureId,2);
+  const endReading=next(v,p=>p.type==='task_ended'&&p.taskId===read.taskId);
+  v.send(JSON.stringify({type:'cancel_task',taskId:read.taskId}));await endReading;
+  const started=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='furniture_use');
+  v.send(JSON.stringify({type:'furniture_use',furnitureId:1,action:'tableRest'}));
+  const task=await started;assert.equal(task.type,'task_started');assert.equal(task.home?.chairId,2);
+  const denied=next(a,p=>p.type==='error');
+  a.send(JSON.stringify({type:'furniture_use',furnitureId:2,action:'officeChairSit'}));
+  assert.match((await denied as Extract<ServerPacket,{type:'error'}>).reason,/занят/);
+  const cancelled=next(v,p=>p.type==='task_ended'&&p.taskId===task.taskId&&p.outcome==='cancelled');
+  const sold=next(a,p=>p.type==='snapshot'&&!p.state.furnishing.placed.some(i=>i.id===2));
+  a.send(JSON.stringify({type:'furniture_sell',id:2}));await cancelled;await sold;
+  const noChair=next(v,p=>p.type==='error');v.send(JSON.stringify({type:'furniture_use',furnitureId:1,action:'tableRest'}));
+  assert.match((await noChair as Extract<ServerPacket,{type:'error'}>).reason,/стул/);
+  assert.ok(files.load().characters.vlad.energy<=40);
+ }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

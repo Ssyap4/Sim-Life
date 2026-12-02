@@ -993,7 +993,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     // Dishwashing makes an actual collection trip past the dirty tables and
     // back to the kitchen. Never end the timer before the actor reaches sink.
     const dishStops = plan.command.type === 'act' && plan.command.actionId === 'kitchenDishes'
-      ? dirtyDishStops(state.dirtyDishes, role) : [];
+      ? dirtyDishStops(state.dirtyDishes, role,state) : [];
     const dishPath = [position, ...dishStops, KITCHEN_WORK.dishes.position];
     const dishDistance = dishPath.slice(1).reduce((sum, p, index) => {
       const prev = dishPath[index];
