@@ -1,4 +1,6 @@
-import {marketBasket,marketPackage,marketReachTarget} from './MarketProps106';
+import {marketBasket,marketReachTarget,disposeMarketProp} from './MarketProps106';
+import {buildMarketGoods,marketGoodsKind,marketTrolley,marketTrolleyPosition,marketPaymentProps,marketPaymentStage,marketPaymentHand,marketPaymentTarget,MARKET_PAY_SECONDS,type MarketGoodsKind} from './MarketGoods106';
+import type {BasketLine} from '../shared/market';
 import {parcelObservationPoint} from '../shared/petHouseholdEvents';
 import {insideSnowChalet,SNOW_LAYOUT,SNOW_PETS,SNOW_TUB,SNOW_MENU,snowDogWalkFrame,snowNeedsDog,isSnowAction,snowActivity,snowLane,snowMeal,snowSkateFrame,snowTubeFrame,snowTubeStage,snowSkateActive,snowSkateScale,snowInnerHand,SNOW_TUBE_CONTACT,SNOW_SKATE_CONTACT,SNOW_ICE,SNOW_BATH_CONTACT,SNOW_BED_CONTACT,SNOW_PET_IDLE,snowBallFrame,snowServingPoint,snowWeather,type SnowAction} from '../shared/snowValley';
 import { buildGardenArt, gardenHarvestPoint } from './GardenArt';
@@ -271,6 +273,12 @@ export class World {
   private cartSize = 0;
   private marketBasketModel?:ReturnType<typeof marketBasket>;
   private marketItem?:THREE.Group;
+  private marketItemKind?:MarketGoodsKind;
+  private marketPayProps?:ReturnType<typeof marketPaymentProps>;
+  private marketTrolleyModel?:ReturnType<typeof marketTrolley>;
+  private marketTrolleyMode=false;
+  private marketGoods:MarketGoodsKind[]=[];
+  private marketTrolleyGrip=new THREE.Vector3();
   private marketCue?:{role:CharacterId;start:number;station:Station;kind:'pick'|'pay'};
   private readonly marketGrip=new THREE.Vector3();
   private readonly marketTarget=new THREE.Vector3();
@@ -3144,52 +3152,71 @@ export class World {
     this.computerScreens.preview(device,scene);
   }
 
-  setCart(count:number,station?:Station):void {
+  setMarketTrolley(enabled:boolean){this.marketTrolleyMode=enabled;if(!enabled&&this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;if(enabled&&this.place==='market'&&!this.marketTrolleyModel){this.marketTrolleyModel=marketTrolley();this.marketTrolleyModel.root.visible=false;this.scene.add(this.marketTrolleyModel.root);this.marketTrolleyModel.setGoods(this.marketGoods);}}
+  setCart(count:number,station?:Station,product?:string,lines:readonly BasketLine[]=[]):void {
+    const kinds=lines.flatMap(line=>Array.from({length:Math.min(8,line.quantity)},()=>marketGoodsKind(line.id))).slice(0,8);
+    if(kinds.join(',')!==this.marketGoods.join(',')){this.marketGoods=kinds;this.marketTrolleyModel?.setGoods(kinds);}
     if(!this.marketBasketModel&&count>0){
       this.marketBasketModel=marketBasket();this.cart=this.marketBasketModel.root;this.scene.add(this.cart);
     }
     const increased=count>this.cartSize;this.cartSize=count;
     if(this.cart){this.cart.visible=count>0&&this.place==='market';this.marketBasketModel?.setCount(count);}
-    if(increased&&station?.action.kind==='shelf'){this.beginMarketCue(station,'pick');if(this.marketCue?.kind==='pick')this.marketBasketModel?.setCount(Math.max(0,count-1));}
+    if(increased&&station?.action.kind==='shelf'){this.beginMarketCue(station,'pick',product);if(this.marketCue?.kind==='pick')this.marketBasketModel?.setCount(Math.max(0,count-1));}
   }
-  marketReceipt(station:Station){if(station.action.kind==='checkout')this.beginMarketCue(station,'pay');}
+  marketReceipt(station:Station,product?:string){if(station.action.kind==='checkout')this.beginMarketCue(station,'pay',product);}
   marketQueueBusy():boolean{return this.place==='market'&&this.remote?.root.userData.marketQueueBusy===true;}
-  private beginMarketCue(station:Station,kind:'pick'|'pay'){
+  private beginMarketCue(station:Station,kind:'pick'|'pay',product?:string){
     const actor=this.actors[this.localRole];
     if(this.place!=='market'||actor.isWalking()||!actor.root.visible||Math.hypot(actor.root.position.x-station.approach.x,actor.root.position.z-station.approach.z)>1.1)return;
     const motion=actor.audioMotion();if(motion.activity&&motion.activity!=='reach'||motion.pose!=='idle')return;
-    if(!this.marketItem){this.marketItem=marketPackage();this.scene.add(this.marketItem);}
+    const model=marketGoodsKind(product??'');
+    if(!this.marketItem||this.marketItemKind!==model){if(this.marketItem)disposeMarketProp(this.marketItem);this.marketItem=buildMarketGoods(model);this.marketItemKind=model;this.scene.add(this.marketItem);}
     this.marketItem.visible=false;
+    if(this.marketPayProps)for(const p of Object.values(this.marketPayProps))p.visible=false;
+    if(kind==='pay'&&!this.marketPayProps){this.marketPayProps=marketPaymentProps();for(const p of Object.values(this.marketPayProps)){p.visible=false;this.scene.add(p);}}
     this.marketCue={role:this.localRole,start:this.visualSeconds,station,kind};
     actor.faceTowards(this.marketTarget.set(station.center.x,0,station.center.z));
     actor.playDomesticActivity('reach',this.marketTarget.set(station.center.x,1.05,station.center.z+station.depth/2+.03));
   }
   private clearMarketCue(){
     if(this.marketItem)this.marketItem.visible=false;
-    if(this.marketCue){const a=this.actors[this.marketCue.role];if(a.audioMotion().activity==='reach')a.finishActivity();}
+    if(this.marketPayProps)for(const p of Object.values(this.marketPayProps))p.visible=false;
+    if(this.marketCue){const role=this.marketCue.role,a=this.actors[role];if(a.audioMotion().activity==='reach')a.finishActivity();if(this.marketCue.kind==='pay'&&this.place==='market')this.bags[role].visible=a.root.visible&&(this.household?.world.bags[role]??0)>0;}
     this.marketBasketModel?.setCount(this.cartSize);
     this.marketCue=undefined;
   }
   private updateMarketProps(){
     const actor=this.actors[this.localRole],cue=this.marketCue;
-    if(this.cart?.visible){actor.snowPalm(0,this.cart.position);this.cart.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}
+    const active=this.place==='market'&&actor.root.visible;
+    const trolley=this.marketTrolleyModel;let rolling=false;
+    if(trolley){
+      const pos=active&&this.marketTrolleyMode?marketTrolleyPosition(actor.root.position,actor.root.rotation.y,actor.isWalking(),this.currentObstacles(),floorFor('market')):null;
+      rolling=!!pos;trolley.root.visible=rolling;
+      if(pos){const old=trolley.root.position;const moved=Math.hypot(pos.x-old.x,pos.z-old.z);trolley.root.position.set(pos.x,0,pos.z);trolley.root.rotation.y=actor.root.rotation.y;for(const wheel of trolley.wheels)wheel.rotation.x+=Math.min(.15,moved)/.072;
+        if(pos.pushing&&!cue){for(const [hand,x] of [[0,-.17],[1,.17]] as const){trolley.root.localToWorld(this.marketTrolleyGrip.set(x,.96,-.33));actor.snowLinkHand(hand,this.marketTrolleyGrip);}}
+      }
+    }
+    if(this.cart){this.cart.visible=active&&this.cartSize>0&&!rolling;if(this.cart.visible){actor.snowPalm(0,this.cart.position);this.cart.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}}
     if(!cue)return;
     const a=this.actors[cue.role],elapsed=this.visualSeconds-cue.start,station=cue.station;
-    if(this.place!=='market'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||elapsed>1.75){this.clearMarketCue();return;}
+    if(this.place!=='market'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||elapsed>(cue.kind==='pay'?MARKET_PAY_SECONDS:1.75)){this.clearMarketCue();return;}
     const t=Math.max(0,elapsed);
+    if(cue.kind==='pay')this.bags[cue.role].visible=false;
     if(cue.kind==='pick')this.marketBasketModel?.setCount(t<1.48?Math.max(0,this.cartSize-1):this.cartSize);
     a.snowPalm(0,this.marketGrip);this.marketGrip.y-=.14;
-    marketReachTarget(station,a.root.position,this.marketGrip,cue.kind,t,this.marketTarget);
-    a.updateMarketReach(this.marketTarget);
+    if(cue.kind==='pick'&&rolling&&trolley){this.marketGrip.copy(trolley.root.position);this.marketGrip.y=.70;}
+    const hand=cue.kind==='pay'?marketPaymentHand(station,t):1;
+    if(cue.kind==='pay'){marketPaymentTarget(station,a.root.position,t,this.marketTarget);a.updateMarketReach(hand===1?this.marketTarget:this.marketGrip.set(a.root.position.x-.21,.84,a.root.position.z-.08));a.snowLinkHand(hand,this.marketTarget);}else{marketReachTarget(station,a.root.position,this.marketGrip,cue.kind,t,this.marketTarget);a.updateMarketReach(this.marketTarget);}
     if(this.marketItem){
-      this.marketItem.visible=cue.kind==='pick'?t>.40&&t<1.48:t>.15&&t<1.42;
-      a.snowPalm(1,this.marketItem.position);
+      this.marketItem.visible=cue.kind==='pick'?t>.40&&t<1.48:t>.15&&t<1.72;
+      a.snowPalm(hand,this.marketItem.position);
       this.marketItem.rotation.set(0,a.root.rotation.y,0);
     }
+    if(cue.kind==='pay'&&this.marketPayProps){const p=this.marketPayProps,stage=marketPaymentStage(t);p.card.visible=stage==='card';p.receipt.visible=stage==='receipt';p.bag.visible=t>.95;for(const prop of [p.card,p.receipt]){a.snowPalm(hand,prop.position);prop.rotation.set(.15,a.root.rotation.y,0);}p.bag.position.set(station.center.x+.27,station.id==='self-checkout'?1.02:1.04,station.center.z+.32);}
   }
 
   private switchPlace(place: PlaceId): void {
-    this.clearMarketCue();
+    this.clearMarketCue();this.marketTrolleyMode=false;if(this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;
     this.setActivityFocus(false);
     const switchStarted=performance.now();
     this.followingPair=false;
@@ -3259,6 +3286,8 @@ export class World {
     for (const meal of this.meals.values()) {meal.visible=false;delete meal.userData.cafeKey;}
     if (this.cart) { this.cart.visible = false; this.scene.add(this.cart); }
     if(this.marketItem){this.marketItem.visible=false;this.scene.add(this.marketItem);}
+    if(this.marketPayProps)for(const p of Object.values(this.marketPayProps)){p.visible=false;this.scene.add(p);}
+    if(this.marketTrolleyModel){this.marketTrolleyModel.root.visible=false;this.scene.add(this.marketTrolleyModel.root);}
     this.homeEffects.reset();
     this.grillCooking = false;
     this.kitchenCooking=false;

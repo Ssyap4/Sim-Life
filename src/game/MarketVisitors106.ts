@@ -61,7 +61,7 @@ export function buildMarketVisitors(parent:THREE.Group){
    const t=seconds+(id==='guest-b'?1.5:0),gait=m.moving?Math.sin(t*7):0;
    const rot=(n:string,x:number,z=0)=>m.bones.get(n)?.rotation.set(x,0,z);
    rot('ThighL',-.30*gait);rot('ThighR',.30*gait);rot('KneeL',Math.max(0,gait)*.48);rot('KneeR',Math.max(0,-gait)*.48);
-   const paying=[...guests.values()].some(o=>o.lane==='regular'&&!o.path.length&&o.root.visible);const atRegister=!m.moving&&!m.path.length&&m.stop===3;
+   const paying=people.some(p=>Math.hypot(p.x-MARKET_REGULAR.x,p.z-MARKET_REGULAR.z)<.65)||[...guests.values()].some(o=>o.lane==='regular'&&!o.path.length&&o.root.visible);const atRegister=!m.moving&&!m.path.length&&m.stop===3;
    rot('ArmL',id==='clerk'?(paying?-.48:0):.10*gait,.08);rot('ArmR',id==='clerk'?(paying?-.56-.24*Math.sin(t*3):-.18):m.moving?-.24*gait:atRegister?-.52-.22*Math.sin(t*3):-.16-.17*Math.sin(t*.8),-.08);rot('ElbowL',id==='clerk'&&paying?-.55:-.10);rot('ElbowR',id==='clerk'?-.65:m.moving?0:atRegister?-.64:-.23);rot('Head',atRegister?.16:.035*Math.sin(t*.9));
    if(m.face?.morphTargetInfluences&&m.face.morphTargetDictionary){const p=t%4.5;m.face.morphTargetInfluences[m.face.morphTargetDictionary.CloseLids]=p<.18?Math.sin(p/.18*Math.PI):0;}
   }

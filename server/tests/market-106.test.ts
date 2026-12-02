@@ -69,3 +69,27 @@ test('Physical basket count is bounded and checkout motion targets the actual se
   assert.ok(Math.abs(target.z-(station.center.z+.32))<.001);
  }finally{disposeMarketProp(basket.root);}
 });
+
+test('Trolley stays within market aisles, with safe side parking',async()=>{
+ const {marketTrolleyPosition,marketTrolley}=await import('../../src/game/MarketGoods106');
+ const floor=floorFor('market'),blocks=placeObstacles('market');
+ const moving=marketTrolleyPosition({x:0,z:-4.3},0,true,blocks,floor);
+ assert.ok(moving&&moving.pushing);
+ for(const s of STATIONS.market)for(const role of ['vlad','alina'] as const){
+  const pos=approachFor(s,role),park=marketTrolleyPosition(pos,Math.PI,false,blocks,floor);
+  if(park){assert.ok(pointIsClear(park,blocks,floor));assert.equal(park.pushing,false);}
+ }
+ const trolley=marketTrolley();assert.equal(trolley.wheels.length,4);trolley.setGoods(['fruit','bread','bottle']);assert.ok(trolley.root.getObjectByName('Market goods fruit'));
+ trolley.setGoods(['fish']);assert.ok(!trolley.root.getObjectByName('Market goods fruit'));assert.ok(trolley.root.getObjectByName('Market goods fish'));
+});
+test('Every catalog item has a safe physical representation and payment phases use both checkout layouts',async()=>{
+ const {marketGoodsKind,buildMarketGoods,marketPaymentStage,marketPaymentTarget}=await import('../../src/game/MarketGoods106');
+ const kinds=new Set(MARKET_PRODUCTS.map(p=>marketGoodsKind(p.id)));assert.ok(kinds.size>=9);
+ for(const kind of kinds){const g=buildMarketGoods(kind);assert.ok(g.children.length);disposeMarketProp(g);}
+ for(const id of ['checkout','self-checkout']){const station=STATIONS.market.find(s=>s.id===id)!;
+  const scan=marketPaymentTarget(station,station.approach,.80,new Vector3());
+  assert.equal(scan.x,station.center.x+(id==='self-checkout'?-.36:-.12));
+  assert.deepEqual([.6,1.5,2.2,2.9].map(marketPaymentStage),['scan','pack','card','receipt']);
+  for(const t of [0,.5,1.1,1.8,2.1,2.6,3.1])assert.ok(marketPaymentTarget(station,station.approach,t,new Vector3()).toArray().every(Number.isFinite));
+ }
+});

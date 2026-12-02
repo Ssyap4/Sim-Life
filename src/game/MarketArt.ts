@@ -5,7 +5,7 @@ import { CASHIER_SPOT } from '../shared/locationLayout';
 import { type Station } from '../shared/locations';
 import { bud, lettering, part, paving, round, shortCylinder, smallOrb, trim, type LocationResources } from './LocationArt';
 
-type Display = 'cold' | 'baked' | 'produce' | 'packages' | 'bottles' | 'meat' | 'ready' | 'pet';
+type Display = 'cold' | 'baked' | 'produce' | 'packages' | 'bottles' | 'meat' | 'fish' | 'ready' | 'pet';
 const displays: Record<string, { kind: Display; palette: number[]; frame: number; sign: [string,string] }> = {
   dairy: {kind:'cold',palette:[0xe5cfaa,0x9cbbad,0xa6b8b7,0x9a908b],frame:0x659188,sign:['#deebe1','#3f645e']},
   bakery: {kind:'baked',palette:[0xd7a362,0xc5864d,0xd9ac6c,0xbe8356],frame:0xae7953,sign:['#f6e0b6','#764b33']},
@@ -14,7 +14,7 @@ const displays: Record<string, { kind: Display; palette: number[]; frame: number
   pantry: {kind:'packages',palette:[0xc29969,0x7f9a89,0xa8746e,0xceac69],frame:0x9f8869,sign:['#f0e3c6','#68583f']},
   drinks: {kind:'bottles',palette:[0x819f9f,0xc6a168,0xb47d76,0x7a9e8a],frame:0x6c8c91,sign:['#d9e8e5','#376168']},
   ready: {kind:'ready',palette:[0xd7ad82,0xa49777,0x9bada1,0xc3836b],frame:0xc0876d,sign:['#f1dbc4','#754a41']},
-  fish: {kind:'meat',palette:[0x91a5a9,0xc99079,0xb6b8ad,0x829799],frame:0x527f89,sign:['#dcebf0','#365e6c']},
+  fish: {kind:'fish',palette:[0x91a5a9,0xc99079,0xb6b8ad,0x829799],frame:0x527f89,sign:['#dcebf0','#365e6c']},
   sweets: {kind:'packages',palette:[0xc6808b,0xd4b073,0x927caa,0xa5bc99],frame:0xad7890,sign:['#f5ddeb','#734b64']},
   grill: {kind:'packages',palette:[0x6a6860,0xbe855c,0xa4a681,0x97816a],frame:0x786c56,sign:['#f2dfbe','#6a503c']},
   gifts: {kind:'packages',palette:[0xc77988,0xe0b278,0x8caaa0,0xb495bd],frame:0xa27b94,sign:['#f5e4ec','#794d70']},
@@ -58,14 +58,14 @@ function groceries(root: THREE.Group, kind: Display, row: number, tones: number[
         part(root,[.13,.04,.15],[x,base+height+.012,.075],0xf0ddbb);
       }
       labelOnBox(root,x,y,.155,.099,.071,kind==='cold' ? 0x72998f : color);
-    } else if (kind==='meat' || kind==='ready') {
+    } else if (kind==='meat' || kind==='fish' || kind==='ready') {
       const takeout=kind==='ready';
       trim(root,[.253,.07,.214],[x,base+.046,.081],takeout ? color : 0x614f51);
       if(takeout) {
         part(root,[.243,.054,.20],[x,base+.106,.081],0xe9d5b3);
         part(root,[.064,.010,.213],[x-.033,base+.136,.082],color);
       } else {
-        part(root,[.093,.047,.078],[x-.011,base+.097,.083],color,smallOrb);
+        if(kind==='fish'){part(root,[.105,.043,.058],[x-.015,base+.125,.083],color,smallOrb);const tail=part(root,[.058,.018,.052],[x+.065,base+.115,.083],0x819ca4,smallOrb);tail.rotation.y=.35;}else part(root,[.093,.047,.078],[x-.011,base+.097,.083],color,smallOrb);
         part(root,[.135,.011,.034],[x+.012,base+.137,.13],0xf4e4c8);
       }
     } else {
@@ -91,7 +91,7 @@ function shelf(station: Station, resources: LocationResources): THREE.Group {
   const w=station.width,d=station.depth,count=w>2.5?8:w>2?7:5,spacing=(w-.32)/count;
   const wall=station.center.z< -5;
   const tall=wall ? 1.80 : kind==='produce' ? 1.18 : kind==='baked' ? 1.48 : 1.50;
-  const back=kind==='cold'||kind==='meat' ? 0x91aca0 : 0xb59b7a;
+  const back=kind==='cold'||kind==='meat'||kind==='fish' ? 0x91aca0 : 0xb59b7a;
   const levels=wall ? [.27,.66,1.07] : kind==='produce' ? [.35,.76] : [.29,.68];
   trim(root,[w,.15,d],[0,.098,0],0x596f62);
   part(root,[w-.034,tall-.19,.058],[0,tall/2+.015,-d*.40],back);
@@ -112,11 +112,11 @@ function shelf(station: Station, resources: LocationResources): THREE.Group {
       part(root,[.035,.10,.46],[x,base+.10,.02],0xb18a61);
       part(root,[.54,.038,.028],[x,base+.06,.30],0xc09a70);
     }
-    if(kind==='cold'||kind==='meat'){
+    if(kind==='cold'||kind==='meat'||kind==='fish'){
       for(const x of [-w/2+.11,w/2-.11])part(root,[.034,.23,.025],[x,base+.18,.327],0xb2d0c6);
       part(root,[w-.16,.032,.024],[0,base+.30,.33],0xa8c6bc);
     }
-    part(root,[w-.15,.025,.024],[0,base+.072,d*.48],kind==='cold'||kind==='meat'?0xb4e1da:0xe8c99a);
+    part(root,[w-.15,.025,.024],[0,base+.072,d*.48],kind==='cold'||kind==='meat'||kind==='fish'?0xb4e1da:0xe8c99a);
     for(let i=0;i<count;i++){
       const x=(i-(count-1)/2)*spacing;
       part(root,[.056,.009,.009],[x-.025,base+.021,d*.531],0x526359);
@@ -309,6 +309,9 @@ function selfCheckout(station:Station,resources:LocationResources){
   lettering(g,resources,[-.35,1.44,-.158],.48,.21,'ОПЛАТА',['#a8d8c6','#31564d']);
   trim(g,[.36,.018,.30],[-.36,1.045,.27],0x273b3d);
   part(g,[.29,.009,.018],[-.36,1.06,.27],0xd77b67);
+  trim(g,[.16,.06,.15],[-.61,1.082,.32],0x425855);
+  part(g,[.12,.012,.07],[-.61,1.12,.30],0x98bdb0);
+  part(g,[.10,.018,.018],[-.54,1.08,.38],0x324846);
   trim(g,[.64,.81,.62],[.38,.52,.02],0xb8c9c1);
   trim(g,[.66,.08,.64],[.38,.97,.02],0x697e7b);
   for(const x of [.10,.65])part(g,[.024,.10,.60],[x,1.04,.02],0xcbd6cb);
