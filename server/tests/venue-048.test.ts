@@ -47,7 +47,7 @@ import {openServerFiles} from '../storage';
 import type {ServerPacket} from '../../src/shared/protocol';
 test('real two-player visit and UFC 6 consent, no household console purchase, no duplicate charge',async()=>{
  const dir=mkdtempSync(join(tmpdir(),'venue-pair-')),files=openServerFiles(dir),s=initialState();s.autonomy={vlad:'off',alina:'off'};files.save(s);
- const server=await startServer({port:0,dataDir:dir,taskTimeScale:.02,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});const sockets:WebSocket[]=[];
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.02,requirePairArrival:true,autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});const sockets:WebSocket[]=[];
  async function connect(role:'vlad'|'alina'){
   const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);const inbox:ServerPacket[]=[];ws.on('message',m=>inbox.push(JSON.parse(m.toString())));
   const send=(o:object)=>ws.send(JSON.stringify(o));
@@ -61,6 +61,12 @@ test('real two-player visit and UFC 6 consent, no household console purchase, no
   a.send({type:'venue_trip'});await v.take('snapshot',p=>p.state.world.places.vlad==='venue'&&p.state.world.places.alina==='venue');
   v.send({type:'social_propose',action:'venueUfc'});const pending=await a.take('social_pending');assert.equal(files.load().money,10000);
   a.send({type:'social_reply',inviteId:pending.offer.id,choice:0});const x=await v.take('task_started',p=>p.role==='vlad'),y=await a.take('task_started',p=>p.role==='alina');assert.equal(x.home?.consoleGame,'ufc6');assert.deepEqual(x.home?.consoleMatch,y.home?.consoleMatch);
+  assert.ok(x.arrivalGroup!==undefined&&x.arrivalGroup===y.arrivalGroup);
+  v.send({type:'pair_arrival',taskId:x.taskId,group:x.arrivalGroup});
+  await new Promise(r=>setTimeout(r,1500));
+  assert.equal(files.load().money,10000,'no charge before both arrive');
+  assert.equal(files.load().relationship.memories.length,s.relationship.memories.length);
+  a.send({type:'pair_arrival',taskId:y.taskId,group:y.arrivalGroup});
   await v.take('task_ended',p=>p.taskId===x.taskId&&p.outcome==='completed');await a.take('task_ended',p=>p.taskId===y.taskId&&p.outcome==='completed');
   assert.equal(files.load().money,9000);assert.deepEqual(files.load().consoleLibrary,s.consoleLibrary);
   const memories=files.load().relationship.memories.length;

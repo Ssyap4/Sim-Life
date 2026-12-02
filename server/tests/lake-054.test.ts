@@ -278,3 +278,55 @@ test('caught fish releases its fin geometry and material once without disposing 
  try{disposeLakeFish(fish);disposeLakeFish(fish);assert.equal(geometry,1);assert.equal(material,1);assert.equal(body,0);assert.equal(holder.children.length,0);}
  finally{shared.geometry.removeEventListener('dispose',onBody);}
 });
+import {HOME_WALK_SPEED} from '../../src/shared/home';
+import WebSocket from 'ws';
+import {once} from 'node:events';
+import {startServer} from '../server';
+import type {ServerPacket} from '../../src/shared/protocol';
+
+test('lake dog play reserves Verdell against another owners treat and releases him after cancellation',async()=>{
+ const seed=initialState();seed.money=100000;
+ const trip=lakeTogetherTrip(seed,'vlad','night',true);assert.ok(trip.ok);
+ let s=trip.state;
+ at(s,'vlad','lake-rental');s=apply(s,'vlad',{type:'lake_rent',category:'tent',item:'basic'});
+ at(s,'vlad','lake-pitch-1');s=apply(s,'vlad',{type:'lake_pitch',station:'lake-pitch-1'});
+ at(s,'vlad','lake-dog');at(s,'alina','lake-fire-1');
+ s.world.lake!.vlad!.meals={fish:1};
+ s.autonomy={vlad:'off',alina:'off'};
+ const dir=mkdtempSync(join(tmpdir(),'lake-dog-conflict-100-')),files=openServerFiles(dir);files.save(s);
+ const server=await startServer({port:0,dataDir:dir,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const sockets:WebSocket[]=[];
+ async function connect(role:'vlad'|'alina'){
+  const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);
+  const packets:ServerPacket[]=[];ws.on('message',raw=>packets.push(JSON.parse(raw.toString())));
+  await once(ws,'open');
+  const send=(o:object)=>ws.send(JSON.stringify(o));
+  const take=async<K extends ServerPacket['type']>(type:K,match:(p:Extract<ServerPacket,{type:K}>)=>boolean=()=>true)=>{
+   const end=Date.now()+3000;
+   while(Date.now()<end){const i=packets.findIndex(p=>p.type===type&&match(p as Extract<ServerPacket,{type:K}>));if(i>=0)return packets.splice(i,1)[0] as Extract<ServerPacket,{type:K}>;await new Promise(r=>setTimeout(r,10));}
+   throw Error('Missing '+type+': '+JSON.stringify(packets.filter(p=>p.type==='error')));
+  };
+  send({type:'auth',role,code:files.access[role]});await take('ready');return {send,take};
+ }
+ try{
+  const v=await connect('vlad'),a=await connect('alina');
+  v.send({type:'local_activity',station:'lake-dog',action:'lakeDogFetch'});
+  const task=await v.take('task_started',p=>p.role==='vlad');
+  a.send({type:'lake_dog_treat',station:'lake-fire-1',fish:true});
+  await a.take('error',p=>p.reason.includes('занят'));
+  assert.equal(files.load().world.lake?.vlad?.meals?.fish,1);
+  assert.deepEqual(files.load().pets.verdell.treats,s.pets.verdell.treats);
+  v.send({type:'cancel_task',taskId:task.taskId});await v.take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='cancelled');
+  // Return both to the same fire using a genuine server movement command.
+  v.send({type:'approach',place:'lake',station:'lake-fire-1'});
+  const path=await v.take('world_path',p=>p.role==='vlad'&&p.station==='lake-fire-1');
+  assert.ok(path.path.length);
+  const treat={type:'lake_dog_treat',station:'lake-fire-1',fish:true};
+  a.send(treat);await a.take('error',p=>p.reason.includes('подойдёт'));
+  assert.equal(files.load().world.lake?.vlad?.meals?.fish,1);
+  const meters=path.path.reduce((sum,p,i)=>{const prev=path.path[i-1]??s.characters.vlad;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0);
+  await new Promise(r=>setTimeout(r,meters/HOME_WALK_SPEED*1000+300));
+  a.send(treat);await a.take('snapshot',p=>p.state.world.lake?.vlad?.meals?.fish===0);
+  assert.equal(files.load().pets.verdell.treats?.used,1);
+ }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

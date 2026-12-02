@@ -436,3 +436,22 @@ test('walking corridor excludes the old interfering tree positions and bed ancho
   assert.ok(SNOW_BED_CONTACT.anchorY>SNOW_BED_CONTACT.duvetTop+.12);
   assert.ok(SNOW_BED_CONTACT.footZ<=1.04);
 });
+
+test('winter dog walk excludes other care at the pet station until cancellation',async()=>{
+ const state=booking();
+ for(const role of roles)Object.assign(state.characters[role],approachFor(stationById('snow-valley',role==='vlad'?'snow-walk':'snow-pets')!,role));
+ for(const action of ['snowPetPlay','snowPetRest','snowPetFeed','snowPetStroke','snowPetTreat'] as const)assert.equal(snowResource(action),snowResource('snowDogWalk'));
+ const live=await winterLive(state);
+ try{
+  const v=await live.connect('vlad'),a=await live.connect('alina');
+  v.send({type:'local_activity',station:'snow-walk',action:'snowDogWalk'});
+  const walk=await v.find('task_started',p=>p.role==='vlad');
+  a.send({type:'local_activity',station:'snow-pets',action:'snowPetPlay'});
+  await a.find('error',p=>p.reason.includes('занят'));
+  v.send({type:'cancel_task',taskId:walk.taskId});await v.find('task_ended',p=>p.taskId===walk.taskId&&p.outcome==='cancelled');
+  a.send({type:'local_activity',station:'snow-pets',action:'snowPetPlay'});
+  const play=await a.find('task_started',p=>p.role==='alina');
+  a.send({type:'cancel_task',taskId:play.taskId});await a.find('task_ended',p=>p.taskId===play.taskId&&p.outcome==='cancelled');
+  assert.equal(live.save.load().pets.verdell.happiness,state.pets.verdell.happiness);
+ }finally{await live.close();}
+});

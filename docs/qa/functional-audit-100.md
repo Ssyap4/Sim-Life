@@ -73,3 +73,11 @@ Remaining: legacy ordinary meal sessions do not yet share the new per-chair rese
 - Park leash uses the existing general pet-away predicate, including grooming and resort visits. Taking Verdell on foot or by car now shares the existing care-conflict guard.
 - Evidence: initial 2/2 new regressions; focused nine-file run 71/71 covering market, cafe, shop purchases, park agility, SPA, summer resort, shared sessions and routes. Final targeted run after dog travel guard 3/3; TypeScript and diff check passed. Runs overlap.
 - Remaining: lake/winter/venue and other services broader audit, client-side mobile verification including interaction timing, full regression. Legacy direct checkout protocol retained; no redesign of economy or delivery. No production deployment or real household change.
+
+## Phase 8 — remaining venues and shared pet resources
+
+- Winter dog walks and all pet-station activities now reserve the same Verdell resource; group care also suppresses conflicting autonomous Simba care while running. This intentionally serializes winter group pet activities with individual dog activities without changing the existing animations or rewards.
+- Lake dog games use the common Verdell resource. Immediate lake treat requests cannot interrupt a running game or use the saved destination of a dog walker who has not reached the campfire yet; the existing strict-mode estimated arrival guard also applies to the requesting resident.
+- PLAY ARENA network regression now runs with production-style paired arrival enabled: no debit or relationship memory while one player has not confirmed arrival, one debit on completion, decline and cancellation remain free.
+- Evidence: initial focused scenarios 2/2; six-file venue regression 70/70 (lake, snow valley, arena, fitness, barber, grooming); medical/venue finish regression 13/13; new lake two-client regression 1/1 after final arrival guard. TypeScript and diff check passed. Runs overlap, no full regression.
+- Remaining: rendered mobile verification, complete route/paired-action acceptance, career/economy audit. Lake treat arrival is estimated, not an independent visual acknowledgment from the dog. No release approval, production deployment, or real household change.

@@ -322,7 +322,8 @@ export type SnowCommand=
 
 export function snowResource(action:SnowAction){
   const facility=snowActivity(action).facility;
-  return snowNeedsDog(action)?'pet:verdell':['basin','bath','toilet','shower','snow','pets','media'].includes(facility)?snowStation(facility):null;
+  // Group pet care includes Verdell, so it must exclude a simultaneous dog walk.
+  return snowNeedsDog(action)||facility==='pets'?'pet:verdell':['basin','bath','toilet','shower','snow','media'].includes(facility)?snowStation(facility):null;
 }
 
 export function snowWeather(clock:{day:number;minute:number}){
