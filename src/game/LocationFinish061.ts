@@ -5,7 +5,7 @@ import {painted,type LocationResources} from './LocationArt';
 type FinishProfile={left:number;right:number;rear:number;front:number;top:number;trim:number;edge:number;mat:string;ink:string};
 const room=(trim:number,edge:number,mat:string,ink='#fff6e5'):FinishProfile=>({left:-6,right:6,rear:-4.90,front:5,top:2.86,trim,edge,mat,ink});
 const profiles:Partial<Record<PlaceId,FinishProfile>>={
- cafe:room(0x79614b,0x9e7859,'#667d65'),
+ cafe:{...room(0x79614b,0x9e7859,'#667d65'),right:10},
  petshop:room(0x5e8071,0x8caa93,'#5e8071'),
  clothing:room(0x947d88,0xbca8aa,'#927b88'),
  electronics:{...room(0x506a7b,0x8097a4,'#486579'),right:11},

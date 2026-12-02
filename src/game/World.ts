@@ -43,7 +43,7 @@ import { WeatherArt } from './WeatherArt';
 import {isNotebookDesk,workstationLayout,furnishingGeometryKey} from '../shared/furniture';
 import { installedElectronics } from '../shared/electronics';
 import { gameAudio } from './GameAudio';
-import { cafeSeatAt } from '../shared/locations';
+import { cafeSeatAt, isCafeCoffee, isCafeWine, isCafeItem } from '../shared/locations';
 import { HomeEffects } from './HomeEffects';
 import { buildFamilyCar } from './FamilyCarArt';
 import {buildMiniCooper} from './MiniCooperArt';
@@ -1697,7 +1697,8 @@ export class World {
         }else if(pair.station) {
           const site=stationById(this.place,pair.station)!;
           const plate=this.showMeal(role,site.center.x+(role==='vlad'?-.40:.40),site.action.kind==='picnic'?.21:1.01,site.center.z-.10,pair.item as CafeItem|RecipeId|TakeoutId|undefined);
-          actor.playActivity('eat',plate,pair.item as RecipeId|undefined,this.place==='park');
+          if(this.place==='cafe'&&this.playCafeDrink(role,pair.item))this.meals.get(role)!.visible=false;
+          else actor.playActivity('eat',plate,pair.item as RecipeId|undefined,this.place==='park');
         }break;
       }
       case 'feed': {
@@ -2065,7 +2066,8 @@ export class World {
         }
         if (command.action === 'dine' && (this.household?.world.cafe[role]?.pickedUp || this.household?.world.cafe[role]?.table===station.id)) {
           const plate=this.showMeal(role, station.center.x + (role === 'vlad' ? -.40 : .40), 1.01, station.center.z - .10,this.household?.world.cafe[role]?.item);
-          actor.playActivity('eat',plate);
+          if(this.playCafeDrink(role,this.household?.world.cafe[role]?.item))this.meals.get(role)!.visible=false;
+          else actor.playActivity('eat',plate);
         }
       };
       if(isDogAgility(command.action)&&Math.hypot(actor.root.position.x-station.center.x,actor.root.position.z-station.center.z)<1.9){start();return true;}
@@ -2998,6 +3000,15 @@ export class World {
       role === 'vlad' ? -.24 : -.19, station.center.z + (cafe ? .51 : .12)), cafe ? Math.PI : 0);
   }
 
+  private playCafeDrink(role:CharacterId,item:unknown):boolean {
+    if(!isCafeItem(item))return false;
+    const actor=this.actors[role];
+    if(isCafeWine(item)){const red=item==='cafeRedDry'||item==='cafeRedSemi',color=item==='cafeRedDry'?0x6a2639:item==='cafeRedSemi'?0x9d354b:item==='cafeWhiteDry'?0xe1ce8a:0xe9b968;actor.playResortDrink(color,false,red?'redWine':'whiteWine');return true;}
+    if(isCafeCoffee(item)||item==='tea'||item==='cafeCocoa'){actor.playResortDrink(item==='tea'?0xaa6c36:item==='cafeMocha'||item==='cafeCocoa'?0x805034:0xba8a5c,true);return true;}
+    if(item==='cafeLemonade'){actor.playResortDrink(0xe7d999,false,'lemonade');return true;}
+    return false;
+  }
+
   private showMeal(role: CharacterId, x: number, y: number, z: number,
     dish?:RecipeId|TakeoutId|CafeItem|CampRecipe|'lakeFish'|'lakeSoup'): THREE.Vector3 {
     const meal = this.meals.get(role)!;
@@ -3394,7 +3405,8 @@ export class World {
       if(place==='cafe'){
         const order=state.world.cafe[id], plate=this.meals.get(id)!;
         const station=stationById('cafe',order?.table);
-        const visible=!!station&&!!order&&order.readyAt<=minute;
+        const drinking=!!order&&(isCafeWine(order.item)||isCafeCoffee(order.item)||['tea','cafeCocoa','cafeLemonade'].includes(order.item))&&this.actors[id].audioMotion().activity==='eat';
+        const visible=!!station&&!!order&&order.readyAt<=minute&&!drinking;
         if(visible){
           const key=order!.item+':'+order!.readyAt+':'+station!.id;
           if(!plate.visible||plate.userData.cafeKey!==key){
@@ -4477,7 +4489,7 @@ export class World {
       if(this.yard.landscape.sectors.length)this.yard.landscape.animate(this.visualSeconds,this.yardSnow,this.weather.visualKind==='storm'?2.4:this.weather.visualKind==='rain'?1.5:1);
       if(this.yard.landscape.sectors.length)this.yard.landscape.detail(this.camera,this.quality==='low');
     }
-    if(this.cameraQA){this.canvas.dataset.carRouteQA=JSON.stringify({place:this.place,alina:this.actors.alina.root.position.toArray(),vlad:this.actors.vlad.root.position.toArray(),paused:this.paused});this.canvas.dataset.devStudioTeamQA=JSON.stringify(this.place==='dev-studio'?{expanded:!!this.remote?.root.userData.devStudioExpanded,employees:this.remote?.root.userData.devStudioTeamQA}:null);this.canvas.dataset.devStudioEquipmentQA=JSON.stringify(this.place==='dev-studio'?Object.fromEntries((['desk','rack'] as const).map(f=>[f,this.remote?.stations.get('studio-'+f)?.getObjectByName('studio-upgrade-'+f)?.visible===true])):null);this.canvas.dataset.salonStudioQA=JSON.stringify(this.remote?.root.userData.salonStudioQA??null);this.canvas.dataset.salonEquipmentQA=JSON.stringify(this.remote?.root.userData.salonEquipmentQA??null);this.canvas.dataset.salonModelQA=JSON.stringify(this.remote?.root.userData.salonModelQA??null);this.canvas.dataset.salonStaffQA=JSON.stringify(this.remote?.root.userData.salonStaffQA??null);this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove||!!this.heldReframe,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA(),bed:this.pets[id].bedPlacementQA(),motion:this.pets[id].audioMotion()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),cigarette:this.actors[r].cigaretteQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError(),resortContact:this.place==='resort'?this.actors[r].resortContactQA():undefined,pairStage:this.pairStages.get(r),root:this.actors[r].root.position.toArray(),destination:this.actors[r].walkingDestination()?.toArray()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
+    if(this.cameraQA){this.canvas.dataset.cafeWaiterQA=JSON.stringify(this.remote?.root.userData.cafeWaiterQA??null);this.canvas.dataset.carRouteQA=JSON.stringify({place:this.place,alina:this.actors.alina.root.position.toArray(),vlad:this.actors.vlad.root.position.toArray(),paused:this.paused});this.canvas.dataset.devStudioTeamQA=JSON.stringify(this.place==='dev-studio'?{expanded:!!this.remote?.root.userData.devStudioExpanded,employees:this.remote?.root.userData.devStudioTeamQA}:null);this.canvas.dataset.devStudioEquipmentQA=JSON.stringify(this.place==='dev-studio'?Object.fromEntries((['desk','rack'] as const).map(f=>[f,this.remote?.stations.get('studio-'+f)?.getObjectByName('studio-upgrade-'+f)?.visible===true])):null);this.canvas.dataset.salonStudioQA=JSON.stringify(this.remote?.root.userData.salonStudioQA??null);this.canvas.dataset.salonEquipmentQA=JSON.stringify(this.remote?.root.userData.salonEquipmentQA??null);this.canvas.dataset.salonModelQA=JSON.stringify(this.remote?.root.userData.salonModelQA??null);this.canvas.dataset.salonStaffQA=JSON.stringify(this.remote?.root.userData.salonStaffQA??null);this.canvas.dataset.cameraPose=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,fogFar:this.scene.fog instanceof THREE.Fog?this.scene.fog.far:null,quaternion:this.camera.quaternion.toArray(),follow:this.followingPlayer,pair:this.followingPair,place:this.place,inspected:this.inspected,moving:!!this.cameraMove||!!this.heldReframe,maxDistance:this.controls.maxDistance,overviewEye:this.defaultFrame?.position.toArray(),overviewTarget:this.defaultFrame?.target.toArray()});this.canvas.dataset.yardQA=JSON.stringify({lakeDog:{mode:this.lakeDogMode,agility:this.agilityAction,waiting:!!this.agilityWaiting,entered:this.agilityAction!==undefined&&!this.agilityWaiting,exit:this.agilityQAExit,visible:this.pets.verdell.root.visible,position:this.pets.verdell.root.position.toArray(),gesture:this.pets.verdell.currentIdleGesture()},groomContactError:this.remote?.root.userData.groomContactError,groomAction:this.remote?.root.userData.groomAction?.action,groomStage:this.remote?.root.userData.groomAction?groomingStage(this.remote.root.userData.groomAction.action,this.remote.root.userData.groomAction.elapsed??0):undefined,pets:Object.fromEntries(PET_IDS.map(id=>[id,{visible:this.pets[id].root.visible,position:this.pets[id].root.position.toArray(),care:this.pets[id].resortCareQA(),bed:this.pets[id].bedPlacementQA(),motion:this.pets[id].audioMotion()}])),resortMedia:this.remote?.root.userData.resortMedia?.id,actors:Object.fromEntries((['vlad','alina'] as const).map(r=>[r,{look:this.actors[r].root.userData.wornLook,body:this.actors[r].bodyPosition(new THREE.Vector3()).toArray(),yaw:this.actors[r].root.rotation.y,pose:this.actors[r].audioMotion().pose,activity:this.actors[r].audioMotion().activity,spaWater:this.remote?.root.userData.spaWaterUsers?.[r],spaMassage:this.remote?.root.userData.spaMassages?.[r],spaShower:this.remote?.root.userData.spaShowers?.[r],station:this.homeTasks.get(r)?.station,hookah:this.actors[r].hookahQA(),cigarette:this.actors[r].cigaretteQA(),coffee:this.actors[r].workCoffeeQA(),handheld:this.actors[r].handheldQA(),catToy:this.actors[r].catToyQA(),kitchen:this.actors[r].kitchenQA(),care:this.actors[r].careQA(),salon:this.actors[r].salonQA(),bathPrivacy:this.actors[r].bathPrivacyQA(),drink:this.actors[r].drinkQA(),gamepadGrip:this.actors[r].gamepadGripError(),resortContact:this.place==='resort'?this.actors[r].resortContactQA():undefined,pairStage:this.pairStages.get(r),root:this.actors[r].root.position.toArray(),destination:this.actors[r].walkingDestination()?.toArray()}])),workCoffeeDesk:!!this.workCoffeeCup?.visible,grass:this.yard.landscape.sectors.reduce((n,m)=>n+(m.visible?m.count:0),0)});}
     if(this.place==='home')this.renovationCeilings?.camera(this.camera.position,this.controls.target,this.renovationPreview);
     if(this.visualSeconds-this.lampStamp>.25||this.place!=='home'){
       this.lampStamp=this.visualSeconds;

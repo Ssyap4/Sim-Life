@@ -1710,3 +1710,5 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
  #app .market-tabs-with-plan .market-tab {grid-column:span 2;overflow-wrap:normal;}
  #app .market-tabs-with-plan .market-tab:nth-child(n+4) {grid-column:span 3;}
 }
+
+#app .cafe-order-draft{display:grid;gap:6px;padding:8px;margin-bottom:8px;border:1px solid #9fae9c;border-radius:12px;background:#42675312;}

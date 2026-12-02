@@ -430,7 +430,13 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
   } else if (kind === 'dine') {
     shape(root, [1.38,.13,.78], [0,.93,-.27], C.oak,softCube,true);
     shape(root,[.13,.79,.13],[0,.46,-.27],C.walnut,drum);
-    for(const x of [-.40,.40]){const chair=new THREE.Group();chair.position.set(x,0,.53);chair.rotation.y=Math.PI;bench(chair,.59);root.add(chair);}
+    if(station.id==='cafe-window'||station.id==='cafe-date'){
+      const tint=station.id==='cafe-date'?0x9b655c:0x708c77;
+      shape(root,[1.52,.40,.65],[0,.23,.55],C.walnut);
+      shape(root,[1.52,.14,.59],[0,.50,.53],tint,softCube);
+      shape(root,[1.52,.61,.16],[0,.80,.83],tint,softCube);
+      for(const x of [-.78,.78])shape(root,[.13,.37,.61],[x,.69,.55],tint,softCube);
+    }else for(const x of [-.40,.40]){const chair=new THREE.Group();chair.position.set(x,0,.53);chair.rotation.y=Math.PI;bench(chair,.59);root.add(chair);}
     const vase=shape(root,[.084,.19,.084],[.11,1.09,-.29],C.leaf,drum);vase.rotation.z=.08;
     shape(root,[.072,.087,.059],[.13,1.22,-.29],0xd1a6a2,orb);
   } else if (kind === 'rest') {
@@ -798,18 +804,18 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     root.add(marketCashier(resources));
   } else if (place === 'education') buildEducationCenter(floor, resources);
   else if (!animateWork) {
-    shape(floor, [outdoor?21.3:12.3, .40, outdoor?14.3:10.3], [outdoor?2.5:0, -.23, 0], outdoor ? 0x536649 : C.walnut, softCube, true);
-    shape(floor, [outdoor?21:12, .06, outdoor?14:10], [outdoor?2.5:0, -.031, 0], outdoor ? 0xa7b586 : 0xc69b6c, cube);
+    shape(floor, [outdoor?21.3:place==='cafe'?16.3:12.3, .40, outdoor?14.3:10.3], [outdoor?2.5:place==='cafe'?2:0, -.23, 0], outdoor ? 0x536649 : C.walnut, softCube, true);
+    shape(floor, [outdoor?21:place==='cafe'?16:12, .06, outdoor?14:10], [outdoor?2.5:place==='cafe'?2:0, -.031, 0], outdoor ? 0xa7b586 : 0xc69b6c, cube);
     if (!outdoor) {
       const map=painted(resources,512,512,ctx=>{const colors=place==='cafe'?['#ad8259','#c39b70','#d0af87','#b88d60']:place==='petshop'?['#b5c7b1','#d3decd','#c2d0bf','#a9bda7']:['#c9b7b9','#e2d4cf','#d1c0c1','#bca6aa'];ctx.fillStyle='#8d8a80';ctx.fillRect(0,0,512,512);const tw=place==='cafe'?32:64,th=place==='cafe'?112:64;for(let j=0;j*th<512;j++)for(let i=-1;i*tw<512;i++){const x=i*tw+(j%2)*tw*.5,y=j*th;ctx.fillStyle=colors[((i+4)*3+j*5)%4];ctx.fillRect(x+1,y+1,tw-2,th-2);ctx.fillStyle='#ffffff36';ctx.fillRect(x+2,y+2,tw-4,1);if(place==='cafe')for(let k=0;k<4;k++){ctx.fillStyle='#714e3030';ctx.fillRect(x+4+k*6,y+3,1,th-6);}}});
-      const surface=new THREE.MeshStandardMaterial({map,color:map?0xffffff:0xc5ae91,roughness:.88});materials.push(surface);const tile=new THREE.Mesh(plane,surface);tile.rotation.x=-Math.PI/2;tile.scale.set(12,10,1);tile.position.y=.003;floor.add(tile);
-      shape(floor, [12.2, 2.91, .19], [0, 1.46, -5.01], place === 'cafe' ? 0xd3b89b : 0xbbcec3, cube);
+      const surface=new THREE.MeshStandardMaterial({map,color:map?0xffffff:0xc5ae91,roughness:.88});materials.push(surface);const tile=new THREE.Mesh(plane,surface);tile.rotation.x=-Math.PI/2;tile.scale.set(place==='cafe'?16:12,10,1);tile.position.set(place==='cafe'?2:0,.003,0);floor.add(tile);
+      shape(floor, [place==='cafe'?16.2:12.2, 2.91, .19], [place==='cafe'?2:0, 1.46, -5.01], place === 'cafe' ? 0xd3b89b : 0xbbcec3, cube);
       shape(floor, [.19, 2.91, 10.1], [-6.05, 1.46, 0], place === 'cafe' ? 0x9fac88 : 0xa4b8b1, cube);
       // Store-specific wall cladding in the existing rear wall footprint.
       const accent=place==='cafe'?0x627d68:place==='petshop'?0x82a28a:0xa88992;
-      shape(floor,[11.9,.49,.025],[0,.51,-4.895],accent,cube);
+      shape(floor,[place==='cafe'?15.9:11.9,.49,.025],[place==='cafe'?2:0,.51,-4.895],accent,cube);
       for (const y of [.25, .78, 2.86]) {
-        shape(floor, [12.2, .13, .23], [0, y, -4.95], C.paper);
+        shape(floor, [place==='cafe'?16.2:12.2, .13, .23], [place==='cafe'?2:0, y, -4.95], C.paper);
         shape(floor, [.23, .13, 10.1], [-5.99, y, 0], C.paper);
       }
     }
@@ -876,7 +882,27 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     shape(floor,[1.85,1.00,.56],[-1.35,.50,-3.36],C.walnut,softCube,true);
     shape(floor,[1.96,.10,.65],[-1.35,1.04,-3.36],C.oat);
     shape(floor,[.37,.27,.14],[-1.65,1.22,-3.39],C.ink);
-    sign(floor, 'ТЁПЛЫЙ УГОЛ', 2.18, -4.89, 3.02, C.paper, textures, materials);
+    sign(floor, 'ТЁПЛЫЙ УГОЛ', 2.38, -4.89, 3.02, C.paper, textures, materials);
+    // Lounge extension: shallow window art, solid frames and baked-looking pendants.
+    const windowMap=painted(resources,512,256,ctx=>{
+      const sky=ctx.createLinearGradient(0,0,0,256);sky.addColorStop(0,'#a5c5ce');sky.addColorStop(.6,'#ebd6b2');sky.addColorStop(1,'#78917b');ctx.fillStyle=sky;ctx.fillRect(0,0,512,256);
+      for(let i=0;i<13;i++){const x=i*45-14,y=106+Math.sin(i*2.7)*24;ctx.fillStyle=i%2?'#8aaba0':'#91b0a5';ctx.beginPath();ctx.ellipse(x,y+64,39,65,0,0,Math.PI*2);ctx.fill();}
+      ctx.fillStyle='#80927c';ctx.fillRect(0,211,512,45);ctx.fillStyle='#d5c4a4';ctx.fillRect(0,231,512,25);
+    });
+    const windowMat=new THREE.MeshBasicMaterial({map:windowMap,color:windowMap?0xffffff:0xabc4bd});materials.push(windowMat);
+    const windowPane=new THREE.Mesh(plane,windowMat);windowPane.scale.set(3.96,1.76,1);windowPane.position.set(7.7,1.66,-4.84);floor.add(windowPane);
+    for(const x of [5.66,6.68,7.70,8.72,9.74])shape(floor,[.08,1.86,.12],[x,1.66,-4.77],C.walnut,cube);
+    for(const y of [.72,2.60])shape(floor,[4.17,.09,.18],[7.7,y,-4.77],C.walnut,cube);
+    shape(floor,[4.25,.09,.37],[7.7,.67,-4.71],C.oat,cube);
+    for(const z of [-1.65,1.65]){
+      // wall-less cutaway remains usable; pendant is purely decorative.
+      shape(floor,[.025,.58,.025],[7.05,2.67,z],C.ink,drum);
+      shape(floor,[.46,.17,.46],[7.05,2.30,z],C.brass,drum);
+      shape(floor,[.36,.055,.36],[7.05,2.19,z],0xf5dfad,drum);
+    }
+    shape(floor,[.38,.46,.65],[9.36,.23,3.75],C.clay,softCube);
+    for(let i=0;i<5;i++){const a=i*2.4;const leaf=shape(floor,[.18,.40,.10],[9.36+Math.sin(a)*.12,.65+(i%2)*.08,3.75+Math.cos(a)*.12],0x698964,orb);leaf.rotation.z=Math.sin(a)*.36;}
+
   }
   const optimizeFloor=optimizeStaticFloor&&(STATIC_FLOOR_PLACES as readonly string[]).includes(place);
   // Garden instances already bake individual transforms and tint into one draw per shape.

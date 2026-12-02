@@ -50,10 +50,11 @@ export const VENUE_FLOOR={minX:-9.62,maxX:9.62,minZ:-6.62,maxZ:6.62};
 export const SPA_FLOOR={minX:-8.62,maxX:9.62,minZ:-6.62,maxZ:5.82};
 export const FITNESS_FLOOR={minX:-8.62,maxX:14.62,minZ:-6.62,maxZ:6.62};
 export const ELECTRONICS_FLOOR={minX:-5.62,maxX:10.62,minZ:-4.62,maxZ:4.62};
+export const CAFE_FLOOR = { minX: -5.62, maxX: 9.62, minZ: -4.62, maxZ: 4.62 };
 export const WORLD_FLOOR = { minX: -5.62, maxX: 5.62, minZ: -4.62, maxZ: 4.62 };
 export const PARK_FLOOR={minX:-7.62,maxX:12.62,minZ:-6.62,maxZ:6.62};
 export const INDUSTRIAL_FLOOR={minX:-9.12,maxX:9.12,minZ:-6.12,maxZ:6.62};
-export const floorFor = (place: PlaceId) => place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:WORLD_FLOOR;
+export const floorFor = (place: PlaceId) => place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:place==='cafe'?CAFE_FLOOR:WORLD_FLOOR;
 export function isPlace(value: unknown): value is PlaceId {
   return typeof value === 'string' && Object.hasOwn(PLACES, value);
 }
@@ -396,6 +397,8 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('cafe-left', 'Столик у окна', -2.93, 0.63, 1.76, 1.42, { kind: 'dine' }),
     site('cafe-right', 'Столик у растений', 2.93, 0.63, 1.76, 1.42, { kind: 'dine' }),
     site('cafe-center', 'Столик в центре', 0, -1.45, 1.76, 1.42, { kind: 'dine' }),
+    site('cafe-window','Диванчик у панорамного окна',7.05,-1.65,1.76,1.42,{kind:'dine'}),
+    site('cafe-date','Столик для двоих',7.05,1.65,1.76,1.42,{kind:'dine'}),
     door('cafe-exit', 'Выход на улицу', 'district', -2.75, 4.60, true),
   ],
   park: [
@@ -480,7 +483,7 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.7},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.82,1.85],[1,11.65,.82,1.85],[3.6,11.65,.82,1.85]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
   if(place==='lake')obstacles.push({minX:4.61,maxX:9.5,minZ:-13.7,maxZ:-4.05},{minX:4.61,maxX:9.5,minZ:-1.95,maxZ:13.7});
   if (place === 'park') obstacles.push({ minX: -1.8, maxX: 1.6, minZ: -3.32, maxZ: -0.58 },...PARK_TREES.map(([x,z])=>({minX:x-.37,maxX:x+.37,minZ:z-.37,maxZ:z+.37})),...agilityObstacles(agilityPass));
-  if (place === 'cafe') obstacles.push({ minX: -2.57, maxX: 2.57, minZ: -4.62, maxZ: -3.7 },{minX:-2.54,maxX:-.16,minZ:-4.25,maxZ:-2.77});
+  if (place === 'cafe') obstacles.push({ minX: -2.57, maxX: 2.57, minZ: -4.62, maxZ: -3.7 },{minX:-2.54,maxX:-.16,minZ:-4.25,maxZ:-2.77},{minX:9.02,maxX:9.62,minZ:3.18,maxZ:4.32});
   if(place==='district')obstacles.push(...DISTRICT_WORLD_OBSTACLES);
   if (place === 'market') obstacles.push(CASHIER_OBSTACLE);
   if (place === 'garden-shop') obstacles.push({minX:3.34,maxX:4.16,minZ:.39,maxZ:1.04},
@@ -507,16 +510,25 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
   return obstacles;
 }
 
+import {COFFEE_MACHINE_TIERS} from './coffee';
 export const CAFE_MENU = {
-  cappuccino: { name: 'Капучино', price: 260, hunger: 5, energy: 14, mood: 20, comfort: 15, minutes: 12, group: 'drinks' },
+  cappuccino: { name: 'Капучино', price: 260, hunger: 5, energy: COFFEE_MACHINE_TIERS.premium.energy, mood: 20, comfort: 15, minutes: 12, group: 'drinks' },
+  cafeMocha: { name: 'Моккачино', price: 350, hunger: 8, energy: COFFEE_MACHINE_TIERS.premium.energy, mood: 23, comfort: 17, minutes: 12, group: 'drinks' },
+  cafeFlatWhite: { name: 'Флэт-уайт', price: 320, hunger: 4, energy: COFFEE_MACHINE_TIERS.premium.energy, mood: 20, comfort: 15, minutes: 12, group: 'drinks' },
+  cafeRedSemi: { name: 'Вино красное полусладкое', price: 450, hunger: 0, energy: 0, mood: 24, comfort: 20, minutes: 12, group: 'wine' },
+  cafeWhiteDry: { name: 'Вино белое сухое', price: 480, hunger: 0, energy: 0, mood: 22, comfort: 22, minutes: 12, group: 'wine' },
+  cafeRedDry: { name: 'Вино красное сухое', price: 490, hunger: 0, energy: 0, mood: 24, comfort: 22, minutes: 12, group: 'wine' },
+  cafeWhiteSemi: { name: 'Вино белое полусладкое', price: 460, hunger: 0, energy: 0, mood: 23, comfort: 20, minutes: 12, group: 'wine' },
   tea: { name: 'Чай с ягодами', price: 190, hunger: 5, energy: 8, mood: 15, comfort: 10, minutes: 12, group: 'drinks' },
   brioche: { name: 'Бриошь с сыром', price: 380, hunger: 35, energy: 3, mood: 25, comfort: 20, minutes: 16, group: 'snacks' },
   pastry: { name: 'Ягодный тарт', price: 410, hunger: 25, energy: 4, mood: 45, comfort: 30, minutes: 16, group: 'desserts' },
-  caesar: { name: 'Цезарь с курицей', price: 590, hunger: 65, energy: 0, mood: 50, comfort: 45, minutes: 20, group: 'meals' },
+  caesar: { name: 'Цезарь с курицей', price: 590, hunger: 65, energy: 0, mood: 50, comfort: 45, minutes: 20, group: 'starters' },
   tomYum: { name: 'Том-ям с креветками и рисом', price: 890, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 24, group: 'meals' },
   tunaPoke: { name: 'Поке с тунцом и авокадо', price: 990, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 27, group: 'meals' },
   bbqRibs: { name: 'Свиные рёбрышки BBQ с коул-слоу', price: 1290, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 30, group: 'meals' },
-  cafeLatte: { name: "Ванильный латте", price: 310, hunger: 5, energy: 12, mood: 22, comfort: 16, minutes: 12, group: 'drinks' },
+  cafeBruschetta: { name: 'Брускетты с томатами и базиликом', price: 420, hunger: 28, energy: 0, mood: 30, comfort: 22, minutes: 16, group: 'starters' },
+  cafePumpkinSoup: { name: 'Тыквенный крем-суп с гренками', price: 490, hunger: 45, energy: 2, mood: 35, comfort: 30, minutes: 20, group: 'starters' },
+  cafeLatte: { name: "Ванильный латте", price: 310, hunger: 5, energy: COFFEE_MACHINE_TIERS.premium.energy, mood: 22, comfort: 16, minutes: 12, group: 'drinks' },
   cafeLemonade: { name: "Домашний мятный лимонад", price: 290, hunger: 4, energy: 0, mood: 20, comfort: 16, minutes: 12, group: 'drinks' },
   cafeCocoa: { name: "Горячее какао с ванилью и маршмеллоу", price: 330, hunger: 12, energy: 3, mood: 28, comfort: 20, minutes: 12, group: 'drinks' },
   cafeCroissant: { name: "Круассан к кофе", price: 240, hunger: 22, energy: 2, mood: 18, comfort: 15, minutes: 12, group: 'snacks' },
@@ -541,15 +553,20 @@ export function cafeSeatAt(state:Pick<import('./protocol').GameState,'world'|'ch
 }
 export type CafeItem = keyof typeof CAFE_MENU;
 export type CafeMenuGroup = (typeof CAFE_MENU)[CafeItem]['group'];
-export function cafeCounterItem(item:CafeItem):boolean { return CAFE_MENU[item].group!=='meals'; }
+export function isCafeCoffee(id:CafeItem):boolean {return ['cappuccino','cafeLatte','cafeMocha','cafeFlatWhite'].includes(id);}
+export function isCafeWine(id:CafeItem):boolean {return CAFE_MENU[id].group==='wine';}
+export function cafeCounterItem(item:CafeItem):boolean { return ['drinks','snacks','desserts'].includes(CAFE_MENU[item].group); }
 export function isCafeItem(value: unknown): value is CafeItem {
   return typeof value === 'string' && Object.hasOwn(CAFE_MENU, value);
 }
 export const DELIVERY_FEE = 149;
 export const DELIVERY_MINUTES = 18;
 export const CAFE_MINUTES = 2;
+export const CAFE_MAX_COURSES=4;
+// The kitchen prepares later courses while the guest eats the current one.
+export const CAFE_NEXT_COURSE_MINUTES=6;
 export interface Delivery { id: string; role: CharacterId; lines: BasketLine[]; cost: number; readyAt: number; handedAt?:number }
-export interface CafeOrder { item: CafeItem; readyAt: number; pickedUp: boolean; table?: string; orderedAt?: number }
+export interface CafeOrder { item: CafeItem; readyAt: number; pickedUp: boolean; table?: string; orderedAt?: number; courses?: CafeItem[] }
 export interface WorldState {
   districtLayout?: 1 | 2 | 3 | 4;
   places: Record<CharacterId, PlaceId>;
@@ -628,7 +645,7 @@ export type WorldCommand =
   | { type: 'ready_food_serve'; kind: 'meal' | 'takeout'; item: string }
   | { type: 'ready_food_discard'; kind: 'meal' | 'takeout'; item: string; storage: 'fridge' | 'table' }
   | { type: 'cafe_seat'; station: string }
-  | { type: 'cafe_order'; item: CafeItem; sequence: number; table?: string }
+  | { type: 'cafe_order'; item: CafeItem; sequence: number; table?: string; courses?: CafeItem[] }
   | { type: 'cafe_pickup' }
   | { type: 'dog_leash' }
   | { type: 'local_activity'; action: LocalActivity; station: string };

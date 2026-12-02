@@ -31,7 +31,7 @@ import { cafeSeatAt } from './shared/locations';
 import {tasteButton,tasteLabel,tastePair,type TasteSubmit} from './foodTasteUI';
 import {productTaste,favoriteProduct,favoriteRecipeIngredients} from './shared/tasteShopping';
 import {favoriteFood,favoritePriority} from './shared/foodTastes';
-import { CAFE_MENU, PLACES, STATIONS, stationById, clockMinutes, cafeCounterItem, type CafeMenuGroup, type CafeItem, type PlaceId, type Station, type WorldCommand } from './shared/locations';
+import { CAFE_MENU, PLACES, STATIONS, stationById, clockMinutes, cafeCounterItem, CAFE_MAX_COURSES, type CafeMenuGroup, type CafeItem, type PlaceId, type Station, type WorldCommand } from './shared/locations';
 import { COURIER_NAME } from './shared/courier';
 import { districtStation } from './shared/district';
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleGames} from './shared/consoleCatalog';
@@ -87,6 +87,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let storagePage:'ready'|'ingredients'|'picnic'='ready';
   let pending: number | null = null;
   let cafeChoice: CafeItem | null = null;
+  let cafeDraft:CafeItem[]=[];
   let cafeTopicsOpen=false;
   let cafeMenuGroup:'all'|CafeMenuGroup='all';
   let openSections=new Set<string>();
@@ -109,7 +110,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if(current&&(current.id.startsWith('garden-')||location==='home'&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(current.action.kind)))send({type:'close_storage',station:current.id});
     current = null;
     cafeChoice=null;
-    cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();
+    cafeTopicsOpen=false;cafeMenuGroup='all';cafeDraft=[];openSections.clear();
     carPage='destinations';
     panel.hidden = true;
     panel.replaceChildren();
@@ -976,6 +977,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const meal=CAFE_MENU[order.item];
         const remaining=Math.max(0,order.readyAt-now);
         options.append(element('strong','',meal.name));
+        if(order.courses?.length)options.append(element('small','','Далее уже оплачено: '+order.courses.map(id=>CAFE_MENU[id].name).join(' → ')));
         if(remaining){
           const progress=element('progress','cafe-order-progress');
           progress.max=Math.max(1,order.readyAt-(order.orderedAt??(order.readyAt-meal.minutes))); progress.value=Math.max(0,progress.max-remaining);
@@ -986,13 +988,20 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       else if(cafeChoice){
         const meal=CAFE_MENU[cafeChoice];
         options.append(element('strong','',meal.name+' · '+formatRub(meal.price)),
-          element('small','','Сытость +'+meal.hunger+' · Настроение +'+meal.mood+' · Комфорт +'+meal.comfort+' · '+meal.minutes+' мин.'),
-          button('Подтвердить заказ',()=>{const item=cafeChoice!;cafeChoice=null;transaction({type:'cafe_order',item,table:station.id,sequence:place.world.sequence[role]});},pending!==null||place.money<meal.price),
+          element('small','','Сытость +'+meal.hunger+' · Энергия +'+meal.energy+' · Настроение +'+meal.mood+' · Комфорт +'+meal.comfort+' · '+meal.minutes+' мин.'),
+          button('Добавить в заказ',()=>{if(cafeChoice&&!cafeDraft.includes(cafeChoice)&&cafeDraft.length<CAFE_MAX_COURSES)cafeDraft.push(cafeChoice);cafeChoice=null;draw();},pending!==null||cafeDraft.includes(cafeChoice)||cafeDraft.length>=CAFE_MAX_COURSES||place.money<cafeDraft.reduce((n,id)=>n+CAFE_MENU[id].price,0)+meal.price),
           button('Назад к меню',()=>{cafeChoice=null;draw();}));
+        if(!cafeDraft.length)options.append(button('Подтвердить заказ',()=>{const item=cafeChoice!;cafeChoice=null;transaction({type:'cafe_order',item,table:station.id,sequence:place.world.sequence[role]});},pending!==null||place.money<meal.price));
       }else{
-        const groups=element('nav','cafe-menu-tabs');for(const [id,label] of [['all','Всё меню'],['meals','Основное'],['drinks','Напитки'],['snacks','Выпечка'],['desserts','Десерты']] as const){const b=button(label,()=>{cafeMenuGroup=id;draw();});b.dataset.cafeMenu=id;b.setAttribute('aria-pressed',String(cafeMenuGroup===id));groups.append(b);}options.append(groups);
+        if(cafeDraft.length){
+          const summary=element('div','cafe-order-draft');const total=cafeDraft.reduce((n,id)=>n+CAFE_MENU[id].price,0);
+          summary.append(element('strong','','Ваш заказ · '+cafeDraft.length+'/'+CAFE_MAX_COURSES),element('small','','Подача по очереди, в выбранном порядке.'));
+          for(const [i,id] of cafeDraft.entries())summary.append(button((i+1)+'. '+CAFE_MENU[id].name+' · '+formatRub(CAFE_MENU[id].price)+' · убрать',()=>{cafeDraft=cafeDraft.filter(x=>x!==id);draw();},pending!==null));
+          summary.append(button('Подтвердить заказ · '+formatRub(total),()=>{const [item,...courses]=cafeDraft;if(item)transaction({type:'cafe_order',item,courses,table:station.id,sequence:place.world.sequence[role]});},pending!==null||place.money<total));options.append(summary);
+        }
+        const groups=element('nav','cafe-menu-tabs');for(const [id,label] of [['all','Всё меню'],['starters','Закуски'],['meals','Основное'],['drinks','Кофе и напитки'],['wine','Вино'],['snacks','Выпечка'],['desserts','Десерты']] as const){const b=button(label,()=>{cafeMenuGroup=id;draw();});b.dataset.cafeMenu=id;b.setAttribute('aria-pressed',String(cafeMenuGroup===id));groups.append(b);}options.append(groups);
         for(const [id,meal] of Object.entries(CAFE_MENU).filter(([,meal])=>cafeMenuGroup==='all'||meal.group===cafeMenuGroup).sort(([a],[b])=>favoritePriority(place,role,'cafe',a,b))){
-          const choice=button(meal.name+' · '+formatRub(meal.price)+tasteLabel(place,role,'cafe',id),()=>{cafeChoice=id as CafeItem;draw();},pending!==null||place.money<meal.price);if(place.money<meal.price)choice.append(element('small','','Не хватает '+formatRub(meal.price-place.money)));
+          const choice=button(meal.name+' · '+formatRub(meal.price)+tasteLabel(place,role,'cafe',id),()=>{cafeChoice=id as CafeItem;draw();},pending!==null||cafeDraft.includes(id as CafeItem)||cafeDraft.length>=CAFE_MAX_COURSES||place.money<meal.price);if(place.money<meal.price)choice.append(element('small','','Не хватает '+formatRub(meal.price-place.money)));
           options.append(favorite?tastePair(choice,tasteButton(place,role,'cafe',id,favorite)):choice);
         }
       }
@@ -1037,7 +1046,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       current = station;
       gardenUI.changeStation(station);
       cafeChoice=null;
-      cafeTopicsOpen=false;cafeMenuGroup='all';openSections.clear();
+      cafeTopicsOpen=false;cafeMenuGroup='all';cafeDraft=[];openSections.clear();
       carPage='destinations';
       ingredient = null;
       storagePage=station.action.kind==='cupboard'?'ingredients':'ready';
@@ -1072,6 +1081,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       }
       if (pending !== null && next.world.sequence[role] > pending) {
         if (current?.action.kind === 'checkout') { cart.clear(); showCart(); }
+        if(current?.action.kind==='dine')cafeDraft=[];
         if(current?.action.kind==='renovation-home'){renovationPreview=undefined;getWorld().previewRenovation();}
         pending = null;
       }

@@ -1,3 +1,4 @@
+import {COFFEE_CUPS_PER_DAY,coffeeCupsToday} from '../src/shared/coffee';
 import { PET_IDS } from '../src/shared/pets';
 import { validSnowWorld,leaveSnowValley,snowLocalActivity,snowTransaction } from './snowValley';
 import { SNOW_ACTIONS,isSnowAction,type SnowAction } from '../src/shared/snowValley';
@@ -30,7 +31,7 @@ import { districtPoint, inHomeGrounds } from '../src/shared/district';
 import { NEIGHBORS, neighborPose } from '../src/shared/neighbors';
 import { serviceAvailable, SERVICE_MESSAGES } from '../src/shared/services';
 import {
-  CAFE_MENU, cafeCounterItem, CAFE_MINUTES, DELIVERY_FEE, DELIVERY_MINUTES, PLACES, floorFor,
+  CAFE_MENU, isCafeCoffee, isCafeWine, cafeCounterItem, CAFE_MINUTES, CAFE_MAX_COURSES, CAFE_NEXT_COURSE_MINUTES, DELIVERY_FEE, DELIVERY_MINUTES, PLACES, floorFor,
   approachFor, clockMinutes, isCafeItem, isPlace, placeObstacles, spawn, stationById, doorwayArrival,
   type LocalActivity, type Point, type Station, type WorldState,
 } from '../src/shared/locations';
@@ -95,7 +96,8 @@ export function validWorld(value: unknown): value is WorldState {
       ROLES.includes(d.role) && count(d.cost) && count(d.readyAt) && (d.handedAt===undefined||count(d.handedAt)&&d.handedAt>=d.readyAt) && quoteCart(d.lines).ok) &&
     !!w.cafe && !Array.isArray(w.cafe) && typeof w.cafe === 'object' &&
     Object.entries(w.cafe).every(([role, order]) => ROLES.includes(role as CharacterId) && order &&
-      isCafeItem(order.item) && count(order.readyAt) && typeof order.pickedUp === 'boolean' && (order.table===undefined || (stationById('cafe',order.table)?.action.kind==='dine' && count(order.orderedAt) && order.orderedAt!<=order.readyAt)));
+      isCafeItem(order.item) && count(order.readyAt) && typeof order.pickedUp === 'boolean' && (order.table===undefined || (stationById('cafe',order.table)?.action.kind==='dine' && count(order.orderedAt) && order.orderedAt!<=order.readyAt)) &&
+      (order.courses===undefined||!!order.table&&!order.pickedUp&&Array.isArray(order.courses)&&order.courses.length>0&&order.courses.length<CAFE_MAX_COURSES&&order.courses.every(isCafeItem)&&new Set([order.item,...order.courses]).size===1+order.courses.length));
 }
 
 function at(source: GameState, role: CharacterId, station: Station | undefined): boolean {
@@ -636,14 +638,20 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     }else if(!at(source,role,stationById('cafe','terminal')))return fail('Подойди к терминалу кафе');
     if (!isCafeItem(command.item)) return fail('Такого блюда нет в меню');
     if(!table&&!cafeCounterItem(command.item))return fail('Блюдо можно заказать только за столиком');
+    const courses=command.courses===undefined?[]:command.courses;
+    if(!Array.isArray(courses)||courses.length>=CAFE_MAX_COURSES||!courses.every(isCafeItem)||new Set([command.item,...courses]).size!==1+courses.length||(!table&&courses.length))return fail('Выбери до четырёх разных блюд за столиком');
     if (source.world.cafe[role]) return fail('Сначала забери и закончи предыдущий заказ');
+    const items=[command.item,...courses];
+    if(coffeeCupsToday(source,role)+items.filter(isCafeCoffee).length>COFFEE_CUPS_PER_DAY)return fail('Лимит кофе: 3 чашки за игровые сутки');
+    if(resortAlcoholCount(source,role)+items.filter(isCafeWine).length>3)return fail('Лимит вина: 3 бокала за игровые сутки');
     const item = CAFE_MENU[command.item];
-    if (source.money < item.price) return fail('Недостаточно денег');
-    next.money -= item.price;
+    const cost=item.price+courses.reduce((sum,id)=>sum+CAFE_MENU[id].price,0);
+    if (source.money < cost) return fail('Недостаточно денег');
+    next.money -= cost;
     next.world.sequence[role]++;
-    next.world.cafe[role] = { item: command.item, readyAt: now + (table?item.minutes:CAFE_MINUTES), pickedUp: false, ...(table?{table:table.id,orderedAt:now}:{}) };
-    addLedger(next, role, 'expense', 'takeout', item.price, 'Кафе · ' + item.name);
-    return done(next, table?'Заказ оплачен. Блюдо подадут к столику':'Заказ оплачен. Забери его на стойке выдачи');
+    next.world.cafe[role] = { item: command.item, readyAt: now + (table?item.minutes:CAFE_MINUTES), pickedUp: false, ...(table?{table:table.id,orderedAt:now}:{}),...(courses.length?{courses:[...courses]}:{}) };
+    addLedger(next, role, 'expense', 'takeout', cost, courses.length?'Кафе · заказ из '+(1+courses.length)+' блюд':'Кафе · ' + item.name);
+    return done(next, table?(courses.length?'Заказ оплачен. Блюда подадут по очереди':'Заказ оплачен. Блюдо подадут к столику'):'Заказ оплачен. Забери его на стойке выдачи');
   }
 
   if(command.type==='delivery_handoff'){
@@ -976,9 +984,17 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
       return fail('Сядь за свой столик и дождись приготовления');
     if (order?.pickedUp || order?.table) {
       const meal = CAFE_MENU[order.item];
-      bump('hunger', meal.hunger); bump('energy', meal.energy); bump('mood', meal.mood); bump('comfort',meal.comfort);
-      const bonus=applyFavoriteMeal(next,role,'cafe',order.item);
-      delete next.world.cafe[role];
+      bump('hunger', meal.hunger);
+      const coffee=isCafeCoffee(order.item),wine=isCafeWine(order.item),coffeeUsed=coffeeCupsToday(source,role),wineUsed=resortAlcoholCount(source,role);
+      const coffeeAllowed=!coffee||coffeeUsed<COFFEE_CUPS_PER_DAY,wineAllowed=!wine||wineUsed<3;
+      if(coffeeAllowed)bump('energy',meal.energy);
+      if(wineAllowed){bump('mood',meal.mood);bump('comfort',meal.comfort);}
+      if(coffee&&coffeeAllowed)next.coffeeDaily[role]={day:next.clock.day,cups:coffeeUsed+1};
+      if(wine&&wineAllowed)(next.dailyAlcohol??={})[role]={day:next.clock.day,count:wineUsed+1};
+      const bonus=wineAllowed?applyFavoriteMeal(next,role,'cafe',order.item):0;
+      const [following,...rest]=order.courses??[];
+      if(following&&order.table){const now=clockMinutes(source.clock);next.world.cafe[role]={item:following,table:order.table,orderedAt:now,readyAt:now+Math.min(CAFE_NEXT_COURSE_MINUTES,CAFE_MENU[following].minutes),pickedUp:false,...(rest.length?{courses:rest}:{})};}
+      else delete next.world.cafe[role];
       if(bonus)return done(next,meal.name+' · любимое блюдо +'+bonus+' настроения');
     } else { bump('comfort', 8); bump('mood', 3); }
   } else if (action === 'rest') {

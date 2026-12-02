@@ -69,8 +69,8 @@ test('cafe meals cannot be ordered from the terminal or consumed at another tabl
   s.world.cafe.alina={item:'tea',readyAt:0,pickedUp:false};
   assert.equal(validWorld(s.world),true);
 });
-test('three tables and all cafe servings have distinct batched visible art and no exact home recipe overlap',()=>{
-  assert.equal(STATIONS.cafe.filter(t=>t.action.kind==='dine').length,3);
+test('five tables and all cafe servings have distinct batched visible art and no exact home recipe overlap',()=>{
+  assert.equal(STATIONS.cafe.filter(t=>t.action.kind==='dine').length,5);
   const signatures=new Set<string>();
   for(const [id,meal] of Object.entries(CAFE_MENU)){
     assert.ok(meal.minutes>=12&&meal.minutes<=30);
@@ -171,4 +171,35 @@ test('expanded counter menu supports actual purchase and pickup, while main dish
  Object.assign(s.characters.vlad,approachFor(pickup,'vlad'));
  s=send(s,'vlad',{type:'cafe_pickup'});
  assert.equal(s.world.cafe.vlad?.pickedUp,true);
+});
+
+test('four paid courses advance in sequence without charging again; wine and coffee share daily limits',()=>{
+ let s=guests();
+ s.money=100000;
+ s=send(s,'vlad',{type:'cafe_seat',station:'cafe-center'});
+ const start=s.money;
+ const items=['cafeBruschetta','cafeSalmon','cafeRedSemi','cafeFlatWhite'] as const;
+ const total=items.reduce((sum,id)=>sum+CAFE_MENU[id].price,0);
+ s=send(s,'vlad',{type:'cafe_order',item:items[0],courses:items.slice(1),table:'cafe-center',sequence:0});
+ assert.equal(s.money,start-total);
+ assert.ok(validWorld(s.world));
+ for(const item of items){
+  assert.equal(s.world.cafe.vlad?.item,item);
+  s=advanceLife(s,30,['vlad']);
+  s.characters.vlad.energy=30;s.characters.vlad.mood=20;s.characters.vlad.comfort=20;
+  const result=localActivity(s,'vlad','dine','cafe-center');
+  assert.ok(result.ok);s=result.state;
+  if(item==='cafeRedSemi'){assert.equal(s.characters.vlad.energy,30);assert.equal(s.characters.vlad.mood,44);assert.equal(s.characters.vlad.comfort,40);assert.equal(s.dailyAlcohol?.vlad?.count,1);}
+  if(item==='cafeFlatWhite'){assert.equal(s.characters.vlad.energy,55);assert.equal(s.coffeeDaily.vlad.cups,1);}
+  assert.equal(s.money,start-total);assert.ok(validWorld(s.world));
+ }
+ assert.equal(s.world.cafe.vlad,undefined);
+ s.coffeeDaily.vlad={day:s.clock.day,cups:3};
+ assert.equal(applyWorld(s,'vlad',{type:'cafe_order',item:'cafeMocha',table:'cafe-center',sequence:1}).ok,false);
+ s.dailyAlcohol={vlad:{day:s.clock.day,count:3}};
+ assert.equal(applyWorld(s,'vlad',{type:'cafe_order',item:'cafeWhiteDry',table:'cafe-center',sequence:1}).ok,false);
+});
+test('all four wine styles and three named coffees have balanced effects and distinct menu entries',()=>{
+ for(const id of ['cafeRedSemi','cafeWhiteDry','cafeRedDry','cafeWhiteSemi'] as const){assert.equal(CAFE_MENU[id].energy,0);assert.ok(CAFE_MENU[id].mood>0&&CAFE_MENU[id].comfort>0);}
+ for(const id of ['cappuccino','cafeMocha','cafeFlatWhite'] as const)assert.equal(CAFE_MENU[id].energy,25);
 });

@@ -67,8 +67,11 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
  if(place==='cafe'){
   // Two real menu boards with prices from the current cafe catalog.
   const entries=Object.values(CAFE_MENU);
-  board([-3.9,1.96,-4.75],[3.25,1.05],'КОФЕ И ДЕСЕРТЫ',entries.slice(0,4).map(v=>v.name+'  '+rub(v.price)),'#516858');
-  board([3.9,1.96,-4.75],[3.25,1.05],'ГОРЯЧИЕ БЛЮДА',entries.slice(4).map(v=>v.name+'  '+rub(v.price)),'#785745');
+  const drinks=entries.filter(v=>v.group!=='meals'&&v.group!=='starters'&&v.group!=='wine'),meals=entries.filter(v=>v.group==='meals'||v.group==='starters'),wines=entries.filter(v=>v.group==='wine');
+  board([7.7,2.73,-4.75],[3.25,.36],'ВИННАЯ КАРТА',wines.map(v=>v.name+'  '+rub(v.price)),'#714c52');
+  for(const [x,items,title,color] of [[-3.9,drinks,'КОФЕ И ДЕСЕРТЫ','#516858'],[3.9,meals,'ГОРЯЧИЕ БЛЮДА','#785745']] as const){
+   for(let i=0;i<Math.ceil(items.length/4);i++)board([x,2.38-i*.55,-4.75],[3.25,.49],title+' '+(i+1),items.slice(i*4,i*4+4).map(v=>v.name+'  '+rub(v.price)),color);
+  }
   for(const x of [-.97,.45]){
    rail(x,1.72,-4.70,1.28,.32,colors.wood);
    for(let j=0;j<4;j++){

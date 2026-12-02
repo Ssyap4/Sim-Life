@@ -1,8 +1,34 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {cafeWaiterRoute} from '../../src/game/CafeWaiter';
-import {STATIONS} from '../../src/shared/locations';
-test('every cafe table is reachable by a waiter route, invalid stations are not',()=>{
- for(const t of STATIONS.cafe.filter(t=>t.action.kind==='dine'))assert.ok(cafeWaiterRoute(t.id)?.length,t.id);
+import {readFile} from 'node:fs/promises';
+import * as THREE from 'three';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {cafeWaiterRoute,buildCafeWaiter} from '../../src/game/CafeWaiter';
+import {STATIONS,approachFor,placeObstacles,floorFor,type CafeOrder} from '../../src/shared/locations';
+import {pointIsClear,segmentIsClear,findRoute} from '../../src/game/navigation';
+test('every cafe table is reachable from both sides; guest approaches stay clear',()=>{
+ const blocks=placeObstacles('cafe'),room=floorFor('cafe');
+ const start={x:-2.75,z:3.56};
+ for(const t of STATIONS.cafe.filter(t=>t.action.kind==='dine'))for(const role of ['vlad','alina'] as const){
+  const route=cafeWaiterRoute(t.id,role);assert.ok(route?.length,t.id+' '+role);
+  assert.ok(route.every(p=>pointIsClear(p,blocks,room)));for(let i=1;i<route.length;i++)assert.ok(segmentIsClear(route[i-1],route[i],blocks,room));
+  assert.ok(findRoute(start,approachFor(t,role),blocks,room),t.id+' guest route');
+ }
  assert.equal(cafeWaiterRoute('terminal'),null);
+});
+test('real Blender waiter routes, carries the selected dish and completes two simultaneous orders once',async()=>{
+ const bytes=await readFile(new URL('../../src/assets/neighbors/neighbor-06.glb',import.meta.url));
+ const waiter=buildCafeWaiter(new THREE.Group());
+ try{
+  waiter.mount(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,''));
+  const orders:Partial<Record<'vlad'|'alina',CafeOrder>>={vlad:{item:'cafeSalmon',table:'cafe-window',readyAt:8,pickedUp:false},alina:{item:'cafeFondant',table:'cafe-date',readyAt:8,pickedUp:false}};
+  const phases=new Set<string>(),guests=new Set<string>();let maxContact=0,sawFood=false;
+  for(let i=0;i<800;i++){
+   waiter.update(i*.05,orders,i*.025);const s=waiter.snapshot();
+   phases.add(s.phase);if(s.role)guests.add(s.role);sawFood||=s.food;maxContact=Math.max(maxContact,s.contact);
+   assert.ok(pointIsClear(s.position,placeObstacles('cafe'),floorFor('cafe')));
+  }
+  assert.ok(sawFood);assert.ok(phases.has('serving'));assert.ok(phases.has('returning'));assert.equal(guests.size,2);
+  assert.equal(waiter.snapshot().served,2);assert.equal(waiter.snapshot().tray,false);assert.ok(maxContact<.025,'wrist target error '+maxContact);
+ }finally{waiter.dispose();}
 });
