@@ -287,6 +287,22 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       for(const x of [-1.42,1.42]){const lamp=shape(root,[.20,.26,.18],[x,1.97,-d/2+.22],salt?0xffbc82:0xffe6bf,softCube);const m=(lamp.material as THREE.MeshStandardMaterial).clone();m.emissive.setHex(salt?0xff9254:0xffdfaf);m.emissiveIntensity=.65;lamp.material=m;materials.push(m);}
       if(!salt){for(const x of [-1.42,1.42]){shape(root,[.28,.27,.28],[x,.24,.68],0xd0d1c5,drum);shape(root,[.32,.08,.32],[x,.41,.68],0xe8e5db,drum);shape(root,[.21,.018,.21],[x,.46,.68],0xa9d0ce,drum);}
       }else{for(const side of [-1,1])for(let i=0;i<5;i++){const crystal=shape(root,[.17+(i%3)*.06,.22+(i%3)*.1,.22],[side*(1.52+(i%2)*.08),.18+(i%3)*.05,.50+i*.14],[0xf0b395,0xe39c7c,0xf6d0ae][i%3],softCube);crystal.rotation.set(.16*i,.4*i,.13*side*i);}}
+    }else if(f==='spaTea'||f==='spaFruit'){
+      const tea=f==='spaTea',upholstery=tea?0x72928a:0xc2a087;
+      // Two independent seats on the front side; serving table fits both residents.
+      for(const x of [-.47,.47]){
+        for(const dx of [-.27,.27])for(const dz of [-.24,.24])shape(root,[.065,.43,.065],[x+dx,.215,.49+dz],wood,cube);
+        shape(root,[.83,.13,.61],[x,.48,.49],upholstery,softCube);
+        shape(root,[.83,.54,.12],[x,.80,.79],upholstery,softCube);
+        for(const dx of [-.35,.35])shape(root,[.08,.12,.52],[x+dx,.65,.49],wood,softCube);
+      }
+      shape(root,[1.90,.075,.62],[0,.78,-.29],stone,softCube);
+      for(const x of [-.66,.66])shape(root,[.14,.75,.40],[x,.375,-.29],wood,softCube);
+      // A service tray and carafe placed between both servings.
+      shape(root,[.29,.025,.32],[0,.835,-.36],0xb18a61,softCube);
+      shape(root,[.16,.22,.16],[0,.96,-.36],tea?0x71948b:0xcde1dd,drum);
+      shape(root,[.17,.045,.17],[0,1.075,-.36],0xf0e6d3,drum);
+      if(tea){for(const x of [-.57,.57])shape(root,[.14,.018,.14],[x,.828,-.28],linen,drum);shape(root,[.07,.08,.07],[0,1.115,-.36],0xb18a61,drum);const spout=shape(root,[.065,.16,.065],[.11,1.01,-.36],0x71948b,drum);spout.rotation.z=-.8;shape(root,[.12,.14,.035],[-.12,.99,-.36],0x71948b,torus);}
     }else if(f==='spaSauna'){
       shape(root,[w,.12,d],[0,.06,0],wood,cube);
       shape(root,[w,1.9,.13],[0,.95,-d/2+.065],wood,cube);
@@ -306,6 +322,7 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       shape(root,[w,.93,d],[0,.46,0],wood,softCube);shape(root,[w+.07,.08,d+.08],[0,.96,0],stone,cube);shape(root,[.43,.30,.10],[-.35,1.16,-.1],0x344c50,cube);
     }
     if(f==='reception')sign(root,station.name,.48,d*.65,w*.64,linen,textures,materials);
+    else if(f==='spaTea'||f==='spaFruit')sign(root,station.name,1.32,-d*.48,w*.70,linen,textures,materials);
     else if(f==='spaHammam'||f==='spaSalt')sign(root,station.name,2.38,-d/2+.24,w*.62,linen,textures,materials);
     else sign(root,station.name,1.58,-d*.48,w,linen,textures,materials);
   } else if(station.action.kind==='salon'){

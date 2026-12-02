@@ -264,6 +264,8 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   spa:[
     site('spa-hammam','Хамам',-11.4,-3.8,3.8,3.0,{kind:'spa',facility:'spaHammam'},{approach:{x:-11.4,z:-1.8}}),
     site('spa-salt','Солевая комната',-11.4,2.4,3.8,3.0,{kind:'spa',facility:'spaSalt'},{approach:{x:-11.4,z:.5}}),
+    site('spa-tea','Чайная зона',-7.1,1.35,2.25,1.5,{kind:'spa',facility:'spaTea'},{approach:{x:-7.1,z:2.65}}),
+    site('spa-fruit','Фруктовые тарелки',-7.1,4.0,2.25,1.5,{kind:'spa',facility:'spaFruit'},{approach:{x:-7.1,z:5.3}}),
     site('spa-reception','Ресепшен',-4,2.4,1.8,.7,{kind:'spa',facility:'reception'}),
     site('spa-pool','Бассейн',-3.8,-2.8,7.6,4.8,{kind:'spa',facility:'spaPool'}),
     site('spa-jacuzzi','Джакузи',2.5,-3.6,3.3,2.8,{kind:'spa',facility:'spaJacuzzi'}),
@@ -447,7 +449,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
   if(station.action.kind==='snow-valley')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='resort')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='lake'&&['fire','pitch'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
-  if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna','spaHammam','spaSalt'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
+  if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna','spaHammam','spaSalt','spaTea','spaFruit'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
   if(station.action.kind==='fitness'&&['sauna','bar'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.42:.42),z:station.approach.z};
   if(station.action.kind==='badminton')return {x:station.center.x,z:station.center.z+(role==='vlad'?1:-1)*1.85};
   if (station.action.kind !== 'dog' && station.action.kind !== 'swing' && station.action.kind !== 'picnic' && station.action.kind !== 'dine' && station.action.kind !== 'rest') return station.approach;

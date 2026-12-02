@@ -11,13 +11,15 @@ export const SPA_ACTIVITIES={
  spaHammam:{name:'Отдохнуть в хамаме',seconds:40,comfort:30,mood:17,energy:-4,fun:8},
  spaSalt:{name:'Отдохнуть в солевой комнате',seconds:45,comfort:24,mood:15,energy:12,fun:8},
  spaLounge:{name:'Отдохнуть на лежаке',seconds:35,comfort:25,mood:10,energy:15,fun:5},
+ spaTea:{name:'Травяной чай',seconds:24,comfort:10,mood:9,energy:3,fun:2},
+ spaFruit:{name:'Фруктовая тарелка',seconds:28,comfort:8,mood:8,energy:2,fun:3},
  spaMassage:{name:'Профессиональный массаж',seconds:45,comfort:45,mood:25,energy:20,fun:5}
 } as const;
 export type SpaAction=keyof typeof SPA_ACTIVITIES;
 export const SPA_PROGRAMS={
- recovery:{name:'Восстановление после спорта',description:'Хамам, джакузи, массаж по пакету, солевая комната и душ.',actions:['spaHammam','spaJacuzzi','spaMassage','spaSalt','spaShower']},
- calm:{name:'Глубокое расслабление',description:'Солевая комната, хамам, массаж по пакету, лежак и душ.',actions:['spaSalt','spaHammam','spaMassage','spaLounge','spaShower']},
- romance:{name:'Романтический отдых',description:'Бассейн, джакузи, солевая комната, массаж по пакету и душ. Можно выбрать обоим.',actions:['spaPool','spaJacuzzi','spaSalt','spaMassage','spaShower']}
+ recovery:{name:'Восстановление после спорта',description:'Хамам, джакузи, массаж по пакету, солевая комната, душ, чай и фрукты.',actions:['spaHammam','spaJacuzzi','spaMassage','spaSalt','spaShower','spaTea','spaFruit']},
+ calm:{name:'Глубокое расслабление',description:'Солевая комната, хамам, массаж по пакету, лежак, душ, чай и фрукты.',actions:['spaSalt','spaHammam','spaMassage','spaLounge','spaShower','spaTea','spaFruit']},
+ romance:{name:'Романтический отдых',description:'Бассейн, джакузи, солевая комната, массаж по пакету, душ, чай и фрукты. Можно выбрать обоим.',actions:['spaPool','spaJacuzzi','spaSalt','spaMassage','spaShower','spaTea','spaFruit']}
 } as const satisfies Record<string,{name:string;description:string;actions:readonly SpaAction[]}>;
 export type SpaProgram=keyof typeof SPA_PROGRAMS;
 export function isSpaProgram(v:unknown):v is SpaProgram{return typeof v==='string'&&Object.hasOwn(SPA_PROGRAMS,v);}
@@ -26,7 +28,7 @@ export function spaProgramSteps(s:GameState,r:CharacterId,p:SpaProgram):{action:
  const c=s.characters[r],suffix=r[0],actions:SpaAction[]=SPA_PROGRAMS[p].actions.filter(a=>!v.used.includes(a)&&(a!=='spaMassage'||v.pass==='package')&&(!['spaPool','spaHammam','spaSauna'].includes(a)||c.energy>=35&&c.hunger>=30));
  if(!actions.some(a=>a!=='spaShower'))return [];
  if(v.changed===false)actions.unshift('spaLocker');
- const stations:Record<SpaAction,string>={spaLocker:'spa-locker-'+suffix,spaShower:'spa-shower-'+suffix,spaPool:'spa-pool',spaJacuzzi:'spa-jacuzzi',spaSauna:'spa-sauna',spaLounge:'spa-lounge-'+suffix,spaMassage:'spa-massage-'+suffix,spaHammam:'spa-hammam',spaSalt:'spa-salt'};
+ const stations:Record<SpaAction,string>={spaLocker:'spa-locker-'+suffix,spaShower:'spa-shower-'+suffix,spaPool:'spa-pool',spaJacuzzi:'spa-jacuzzi',spaSauna:'spa-sauna',spaLounge:'spa-lounge-'+suffix,spaMassage:'spa-massage-'+suffix,spaHammam:'spa-hammam',spaSalt:'spa-salt',spaTea:'spa-tea',spaFruit:'spa-fruit'};
  return actions.map(action=>({action,station:stations[action]}));
 }
 export const isSpaAction=(v:unknown):v is SpaAction=>typeof v==='string'&&Object.hasOwn(SPA_ACTIVITIES,v);
@@ -41,7 +43,7 @@ export function spaDenial(s:GameState,r:CharacterId,a:SpaAction):string|undefine
  const visit=s.world.spa?.[r];
  if(s.world.places[r]!=='spa'||!visit)return 'Нужно оплатить посещение SPA';
  if(a==='spaLocker')return;
- if(a!=='spaLounge'&&a!=='spaMassage'&&a!=='spaShower'&&visit.changed===false)return 'Сначала переоденься в раздевалке';
+ if(a!=='spaLounge'&&a!=='spaMassage'&&a!=='spaShower'&&a!=='spaTea'&&a!=='spaFruit'&&visit.changed===false)return 'Сначала переоденься в раздевалке';
  if(visit.used.includes(a))return 'Эта процедура уже выполнена за визит';
  if(a==='spaMassage'&&visit.pass!=='package'&&!visit.progress?.[a]&&s.money<SPA_MASSAGE_PRICE)return 'Недостаточно денег';
  if(!visit.progress?.[a]&&(a==='spaPool'||a==='spaSauna'||a==='spaHammam')&&(s.characters[r].energy<20||s.characters[r].hunger<20))return 'Сначала поешь и отдохни';
@@ -52,6 +54,7 @@ export function spaProgress(s:GameState,r:CharacterId,a:SpaAction,fraction:numbe
  if(delta<=0||a==='spaLocker')return;
  for(const key of ['comfort','mood','energy','fun'] as const)c[key]=Math.max(0,Math.min(100,c[key]+d[key]*delta));
  const fatigue=s.world.fitness?.[r];const recovery=a==='spaMassage'?20:a==='spaHammam'?12:a==='spaSalt'?8:a==='spaLounge'?6:0;if(fatigue&&recovery)fatigue.fatigue=Math.max(0,fatigue.fatigue-recovery*delta);
+ if(a==='spaTea'||a==='spaFruit')c.hunger=Math.min(100,c.hunger+(a==='spaTea'?3:18)*delta);
  if(a==='spaShower')c.hygiene=Math.min(100,c.hygiene+100*delta);
  if(now<1)(v.progress??={})[a]=now;else if(v.progress)delete v.progress[a];
 }

@@ -3,6 +3,7 @@ import {createLocation} from '../src/game/LocationScene';
 import {loadResidents} from '../src/game/BlenderCharacter';
 import {Actor} from '../src/game/Actor';
 import {fitSpaWardrobe} from '../src/game/Wardrobe';
+import {ceramicPlate,selectIndoorDish} from '../src/game/MealArt';
 import {stationById} from '../src/shared/locations';
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(520,360);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xe4e8df);
@@ -31,6 +32,13 @@ if(Object.values(loc.root.userData.spaStaffQA??{}).length!==3||!Object.values(lo
 for(let i=0;i<180;i++){loc.animate?.(12+i/60);for(const a of Object.values(actors))a.update(1/60);}
 await shot('05 / reception',[-4,1.05,2.1],[-2,2.8,6.1]);
 await shot('06 / massage pair',[2.7,.95,2.2],[2.7,3.8,6.5]);
-document.body.dataset.spaQA=JSON.stringify({staff:loc.root.userData.spaStaffQA,hammamFeet,saltFeet});
+const staffQA=loc.root.userData.spaStaffQA;const refresh= new THREE.Group();scene.add(refresh);
+loc.root.userData.spaMassages={};
+const sitRefresh=(id:string)=>{const s=stationById('spa',id)!;for(const role of roles){const a=actors[role];a.finishActivity();a.setSpaSeat(s.center.x+(role==='vlad'?-.44:.44)*1.07,s.center.z+.49,.545,Math.PI);if(id==='spa-tea')a.playResortDrink(0x9b713a,true,'tea');else{const p=new THREE.Vector3(s.center.x+(role==='vlad'?-.44:.44)*1.07,.827,s.center.z-.20);const g=new THREE.Group();g.position.copy(p);g.add(ceramicPlate());const dish=new THREE.Group();dish.position.y=.035;selectIndoorDish(dish,'fruitSalad');g.add(dish);refresh.add(g);a.playActivity('eat',p,'fruitSalad',true);}}};
+const advance=(t:number)=>{for(let i=0;i<180;i++){loc.animate?.(t+i/60);for(const a of Object.values(actors))a.update(1/60);}};
+sitRefresh('spa-tea');advance(16);await shot('07 / herbal tea',[-7.1,1,1.35],[-5.0,2.9,-1.7]);
+sitRefresh('spa-fruit');advance(20);await shot('08 / fruit plates',[-7.1,1,4],[-5.0,2.9,.95]);
+await shot('09 / refreshment area',[-7.1,.7,2.7],[-2,8.5,8]);
+document.body.dataset.spaQA=JSON.stringify({staff:staffQA,hammamFeet,saltFeet});
 console.log('SPA staff QA',document.body.dataset.spaQA);
 document.body.dataset.ready='true';

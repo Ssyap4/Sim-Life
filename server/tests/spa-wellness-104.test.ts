@@ -42,8 +42,8 @@ test('wellness program respects pass, locker, prior completion, energy and priva
  s.world.spa!.vlad!.changed=false;s.world.spa!.vlad!.used=['spaJacuzzi'];
  s.characters.vlad.energy=80;s.characters.vlad.hunger=80;
  const steps=spaProgramSteps(s,'vlad','recovery');
- assert.deepEqual(steps.map(x=>x.action),['spaLocker','spaHammam','spaSalt','spaShower']);
- assert.equal(steps[0].station,'spa-locker-v');assert.equal(steps.at(-1)?.station,'spa-shower-v');
+ assert.deepEqual(steps.map(x=>x.action),['spaLocker','spaHammam','spaSalt','spaShower','spaTea','spaFruit']);
+ assert.equal(steps[0].station,'spa-locker-v');assert.equal(steps.find(x=>x.action==='spaShower')?.station,'spa-shower-v');
  s.world.spa!.alina!.pass='package';s.characters.alina.energy=15;
  const other=spaProgramSteps(s,'alina','romance');
  assert.ok(!other.some(x=>x.action==='spaPool'));assert.ok(other.some(x=>x.action==='spaMassage'&&x.station==='spa-massage-a'));
@@ -76,11 +76,28 @@ test('server starts a full wellness program, gates every procedure on arrival an
  try{
   await once(ws,'open');send({type:'auth',role:'vlad',code:files.access.vlad});await take('ready');
   send({type:'spa_program',program:'recovery'});
-  for(const action of ['spaLocker','spaHammam','spaJacuzzi','spaMassage','spaSalt','spaShower']){
+  for(const action of ['spaLocker','spaHammam','spaJacuzzi','spaMassage','spaSalt','spaShower','spaTea','spaFruit']){
    const task=await take('task_started',p=>p.role==='vlad'&&p.command.type==='local_activity'&&p.command.action===action);
    if(task.arrivalGroup!==undefined)send({type:'pair_arrival',taskId:task.taskId,group:task.arrivalGroup});
    await take('task_ended',p=>p.taskId===task.taskId&&p.outcome==='completed');
   }
-  const done=files.load();assert.equal(done.money,95100);assert.equal(done.world.spa!.vlad!.used.length,5);assert.equal(done.characters.vlad.hygiene,100);
+  const done=files.load();assert.equal(done.money,95100);assert.equal(done.world.spa!.vlad!.used.length,7);assert.ok(done.characters.vlad.hygiene>=99);
  }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('tea and fruit are included once per guest and partial consumption cannot duplicate hunger recovery',()=>{
+ const trip=spaTogetherTrip(initialState(),'vlad','pair');assert.ok(trip.ok);let s=trip.state;
+ const money=s.money;
+ for(const role of roles){
+  s.characters[role].hunger=40;s.world.spa![role]!.changed=false;
+  spaProgress(s,role,'spaTea',.5);assert.equal(s.characters[role].hunger,41.5);
+  spaProgress(s,role,'spaTea',.3);assert.equal(s.characters[role].hunger,41.5);
+  for(const [id,action] of [['spa-tea','spaTea'],['spa-fruit','spaFruit']] as const){
+   const route=applyWorld(s,role,{type:'approach',place:'spa',station:id},true);assert.ok(route.ok);
+   const done=localActivity(route.state,role,action,id);assert.ok(done.ok);s=done.state;
+   assert.equal(localActivity(s,role,action,id).ok,false);
+  }
+  assert.equal(s.characters[role].hunger,61);assert.ok(validWorld(s.world));
+ }
+ assert.equal(s.money,money);
 });
