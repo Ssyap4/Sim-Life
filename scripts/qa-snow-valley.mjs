@@ -118,7 +118,7 @@ async function scenario(station,body,{minute=609,home=false,width=390,height=844
       await v.waitForFunction(([role,minimum])=>{
         const data=JSON.parse(document.querySelector('#game-canvas').dataset.snowValleyQA||'{}');
         return data.frames?.[role]?.elapsed>=minimum;
-      },[role,minimum],{timeout:18000});
+      },[role,minimum],{timeout:Math.max(18000,Math.ceil(minimum*scale*1000)+12000)});
       return async()=>{
         await v.waitForFunction(([id,role])=>window.__qaPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role],{timeout:65000});
         const event=await v.evaluate(([id,role])=>window.__qaPackets.find(p=>p.type==='task_ended'&&p.taskId===id&&p.role===role),[task.taskId,role]);
@@ -142,6 +142,7 @@ try{
   const sportsOnly=process.argv.includes('--sports-only');
   const restOnly=process.argv.includes('--rest-only');
   const petsOnly=process.argv.includes('--pets-only');
+  const petsRemainder=petsOnly&&process.argv.includes('--skip-verified-snowballs');
   const mode=scenesOnly?'scenes':sportsOnly||restOnly||petsOnly?'actions':process.env.SNOW_QA_MODE??'all';
   if(sportsOnly||petsOnly)await scenario(undefined,async({view,shot})=>{await view('lookout');await shot('21-lookout');});
   if(restOnly)await scenario(undefined,async({view,shot})=>{
@@ -180,7 +181,7 @@ try{
       ['snow','snow','snowTogetherBuild','19-snowman',23],
       ...(restOnly?[['hearth','hearth','snowTogetherHug','09b-fireside-hug',3]]:[]),
     ]){
-      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station)||restOnly&&!['hearth','dining','tub'].includes(station)||petsOnly&&station!=='snow')continue;
+      if(selected&&selected!==station||sportsOnly&&!['skate','tubing'].includes(station)||restOnly&&!['hearth','dining','tub'].includes(station)||petsOnly&&station!=='snow'||petsRemainder&&action==='snowTogetherBalls')continue;
       await scenario(station,async({v,a,view,shot,start,send})=>{
         await view(frame);
         const finish=await start(action,{social:true,minimum});

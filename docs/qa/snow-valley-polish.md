@@ -48,3 +48,8 @@ Cloud build and 8 rest/hygiene actions passed (fireside, breakfast, tub, hug, sh
 - Indoor pet idle destinations alternate on the existing clock, all route-tested. Route construction resolves clear points, verifies each dog walk segment and retries failed routes no more than once per second. Contact reaction uses actual resolved endpoint.
 - Restore saved ordinary outfit before detaching winter overlays and clear winter-only pose/clock/goal state. Closer north ridge stays outside navigation; lookout camera now lower.
 - Focused tests (winter, landscape and rest art) 22/22 passed. Focused browser suite for snow play, pets, lookout and two return journeys pending. No production deployment or full regression; no physical FPS measurement.
+
+## Final preview and remaining visual QA
+- Build of 8a62aaf passed locally and in cloud. Isolated LAN preview started on port 3127, separate new household 100000 RUB, no production changes; old greenhouse preview data preserved. Private media not copied into this test build.
+- Cloud 46782045541 completed paired snowballs and captured both throws without browser errors, but the snowman capture requested 23 seconds with an 18-second waiting limit at real-time scale. Corrected the harness timeout to account for action time; remainder-only flag skips already completed snowballs. This failure is not proof of snowman gameplay failure or success.
+- Lookout screenshot remained overly pale with ridge crest above framing. Moved viewpoint back and above terrace and increased existing ridge color contrast without adding geometry or lights. Visual result still needs a fresh capture.

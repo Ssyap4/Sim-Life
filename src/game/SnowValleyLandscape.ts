@@ -40,7 +40,9 @@ export function buildSnowLandscape(root:THREE.Group,resources:LocationResources)
     const r=base+[0,5,12,21,30][row]+(row===2?detail*2:0)-north*(layer===0?10:5);
     const height=(layer===0?8+ridge*8+detail*1.6:13+ridge*14+detail*2.7)+north*(layer===0?5:3);
     const y=[.55,3.8+ridge*2.2,height,height*.36,-1][row];
-    const tint=row===2?0xf0f6fa:row===1?(detail>.15?0x93aebf:0xbdcfdd):row===3?0xb9cbd9:0xc9dce6;
+    // Muted exposed rock on the rising faces, brighter snow along the crest.
+    // Stronger value separation survives the winter daylight fill.
+    const tint=row===2?(detail>.36?0xb8c9d6:0xe2edf4):row===1?(detail>-.04?0x657d91:0x9eb4c6):row===3?0x9eb4c8:0xb8ccdc;
     return [cx+Math.cos(a)*r,y,Math.sin(a)*r,tint];
   });
   // Low-poly treeline: two instanced batches, no individual scene nodes or lights.
