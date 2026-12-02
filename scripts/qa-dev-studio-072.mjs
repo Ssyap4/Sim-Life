@@ -28,6 +28,7 @@ try{
  const send=cmd=>page.evaluate(c=>window.__qaSocket.send(JSON.stringify(c)),cmd);
  const waitPlace=place=>page.waitForFunction(p=>{const el=document.querySelector('#game-canvas');if(!el?.dataset.cameraPose)return false;const q=JSON.parse(el.dataset.cameraPose);return q.place===p&&!q.moving;},place,{timeout:60000});
  await send({type:'approach',place:'home',station:'family-car'});const panel=page.locator('#location-panel');
+ await panel.locator('summary').filter({hasText:'Работа и бизнес'}).tap({timeout:30000});
  await panel.getByRole('button',{name:/Куборь Digital/}).tap({timeout:30000});await waitPlace('dev-studio');await page.locator('#car-ride').waitFor({state:'hidden',timeout:30000});
  async function frame(view,eye,name){await page.evaluate(v=>{document.querySelector('#game-canvas').dataset.devStudioView=v;document.querySelector('#location-panel').style.visibility='hidden';},view);try{await page.waitForFunction(e=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose).eye.every((v,i)=>Math.abs(v-e[i])<.025),eye,{timeout:20000});await page.screenshot({path:join(out,name+'.png')});}finally{await page.evaluate(()=>{delete document.querySelector('#game-canvas').dataset.devStudioView;document.querySelector('#location-panel').style.visibility='';});}}
  await frame('overview',[12,15.5,20.7],'01-office');await frame('brand',[.6,3.55,3.5],'02-brand');await frame('meeting',[6,3.8,2.3],'03-meeting');await frame('rest',[-.3,3,6.4],'04-rest');
