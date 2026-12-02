@@ -30,7 +30,7 @@ import { districtPoint, inHomeGrounds } from '../src/shared/district';
 import { NEIGHBORS, neighborPose } from '../src/shared/neighbors';
 import { serviceAvailable, SERVICE_MESSAGES } from '../src/shared/services';
 import {
-  CAFE_MENU, CAFE_MINUTES, DELIVERY_FEE, DELIVERY_MINUTES, PLACES, floorFor,
+  CAFE_MENU, cafeCounterItem, CAFE_MINUTES, DELIVERY_FEE, DELIVERY_MINUTES, PLACES, floorFor,
   approachFor, clockMinutes, isCafeItem, isPlace, placeObstacles, spawn, stationById, doorwayArrival,
   type LocalActivity, type Point, type Station, type WorldState,
 } from '../src/shared/locations';
@@ -635,7 +635,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       if(table?.action.kind!=='dine'||!at(source,role,table)||source.characters[role].pose!=='sit')return fail('Сначала сядь за выбранный столик');
     }else if(!at(source,role,stationById('cafe','terminal')))return fail('Подойди к терминалу кафе');
     if (!isCafeItem(command.item)) return fail('Такого блюда нет в меню');
-    if(!table&&!['cappuccino','tea','brioche','pastry'].includes(command.item))return fail('Блюдо можно заказать только за столиком');
+    if(!table&&!cafeCounterItem(command.item))return fail('Блюдо можно заказать только за столиком');
     if (source.world.cafe[role]) return fail('Сначала забери и закончи предыдущий заказ');
     const item = CAFE_MENU[command.item];
     if (source.money < item.price) return fail('Недостаточно денег');

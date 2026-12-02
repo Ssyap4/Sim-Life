@@ -251,7 +251,11 @@ function restaurantDish(g: THREE.Group, id: ServedDish): void {
   }
 }
 
+const cafeArtAliases:Partial<Record<CafeItem,ServedDish>> = {"cafeLemonade":"mintLemonade","cafeCocoa":"marshmallowCocoa","cafeCroissant":"butterCroissant","cafeCheesecake":"berryCheesecake","cafeFondant":"chocolateFondant","cafePannaCotta":"pannaCotta","cafeSalmon":"salmonLemon","cafeLinguine":"shrimpLinguine","cafeRisotto":"mushroomRisotto","cafeLasagna":"lasagna","cafeChicken":"creamyChicken","cafeDuck":"duckOrange","cafeMedallions":"pepperMedallions"};
 function makeDish(id: ServedDish | 'default'): THREE.Group {
+  const original=id;
+  if(original==='cafeLatte'){const g=new THREE.Group();bit(g,0xe7d9c4,0,.074,0,.12,.148,.12,drum);bit(g,0xc79462,0,.151,0,.105,.009,.105,drum);bit(g,0xf5ebd6,0,.158,0,.066,.007,.066,orb);return g;}
+  id=cafeArtAliases[id as CafeItem]??id;
   const g=new THREE.Group();
   if(isHomeDrink(id)){
     const cold=['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(id),h=cold?.15:.09,r=cold?.10:.135;

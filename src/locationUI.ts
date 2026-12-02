@@ -31,7 +31,7 @@ import { cafeSeatAt } from './shared/locations';
 import {tasteButton,tasteLabel,tastePair,type TasteSubmit} from './foodTasteUI';
 import {productTaste,favoriteProduct,favoriteRecipeIngredients} from './shared/tasteShopping';
 import {favoriteFood,favoritePriority} from './shared/foodTastes';
-import { CAFE_MENU, PLACES, STATIONS, stationById, clockMinutes, type CafeItem, type PlaceId, type Station, type WorldCommand } from './shared/locations';
+import { CAFE_MENU, PLACES, STATIONS, stationById, clockMinutes, cafeCounterItem, type CafeMenuGroup, type CafeItem, type PlaceId, type Station, type WorldCommand } from './shared/locations';
 import { COURIER_NAME } from './shared/courier';
 import { districtStation } from './shared/district';
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleGames} from './shared/consoleCatalog';
@@ -88,7 +88,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let pending: number | null = null;
   let cafeChoice: CafeItem | null = null;
   let cafeTopicsOpen=false;
-  let cafeMenuGroup:'all'|'meals'|'drinks'|'snacks'='all';
+  let cafeMenuGroup:'all'|CafeMenuGroup='all';
   let openSections=new Set<string>();
   let carPage:'destinations'|'lake'|'resort'|'snow-valley'='destinations';
   let mapMode:'walk'|'car'='walk',mapKey='';
@@ -936,7 +936,15 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         if (kind === 'pickup' && !order.pickedUp)
           options.append(button('Забрать заказ', () => send({ type: 'cafe_pickup' }), order.readyAt > now));
       } else if (kind === 'pickup') options.append(element('small', '', 'Сначала сделай заказ у терминала.'));
-      else options.append(element('small','','Выберите свободный столик и закажите блюдо там.'));
+      else if(cafeChoice){
+        const meal=CAFE_MENU[cafeChoice];
+        options.append(element('strong','',meal.name+' · '+formatRub(meal.price)),
+          button('Подтвердить заказ',()=>{const item=cafeChoice!;cafeChoice=null;transaction({type:'cafe_order',item,sequence:place.world.sequence[role]});},pending!==null||place.money<meal.price),
+          button('Назад к меню',()=>{cafeChoice=null;draw();}));
+      }else{
+        options.append(element('small','','Напитки и десерты можно заказать здесь. Горячие блюда подаются за столиками.'));
+        for(const [id,meal] of Object.entries(CAFE_MENU).filter(([id])=>cafeCounterItem(id as CafeItem)))options.append(button(meal.name+' · '+formatRub(meal.price),()=>{cafeChoice=id as CafeItem;draw();},pending!==null||place.money<meal.price));
+      }
     } else if (station.action.kind === 'education') {
       const room = station.action.room;
       options.append(button(room === 'reception' ? 'Расписание и запись' : 'Занятия в этом зале', () => openEducation(room)));
@@ -982,8 +990,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           button('Подтвердить заказ',()=>{const item=cafeChoice!;cafeChoice=null;transaction({type:'cafe_order',item,table:station.id,sequence:place.world.sequence[role]});},pending!==null||place.money<meal.price),
           button('Назад к меню',()=>{cafeChoice=null;draw();}));
       }else{
-        const groups=element('nav','cafe-menu-tabs');for(const [id,label] of [['all','Всё меню'],['meals','Основное'],['drinks','Напитки'],['snacks','Выпечка']] as const){const b=button(label,()=>{cafeMenuGroup=id;draw();});b.dataset.cafeMenu=id;b.setAttribute('aria-pressed',String(cafeMenuGroup===id));groups.append(b);}options.append(groups);
-        for(const [id,meal] of Object.entries(CAFE_MENU).filter(([id])=>cafeMenuGroup==='all'||(cafeMenuGroup==='drinks'?['cappuccino','tea'].includes(id):cafeMenuGroup==='snacks'?['brioche','pastry'].includes(id):!['cappuccino','tea','brioche','pastry'].includes(id))).sort(([a],[b])=>favoritePriority(place,role,'cafe',a,b))){
+        const groups=element('nav','cafe-menu-tabs');for(const [id,label] of [['all','Всё меню'],['meals','Основное'],['drinks','Напитки'],['snacks','Выпечка'],['desserts','Десерты']] as const){const b=button(label,()=>{cafeMenuGroup=id;draw();});b.dataset.cafeMenu=id;b.setAttribute('aria-pressed',String(cafeMenuGroup===id));groups.append(b);}options.append(groups);
+        for(const [id,meal] of Object.entries(CAFE_MENU).filter(([,meal])=>cafeMenuGroup==='all'||meal.group===cafeMenuGroup).sort(([a],[b])=>favoritePriority(place,role,'cafe',a,b))){
           const choice=button(meal.name+' · '+formatRub(meal.price)+tasteLabel(place,role,'cafe',id),()=>{cafeChoice=id as CafeItem;draw();},pending!==null||place.money<meal.price);if(place.money<meal.price)choice.append(element('small','','Не хватает '+formatRub(meal.price-place.money)));
           options.append(favorite?tastePair(choice,tasteButton(place,role,'cafe',id,favorite)):choice);
         }

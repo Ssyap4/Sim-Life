@@ -69,7 +69,7 @@ test('cafe meals cannot be ordered from the terminal or consumed at another tabl
   s.world.cafe.alina={item:'tea',readyAt:0,pickedUp:false};
   assert.equal(validWorld(s.world),true);
 });
-test('three tables and eight cafe servings have distinct batched visible art and no exact home recipe overlap',()=>{
+test('three tables and all cafe servings have distinct batched visible art and no exact home recipe overlap',()=>{
   assert.equal(STATIONS.cafe.filter(t=>t.action.kind==='dine').length,3);
   const signatures=new Set<string>();
   for(const [id,meal] of Object.entries(CAFE_MENU)){
@@ -154,4 +154,21 @@ test('all home and cafe meal plans use a shared 32-second duration',()=>{
   }
   for(const action of ['eat','takeout','bring','cafeMeal'])assert.equal(SOCIAL_BY_ID.get(action)?.seconds,32);
   assert.equal(planTask({type:'cook',recipe:'omelette'})?.durationMs,30000);
+});
+
+test('expanded counter menu supports actual purchase and pickup, while main dishes require a seated table',()=>{
+ let s=guests();
+ const terminal=STATIONS.cafe.find(t=>t.id==='terminal')!;
+ Object.assign(s.characters.vlad,approachFor(terminal,'vlad'),{pose:'idle'});
+ const money=s.money;
+ assert.equal(applyWorld(s,'vlad',{type:'cafe_order',item:'cafeSalmon',sequence:0}).ok,false);
+ s=send(s,'vlad',{type:'cafe_order',item:'cafeLatte',sequence:0});
+ assert.equal(s.money,money-CAFE_MENU.cafeLatte.price);
+ assert.equal(s.world.cafe.vlad?.item,'cafeLatte');
+ assert.equal(applyWorld(s,'vlad',{type:'cafe_order',item:'cafeCocoa',sequence:0}).ok,false);
+ s=advanceLife(s,3,['vlad']);
+ const pickup=STATIONS.cafe.find(t=>t.id==='pickup')!;
+ Object.assign(s.characters.vlad,approachFor(pickup,'vlad'));
+ s=send(s,'vlad',{type:'cafe_pickup'});
+ assert.equal(s.world.cafe.vlad?.pickedUp,true);
 });

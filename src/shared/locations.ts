@@ -508,14 +508,28 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
 }
 
 export const CAFE_MENU = {
-  cappuccino: { name: 'Капучино', price: 260, hunger: 5, energy: 14, mood: 20, comfort: 15, minutes: 12 },
-  tea: { name: 'Чай с ягодами', price: 190, hunger: 5, energy: 8, mood: 15, comfort: 10, minutes: 12 },
-  brioche: { name: 'Бриошь с сыром', price: 380, hunger: 35, energy: 3, mood: 25, comfort: 20, minutes: 16 },
-  pastry: { name: 'Ягодный тарт', price: 410, hunger: 25, energy: 4, mood: 45, comfort: 30, minutes: 16 },
-  caesar: { name: 'Цезарь с курицей', price: 590, hunger: 65, energy: 0, mood: 50, comfort: 45, minutes: 20 },
-  tomYum: { name: 'Том-ям с креветками и рисом', price: 890, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 24 },
-  tunaPoke: { name: 'Поке с тунцом и авокадо', price: 990, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 27 },
-  bbqRibs: { name: 'Свиные рёбрышки BBQ с коул-слоу', price: 1290, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 30 },
+  cappuccino: { name: 'Капучино', price: 260, hunger: 5, energy: 14, mood: 20, comfort: 15, minutes: 12, group: 'drinks' },
+  tea: { name: 'Чай с ягодами', price: 190, hunger: 5, energy: 8, mood: 15, comfort: 10, minutes: 12, group: 'drinks' },
+  brioche: { name: 'Бриошь с сыром', price: 380, hunger: 35, energy: 3, mood: 25, comfort: 20, minutes: 16, group: 'snacks' },
+  pastry: { name: 'Ягодный тарт', price: 410, hunger: 25, energy: 4, mood: 45, comfort: 30, minutes: 16, group: 'desserts' },
+  caesar: { name: 'Цезарь с курицей', price: 590, hunger: 65, energy: 0, mood: 50, comfort: 45, minutes: 20, group: 'meals' },
+  tomYum: { name: 'Том-ям с креветками и рисом', price: 890, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 24, group: 'meals' },
+  tunaPoke: { name: 'Поке с тунцом и авокадо', price: 990, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 27, group: 'meals' },
+  bbqRibs: { name: 'Свиные рёбрышки BBQ с коул-слоу', price: 1290, hunger: 100, energy: 0, mood: 100, comfort: 100, minutes: 30, group: 'meals' },
+  cafeLatte: { name: "Ванильный латте", price: 310, hunger: 5, energy: 12, mood: 22, comfort: 16, minutes: 12, group: 'drinks' },
+  cafeLemonade: { name: "Домашний мятный лимонад", price: 290, hunger: 4, energy: 0, mood: 20, comfort: 16, minutes: 12, group: 'drinks' },
+  cafeCocoa: { name: "Горячее какао с ванилью и маршмеллоу", price: 330, hunger: 12, energy: 3, mood: 28, comfort: 20, minutes: 12, group: 'drinks' },
+  cafeCroissant: { name: "Круассан к кофе", price: 240, hunger: 22, energy: 2, mood: 18, comfort: 15, minutes: 12, group: 'snacks' },
+  cafeCheesecake: { name: "Чизкейк с ягодным соусом", price: 450, hunger: 27, energy: 0, mood: 35, comfort: 25, minutes: 16, group: 'desserts' },
+  cafeFondant: { name: "Тёплый шоколадный фондан", price: 490, hunger: 30, energy: 0, mood: 40, comfort: 28, minutes: 18, group: 'desserts' },
+  cafePannaCotta: { name: "Панна-котта с ванилью", price: 390, hunger: 22, energy: 0, mood: 32, comfort: 25, minutes: 16, group: 'desserts' },
+  cafeSalmon: { name: "Лосось на гриле с лимоном", price: 1190, hunger: 85, energy: 0, mood: 65, comfort: 58, minutes: 27, group: 'meals' },
+  cafeLinguine: { name: "Лингвини с тигровыми креветками", price: 940, hunger: 82, energy: 0, mood: 58, comfort: 50, minutes: 24, group: 'meals' },
+  cafeRisotto: { name: "Ризотто с лесными грибами", price: 690, hunger: 70, energy: 0, mood: 46, comfort: 40, minutes: 23, group: 'meals' },
+  cafeLasagna: { name: "Лазанья с мясным рагу", price: 760, hunger: 85, energy: 0, mood: 55, comfort: 48, minutes: 25, group: 'meals' },
+  cafeChicken: { name: "Курица в сливочном соусе с грибами", price: 690, hunger: 80, energy: 0, mood: 48, comfort: 44, minutes: 22, group: 'meals' },
+  cafeDuck: { name: "Утиная грудка с апельсиновым соусом", price: 1240, hunger: 90, energy: 0, mood: 65, comfort: 58, minutes: 29, group: 'meals' },
+  cafeMedallions: { name: "Говяжьи медальоны с перечным соусом", price: 1390, hunger: 95, energy: 0, mood: 70, comfort: 62, minutes: 30, group: 'meals' },
 } as const;
 export const CAFE_TALK_SECONDS=18;
 export function cafeSeatAt(state:Pick<import('./protocol').GameState,'world'|'characters'>,role:CharacterId):Station|undefined{
@@ -526,6 +540,8 @@ export function cafeSeatAt(state:Pick<import('./protocol').GameState,'world'|'ch
   });
 }
 export type CafeItem = keyof typeof CAFE_MENU;
+export type CafeMenuGroup = (typeof CAFE_MENU)[CafeItem]['group'];
+export function cafeCounterItem(item:CafeItem):boolean { return CAFE_MENU[item].group!=='meals'; }
 export function isCafeItem(value: unknown): value is CafeItem {
   return typeof value === 'string' && Object.hasOwn(CAFE_MENU, value);
 }
