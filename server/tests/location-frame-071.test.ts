@@ -5,7 +5,7 @@ import {createLocation} from '../../src/game/LocationScene';
 import {portraitHomeFrame,overviewZoomLimit} from '../../src/game/HomeFrame';
 
 test('indoor location overview fits full architecture on narrow phone screens',()=>{
- for(const place of ['grooming','buildshop','cafe','clothing','petshop','education','work-clinic','work-detail','work-it','work-marketing'] as const){
+ for(const place of ['spa','grooming','buildshop','cafe','clothing','petshop','education','work-clinic','work-detail','work-it','work-marketing'] as const){
   const scene=createLocation(place);
   try{
    assert.deepEqual(scene.horizontal,scene.vertical,place);

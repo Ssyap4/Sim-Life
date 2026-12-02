@@ -156,3 +156,12 @@ test('temporary SPA dry outfits do not change purchased clothes or wet procedure
  assert.equal(spaDryLook(s,role,'spa-tea'),role==='vlad'?'robeGrey':'pajamaCream');assert.equal(spaDryLook(s,role,'spa-massage-'+role[0]),undefined);assert.equal(spaDryLook(s,role,'spa-pool'),undefined);
  s.world.spa![role]!.changed=false;assert.equal(spaDryLook(s,role,'spa-tea'),undefined);assert.equal(JSON.stringify(s.world.wardrobe),owned);}
 });
+
+import {STATIONS} from '../../src/shared/locations';
+test('every SPA station can be reached from every other station for either resident',()=>{
+ const obstacles=placeObstacles('spa'),floor=floorFor('spa');
+ for(const role of roles)for(const from of STATIONS.spa)for(const to of STATIONS.spa){
+  const a=approachFor(from,role),b=approachFor(to,role);assert.ok(findRoute(a,b,obstacles,floor),role+' '+from.id+' -> '+to.id);
+ }
+ for(const id of ['spa-hammam','spa-salt']){const station=stationById('spa',id)!;assert.ok(station.approach.z>station.center.z+station.depth/2,id+' entrance is on the open front side');}
+});

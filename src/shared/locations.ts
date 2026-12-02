@@ -263,7 +263,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   ],
   spa:[
     site('spa-hammam','Хамам',-11.4,-3.8,3.8,3.0,{kind:'spa',facility:'spaHammam'},{approach:{x:-11.4,z:-1.8}}),
-    site('spa-salt','Солевая комната',-11.4,2.4,3.8,3.0,{kind:'spa',facility:'spaSalt'},{approach:{x:-11.4,z:.5}}),
+    site('spa-salt','Солевая комната',-11.4,2.4,3.8,3.0,{kind:'spa',facility:'spaSalt'},{approach:{x:-11.4,z:4.48}}),
     site('spa-tea','Чайная зона',-7.1,1.35,2.25,1.5,{kind:'spa',facility:'spaTea'},{approach:{x:-7.1,z:2.65}}),
     site('spa-fruit','Фруктовые тарелки',-7.1,4.0,2.25,1.5,{kind:'spa',facility:'spaFruit'},{approach:{x:-7.1,z:5.3}}),
     site('spa-reception','Ресепшен',-4,2.4,1.8,.7,{kind:'spa',facility:'reception'}),
