@@ -610,7 +610,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   if (command.type === 'store_pay' || command.type === 'delivery_order' || command.type === 'cafe_order') {
     if (command.sequence !== source.world.sequence[role]) return fail('Эта операция уже обработана. Проверь заказ');
     if (command.type === 'store_pay') {
-      if (place !== 'market' || !at(source, role, stationById('market', 'checkout')))
+      if (place !== 'market' || !at(source, role, stationById('market', 'checkout')) && !at(source, role, stationById('market', 'self-checkout')))
         return fail('Оплата доступна у кассы супермаркета');
       const result = checkout(source, role, command.lines);
       if (!result.ok) return result;
@@ -719,7 +719,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     return done(next,'В корзину: '+(item==='fuel'?'уголь и розжиг':CAMP_RECIPES[item].name));
   }
   if(command.type==='picnic_buy'){
-    if(place!=='market'||!at(source,role,stationById('market','checkout')))return fail('Купи корзину у кассы супермаркета');
+    if(place!=='market'||!at(source,role,stationById('market','checkout'))&&!at(source,role,stationById('market','self-checkout')))return fail('Купи корзину у кассы супермаркета');
     if(source.world.picnic)return fail('Семейная корзина уже куплена');
     if(source.money<PICNIC_BASKET_PRICE)return fail('Недостаточно денег');
     const next=structuredClone(source);

@@ -13,6 +13,10 @@ const displays: Record<string, { kind: Display; palette: number[]; frame: number
   pantry: {kind:'packages',palette:[0xc29969,0x7f9a89,0xa8746e,0xceac69],frame:0x9f8869,sign:['#f0e3c6','#68583f']},
   drinks: {kind:'bottles',palette:[0x819f9f,0xc6a168,0xb47d76,0x7a9e8a],frame:0x6c8c91,sign:['#d9e8e5','#376168']},
   ready: {kind:'ready',palette:[0xd7ad82,0xa49777,0x9bada1,0xc3836b],frame:0xc0876d,sign:['#f1dbc4','#754a41']},
+  fish: {kind:'meat',palette:[0x91a5a9,0xc99079,0xb6b8ad,0x829799],frame:0x527f89,sign:['#dcebf0','#365e6c']},
+  sweets: {kind:'packages',palette:[0xc6808b,0xd4b073,0x927caa,0xa5bc99],frame:0xad7890,sign:['#f5ddeb','#734b64']},
+  grill: {kind:'packages',palette:[0x6a6860,0xbe855c,0xa4a681,0x97816a],frame:0x786c56,sign:['#f2dfbe','#6a503c']},
+  gifts: {kind:'packages',palette:[0xc77988,0xe0b278,0x8caaa0,0xb495bd],frame:0xa27b94,sign:['#f5e4ec','#794d70']},
   'pet-shelf': {kind:'pet',palette:[0x98a387,0xc2a16c,0xa4899d,0x81a3a5],frame:0x8c8095,sign:['#ece2e8','#68566d']},
 };
 
@@ -84,8 +88,8 @@ function shelf(station: Station, resources: LocationResources): THREE.Group {
   root.position.set(station.center.x,0,station.center.z);
   const {kind,palette,frame,sign}=displays[station.id];
   const w=station.width,d=station.depth;
-  const wall=station.center.z< -3;
-  const tall=wall ? 1.64 : 1.37;
+  const wall=station.center.z< -5;
+  const tall=wall ? 1.80 : kind==='produce' ? 1.18 : kind==='baked' ? 1.48 : 1.50;
   const back=kind==='cold'||kind==='meat' ? 0x91aca0 : 0xb59b7a;
   const levels=wall ? [.27,.66,1.07] : kind==='produce' ? [.35,.76] : [.29,.68];
   trim(root,[w,.15,d],[0,.098,0],0x596f62);
@@ -103,6 +107,14 @@ function shelf(station: Station, resources: LocationResources): THREE.Group {
       part(root,[.035,.011,.008],[x+.023,base+.019,d*.528],0x89947c);
     }
     groceries(root,kind,row,palette,base+.047);
+    if(kind==='produce')for(const x of [-.60,0,.60]){
+      part(root,[.035,.10,.46],[x,base+.10,.02],0xb18a61);
+      part(root,[.54,.038,.028],[x,base+.06,.30],0xc09a70);
+    }
+    if(kind==='cold'||kind==='meat'){
+      for(const x of [-.81,.81])part(root,[.034,.23,.025],[x,base+.18,.327],0xb2d0c6);
+      part(root,[1.70,.032,.024],[0,base+.30,.33],0xa8c6bc);
+    }
     part(root,[w-.15,.025,.024],[0,base+.072,d*.48],kind==='cold'||kind==='meat'?0xb4e1da:0xe8c99a);
     for(let i=0;i<5;i++){
       const x=(i-2)*.294;
@@ -243,47 +255,62 @@ export function marketCashier(resources: LocationResources, costume?: { title: s
 }
 
 function tileGrid(ctx: CanvasRenderingContext2D) {
-  ctx.fillStyle='#d7cbb6';
-  ctx.fillRect(-7,-6,14,12);
-  const tones=['#e2d8c4','#e9dfc8','#dfd4c0','#e5dac5'];
-  for(let row=0;row<18;row++) for(let col=0;col<22;col++){
-    const x=-6.5+.60*col,z=-5.4+.60*row;
+  ctx.fillStyle='#b8c2bb'; ctx.fillRect(-9,-8,18,14);
+  const tones=['#e8e5da','#e1e4dc','#e9e9df','#dce2da'];
+  for(let row=0;row<23;row++) for(let col=0;col<30;col++){
     ctx.fillStyle=tones[(col*17+row*11+col*row)%tones.length];
-    ctx.fillRect(x+.012,z+.012,.576,.576);
+    ctx.fillRect(-8.7+.6*col+.012,-8+.6*row+.012,.576,.576);
   }
-  ctx.fillStyle='#96a89b';
-  ctx.fillRect(-5.98,-4.86,11.94,.14);
-  ctx.fillRect(-5.97,-4.84,.13,9.73);
-  ctx.fillRect(5.85,-4.84,.13,9.73);
-  ctx.fillStyle='#d1d8be';
-  ctx.fillRect(-1.03,2.34,2.06,1.24);
-  ctx.strokeStyle='#839482';
-  ctx.lineWidth=.041;
-  ctx.strokeRect(-1.03,2.34,2.06,1.24);
-  ctx.fillStyle='#7e9383';
-  for(const z of [2.77,3.15]){
-    ctx.beginPath();ctx.moveTo(-.125,z);ctx.lineTo(0,z-.09);ctx.lineTo(.125,z);ctx.lineTo(0,z+.09);ctx.fill();
+  ctx.fillStyle='#91aa9c';ctx.fillRect(-8.46,-7.87,16.92,.17);
+  for(const x of [-8.44,8.27])ctx.fillRect(x,-7.7,.17,12.42);
+  for(const x of [0,4.1]){
+    ctx.fillStyle='#d3e2d7';ctx.fillRect(x-.92,2.4,1.84,1.58);
+    ctx.strokeStyle='#77998b';ctx.lineWidth=.055;ctx.strokeRect(x-.92,2.4,1.84,1.58);
+    ctx.fillStyle='#77998b';
+    ctx.beginPath();ctx.moveTo(x-.16,3.35);ctx.lineTo(x,3.13);ctx.lineTo(x+.16,3.35);ctx.fill();
+  }
+}
+export function buildMarket(floor: THREE.Group, resources: LocationResources) {
+  trim(floor,[17.3,.40,13.3],[0,-.223,-1.5],0x68776e);
+  paving(floor,resources,17.08,13.04,-1.5,tileGrid,0xe5e6db);
+  part(floor,[17.16,3.12,.18],[0,1.56,-8.002],0xdbe4d9);
+  part(floor,[.18,3.12,13.1],[-8.54,1.56,-1.5],0xc6d8cf);
+  for(const y of [.12,.78,2.81,3.08]){
+    part(floor,[17.15,.075,.12],[0,y,-7.89],0x719487);
+    part(floor,[.12,.075,13.1],[-8.43,y,-1.5],0x719487);
+  }
+  for(const x of [-6,-2,2,6]){
+    trim(floor,[2.65,.55,.10],[x,2.41,-7.87],0x8aa99c);
+    part(floor,[2.45,.40,.025],[x,2.41,-7.80],0xc2ded3);
+    for(const dx of [-.61,0,.61])part(floor,[.035,.40,.035],[x+dx,2.41,-7.78],0xf1eddd);
+    part(floor,[2.64,.045,.15],[x,2.1,-7.84],0x799a8c);
+  }
+  lettering(floor,resources,[0,2.98,-7.79],4.7,.44,'СУПЕРМАРКЕТ',['#285e50','#f6f7df'],'Свежие продукты каждый день');
+  // Keep the sight line between aisles open; all department signs are mounted on fixtures.
+  for(const x of [-7.3,7.3]){part(floor,[.9,.045,1.2],[x,.035,3.75],0x668d7d);}
+  // Flush wall-mounted graphic strips do not introduce new collision geometry.
+  for(const x of [-6,-2,2,6]){
+    part(floor,[2.72,.20,.035],[x,1.92,-7.84],0x527f70);
+    part(floor,[2.60,.045,.04],[x,1.92,-7.815],0xb8cfc0);
   }
 }
 
-export function buildMarket(floor: THREE.Group, resources: LocationResources) {
-  trim(floor,[12.3,.40,10.3],[0,-.223,0],0x746b58);
-  paving(floor,resources,12.08,10.04,0,tileGrid,0xe5d8c2);
-  part(floor,[12.16,2.92,.18],[0,1.46,-5.002],0xc4d3bb);
-  part(floor,[.18,2.92,10.10],[-6.04,1.46,0],0xc5cdb5);
-  part(floor,[12.16,.62,.038],[0,.41,-4.899],0x91a997);
-  part(floor,[.046,.62,10.12],[-5.935,.41,0],0x90a696);
-  for(const y of [.115,.75,2.56,2.89]){
-    part(floor,[12.15,.074,.12],[0,y,-4.89],0xd8bc94);
-    part(floor,[.12,.074,10.10],[-5.93,y,0],0xd8bc94);
-  }
-  for(const x of [-4.14,4.14]){
-    trim(floor,[2.37,.62,.11],[x,2.213,-4.871],0x8da998);
-    part(floor,[2.20,.48,.027],[x,2.22,-4.803],0xb4cfbe);
-    for(const dx of [-.37,.37]) part(floor,[.041,.48,.035],[x+dx,2.22,-4.786],0xe8d4ac);
-    part(floor,[2.34,.057,.15],[x,1.916,-4.847],0xe8d4ac);
-  }
-  lettering(floor,resources,[0,2.26,-4.868],2.79,.52,'Лавка у площади',['#335f52','#fff0cd'],'Продукты и свежая выпечка');
+function selfCheckout(station:Station,resources:LocationResources){
+  const g=new THREE.Group();g.position.set(station.center.x,0,station.center.z);
+  trim(g,[1.42,.15,.86],[0,.08,0],0x527e72);
+  trim(g,[.60,.79,.60],[.39,.53,-.05],0xe8ebe5);
+  trim(g,[.70,.10,.65],[.38,.98,-.04],0x527e72);
+  trim(g,[.64,.46,.085],[.35,1.44,-.23],0x344c50).rotation.x=-.14;
+  part(g,[.54,.34,.016],[.35,1.44,-.177],0xa8d8c6).rotation.x=-.14;
+  lettering(g,resources,[.35,1.44,-.158],.48,.21,'ОПЛАТА',['#a8d8c6','#31564d']);
+  trim(g,[.36,.018,.30],[.38,1.045,.06],0x273b3d);
+  part(g,[.29,.009,.018],[.38,1.06,.06],0xd77b67);
+  trim(g,[.64,.81,.62],[-.38,.52,.02],0xb8c9c1);
+  trim(g,[.66,.08,.64],[-.38,.97,.02],0x697e7b);
+  for(const x of [-.65,-.10])part(g,[.024,.10,.60],[x,1.04,.02],0xcbd6cb);
+  part(g,[.085,.25,.085],[.60,1.77,-.23],0x4a9a78,shortCylinder);
+  lettering(g,resources,[0,.64,.44],1.28,.27,'САМООБСЛУЖИВАНИЕ',['#377867','#f7f5e7']);
+  batchRigidParts(g,true);return g;
 }
 
 function marketExit(station: Station, resources: LocationResources): THREE.Group {
@@ -304,9 +331,9 @@ function marketExit(station: Station, resources: LocationResources): THREE.Group
 
 export function marketStation(station: Station, resources: LocationResources): THREE.Group | null {
   if (station.action.kind==='shelf') return shelf(station,resources);
-  if (station.action.kind==='checkout') return checkout(station,resources);
+  if (station.action.kind==='checkout') return station.id==='self-checkout'?selfCheckout(station,resources):checkout(station,resources);
   if (station.action.kind==='door') return marketExit(station,resources);
   return null;
 }
 
-export const marketOutline: XYZ[] = [[-5.37,1.58,-3.62],[5.37,1.58,-3.62],[-5.54,0,3.61],[5.54,0,3.61]];
+export const marketOutline: XYZ[] = [[-8.12,1.58,-7.62],[8.12,1.58,-7.62],[-8.12,0,4.62],[8.12,0,4.62]];

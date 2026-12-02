@@ -83,8 +83,7 @@ export function addWorkOutdoorDetail(root:THREE.Group,place:PlaceId,resources:Lo
    arrow(x,front+1.1,0,0xf0dec0,.035);
   }
  }else if(place==='market'){
-  wallBoard(-2.45,'СВЕЖИЕ ПРОДУКТЫ',['Овощи · фрукты · выпечка','Молочные продукты'],'#4f7564');
-  wallBoard(.75,'ПОКУПКИ',['Выберите товары','Оплатите на кассе'],'#6a8067');
+  // Department boards now belong to the expanded market fixtures.
   for(const x of [-.45,.45])mark(x,3.00,.055,.65,0x678879,.028);
   arrow(0,3.45,0,0x678879,.028);
   mark(0,2.72,.95,.055,0x678879,.028);

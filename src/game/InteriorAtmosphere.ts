@@ -6,7 +6,7 @@ import {cube,finish,batchRigidParts} from './ArtKit';
 type Profile={w:number;d:number;x:number;z:number;y:number;warm:number;floor:number;key:number;fill:number;lamps:readonly number[]};
 const profiles:Partial<Record<PlaceId,Profile>>={
  'garden-shop':{w:12,d:10,x:0,z:0,y:.016,warm:0xfff0d7,floor:0xa3ad9c,key:1.75,fill:1.44,lamps:[-3.8,0,3.8]},
- market:{w:12,d:10,x:0,z:0,y:.016,warm:0xfff0d7,floor:0x9ca99e,key:1.75,fill:1.42,lamps:[-3.8,0,3.8]},
+ market:{w:17.08,d:13.04,x:0,z:-1.5,y:.016,warm:0xfff0d7,floor:0x9ca99e,key:1.75,fill:1.42,lamps:[-6,-2,2,6]},
  cafe:{w:16,d:10,x:2,z:0,y:.008,warm:0xffd4a3,floor:0xaf8e70,key:1.48,fill:1.33,lamps:[-3.8,0,3.8]},
  buildshop:{w:12,d:10,x:0,z:0,y:.009,warm:0xffe6c6,floor:0xc2b7a3,key:1.73,fill:1.45,lamps:[-3.8,0,3.8]},
  petshop:{w:12,d:10,x:0,z:0,y:.009,warm:0xffebce,floor:0x9eae9c,key:1.65,fill:1.44,lamps:[-3.8,0,3.8]},
@@ -54,8 +54,8 @@ export function polishShopInterior(root:THREE.Group,place:PlaceId,resources:Loca
  resources.materials.push(lampMat);
  const fixtures=new THREE.Group();g.add(fixtures);
  for(const x of p.lamps){
-  const body=new THREE.Mesh(cube,finish(0x656b65,'metal'));body.scale.set(place==='cafe'?1.1:1.85,.11,.21);body.position.set(x,2.72,-4.77);fixtures.add(body);
-  const lens=new THREE.Mesh(cube,lampMat);lens.scale.set(place==='cafe'?.96:1.71,.065,.05);lens.position.set(x,2.71,-4.64);fixtures.add(lens);
+  const body=new THREE.Mesh(cube,finish(0x656b65,'metal'));body.scale.set(place==='cafe'?1.1:1.85,.11,.21);body.position.set(x,2.72,place==='market'?-7.77:-4.77);fixtures.add(body);
+  const lens=new THREE.Mesh(cube,lampMat);lens.scale.set(place==='cafe'?.96:1.71,.065,.05);lens.position.set(x,2.71,place==='market'?-7.64:-4.64);fixtures.add(lens);
  }
  batchRigidParts(fixtures);wallGallery(g,place,resources);g.traverse(o=>{if(o instanceof THREE.Mesh)o.raycast=()=>{};});
  return g;
@@ -102,5 +102,5 @@ function wallGallery(g:THREE.Group,place:PlaceId,resources:LocationResources){
  if(!map)return;
  const mat=new THREE.MeshStandardMaterial({map,transparent:true,alphaTest:.02,depthWrite:false,roughness:.8});
  resources.materials.push(mat);
- const mesh=new THREE.Mesh(new THREE.PlaneGeometry(8.5,1.03),mat);mesh.name='Shop wall gallery';mesh.rotation.y=Math.PI/2;mesh.position.set(-5.84,2.14,0);mesh.raycast=()=>{};g.add(mesh);
+ const mesh=new THREE.Mesh(new THREE.PlaneGeometry(8.5,1.03),mat);mesh.name='Shop wall gallery';mesh.rotation.y=Math.PI/2;mesh.position.set(place==='market'?-8.34:-5.84,2.14,place==='market'?-1.5:0);mesh.raycast=()=>{};g.add(mesh);
 }

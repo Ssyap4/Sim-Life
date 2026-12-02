@@ -799,6 +799,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         for (const product of products.sort((a,b)=>Number(favoriteProduct(place,role,b))-Number(favoriteProduct(place,role,a))||Number(missing.has(b.stockKey))-Number(missing.has(a.stockKey)))) options.append(productRow(product.id));
         options.append(element('small', '', 'Выбранные товары оплачиваются на кассе.'));
       } else {
+        if(station.id==='self-checkout') options.append(element('small','','Самообслуживание · проверь товары и оплати всю корзину одним касанием.'));
         for (const line of lines) options.append(productRow(line.id));
         if(!place.world.picnic)options.append(button('🧺 Корзина для пикника · '+formatRub(PICNIC_BASKET_PRICE),()=>send({type:'picnic_buy'}),place.money<PICNIC_BASKET_PRICE));
         const sequence = place.world.sequence[role];
