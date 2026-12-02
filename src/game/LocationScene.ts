@@ -7,6 +7,7 @@ import {buildSalonStaff,type SalonDuty} from './SalonStaffNPC';
 import {buildDevStudio,devStudioStation} from './DevStudioArt';
 import {buildDevStudioEmployees} from './DevStudioNPC';
 import {buildCafeWaiter} from './CafeWaiter';
+import {buildSpaStaff} from './SpaStaff';
 import {buildFitnessCoaches} from './FitnessCoach';
 import {buildFitnessVisitors} from './FitnessVisitors';
 import {fitnessGripFrame,animateFitnessGrip} from './FitnessGrip';
@@ -259,7 +260,7 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       for(let i=0;i<9;i++){const q=shape(root,[.012,.29,.012],[(i%3-1)*.07,1.62-Math.floor(i/3)*.35,-.20+(Math.floor(i/3)-1)*.08],0xa4dce4,cube);q.name='spa-drop';q.visible=false;}
     }else if(f==='spaHammam'||f==='spaSalt'){
       const salt=f==='spaSalt',wall=salt?0xd4a08b:0x9dbab7,seat=salt?0xeed8bc:0xf0e9dd;
-      shape(root,[w,.12,d],[0,.06,0],salt?0xe4c3a6:0xc2d5d3,cube);
+      shape(root,[w,.018,d],[0,.009,0],salt?0xe4c3a6:0xc2d5d3,cube);
       shape(root,[w,2.30,.16],[0,1.15,-d/2+.08],wall,cube);
       for(const side of [-1,1])shape(root,[.14,1.85,d*.76],[side*(w/2-.07),.925,-d*.12],wall,cube);
       shape(root,[w-.40,.14,.74],[0,.53,-.65],seat,softCube);
@@ -269,6 +270,19 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
         const x=(i-3.5)*.43,y=.38+j*.43;
         if(salt){const crystal=shape(root,[.37,.32,.13],[x,y,-d/2+.18], [0xe8a68b,0xf0c7a6,0xc58b77][(i+j)%3],softCube);crystal.rotation.z=((i*3+j)%5-2)*.07;}
         else shape(root,[.40,.40,.025],[x,y,-d/2+.18],(i+j)%2?0xa9c8c4:0xd9e4dc,cube);
+      }
+      // Decorative trim and wall texture: no new dynamic lighting or navigation obstacles.
+      shape(root,[w-.16,.065,.09],[0,2.24,-d/2+.18],salt?0xe7be96:0xd9c6a4,cube);
+      for(const side of [-1,1]){
+        shape(root,[.19,.08,d*.76],[side*(w/2-.07),1.89,-d*.12],salt?0xe4b28e:0xc2d6d3,cube);
+        for(let i=0;i<5;i++)shape(root,[.025,.035,.40],[side*(w/2-.17),.25+i*.27,-.55],salt?0xb97f6a:0x728f8e,cube);
+      }
+      if(!salt){
+        for(let i=0;i<12;i++){const a=i*Math.PI/12;const t=shape(root,[.18,.18,.035],[Math.cos(a)*.67,1.36+Math.sin(a)*.67,-d/2+.24],0x719f9b,softCube);t.rotation.z=a;}
+        for(let i=0;i<3;i++){const t=shape(root,[.34,.075,.28],[1.28,.65+i*.075,-.67],i%2?0xa2c2bd:0xf4eee1,softCube);t.rotation.y=(i-1)*.06;}
+      }else{
+        for(let i=0;i<13;i++){const x=(i-6)*.25;const crystal=shape(root,[.28,.20+(i%4)*.085,.14],[x,.22+(i%3)*.10,-d/2+.28],[0xe2a083,0xc17e69,0xf5ccaa][i%3],softCube);crystal.rotation.z=((i%5)-2)*.23;}
+        for(const x of [-1.43,1.43])shape(root,[.22,.04,.45],[x,.13,.98],0xb58a6d,softCube);
       }
       for(const x of [-1.42,1.42]){const lamp=shape(root,[.20,.26,.18],[x,1.97,-d/2+.22],salt?0xffbc82:0xffe6bf,softCube);const m=(lamp.material as THREE.MeshStandardMaterial).clone();m.emissive.setHex(salt?0xff9254:0xffdfaf);m.emissiveIntensity=.65;lamp.material=m;materials.push(m);}
       if(!salt){for(const x of [-1.42,1.42]){shape(root,[.28,.27,.28],[x,.24,.68],0xd0d1c5,drum);shape(root,[.32,.08,.32],[x,.41,.68],0xe8e5db,drum);shape(root,[.21,.018,.21],[x,.46,.68],0xa9d0ce,drum);}
@@ -291,7 +305,9 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
     }else{
       shape(root,[w,.93,d],[0,.46,0],wood,softCube);shape(root,[w+.07,.08,d+.08],[0,.96,0],stone,cube);shape(root,[.43,.30,.10],[-.35,1.16,-.1],0x344c50,cube);
     }
-    sign(root,station.name,1.58,-d*.48,w,linen,textures,materials);
+    if(f==='reception')sign(root,station.name,.48,d*.65,w*.64,linen,textures,materials);
+    else if(f==='spaHammam'||f==='spaSalt')sign(root,station.name,2.38,-d/2+.24,w*.62,linen,textures,materials);
+    else sign(root,station.name,1.58,-d*.48,w,linen,textures,materials);
   } else if(station.action.kind==='salon'){
     const f=station.action.facility;
     if(f==='reception'){shape(root,[2.1,.94,.85],[0,.47,0],0xc7aa98,softCube);shape(root,[2.16,.09,.91],[0,.97,0],0xf3e7d8);shape(root,[.48,.32,.11],[-.5,1.18,-.12],0x384849);for(let i=0;i<4;i++){shape(root,[.105,.24,.105],[.15+i*.17,1.13,-.1],i%2?0xb7c9b8:0xe9ded2,drum);shape(root,[.07,.05,.07],[.15+i*.17,1.27,-.1],0xb8a080,drum);}}
@@ -671,14 +687,15 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     for(let i=-13;i<=9;i++)shape(floor,[.018,.006,13.2],[i,.003,-.4],0xbeb9a8,cube);
     for(let i=-6;i<=5;i++)shape(floor,[24,.006,.018],[-2,.004,i],0xbeb9a8,cube);
     shape(floor,[24.15,2.85,.18],[-2,1.42,-7.05],0xb0c8bb,cube);shape(floor,[.18,2.85,13.3],[-14.04,1.42,-.4],0xc4d8c8,cube);
-    for(const x of [-7,-4,-1,2,5]){shape(floor,[1.45,1.35,.04],[x,1.45,-6.93],0x6a9ca0,cube);shape(floor,[1.32,1.20,.04],[x,1.45,-6.90],0xb6d9d4,cube);}
+    for(const x of [-12,-7,-4,-1,2,5]){shape(floor,[1.45,1.35,.04],[x,1.45,-6.93],0x6a9ca0,cube);shape(floor,[1.32,1.20,.04],[x,1.45,-6.90],0xb6d9d4,cube);}
     shape(floor,[4.0,.018,9.7],[8,.017,0],0xc4d6cf,cube);sign(floor,'ДУШ · РАЗДЕВАЛКИ',2.45,-6.88,3.5,0xf5ebda,textures,materials);floor.children.at(-1)!.position.x=7.6;
     sign(floor,'L A G U N A · SPA',2.52,-6.88,4.0,0xf5ebda,textures,materials);
     const clerk=marketCashier(resources,{title:'Администратор',color:0x52847c,shirt:0xf5ebda,animated:true});clerk.position.set(-4,0,1.7);root.add(clerk);
+    const staff=buildSpaStaff(root);disposeSalon=staff.dispose;
     // Slim timber wall bands and recessed accent niches stay outside walkable space.
-    for(const x of [-7.2,-4.2,-1.2,1.8,4.8,7.8]){shape(floor,[2.65,.18,.10],[x,.18,-6.79],0x947b62,cube);shape(floor,[2.65,.14,.12],[x,2.38,-6.79],0xb29b7a,cube);}
+    for(const x of [-12.2,-7.2,-4.2,-1.2,1.8,4.8,7.8]){shape(floor,[2.65,.18,.10],[x,.18,-6.79],0x947b62,cube);shape(floor,[2.65,.14,.12],[x,2.38,-6.79],0xb29b7a,cube);}
     for(const x of [-7.6,-4.6,-1.6,1.4,4.4,7.4]){shape(floor,[.12,2.72,.13],[x,1.36,-6.79],0xc6ac83,cube);const light=shape(floor,[2.1,.07,.06],[x+.95,2.66,-6.78],0xffe6b3,cube);const mat=(light.material as THREE.MeshStandardMaterial).clone();mat.emissive.setHex(0xffdb94);mat.emissiveIntensity=.75;light.material=mat;materials.push(mat);}
-    animateCafe=(seconds)=>{for(const [id,g] of stations)for(const w of g.children){if(w.name==='SPA aquatic fixture')w.userData.animate?.(seconds,Object.values(root.userData.spaWaterUsers??{}).includes(id),root.userData.spaGuests??[]);if(w.name==='spa-drop'){w.visible=Object.values(root.userData.spaShowers??{}).includes(id);w.position.y=1.05+((seconds*1.9+w.position.x*5+w.position.z*2)%1+1)%1*.76;}if(w.name==='spa-wave')w.position.x=Math.sin(seconds*.8+w.position.z)*.085;if(w.name==='spa-therapist'){w.visible=Object.values(root.userData.spaMassages??{}).includes(id);const motion=w.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.x=.23;motion.arms.forEach((arm,i)=>{const press=Math.sin(seconds*2.7+i*Math.PI);arm.rotation.x=-.25+.085*press;arm.rotation.z=(i?-.08:.08)+.035*Math.sin(seconds*1.2+i);});}}};
+    animateCafe=(seconds)=>{staff.update(seconds,root.userData.spaMassages??{});root.userData.spaStaffQA=staff.snapshot();clerk.visible=!staff.ready('reception');for(const [id,g] of stations)for(const w of g.children){if(w.name==='SPA aquatic fixture')w.userData.animate?.(seconds,Object.values(root.userData.spaWaterUsers??{}).includes(id),root.userData.spaGuests??[]);if(w.name==='spa-drop'){w.visible=Object.values(root.userData.spaShowers??{}).includes(id);w.position.y=1.05+((seconds*1.9+w.position.x*5+w.position.z*2)%1+1)%1*.76;}if(w.name==='spa-wave')w.position.x=Math.sin(seconds*.8+w.position.z)*.085;if(w.name==='spa-therapist'){w.visible=Object.entries(root.userData.spaMassages??{}).some(([role,target])=>target===id&&!staff.ready(role as 'vlad'|'alina'));const motion=w.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.x=.23;motion.arms.forEach((arm,i)=>{const press=Math.sin(seconds*2.7+i*Math.PI);arm.rotation.x=-.25+.085*press;arm.rotation.z=(i?-.08:.08)+.035*Math.sin(seconds*1.2+i);});}}};
   } else if(place==='dev-studio'){
     const studio=buildDevStudio(floor,resources),employees=buildDevStudioEmployees(studio.team);disposeSalon=employees.dispose;animateCafe=(seconds)=>{const expanded=root.userData.devStudioExpanded===true;studio.sync(root.userData.devStudioName??'Студия разработки',expanded);employees.update(seconds,expanded,root.userData.devStudioTeam,root.userData.devStudioWorking===true);root.userData.devStudioTeamQA=employees.snapshot();studio.syncTeam(root.userData.devStudioTeamQA,seconds);for(const [id,f] of [['studio-desk','desk'],['studio-rack','rack']] as const){const g=stations.get(id)?.getObjectByName('studio-upgrade-'+f);if(g)g.visible=!!root.userData.devStudioEquipment?.[f==='desk'?'workstation':'qa'];}};
   } else if(place==='salon'){
