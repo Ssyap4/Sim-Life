@@ -236,6 +236,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   if(kind==='sofa'&&(chosen!==undefined||state.furnishing.soldFixtures?.includes('sofa'))){
     for(const item of state.furnishing.placed){
       if(chosen!==undefined&&item.id!==chosen)continue;
+      if(socialFurnitureDenial(a,state,item.id))continue;
       const spec=FURNITURE_BY_ID.get(item.sku);
       if(!spec||!['sofa','corner'].includes(spec.shape)||spec.width<1.8)continue;
       const v=furnitureUseLocation(state,'vlad',item.id,'sofaRest'),al=furnitureUseLocation(state,'alina',item.id,'sofaRest');

@@ -31,7 +31,7 @@ import { AUTONOMY_LABELS, AUTONOMY_MODES, thoughtFor, type AutonomyMode } from '
 import {  SOCIAL_BY_ID, activityItems,socialRestriction, otherPerson, type SocialGroup, type SocialIntent } from './shared/socialLife';
 import { taskAccessError } from './shared/serviceAccess';
 import { isSleepBed,bedCapacity } from './shared/bedSleep';
-import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, readyDrinkSeatDenial,diningLocation, type FurnitureUseAction } from './shared/furnitureUse';
+import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, sofaFacesTv, isDesktopHost, readyDrinkSeatDenial,diningLocation, type FurnitureUseAction } from './shared/furnitureUse';
 import { FURNITURE_BY_ID } from './shared/furniture';
 import { PLACES, stationById, cafeSeatAt, type PlaceId } from './shared/locations';
 import { formatRub } from './shared/economy';
@@ -1785,7 +1785,8 @@ function openPurchasedFurnitureActions(id:number,section:'main'|'food'|'drinks'=
     const edit=document.createElement('button');edit.type='button';edit.className='action-button';edit.textContent='Переместить или продать';edit.onclick=()=>{actionsEl.hidden=true;furnishing.selectPlaced(id);};actionsEl.append(edit);return;
   }
   const supported=availableFurnitureActions(state,active,item);
-  if(!supported.length){furnishing.selectPlaced(id);return;}
+  const notebookHost=isNotebookDesk(item.sku)&&state.furnishing.placed.find(p=>isNotebookDesk(p.sku))?.id===id;
+  if(!supported.length&&!notebookHost){furnishing.selectPlaced(id);return;}
   furnishing.close();
   showActionMenu(info.emoji+' '+info.name);
   const detail=document.createElement('p');
@@ -1797,7 +1798,7 @@ function openPurchasedFurnitureActions(id:number,section:'main'|'food'|'drinks'=
   if(section==='drinks'){appendReadyDrinks('table',id,true);return;}
   if(section==='main'){
   if(['sofa','corner','armchair','chair','bench','ottoman','stool','table','leisure'].includes(info.shape))appendQuickTalk(otherPerson(active),back);
-  if(['sofa','corner'].includes(info.shape)&&info.width>=1.8)appendObjectSocial('Вместе на диване',SOFA_TOGETHER,back,id);
+  if(['sofa','corner'].includes(info.shape)&&info.width>=1.8)appendObjectSocial('Вместе на диване',sofaFacesTv(item)?SOFA_TOGETHER:SOFA_TOGETHER.filter(c=>c.section!=='Экран'),back,id);
   if(info.shape==='table'&&info.height>=.63)appendObjectSocial('Вместе за столом',TABLE_TOGETHER,back,id);
   const leisure=leisureAction(item.sku);
   if(leisure&&LEISURE[leisure].paired){const choices:ObjectSocialChoice[]=[{action:'leisureTogether',item:String(id),label:LEISURE[leisure].label+' вдвоём'}];if(item.sku==='oasis-pool')choices.push({action:'poolSwimTogether',item:String(id)});if(item.sku==='leisure-darts')choices.push({action:'leisureTogether',item:String(id),manual:true,label:'Ручная партия · 15 бросков'});appendObjectSocial('Заняться вдвоём',choices,back);}
@@ -1860,7 +1861,7 @@ function openPurchasedFurnitureActions(id:number,section:'main'|'food'|'drinks'=
     },active!, (kind,item,on)=>net.favoriteFood(kind,item,on));
     return;
   }
-  if(info.shape==='desk'){
+  if(info.shape==='desk'&&(notebookHost||isDesktopHost(state,item))){
     const pc=document.createElement('button');
     pc.type='button';pc.className='action-button';pc.textContent=isNotebookDesk(item.sku)?'💻 Открыть ноутбук':'💻 Открыть стационарный компьютер';
     pc.addEventListener('click',()=>{

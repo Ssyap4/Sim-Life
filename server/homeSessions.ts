@@ -14,7 +14,7 @@ import type { CatPerch } from '../src/shared/CatPerches';
 import { HOME_WORLD_FLOOR } from '../src/shared/district';
 import { taskAccessError } from '../src/shared/serviceAccess';
 import { LEISURE, isLeisureAction, isFreeLeisureRest, FREE_REST_SECONDS, freeRestReward } from '../src/shared/leisure';
-import { furnitureUseLocation, FURNITURE_ACTIONS } from '../src/shared/furnitureUse';
+import { furnitureUseLocation, FURNITURE_ACTIONS, installedTvSeat } from '../src/shared/furnitureUse';
 import { FURNITURE_BY_ID } from '../src/shared/furniture';
 import WebSocket from 'ws';
 import {bathCare} from '../src/shared/vanity';
@@ -284,11 +284,8 @@ export function createHomeSessions(hooks: Hooks) {
       }
       if (material.channel === 'tv') {
         if(hooks.state().furnishing.soldFixtures?.includes('sofa')){
-          const sofaId=hooks.state().furnishing.placed.find(item=>
-            ['sofa','corner'].includes(FURNITURE_BY_ID.get(item.sku)?.shape??''))?.id;
-          const sofa=sofaId!==undefined?
-            furnitureUseLocation(hooks.state(),role,sofaId,'free_tv'):null;
-          return sofa&&{station:'furniture',route:sofa.route,furnitureId:sofaId,
+          const sofa=installedTvSeat(hooks.state(),role);
+          return sofa&&{station:'furniture',route:sofa.route,furnitureId:sofa.item.id,
             furniturePose:sofa.pose,furnitureSeat:true,program:'lesson',lesson:material.id};
         }
         const route = walk(from, homeSeat('sofa', role).approach);
@@ -360,16 +357,15 @@ export function createHomeSessions(hooks: Hooks) {
       }
       return null;
     }
-    if((command.type==='movie'||command.type==='youtube'||command.type==='free_tv')&&
+    if((command.type==='movie'||command.type==='youtube'||command.type==='free_tv'||command.type==='console_play')&&
       hooks.state().furnishing.soldFixtures?.includes('sofa')){
-      const sofaId=hooks.state().furnishing.placed.find(item=>
-        ['sofa','corner'].includes(FURNITURE_BY_ID.get(item.sku)?.shape??''))?.id;
-      const sofa=sofaId!==undefined?
-        furnitureUseLocation(hooks.state(),role,sofaId,'free_tv'):null;
-      return sofa&&{station:'furniture',route:sofa.route,furnitureId:sofaId,
+      const sofa=installedTvSeat(hooks.state(),role);
+      return sofa&&{station:'furniture',route:sofa.route,furnitureId:sofa.item.id,
         furniturePose:sofa.pose,furnitureSeat:true,
         program:command.type==='movie'?command.genre:
-          command.type==='youtube'?'vlog':'broadcast'};
+          command.type==='youtube'?'vlog':command.type==='free_tv'?'broadcast':undefined,
+        consoleGame:command.type==='console_play'?command.game:undefined,
+        consoleMatch:command.type==='console_play'&&CONSOLE_GAMES[command.game].mode==='versus'?newConsoleMatch(false,role):undefined};
     }
     const station = command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)?'yardTable':command.type === 'act' && command.actionId === 'officeChairSit' ? 'officeChair'
       : command.type === 'act' && command.actionId.startsWith('table') ? 'table' : 'sofa';

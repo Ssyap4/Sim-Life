@@ -39,7 +39,7 @@ test('installed furniture only shows resident-appropriate, truly available actio
  const desk={id:1,sku:'desk-hutch',finish:'sage' as const,rotation:0 as const,x:11,z:-5};
  const sofa={id:2,sku:'sofa-futon',finish:'sage' as const,rotation:0 as const,x:13,z:-5};
  const shelf={id:3,sku:'shelf-asym',finish:'sage' as const,rotation:0 as const,x:13,z:-2};
- state.furnishing.soldFixtures=['bookcase'];
+ state.furnishing.soldFixtures=['bookcase','desk'];
  state.furnishing.placed=[desk,sofa];
  const vlad=availableFurnitureActions(state,'vlad',desk);
  const alina=availableFurnitureActions(state,'alina',desk);

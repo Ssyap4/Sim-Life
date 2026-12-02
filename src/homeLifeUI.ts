@@ -12,7 +12,8 @@ import {mediaTasteOptions,type MediaTasteFilter} from './shared/tasteMedia';
 import {tasteButton,type TasteSubmit} from './foodTasteUI';
 import {electronicsModel} from './shared/electronics';
 
-import {CONSOLE_GAMES,consoleLibrary,consolePlayError,type ConsoleGameId} from './shared/consoleCatalog';
+import {CONSOLE_GAMES,consoleLibrary,type ConsoleGameId} from './shared/consoleCatalog';
+import {consolePlayError} from './shared/consoleAccess';
 function button(label: string, click: () => void, className = 'action-button') {
   const element = document.createElement('button');
   element.type = 'button';

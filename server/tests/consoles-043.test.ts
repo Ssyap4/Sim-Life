@@ -120,8 +120,10 @@ import {once} from 'node:events';
 import WebSocket from 'ws';
 import {startServer} from '../server';
 import type {CharacterId,ServerPacket} from '../../src/shared/protocol';
-test('Live console session is consented, TV-exclusive and rewards only completed games',async()=>{
- const dir=mkdtempSync(join(tmpdir(),'console-network-')),files=openServerFiles(dir),s=gamingState();s.autonomy={vlad:'off',alina:'off'};files.save(s);
+for(const replacement of [false,true])test('Live console session is consented, TV-exclusive and rewards only completed games'+(replacement?' on replacement sofa':''),async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'console-network-')),files=openServerFiles(dir),s=gamingState();s.autonomy={vlad:'off',alina:'off'};
+ if(replacement){s.furnishing.soldFixtures=['sofa'];s.furnishing.placed.push({id:s.furnishing.nextId++,sku:'sofa-nord',finish:'sage',x:12.7,z:2.4,rotation:2},{id:s.furnishing.nextId++,sku:'sofa-nord',finish:'sage',x:-2.36,z:2.02,rotation:2});}
+ const sofaId=replacement?s.furnishing.placed.at(-1)!.id:undefined;files.save(s);
  const server=await startServer({port:0,dataDir:dir,taskTimeScale:.035,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  const sockets:WebSocket[]=[];
  async function connect(role:CharacterId){
@@ -134,15 +136,22 @@ test('Live console session is consented, TV-exclusive and rewards only completed
  }
  try{
   const v=await connect('vlad'),a=await connect('alina');
+  if(replacement){
+   v.send({type:'furniture_use',furnitureId:sofaId!-1,action:'free_tv'});await v.take('error');
+   v.send({type:'furniture_use',furnitureId:sofaId,action:'free_tv'});const tv=await v.take('task_started',p=>p.role==='vlad'&&p.command.type==='furniture_use');
+   assert.equal(tv.home?.furnitureId,sofaId);
+   a.send({type:'console_play',game:'ufc6'});await a.take('error');
+   v.send({type:'cancel_task',taskId:tv.taskId});await v.take('task_ended',p=>p.taskId===tv.taskId&&p.outcome==='cancelled');
+  }
   v.send({type:'console_play',game:'ufc6'});const solo=await v.take('task_started',p=>p.role==='vlad'&&p.command.type==='console_play');
-  assert.equal(solo.home?.consoleGame,'ufc6');
+  assert.equal(solo.home?.consoleGame,'ufc6');if(replacement)assert.equal(solo.home?.furnitureId,sofaId);
   a.send({type:'free_tv'});await a.take('error');
   v.send({type:'cancel_task',taskId:solo.taskId});await v.take('task_ended',p=>p.taskId===solo.taskId&&p.outcome==='cancelled');
   assert.equal(files.load().characters.vlad.fun,10);
   v.send({type:'social_propose',action:'consoleTogether',item:'ufc6'});const pending=await a.take('social_pending');assert.equal(files.load().characters.vlad.fun,10);
   a.send({type:'social_reply',inviteId:pending.offer.id,choice:0});
   const x=await v.take('task_started',p=>p.role==='vlad'&&p.command.type==='together'),y=await a.take('task_started',p=>p.role==='alina'&&p.command.type==='together');
-  assert.equal(x.home?.consoleGame,'ufc6');assert.equal(y.home?.consoleGame,'ufc6');
+  assert.equal(x.home?.consoleGame,'ufc6');assert.equal(y.home?.consoleGame,'ufc6');if(replacement){assert.equal(x.home?.furnitureId,sofaId);assert.equal(y.home?.furnitureId,sofaId);}
   const result=await v.take('task_ended',p=>p.taskId===x.taskId&&p.outcome==='completed');
   await a.take('task_ended',p=>p.taskId===y.taskId&&p.outcome==='completed');
   assert.match(result.message,/Победитель/);assert.ok(files.load().characters.vlad.fun>=75);assert.ok(files.load().characters.alina.fun>=75);

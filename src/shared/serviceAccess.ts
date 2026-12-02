@@ -2,11 +2,11 @@ import {isNotebookDesk} from './furniture';
 import { clockMinutes } from './locations';
 import { ACTIONS, type ActionId, type GameState, type TimedCommand } from './protocol';
 import { MATERIAL_BY_ID } from './educationCatalog';
-import { furnitureSource } from './furnitureUse';
+import { furnitureSource, hasHomeTvSeat } from './furnitureUse';
 import { FURNITURE_BY_ID } from './furniture';
 import { mediaAccessError, serviceAvailable, SERVICE_MESSAGES } from './services';
 
-import {consolePlayError} from './consoleCatalog';
+import {consolePlayError} from './consoleAccess';
 const onlineComputer = new Set<ActionId>(['vladOrder', 'vladStudy', 'alinaStudy', 'alinaConsult', 'deskGames']);
 const mobileCommunication = new Set<ActionId>(['sofaCall', 'sofaScroll', 'tableTalk']);
 
@@ -32,8 +32,8 @@ export function taskAccessError(state: GameState, command: TimedCommand): string
   const hasShape=(...shapes:import('./furniture').FurnitureShape[])=>
     state.furnishing.placed.some(p=>shapes.includes(FURNITURE_BY_ID.get(p.sku)!.shape));
   if((command.type==='movie'||command.type==='youtube'||command.type==='free_tv')&&
-    sold.includes('sofa')&&!hasShape('sofa','corner'))
-    return 'Поставь диван, чтобы смотреть телевизор';
+    !hasHomeTvSeat(state))
+    return 'Поставь диван перед телевизором лицом к экрану';
   if(command.type==='read_book'&&((sold.includes('bookcase')&&!hasShape('shelves'))||
       (command.seat==='officeChair'&&sold.includes('officeChair')&&!hasShape('armchair','chair'))))
     return 'Для чтения нужен книжный стеллаж и место для сидения';
@@ -41,7 +41,7 @@ export function taskAccessError(state: GameState, command: TimedCommand): string
     const channel=MATERIAL_BY_ID.get(command.material)?.channel;
     if(channel==='book'&&sold.includes('bookcase')&&!hasShape('shelves'))
       return 'Поставь книжный стеллаж для занятий с книгами';
-    if(channel==='tv'&&sold.includes('sofa')&&!hasShape('sofa','corner'))
+    if(channel==='tv'&&!hasHomeTvSeat(state))
       return 'Поставь диван для просмотра учебных видео';
     if(channel==='academy'&&sold.includes('desk')&&command.computer!=='laptop'&&
       !state.furnishing.placed.some(p=>FURNITURE_BY_ID.get(p.sku)?.shape==='desk'&&!isNotebookDesk(p.sku)))

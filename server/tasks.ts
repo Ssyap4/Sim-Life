@@ -15,7 +15,7 @@ import { computerDevice, computerResource } from '../src/shared/computer';
 import { GAME_BY_ID, VIDEO_CLIPS, isVideoClipId } from '../src/shared/computerGames';
 import { completeComputerGame, completeComputerVideo } from './computers';
 import { taskAccessError } from '../src/shared/serviceAccess';
-import { FURNITURE_ACTIONS, furnitureSource, furnitureUseLocation, diningLocation, type FurnitureUseCommand } from '../src/shared/furnitureUse';
+import { FURNITURE_ACTIONS, furnitureSource, furnitureUseLocation, diningLocation, isTvFurnitureAction, isComputerFurnitureAction, type FurnitureUseCommand } from '../src/shared/furnitureUse';
 import { FURNITURE_BY_ID } from '../src/shared/furniture';
 import {isSpaAction,SPA_ACTIVITIES} from '../src/shared/spa';
 import {GROOM_SERVICES,isGroomAction} from '../src/shared/grooming';
@@ -103,7 +103,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
       action==='movie'?HOME_SECONDS.movie:action==='youtube'?HOME_SECONDS.youtube:
       action==='free_tv'?HOME_SECONDS.freeTv:action==='read_book'?BOOKS[normalized.book!][3]:8;
     return {command:normalized,label:FURNITURE_ACTIONS[action],durationMs:secs*1000,
-      resource:'furniture:'+normalized.furnitureId};
+      resource:isTvFurnitureAction(action)?'tv':isComputerFurnitureAction(action)?computerResource('desktop'):'furniture:'+normalized.furnitureId};
   }
   if (command.type==='play_game' && typeof command.game==='string' && computerDevice(command.device)) {
     const game=GAME_BY_ID.get(command.game);

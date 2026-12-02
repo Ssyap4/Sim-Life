@@ -2,7 +2,7 @@ import { LEISURE, isLeisureAction } from './leisure';
 import {floatX,FLOAT_Z,FLOAT_TOP,poolSwimFrame} from './oasisPool';
 import { FURNITURE_BY_ID, workstationLayout,isNotebookDesk,diningSeatTop, type FurnitureShape, type PlacedFurniture } from './furniture';
 import { HOME_WORLD_FLOOR } from './district';
-import { HOME_FLOOR } from './home';
+import { HOME_FLOOR, HOME_PLACEMENTS, HOUSE, WEST_WALL, EAST_WALL } from './home';
 import { placeObstacles,stationById,HOME_LAPTOP } from './locations';
 import type { CharacterId, GameState } from './protocol';
 import { planWalk, pointIsClear, type WalkRoute } from '../game/navigation';
@@ -68,6 +68,37 @@ export function furnitureActionList(item:PlacedFurniture):FurnitureUseAction[]{
   return all.filter(action=>canFurniturePerform(item,action));
 }
 
+/** The one home television is fixed in the central room, facing +Z.
+ * A catalog sofa opens toward its rotated local +Z, not toward the TV by default. */
+export const isTvFurnitureAction=(action:FurnitureUseAction)=>action==='free_tv'||action==='youtube'||action==='movie';
+export function sofaFacesTv(item:PlacedFurniture):boolean{
+  const spec=FURNITURE_BY_ID.get(item.sku);
+  if(!spec||!['sofa','corner'].includes(spec.shape))return false;
+  const tv=HOME_PLACEMENTS.tv,dx=tv.x-item.x,dz=tv.z-item.z;
+  const distance=Math.hypot(dx,dz),yaw=item.rotation*Math.PI/2;
+  return item.x>WEST_WALL&&item.x<EAST_WALL&&item.z<HOUSE.maxZ&&
+    item.z>tv.z+.8&&distance<=6&&
+    -dz/distance>=.65&&(dx*Math.sin(yaw)+dz*Math.cos(yaw))/distance>=.75;
+}
+export function hasHomeTvSeat(state:GameState,paired=false):boolean{
+  return !state.furnishing.soldFixtures?.includes('sofa')||
+    state.furnishing.placed.some(item=>sofaFacesTv(item)&&(!paired||FURNITURE_BY_ID.get(item.sku)!.width>=1.8));
+}
+export function installedTvSeat(state:GameState,role:CharacterId){
+  for(const item of state.furnishing.placed){
+    if(!sofaFacesTv(item))continue;
+    const loc=furnitureUseLocation(state,role,item.id,'free_tv');
+    if(loc)return loc;
+  }
+  return null;
+}
+const computerActions=new Set<FurnitureUseAction>(['deskJournal','deskGames','vladOrder','vladStudy','alinaStudy','alinaConsult']);
+export const isComputerFurnitureAction=(action:FurnitureUseAction)=>computerActions.has(action);
+export function isDesktopHost(state:GameState,item:PlacedFurniture):boolean{
+  return !!state.furnishing.soldFixtures?.includes('desk')&&
+    state.furnishing.placed.find(p=>FURNITURE_BY_ID.get(p.sku)?.shape==='desk'&&!isNotebookDesk(p.sku))?.id===item.id;
+}
+
 /** The menu must not advertise commands the server would reject for this
  * resident or when the only bookcase has already been sold. The server remains
  * authoritative if a client sends an old/stale command. */
@@ -78,9 +109,11 @@ export function availableFurnitureActions(state:GameState,role:CharacterId,
   return furnitureActionList(item).filter(action=>
     !(role==='vlad'&&['alinaStudy','alinaConsult'].includes(action))&&
     !(role==='alina'&&['vladOrder','vladStudy'].includes(action))&&
-    (action!=='read_book'||hasBookshelf));
+    (action!=='read_book'||hasBookshelf)&&
+    (!isTvFurnitureAction(action)||sofaFacesTv(item))&&
+    (!computerActions.has(action)||isDesktopHost(state,item)));
 }
-export function furnitureSource(state:GameState,id:unknown,action:FurnitureUseAction):
+export function furnitureSource(state:GameState,id:unknown,action:FurnitureUseAction,geometryOnly=false):
   {ok:true;item:PlacedFurniture}|{ok:false;reason:string}{
   if(typeof id!=='number'||!Number.isSafeInteger(id)||id<1)
     return {ok:false,reason:'Неверный предмет мебели'};
@@ -88,6 +121,10 @@ export function furnitureSource(state:GameState,id:unknown,action:FurnitureUseAc
   if(!item)return {ok:false,reason:'Мебель не установлена в доме'};
   if(!canFurniturePerform(item,action))
     return {ok:false,reason:'Этот предмет не поддерживает такое действие'};
+  if(isTvFurnitureAction(action)&&!sofaFacesTv(item))
+    return {ok:false,reason:'Поставь диван перед телевизором лицом к экрану'};
+  if(!geometryOnly&&computerActions.has(action)&&!isDesktopHost(state,item))
+    return {ok:false,reason:'Стационарный компьютер установлен на другом столе'};
   return {ok:true,item};
 }
 function rotate(item:PlacedFurniture,x:number,z:number){
@@ -96,7 +133,8 @@ function rotate(item:PlacedFurniture,x:number,z:number){
 }
 export function furnitureUseLocation(state:GameState,role:CharacterId,
   id:number,action:FurnitureUseAction):FurnitureUseLocation|null {
-  const check=furnitureSource(state,id,action);
+  // deskJournal is also the internal geometric pose for laptop/workstation routes.
+  const check=furnitureSource(state,id,action,action==='deskJournal');
   if(!check.ok)return null;
   const item=check.item,info=FURNITURE_BY_ID.get(item.sku)!;
   const shape=info.shape,from=state.characters[role];

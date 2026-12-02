@@ -1,5 +1,5 @@
 import {teaBreakCommand} from './recipeAvailability';
-import { canFurniturePerform, type FurnitureUseAction } from './furnitureUse';
+import { furnitureSource, type FurnitureUseAction } from './furnitureUse';
 import { ACTIONS, type ActionId, type CharacterId, type GameState, type TimedCommand } from './protocol';
 
 /** Quiet, *real* household work. Suggestions are never executed directly:
@@ -84,7 +84,7 @@ export function homeHabitCommands(
     if(!state.furnishing.soldFixtures?.includes(fixture))
       results.push({habit,command:{type:'act',actionId:habit}});
     for(const item of state.furnishing.placed)
-      if(canFurniturePerform(item,replacement))
+      if(furnitureSource(state,item.id,replacement).ok)
         results.push({habit,command:{type:'furniture_use',furnitureId:item.id,action:replacement}});
   }
   return results;

@@ -20,7 +20,7 @@ import { SOCIAL_BY_ID, socialRestriction } from './socialLife';
 import { SKILLS, skillRank } from './education';
 import { careerStudyRecommendation } from './educationCatalog';
 import { gameMinutes, clockAt, dayPhase, NEED_INFO, type VitalNeed } from './life';
-import { canFurniturePerform, type FurnitureUseAction, type FurnitureUseCommand } from './furnitureUse';
+import { furnitureSource, type FurnitureUseAction, type FurnitureUseCommand } from './furnitureUse';
 import { isSleepBed } from './bedSleep';
 import type { CharacterId, GameState, ActionId } from './protocol';
 import { wishAvailable } from './happiness';
@@ -65,7 +65,7 @@ const titles:Record<VitalNeed,string>={
 function furniture(state:GameState,fixture:'sofa'|'table'|'desk',action:ActionId & FurnitureUseAction):WishCommand|undefined {
   if(!state.furnishing.soldFixtures?.includes(fixture))return {type:'act',actionId:action};
   for(const item of state.furnishing.placed){
-    if(canFurniturePerform(item,action))return {type:'furniture_use',furnitureId:item.id,action};
+    if(furnitureSource(state,item.id,action).ok)return {type:'furniture_use',furnitureId:item.id,action};
   }
 }
 function foodWish(state:GameState,role:CharacterId):{command?:WishCommand;cta:string;detail:string}{

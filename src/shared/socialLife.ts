@@ -61,8 +61,9 @@ export function eveningSelection(item:string) {
 import { LEISURE, leisureAction } from './leisure';
 import { FURNITURE_BY_ID } from './furniture';
 import { bedCapacity } from './bedSleep';
-import { furnitureUseLocation,diningLocation } from './furnitureUse';
-import {CONSOLE_GAMES,consoleLibrary,consolePlayError} from './consoleCatalog';
+import { furnitureUseLocation,diningLocation,sofaFacesTv,hasHomeTvSeat } from './furnitureUse';
+import {CONSOLE_GAMES,consoleLibrary} from './consoleCatalog';
+import {consolePlayError} from './consoleAccess';
 import {petAway} from './grooming';
 import {RESORT_MEDIA,RESORT_PAIR_REST,resortPairRest,isResortCraft,resortSwimDenial,resortMedia,resortAccess} from './resort';
 import {VENUE_GAMES,isVenueGame,venueDenial} from './venue';
@@ -366,10 +367,15 @@ export function socialFurnitureKind(a:SocialActivity):'sofa'|'table'|'bed'|undef
  if(a.object==='bedRest'||a.object==='breakfastBed')return 'bed';
  if(a.id==='coffeeTogether'||['eat','takeout','read','table','teaTogether'].includes(a.object??''))return 'table';
 }
+export const socialUsesTv=(a:SocialActivity)=>['tv','film','youtube','lesson','console'].includes(a.object??'');
 export function socialFurnitureDenial(a:SocialActivity,state:GameState,id:number):string|undefined{
  const kind=socialFurnitureKind(a),item=state.furnishing.placed.find(i=>i.id===id),spec=item&&FURNITURE_BY_ID.get(item.sku);
  if(!kind||!item||!spec)return 'Выбранная мебель недоступна';
- if(kind==='sofa')return ['sofa','corner'].includes(spec.shape)&&spec.width>=1.8?undefined:'Нужен диван на двоих';
+ if(kind==='sofa'){
+   if(!['sofa','corner'].includes(spec.shape)||spec.width<1.8)return 'Нужен диван на двоих';
+   if(socialUsesTv(a)&&!sofaFacesTv(item))return 'Этот диван не расположен перед телевизором';
+   return undefined;
+ }
  if(kind==='bed')return spec.shape==='bed'&&bedCapacity(item)===2?undefined:'Нужна двуспальная кровать';
  const v=diningLocation(state,'vlad',id),al=diningLocation(state,'alina',id);
  return v?.seated&&al?.seated&&'chairId' in v&&'chairId' in al&&v.chairId!==al.chairId?undefined:'Поставьте два доступных стула у этого стола';
@@ -427,6 +433,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if (name==='film'&&!serviceAvailable(state.billing,'netflix',now)) return 'Нужна подписка Netflix';
   if (name==='youtube'&&!serviceAvailable(state.billing,'youtube',now)) return 'Нужна подписка YouTube Premium';
   if (needsItem(a)&&!(individual&&(name==='eat'||name==='takeout'))&&!activityItems(a,state,from).length) return 'Нет подходящих запасов, материалов или свободного питомца';
+  if(socialUsesTv(a)&&!hasHomeTvSeat(state,true))return 'Нужен диван на двоих перед телевизором';
   if(socialFurnitureKind(a)==='sofa'&&state.furnishing.soldFixtures?.includes('sofa')&&!state.furnishing.placed.some(item=>{const model=FURNITURE_BY_ID.get(item.sku);return model&&(model.shape==='sofa'||model.shape==='corner')&&model.width>=1.8;}))return 'Нужен диван на двоих';
   if(a.object==='bedRest'&&state.furnishing.soldFixtures?.includes('bed')&&!state.furnishing.placed.some(item=>bedCapacity(item)===2))return 'Нужна двуспальная кровать';
   if (isContact(a.motion)&&[from,to].some(role=>state.characters[role].energy<11||state.characters[role].bladder<8))

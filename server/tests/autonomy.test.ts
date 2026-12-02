@@ -270,7 +270,7 @@ test('When old sofa and desktop are sold, autonomy selects an actual installed r
   state.autonomy.vlad='full';
   state.furnishing.soldFixtures=['sofa','desk'];
   state.furnishing.placed=[
-    {id:1,sku:'sofa-luna',finish:'sage',x:-2.35,z:2.02,rotation:0},
+    {id:1,sku:'sofa-luna',finish:'sage',x:-2.35,z:2.02,rotation:2},
     {id:2,sku:'desk-large',finish:'sage',x:7.2,z:-6.7,rotation:0},
   ];
   state.characters.vlad.fun=22;
@@ -347,7 +347,7 @@ test('Autonomous leisure approaches real installed replacement furniture',()=>{
   const state=initialState();
   state.furnishing.soldFixtures=['sofa','desk'];
   state.furnishing.placed=[
-    {id:1,sku:'sofa-luna',finish:'sage',x:-2.35,z:2.02,rotation:0},
+    {id:1,sku:'sofa-luna',finish:'sage',x:-2.35,z:2.02,rotation:2},
     {id:2,sku:'desk-large',finish:'sage',x:7.2,z:-6.7,rotation:0},
   ];
   state.furnishing.nextId=3;

@@ -1412,7 +1412,8 @@ export class World {
           else if(command.action==='sofaCall')actor.playDomesticActivity('phone');
           else if(command.action==='sofaMusic')actor.playDomesticActivity('watch');
         }
-        if(program){this.mediaFoodArrived.add(role);if(!this.playSofaFood(role,home))actor.watch(program==='horror'?-1:program==='comedy'?1:0);}
+        if(home.consoleGame)actor.playConsole(home.consoleGame);
+        else if(program){this.mediaFoodArrived.add(role);if(!this.playSofaFood(role,home))actor.watch(program==='horror'?-1:program==='comedy'?1:0);}
         return;
       }
       const seat = homeSeat(station,role);

@@ -14,7 +14,7 @@ function install(sku:string,id:number,x:number,z:number,rotation:0|1|2|3=0):Plac
 test('purchased sofa retains real relaxation, music, calls, TV and rotated seating',()=>{
  const s=initialState();
  s.furnishing.soldFixtures=['sofa'];
- s.furnishing.placed=[install('sofa-luna',1,-2.36,2.02)];
+ s.furnishing.placed=[install('sofa-luna',1,-2.36,2.02,2)];
  s.furnishing.nextId=2;
  assert.deepEqual(furnitureActionList(s.furnishing.placed[0]).filter(a=>a.startsWith('sofa')),
    ['sofaRest','sofaMusic','sofaCall','sofaScroll']);
