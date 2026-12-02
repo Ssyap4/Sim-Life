@@ -17,7 +17,13 @@ import type { CharacterId,GameState } from './shared/protocol';
 import { qualitySuffix } from './shared/foodQuality';
 import { addReadyFood, readyFoodName, readyFoodRemaining, readyFoodTableUsage, TABLE_READY_CAPACITY } from './shared/readyFood';
 
-type Tab = 'shop' | 'cart' | 'stock' | 'ledger';
+import {cookingShopping,harvestForecast,initialMealPlan,MAX_PLANNED_RECIPES,MAX_PLANNED_BATCHES,type MealPlanCommand} from './shared/mealPlanning';
+import {recipeAvailability,holidayRecipeOpen} from './shared/recipeAvailability';
+import {COOKING_RECIPES} from './shared/cookingProgression';
+import {skillRank} from './shared/education';
+import {CROPS} from './shared/garden';
+import type {RecipeId} from './shared/food';
+type Tab = 'shop' | 'cart' | 'stock' | 'ledger' | 'plan';
 type Filter = 'all' | 'favorite' | 'partner' | 'ingredients' | MarketCategory;
 const el = <K extends keyof HTMLElementTagNameMap>(tag: K, className = '', text = ''): HTMLElementTagNameMap[K] => {
   const node = document.createElement(tag);
@@ -46,12 +52,15 @@ export function createMarketUI(
   openMobile: () => void,
   onClose?: () => void,
   tastes?:{role:()=>CharacterId|null;submit:TasteSubmit},
+  sendPlan?:(command:MealPlanCommand)=>boolean,
 ): { open: (household: GameState) => void; refresh: (household: GameState) => void;
      close: () => void; acknowledge: () => void; reject: () => void } {
   let state: GameState | null = null;
   let currentTab: Tab = 'shop';
   let category: Filter = 'all';
   let searchQuery = '';
+  let planRecipe:RecipeId='omelette';
+  let planNotice='';
   let stockSections=new Set<string>();
   let lastHouseholdView = '';
   let lastRole:CharacterId|null=null;
@@ -61,6 +70,7 @@ export function createMarketUI(
   const householdView=(household:GameState)=>JSON.stringify([
     household.money,household.pantry,household.meals,household.takeout,
     household.petFood,household.petBowls,household.readyFood,household.ledger,household.gifts,household.world.deliveries,
+    household.mealPlan,household.garden,household.education.characters.vlad.xp.cooking,household.education.characters.alina.xp.cooking,
     household.billing,household.foodTastes?.vlad?.favorites,household.foodTastes?.alina?.favorites,tastes?.role(),Math.floor(clockMinutes(household.clock)/30),
   ]);
   function cartFit(id?:string,delta=0):boolean {
@@ -116,6 +126,7 @@ export function createMarketUI(
     for (const [tab,label] of [['shop','Каталог'],['cart','Корзина · '+[...cart.values()].reduce((a,b)=>a+b,0)],['stock','Запасы'],['ledger','История']] as const) {
       const b=button(label,()=>{currentTab=tab;redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});},'market-tab'+(currentTab===tab?' selected':''));b.dataset.marketTab=tab;b.setAttribute('aria-current',currentTab===tab?'page':'false');tabs.append(b);
     }
+    if(sendPlan){const b=button('План еды',()=>{currentTab='plan';planNotice='';redraw();root.querySelector<HTMLElement>('.market-scroll')?.scrollTo({top:0});},'market-tab'+(currentTab==='plan'?' selected':''));b.dataset.marketTab='plan';b.setAttribute('aria-current',currentTab==='plan'?'page':'false');tabs.append(b);}
     panel.append(tabs);
     const scroll = el('div','market-scroll');
     if (currentTab==='shop'||currentTab==='cart') {
@@ -272,6 +283,48 @@ export function createMarketUI(
       if(currentTab==='cart')footer.classList.add('market-cart-checkout');
       footer.append(amounts,sendBtn);
       panel.append(scroll,footer);
+    } else if(currentTab==='plan'&&sendPlan){
+      const plan=state.mealPlan??initialMealPlan(), lines=plan.lines;
+      const update=(recipe:RecipeId,batches:number)=>{planNotice='';sendPlan({type:'meal_plan_change',version:plan.version,recipe,batches});};
+      scroll.append(el('h3','market-subtitle','Семейный план готовки'),el('p','market-hint','Общий для Влада и Алины. План ничего не покупает и не резервирует. Выбирайте блюда и число приготовлений на ближайшие дни.'));
+      const picker=el('select','market-search-input');picker.setAttribute('aria-label','Выбрать рецепт');
+      const ranks=(['vlad','alina'] as const).map(r=>skillRank(state!.education.characters[r].xp.cooking).level);
+      const recipes=Object.keys(RECIPES) as RecipeId[];
+      for(const id of recipes){const option=el('option','',RECIPES[id].name+' · '+RECIPES[id].servings+' порц.');option.value=id;option.disabled=COOKING_RECIPES[id].minLevel>Math.max(...ranks)||!holidayRecipeOpen(state,id);picker.append(option);}
+      if(picker.querySelector<HTMLOptionElement>('option[value="'+planRecipe+'"]')?.disabled)planRecipe=recipes.find(id=>COOKING_RECIPES[id].minLevel<=Math.max(...ranks)&&holidayRecipeOpen(state!,id))??'omelette';
+      picker.value=planRecipe;picker.addEventListener('change',()=>{planRecipe=picker.value as RecipeId;redraw();});
+      const selected=lines.find(l=>l.recipe===planRecipe);
+      scroll.append(picker,button('Добавить приготовление',()=>update(planRecipe,(selected?.batches??0)+1),'market-recipe-order',pending||!!selected&&selected.batches>=MAX_PLANNED_BATCHES||!selected&&lines.length>=MAX_PLANNED_RECIPES));
+      for(const line of lines){
+        const row=el('div','market-stock-row market-recipe');
+        row.append(el('strong','',RECIPES[line.recipe].name+' · '+line.batches*RECIPES[line.recipe].servings+' порц.'));
+        if(role){const availability=recipeAvailability(state,role,line.recipe);if(!availability.available)row.append(el('small','',availability.reason));}
+        const step=el('div','market-stepper');step.append(button('−',()=>update(line.recipe,line.batches-1),'market-adjust',pending),el('span','',String(line.batches)),button('+',()=>update(line.recipe,line.batches+1),'market-adjust',pending||line.batches>=MAX_PLANNED_BATCHES));row.append(step);scroll.append(row);
+      }
+      const rows=cookingShopping(state,lines,[...cart].map(([id,quantity])=>({id,quantity})));
+      scroll.append(el('h3','market-subtitle','Список покупок'));
+      for(const r of rows)scroll.append(el('div','market-stock-row',r.name+' · нужно '+r.required+' / дома '+r.stock+' / в корзине '+r.inCart+(r.ordered?' / в доставке '+r.ordered:'')+(r.missing?' / не хватает '+r.missing:' · закупка не нужна')+(r.uncovered?' · вне лимита '+r.uncovered:'')));
+      const total=rows.reduce((sum,r)=>sum+r.cost,0);
+      if(rows.length)scroll.append(el('p','market-hint','Дополнительно: '+formatRub(total)+' без доставки'),button('Добавить недостающее в корзину',()=>{
+        if(pending)return;
+        const before=new Map(cart);for(const r of rows)if(r.add)cart.set('grocery:'+r.ingredient,(cart.get('grocery:'+r.ingredient)??0)+r.add);
+        if(!cartFit()){cart.clear();for(const [id,n] of before)cart.set(id,n);planNotice='Недостаточно места. Уменьшите план или освободите запасы.';redraw();return;}
+        currentTab='cart';redraw();
+      },'market-recipe-order',pending||!rows.some(r=>r.add)));
+      if(planNotice)scroll.append(el('p','market-hint',planNotice));
+      if(lines.length)scroll.append(button('Очистить общий план',()=>{if(confirm('Очистить общий план готовки?'))sendPlan({type:'meal_plan_clear',version:plan.version});},'market-recipe-order',pending));
+      const forecast=harvestForecast(state,3*1440);
+      if(state.garden?.installed){
+        scroll.append(el('h3','market-subtitle','Теплица · ближайшие 3 дня'));
+        if(!forecast.length)scroll.append(el('p','market-hint','Нет посадок.'));
+        for(const r of forecast)scroll.append(el('div','market-stock-row',CROPS[r.crop].name+' · собрать '+r.ripe+' / ожидается '+r.expected+(r.conditional?' / при поливе '+r.conditional:'')));
+        scroll.append(el('p','market-hint','Урожай не считается запасом до фактического сбора.'));
+      }
+      scroll.append(el('h3','market-subtitle','Съесть в первую очередь'));
+      const now=clockMinutes(state.clock),soon=state.readyFood.filter(b=>b.expiresAt>now&&b.expiresAt-now<=720).sort((a,b)=>a.expiresAt-b.expiresAt);
+      for(const b of soon)scroll.append(el('div','market-stock-row',readyFoodName(b.kind,b.item)+' · '+b.portions+' порц. · '+readyFoodRemaining(b.expiresAt,state.clock)));
+      if(!soon.length)scroll.append(el('p','market-hint','Нет готовых блюд, срок которых истекает в ближайшие 12 часов.'));
+      panel.append(scroll);
     } else if (currentTab==='stock') {
       const used=storageUsage(state);
       scroll.append(el('div','market-capacity','🧊 Холодильник '+used.fridge+'/'+FRIDGE_CAPACITY+' мест · 🗄️ Кухонные полки '+used.cupboard+'/'+CUPBOARD_CAPACITY+' мест'));

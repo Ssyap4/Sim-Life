@@ -43,20 +43,50 @@ export function validCookingPlan(raw: unknown): raw is PlannedCooking[] {
 }
 
 /** Aggregate demand before subtracting shared pantry or already selected packs. */
-export function cookingShopping(state: Pick<GameState,'pantry'>, plan: readonly PlannedCooking[], existing: readonly BasketLine[] = []) {
+export function cookingShopping(state: Pick<GameState,'pantry'> & Partial<Pick<GameState,'world'>>, plan: readonly PlannedCooking[], existing: readonly BasketLine[] = []) {
   const demand = new Map<IngredientId,number>();
   for (const {recipe,batches} of plan) for (const [ingredient,amount] of ingredientList(recipe))
     demand.set(ingredient,(demand.get(ingredient)??0)+amount*batches);
   const cart = new Map<string,number>();
   for (const {id,quantity} of existing) cart.set(id,(cart.get(id)??0)+quantity);
+  const deliveries = new Map<string,number>();
+  for(const order of state.world?.deliveries??[])for(const {id,quantity} of order.lines)deliveries.set(id,(deliveries.get(id)??0)+quantity);
   return [...demand].map(([ingredient,required])=>{
     const id = 'grocery:'+ingredient, product = marketProduct(id);
     const stock = state.pantry[ingredient]??0;
     const inCart = (cart.get(id)??0)*(product?.quantity??0);
-    const missing = Math.max(0,required-stock-inCart);
+    const ordered=(deliveries.get(id)??0)*(product?.quantity??0);
+    const missing = Math.max(0,required-stock-inCart-ordered);
     const packs = product ? Math.ceil(missing/product.quantity) : 0;
-    const allowed = product ? Math.max(0,Math.min(10-(cart.get(id)??0),Math.floor((99-stock-inCart)/product.quantity))) : 0;
+    const allowed = product ? Math.max(0,Math.min(10-(cart.get(id)??0),Math.floor((99-stock-inCart-ordered)/product.quantity))) : 0;
     const add = Math.min(packs,allowed);
-    return {ingredient,required,stock,inCart,missing,add,uncovered:Math.max(0,missing-add*(product?.quantity??0)),cost:add*(product?.price??0),name:GROCERIES[ingredient].name};
+    return {ingredient,required,stock,inCart,ordered,missing,add,uncovered:Math.max(0,missing-add*(product?.quantity??0)),cost:add*(product?.price??0),name:GROCERIES[ingredient].name};
   });
+}
+
+export type MealPlanState={version:number;lines:PlannedCooking[]};
+export type MealPlanCommand={type:'meal_plan_change';version:number;recipe:RecipeId;batches:number}|{type:'meal_plan_clear';version:number};
+export const initialMealPlan=():MealPlanState=>({version:0,lines:[]});
+export function validMealPlan(raw:unknown):raw is MealPlanState{
+  if(!raw||typeof raw!=='object'||Array.isArray(raw))return false;
+  const p=raw as MealPlanState;
+  return Number.isSafeInteger(p.version)&&p.version>=0&&validCookingPlan(p.lines);
+}
+export function applyMealPlan(state:GameState,cmd:Record<string,unknown>):{ok:true;state:GameState}|{ok:false;reason:string}{
+  const old=state.mealPlan??initialMealPlan();
+  const fail=(reason:string)=>({ok:false as const,reason});
+  if(cmd.version!==old.version||old.version>=Number.MAX_SAFE_INTEGER)return fail('План изменился. Откройте актуальный список.');
+  let lines=old.lines.map(l=>({...l}));
+  if(cmd.type==='meal_plan_clear')lines=[];
+  else if(cmd.type==='meal_plan_change'){
+    if(typeof cmd.recipe!=='string'||!Object.hasOwn(RECIPES,cmd.recipe)||!Number.isSafeInteger(cmd.batches)||Number(cmd.batches)<0||Number(cmd.batches)>MAX_PLANNED_BATCHES)return fail('Некорректный рецепт или количество.');
+    const recipe=cmd.recipe as RecipeId,batches=Number(cmd.batches);
+    const index=lines.findIndex(l=>l.recipe===recipe);
+    if(batches===0){if(index>=0)lines.splice(index,1);}
+    else if(index>=0)lines[index]={recipe,batches};
+    else lines.push({recipe,batches});
+    if(!validCookingPlan(lines))return fail('Слишком много блюд в плане.');
+  }else return fail('Неизвестное действие.');
+  const next=structuredClone(state);next.mealPlan={version:old.version+1,lines};next.revision++;
+  return {ok:true,state:next};
 }

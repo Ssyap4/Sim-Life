@@ -12,6 +12,7 @@ import {validFoodTastes} from '../src/shared/foodTastes';
 import {validCollections} from '../src/shared/personalCollections';
 import {validDailyHistory} from '../src/shared/dailyRoutine';
 import {validFamilyLife,initialFamilyLife} from '../src/shared/familyLife';
+import {validMealPlan,initialMealPlan} from '../src/shared/mealPlanning';
 import {validWeekendState,initialWeekends} from "../src/shared/weekends";
 import {validSalon} from '../src/shared/salon';
 import {validBarberBooking} from '../src/shared/barber';
@@ -116,6 +117,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.dailyAlcohol!==undefined&&(!state.dailyAlcohol||typeof state.dailyAlcohol!=='object'||Array.isArray(state.dailyAlcohol)||!Object.entries(state.dailyAlcohol).every(([role,e])=>['vlad','alina'].includes(role)&&!!e&&Number.isSafeInteger(e.day)&&e.day>=1&&Number.isSafeInteger(e.count)&&e.count>=0&&e.count<=3)))return false;
   if(state.needsFrozen!==undefined&&typeof state.needsFrozen!=='boolean')return false;
   if(state.householdGeneration!==undefined&&(typeof state.householdGeneration!=='string'||!/^[a-f0-9]{32}$/.test(state.householdGeneration)))return false;
+  if(state.mealPlan!==undefined&&!validMealPlan(state.mealPlan))return false;
   if(state.weekends!==undefined&&!validWeekendState(state.weekends))return false;
   if(state.familyLife!==undefined&&!validFamilyLife(state.familyLife))return false;
   if(state.speakers!==undefined&&!validSpeakers(state.speakers))return false;
@@ -597,6 +599,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         readyFood: data.readyFood ?? [],
         dirtyDishes: data.dirtyDishes ?? { ...EMPTY_DIRTY_DISHES },
         ledger: [...(data.ledger ?? [])],
+        mealPlan: data.mealPlan??initialMealPlan(),
         weekends: data.weekends??initialWeekends(),
         familyLife:data.familyLife??initialFamilyLife(),
         savings: restoreFamilyBudget(data.savings, { ...INITIAL_CLOCK,...data.clock }, data.ledger ?? []),

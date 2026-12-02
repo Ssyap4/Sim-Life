@@ -33,6 +33,7 @@ import { catSeatOverlap } from '../src/shared/catOccupancy';
 import type { CatPerch } from '../src/shared/CatPerches';
 import { inHomeGrounds } from '../src/shared/district';
 import { applyServiceCommand, settleFamilyServices } from './services';
+import {applyMealPlan} from '../src/shared/mealPlanning';
 import {applyWeekend} from '../src/shared/weekends';
 import {applyFamilyLife,offerLifeEvent,creditHobby,creditLifeEvent,occasionsAhead,OCCASIONS,LIFE_EVENTS} from '../src/shared/familyLife';
 import { applyBudgetCommand } from './familyBudget';
@@ -1734,6 +1735,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить событие'});return;}
         state=result.state;all({type:'snapshot',state});all({type:'billing_event',messages:[result.message]});return;
+      }
+      if(message.type==='meal_plan_change'||message.type==='meal_plan_clear'){
+        const result=applyMealPlan(state,message);
+        if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить план питания'});return;}
+        state=result.state;lastIntent.set(role,pauseTimers.now());all({type:'snapshot',state});return;
       }
       if(typeof message.type==='string'&&['weekend_propose','weekend_accept','weekend_cancel','weekend_finish'].includes(message.type)){
         const result=applyWeekend(state,role,message);

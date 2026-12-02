@@ -49,3 +49,46 @@ test('aggregate recipes and existing basket without double-counting pantry',()=>
   assert.equal(validCookingPlan([...plan,plan[0]]),false);
   assert.equal(validCookingPlan([{recipe:'toast',batches:0}]),false);
 });
+
+import {applyMealPlan,initialMealPlan,validMealPlan} from '../../src/shared/mealPlanning';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openServerFiles} from '../storage';
+
+test('legacy save migrates without changing money, pantry or greenhouse ownership; plan survives reload',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'meal-plan-101-'));
+ try{
+   const files=openServerFiles(dir),old=files.load();old.money=100000;delete old.mealPlan;
+   files.save(old);const s=files.load();
+   assert.deepEqual(s.mealPlan,initialMealPlan());
+   const result=applyMealPlan(s,{type:'meal_plan_change',version:0,recipe:'omelette',batches:2});
+   assert.ok(result.ok);
+   files.save(result.state);const restored=files.load();
+   assert.deepEqual(restored.mealPlan,{version:1,lines:[{recipe:'omelette',batches:2}]});
+   assert.equal(restored.money,s.money);assert.deepEqual(restored.pantry,s.pantry);assert.deepEqual(restored.garden,s.garden);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('stale concurrent edits and malformed recipe quantities do not modify plan or household',()=>{
+ const s=initialState();
+ const a=applyMealPlan(s,{type:'meal_plan_change',version:0,recipe:'omelette',batches:1});assert.ok(a.ok);
+ assert.equal(applyMealPlan(a.state,{type:'meal_plan_change',version:0,recipe:'toast',batches:1}).ok,false);
+ for(const batches of [5,-1,1.5,'1',null])assert.equal(applyMealPlan(a.state,{type:'meal_plan_change',version:1,recipe:'toast',batches}).ok,false);
+ assert.equal(applyMealPlan(a.state,{type:'meal_plan_change',version:1,recipe:'__proto__',batches:1}).ok,false);
+ const b=applyMealPlan(a.state,{type:'meal_plan_change',version:1,recipe:'toast',batches:1});assert.ok(b.ok);
+ assert.equal(b.state.mealPlan?.lines.length,2);
+ const c=applyMealPlan(b.state,{type:'meal_plan_change',version:2,recipe:'toast',batches:0});assert.ok(c.ok);
+ assert.equal(c.state.mealPlan?.lines.length,1);assert.equal(c.state.money,s.money);
+ assert.deepEqual(c.state.pantry,s.pantry);assert.ok(validMealPlan(c.state.mealPlan));
+ const cleared=applyMealPlan(c.state,{type:'meal_plan_clear',version:3});assert.ok(cleared.ok);assert.deepEqual(cleared.state.mealPlan?.lines,[]);
+});
+
+test('paid groceries awaiting collection are not proposed for a duplicate purchase',()=>{
+ const s=initialState();s.pantry={...EMPTY_PANTRY};
+ const plan=[{recipe:'omelette' as const,batches:2}];
+ const row=cookingShopping(s,plan)[0];
+ s.world.deliveries.push({id:'test',role:'vlad',cost:200,readyAt:gameMinutes(s.clock)+10,lines:[{id:'grocery:'+row.ingredient,quantity:1}]});
+ const updated=cookingShopping(s,plan).find(r=>r.ingredient===row.ingredient)!;
+ assert.ok(updated.ordered>0);assert.equal(updated.missing,Math.max(0,row.missing-updated.ordered));assert.equal(updated.stock,0);
+});

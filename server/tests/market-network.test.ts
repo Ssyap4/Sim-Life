@@ -166,3 +166,26 @@ test('074 accepted delivery survives disconnect, reconnect and restart without r
   assert.equal(persisted.world.sequence.vlad,1);
  }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('Two authenticated clients share meal plan changes without spending, stale edits rejected and plan persisted',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'sim-life-meal-plan-network-'));
+ const files=openServerFiles(dir),state=files.load();state.money=100000;files.save(state);
+ const server=await startServer({port:0,dataDir:dir,lifeClock:{now:()=>0,tickMs:600000}});
+ const sockets:WebSocket[]=[];
+ try{
+  const v=await connect(server.port,'vlad',files.access.vlad);sockets.push(v);
+  const a=await connect(server.port,'alina',files.access.alina);sockets.push(a);
+  const vs=next(v,p=>p.type==='snapshot'&&p.state.mealPlan?.version===1);
+  const as=next(a,p=>p.type==='snapshot'&&p.state.mealPlan?.version===1);
+  v.send(JSON.stringify({type:'meal_plan_change',version:0,recipe:'omelette',batches:2}));
+  const [vp,ap]=await Promise.all([vs,as]);assert.deepEqual(vp,ap);assert.equal(vp.type,'snapshot');
+  if(vp.type==='snapshot'){assert.equal(vp.state.money,100000);assert.deepEqual(vp.state.pantry,state.pantry);}
+  const denied=next(a,p=>p.type==='error');
+  a.send(JSON.stringify({type:'meal_plan_change',version:0,recipe:'toast',batches:1}));
+  assert.equal((await denied).type,'error');
+  const changed=next(v,p=>p.type==='snapshot'&&p.state.mealPlan?.version===2);
+  a.send(JSON.stringify({type:'meal_plan_change',version:1,recipe:'toast',batches:1}));
+  const snapshot=await changed;assert.equal(snapshot.type,'snapshot');
+  assert.deepEqual(files.load().mealPlan,{version:2,lines:[{recipe:'omelette',batches:2},{recipe:'toast',batches:1}]});
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

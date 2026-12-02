@@ -96,6 +96,7 @@ export interface GameState {
   dirtyDishes: DirtyDishes;
   ledger: LedgerEntry[];
   savings: FamilyBudget;
+  mealPlan?: import("./mealPlanning").MealPlanState;
   weekends?: import("./weekends").WeekendState;
   familyLife?:import('./familyLife').FamilyLifeState;
   shiftDays: Record<CharacterId, number>;
@@ -223,7 +224,7 @@ export type TimedCommand = import('./garden').GardenWork | Entertainment | Furni
   | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink; seat?:'table'|'yardTable' }
   | { type: 'pet_action'; pet: import('./pets').PetId; action: Exclude<import('./pets').PetAction, 'buyFood' | 'call' | 'perch' | 'fetch' | 'mat' | 'scratch' | 'toy' | import('./dogTraining').DogTrainingAction>; placement?:import('./dogBed').ManualDogBedPlacement };
 
-export type ClientPacket = import('./diagnostics').DiagnosticBatch | import('./gameSettings').GameSettingsCommand | import('./workCoffee').WorkDrinkCommand | import('./workCoffee').WorkCoffeeCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
+export type ClientPacket = import('./mealPlanning').MealPlanCommand | import('./diagnostics').DiagnosticBatch | import('./gameSettings').GameSettingsCommand | import('./workCoffee').WorkDrinkCommand | import('./workCoffee').WorkCoffeeCommand | FurnishingCommand | FurnitureUseCommand | WorldCommand | Entertainment | ServiceCommand | BudgetCommand | import("./weekends").WeekendCommand | import('./familyLife').FamilyLifeCommand | EducationCommand | CareerCommand | SocialCommand
   | { type: 'happiness_buy' | 'happiness_activate'; reward: RewardId }
   | { type: 'pair_arrival'; taskId:number; group:number }
   | { type: 'dog_training_arrival'; startedAt:number; command:import('./dogTraining').DogCommand; point:Point }

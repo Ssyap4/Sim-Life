@@ -1005,7 +1005,7 @@ const orderDelivery = (lines: BasketLine[],origin:'market'|'computer'='market') 
   deliverySequence = sequence;deliveryOrigin=origin;deliveryRole=active;
   return true;
 };
-const marketUI = createMarketUI(marketOverlay,orderDelivery,()=>phone.open('mobile'),undefined,{role:()=>active,submit:(kind,item,on)=>net.favoriteFood(kind,item,on)});
+const marketUI = createMarketUI(marketOverlay,orderDelivery,()=>phone.open('mobile'),undefined,{role:()=>active,submit:(kind,item,on)=>net.favoriteFood(kind,item,on)},command=>net.mealPlan(command));
 const locationUI = createLocationUI(locationPanel, mapPanel, () => world, command => net.world(command),
   recipe => { net.food('cook', recipe); }, signOut,
   (room, exam) => openEducation(exam ? 'exam' : 'center', room),
@@ -1154,6 +1154,7 @@ const computer = createComputerUI(document.querySelector<HTMLElement>('#computer
   service: command => net.service(command),
   budget: command => net.budget(command),
   checkout: lines => orderDelivery(lines,'computer'),
+  mealPlan:command=>net.mealPlan(command),
   foodFavorite:(kind,item,on)=>net.favoriteFood(kind,item,on),
   furnishing:()=>furnishing.open(),
 });
