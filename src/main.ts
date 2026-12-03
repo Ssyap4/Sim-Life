@@ -307,7 +307,7 @@ const notifications=createNotifications(messageEl,document.querySelector<HTMLEle
   actionsEl.hidden=true;locationUI.close();computer.close();phone.close();
   if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else if(target==='skills')skillsPanel.open();else if(target==='map')locationUI.openMap();else phone.open(target);
 });
-const noticeQuietOverlays = ['#phone-overlay', '#computer-overlay', '#needs-panel', '#skills-overlay']
+const noticeQuietOverlays = ['#phone-overlay', '#computer-overlay', '#needs-panel', '#skills-overlay', '#map-panel', '#location-panel', '#actions']
   .map(selector => document.querySelector<HTMLElement>(selector)!);
 const syncNoticeQuiet = () => notifications.setQuiet(
   app.classList.contains('inspecting') || app.classList.contains('activity-focused') ||

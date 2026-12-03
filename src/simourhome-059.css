@@ -224,3 +224,7 @@
 #app #message .notice-card[data-important=true] .notice-body p{display:block;-webkit-line-clamp:unset;overflow:visible}
 #app #message .notice-card[data-important=true][data-action=true] .notice-body{display:block}
 #app #message .notice-card[data-important=true] .notice-link{max-width:none;margin-top:3px}
+
+#app:has(#map-panel:not([hidden])) #message.notice-stack{top:max(8px,env(safe-area-inset-top));max-height:calc(22dvh - 8px);overflow:auto}
+#app:has(#map-panel:not([hidden])) #message .notice-card[data-important=true] .notice-link{min-height:44px}
+#app:has(#map-panel:not([hidden])) .travel113-map{max-height:min(76dvh,640px)}

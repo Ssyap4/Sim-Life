@@ -4568,6 +4568,13 @@ export class World {
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('needMotionQA')==='1'){
       this.canvas.dataset.needMotionState=JSON.stringify({vlad:this.actors.vlad.needReactionQA(),alina:this.actors.alina.needReactionQA()});
     }
+    if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.yardReview){
+      const mode=this.canvas.dataset.yardReview;
+      const p=mode==='pair'?this.pets.verdell.root.position.clone().lerp(this.pets.simba.root.position,.5):mode==='dog'?this.pets.verdell.root.position.clone():this.actors[mode==='alina'?'alina':'vlad'].root.position.clone();
+      const animal=mode==='pair'||mode==='dog',range=mode==='pair'?1.5:animal?.72:1;
+      this.controls.target.set(p.x,animal?.28:.78,p.z);
+      this.camera.position.set(p.x+2.6*range,2.4*range,p.z+3.7*range);this.camera.lookAt(this.controls.target);
+    }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('petMotionQA')==='1'){
       const command=this.canvas.dataset.petMotion;
       if(command){
