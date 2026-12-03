@@ -20,6 +20,7 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
     new THREE.DataTexture(new Uint8Array([128,128,255,255]),1,1):
     new THREE.TextureLoader().load(new URL('../assets/sea-breeze/ocean-normal.png',import.meta.url).href);
   normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;
+  normalMap.minFilter=THREE.LinearMipmapLinearFilter;normalMap.magFilter=THREE.LinearFilter;
   resources.textures.push(normalMap);
   const ocean=new THREE.ShaderMaterial({
     uniforms:{t:time,sun,low:quality,uUnder:underwater,normals:{value:normalMap},skyTop:uColor('sky'),shallow:uColor('shallow'),deep:uColor('deep'),sky:uColor('horizon'),shine:uColor('sunlight'),sand:uColor('sand')},
@@ -66,19 +67,21 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
         float rippleFade=1.-.82*smoothstep(18.,100.,length(cameraPosition.xz-p));
         vec3 n=normalize(vec3(-slope.x*1.08+detail.x*rippleFade,1.,-slope.y*1.08+detail.y*rippleFade));
         vec3 viewDir=normalize(cameraPosition-vWorld);
-        float noV=max(.0,dot(n,viewDir)),fresnel=.025+.68*pow(1.-noV,5.);
+        float noV=clamp(viewDir.y+.18*(dot(n,viewDir)-viewDir.y),0.,1.);
+        float fresnel=.035+.39*pow(1.-noV,4.);
         vec3 reflection=reflect(-viewDir,n);
-        vec3 skyReflection=mix(sky,skyTop,smoothstep(.02,.62,reflection.y));
-        float haze=pow(max(0.,dot(reflection,sun)),8.);
-        skyReflection=mix(skyReflection,shine,haze*.48);
+        vec3 skyReflection=mix(sky,skyTop,smoothstep(-.40,1.,reflection.y));
+        float haze=pow(max(0.,dot(reflection,sun)),12.);
+        skyReflection=mix(skyReflection,shine,haze*.19);
         float structure=sin(angle3+sin(angle1)*1.3+textureA.y*.65)*.5+cos(angle2+sin(angle1)*.85+textureA.x)*.5;
         vec3 water=mix(shallow,deep,depth)*(1.+structure*.07+textureA.x*.05*rippleFade);
         float caustic=pow(abs(sin(p.x*4.2+p.y*1.6+t*.67)*cos(p.y*4.4-p.x*1.6+t*.58)),3.1);
         water=mix(water,sand*(.70+.14*caustic),(1.-smoothstep(-.05,4.8,d))*.43);
         vec3 c=mix(water,skyReflection,fresnel);
+        c=mix(c,sky,farFade*.28);
         float glare=pow(max(0.,dot(n,normalize(sun+viewDir))),low>.5?68.:42.);
         float sparkle=pow(max(0.,dot(n,normalize(sun+viewDir))),144.)*smoothstep(.06,.25,textureA.x);
-        c+=shine*(glare*.16+sparkle*.28)*(1.-.65*farFade);
+        c+=shine*(glare*.065+sparkle*.12)*(1.-.85*farFade);
         float foam=0.;
         if(d<3.2){
           float swirl=field(vec2(p.x*2.6-t*.31,p.y*5.2+t*.83));

@@ -220,3 +220,36 @@ test('both riders stay on their vessel-local seat through wave pitch and roll',(
   assert.equal(f.pitch,f.prop!.pitch);
  }
 });
+
+test('surfboard follows real sea height, pop-up precedes riding and wipeout separates the board',()=>{
+ const run=(seed:number)=>Array.from({length:1001},(_,i)=>seaMotion('seaSurf','vlad',i/1000,i*.05,seed)!);
+ const success=run(85),failed=run(8);
+ const phases=[...new Set(success.map(f=>f.pose))];assert.deepEqual(phases,['walk','paddle','popUp','surf','breast']);
+ assert.ok(failed.some(f=>f.pose==='wipeout'));
+ assert.ok(!success.some(f=>f.pose==='wipeout'));
+ for(const f of [...success,...failed]){
+   const b=f.prop!;if(!b.carried)assert.ok(Number.isFinite(b.pitch)&&Math.abs(b.bank)<.5);
+ }
+ for(const [i,f] of success.entries())if(!f.prop!.carried)assert.ok(Math.abs(f.prop!.y-seaSurface(f.prop!.x,f.prop!.z,i*.05)-.025)<1e-8);
+ assert.ok(failed.some(f=>f.pose==='wipeout'&&Math.hypot(f.x-f.prop!.x,f.z-f.prop!.z)>.3));
+ assert.ok(Math.abs(success[525].yaw-success[525].prop!.yaw-Math.PI/2)<.0001);
+});
+test('cliff has prep, brief ballistic flight, recovery and six distinct jump motions',()=>{
+ const names=['seaJumpStraight','seaJumpDive','seaJumpTuck','seaJumpFlip','seaJumpBack','seaJumpRun'] as const;
+ const angles=new Set<number>();
+ for(const action of names){
+   const frames=Array.from({length:1001},(_,i)=>seaMotion(action,'vlad',i/1000,10,80)!);
+   const prep=frames.find(f=>f.pose==='jumpPrep');assert.ok(prep);
+   const fly=frames.filter(f=>f.pose==='jump');assert.ok(fly.length*seaAction(action).seconds/1000>1.18&&fly.length*seaAction(action).seconds/1000<1.30);
+   assert.ok(frames.some(f=>f.pose==='jumpRecover'));assert.ok(frames.some(f=>f.pose==='breast'));
+   angles.add(Math.round(fly[Math.floor(fly.length/2)].pitch*100));
+   assert.ok(Math.hypot(frames[0].x-frames[1000].x,frames[0].z-frames[1000].z)<.001);
+   const landing=.47+1.24/seaAction(action).seconds;
+   const before=seaMotion(action,'vlad',landing-1e-7,10,80)!,after=seaMotion(action,'vlad',landing+1e-7,10,80)!;
+   assert.ok(Math.hypot(before.x-after.x,before.y-after.y,before.z-after.z)<.001,'continuous position at impact');
+   assert.ok(Math.abs(before.yaw-after.yaw)<.001,'continuous heading at impact');
+ }
+ assert.ok(angles.size>=5);
+ const ok=seaMotion('seaJumpFlip','vlad',.49,10,80)!,bad=seaMotion('seaJumpFlip','vlad',.49,10,8)!;
+ assert.equal(bad.failed,true);assert.notEqual(ok.pitch,bad.pitch);assert.ok(Math.abs(bad.bank)>Math.abs(ok.bank));
+});

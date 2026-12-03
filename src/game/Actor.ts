@@ -296,6 +296,14 @@ export class Actor {
     poseSeaResident(this.figure,this.rig,{leftArm:this.leftArm,rightArm:this.rightArm,leftLeg:this.leftLeg,rightLeg:this.rightLeg},frame,seconds,style);
     this.bathPrivacy.update();
   }
+  seaBoardSupport(point:THREE.Vector3,amount:number){
+    this.figure.updateMatrixWorld(true);
+    const feet=this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()));
+    const center=feet[0].add(feet[1]).multiplyScalar(.5);
+    const correction=this.root.worldToLocal(point.clone()).sub(this.root.worldToLocal(center));
+    this.figure.position.addScaledVector(correction.clampLength(0,.72),amount);
+    this.figure.updateMatrixWorld(true);
+  }
   snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,1,0);}
   snowPalm(hand:0|1,target:THREE.Vector3){return this.rig.wrists[hand].localToWorld(target.set(0,-.055,0));}
   snowShoulder(hand:0|1,target:THREE.Vector3){return (hand===0?this.leftArm:this.rightArm).getWorldPosition(target);}

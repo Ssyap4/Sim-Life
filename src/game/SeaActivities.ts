@@ -81,6 +81,11 @@ export class SeaActivities {
     if(!s)return;
     const {frame:f,action,seconds}=s;
     actor.poseSea(f,seconds,seaAction(action).style);
+    if(f.prop?.kind==='surf'&&(f.pose==='surf'||f.pose==='popUp')){
+      const b=f.prop,rotation=new THREE.Euler(b.pitch,b.yaw,b.bank,'YXZ');
+      const support=new THREE.Vector3(0,.11,.08).applyEuler(rotation).add(new THREE.Vector3(b.x,b.y,b.z));
+      actor.seaBoardSupport(support,f.pose==='surf'?1:Math.pow(f.motion??0,2));
+    }
     if(f.prop?.kind==='ski'&&f.pose==='driver'){
       const boat=f.prop;
       const rotation=new THREE.Euler(boat.pitch,boat.yaw,boat.bank,'YXZ');

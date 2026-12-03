@@ -154,7 +154,9 @@ try{
     ['seaSun','07-sunbathing',{progress:.37,pose:'sun',focus:false}],
     ['seaSurf','08-surfing',{progress:.54,pose:'surf'}],
     ['seaTogetherSki','09-jet-ski',{progress:.31,pose:'driver'}],
-    ['seaJumpTuck','10b-cliff-jump',{progress:.496,pose:'jump'}],
+    ['seaJumpTuck','10b-cliff-jump',{progress:.486,pose:'jump'}],
+    ['seaJumpDive','10c-cliff-dive',{progress:.486,pose:'jump'}],
+    ['seaJumpFlip','10d-cliff-flip',{progress:.486,pose:'jump'}],
     ['seaDive','11-underwater',{progress:.42,pose:'dive',underwater:true}],
     ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
   ]){
@@ -165,7 +167,7 @@ try{
       const finish=await start(action,opts);
       await shot(name);
       await finish();
-    },{pair:!!pair});
+    },{pair:!!pair,scale:d.mode==='jump'?1:.48});
   }
   assert.deepEqual(errors,[]);
 }finally{

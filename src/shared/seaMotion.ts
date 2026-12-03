@@ -19,10 +19,10 @@ export const seaFloor = (x: number, z: number) => -.53 +
   3.22 * seaEase(-19, -.3, z - seaShore(x)) * (1 - seaEase(-19, -.3, z - seaShore(x))) -
   4.1 * (1 - seaEase(-21, -1.3, z - seaShore(x)));
 
-export type SeaPose = 'walk'|'stand'|'breast'|'crawl'|'float'|'duck'|'splash'|'paddle'|'surf'|'wipeout'|'driver'|'passenger'|'jump'|'dive'|'yacht'|'sun'|'prone'|'turn'|'volley'|'kneel'|'cream';
+export type SeaPose = 'walk'|'stand'|'breast'|'crawl'|'float'|'duck'|'splash'|'paddle'|'popUp'|'surf'|'wipeout'|'driver'|'passenger'|'jumpPrep'|'jump'|'jumpRecover'|'dive'|'yacht'|'sun'|'prone'|'turn'|'volley'|'kneel'|'cream';
 export type SeaFrame = {
   x: number; y: number; z: number; yaw: number; pitch: number; bank: number;
-  pose: SeaPose; splash: number; wake: number; underwater: boolean; progress: number;
+  pose: SeaPose; motion?:number; failed?:boolean; splash: number; wake: number; underwater: boolean; progress: number;
   prop?: { kind:'surf'|'ski'|'yacht'; x:number; y:number; z:number; yaw:number; pitch:number; bank:number; carried?:boolean };
 };
 /** Same YXZ transform as the rendered vessel; seats and grips share its local coordinates. */
@@ -71,24 +71,32 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const lane=paired?side*1.7:side*.54;
     const fall=seed<21+5*style, catchT=seed<12?.57:.46;
     const exit=Math.min(.83,(fall?.64:seed<49?.76:.84));
-    const paddle=seaEase(.16,.43,p);
-    const ride=seaEase(catchT,exit,p), home=seaEase(exit,1,p);
-    const x=site.x+lane+ride*(style===2?9.5:7.3)+Math.sin(ride*Math.PI)*((seed%7)-3)*.65-home*(ride*(style===2?9.5:7.3));
-    const z=mix(mix(fromZ,-13-side*.28,paddle),fall?.1:2.8,ride);
-    const zBack=mix(z,fromZ,home), yaw=ride<.01?Math.PI:Math.atan2(7.5,15.2)+Math.sin(ride*tau)*.18;
-    const crest=(style===2?.66:.43)*Math.sin(ride*Math.PI);
-    const surfY=wave(x,zBack)+crest;
-    const rise=seaEase(catchT,catchT+.06,p);
-    const entry=seaEase(.08,.26,p);
-    const landed=seaEase(exit,.97,p), inWater=entry*(1-landed);
-    const pose:SeaPose=p<.19||p>.93?'walk':p<catchT+.045?'paddle':p<exit?'surf':fall&&p<exit+.09?'wipeout':'breast';
-    const f=frame(x,mix(0,surfY+(.11*rise-.18*(1-rise)),inWater),zBack,yaw,pose,p);
-    f.bank=.22*Math.sin(ride*7+seed*.12)*(1-landed);
-    f.pitch=.09*Math.sin(p*29);
-    f.splash=fall?Math.max(0,1-Math.abs(p-exit)/.045):paddle*.20;
-    f.prop={kind:'surf',x,y:p<.19?.73:surfY+.04,z:zBack,yaw,pitch:f.pitch,bank:f.bank,carried:p<.19||p>.93};
-    if(f.prop.carried){f.prop.x+=side*.40;f.prop.y=.74;f.prop.bank=side*1.32;}
-    return f;
+    const paddle=seaEase(.17,.43,p),ride=seaEase(catchT,exit,p),home=seaEase(exit,1,p);
+    const reach=style===2?9.5:7.3,curvature=seed>=70?1.7:(seed%7-3)*.35;
+    const launchX=site.x+lane,rideX=launchX+ride*reach+Math.sin(ride*Math.PI)*curvature;
+    const rideZ=mix(mix(fromZ,-13-side*.28,paddle),fall?.1:2.8,ride);
+    const x=mix(rideX,fromX,home),z=mix(rideZ,fromZ,home);
+    const turn=ride<.001?Math.PI:Math.atan2(reach+Math.PI*curvature*Math.cos(ride*Math.PI),15.2);
+    const yaw=ride<.001?Math.PI:turn+Math.sin(ride*tau)*.14;
+    const rise=seaEase(catchT,catchT+.065,p), wet=seaEase(.12,.23,p)*(1-seaEase(.89,.97,p));
+    const carried=p<.16||p>.95;
+    const pose:SeaPose=carried?'walk':p<catchT?'paddle':p<catchT+.065?'popUp':p<exit?'surf':fall&&p<exit+.075?'wipeout':p>.91?'walk':'breast';
+    const drift=fall?seaEase(exit,exit+.12,p)*(1-seaEase(.82,.95,p)):0;
+    const boardX=x+drift*.93,boardZ=z+drift*.55;
+    const boardY=wave(boardX,boardZ)+.025;
+    const slopeX=(wave(boardX+.15,boardZ)-wave(boardX-.15,boardZ))/.30,slopeZ=(wave(boardX,boardZ+.15)-wave(boardX,boardZ-.15))/.30;
+    const bank=-(slopeX*Math.cos(yaw)-slopeZ*Math.sin(yaw))*.65+.16*Math.sin(ride*7+seed*.12)*Math.sin(ride*Math.PI);
+    const pitch=(slopeX*Math.sin(yaw)+slopeZ*Math.cos(yaw))*.75;
+    const prop:NonNullable<SeaFrame['prop']>={kind:'surf',x:boardX,y:boardY,z:boardZ,yaw,pitch,bank,carried};
+    const standing=pose==='surf'||pose==='popUp';
+    const f=frame(x,mix(0,boardY+.07,wet),z,standing?yaw+Math.PI/2*rise:yaw,pose,p);
+    f.bank=bank;f.pitch=pitch;f.motion=rise;f.failed=fall;
+    if(pose==='wipeout'){const wipe=seaEase(exit,exit+.075,p);f.y=wave(x,z)-.23*Math.sin(wipe*Math.PI);f.bank=.9*Math.sin(wipe*Math.PI);f.pitch=.75*wipe;f.motion=wipe;}
+    if(pose==='breast')f.y=mix(0,wave(x,z)-.05,wet);
+    if(pose==='paddle')f.y=boardY+.12;
+    if(carried){prop.y=.74;prop.bank=side*1.32;}
+    f.splash=fall?Math.max(0,1-Math.abs(p-exit-.017)/.045):pose==='paddle'?.22:standing?.08+.12*Math.abs(bank):0;
+    f.prop=prop;return f;
   }
 
   if (mode==='ski'||mode==='yacht') {
@@ -121,26 +129,36 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
   }
 
   if(mode==='jump'){
-    const c=SEA_CLIFF, top=seaEase(.00,.32,p), prep=seaEase(.32,.43,p);
-    const launch=.46, end=.54, airtime=clamp((p-launch)/(end-launch));
-    const lx=c.x+side*.43, edge=c.edge, targetZ=c.waterZ-(style===5?.65:0);
-    const waveAtImpact=wave(lx,targetZ);
-    const z= p<launch?mix(fromZ,edge,Math.min(1,top*.91+prep*.09)):mix(edge,targetZ,airtime);
-    const swimOut=seaEase(.65,.97,p);
-    const returnX=lx-4.1*Math.sin(swimOut*Math.PI);
-    const bottomY=wave(returnX,z)-.46;
-    const y=p<launch?c.top*top:p<end?
-      mix(c.top,waveAtImpact,airtime)+3.90*airtime*(1-airtime):
-      mix(bottomY-1.11*Math.sin(seaEase(end,.68,p)*Math.PI),0,seaEase(.84,.99,p));
-    const f=frame(p<end?mix(fromX,lx,top):returnX,y,p<end?z:mix(targetZ,fromZ,swimOut),p>.61?0:Math.PI,
-      p<.35||p>.92?'walk':p<end?'jump':'breast',p);
-    f.pitch=(p<launch?.10*prep:
-      style===1?-Math.PI*.61*seaEase(.08,.84,airtime):
-      style===3?-tau*seaEase(.05,.96,airtime):
-      style===4?tau*seaEase(.05,.96,airtime):
-      style===2?-.67*Math.sin(airtime*Math.PI):-.26*airtime)*(p<end?1:0);
-    f.bank=seed<21?.48*Math.sin(airtime*Math.PI*1.4)*(p<end?1:0):0;
-    f.splash=Math.max(0,1-Math.abs(p-end-.015)/.05)*(style===2?1.4:style===1?.59:1);
+    const c=SEA_CLIFF,lx=c.x+side*.43, edge=c.edge;
+    const failed=seed<21,launch=.47,flight=1.24,land=launch+flight/seaAction(action).seconds;
+    const prep=seaEase(.34,launch,p),top=seaEase(0,.34,p);
+    const t=clamp((p-launch)/(land-launch)),impactZ=c.waterZ-(style===5?.65:0);
+    const impactX=lx+(failed?side*.45:0),impactY=wave(impactX,impactZ);
+    const gravity=.5*9.81*flight*flight;
+    let f:SeaFrame;
+    if(p<launch){
+      const z=mix(fromZ,edge,top);
+      f=frame(mix(fromX,lx,top),c.top*top,z,Math.PI,p<.34?'walk':'jumpPrep',p);f.motion=prep;
+    }else if(p<land){
+      const y=mix(c.top,impactY,t)+gravity*t*(1-t);
+      f=frame(mix(lx,impactX,t),y,mix(edge,impactZ,t),Math.PI,'jump',p);
+      f.motion=t;f.failed=failed;
+      const spin=seaEase(.02,.98,t);
+      f.pitch=failed?.95*spin:style===1?Math.PI*.88*spin:style===3?tau*spin:style===4?-tau*spin:style===2?.22*Math.sin(t*Math.PI):style===5?.48*Math.sin(t*Math.PI):0;
+      f.bank=failed?.70*Math.sin(t*Math.PI*.65):.04*Math.sin(t*Math.PI);
+    }else{
+      // Move outside the rock footprint before swimming shoreward.
+      const rise=seaEase(land,.65,p),around=seaEase(.66,.79,p),shoreward=seaEase(.79,.92,p),returnWalk=seaEase(.92,1,p);
+      const safeX=c.x+4.8,shoreZ=8.1;
+      const x=mix(mix(impactX,safeX,around),fromX,returnWalk),z=mix(mix(impactZ,shoreZ,shoreward),fromZ,returnWalk);
+      const sink=Math.sin(rise*Math.PI)*.68;
+      const y=mix(wave(x,z)-sink,0,seaEase(.88,.94,p));
+      const yaw=Math.PI-Math.PI/2*seaEase(land,.68,p)-Math.PI/2*seaEase(.775,.805,p)-Math.PI/2*seaEase(.90,.945,p);
+      f=frame(x,y,z,yaw,p<.66?'jumpRecover':p<.92?'breast':'walk',p);
+      f.motion=rise;f.failed=failed;
+      f.pitch=failed?.95:style===1?Math.PI*.88:0;f.bank=failed?.70*Math.sin(Math.PI*.65)*(1-rise):0;
+      f.splash=Math.max(0,1-(p-land)/.055)*(failed?1.45:style===2?1.65:style===1?.65:1);
+    }
     return f;
   }
 
