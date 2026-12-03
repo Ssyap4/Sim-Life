@@ -105,7 +105,7 @@ function at(source: GameState, role: CharacterId, station: Station | undefined):
   const { x, z } = approachFor(station, role);
   // The shared checkout has a wide counter; two people need to stand next to
   // each other instead of occupying exactly the same interaction tile.
-  const reach = station.id === 'checkout' ? 0.94 : 0.64;
+  const reach = station.id === 'checkout' || station.id === 'pet-cash' ? 0.94 : 0.64;
   return Math.hypot(x - source.characters[role].x, z - source.characters[role].z) < reach;
 }
 
