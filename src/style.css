@@ -1735,3 +1735,14 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .market-106-options .world-stepper strong{min-width:1.2em;text-align:center}
 #app .market-106-options .market-106-pay{min-height:48px;text-align:center;font-size:15px}
 #app .location-panel:has(.market-106-options){max-height:min(65dvh,545px)}
+
+/* Impulse 107: compact model cards and server-confirmed checkout. */
+#app .world-station-options.impulse-options{grid-template-columns:minmax(0,1fr);gap:7px}
+#app .impulse-options>*{grid-column:1/-1}
+#app .impulse-product{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px 10px;border:1px solid #c8d6db;border-radius:12px;background:#edf2f2;color:#344d5c}
+#app .impulse-product>:not(button){grid-column:1/-1}
+#app .impulse-options button{min-height:44px;min-width:0}
+#app .impulse-product strong{font-size:14px}
+#app .impulse-product small{font-size:12px;line-height:1.35}
+#app .impulse-receipt{padding:10px;background:#e4eee2;color:#3e674c;border-radius:10px}
+#app .location-panel:has(.impulse-options){max-height:min(65dvh,545px)}

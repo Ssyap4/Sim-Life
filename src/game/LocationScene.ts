@@ -1,3 +1,4 @@
+import {buildImpulseDemos} from './ImpulseDemo107';
 import {impulseTV,IMPULSE_TV_MODELS} from './ImpulseShowroom107';
 import {buildMarketVisitors} from './MarketVisitors106';
 import {buildArenaVisitors} from './ArenaVisitors105';
@@ -392,14 +393,14 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
   } else if(station.action.kind==='speaker-display'){
     shape(root,[2.15,.78,.78],[0,.39,0],0x405766);shape(root,[2.22,.08,.85],[0,.82,0],0xe6edf1);
     (Object.keys(SPEAKER_MODELS) as SpeakerSku[]).forEach((sku,i)=>{
-      const model=buildSpeakerModel(sku);model.position.set((i-1)*.70,.865,0);root.add(model);
+      const model=buildSpeakerModel(sku);model.userData.impulseDemoId=sku;model.position.set((i-1)*.70,.865,0);root.add(model);
       sign(root,['Яндекс','Google','Apple'][i],.67,.48,.52,C.paper,textures,materials);root.children.at(-1)!.position.x=(i-1)*.70;
     });
     sign(root,station.name,2.10,.30,1.63,C.paper,textures,materials);
   } else if(station.action.kind==='vacuum-display'){
     shape(root,[2.15,.65,.78],[0,.325,0],0x405766);shape(root,[2.22,.08,.85],[0,.69,0],0xe6edf1);
     (Object.keys(VACUUM_MODELS) as VacuumSku[]).forEach((sku,i)=>{
-      const model=buildVacuumModel(sku);model.position.set((i-1)*.70,.735,0);model.scale.setScalar(.84);root.add(model);
+      const model=buildVacuumModel(sku);model.userData.impulseDemoId=sku;model.position.set((i-1)*.70,.735,0);model.scale.setScalar(.84);root.add(model);
       sign(root,['Xiaomi','Roborock','Dreame'][i],.67,.48,.52,C.paper,textures,materials);root.children.at(-1)!.position.x=(i-1)*.70;
     });
     sign(root,station.name,2.10,.30,1.63,C.paper,textures,materials);
@@ -1025,6 +1026,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     root.add(group);
   }
   if(place==='park'){const course=new THREE.Group();course.name='Verdell agility course';for(const action of AGILITY_ACTIONS){const d=DOG_AGILITY[action],g=new THREE.Group();g.position.set(d.x,0,d.z);g.name=action;course.add(g);shape(g,[1.15,.016,2.4],[0,.012,0],0x819d76,cube);if(action==='dogHurdle'){for(const x of [-.47,.47]){shape(g,[.10,.42,.12],[x,.21,0],0xe8c071);shape(g,[.22,.055,.40],[x,.027,0],0x4e8d86);}shape(g,[.90,.075,.075],[0,.20,0],0xd4a15b,cube);for(const x of [-.28,.0,.28])shape(g,[.10,.078,.079],[x,.20,0],0xf4ead8,cube);}else if(action==='dogTunnel'){const tube=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,1.26,24,1,true),finish(0x578f89,'fabric'));tube.rotation.x=Math.PI/2;tube.position.y=.525;g.add(tube);tube.material.side=THREE.DoubleSide;for(const z of [-.60,-.30,0,.30,.60])shape(g,[.52,.52,.10],[0,.525,z],z===0?0xe4bb73:0x79a9a0,torus);}else if(action==='dogSlalom'){for(const z of [-.70,-.23,.23,.70]){shape(g,[.07,.58,.07],[0,.29,z],0xe5bd73,drum);shape(g,[.075,.13,.075],[0,.37,z],0xf5ebd6,drum);shape(g,[.19,.045,.19],[0,.023,z],0x588f83,drum);}}else{shape(g,[.64,.09,.96],[0,.145,0],0xc7a779,cube);for(const z of [-.72,.72]){const ramp=shape(g,[.64,.065,.56],[0,.065,z],0xc7a779,cube);ramp.rotation.x=z>0?.30:-.30;}for(const z of [-.30,.30])shape(g,[.54,.12,.12],[0,.06,z],0x587d70,cube);for(let i=0;i<5;i++)shape(g,[.61,.012,.025],[0,.196,-.38+i*.19],0x765d45,cube);}batchRigidParts(g);}root.add(course);}
+  if(place==='electronics'){const demos=buildImpulseDemos(stations,resources);root.userData.impulseDemoSelect=demos.select;const baseAnimate=animateCafe;animateCafe=seconds=>{baseAnimate?.(seconds);demos.update(seconds);};}
   // These five builders return decorative, non-interactive architecture only.
   // They are independent of all station and NPC animation callbacks.
   const decor=[

@@ -1,3 +1,4 @@
+import type {ImpulseDemoSelection} from './game/ImpulseDemo107';
 import {SNOW_PASSES,SNOW_ACTIONS,SNOW_PAIR_ACTIONS,SNOW_LAYOUT,SNOW_MENU,snowAccess,snowActivity,snowMeal,snowNeedsDog,snowNextMeal,snowStation,type SnowAction,type SnowPass,type SnowMenuItem} from './shared/snowValley';
 import { gardenPanel } from './gardenUI';
 import {placeIcons,prependIcon} from './uiIcons';
@@ -111,6 +112,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
+    if(location==='electronics'){impulseDemo=undefined;getWorld()?.previewImpulse(undefined);}
     if(current&&(current.id.startsWith('garden-')||location==='home'&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(current.action.kind)))send({type:'close_storage',station:current.id});
     current = null;
     cafeChoice=null;
@@ -209,6 +211,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     return row;
   }
 
+  let impulseDemo:ImpulseDemoSelection|undefined;let impulseKey='';
+  let impulsePending:{id:number;label:string;price:number;role:CharacterId}|undefined;let impulseReceipt:string|undefined;
   let electronicsCart:ElectronicsId|undefined;
   let vacuumCart:VacuumSku|undefined;
   let consoleCart:import('./shared/consoleCatalog').ConsoleSku|undefined;
@@ -220,11 +224,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let salonCompare:'before'|'after'|undefined;
   let salonSearch='',salonPage=0,portfolioSearch='',portfolioPage=0;
   function marketStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.pantry,s.world.sequence[role],s.world.picnic,getWorld().marketQueueBusy(),s.foodTastes?.[role]?.favorites??[]]);}
+  function impulseStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.world.electronics,s.furnishing.placed,s.furnishing.stored,s.furnishing.orders,s.ledger.at(-1)?.id,role]);}
   function draw() {
     if (!state || !current || panel.hidden) return;
     const station = current;
     const place = state;
     if(station.action.kind==='shelf'||station.action.kind==='checkout')marketKey=marketStateKey(place);
+    if(location==='electronics')impulseKey=impulseStateKey(place);
     const header = element('div', 'actions-head');
     const mini=station.id==='alina-car';
     if(station.action.kind==='car'&&(mini?place.world.miniDriver||role!=='alina':place.world.carDriver))carPage='destinations';
@@ -250,6 +256,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     header.append(title, closeButton);
     panel.replaceChildren(header);
     const options = element('div', 'world-station-options');
+    if(location==='electronics')options.classList.add('impulse-options');
     const fold=(key:string,label:string,initial=false)=>{const id=station.id+':'+key,d=element('details','home-action-group');d.dataset.locationSection=key;d.open=openSections.has(id)||initial&&!openSections.has('closed:'+id);d.append(element('summary','',label));d.ontoggle=()=>{if(!d.isConnected)return;if(d.open){openSections.add(id);openSections.delete('closed:'+id);}else{openSections.delete(id);openSections.add('closed:'+id);}};options.append(d);return d;};
     const now = clockMinutes(place.clock);
     const kind = station.action.kind;
@@ -729,28 +736,35 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const sku=station.action.sku,m=CONSOLES[sku],owned=consoleOwned(place,sku);
       options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.description),button(owned?'Уже есть':consoleCart===sku?'В корзине ✓':'Выбрать',()=>{consoleCart=consoleCart===sku?undefined:sku;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;draw();},owned));
       for(const id of consoleGames(sku))options.append(element('small','',CONSOLE_GAMES[id].name+' · '+formatRub(CONSOLE_GAMES[id].price)));
+      options.append(button('Демо на экране',()=>{impulseDemo={station:station.id,id:station.id,mode:impulseDemo?.id===station.id&&impulseDemo.mode==='sample'?'test':'sample'};getWorld().previewImpulse(impulseDemo);draw();}));
     } else if(station.action.kind==='speaker-display'){
       for(const sku of Object.keys(SPEAKER_MODELS) as SpeakerSku[]){
         const m=SPEAKER_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.assistant+' · Музыка и домашние команды'),button(speakerCart===sku?'В корзине ✓':'Выбрать',()=>{speakerCart=speakerCart===sku?undefined:sku;consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;draw();}));
+        options.append(button('Демо индикатора',()=>{impulseDemo={station:station.id,id:sku,mode:impulseDemo?.id===sku&&impulseDemo.mode==='sample'?'test':'sample'};getWorld().previewImpulse(impulseDemo);draw();}));
       }
     } else if(station.action.kind==='vacuum-display'){
       const owned=[...place.furnishing.placed,...place.furnishing.stored,...place.furnishing.orders].some(p=>isVacuumSku(p.sku));
       for(const sku of Object.keys(VACUUM_MODELS) as VacuumSku[]){
         const m=VACUUM_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · чистота до '+m.clean+'%'),button(owned?'Уже есть робот':vacuumCart===sku?'В корзине ✓':'Выбрать',()=>{vacuumCart=vacuumCart===sku?undefined:sku;consoleCart=undefined;electronicsCart=undefined;speakerCart=undefined;draw();},owned));
+        options.append(button('Демо движения',()=>{impulseDemo={station:station.id,id:sku,mode:impulseDemo?.id===sku&&impulseDemo.mode==='sample'?'test':'sample'};getWorld().previewImpulse(impulseDemo);draw();}));
       }
     } else if(station.action.kind==='electronics-display'){
       const category=station.action.category;const current=installedElectronics(place,role,category);
       options.append(element('small','','Сейчас: '+ELECTRONICS[current].name),element('small','','Выбери модель, затем оплати на кассе. Новая техника заменяет старую без возврата денег.'));
-      for(const id of electronicsFor(category)){const m=ELECTRONICS[id],delta=electronicsComparison(current,id),signed=(n:number)=>n>0?'+'+n:String(n);const changes=[delta.speed?'Сокращение времени заказа: '+signed(delta.speed)+' п.п.':null,delta.bonus?(category==='coffee'?'Бодрость: ':'Досуг: ')+signed(delta.bonus):null,delta.comfort?(category==='phone'?'Настроение: ':'Комфорт: ')+signed(delta.comfort):null,delta.study?'Обучение: '+signed(delta.study)+' п.п.':null].filter(Boolean).join(' · ');options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),element('small','',current===id?'Уже установлено':changes?'Относительно вашей техники: '+changes:'Без изменения бонусов'),button(current===id?'Установлено':electronicsCart===id?'В корзине ✓':'Выбрать',()=>{electronicsCart=electronicsCart===id?undefined:id;consoleCart=undefined;vacuumCart=undefined;speakerCart=undefined;draw();},current===id));}
-      if(electronicsCart)options.append(button('К кассе',()=>{if(send({type:'approach',place:'electronics',station:'tech-cash'}))close();}));
+      for(const id of electronicsFor(category)){const m=ELECTRONICS[id],delta=electronicsComparison(current,id),signed=(n:number)=>n>0?'+'+n:String(n);const changes=[delta.speed?'Сокращение времени заказа: '+signed(delta.speed)+' п.п.':null,delta.bonus?(category==='coffee'?'Бодрость: ':'Досуг: ')+signed(delta.bonus):null,delta.comfort?(category==='phone'?'Настроение: ':'Комфорт: ')+signed(delta.comfort):null,delta.study?'Обучение: '+signed(delta.study)+' п.п.':null].filter(Boolean).join(' · ');options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),element('small','',current===id?'Уже установлено':changes?'Относительно вашей техники: '+changes:'Без изменения бонусов'),button(current===id?'Установлено':electronicsCart===id?'В корзине ✓':'Выбрать',()=>{electronicsCart=electronicsCart===id?undefined:id;consoleCart=undefined;vacuumCart=undefined;speakerCart=undefined;draw();},current===id));
+        options.append(button(impulseDemo?.id===id?(impulseDemo.mode==='sample'?'Другой демо-экран':'Первый демо-экран'):'Показать демо',()=>{impulseDemo={station:station.id,id,mode:impulseDemo?.id===id&&impulseDemo.mode==='sample'?'test':'sample'};getWorld().previewImpulse(impulseDemo);draw();}));
+      }
     } else if(kind==='electronics-checkout'){
-      if(consoleCart){const sku=consoleCart,m=CONSOLES[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки установи на свободную полку ТВ-тумбы или другую подходящую мебель.'),button('Купить · '+formatRub(m.price),()=>{if(send({type:'console_buy',sku})){consoleCart=undefined;close();}},place.money<m.price||consoleOwned(place,sku)),button('Отмена',()=>{consoleCart=undefined;draw();}));
+      if(impulseReceipt)options.append(element('strong','impulse-receipt',impulseReceipt));
+      if(impulsePending)options.append(element('small','','Подтверждаем оплату…'));
+      const pay=(cmd:WorldCommand,label:string,price:number)=>{if(impulsePending)return;impulsePending={id:place.ledger.at(-1)?.id??0,label,price,role};impulseReceipt=undefined;if(!send(cmd))impulsePending=undefined;draw();};
+      if(consoleCart){const sku=consoleCart,m=CONSOLES[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки установи на свободную полку ТВ-тумбы или другую подходящую мебель.'),button('Купить · '+formatRub(m.price),()=>pay({type:'console_buy',sku},m.name,m.price),!!impulsePending||place.money<m.price||consoleOwned(place,sku)),button('Отмена',()=>{consoleCart=undefined;draw();},!!impulsePending));
       } else if(speakerCart){
-        const sku=speakerCart,m=SPEAKER_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки размести колонку из склада мебели.'),button('Купить · '+formatRub(m.price),()=>{if(send({type:'speaker_buy',sku})){speakerCart=undefined;close();}},place.money<m.price),button('Отмена',()=>{speakerCart=undefined;draw();}));
+        const sku=speakerCart,m=SPEAKER_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки размести колонку из склада мебели.'),button('Купить · '+formatRub(m.price),()=>pay({type:'speaker_buy',sku},m.name,m.price),!!impulsePending||place.money<m.price),button('Отмена',()=>{speakerCart=undefined;draw();},!!impulsePending));
       } else if(vacuumCart){
-        const sku=vacuumCart,m=VACUUM_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки установи станцию из склада мебели.'),button('Купить · '+formatRub(m.price),()=>{if(send({type:'vacuum_buy',sku})){vacuumCart=undefined;close();}},place.money<m.price),button('Отмена',()=>{vacuumCart=undefined;draw();}));
+        const sku=vacuumCart,m=VACUUM_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки установи станцию из склада мебели.'),button('Купить · '+formatRub(m.price),()=>pay({type:'vacuum_buy',sku},m.name,m.price),!!impulsePending||place.money<m.price),button('Отмена',()=>{vacuumCart=undefined;draw();},!!impulsePending));
       } else if(!electronicsCart||installedElectronics(place,role,ELECTRONICS[electronicsCart].kind)===electronicsCart)options.append(element('small','','Выбери модель на витрине.'));
-      else{const id=electronicsCart,m=ELECTRONICS[id];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),button('Купить и заменить · '+formatRub(m.price),()=>send({type:'electronics_buy',model:id}),place.money<m.price),button('Отмена',()=>{electronicsCart=undefined;draw();}));}
+      else{const id=electronicsCart,m=ELECTRONICS[id];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),button('Купить и заменить · '+formatRub(m.price),()=>pay({type:'electronics_buy',model:id},m.name,m.price),!!impulsePending||place.money<m.price),button('Отмена',()=>{electronicsCart=undefined;draw();},!!impulsePending));}
     } else if(kind==='wardrobe'||kind==='clothes-rack'||kind==='fitting'||kind==='clothes-checkout'){
       const personal=(place.world.wardrobe??defaultWardrobe())[role];
       const catalog=PREVIEW_LOOKS[role];
@@ -1075,6 +1089,10 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if (walker&&place.world.places[walker]==='park')options.append(local('Поиграть с Верделлом','dog'),local('Бросить палочку','dogFetch'),local('Играть в догонялки','dogChase'),local('Поваляться на траве','dogRoll'));if(walker&&(place.world.parkDog?.toilets??0)<2)options.append(local('Дать справить нужду','dogToilet'));
       if(walker&&place.world.places[walker]==='park'){const stats=place.world.parkDog?.agility;options.append(element('strong','','🐾 Полоса препятствий'),element('small','',stats?'Самостоятельно: '+stats.independent+' из '+stats.attempts+' · '+(stats.last?DOG_AGILITY[stats.last.action].name+' — '+(stats.last.independent?'сам':'с подсказкой'):''):'Тренируй знакомые команды на четырёх препятствиях.'));for(const action of AGILITY_ACTIONS){const d=DOG_AGILITY[action];options.append(button(d.name+' · «'+d.cue+'»',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!agilityReady(place.pets.verdell)),element('small','','Уверенность: '+agilityConfidence(place.pets.verdell,action)+'%'));}}
     }
+    if(location==='electronics'&&['electronics-display','speaker-display','vacuum-display','console-display'].includes(kind)){
+      let card:HTMLDivElement|undefined;for(const child of [...options.children]){if(child.tagName==='STRONG'){card=element('div','impulse-product');options.insertBefore(card,child);}if(card)card.append(child);}
+      if(electronicsCart||consoleCart||speakerCart||vacuumCart)options.prepend(button('К кассе',()=>{if(send({type:'approach',place:'electronics',station:'tech-cash'}))close();},!!impulsePending));
+    }
     panel.append(options);
     panel.scrollTop = y;
     if(searchFocused)panel.querySelector<HTMLInputElement>('input[type=search]')?.focus({preventScroll:true});
@@ -1088,6 +1106,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         return;
       }
       if(current?.id!==station.id){marketSearch='';marketFilter='all';}
+      if(current?.id!==station.id&&location==='electronics'){impulseDemo=undefined;getWorld().previewImpulse(undefined);}
       current = station;
       gardenUI.changeStation(station);
       cafeChoice=null;
@@ -1117,7 +1136,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const onward=role===nextRole&&next.world.places[nextRole]==='district'?entrance?.onward:undefined;
         entrance=null;
         if(location==='garden-shop')gardenUI.reset();
-        if(location==='clothing')clothesCart.clear();if(location==='electronics'){consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;}if(location==='petshop')petCart=undefined;
+        if(location==='clothing')clothesCart.clear();if(location==='electronics'){consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;impulsePending=undefined;impulseReceipt=undefined;impulseDemo=undefined;}if(location==='petshop')petCart=undefined;
         if (location === 'market') { cart.clear(); showCart();pending=null;pendingMarketStation=null;pendingMarketProduct=undefined;trolleyMode=false;getWorld().setMarketTrolley(false); }
         location = next.world.places[nextRole];
         role = nextRole;
@@ -1130,6 +1149,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         if(current?.action.kind==='renovation-home'){renovationPreview=undefined;getWorld().previewRenovation();}
         pending = null;
       }
+      if(impulsePending&&next.ledger.some(e=>e.id>impulsePending!.id&&e.actor===impulsePending!.role&&e.kind==='expense'&&e.category==='electronics'&&e.label===impulsePending!.label&&e.amount===impulsePending!.price)){impulseReceipt='Оплачено · '+impulsePending.label;impulsePending=undefined;getWorld().impulseReceipt();consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;}
       const newCatch=location==='lake'&&next.world.lake?.[role]?.catch&&!state?.world.lake?.[role]?.catch;
       state = next;
       if(!map.hidden&&mapKey!==mapStateKey())drawMap();
@@ -1138,10 +1158,11 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='salon'){if(current.id==='salon-reception'&&next.salon?.owned&&pending===null&&document.activeElement instanceof HTMLInputElement&&(document.activeElement.dataset.salonStudioName!==undefined||document.activeElement.dataset.salonProgramInput!==undefined))return;const key=JSON.stringify([next.salon,next.money,next.clock.day,Math.floor(clockMinutes(next.clock)/15),next.flagship.alina.clients,next.education.characters.alina.xp,next.world.sequence[role],current.id]);if(key===salonKey)return;salonKey=key;}
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
       if(current?.action.kind==='shelf'||current?.action.kind==='checkout'){if(marketKey===marketStateKey(next))return;}
+      if(location==='electronics'&&current&&impulseKey===impulseStateKey(next))return;
       draw();
     },
     gardenPurchased() { gardenUI.purchased(); draw(); },
-    reject() { gardenUI.reject(); entrance=null; pending = null; pendingMarketStation=null;pendingMarketProduct=undefined; draw(); },
-    reset() { entrance=null; consoleCart=undefined;petCart=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; pendingMarketStation=null;pendingMarketProduct=undefined;trolleyMode=false;getWorld().setMarketTrolley(false); showCart(); close(); closeMap(); },
+    reject() { impulsePending=undefined; gardenUI.reject(); entrance=null; pending = null; pendingMarketStation=null;pendingMarketProduct=undefined; draw(); },
+    reset() { impulsePending=undefined;impulseReceipt=undefined;impulseDemo=undefined; entrance=null; consoleCart=undefined;petCart=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; pendingMarketStation=null;pendingMarketProduct=undefined;trolleyMode=false;getWorld().setMarketTrolley(false); showCart(); close(); closeMap(); },
   };
 }
