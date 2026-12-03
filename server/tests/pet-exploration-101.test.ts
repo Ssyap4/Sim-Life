@@ -9,9 +9,9 @@ import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createPetReturnTracker,extendPetWander,petRouteDistance} from '../petExploration';
 import {runPetRoutines} from '../pets';
 
-test('all twelve appended patrol destinations are physically reachable in the starter house without greenhouse',()=>{
+test('all seventeen appended patrol destinations are physically reachable in the starter house without greenhouse',()=>{
  const s=initialState(),g=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,false),HOME_FLOOR);
- assert.equal(PET_ROAM.length,27);
+ assert.equal(PET_ROAM.length,32);
  for(let i=15;i<PET_ROAM.length;i++){
   const p=PET_ROAM[i];assert.ok(pointIsClear(p,g.obstacles,g.floor),'blocked '+i);
   for(const id of PET_IDS){const r=planPetRoute(s.pets[id].position,p,g);assert.ok(r,'no route '+i);const end=r.path.at(-1)??r.from;assert.ok(Math.hypot(end.x-p.x,end.z-p.z)<.035,'snapped '+i);}

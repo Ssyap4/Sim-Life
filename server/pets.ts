@@ -491,19 +491,6 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
         }
       }
     }
-    // A spontaneous roll on a clear patch of grass, no bought toy required.
-    if(kind==='wander'&&id==='verdell'&&context.availableOwners&&previous?.event!=='yardRoll'&&
-      pet.energy>=68&&pet.satiety>=50&&pet.bladder>=70&&now-(pet.lastEventAt??-90)>=55&&
-      !['rain','storm','snow'].includes(weatherAt(state.clock).kind)&&random()<.42){
-      const g=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
-      const spots=[{x:-3.6,z:8.8},{x:-1.5,z:9.3},{x:2.7,z:8.3},{x:4.3,z:9.2}].sort((a,b)=>Math.hypot(a.x-pet.position.x,a.z-pet.position.z)-Math.hypot(b.x-pet.position.x,b.z-pet.position.z));
-      for(const goal of spots){
-        if(![goal,...[[-.55,0],[.55,0],[0,-.55],[0,.55]].map(([x,z])=>({x:goal.x+x,z:goal.z+z}))].every(p=>pointIsClear(p,g.obstacles,g.floor)))continue;
-        if(Math.hypot(goal.x-companion.position.x,goal.z-companion.position.z)<1.25||(['vlad','alina'] as const).some(r=>state.world.places[r]==='home'&&Math.hypot(goal.x-state.characters[r].x,goal.z-state.characters[r].z)<1.25))continue;
-        const route=planPetRoute(pet.position,goal,g);
-        if(route&&arrivesAt(route,goal)&&routeLength(route)<18&&route.path.length<=60){kind='event';chosenEvent='yardRoll';chosenRoute=route;chosenGoal=goal;target=0;pet.lastEventAt=Math.floor(now);break;}
-      }
-    }
     // Real partner proximity: one pet approaches a settled companion, without
     // changing the companion's route, sleeping pose, or manually assigned task.
     if(kind==='wander'&&context.availableOwners&&previous?.kind!=='event'&&now-(pet.lastEventAt??0)>=120&&pet.satiety>=55&&pet.energy>=68&&pet.bladder>=72&&companionAvailable&&
@@ -524,6 +511,19 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       if(pointIsClear(pet.position,g.obstacles,g.floor)){
         chosenGoal={...pet.position};chosenRoute={from:chosenGoal,path:[]};target=0;
         chosenEvent=id==='verdell'?'yardSniff':'houseSurvey';kind='event';pet.lastEventAt=Math.floor(now);
+      }
+    }
+    // A spontaneous roll on a clear patch of grass, no bought toy required.
+    if(kind==='wander'&&id==='verdell'&&context.availableOwners&&previous?.event!=='yardRoll'&&
+      pet.energy>=68&&pet.satiety>=50&&pet.bladder>=70&&now-(pet.lastEventAt??-90)>=55&&
+      !['rain','storm','snow'].includes(weatherAt(state.clock).kind)&&random()<.42){
+      const g=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
+      const spots=[{x:-3.6,z:8.8},{x:-1.5,z:9.3},{x:2.7,z:8.3},{x:4.3,z:9.2}].sort((a,b)=>Math.hypot(a.x-pet.position.x,a.z-pet.position.z)-Math.hypot(b.x-pet.position.x,b.z-pet.position.z));
+      for(const goal of spots){
+        if(![goal,...[[-.55,0],[.55,0],[0,-.55],[0,.55]].map(([x,z])=>({x:goal.x+x,z:goal.z+z}))].every(p=>pointIsClear(p,g.obstacles,g.floor)))continue;
+        if(Math.hypot(goal.x-companion.position.x,goal.z-companion.position.z)<1.25||(['vlad','alina'] as const).some(r=>state.world.places[r]==='home'&&Math.hypot(goal.x-state.characters[r].x,goal.z-state.characters[r].z)<1.25))continue;
+        const route=planPetRoute(pet.position,goal,g);
+        if(route&&arrivesAt(route,goal)&&routeLength(route)<18&&route.path.length<=60){kind='event';chosenEvent='yardRoll';chosenRoute=route;chosenGoal=goal;target=0;pet.lastEventAt=Math.floor(now);break;}
       }
     }
     // Optional short rest in an actual clear spot, independent of purchased beds.
