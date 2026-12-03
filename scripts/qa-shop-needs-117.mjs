@@ -56,9 +56,11 @@ try{
  await approach('market','market-exit');
  await send({type:'travel',place:'district',via:'market-exit'});
  await page.waitForFunction(()=>window.__state?.world.places.vlad==='district',undefined,{timeout:30000});
+ await page.waitForFunction(place=>document.querySelector('#app')?.dataset.place===place&&!document.querySelector('#world-transition')?.dataset.pendingPlace,'district',{timeout:60000});
  await approach('district','district-gate');
  await send({type:'travel',place:'home',via:'district-gate'});
  await page.waitForFunction(()=>window.__state?.world.places.vlad==='home',undefined,{timeout:30000});
+ await page.waitForFunction(place=>document.querySelector('#app')?.dataset.place===place&&!document.querySelector('#world-transition')?.dataset.pendingPlace,'home',{timeout:60000});
  await drain();
  await page.locator('.person[data-id=alina]').click();
  await page.locator('[data-gift-picker]').click();
@@ -67,9 +69,9 @@ try{
  assert.ok(await page.locator('[data-gift-choice=giftBear]').isEnabled());
  await shot('04-gift-picker');
  await page.locator('[data-gift-choice=giftCard]').click();
- for(let i=0;i<100&&!received.some(p=>p.type==='social_invite'||p.type==='social_offer');i++)await pause(100);
- const invite=received.find(p=>p.type==='social_invite'||p.type==='social_offer');
- assert.ok(invite,'partner receives existing invitation');const offer=invite.offer??invite.invite??invite;
+ for(let i=0;i<100&&!received.some(p=>p.type==='social_pending');i++)await pause(100);
+ const invite=received.find(p=>p.type==='social_pending');
+ assert.ok(invite,'partner receives existing invitation');const offer=invite.offer;
  assert.equal(offer.action,'giftCard');
  buddy.send(JSON.stringify({type:'social_reply',inviteId:offer.id,choice:null}));
  await page.waitForFunction(()=>window.__packets.some(p=>p.type==='social_closed'&&p.phase==='declined'),undefined,{timeout:15000});
