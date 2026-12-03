@@ -19,7 +19,7 @@ import { PURCHASABLE_FURNITURE } from './shared/furniture';
 import { PET_SHOP_FOOD,petFoodProduct,petFoodBenefit,FOOD_REACTIONS } from './shared/petShop';
 import {SPEAKER_MODELS,type SpeakerSku} from './shared/speakerCatalog';
 import {VACUUM_MODELS,isVacuumSku,type VacuumSku} from './shared/vacuumCatalog';
-import { ELECTRONICS, electronicsFor, electronicsBenefit, installedElectronics, type ElectronicsId } from './shared/electronics';
+import { ELECTRONICS, electronicsFor, electronicsBenefit, electronicsComparison, installedElectronics, type ElectronicsId } from './shared/electronics';
 import { qualityLabel } from './shared/foodQuality';
 import { JOBS, type JobId } from './shared/jobs';
 import { PREVIEW_LOOKS, defaultWardrobe, outfitPrice, contextualLook, OUTFIT_CONTEXTS, OUTFIT_LABELS } from './shared/previewWardrobe';
@@ -741,7 +741,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     } else if(station.action.kind==='electronics-display'){
       const category=station.action.category;const current=installedElectronics(place,role,category);
       options.append(element('small','','Сейчас: '+ELECTRONICS[current].name),element('small','','Выбери модель, затем оплати на кассе. Новая техника заменяет старую без возврата денег.'));
-      for(const id of electronicsFor(category)){const m=ELECTRONICS[id];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),button(current===id?'Установлено':electronicsCart===id?'В корзине ✓':'Выбрать',()=>{electronicsCart=electronicsCart===id?undefined:id;consoleCart=undefined;vacuumCart=undefined;speakerCart=undefined;draw();},current===id));}
+      for(const id of electronicsFor(category)){const m=ELECTRONICS[id],delta=electronicsComparison(current,id),signed=(n:number)=>n>0?'+'+n:String(n);const changes=[delta.speed?'Сокращение времени заказа: '+signed(delta.speed)+' п.п.':null,delta.bonus?(category==='coffee'?'Бодрость: ':'Досуг: ')+signed(delta.bonus):null,delta.comfort?(category==='phone'?'Настроение: ':'Комфорт: ')+signed(delta.comfort):null,delta.study?'Обучение: '+signed(delta.study)+' п.п.':null].filter(Boolean).join(' · ');options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),element('small','',current===id?'Уже установлено':changes?'Относительно вашей техники: '+changes:'Без изменения бонусов'),button(current===id?'Установлено':electronicsCart===id?'В корзине ✓':'Выбрать',()=>{electronicsCart=electronicsCart===id?undefined:id;consoleCart=undefined;vacuumCart=undefined;speakerCart=undefined;draw();},current===id));}
+      if(electronicsCart)options.append(button('К кассе',()=>{if(send({type:'approach',place:'electronics',station:'tech-cash'}))close();}));
     } else if(kind==='electronics-checkout'){
       if(consoleCart){const sku=consoleCart,m=CONSOLES[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки установи на свободную полку ТВ-тумбы или другую подходящую мебель.'),button('Купить · '+formatRub(m.price),()=>{if(send({type:'console_buy',sku})){consoleCart=undefined;close();}},place.money<m.price||consoleOwned(place,sku)),button('Отмена',()=>{consoleCart=undefined;draw();}));
       } else if(speakerCart){

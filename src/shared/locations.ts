@@ -370,7 +370,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   electronics: [
     site('tech-desktop','Компьютеры',-3.75,-2.65,2.35,.95,{kind:'electronics-display',category:'desktop'}),
     site('tech-laptop','Ноутбуки',.0,-2.65,2.35,.95,{kind:'electronics-display',category:'laptop'}),
-    site('tech-tv','Телевизоры',3.75,-2.65,2.35,.95,{kind:'electronics-display',category:'tv'}),
+    site('tech-tv','Телевизоры',3.75,-2.65,4.46,1.12,{kind:'electronics-display',category:'tv'}),
     site('tech-phone','Смартфоны',-3.75,.85,2.35,.95,{kind:'electronics-display',category:'phone'}),
     site('tech-coffee','Кофемашины',0,.85,2.35,.95,{kind:'electronics-display',category:'coffee'}),
     site('tech-speaker','Умные колонки',-4.15,3.65,2.15,.78,{kind:'speaker-display'},{approach:{x:-4.15,z:2.55}}),

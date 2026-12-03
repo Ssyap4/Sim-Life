@@ -30,7 +30,8 @@ test('every showroom display includes its three corresponding devices and price 
    assert.deepEqual(models.map(o=>o.userData.electronicsId),electronicsFor(kind));
    for(const m of models){
     const box=new THREE.Box3().setFromObject(m),size=box.getSize(new THREE.Vector3());
-    assert.ok(size.x<.74+1e-3,kind+' display width '+size.x);
+    if(kind==='tv'){const screen=electronicsDisplay(m as THREE.Group)!;const scale=screen.getWorldScale(new THREE.Vector3());assert.ok(Math.abs(Math.hypot(scale.x,scale.y)/.0254-m.userData.showroomInches)<1e-5);assert.ok(Math.abs(scale.x/scale.y-16/9)<1e-6);assert.ok(size.x>.9&&size.x<1.6);}
+    else assert.ok(size.x<.74+1e-3,kind+' display width '+size.x);
     assert.ok(box.min.y>=.90,kind+' floats or sinks');
    }
   }

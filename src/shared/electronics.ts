@@ -41,3 +41,11 @@ export function installedElectronics(state:Pick<GameState,'world'>,role:Characte
 export const electronicsModel=(state:Pick<GameState,'world'>,role:CharacterId,kind:ElectronicsKind)=>ELECTRONICS[installedElectronics(state,role,kind)];
 export const electronicsBenefit=(model:ElectronicsModel)=>model.kind==='coffee'?(model.price?'Бодрость +'+model.bonus+'% за чашку':'Растворимый кофе +10%'):!model.price?'Базовые характеристики':(model.speed?'Заказы −'+model.speed+'% времени · игры и видео: ':model.kind==='phone'?'Лента: ':'Просмотр: ')+'+'+model.bonus+' досуга · +'+model.comfort+(model.kind==='phone'?' настроения':' комфорта')+(model.study?' · учебное ТВ +'+model.study+'% XP':'');
 export const electronicsFor=(kind:ElectronicsKind)=>(Object.keys(ELECTRONICS) as ElectronicsId[]).filter(id=>ELECTRONICS[id].kind===kind&&ELECTRONICS[id].price>0);
+
+/** Comparison is relative to the installed model, not to the free starter. */
+export function electronicsComparison(current:ElectronicsId,next:ElectronicsId){
+ const a=ELECTRONICS[current],b=ELECTRONICS[next];
+ if(a.kind!==b.kind)throw Error('Different electronics categories');
+ const bonus=(m:ElectronicsModel)=>m.kind==='coffee'&&!m.price?10:m.bonus;
+ return {speed:b.speed-a.speed,bonus:bonus(b)-bonus(a),comfort:b.comfort-a.comfort,study:b.study-a.study};
+}

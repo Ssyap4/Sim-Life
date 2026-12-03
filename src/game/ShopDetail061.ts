@@ -1,3 +1,4 @@
+import {IMPULSE_TV_MODELS} from './ImpulseShowroom107';
 import * as THREE from 'three';
 import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {cube,drum,orb,plane,finish,batchRigidParts,type XYZ} from './ArtKit';
@@ -133,12 +134,12 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
    if(s.action.kind==='electronics-display'){
     const x=s.center.x,z=s.center.z;
     const items=electronicsFor(s.action.category);
-    piece([2.32,.08,.05],[x,.88,z+.512],colors.steel);
+    const tv=s.action.category==='tv';
+    piece([s.width-.03,.055,.035],[x,.88,z+s.depth/2-.025],colors.steel);
     for(const [i,id] of items.entries()){
-     const px=x+(i-1)*.74;
-     // Low bases are behind the existing products: no replacement GLBs.
-     piece([.65,.022,.15],[px,.924,z+.35],0xacc1ca);
-     labels.push({position:[px,.68,z+.482],size:[.64,.15],title:rub(ELECTRONICS[id].price),lines:[],color:'#425c72'});
+     const px=x+(tv?IMPULSE_TV_MODELS[i].x:(i-1)*.74);
+     if(!tv)piece([.65,.022,.15],[px,.924,z+.35],0xacc1ca);
+     labels.push({position:[px,tv?.38:.68,z+s.depth/2+.018],size:[tv?.84:.64,.15],title:rub(ELECTRONICS[id].price),lines:[],color:'#425c72'});
     }
    }else if(s.action.kind==='electronics-checkout')checkout(s.center.x,s.center.z,0x7796aa);
    else if(s.action.kind==='speaker-display'||s.action.kind==='vacuum-display'||s.action.kind==='console-display'){

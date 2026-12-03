@@ -1,3 +1,4 @@
+import {impulseTV,IMPULSE_TV_MODELS} from './ImpulseShowroom107';
 import {buildMarketVisitors} from './MarketVisitors106';
 import {buildArenaVisitors} from './ArenaVisitors105';
 import {buildArenaWingZone} from './ArenaWing105';
@@ -424,19 +425,26 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
     sign(root,station.name,2.15,.28,2.13,C.paper,textures,materials);
   } else if(station.action.kind==='electronics-display'){
     const category=station.action.category;
-    shape(root,[2.35,.84,.95],[0,.42,0],0x405766);shape(root,[2.43,.08,1.01],[0,.88,0],0xe6edf1);
+    const tv=category==='tv',w=station.width,d=station.depth;
+    shape(root,[w-.06,.10,d-.12],[0,.05,0],0x344c5a);
+    shape(root,[w-.12,.74,d-.08],[0,.47,0],0x405766);
+    shape(root,[w,.08,d],[0,.88,0],0xe6edf1);
+    shape(root,[w-.12,.055,.022],[0,.78,d/2-.025],0x84a8b7);
+    for(const x of (tv?[-1.04,.45]:[-.37,.37]))shape(root,[.022,.67,.018],[x,.43,d/2-.032],0x698391);
     electronicsFor(category).forEach((id,i)=>{
-      const model=buildElectronicsModel(id),x=(i-1)*.74;
-      const scale=category==='desktop'?.47:category==='tv'?.37:category==='laptop'?1:category==='coffee'?1.22:1.8;
-      model.position.set(x,.924,-.075);model.scale.setScalar(scale);root.add(model);
-      sign(root,ELECTRONICS[id].name,.79,.52,.69,C.paper,textures,materials);
+      const x=tv?IMPULSE_TV_MODELS[i].x:(i-1)*.74;
+      const model=tv?impulseTV(id):buildElectronicsModel(id);
+      if(!tv){const scale=category==='desktop'?.47:category==='laptop'?1:category==='coffee'?1.22:1.8;model.position.set(x,.924,-.075);model.scale.setScalar(scale);}
+      root.add(model);
+      sign(root,ELECTRONICS[id].name,tv?.59:.52,d/2+.011,tv?(i===2?1.38:i===1?1.12:.94):.70,C.paper,textures,materials);
       const label=root.children.at(-1)!;label.position.x=x;label.scale.y=.105;
     });
-    sign(root,station.name,2.10,.30,1.83,C.paper,textures,materials);
+    sign(root,station.name,tv?2.16:1.83,tv?-.35:.30,tv?3.5:2.10,C.paper,textures,materials);
   } else if(kind==='pet-checkout'){
     shape(root,[1.75,.94,.80],[0,.47,0],0x588e72);shape(root,[1.82,.10,.85],[0,.99,0],0xf2e3c8);shape(root,[.42,.27,.07],[-.4,1.18,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.18,-.075],0x75a0b2);sign(root,'КАССА',.60,.45,1.30,C.paper,textures,materials);
   } else if(kind==='renovation-checkout'||kind==='electronics-checkout'){
     shape(root,[1.75,.94,.80],[0,.47,0],0x456574);shape(root,[1.82,.10,.85],[0,.99,0],0xe0e9ee);shape(root,[.42,.27,.07],[-.4,1.18,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.18,-.075],0x75a0b2);sign(root,'КАССА',.60,.45,1.30,C.paper,textures,materials);
+    if(kind==='electronics-checkout'){shape(root,[.18,.065,.16],[.52,1.07,.22],0x344b5c);shape(root,[.135,.015,.075],[.52,1.111,.22],0x82b9c9);shape(root,[.24,.025,.18],[.05,1.057,.18],0x506671);}
   } else if(kind==='clothes-rack'){
     shape(root,[2.24,.08,.78],[0,.05,0],0x9f8069);
     for(const x of [-1.04,1.04])shape(root,[.055,1.8,.055],[x,.95,0],0x48474b,drum);
@@ -874,6 +882,9 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     shape(floor,[17.2,2.91,.19],[2.5,1.46,-5.01],0xbbcec3,cube);
     shape(floor,[.19,2.91,10.1],[-6.05,1.46,0],0xa4b8b1,cube);
     shape(floor,[16.9,.49,.025],[2.5,.51,-4.895],0x536e80,cube);
+    for(const y of [.12,.81,2.82])shape(floor,[16.96,.07,.07],[2.5,y,-4.87],0x7394a1,cube);
+    for(const x of [-4.6,-1.7,1.2,4.1,7,9.9]){shape(floor,[.045,1.12,.035],[x,1.42,-4.87],0x8caab1,cube);}
+    shape(floor,[4.10,.012,1.34],[3.75,.019,-1.22],0xb4c9d1,cube);
     shape(floor,[4.15,.02,7.6],[8.2,.017,-.5],0xaebfce,cube);
     sign(floor,'ИГРОВОЙ ОТДЕЛ',2.5,-4.88,3.4,C.paper,textures,materials);floor.children.at(-1)!.position.x=8.15;
   } else if(place==='buildshop'){
