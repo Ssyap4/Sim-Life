@@ -11,7 +11,7 @@ import { petNavigationGeometry } from '../src/game/PetNavigation';
 import { nearestClearPoint, pointIsClear, sampleWalk, segmentIsClear, type FloorRect, type WalkRoute } from '../src/game/navigation';
 import { FURNITURE_BY_ID, PURCHASABLE_FURNITURE, FURNITURE_DELIVERY, FURNITURE_FINISHES,
   STATIC_FURNITURE, isStaticFurnitureId, isLamp, LAMP_MODES, furnitureFootprint, type PlacedFurniture,
-  type FurnishingCommand, type Rotation } from '../src/shared/furniture';
+  sameFurniturePosition,type FurnishingCommand, type Rotation } from '../src/shared/furniture';
 import { checkFurniturePlacement } from '../src/shared/furnishingPlacement';
 import { addLedger } from '../src/shared/economy';
 import type { GameState, CharacterId } from '../src/shared/protocol';
@@ -136,12 +136,13 @@ export function applyFurnishing(source:GameState,role:CharacterId,
   if(command.type==='furniture_place'||command.type==='furniture_move') {
     const current=command.type==='furniture_place'?stored:placed;
     if(!current)return fail('Предмет не найден в '+(command.type==='furniture_place'?'инвентаре':'доме'));
+    if(command.type==='furniture_move'&&command.expected!==undefined&&(!placed||!command.expected||typeof command.expected!=='object'||!sameFurniturePosition(placed,command.expected)))return fail('Предмет уже переставлен. Открой его заново.');
     if(!Number.isFinite(command.x)||!Number.isFinite(command.z)||
        !Number.isInteger(command.rotation)||![0,1,2,3].includes(command.rotation))
       return fail('Неверное положение предмета');
     const destination:PlacedFurniture={...current,
       x:Math.round(command.x*100)/100,z:Math.round(command.z*100)/100,
-      rotation:command.rotation as Rotation};
+      rotation:command.rotation as Rotation,layoutVersion:next.revision+1};
     if(isSurfaceDevice(current.sku)){const surface=speakerMountAt(home,destination);if(!surface)return fail('Выбери свободную поверхность мебели');destination.mount=surface.mount;}
     if(!isSurfaceDevice(current.sku)&&next.vacuum&&next.vacuum.id!==current.id&&next.vacuum.mode!=='docked'&&!FURNITURE_BY_ID.get(current.sku)?.walkable&&!pointIsClear(next.vacuum.position,[furnitureFootprint(destination,.30)],HOME_FLOOR))return fail('На этом месте находится робот-пылесос');
     const others=home.placed.filter(item=>item.id!==current.id);

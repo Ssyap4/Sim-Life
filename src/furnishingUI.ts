@@ -6,7 +6,7 @@ import { FURNITURE_BY_ID, PURCHASABLE_FURNITURE, FURNITURE_CATEGORIES,
   type FurnitureStyle,
   FURNITURE_FINISHES, FINISH_IDS, FURNITURE_DELIVERY, type FurnitureCategory,
   type FurnitureFinish, type FurnitureInstance, type PlacedFurniture, type Rotation,
-  type FurnishingCommand } from './shared/furniture';
+  furniturePosition,sameFurniturePosition,type FurnishingCommand } from './shared/furniture';
 import {isSurfaceDevice} from './shared/consoleCatalog';
 import {speakerMountAt} from './shared/speakerPlacement';
 import { formatRub } from './shared/economy';
@@ -87,6 +87,8 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   let snap=true,pan=false,top=true;
   let lastCheckKey='',lastTarget:ReturnType<typeof setTarget>|null=null;
   let origin:{x:number;z:number;rotation:Rotation}|null=null;
+  let lastMove:{before:PlacedFurniture;after:PlacedFurniture}|null=null;
+  let undoing=false;
   let draft:{item:FurnitureInstance|PlacedFurniture;rotation:Rotation;
     target:{x:number;z:number}|null;
     pending:{x:number;z:number;rotation:Rotation}|null;
@@ -116,7 +118,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     const viewKey=JSON.stringify(tab==='catalog'?['catalog',state.money]:
       tab==='delivery'?['delivery',orders,Math.floor(callbacks.minute())]:
       tab==='storage'?['storage',stored]:
-      ['placed',placed,state.furnishing.soldFixtures??[]]);
+      ['placed',placed,state.furnishing.soldFixtures??[],lastMove]);
     if(viewKey===lastViewKey)return;
     lastViewKey=viewKey;
     const scroll=body.scrollTop;
@@ -307,6 +309,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   function renderItems(items:readonly (FurnitureInstance|PlacedFurniture)[],isPlaced:boolean){
     body.replaceChildren();
     const state=callbacks.read();
+    if(isPlaced&&lastMove&&state){const record=lastMove,current=state.furnishing.placed.find(p=>p.id===record.after.id);const available=!!current&&sameFurniturePosition(current,record.after);const card=node('div','build111-undo','');card.append(node('strong','','Последняя перестановка · '+FURNITURE_BY_ID.get(record.before.sku)!.name));if(available){card.append(button('↶ Вернуть прежнее место',()=>{begin(current!,current!.rotation);undoing=true;position(record.before.x,record.before.z,record.before.rotation);placeTitle.textContent='↶ Возврат: '+FURNITURE_BY_ID.get(record.before.sku)!.name;apply.textContent='✓ Вернуть';}));}else card.append(node('small','','Предмет уже изменён или убран. Возврат недоступен.'));body.append(card);}
     const starters=isPlaced ? STATIC_FURNITURE_IDS.filter(id=>!state?.furnishing.soldFixtures?.includes(id)) : [];
     if(!items.length&&!starters.length){
       body.append(node('p','furnish-empty',isPlaced?
@@ -387,7 +390,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     }
   }
   function begin(item:FurnitureInstance|PlacedFurniture,rotation:Rotation){
-    stairSeen=[];lastCheckKey='';lastTarget=null;origin=null;snap=true;pan=false;top=true;draft={item,rotation,target:null,pending:null,submitted:false};
+    undoing=false;stairSeen=[];lastCheckKey='';lastTarget=null;origin=null;snap=true;pan=false;top=true;draft={item,rotation,target:null,pending:null,submitted:false};
     controls.querySelector('[data-build-move]')?.setAttribute('aria-pressed','true');controls.querySelector('[data-build-pan]')?.setAttribute('aria-pressed','false');controls.querySelector('[data-build-view]')?.setAttribute('aria-pressed','true');controls.querySelector('[data-build-view]')!.textContent='Сверху';controls.querySelector('[data-build-snap]')?.setAttribute('aria-pressed','true');
     hideCatalog();
     controls.hidden=false;
@@ -454,9 +457,10 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     if(!draft||!draft.target||draft.submitted||apply.disabled)return;
     const state=callbacks.read();if(!state)return;
     const {item,rotation,target}=draft;
+    if('rotation'in item){const current=state.furnishing.placed.find(p=>p.id===item.id);if(!current||!sameFurniturePosition(current,item)){apply.disabled=true;callbacks.preview(false);placeHint.textContent='Предмет изменён другим игроком. Отмени и открой заново.';return;}}
     const check=checkFurniturePlacement(state,{...item,...target,rotation});if(!check.valid){apply.disabled=true;callbacks.preview(false);placeHint.textContent=check.reason;return;}
     const command:FurnishingCommand='rotation'in item
-      ?{type:'furniture_move',id:item.id,x:target.x,z:target.z,rotation}
+      ?{type:'furniture_move',id:item.id,x:target.x,z:target.z,rotation,expected:furniturePosition(item)}
       :{type:'furniture_place',id:item.id,x:target.x,z:target.z,rotation};
     if(callbacks.send(command)){
       draft.pending={...target,rotation};draft.submitted=true;apply.disabled=true;
@@ -471,7 +475,10 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     const placed=state.furnishing.placed.find(row=>row.id===item.id);
     if(placed&&Math.abs(placed.x-submitted.x)<.01&&
       Math.abs(placed.z-submitted.z)<.01&&placed.rotation===submitted.rotation&&
-      !state.furnishing.stored.some(row=>row.id===item.id))cancel();
+      !state.furnishing.stored.some(row=>row.id===item.id)&&(!('rotation'in item)||placed.layoutVersion!==item.layoutVersion)){
+      if(undoing)lastMove=null;else if('rotation'in item&&(placed.x!==item.x||placed.z!==item.z||placed.rotation!==item.rotation))lastMove={before:{...item},after:{...placed}};
+      lastViewKey='';cancel();
+    }
   }
   function setPan(value:boolean){pan=value;controls.querySelector('[data-build-pan]')?.setAttribute('aria-pressed',String(pan));controls.querySelector('[data-build-move]')?.setAttribute('aria-pressed',String(!pan));callbacks.cameraMode?.(pan);}
   controls.querySelector('[data-build-move]')!.addEventListener('click',()=>setPan(false));
@@ -511,7 +518,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
       selected?.classList.add('furnish-selected');
       selected?.scrollIntoView({block:'nearest'});
     },
-    reject(reason:string){if(!draft)return;draft.submitted=false;draft.pending=null;
+    reject(reason:string){if(!draft)return;draft.submitted=false;draft.pending=null;lastCheckKey='';lastTarget=null;
       apply.disabled=true;controls.dataset.valid='false';callbacks.preview(false);
       placeHint.textContent='🔴 '+reason+' · Выбери новое место';},
   };

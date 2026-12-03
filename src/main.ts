@@ -2266,6 +2266,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
       else if(model&&(FURNITURE_BY_ID.get(model.sku)?.shape==='lamp'||furnitureActionList(model).length))openPurchasedFurnitureActions(id);
       else furnishing.selectPlaced(id);
     });
+    if(new URLSearchParams(location.search).get('cameraQA')==='1')canvas.addEventListener('qa-build-open',()=>{if(world.place==='home')furnishing.open('placed');});
     diagnostics.event('bootWorld',performance.now()-modelsReadyMs);
     fpsProbe?.ready(performance.now(), modelsReadyMs - modelsStartedMs,
       useBlender ? `${Object.keys(characters).length}/2 GLB` : 'процедурные');

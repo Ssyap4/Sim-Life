@@ -99,3 +99,8 @@
 #app .build111-modes button[aria-pressed=true],#app .build111-tools button[aria-pressed=true]{background:#456d56;color:white;border-color:#456d56}
 #app .furnish-place-buttons{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;margin:0}
 #app:has(#furnishing-placement:not([hidden])) .bottom-ui{visibility:hidden}
+
+#app:has(#furnishing-placement:not([hidden])) :is(#thought-dock,#message,.camera-dock){visibility:hidden;pointer-events:none}
+
+#app .build111-undo{display:grid;gap:7px;border:1px solid #aec5b3;border-radius:12px;padding:10px;margin-bottom:8px;background:#e8f0e5;color:#365c43}
+#app .build111-undo button{min-height:44px}

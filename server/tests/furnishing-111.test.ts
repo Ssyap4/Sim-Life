@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState} from '../../src/shared/protocol';
+import {furniturePosition,isValidFurnishing} from '../../src/shared/furniture';
+import {suggestFurnitureSnap,checkFurniturePlacement} from '../../src/shared/furnishingPlacement';
+import {applyFurnishing} from '../furnishing';
+test('111 guarded moves reject stale edits and ABA even after partner returns to the same position',()=>{
+ const s=initialState();s.money=100000;
+ const item=suggestFurnitureSnap({id:1,sku:'wardrobe-tall',finish:'sage',x:14.99,z:-7.15,rotation:0},s);
+ assert.ok(checkFurniturePlacement(s,item).valid);
+ s.furnishing.placed=[item];s.furnishing.nextId=2;
+ const cmd={type:'furniture_move' as const,id:1,x:item.x,z:item.z+.1,rotation:item.rotation,expected:furniturePosition(item)};
+ const first=applyFurnishing(s,'vlad',cmd,0);if(!first.ok)assert.fail(first.reason);
+ assert.equal(first.state.money,s.money);const moved=first.state.furnishing.placed[0];assert.ok(moved.layoutVersion!==undefined);
+ assert.ok(!applyFurnishing(first.state,'alina',cmd,0).ok);
+ const undo={...cmd,x:item.x,z:item.z,expected:furniturePosition(moved)};
+ const restored=applyFurnishing(first.state,'vlad',undo,0);if(!restored.ok)assert.fail(restored.reason);
+ assert.equal(restored.state.furnishing.placed[0].z,item.z);assert.equal(restored.state.money,s.money);
+ assert.ok(!applyFurnishing(restored.state,'alina',cmd,0).ok);
+ assert.ok(!applyFurnishing(first.state,'vlad',{...undo,x:90,z:90},0).ok);
+ assert.ok(!applyFurnishing(first.state,'vlad',{...undo,expected:null as never},0).ok);
+ assert.ok(isValidFurnishing(restored.state.furnishing));
+ assert.ok(isValidFurnishing(s.furnishing));
+});

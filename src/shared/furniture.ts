@@ -299,7 +299,7 @@ export type FurnishingCommand =
   | { type:'furniture_order'; sku:string; finish:FurnitureFinish; shipping:FurnitureShipping; quantity:number }
   | { type:'furniture_unbox'; id:number }
   | { type:'furniture_place'; id:number; x:number; z:number; rotation:Rotation }
-  | { type:'furniture_move'; id:number; x:number; z:number; rotation:Rotation }
+  | { type:'furniture_move'; id:number; x:number; z:number; rotation:Rotation; expected?:FurniturePosition }
   | { type:'furniture_store'; id:number }
   | { type:'furniture_sell'; id:number }
   | { type:'furniture_sell_static'; fixture:StaticFurnitureId };
@@ -325,8 +325,11 @@ export const isStaticFurnitureId=(id:unknown):id is StaticFurnitureId=>
   typeof id==='string'&&Object.hasOwn(STATIC_FURNITURE,id);
 
 export interface FurnitureInstance { id:number; sku:string; finish:FurnitureFinish }
+export type FurniturePosition={x:number;z:number;rotation:Rotation;layoutVersion?:number};
+export const furniturePosition=(p:PlacedFurniture):FurniturePosition=>({x:p.x,z:p.z,rotation:p.rotation,layoutVersion:p.layoutVersion});
+export const sameFurniturePosition=(a:FurniturePosition,b:FurniturePosition)=>a.x===b.x&&a.z===b.z&&a.rotation===b.rotation&&a.layoutVersion===b.layoutVersion;
 export interface PlacedFurniture extends FurnitureInstance {
-  x:number;z:number;rotation:Rotation;mount?:SpeakerMount;lightMode?:LampMode;
+  x:number;z:number;rotation:Rotation;layoutVersion?:number;mount?:SpeakerMount;lightMode?:LampMode;
 }
 export interface FurnitureOrder extends FurnitureInstance {
   readyAt:number; shipping:FurnitureShipping;
@@ -385,7 +388,7 @@ export function isValidFurnishing(raw:unknown):raw is FurnishingState {
       const placed=item as PlacedFurniture;
       return Number.isFinite(placed.x)&&Math.abs(placed.x)<=100&&
         Number.isFinite(placed.z)&&Math.abs(placed.z)<=100&&
-        [0,1,2,3].includes(placed.rotation)&&(placed.lightMode===undefined||isLamp(placed.sku)&&LAMP_MODES.includes(placed.lightMode))&&(!placed.mount||(isSurfaceDevice(placed.sku)&&typeof placed.mount.support==='string'&&placed.mount.support.length<80&&Number.isFinite(placed.mount.u)&&Number.isFinite(placed.mount.v)));
+        [0,1,2,3].includes(placed.rotation)&&(placed.layoutVersion===undefined||Number.isSafeInteger(placed.layoutVersion)&&placed.layoutVersion>=0)&&(placed.lightMode===undefined||isLamp(placed.sku)&&LAMP_MODES.includes(placed.lightMode))&&(!placed.mount||(isSurfaceDevice(placed.sku)&&typeof placed.mount.support==='string'&&placed.mount.support.length<80&&Number.isFinite(placed.mount.u)&&Number.isFinite(placed.mount.v)));
     }
     return true;
   });
