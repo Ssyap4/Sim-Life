@@ -22,7 +22,7 @@ import {CARE,careScore,careEffects,careRole,homeCare,bathCare,type CareId} from 
 import {isNotebookDesk} from './shared/furniture';
 import { activeReward, rewardTime } from './shared/happiness';
 import { CAT_BLOCKED, CAT_DESCENDING, catOccupiedPerch } from './shared/catOccupancy';
-import {outfitChoices} from './shared/previewWardrobe';
+import {outfitChoices,contextualOutfitChoices} from './shared/previewWardrobe';
 import {readStartupConfig} from './core/startup';
 import { isFreeLeisureRest,LEISURE,leisureAction } from './shared/leisure';
 import { createSocialOffer, showSocialMenu, showNearbyTalkMenu, showObjectSocialMenu, type ObjectSocialChoice } from './socialUI';
@@ -851,12 +851,16 @@ function renderClock(): void {
 function syncResidentLook(role:CharacterId):void{
   if(!state||!world)return;
   const water=state.world.places[role]==='fitness'&&tasks.get(role)?.fitnessSauna||state.world.places[role]==='spa'&&state.world.spa?.[role]?.changed!==false||state.world.places[role]==='home'&&tasks.get(role)?.pool||state.world.places[role]==='lake'&&tasks.get(role)?.lakeSwim||state.world.places[role]==='resort'&&tasks.get(role)?.resortWater;
-  const worn=spaDryLook(state,role,tasks.get(role)?.spaStation)??residentLook(state,role,!!water);
+  const dry=spaDryLook(state,role,tasks.get(role)?.spaStation);
+  const worn=dry??residentLook(state,role,!!water);
   if(world.place==='snow-valley'){
     const ordinary=residentLook(state,role,false);
     world.actors[role].root.userData.snowOrdinary=ordinary;
     world.setResidentLook(role,world.snowLook(role,ordinary));
-  }else world.setResidentLook(role,worn);
+  }else{
+    const choices=!dry&&!water&&state.world.places[role]!=='lake'?contextualOutfitChoices(state,role):undefined;
+    world.setResidentLook(role,worn,choices);
+  }
 }
 let transitionTarget:PlaceId|undefined;
 let transitionFade:Animation|undefined;

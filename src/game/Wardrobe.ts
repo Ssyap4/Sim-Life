@@ -46,9 +46,49 @@ const lakeOriginals=new WeakMap<THREE.Mesh,THREE.BufferGeometry>();
 function restoreLakePalette(model:Object3D){
  model.traverse(o=>{if(!(o instanceof THREE.Mesh))return;const original=lakeOriginals.get(o);if(original){o.geometry.dispose();o.geometry=original;lakeOriginals.delete(o);}});
 }
+export function removeDetachedCrotchPatch(geometry:THREE.BufferGeometry):number{
+ if(geometry.userData.wardrobeCrotchPatchRemoved)return 0;
+ const index=geometry.index,position=geometry.getAttribute('position');
+ if(!index||!position){geometry.userData.wardrobeCrotchPatchRemoved=true;geometry.userData.wardrobeCrotchPatchTrianglesRemoved=0;return 0;}
+ const count=position.count,parent=Array.from({length:count},(_,i)=>i);
+ const root=(value:number):number=>{let i=value;while(parent[i]!==i){parent[i]=parent[parent[i]];i=parent[i];}return i;};
+ const join=(a:number,b:number)=>{a=root(a);b=root(b);if(a!==b)parent[b]=a;};
+ const indices=index.array as ArrayLike<number>;
+ for(let i=0;i<index.count;i+=3){join(indices[i],indices[i+1]);join(indices[i+1],indices[i+2]);}
+ const components=new Map<number,{count:number;min:[number,number,number];max:[number,number,number]}>();
+ for(let i=0;i<count;i++){
+  const r=root(i),x=position.getX(i),y=position.getY(i),z=position.getZ(i);
+  let c=components.get(r);
+  if(!c){c={count:0,min:[Infinity,Infinity,Infinity],max:[-Infinity,-Infinity,-Infinity]};components.set(r,c);}
+  c.count++;
+  c.min[0]=Math.min(c.min[0],x);c.min[1]=Math.min(c.min[1],y);c.min[2]=Math.min(c.min[2],z);
+  c.max[0]=Math.max(c.max[0],x);c.max[1]=Math.max(c.max[1],y);c.max[2]=Math.max(c.max[2],z);
+ }
+ const patch=[...components.entries()].find(([,c])=>{
+  const width=c.max[0]-c.min[0],height=c.max[1]-c.min[1],depth=c.max[2]-c.min[2];
+  const centerX=(c.min[0]+c.max[0])/2,centerY=(c.min[1]+c.max[1])/2,centerZ=(c.min[2]+c.max[2])/2;
+  return c.count>=80&&c.count<=180&&Math.abs(centerX)<.03&&centerY>.70&&centerY<.95&&Math.abs(centerZ)<.03&&
+   width>.28&&width<.42&&height>.10&&height<.22&&depth>.15&&depth<.26;
+ });
+ if(!patch){geometry.userData.wardrobeCrotchPatchRemoved=true;geometry.userData.wardrobeCrotchPatchTrianglesRemoved=0;return 0;}
+ const patchRoot=patch[0],filtered:number[]=[];let removed=0;
+ for(let i=0;i<index.count;i+=3){
+  if(root(indices[i])===patchRoot&&root(indices[i+1])===patchRoot&&root(indices[i+2])===patchRoot){removed++;continue;}
+  filtered.push(indices[i],indices[i+1],indices[i+2]);
+ }
+ if(removed){geometry.setIndex(filtered);geometry.computeBoundingBox();geometry.computeBoundingSphere();}
+ geometry.userData.wardrobeCrotchPatchRemoved=true;
+ geometry.userData.wardrobeCrotchPatchTrianglesRemoved=removed;
+ return removed;
+}
 export function fitWardrobe(model:Object3D, character:CharacterId, choices:readonly string[] = []) {
   restoreLakePalette(model);
   const fit=character+'-021';
+  const refined=new Set<THREE.BufferGeometry>();
+  model.traverse(object=>{
+    if(!(object instanceof THREE.Mesh)||object.userData.garmentFit!==fit||object.userData.garmentSlot!=='lower'||refined.has(object.geometry))return;
+    removeDetachedCrotchPatch(object.geometry);refined.add(object.geometry);
+  });
   const fitted=new Map<string,Garment>();
   for(const rule of GARMENTS)if(rule.fit===fit)fitted.set(rule.id,rule);
   const assets=new Map<string,{item:Garment; parts:Object3D[]; defaultFit:boolean}>();

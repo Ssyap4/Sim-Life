@@ -25,7 +25,7 @@ import { PET_FOOD_MAX_REFILLS } from '../src/shared/pets';
 import {applyFavoriteMeal} from '../src/shared/foodTastes';
 import { cookingQuality, foodQualityEffect, qualityLabel } from '../src/shared/foodQuality';
 import { ELECTRONICS,initialElectronics,validElectronics,isElectronicsId,installedElectronics } from '../src/shared/electronics';
-import { defaultWardrobe, isPreviewLook, outfitPrice, validWardrobe, PREVIEW_LOOKS, OUTFIT_CONTEXTS, type OutfitContext } from '../src/shared/previewWardrobe';
+import { defaultWardrobe, isPreviewLook, outfitPrice, validWardrobe, PREVIEW_LOOKS, OUTFIT_CONTEXTS, WARDROBE_SLOTS, isOwnedWardrobePiece, currentWardrobePieces, type OutfitContext, type WardrobeSlot } from '../src/shared/previewWardrobe';
 import { courierVisit, COURIER_NAME, COURIER_INDEX } from '../src/shared/courier';
 import { districtPoint, inHomeGrounds } from '../src/shared/district';
 import { NEIGHBORS, neighborPose } from '../src/shared/neighbors';
@@ -166,7 +166,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
 }
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
 export const worldMessages = new Set(['salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
-  'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
+  'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
 ]);
@@ -400,15 +400,50 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     next.money-=model.price;addLedger(next,role,'expense','electronics',model.price,model.name);
     return done(next,'Куплено и установлено: '+model.name);
   }
-  if(command.type==='clothing_auto'||command.type==='clothing_context'){
+  if(['clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete'].includes(String(command.type))){
     if(place!=='home'||!['wardrobe-alina','wardrobe-vlad'].some(id=>at(source,role,stationById('home',id))))return fail('Подойди к шкафу дома');
     const next=structuredClone(source),p=(next.world.wardrobe??=defaultWardrobe())[role];
-    if(command.type==='clothing_auto'){if(typeof command.enabled!=='boolean')return fail('Неверный режим');p.auto=command.enabled;}
-    else{if(typeof command.context!=='string'||!(OUTFIT_CONTEXTS as readonly string[]).includes(command.context))return fail('Неизвестная ситуация');
-      const context=command.context as OutfitContext;if(command.look!==null&&(typeof command.look!=='string'||!p.owned.includes(command.look)))return fail('Сначала купи комплект');
-      if(command.look===null)delete p.contexts?.[context];else(p.contexts??={})[context]=command.look;
+    if(command.type==='clothing_auto'){
+      if(typeof command.enabled!=='boolean')return fail('Неверный режим');
+      p.auto=command.enabled;
+      return done(next,'Настройки переодевания сохранены');
     }
-    return done(next,'Настройки переодевания сохранены');
+    if(command.type==='clothing_context'){
+      if(typeof command.context!=='string'||!(OUTFIT_CONTEXTS as readonly string[]).includes(command.context))return fail('Неизвестная ситуация');
+      const context=command.context as OutfitContext;
+      if(command.look!==null&&(typeof command.look!=='string'||!p.owned.includes(command.look)))return fail('Сначала купи комплект');
+      if(command.look===null)delete p.contexts?.[context];else(p.contexts??={})[context]=command.look;
+      return done(next,'Настройки переодевания сохранены');
+    }
+    if(command.type==='clothing_equip'){
+      const slot=command.slot as WardrobeSlot,item=command.item;
+      if(!(WARDROBE_SLOTS as readonly string[]).includes(String(slot))||typeof item!=='string'||!isOwnedWardrobePiece(role,p.owned,slot,item))return fail('Эта вещь ещё не куплена');
+      p.equipped={...currentWardrobePieces(source,role),[slot]:item};
+      p.auto=false;
+      return done(next,'Вещь надета');
+    }
+    if(command.type==='clothing_save'){
+      const name=typeof command.name==='string'?command.name.trim().replace(/\s+/g,' '):'';
+      if(!name||name.length>24)return fail('Название должно быть от 1 до 24 символов');
+      const saved=p.saved??=[];
+      if(saved.length>=8)return fail('Гардероб хранит не больше восьми личных комплектов');
+      if(saved.some(item=>item.name.toLocaleLowerCase('ru-RU')===name.toLocaleLowerCase('ru-RU')))return fail('Комплект с таким названием уже сохранён');
+      let index=1;while(saved.some(item=>item.id==='saved-'+index))index++;
+      saved.push({id:'saved-'+index,name,pieces:currentWardrobePieces(source,role)});
+      p.saved=saved;
+      return done(next,'Комплект «'+name+'» сохранён');
+    }
+    if(command.type==='clothing_saved_wear'){
+      const item=p.saved?.find(entry=>entry.id===command.id);
+      if(!item)return fail('Сохранённый комплект не найден');
+      p.equipped={...item.pieces};p.auto=false;
+      return done(next,'Надет комплект «'+item.name+'»');
+    }
+    if(command.type==='clothing_saved_delete'){
+      if(!p.saved?.some(entry=>entry.id===command.id))return fail('Сохранённый комплект не найден');
+      p.saved=p.saved.filter(entry=>entry.id!==command.id);
+      return done(next,'Сохранённый комплект удалён');
+    }
   }
   if(command.type==='clothing_buy'||command.type==='clothing_wear'){
     const look=command.look;
@@ -428,7 +463,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     }
     if(place!=='home'||!['wardrobe-alina','wardrobe-vlad'].some(id=>at(source,role,stationById('home',id))))return fail('Подойди к шкафу дома');
     if(!personal.owned.includes(look))return fail('Сначала купи комплект');
-    personal.worn=look;personal.auto=false;
+    personal.worn=look;personal.auto=false;delete personal.equipped;
     return done(next,'Наряд изменён');
   }
   if(command.type==='lake_dog_treat'){

@@ -19,8 +19,9 @@ export class FittingStage {
   this.model=clone(source);this.model.position.set(0,0,0);this.model.rotation.set(0,0,0);this.model.visible=true;
   this.scene.add(this.model);
  }
- wear(look:string){
-  fitWardrobe(this.model,this.role,outfitChoices(look));
+ wear(look:string){this.wearChoices(outfitChoices(look));}
+ wearChoices(choices:readonly string[]){
+  fitWardrobe(this.model,this.role,choices);
   this.scene.updateMatrixWorld(true);
   this.bounds.makeEmpty();
   this.model.traverseVisible(o=>{

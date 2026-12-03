@@ -2021,7 +2021,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const keepMenu=held==='fridge'&&['ready_food_move','ready_food_serve','ready_food_discard','picnic_pack','picnic_unpack','camp_pack'].includes(String(message.type))
         || (held==='parcel'||held==='courier-handoff')&&['delivery_claim','delivery_handoff'].includes(String(message.type))
         || held?.startsWith('garden-')&&['garden_work','garden_batch','garden_checkout','garden_setup'].includes(String(message.type))
-        || (held==='wardrobe-vlad'||held==='wardrobe-alina')&&['clothing_wear','clothing_auto','clothing_context'].includes(String(message.type));
+        || (held==='wardrobe-vlad'||held==='wardrobe-alina')&&['clothing_wear','clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete'].includes(String(message.type));
       if(!keepMenu)closeStorage(role);
       stopLeisure(role);
       if (running.get(role)?.automatic) stopTask(role, 'Управление возвращено игроку');

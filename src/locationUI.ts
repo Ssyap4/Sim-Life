@@ -24,7 +24,7 @@ import {VACUUM_MODELS,isVacuumSku,type VacuumSku} from './shared/vacuumCatalog';
 import { ELECTRONICS, electronicsFor, electronicsBenefit, electronicsComparison, installedElectronics, type ElectronicsId } from './shared/electronics';
 import { qualityLabel } from './shared/foodQuality';
 import { JOBS, type JobId } from './shared/jobs';
-import { PREVIEW_LOOKS, defaultWardrobe, outfitPrice, contextualLook, OUTFIT_CONTEXTS, OUTFIT_LABELS } from './shared/previewWardrobe';
+import { PREVIEW_LOOKS, defaultWardrobe, outfitPrice, contextualLook, OUTFIT_CONTEXTS, OUTFIT_LABELS, WARDROBE_GROUPS, WARDROBE_GROUP_LABELS, wardrobeGroupForLook, wardrobePiecesForLook, wardrobePieceLabel, wardrobePieceLook, currentWardrobePieces, contextualOutfitChoices, type WardrobeGroup, type WardrobeSlot } from './shared/previewWardrobe';
 import { PICNIC_BASKET_PRICE, PICNIC_CAPACITY, picnicPortions, picnicName } from './shared/picnic';
 import { CAMP_RECIPES, type CampRecipe, campIngredients } from './shared/park';
 import type { LocalActivity } from './shared/locations';
@@ -104,6 +104,10 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let fittingLook:string|null=null;
   let fittingAngle=0;
   let fittingIndex=0;
+  let fittingGroup:WardrobeGroup='all';
+  let clothesGroup:WardrobeGroup='all',clothesSearch='';
+  let wardrobeTab:'looks'|'upper'|'lower'|'footwear'|'auto'|'saved'='looks';
+  let wardrobeGroup:WardrobeGroup='all',wardrobeSearch='',wardrobeSaveName='Мой образ';
   const cart = new Map<string, number>();
   const list = (): BasketLine[] => [...cart].map(([id, quantity]) => ({ id, quantity }));
   const showCart = (product?:string) => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0),current??undefined,product,list());
@@ -112,7 +116,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     cancelWellnessPurchase();
     salonKey='';devStudioKey='';studioNameDraft=undefined;salonSearch='';salonPage=0;portfolioSearch='';portfolioPage=0;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
-    if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
+    if(current?.action.kind==='fitting'||current?.action.kind==='wardrobe'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
     fittingLook=null;
     if(location==='electronics'){impulseDemo=undefined;getWorld()?.previewImpulse(undefined);}
     if(current&&(current.id.startsWith('garden-')||location==='home'&&['car','fridge','cupboard','wardrobe','courier','parcel'].includes(current.action.kind)))send({type:'close_storage',station:current.id});
@@ -821,48 +825,135 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const sku=vacuumCart,m=VACUUM_MODELS[sku];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','','После покупки установи станцию из склада мебели.'),button('Купить · '+formatRub(m.price),()=>pay({type:'vacuum_buy',sku},m.name,m.price),!!impulsePending||place.money<m.price),button('Отмена',()=>{vacuumCart=undefined;draw();},!!impulsePending));
       } else if(!electronicsCart||installedElectronics(place,role,ELECTRONICS[electronicsCart].kind)===electronicsCart)options.append(element('small','',impulseReceipt?'Покупка сохранена. Остаток: '+formatRub(place.money):'Выбери модель на витрине.'));
       else{const id=electronicsCart,m=ELECTRONICS[id];options.append(element('strong','',m.name+' · '+formatRub(m.price)),element('small','',m.spec+' · '+electronicsBenefit(m)),button('Купить и заменить · '+formatRub(m.price),()=>pay({type:'electronics_buy',model:id},m.name,m.price),!!impulsePending||place.money<m.price),button('Отмена',()=>{electronicsCart=undefined;draw();},!!impulsePending));}
-    } else if(kind==='wardrobe'||kind==='clothes-rack'||kind==='fitting'||kind==='clothes-checkout'){
+    }else if(kind==='wardrobe'||kind==='clothes-rack'||kind==='fitting'||kind==='clothes-checkout'){
       const personal=(place.world.wardrobe??defaultWardrobe())[role];
       const catalog=PREVIEW_LOOKS[role];
+      const groupTabs=(active:WardrobeGroup,onPick:(group:WardrobeGroup)=>void)=>{
+        const tabs=element('div','wardrobe-112-group-tabs');
+        for(const group of WARDROBE_GROUPS){const b=button(WARDROBE_GROUP_LABELS[group],()=>onPick(group));b.setAttribute('aria-pressed',String(active===group));tabs.append(b);}
+        return tabs;
+      };
+      const searchBox=(value:string,placeholder:string,onChange:(value:string)=>void)=>{
+        const field=element('input','wardrobe-112-search');field.type='search';field.value=value;field.placeholder=placeholder;
+        field.oninput=()=>{
+          const nextValue=field.value,cursor=field.selectionStart??nextValue.length,scroll=panel.scrollTop;
+          onChange(nextValue);
+          const next=panel.querySelector<HTMLInputElement>('.wardrobe-112-search');
+          if(next){next.focus();next.setSelectionRange(cursor,cursor);panel.scrollTop=scroll;}
+        };
+        return field;
+      };
+      const groupMatches=(look:string,group:WardrobeGroup)=>group==='all'||wardrobeGroupForLook(role,look)===group;
+      const rotateControls=(apply:(angle:number)=>void)=>{
+        const row=element('div','fitting-navigation');
+        row.append(button('↶',()=>{fittingAngle-=Math.PI/2;apply(fittingAngle);}),element('span','','Осмотр 3D-образа'),button('↷',()=>{fittingAngle+=Math.PI/2;apply(fittingAngle);}));
+        return row;
+      };
       if(kind==='wardrobe'){
-        const worn=contextualLook(place,role);
-        const automatic=fold('auto-clothes','Переодевание по ситуации');
-        automatic.append(button(personal.auto?'Авто: включено · отключить':'Авто: выключено · включить',()=>send({type:'clothing_auto',enabled:!personal.auto})));
-        automatic.append(element('small','','Выбери купленный комплект для каждой ситуации. Без выбора остаётся ручной наряд. Ручная смена отключает авто.'));
-        for(const context of OUTFIT_CONTEXTS){
-          const row=element('label','outfit-context');row.append(element('strong','',OUTFIT_LABELS[context]));
-          const select=element('select','');select.setAttribute('aria-label',OUTFIT_LABELS[context]);const empty=element('option','','Без смены');empty.value='';select.append(empty);
-          for(const [id,label] of catalog.filter(([id])=>personal.owned.includes(id))){const opt=element('option','',label);opt.value=id;select.append(opt);}
-          select.value=personal.contexts?.[context]??'';select.onchange=()=>send({type:'clothing_context',context,look:select.value||null});row.append(select);automatic.append(row);
+        getWorld().fittingCamera(role,fittingAngle,undefined,contextualOutfitChoices(place,role));
+        const currentPieces=currentWardrobePieces(place,role);
+        const currentLook=contextualLook(place,role);
+        const custom=!!personal.equipped&&!personal.auto;
+        const savedMatch=!personal.auto?personal.saved?.find(saved=>saved.pieces.upper===currentPieces.upper&&saved.pieces.lower===currentPieces.lower&&saved.pieces.footwear===currentPieces.footwear):undefined;
+        const currentName=savedMatch?.name??(custom?'Собранный образ':catalog.find(([id])=>id===currentLook)?.[1]??'Исходный комплект');
+        const summary=element('div','wardrobe-112-current');
+        const upperLook=wardrobePieceLook(role,'upper',currentPieces.upper)??'signature';
+        const lowerLook=wardrobePieceLook(role,'lower',currentPieces.lower)??'signature';
+        const shoeLook=wardrobePieceLook(role,'footwear',currentPieces.footwear)??'signature';
+        summary.append(element('strong','',currentName),element('small','',
+          'Верх: '+wardrobePieceLabel(role,upperLook,'upper')+' · Низ: '+wardrobePieceLabel(role,lowerLook,'lower')+' · Обувь: '+wardrobePieceLabel(role,shoeLook,'footwear')));
+        options.append(summary,rotateControls(angle=>getWorld().fittingCamera(role,angle,undefined,contextualOutfitChoices(place,role))));
+        const tabs=element('div','wardrobe-112-tabs');
+        const tabEntries=[['looks','Комплекты'],['upper','Верх'],['lower','Низ'],['footwear','Обувь'],['auto','Авто'],['saved','Мои образы']] as const;
+        for(const [id,label] of tabEntries){const b=button(label,()=>{wardrobeTab=id;wardrobeSearch='';draw();});b.setAttribute('aria-pressed',String(wardrobeTab===id));tabs.append(b);}
+        options.append(tabs);
+        if(wardrobeTab==='auto'){
+          options.append(button(personal.auto?'Автопереодевание включено · выключить':'Включить автопереодевание',()=>send({type:'clothing_auto',enabled:!personal.auto})));
+          options.append(element('small','','Назначь образ для каждой ситуации. Ручная смена одежды временно отключает автоматический режим.'));
+          for(const context of OUTFIT_CONTEXTS){
+            const row=element('label','outfit-context');row.append(element('strong','',OUTFIT_LABELS[context]));
+            const select=element('select','wardrobe-112-select');select.setAttribute('aria-label',OUTFIT_LABELS[context]);
+            const empty=element('option','','Не менять');empty.value='';select.append(empty);
+            for(const [id,label] of catalog.filter(([id])=>personal.owned.includes(id))){const opt=element('option','',label);opt.value=id;select.append(opt);}
+            select.value=personal.contexts?.[context]??'';select.onchange=()=>send({type:'clothing_context',context,look:select.value||null});
+            row.append(select);options.append(row);
+          }
+        }else if(wardrobeTab==='saved'){
+          const saveRow=element('div','wardrobe-112-save');
+          const nameInput=element('input','wardrobe-112-name');nameInput.type='text';nameInput.maxLength=24;nameInput.value=wardrobeSaveName;nameInput.placeholder='Название комплекта';nameInput.oninput=()=>wardrobeSaveName=nameInput.value;
+          saveRow.append(nameInput,button('Сохранить',()=>send({type:'clothing_save',name:wardrobeSaveName}),!wardrobeSaveName.trim()||(personal.saved?.length??0)>=8));
+          options.append(saveRow);
+          options.append(element('small','','Можно сохранить до восьми собственных сочетаний. Они останутся в гардеробе после перезапуска.'));
+          for(const saved of personal.saved??[]){
+            const row=element('div','wardrobe-112-item wardrobe-112-saved-item');
+            const copy=element('div','wardrobe-112-copy');copy.append(element('strong','',saved.name),element('small','',
+              [wardrobePieceLabel(role,wardrobePieceLook(role,'upper',saved.pieces.upper)??'signature','upper'),wardrobePieceLabel(role,wardrobePieceLook(role,'lower',saved.pieces.lower)??'signature','lower'),wardrobePieceLabel(role,wardrobePieceLook(role,'footwear',saved.pieces.footwear)??'signature','footwear')].join(' · ')));
+            row.append(copy,button('Надеть',()=>send({type:'clothing_saved_wear',id:saved.id})),button('Удалить',()=>send({type:'clothing_saved_delete',id:saved.id})));options.append(row);
+          }
+          if(!(personal.saved?.length))options.append(element('small','','Сохранённых образов пока нет. Сначала собери сочетание из вкладок «Верх», «Низ» и «Обувь».'));
+        }else{
+          options.append(groupTabs(wardrobeGroup,group=>{wardrobeGroup=group;wardrobeSearch='';draw();}));
+          options.append(searchBox(wardrobeSearch,'Найти комплект или вещь',value=>{wardrobeSearch=value;draw();}));
+          if(wardrobeTab==='looks'){
+            const visible=catalog.filter(([look,label])=>personal.owned.includes(look)&&groupMatches(look,wardrobeGroup)&&label.toLocaleLowerCase('ru-RU').includes(wardrobeSearch.toLocaleLowerCase('ru-RU')));
+            for(const [look,label] of visible){
+              const row=element('div','wardrobe-112-item');
+              const copy=element('div','wardrobe-112-copy');copy.append(element('strong','',label),element('small','',WARDROBE_GROUP_LABELS[wardrobeGroupForLook(role,look)]));
+              const active=personal.worn===look&&!personal.equipped&&!personal.auto;
+              row.append(copy,button(active?'Надето':'Надеть',()=>send({type:'clothing_wear',look}),active));options.append(row);
+            }
+            if(!visible.length)options.append(element('small','','В этой категории пока нет комплектов.'));
+          }else{
+            const slot=wardrobeTab as WardrobeSlot;
+            const visible=catalog.filter(([look,label])=>personal.owned.includes(look)&&groupMatches(look,wardrobeGroup)&&
+              (wardrobePieceLabel(role,look,slot)+' '+label).toLocaleLowerCase('ru-RU').includes(wardrobeSearch.toLocaleLowerCase('ru-RU')));
+            for(const [look,label] of visible){
+              const item=wardrobePiecesForLook(role,look)[slot],active=currentPieces[slot]===item;
+              const row=element('div','wardrobe-112-item');
+              const copy=element('div','wardrobe-112-copy');copy.append(element('strong','',wardrobePieceLabel(role,look,slot)),element('small','',label));
+              row.append(copy,button(active&&!personal.auto?'Надето':'Надеть',()=>send({type:'clothing_equip',slot,item}),active&&!personal.auto));options.append(row);
+            }
+            if(!visible.length)options.append(element('small','','Подходящих вещей нет. Купленные комплекты открывают все три элемента для сочетаний.'));
+          }
         }
-        const manual=fold('manual-clothes','Ручная смена одежды',true);
-        for(const [look,label] of catalog.filter(([id])=>personal.owned.includes(id)))
-          manual.append(button(label+(worn===look?' · На тебе':''),()=>send({type:'clothing_wear',look}),worn===look&&!personal.auto));
       }else if(kind==='clothes-rack'){
-        if(station.id!=='clothes-'+role)options.append(element('small','','Выбери свой отдел одежды.'));
-        else for(const [look,label] of catalog.filter(([id])=>id!=='signature')){
-          const owned=personal.owned.includes(look);
-          options.append(button(label+' · '+(owned?'Куплено':clothesCart.has(look)?'В корзине ✓':formatRub(outfitPrice(look))),()=>{
-            if(clothesCart.has(look))clothesCart.delete(look);else clothesCart.add(look);draw();
-          },owned));
+        if(station.id!=='clothes-'+role)options.append(element('small','','Эта стойка предназначена для другого персонажа.'));
+        else{
+          options.append(groupTabs(clothesGroup,group=>{clothesGroup=group;clothesSearch='';draw();}));
+          options.append(searchBox(clothesSearch,'Найти комплект',value=>{clothesSearch=value;draw();}));
+          const visible=catalog.filter(([look,label])=>look!=='signature'&&groupMatches(look,clothesGroup)&&label.toLocaleLowerCase('ru-RU').includes(clothesSearch.toLocaleLowerCase('ru-RU')));
+          for(const [look,label] of visible){
+            const owned=personal.owned.includes(look),inCart=clothesCart.has(look);
+            const row=element('div','wardrobe-112-item');
+            const copy=element('div','wardrobe-112-copy');copy.append(element('strong','',label),element('small','',WARDROBE_GROUP_LABELS[wardrobeGroupForLook(role,look)]+' · комплект из трёх элементов'));
+            row.append(copy,button(owned?'Уже куплено':inCart?'Убрать':'В корзину · '+formatRub(outfitPrice(look)),()=>{if(inCart)clothesCart.delete(look);else clothesCart.add(look);draw();},owned));options.append(row);
+          }
+          if(!visible.length)options.append(element('small','','Ничего не найдено. Попробуй другую категорию или запрос.'));
+          options.append(element('small','','Покупка комплекта открывает верх, низ и обувь. Дома их можно свободно сочетать между собой.'));
+          if(clothesCart.size)options.append(button('Перейти к кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
         }
-        options.append(element('small','','Примерь комплект в примерочной, оплати на кассе.'));
       }else if(kind==='fitting'){
-        const looks=catalog.filter(([id])=>id!=='signature');
-        const [look,label]=looks[fittingIndex%looks.length];
-        const pick=(index:number)=>{fittingIndex=(index+looks.length)%looks.length;fittingLook=looks[fittingIndex][0];getWorld().fittingCamera(role,fittingAngle,fittingLook);draw();};
-        const nav=element('div','fitting-navigation');
-        nav.append(button('‹',()=>pick(fittingIndex-1)),element('strong','', (fittingIndex+1)+' / '+looks.length),button('›',()=>pick(fittingIndex+1)));
-        const rotate=element('div','fitting-navigation');
-        rotate.append(button('↶',()=>{fittingAngle-=Math.PI/2;getWorld().fittingCamera(role,fittingAngle);}),element('span','','Повернуть'),button('↷',()=>{fittingAngle+=Math.PI/2;getWorld().fittingCamera(role,fittingAngle);}));
-        options.append(element('strong','',label),nav,rotate,
-          button(personal.owned.includes(look)?'Уже в гардеробе':clothesCart.has(look)?'В корзине ✓':'В корзину · '+formatRub(outfitPrice(look)),()=>{if(clothesCart.has(look))clothesCart.delete(look);else clothesCart.add(look);draw();},personal.owned.includes(look)));
+        const looks=catalog.filter(([id])=>id!=='signature'&&groupMatches(id,fittingGroup));
+        if(!looks.length){options.append(element('small','','В этой категории пока нет комплектов.'));}
+        else{
+          fittingIndex=Math.min(fittingIndex,looks.length-1);
+          const [look,label]=looks[fittingIndex];
+          if(fittingLook!==look){fittingLook=look;getWorld().fittingCamera(role,fittingAngle,fittingLook);}
+          options.append(groupTabs(fittingGroup,group=>{fittingGroup=group;fittingIndex=0;fittingLook=null;draw();}));
+          const pick=(index:number)=>{fittingIndex=(index+looks.length)%looks.length;fittingLook=looks[fittingIndex][0];getWorld().fittingCamera(role,fittingAngle,fittingLook);draw();};
+          const nav=element('div','fitting-navigation');
+          nav.append(button('‹',()=>pick(fittingIndex-1)),element('strong','',(fittingIndex+1)+' / '+looks.length),button('›',()=>pick(fittingIndex+1)));
+          options.append(element('strong','',label),nav,rotateControls(angle=>getWorld().fittingCamera(role,angle,fittingLook??undefined)));
+          const owned=personal.owned.includes(look),inCart=clothesCart.has(look);
+          options.append(button(owned?'Уже в гардеробе':inCart?'Убрать из корзины':'Добавить в корзину · '+formatRub(outfitPrice(look)),()=>{if(inCart)clothesCart.delete(look);else clothesCart.add(look);draw();},owned));
+        }
       }else{
         for(const [look,label] of catalog.filter(([id])=>clothesCart.has(id)&&!personal.owned.includes(id))){
-          options.append(button('Купить '+label+' · '+formatRub(outfitPrice(look)),()=>send({type:'clothing_buy',look}),place.money<outfitPrice(look)));
+          options.append(button('Купить '+label+' · '+formatRub(outfitPrice(look)),()=>{if(send({type:'clothing_buy',look})){clothesCart.delete(look);draw();}},place.money<outfitPrice(look)));
           options.append(button('Убрать из корзины',()=>{clothesCart.delete(look);draw();}));
         }
-        if(![...clothesCart].some(id=>!personal.owned.includes(id)))options.append(element('small','','Корзина пуста. Выбери комплект на стойке или в примерочной.'));
+        if(![...clothesCart].some(id=>!personal.owned.includes(id)))options.append(element('small','','Корзина пуста. Выбери комплекты на стойке и добавь их в корзину.'));
+        options.append(button('Вернуться к стойке',()=>{if(send({type:'approach',place:'clothing',station:'clothes-'+role}))close();}));
       }
     } else if (kind === 'shelf' || kind === 'checkout') {
       const lines=list(),total=basketPrice(lines),units=lines.reduce((n,line)=>n+line.quantity,0),remaining=place.money-total;
@@ -1165,6 +1256,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         travel(station.action.destination, station.id,dog);
         return;
       }
+      if(current?.id!==station.id&&(current?.action.kind==='fitting'||current?.action.kind==='wardrobe')){getWorld().fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
       if(current?.id!==station.id){marketSearch='';marketFilter='all';}
       if(current?.id!==station.id&&location==='electronics'){impulseDemo=undefined;getWorld().previewImpulse(undefined);}
       current = station;
@@ -1176,12 +1268,18 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       storagePage=station.action.kind==='cupboard'?'ingredients':'ready';
       panel.hidden = false;
       panel.dataset.station = station.id;
-      if(station.action.kind==='fitting'){
+      if(station.action.kind==='fitting'||station.action.kind==='wardrobe'){
         panel.classList.add('clothes-fitting-panel');
-        fittingAngle=0;fittingIndex=0;
-        fittingLook=PREVIEW_LOOKS[role][1][0];
+        fittingAngle=0;
         document.querySelector('#app')?.classList.add('fitting-open');
-        getWorld().fittingCamera(role,0,fittingLook);
+        if(station.action.kind==='fitting'){
+          fittingGroup='all';fittingIndex=0;
+          fittingLook=PREVIEW_LOOKS[role].find(([id])=>id!=='signature')?.[0]??null;
+          if(fittingLook)getWorld().fittingCamera(role,0,fittingLook);
+        }else{
+          wardrobeTab='looks';wardrobeGroup='all';wardrobeSearch='';wardrobeSaveName='Мой образ';
+          fittingLook=null;getWorld().fittingCamera(role,0,undefined,state?contextualOutfitChoices(state,role):[]);
+        }
       }
       if (station.action.kind === 'fridge' || station.action.kind === 'cupboard') getWorld().openStorage(station.id);
       draw();

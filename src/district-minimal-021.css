@@ -165,3 +165,79 @@
 #app.fitting-open #game-canvas{pointer-events:none}
 #app.fitting-open .top-ui,#app.fitting-open .bottom-bar,#app.fitting-open .camera-dock,#app.fitting-open .thought-dock,#app.fitting-open .task-panel{visibility:hidden!important}
 #app.fitting-open .clothes-fitting-panel{visibility:visible!important}
+
+/* Stage 112 — compact wardrobe navigation, saved looks and modular clothing rows. */
+#app .location-panel.clothes-fitting-panel{
+  max-height:46dvh!important;overflow-y:auto!important;overscroll-behavior:contain;
+}
+#app .clothes-fitting-panel .wardrobe-112-tabs{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;
+}
+#app .clothes-fitting-panel .wardrobe-112-tabs button{
+  min-width:0;min-height:34px;padding:5px 6px;font-size:12px;line-height:1.15;white-space:normal;
+}
+#app .clothes-fitting-panel .wardrobe-112-group-tabs{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;width:100%;
+}
+#app .clothes-fitting-panel .wardrobe-112-group-tabs button{
+  min-width:0;min-height:32px;padding:4px 5px;font-size:11px;line-height:1.15;white-space:normal;
+}
+#app .clothes-fitting-panel .wardrobe-112-tabs button[aria-pressed=true],
+#app .clothes-fitting-panel .wardrobe-112-group-tabs button[aria-pressed=true]{
+  border-color:rgba(160,205,255,.72);background:rgba(111,157,211,.22);color:inherit;
+}
+#app .wardrobe-112-current{
+  display:grid;gap:4px;padding:9px 11px;border:1px solid rgba(255,255,255,.14);
+  border-radius:12px;background:rgba(255,255,255,.055);text-align:left;
+}
+#app .wardrobe-112-current strong{font-size:13px;line-height:1.25}
+#app .wardrobe-112-current small{font-size:11px;line-height:1.35;opacity:.78}
+#app .wardrobe-112-search,#app .wardrobe-112-name{
+  box-sizing:border-box;width:100%;min-width:0;min-height:38px;padding:8px 11px;
+  border:1px solid rgba(255,255,255,.18);border-radius:10px;background:rgba(255,255,255,.07);
+  color:inherit;font:inherit;font-size:13px;
+}
+#app .wardrobe-112-list{display:grid;gap:6px}
+#app .wardrobe-112-item{
+  display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px;
+  width:100%;padding:8px 9px;border:1px solid rgba(255,255,255,.12);
+  border-radius:11px;background:rgba(255,255,255,.045);text-align:left;
+}
+#app .wardrobe-112-copy{display:grid;gap:3px;min-width:0;text-align:left}
+#app .wardrobe-112-copy strong{font-size:12px;line-height:1.25;overflow-wrap:anywhere}
+#app .wardrobe-112-copy small{font-size:10px;line-height:1.3;opacity:.72;overflow-wrap:anywhere}
+#app .wardrobe-112-item button{min-width:74px;min-height:34px;padding:5px 8px;font-size:11px;white-space:nowrap}
+#app .wardrobe-112-save{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px;align-items:center}
+#app .wardrobe-112-save button{min-height:38px;padding:6px 11px;font-size:12px}
+#app .clothes-fitting-panel .outfit-context{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);align-items:center;gap:8px;text-align:left}
+#app .clothes-fitting-panel .outfit-context select{width:100%;min-width:0;min-height:34px;font-size:12px}
+#app .clothes-fitting-panel .wardrobe-112-item,
+#app .clothes-fitting-panel .wardrobe-112-current,
+#app .clothes-fitting-panel .wardrobe-112-save{text-align:left}
+@media(max-width:360px){
+  #app .clothes-fitting-panel .wardrobe-112-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app .clothes-fitting-panel .wardrobe-112-group-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #app .wardrobe-112-item{gap:5px;padding:7px}
+  #app .wardrobe-112-item button{min-width:66px;padding:4px 6px}
+}
+
+#app .clothes-fitting-panel .wardrobe-112-saved-item{grid-template-columns:minmax(0,1fr) auto auto}
+#app .clothes-fitting-panel .wardrobe-112-saved-item button{min-width:62px;padding:5px 7px}
+@media(max-width:360px){#app .clothes-fitting-panel .wardrobe-112-saved-item button{min-width:54px;padding:4px 5px}}
+
+/* Wardrobe 112: keep the first outfit choices visible above the fold on portrait phones. */
+#app .location-panel.clothes-fitting-panel{
+  max-height:50dvh!important;padding:8px 10px 10px!important;row-gap:6px!important;
+}
+#app .clothes-fitting-panel .wardrobe-112-tabs button{
+  min-height:32px;padding:4px 5px;font-size:11px;
+}
+#app .clothes-fitting-panel .wardrobe-112-group-tabs{
+  display:flex;flex-wrap:nowrap;align-items:stretch;gap:4px;width:100%;
+  overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;
+}
+#app .clothes-fitting-panel .wardrobe-112-group-tabs::-webkit-scrollbar{display:none}
+#app .clothes-fitting-panel .wardrobe-112-group-tabs button{
+  flex:0 0 auto;min-width:0;min-height:30px;padding:4px 8px;font-size:10px;
+  line-height:1.15;white-space:nowrap;
+}

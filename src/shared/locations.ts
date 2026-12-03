@@ -648,6 +648,9 @@ export type WorldCommand =
   | { type:'clothing_buy'|'clothing_wear'; look:string }
   | {type:'clothing_auto';enabled:boolean}
   | {type:'clothing_context';context:import('./previewWardrobe').OutfitContext;look:string|null}
+  | {type:'clothing_equip';slot:import('./previewWardrobe').WardrobeSlot;item:string}
+  | {type:'clothing_save';name:string}
+  | {type:'clothing_saved_wear'|'clothing_saved_delete';id:string}
   | { type: 'car_travel'; place:'garden-shop'|'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId;car?:'mini' }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }

@@ -721,15 +721,17 @@ export class World {
     protectCameraFloor(this.camera.position,this.controls.target);
   }
 
-  setResidentLook(role:CharacterId,worn:string):void{
+  setResidentLook(role:CharacterId,worn:string,choices?:readonly string[]):void{
     const actor=this.actors[role];
-    if(actor.root.userData.wornLook===worn)return;
+    const custom=choices?.length?choices:undefined;
+    const key=custom?worn+'|'+custom.join('|'):worn;
+    if(actor.root.userData.wornLook===key)return;
     actor.suspendBathPrivacy();
     if(worn==='spa-visit')fitSpaWardrobe(actor.root,role);
     else if(worn==='snow-visit'||worn==='snow-skate')fitSnowWardrobe(actor.root,role,worn==='snow-skate');
     else if(worn==='lake-visit')fitLakeWardrobe(actor.root,role);
-    else fitWardrobe(actor.root,role,outfitChoices(worn));
-    actor.root.userData.wornLook=worn;
+    else fitWardrobe(actor.root,role,custom??outfitChoices(worn));
+    actor.root.userData.wornLook=key;
     actor.syncBathPrivacy();
   }
 
@@ -921,10 +923,11 @@ export class World {
   }
 
   private fittingStage:FittingStage|null=null;
-  fittingCamera(role:CharacterId|null,angle=0,look?:string):void{
+  fittingCamera(role:CharacterId|null,angle=0,look?:string,choices?:readonly string[]):void{
     if(role===null){this.fittingStage?.dispose();this.fittingStage=null;return;}
     if(!this.fittingStage)this.fittingStage=new FittingStage(this.actors[role].root.children[0],role);
-    if(look)this.fittingStage.wear(look);
+    if(choices)this.fittingStage.wearChoices(choices);
+    else if(look)this.fittingStage.wear(look);
     this.fittingStage.rotate(angle);
   }
   showcase(subject: CharacterId | PetId | null): void {
