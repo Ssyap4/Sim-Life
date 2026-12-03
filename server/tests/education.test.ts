@@ -403,3 +403,39 @@ test('Actual network specialization exam requires personal preparation and corre
   await alina.take('snapshot',p=>p.state.flagship.vlad.project?.contract==='network-platform');
  }finally{await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('Paper study prefers the free office chair and falls back without overlapping the partner', async () => {
+  const dir=mkdtempSync(join(tmpdir(),'sim-life-study-seat-')), files=openServerFiles(dir);
+  const state=initialState();state.autonomy={vlad:'off',alina:'off'};files.save(state);
+  const server=await startServer({dataDir:dir,port:0,requireSoloArrival:true,taskTimeScale:.04});
+  let vlad:Awaited<ReturnType<typeof connect>>|undefined,alina:Awaited<ReturnType<typeof connect>>|undefined;
+  try {
+    vlad=await connect(server.port,'vlad',files.access.vlad);
+    alina=await connect(server.port,'alina',files.access.alina);
+    vlad.send({type:'study',material:'practice:logic:0:project'});
+    const first=await vlad.take('task_started',p=>p.role==='vlad');
+    assert.equal(first.home?.station,'officeChair');
+    alina.send({type:'study',material:'practice:logic:0:project'});
+    const second=await alina.take('task_started',p=>p.role==='alina');
+    assert.equal(second.home?.station,'sofa');
+    assert.notDeepEqual(first.home?.route.path.at(-1),second.home?.route.path.at(-1));
+    vlad.send({type:'cancel_task',taskId:first.taskId});
+    await vlad.take('task_ended',p=>p.taskId===first.taskId);
+    vlad.send({type:'study',material:'book:logic:0'});
+    const book=await vlad.take('task_started',p=>p.role==='vlad');
+    assert.equal(book.home?.station,'officeChair');
+    assert.notEqual(book.home?.pickup,undefined);
+    assert.equal(book.home?.pickupMs,720);
+    vlad.send({type:'cancel_task',taskId:book.taskId});
+    await vlad.take('task_ended',p=>p.taskId===book.taskId);
+    alina.send({type:'cancel_task',taskId:second.taskId});
+    await alina.take('task_ended',p=>p.taskId===second.taskId);
+    for(const role of ['vlad','alina'] as const){
+      const player:Awaited<ReturnType<typeof connect>>=role==='vlad'?vlad:alina;
+      player.send({type:'read_book',book:'prince'});
+      const reading=await player.take('task_started',p=>p.role===role);
+      assert.equal(reading.home?.station,'sofa');
+      assert.notEqual(reading.home?.pickup,undefined);
+    }
+  } finally {vlad?.socket.terminate();alina?.socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

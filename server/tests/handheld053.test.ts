@@ -42,4 +42,9 @@ for(const role of ['vlad','alina'] as const)test(role+' phone and book contact o
  assert.ok(turned);assert.ok(max<.035,'left book grip '+max);
  actor.finishActivity();for(let i=0;i<20;i++)actor.update(1/30);
  assert.equal(book.visible,false);
+  actor.playStudyWorkbook();
+  for(let f=0;f<60;f++){actor.update(1/30);assert.ok(book.visible,'study workbook must stay visible');}
+  assert.equal(book.parent,actor.root.children[0]);
+  actor.finishActivity();for(let i=0;i<20;i++)actor.update(1/30);
+  assert.equal(book.visible,false,'study workbook is removed after study');
 });

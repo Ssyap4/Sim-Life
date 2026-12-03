@@ -101,7 +101,6 @@ type Hooks = {
   requireSoloArrival?:boolean;
 };
 
-const readingSeats: HomeSeat[] = HOME_SEATS.filter(seat => seat !== 'officeChair');
 const length = (route: WalkRoute) => route.path.reduce((sum, point, i) => {
   const from = route.path[i - 1] ?? route.from;
   return sum + Math.hypot(point.x - from.x, point.z - from.z);
@@ -246,7 +245,7 @@ export function createHomeSessions(hooks: Hooks) {
     }
     if(command.type==='serve_work_coffee'||command.type==='serve_work_drink'){const route=workCoffeeRoute(hooks.state(),role,command.type==='serve_work_drink');return route&&{...route,station:'workCoffee'};}
     if(command.type==='vanity_care'){if(role==='alina'&&bathCare(command.care)){const route=walk(from,BATH_FIXTURES.bathtub.approach);return route&&{route,station:'bathtub'};}if(role==='vlad'){const route=walk(from,BATH_FIXTURES.basin.approach);return route&&{route,station:'basin'};}if(role!=='alina')return null;const route=walk(from,points.vanity);return route&&{route,station:'furniture',vanityCare:command.care,furniturePose:{x:points.vanity.x-.88,y:-.28,z:points.vanity.z,yaw:-Math.PI/2},furnitureSeat:true};}
-    if(command.type==='furniture_use'){
+    if(command.type==='furniture_use'&&!(command.action==='read_book'&&FURNITURE_BY_ID.get(hooks.state().furnishing.placed.find(i=>i.id===command.furnitureId)?.sku??'')?.shape==='shelves')){
       if(!Object.hasOwn(FURNITURE_ACTIONS,command.action))return null;
       const table=hooks.state().furnishing.placed.find(p=>p.id===command.furnitureId);
       const tableAction=['tableRest','tableTalk','tablePlan'].includes(command.action);
@@ -262,24 +261,50 @@ export function createHomeSessions(hooks: Hooks) {
         program:command.action==='movie'?command.genre:command.action==='youtube'?'vlog':
           command.action==='free_tv'?'broadcast':undefined};
     }
-    // A book or practice session cannot sit at a sold fixture.
-    const replacementReadingSeat=(origin:{x:number;z:number},preferred?:HomeSeat):HomePresentation|null=>{
+    // Independent reading and paper study use indoor comfortable seats only.
+    const readingSeat=(origin:WalkRoute['from'],prefer: 'officeChair'|'sofa'):HomePresentation|null=>{
       const state=hooks.state();
-      const items=state.furnishing.placed;
-      for(const item of items){
-        const shape=FURNITURE_BY_ID.get(item.sku)?.shape;
-        if(preferred==='officeChair'&&!['armchair','chair','bench','stool','ottoman'].includes(shape??''))continue;
-        if(preferred==='sofa'&&!['sofa','corner'].includes(shape??''))continue;
-        if(preferred==='table'&&shape!=='table')continue;
-        const seat=shape==='table'?diningLocation(state,role,item.id):['sofa','corner','armchair','chair','bench','stool','ottoman'].includes(shape??'')?furnitureUseLocation(state,role,item.id,'read_book'):null;
-        if(!seat||('seated' in seat&&!seat.seated))continue;
-        const route=walk(origin,seat.route.path.at(-1)??seat.route.from);
-        if(!route)continue;
-        const home:HomePresentation={station:'furniture',route,furnitureId:item.id,furniturePose:seat.pose,furnitureSeat:true,chairId:'chairId' in seat&&typeof seat.chairId==='number'?seat.chairId:undefined};
-        if(!catHomeSeatError(state,role,home))return home;
+      const others=[...sessions.values()].flatMap(s=>s.participants.filter(p=>p.role!==role).map(p=>p.packet.home)).filter((h):h is HomePresentation=>!!h);
+      const available=(h:HomePresentation)=>!catHomeSeatError(state,role,h)&&!others.some(other=>{
+        if(h.station==='officeChair'&&other.station==='officeChair')return true;
+        if(h.furnitureId!==undefined&&h.furnitureId===other.chairId)return true;
+        if(h.furnitureId===undefined||h.furnitureId!==other.furnitureId)return false;
+        if(!other.furnitureSeat||!h.furniturePose||!other.furniturePose)return false;
+        return Math.hypot(h.furniturePose.x-other.furniturePose.x,h.furniturePose.z-other.furniturePose.z)<.48;
+      });
+      for(const station of [prefer,prefer==='sofa'?'officeChair':'sofa'] as const){
+        if(!state.furnishing.soldFixtures?.includes(station)){
+          const route=walk(origin,homeSeat(station,role).approach);
+          const h:HomePresentation|null=route?{station,route}:null;
+          if(h&&available(h))return h;
+        }
+        for(const item of state.furnishing.placed){
+          const shape=FURNITURE_BY_ID.get(item.sku)?.shape;
+          if(station==='sofa'?!['sofa','corner'].includes(shape??''):shape!=='armchair')continue;
+          // A dining chair directly attached to a table is not a reading spot.
+          // Only soft armchairs and sofas are automatic reading destinations.
+
+          const seat=furnitureUseLocation(state,role,item.id,'read_book');if(!seat)continue;
+          const route=walk(origin,seat.route.path.at(-1)??seat.route.from);if(!route)continue;
+          const h:HomePresentation={station:'furniture',route,furnitureId:item.id,furniturePose:seat.pose,furnitureSeat:true};
+          if(available(h))return h;
+        }
       }
       return null;
     };
+    const readFromShelf=(prefer:'officeChair'|'sofa',selectedShelf?:number):HomePresentation|null=>{
+      const state=hooks.state();
+      const installed=selectedShelf!==undefined||state.furnishing.soldFixtures?.includes('bookcase');
+      let pickup:WalkRoute|null;
+      if(installed){
+        const id=selectedShelf??state.furnishing.placed.find(item=>FURNITURE_BY_ID.get(item.sku)?.shape==='shelves')?.id;
+        pickup=id===undefined?null:furnitureUseLocation(state,role,id,'read_book')?.route??null;
+      }else pickup=walk(from,LIBRARY_APPROACH);
+      if(!pickup)return null;
+      const home=readingSeat(pickup.path.at(-1)??pickup.from,prefer);if(!home)return null;
+      return {...home,route:{from:pickup.from,path:[...pickup.path,...home.route.path]},pickup:pickup.path.length,pickupMs:installed?0:720};
+    };
+    if(command.type==='furniture_use'&&command.action==='read_book')return readFromShelf('sofa',command.furnitureId);
     if (command.type === 'study') {
       const material = MATERIAL_BY_ID.get(command.material)!;
       if (material.station) {
@@ -287,27 +312,7 @@ export function createHomeSessions(hooks: Hooks) {
         const route = planWalk(from, approachFor(site, role), placeObstacles('education'), floorFor('education'));
         return route && { route, station: material.station };
       }
-      if (material.channel === 'book') {
-        if(hooks.state().furnishing.soldFixtures?.includes('bookcase')){
-          const shelfId=hooks.state().furnishing.placed.find(item=>
-            FURNITURE_BY_ID.get(item.sku)?.shape==='shelves')?.id;
-          const shelf=shelfId!==undefined?
-            furnitureUseLocation(hooks.state(),role,shelfId,'read_book'):null;
-          return shelf&&{station:'furniture',route:shelf.route,furnitureId:shelfId,
-            furniturePose:shelf.pose,furnitureSeat:false};
-        }
-        const pickup = walk(from, LIBRARY_APPROACH);
-        if(!pickup)return null;
-        const origin=pickup.path.at(-1)??pickup.from;
-        if(hooks.state().furnishing.soldFixtures?.includes('table')){
-          const replacement=replacementReadingSeat(origin,'table')??replacementReadingSeat(origin);
-          const sofa=!hooks.state().furnishing.soldFixtures?.includes('sofa')?walk(origin,homeSeat('sofa',role).approach):null;
-          const home=replacement??(sofa?{station:'sofa' as const,route:sofa}:null);
-          return home&&{...home,route:{from:pickup.from,path:[...pickup.path,...home.route.path]},pickup:pickup.path.length,pickupMs:720};
-        }
-        const station='table',seat=walk(origin,homeSeat(station,role).approach);
-        return seat&&{station,route:{from:pickup.from,path:[...pickup.path,...seat.path]},pickup:pickup.path.length,pickupMs:720};
-      }
+      if (material.channel === 'book') return readFromShelf('officeChair');
       if (material.channel === 'tv') {
         if(hooks.state().furnishing.soldFixtures?.includes('sofa')){
           const sofa=installedTvSeat(hooks.state(),role);
@@ -338,9 +343,7 @@ export function createHomeSessions(hooks: Hooks) {
         const route = walk(from, { x: role === 'vlad' ? -1.59 : -.77, z: 8.68 });
         return route && { route, station: 'studyPractice' };
       }
-      if(hooks.state().furnishing.soldFixtures?.includes('table'))return replacementReadingSeat(from,'table');
-      const route = walk(from, homeSeat('table', role).approach);
-      return route && { route, station: 'table' };
+      return readingSeat(from,'officeChair');
     }
     if (command.type === 'act' && command.actionId in BATH_ACTIONS) {
       const station = BATH_ACTIONS[command.actionId as keyof typeof BATH_ACTIONS];
@@ -375,32 +378,7 @@ export function createHomeSessions(hooks: Hooks) {
       const route = walk(from, station === 'grill' ? GRILL_WORK.position : homeSeat(station, role).approach);
       return route && { route, station };
     }
-    if (command.type === 'read_book') {
-      if(hooks.state().furnishing.soldFixtures?.includes('bookcase')){
-        const shelfId=hooks.state().furnishing.placed.find(item=>
-          FURNITURE_BY_ID.get(item.sku)?.shape==='shelves')?.id;
-        const shelf=shelfId!==undefined?
-          furnitureUseLocation(hooks.state(),role,shelfId,'read_book'):null;
-        return shelf&&{station:'furniture',route:shelf.route,furnitureId:shelfId,
-          furniturePose:shelf.pose,furnitureSeat:false};
-      }
-      const pickup = walk(from, LIBRARY_APPROACH);
-      if (!pickup) return null;
-      const index = Math.floor(Math.random() * readingSeats.length);
-      const order = command.seat ? [command.seat] : [...readingSeats.slice(index), ...readingSeats.slice(0,index)];
-      for (const station of order) {
-        if(hooks.state().furnishing.soldFixtures?.includes(station as 'sofa'|'table'|'officeChair')){
-          const home=replacementReadingSeat(pickup.path.at(-1)??pickup.from,station);
-          if(home)return {...home,route:{from:pickup.from,path:[...pickup.path,...home.route.path]},pickup:pickup.path.length,pickupMs:720};
-          continue;
-        }
-        if(station==='officeChair'&&[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='officeChair')))continue;
-        const route = walk(pickup.path.at(-1) ?? pickup.from, homeSeat(station, role).approach);
-        if (route && !catHomeSeatError(hooks.state(),role,{route,station})) return { route: { from: pickup.from, path: [...pickup.path, ...route.path] },
-          pickup: pickup.path.length, pickupMs: 720, station };
-      }
-      return null;
-    }
+    if (command.type === 'read_book') return readFromShelf(command.seat??'sofa');
     if((command.type==='movie'||command.type==='youtube'||command.type==='free_tv'||command.type==='console_play')&&
       hooks.state().furnishing.soldFixtures?.includes('sofa')){
       const sofa=installedTvSeat(hooks.state(),role);

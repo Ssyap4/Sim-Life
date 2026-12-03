@@ -151,12 +151,12 @@ test('bought chair is reserved by the actual diner, and sale interrupts the exac
   const a=await joinServer(server.port,'alina',files.access.alina);sockets.push(a);
   const study=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='study');
   v.send(JSON.stringify({type:'study',material:'book:logic:0'}));
-  const book=await study;assert.equal(book.type,'task_started');assert.equal(book.home?.furnitureId,1);assert.equal(book.home?.chairId,2);assert.ok(book.home?.furnitureSeat);
+  const book=await study;assert.equal(book.type,'task_started');assert.equal(book.home?.station,'sofa');assert.equal(book.home?.chairId,undefined);
   const endStudy=next(v,p=>p.type==='task_ended'&&p.taskId===book.taskId);
   v.send(JSON.stringify({type:'cancel_task',taskId:book.taskId}));await endStudy;
   const reading=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='read_book');
   v.send(JSON.stringify({type:'read_book',book:'prince',seat:'officeChair'}));
-  const read=await reading;assert.equal(read.type,'task_started');assert.equal(read.home?.furnitureId,2);
+  const read=await reading;assert.equal(read.type,'task_started');assert.equal(read.home?.station,'sofa');assert.equal(read.home?.chairId,undefined);
   const endReading=next(v,p=>p.type==='task_ended'&&p.taskId===read.taskId);
   v.send(JSON.stringify({type:'cancel_task',taskId:read.taskId}));await endReading;
   const started=next(v,p=>p.type==='task_started'&&p.role==='vlad'&&p.command.type==='furniture_use');

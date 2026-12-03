@@ -1354,6 +1354,7 @@ export class World {
     const actor = this.actors[role];
     const {route,station,pickup,program} = home;
     const study = command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined;
+    const shelfReading=command.type==='furniture_use'&&command.action==='read_book';
     actor.root.position.set(route.from.x,0,route.from.z);
     const path = route.path.map(p => new THREE.Vector3(p.x,0,p.z));
     const current = () => this.homeTasks.get(role) === home;
@@ -1369,7 +1370,7 @@ export class World {
           new THREE.Vector3(seatX - .14, .91, z - .035)] as const : undefined;
         actor.setFurniturePose(station === 'lab' ? 'work' : 'sit',
           new THREE.Vector3(seatX, role === 'vlad' ? -.28 : -.23, z + .64), Math.PI, keys);
-        actor.playDomesticActivity(station === 'lab' ? 'games' : 'journal');
+        if(station==='lab')actor.playDomesticActivity('games');else actor.playStudyWorkbook();
         return;
       }
       if (station === 'studyLaptop') { this.laptopPose(role); return; }
@@ -1440,8 +1441,13 @@ export class World {
           return;
         }
         if(command.type==='vanity_care'){actor.playVanity(command.care);const started=this.careElapsed.get(role);if(started!==undefined)actor.syncCareElapsed(started);if(this.inspected===role)this.careReframe=role;return;}
-        if(command.type==='read_book'||study?.channel==='book')actor.playDomesticActivity('read');
-        if(study?.channel==='practice')actor.playDomesticActivity('journal');
+        if(command.type==='read_book'||study?.channel==='book'){
+          // Replacement shelves may have no pickup waypoint; a reader must
+          // still open the correct prop on arrival.
+          if(pickup===undefined)actor.carryBook(command.type==='read_book'?BOOKS[command.book][4]:'#507e76');
+          actor.playDomesticActivity('read');
+        }
+        if(study?.channel==='practice')actor.playStudyWorkbook();
         if(command.type==='furniture_use'){
           if(command.action==='read_book'){actor.carryBook(BOOKS[command.book!][4]);actor.playDomesticActivity('read');}
           else if(['deskJournal','tablePlan'].includes(command.action))actor.playDomesticActivity('journal');
@@ -1471,8 +1477,8 @@ export class World {
       if(home.consoleGame)actor.playConsole(home.consoleGame);
       else if (program) {
         this.mediaFoodArrived.add(role);if(!this.playSofaFood(role,home))actor.watch(program === 'comedy' ? 1 : program === 'horror' ? -1 : 0);
-      } else if (command.type === 'read_book' || study?.channel === 'book') actor.playDomesticActivity('read');
-      else if (study?.channel === 'practice') actor.playDomesticActivity('journal');
+      } else if (command.type === 'read_book' || study?.channel === 'book' || shelfReading) actor.playDomesticActivity('read');
+      else if (study?.channel === 'practice') actor.playStudyWorkbook();
       else if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){actor.finishActivity();actor.playResortDrink(command.type==='cook'?0x9b6332:0x75462f,true);}
       else if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);}
       else if(station==='table'&&(command.type==='eat'||command.type==='eat_takeout')){
@@ -1524,10 +1530,10 @@ export class World {
           this.closeStorage(role); if(current())actor.walkPath(path.slice(pickup),arrive);
         }});
       });
-    }else if (pickup !== undefined && (command.type === 'read_book' || study?.channel === 'book')) {
+    }else if (pickup !== undefined && (command.type === 'read_book' || study?.channel === 'book' || shelfReading)) {
       const takeBook = () => {
         if (!current()) return;
-        actor.carryBook(command.type === 'read_book' ? BOOKS[command.book][4] : '#507e76');
+        actor.carryBook(command.type === 'read_book' ? BOOKS[command.book][4] : command.type==='furniture_use'&&command.action==='read_book'?BOOKS[command.book!][4]:'#507e76');
         actor.walkPath(path.slice(pickup),arrive);
       };
       const reach = () => {

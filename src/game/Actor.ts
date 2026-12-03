@@ -765,6 +765,12 @@ export class Actor {
     this.activityTime = 0;
   }
 
+  /** Paper exercises use the approved open-book grip and page animation. */
+  playStudyWorkbook():void {
+    this.carryBook('#6985a2');
+    this.playDomesticActivity('read');
+  }
+
   updateMarketReach(target:THREE.Vector3){if(this.activity==='reach')this.pan?.copy(target);}
 
   playDomesticActivity(kind: DomesticMotion, target?: THREE.Vector3, recipe?: RecipeId): void {
