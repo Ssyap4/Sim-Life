@@ -166,7 +166,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
 }
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
 export const worldMessages = new Set(['salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
-  'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
+  'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
 ]);
@@ -282,6 +282,41 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(command.type==='fitness_cancel'){delete profile.booking;return done(next,'Запись отменена');}
     if(typeof command.at!=='number'||!fitnessBookingSlots(clockMinutes(source.clock)).includes(command.at))return fail('Выбери доступное время');
     profile.booking=command.at;return done(next,'Запись в PULSE Fitness сохранена');
+  }
+  if(command.type==='pet_cart_pay'){
+    if(place!=='petshop'||!at(source,role,stationById('petshop','pet-cash')))return fail('Подойди к кассе зоомагазина');
+    if(command.sequence!==source.world.sequence[role])return fail('Операция уже обработана');
+    if(command.expectedMoney!==source.money)return fail('Бюджет изменился. Проверь корзину снова');
+    if(!Array.isArray(command.lines)||!command.lines.length||command.lines.length>35)return fail('Корзина пуста или слишком велика');
+    const next=structuredClone(source),seen=new Set<string>();let total=0,units=0;
+    for(const raw of command.lines){
+      if(!raw||typeof raw!=='object'||Array.isArray(raw))return fail('Некорректный товар');
+      const {id,quantity}=raw as Record<string,unknown>;
+      if(typeof id!=='string'||seen.has(id)||typeof quantity!=='number'||!Number.isSafeInteger(quantity)||quantity<1||quantity>10)return fail('Проверь количество товаров');
+      seen.add(id);units+=quantity;
+      if(units>60)return fail('Слишком много товаров');
+      const food=petFoodProduct(id),toy=toyProduct(id),item=PURCHASABLE_FURNITURE.find(p=>p.category==='pets'&&p.id===id);
+      if(food){
+        const delta=food.refills*quantity;
+        if(next.petFood[food.pet]+delta>PET_FOOD_MAX_REFILLS)return fail('Запас корма заполнен: '+food.name);
+        next.petFood[food.pet]+=delta;const queue=next.pets[food.pet].foodQueue??=[];
+        for(let i=0;i<delta;i++)queue.push(food.id);
+        total+=food.price*quantity;
+      }else if(toy){
+        if(quantity!==1||toyOwned(next.pets[toy.pet],toy.id))return fail('Такая игрушка уже есть');
+        (next.pets[toy.pet].ownedToys??=[]).push(toy.id);total+=toy.price;
+      }else if(item){
+        const f=next.furnishing;
+        if(f.nextId+quantity>1000000||f.placed.length+f.stored.length+f.orders.length+quantity>10000)return fail('Инвентарь заполнен');
+        for(let i=0;i<quantity;i++)f.stored.push({id:f.nextId++,sku:item.id,finish:'sage'});
+        total+=item.price*quantity;
+      }else return fail('Неизвестный товар');
+    }
+    if(!Number.isSafeInteger(total)||total>500000||command.expectedTotal!==total)return fail('Стоимость изменилась. Проверь корзину снова');
+    if(source.money<total)return fail('Недостаточно денег');
+    next.money-=total;next.world.sequence[role]++;
+    addLedger(next,role,'expense','pets',total,'Лапки · '+units+' шт. · #'+command.sequence);
+    return done(next,'Покупка оплачена. Товары дома');
   }
   if(command.type==='pet_toy_buy'){
     if(place!=='petshop'||!at(source,role,stationById('petshop','pet-cash')))return fail('Подойди к кассе зоомагазина');

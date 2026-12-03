@@ -633,6 +633,7 @@ export type WorldCommand =
   | { type:'picnic_pack' | 'picnic_unpack'; kind:'meal'|'takeout'; item:string }
   | { type: 'close_storage'; station?: string }
   | { type: 'travel'; place: PlaceId; via?: string; dog?: boolean }
+  | {type:'pet_cart_pay';lines:BasketLine[];sequence:number;expectedMoney:number;expectedTotal:number}
   | {type:'pet_food_buy';product:string}
   | {type:'pet_toy_buy';product:string}
   | {type:'pet_furniture_buy';sku:string}
