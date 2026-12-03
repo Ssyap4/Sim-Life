@@ -852,10 +852,10 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(kind==='wardrobe'){
         getWorld().fittingCamera(role,fittingAngle,undefined,contextualOutfitChoices(place,role));
         const currentPieces=currentWardrobePieces(place,role);
-        const currentLook=contextualLook(place,role);
-        const custom=!!personal.equipped&&!personal.auto;
-        const savedMatch=!personal.auto?personal.saved?.find(saved=>saved.pieces.upper===currentPieces.upper&&saved.pieces.lower===currentPieces.lower&&saved.pieces.footwear===currentPieces.footwear):undefined;
-        const currentName=savedMatch?.name??(custom?'Собранный образ':catalog.find(([id])=>id===currentLook)?.[1]??'Исходный комплект');
+        const currentLook=catalog.find(([look])=>{const pieces=wardrobePiecesForLook(role,look);return pieces.upper===currentPieces.upper&&pieces.lower===currentPieces.lower&&pieces.footwear===currentPieces.footwear;})?.[0];
+        const samePieces=(pieces:ReturnType<typeof currentWardrobePieces>)=>pieces.upper===currentPieces.upper&&pieces.lower===currentPieces.lower&&pieces.footwear===currentPieces.footwear;
+        const savedMatch=personal.saved?.find(saved=>samePieces(saved.pieces));
+        const currentName=savedMatch?.name??(!currentLook?'Собранный образ':catalog.find(([id])=>id===currentLook)?.[1]??'Исходный комплект');
         const summary=element('div','wardrobe-112-current');
         const upperLook=wardrobePieceLook(role,'upper',currentPieces.upper)??'signature';
         const lowerLook=wardrobePieceLook(role,'lower',currentPieces.lower)??'signature';
@@ -880,8 +880,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
         }else if(wardrobeTab==='saved'){
           const saveRow=element('div','wardrobe-112-save');
-          const nameInput=element('input','wardrobe-112-name');nameInput.type='text';nameInput.maxLength=24;nameInput.value=wardrobeSaveName;nameInput.placeholder='Название комплекта';nameInput.oninput=()=>wardrobeSaveName=nameInput.value;
-          saveRow.append(nameInput,button('Сохранить',()=>send({type:'clothing_save',name:wardrobeSaveName}),!wardrobeSaveName.trim()||(personal.saved?.length??0)>=8));
+          const nameInput=element('input','wardrobe-112-name');nameInput.type='text';nameInput.maxLength=24;nameInput.value=wardrobeSaveName;nameInput.placeholder='Название комплекта';const saveButton=button('Сохранить',()=>send({type:'clothing_save',name:wardrobeSaveName}),!wardrobeSaveName.trim()||(personal.saved?.length??0)>=8);nameInput.oninput=()=>{wardrobeSaveName=nameInput.value;saveButton.disabled=!wardrobeSaveName.trim()||(personal.saved?.length??0)>=8;};
+          saveRow.append(nameInput,saveButton);
           options.append(saveRow);
           options.append(element('small','','Можно сохранить до восьми собственных сочетаний. Они останутся в гардеробе после перезапуска.'));
           for(const saved of personal.saved??[]){
@@ -930,7 +930,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
           if(!visible.length)options.append(element('small','','Ничего не найдено. Попробуй другую категорию или запрос.'));
           options.append(element('small','','Покупка комплекта открывает верх, низ и обувь. Дома их можно свободно сочетать между собой.'));
-          if(clothesCart.size)options.append(button('Перейти к кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
+          if(clothesCart.size)options.prepend(button('Перейти к кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
         }
       }else if(kind==='fitting'){
         const looks=catalog.filter(([id])=>id!=='signature'&&groupMatches(id,fittingGroup));
@@ -1312,12 +1312,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         petReceipt='Оплачено · '+formatRub(petPending.total);petPending=undefined;petConfirm=undefined;petCart.clear();if(location==='petshop')getWorld().impulseReceipt();
       }
       const newCatch=location==='lake'&&next.world.lake?.[role]?.catch&&!state?.world.lake?.[role]?.catch;
+      const wardrobeUnchanged=!!state&&current&&['wardrobe','clothes-rack','fitting','clothes-checkout'].includes(current.action.kind)&&JSON.stringify([state.world.wardrobe?.[role],state.money,contextualLook(state,role),contextualOutfitChoices(state,role)])===JSON.stringify([next.world.wardrobe?.[role],next.money,contextualLook(next,role),contextualOutfitChoices(next,role)]);
       state = next;
       if(!map.hidden&&mapKey!==mapStateKey())drawMap();
       if(newCatch){current=STATIONS.lake.find(s=>s.action.kind==='lake'&&s.action.facility==='fish'&&Math.hypot(s.approach.x-next.characters[role].x,s.approach.z-next.characters[role].z)<1)??STATIONS.lake.find(s=>s.id==='lake-fish-1')!;panel.hidden=false;panel.dataset.station=current.id;}
       if(current?.action.kind==='dev-studio'){const key=JSON.stringify([next.flagship.vlad.project,next.flagship.vlad.studio,next.education.characters.vlad.xp,next.activeShifts.vlad,next.careers.residents.vlad.shift,next.money,current.id,role]);if(key===devStudioKey)return;devStudioKey=key;}
       if(current?.action.kind==='salon'){if(current.id==='salon-reception'&&next.salon?.owned&&pending===null&&document.activeElement instanceof HTMLInputElement&&(document.activeElement.dataset.salonStudioName!==undefined||document.activeElement.dataset.salonProgramInput!==undefined))return;const key=JSON.stringify([next.salon,next.money,next.clock.day,Math.floor(clockMinutes(next.clock)/15),next.flagship.alina.clients,next.education.characters.alina.xp,next.world.sequence[role],current.id]);if(key===salonKey)return;salonKey=key;}
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
+      if(wardrobeUnchanged)return;
       if(current?.action.kind==='shelf'||current?.action.kind==='checkout'){if(marketKey===marketStateKey(next))return;}
       if(location==='electronics'&&current&&impulseKey===impulseStateKey(next))return;
       if(location==='petshop'&&current&&petKey===petStateKey(next))return;

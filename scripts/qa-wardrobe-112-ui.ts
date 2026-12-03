@@ -1,0 +1,37 @@
+import '../src/style.css';
+import '../src/mobile-polish.css';
+import '../src/mobile-ux-020.css';
+import '../src/district-minimal-021.css';
+import '../src/simourhome-059.css';
+import '../src/mobile-refinement-062.css';
+import '../src/mobile-ui-readability.css';
+import {createLocationUI} from '../src/locationUI';
+import {initialState} from '../src/shared/protocol';
+import {stationById,approachFor,type PlaceId,type WorldCommand} from '../src/shared/locations';
+import {applyWorld} from '../server/locations';
+import {currentWardrobePieces,outfitPrice,contextualLook} from '../src/shared/previewWardrobe';
+import type {World} from '../src/game/World';
+let state=initialState();state.money=100000;
+const panel=document.querySelector<HTMLElement>('#location-panel')!,map=document.querySelector<HTMLElement>('#map-panel')!;
+const world={closeStorage(){},previewSalonResult(){},fittingCamera(){}} as unknown as World;
+let commands:WorldCommand[]=[];
+const ui=createLocationUI(panel,map,()=>world,c=>{if(c.type==='close_storage'||c.type==='approach')return true;const r=applyWorld(state,'vlad',c);if(!r.ok)throw Error(r.reason);commands.push(c);state=r.state;queueMicrotask(()=>ui.refresh(state,'vlad'));return true;},()=>{},()=>{},()=>{},()=>false,()=>{});
+const visit=(place:PlaceId,id:string)=>{state=structuredClone(state);state.world.places.vlad=place;const station=stationById(place,id)!;Object.assign(state.characters.vlad,approachFor(station,'vlad'));ui.refresh(state,'vlad');ui.visit(station);};
+const click=(s:string)=>{const b=[...panel.querySelectorAll('button')].find(x=>x.textContent===s&&!x.disabled);if(!b)throw Error('Missing button '+s);b.click();};
+const check=(v:unknown,m:string)=>{if(!v)throw Error(m);};
+const rowClick=(s:string)=>{const row=[...panel.querySelectorAll('.wardrobe-112-item')].find(x=>x.textContent?.includes(s));const b=row?.querySelector('button');if(!b||b.disabled)throw Error('Missing item '+s);b.click();};
+const tick=()=>new Promise(r=>setTimeout(r,0));
+const size=()=>check([...panel.querySelectorAll('button,input,select')].every(e=>{const r=e.getBoundingClientRect();return !r.width||r.left>=-.5&&r.right<=innerWidth+.5;}),'Horizontal overflow');
+visit('clothing','clothes-vlad');
+Object.assign(window,{wardrobeQA:{
+ shelf(){size();click('Спорт');rowClick('Синяя олимпийка');check(state.money===100000,'Premature charge');size();},
+ fitting(){visit('clothing','clothes-fitting');click('Спорт');click('›');size();},
+ cash(){visit('clothing','clothes-cash');size();},
+ async buy(){const b=[...panel.querySelectorAll('button')].find(b=>b.textContent?.startsWith('Купить '));check(b,'Missing purchase');b!.click();await tick();check(state.money===100000-outfitPrice('trackNavy'),'Incorrect debit');check(state.world.wardrobe?.vlad.owned.includes('trackNavy'),'Not owned');},
+ async wardrobe(){visit('home','wardrobe-vlad');click('Верх');rowClick('Синяя олимпийка');await tick();check(currentWardrobePieces(state,'vlad').upper==='vlad-trackNavy-upper','Equip failed');check(currentWardrobePieces(state,'vlad').lower==='vlad-signature-lower','Other slot modified');size();},
+ search(){const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;field.focus();field.value='Си';field.dispatchEvent(new Event('input',{bubbles:true}));const n=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;check(document.activeElement===n&&n.value==='Си','Search focus');const next=structuredClone(state);next.clock.minute++;state=next;ui.refresh(state,'vlad');check(document.activeElement===n,'Snapshot interrupted search');},
+ async saved(){click('Мои образы');const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-name')!;field.focus();field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));const b=[...panel.querySelectorAll('button')].find(b=>b.textContent==='Сохранить')!;check(b.disabled,'Empty save enabled');field.value='Тест';field.dispatchEvent(new Event('input',{bubbles:true}));check(!b.disabled,'Save remained disabled');ui.refresh(structuredClone(state),'vlad');check(document.activeElement===field,'Name lost focus');b.click();await tick();check(state.world.wardrobe?.vlad.saved?.[0]?.name==='Тест','Save failed');size();},
+ async auto(){click('Авто');const sel=[...panel.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')==='Спортзал')!;sel.value='trackNavy';sel.dispatchEvent(new Event('change',{bubbles:true}));await tick();click('Включить автопереодевание');await tick();check(state.world.wardrobe?.vlad.auto,'Auto failed');const next=structuredClone(state);next.world.places.vlad='fitness';check(contextualLook(next,'vlad')==='trackNavy','Context failed');size();},
+ size
+}});
+document.body.dataset.ready='true';
