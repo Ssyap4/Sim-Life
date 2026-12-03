@@ -1,10 +1,10 @@
+import { loadSimbaModel } from './simbaModelFixture';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {readFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {SimbaRig} from '../../src/game/SimbaRig';
 import {PetActor} from '../../src/game/PetActor';
 import {homeToysFor,homeToyApproach} from '../../src/shared/pets';
@@ -58,8 +58,7 @@ test('a forged unowned toy routine never earns joy or preference; hunger interru
  runPetRoutines(s,0,501,new Set(['verdell']),()=>.99);assert.equal(p.routine?.kind,'eat');assert.equal(p.toyPreferences,undefined);
 });
 test('every purchased toy moves or changes its mechanism during distinct real dog and skinned-cat animations',async()=>{
- const bytes=readFileSync('src/assets/pets/simba.glb');
- const scene=(await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer,'')).scene;
+ const scene=await loadSimbaModel();
  const rig=new SimbaRig(scene),cat=new PetActor('simba',rig),dog=new PetActor('verdell');
  const state=initialState();grantStarterPetFurniture(state);
  const geom=petNavigationGeometry(placeObstacles('home',state.furnishing),HOME_FLOOR);

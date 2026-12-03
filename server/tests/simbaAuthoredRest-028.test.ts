@@ -1,9 +1,7 @@
+import { loadSimbaModel } from './simbaModelFixture';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
-import {resolve} from 'node:path';
 import * as THREE from 'three';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {initialState} from '../../src/shared/protocol';
 import {catPerchCandidates,currentCatPerch} from '../../src/shared/CatPerches';
 import {chooseCatRestPose,CAT_REST_POSES} from '../../src/shared/CatRestPoses';
@@ -12,10 +10,7 @@ import {SimbaRig} from '../../src/game/SimbaRig';
 
 /** Load the actual game model, with NO GPU or renderer on the weak host. */
 async function realSimba(){
-  const buffer=readFileSync(resolve('src/assets/pets/simba.glb'));
-  const gltf=await new GLTFLoader().parseAsync(
-    buffer.buffer.slice(buffer.byteOffset,buffer.byteOffset+buffer.byteLength),'');
-  const rig=new SimbaRig(gltf.scene);
+  const rig=new SimbaRig(await loadSimbaModel());
   return {actor:new PetActor('simba',rig),rig};
 }
 

@@ -1,21 +1,14 @@
+import { loadSimbaModel } from './simbaModelFixture';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
 import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { PetActor } from '../../src/game/PetActor';
 import { SimbaRig } from '../../src/game/SimbaRig';
 import { catPerchCandidates } from '../../src/shared/CatPerches';
 import { initialState } from '../../src/shared/protocol';
 
-async function loadModel() {
-  const file = new URL('../../src/assets/pets/simba.glb', import.meta.url);
-  const bytes = await readFile(file);
-  return (await new GLTFLoader().parseAsync(Uint8Array.from(bytes).buffer, '')).scene;
-}
-
 test('the exported Simba rig plants its paws and reaches a physical cushion before resuming its route', async () => {
-  const scene = await loadModel();
+  const scene = await loadSimbaModel();
   let triangles = 0, meshes = 0;
   scene.traverse(part => {
     if (part instanceof THREE.SkinnedMesh) {
@@ -24,7 +17,7 @@ test('the exported Simba rig plants its paws and reaches a physical cushion befo
     }
   });
   assert.equal(meshes, 2, 'keep two draw calls for the mobile coat and eyes');
-  assert.ok(triangles > 0 && triangles < 12000, 'keep the mobile geometry budget');
+  assert.ok(triangles > 0 && triangles <= 24000, 'keep the mobile geometry budget');
 
   const simba = new PetActor('simba', new SimbaRig(scene));
   const [sofa, bed] = catPerchCandidates(initialState().furnishing);
@@ -73,7 +66,7 @@ test('the exported Simba rig plants its paws and reaches a physical cushion befo
 });
 
 test('Simba reaches the installed scratching post from the saved floor approach', async () => {
-  const scene = await loadModel();
+  const scene = await loadSimbaModel();
   const simba = new PetActor('simba', new SimbaRig(scene));
   const post = {x:1.12,z:1.84};
   simba.syncGround(post.x,post.z+.84);

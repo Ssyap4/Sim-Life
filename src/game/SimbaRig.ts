@@ -43,6 +43,7 @@ export class SimbaRig {
   private readonly jaw: THREE.Bone;
   private readonly ears: THREE.Bone[];
   private readonly eyes: THREE.Bone[];
+  private readonly lids: { weights: number[]; index: number }[][] = [[], []];
   private readonly tail: THREE.Bone[];
   private readonly feet: Leg[];
   private readonly scratchTarget = new THREE.Vector3();
@@ -66,6 +67,12 @@ export class SimbaRig {
       if (object instanceof THREE.SkinnedMesh) {
         // The bounding sphere includes the extended tail and crouched limbs.
         object.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,.42,-.27),1.4);
+        const weights=object.morphTargetInfluences;
+        if(!weights)return;
+        for(const [side,name] of ['BlinkL','BlinkR'].entries()){
+          const index=object.morphTargetDictionary?.[name];
+          if(index!==undefined)this.lids[side].push({weights,index});
+        }
       }
     });
   }
@@ -102,8 +109,13 @@ export class SimbaRig {
     }
     for(let i=0;i<2;i++){
       this.ears[i].rotation.copy(ears[i].rotation);
-      // Procedural facial controls remain active on the imported GLB rig.
-      this.eyes[i].scale.y=THREE.MathUtils.clamp(eyes[i].scale.y*(1-.42*loaf),.05,1);
+      const aperture=THREE.MathUtils.clamp(eyes[i].scale.y*(1-.42*loaf),.05,1);
+      const lids=this.lids[i];
+      if(lids.length){
+        // The socket keeps its size. The upper and lower skin rolls follow
+        // the closing aperture, and the iris retreats with the same morph.
+        for(const {weights,index} of lids)weights[index]=(1-aperture)/.95;
+      }else this.eyes[i].scale.y=aperture;
     }
     for(const [index,limb] of this.feet.entries()){
       const gait=samplePetStride(distance,.49,.64,limb.offset,.074,this.strideProbe);

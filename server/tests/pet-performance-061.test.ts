@@ -1,8 +1,7 @@
+import { loadSimbaModel } from './simbaModelFixture';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {readFileSync} from 'node:fs';
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {PetActor} from '../../src/game/PetActor';
 import {SimbaRig} from '../../src/game/SimbaRig';
 import {PET_PERFORMANCES,newPetPerformance,samplePetPerformance} from '../../src/game/PetPerformance';
@@ -33,8 +32,7 @@ test('new performances have different time-varying joint channels and neutral bo
  }
 });
 test('all new gestures animate actual rigs without moving the navigation root or accumulating rotations',async()=>{
- const b=readFileSync('src/assets/pets/simba.glb');
- const scene=(await new GLTFLoader().parseAsync(Uint8Array.from(b).buffer,'')).scene;
+ const scene=await loadSimbaModel();
  for(const id of ['verdell','simba'] as const){
   const pet=new PetActor(id,id==='simba'?new SimbaRig(scene):undefined);
   pet.setAmbient({satiety:90,energy:90,happiness:90,bond:80,bowl:1,personNearby:false});
