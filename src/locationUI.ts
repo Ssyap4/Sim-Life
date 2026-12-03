@@ -209,7 +209,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   function openMap() {
     if(!state)return;close();carIntent=null;
     if(!map.hidden){closeMap();return;}
-    mapMode=returnByCar(state,role)?'car':'walk';mapFilter='all';mapMini=role==='alina'&&carApproachAvailable(state,role,true);map.hidden=false;drawMap();map.scrollTop=0;
+    mapMode=returnByCar(state,role)?'car':'walk';mapFilter='all';mapMini=role==='alina'&&carApproachAvailable(state,role,true);map.hidden=false;drawMap();map.scrollTop=0;map.dispatchEvent(new CustomEvent('soh-guide',{bubbles:true,detail:'map'}));
   }
 
   function change(id: string, delta: number) {
@@ -1308,6 +1308,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       }
       if (station.action.kind === 'fridge' || station.action.kind === 'cupboard') getWorld().openStorage(station.id);
       draw();
+      const topic=station.action.kind==='garden'?'garden':station.action.kind==='garden-shop'?'garden-shop':location==='education'?'education-center':undefined;
+      if(topic)panel.dispatchEvent(new CustomEvent('soh-guide',{bubbles:true,detail:topic}));
     }
   return {
     openMap, closeMap, close, go,

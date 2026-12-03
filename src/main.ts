@@ -1,3 +1,4 @@
+import {GuideSeen,guideNotice,todayNotices,progressNotices,familyPurchaseNotices,partnerRideNotice,type GuideTopic} from './shared/firstSteps';
 import {spaDryLook} from './shared/spa';
 import {isSnowAction,snowActivity,snowWeather,SNOW_MENU,type SnowMenuItem,snowCues,type SnowAction} from './shared/snowValley';
 import { GARDEN_RECEIPT } from './shared/garden';
@@ -304,7 +305,7 @@ const statusEl = document.querySelector<HTMLDivElement>('#status')!;
 const messageEl = document.querySelector<HTMLDivElement>('#message')!;
 const notifications=createNotifications(messageEl,document.querySelector<HTMLElement>('#notice-history')!,document.querySelector<HTMLButtonElement>('#notice-bell')!,target=>{
   actionsEl.hidden=true;locationUI.close();computer.close();phone.close();
-  if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else phone.open(target);
+  if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else if(target==='skills')skillsPanel.open();else if(target==='map')locationUI.openMap();else phone.open(target);
 });
 const noticeQuietOverlays = ['#phone-overlay', '#computer-overlay', '#needs-panel', '#skills-overlay']
   .map(selector => document.querySelector<HTMLElement>(selector)!);
@@ -402,6 +403,16 @@ function taskEcho(role:CharacterId,message:string){const last=lastTaskNotice.get
 function notify(message:string,options:Omit<NoticeInput,'message'>={}):void{
   if(active)notifications.push({message,...options});
 }
+const guideSeen=new GuideSeen((()=>{try{return localStorage;}catch{return undefined;}})());
+function firstGuide(topic:GuideTopic){
+ if(!state||!active||!guideSeen.once(state,active,'topic:'+topic))return;
+ notifications.push(guideNotice(topic,state,active));
+}
+function showToday(s:GameState){
+ if(!active)return;
+ for(const n of todayNotices(s))if(guideSeen.once(s,active,n.key!))notifications.push(n);
+}
+app.addEventListener('soh-guide',event=>firstGuide((event as CustomEvent<GuideTopic>).detail));
 const criticalNeeds=new Set<string>();
 function checkCriticalNeeds(household:GameState){
  if(!active)return;
@@ -1119,7 +1130,7 @@ const skillsPanel = createSkillsPanel(document.querySelector<HTMLElement>('#skil
   () => state && active ? {state, role:active} : null,skill=>active&&skill===(active==='alina'?'practical':'technology')?openEducation('practice'):openEducation('overview',undefined,skill));
 skillsBtn.addEventListener('click',()=>{
   photoSession++;photoPanel.hidden=true;
-  toggleNeeds(false); actionsEl.hidden=true; phone.close(); computer.close(); skillsPanel.open();
+  toggleNeeds(false); actionsEl.hidden=true; phone.close(); computer.close(); skillsPanel.open();firstGuide('skills');
 });
 const careerHUD = createCareerHUD(document.querySelector<HTMLElement>('#career-hud')!,command=>net.career(command),()=>phone.open('career'),{answer:(nonce,choice)=>net.answerHomeJob(nonce,choice),leave:()=>net.leaveJobEarly()});
 const computer = createComputerUI(document.querySelector<HTMLElement>('#computer-overlay')!, {
@@ -1242,7 +1253,7 @@ const net = new LiveConnection({
     petsBtn.disabled = false;
     actionsEl.hidden = true;
     world.setActive(role);
-    render(true);
+    render(true);showToday(household);
     if(reconnecting){notifications.resolve('disconnect');notify('Связь восстановлена',{title:'Снова вместе',kind:'success',key:'reconnect'});}
     const unread=unreadMessages(household,role);if(unread.length)notify('Непрочитанных: '+unread.length,{title:'Семейная переписка',target:'messages',key:'family-message'});
   },
@@ -1257,10 +1268,10 @@ const net = new LiveConnection({
   },
   onSnapshot(household) {
     if (!state || household.revision >= state.revision) {
-      const milestones = active ? household.education.characters[active].events.filter(event => event.milestone) : [];
-      const last = milestones.at(-1);
-      const known = active && state?.education.characters[active].events.some(event =>
-        event.milestone && event.at === last?.at && event.title === last?.title);
+      const achievements=state&&active?progressNotices(state,household):[];
+      const purchases=state&&active?familyPurchaseNotices(state,household):[];
+      const partnerRide=state&&active?partnerRideNotice(state,household,active):undefined;
+      const changedDay=state?.clock.day!==household.clock.day;
       const healthMessages:string[]=[];
       if(state&&active){const before=humanHealth(state,active).illness,after=humanHealth(household,active).illness;if(!before&&after)healthMessages.push('Недомогание · открой «Добрый доктор»');else if(before&&!after)healthMessages.push('Ты выздоровел(а)!');for(const id of PET_IDS){const old=petHealth(state,id).illness,next=petHealth(household,id).illness;if(!old&&next)healthMessages.push(PETS[id].name+' плохо себя чувствует');else if(old&&!next)healthMessages.push(PETS[id].name+' выздоровел');}}
       const incoming=active?unreadMessages(household,active).filter(x=>x.id>=(state?.familyMessages?.nextId??1)):[];
@@ -1268,7 +1279,9 @@ const net = new LiveConnection({
       if(active&&household.world.places[active]!=='home')closeCatPlay();
       render();
       if(incoming.length&&!phone.messagingOpen()){const last=incoming.at(-1)!;notify(last.text.slice(0,100),{title:'Сообщение · '+names[last.from],target:'messages',key:'family-message:'+last.id});}
-      if (last && !known) notify(last.title);
+      for(const notice of [...achievements,...purchases])notifications.push(notice);
+      if(partnerRide)notifications.push(partnerRide);
+      if(changedDay)showToday(household);
       for(const message of healthMessages)notify(message);
       marketUI.refresh(household);
       jobsUI.refresh(household);
@@ -1345,7 +1358,7 @@ const net = new LiveConnection({
     const updates = messages.filter(message => !message.includes(PAYMENT_REMINDER_PREFIX));
     if (!updates.length) return;
     phone.billingMessages(updates);
-    for(const message of updates)notify(message);
+    for(const message of updates)if(message.startsWith('🎉 Сегодня:')){if(state)showToday(state);}else notify(message,message.includes('Телефон → События')?{important:true}:{});
   },
   onReadyFoodSpoiled(message) {
     notify(message,{title:'Еда испортилась',kind:'warning'});
@@ -1364,11 +1377,11 @@ const net = new LiveConnection({
   onStoreEvent(role,message) {
     if(role===active)subtleHaptic('confirm');
     statusEl.textContent=message;
-    notify(message,{title:'Покупки и доставка',kind:'success'});
+    if(role===active)notify(message,{title:'Покупки и доставка',kind:'success'});
   },
   onJobEvent(_role,_outcome,message) {
     statusEl.textContent=message;
-    notify(message,{title:_outcome==='started'?'Рабочая смена':'Результат работы',kind:_outcome==='started'?'info':'success'});
+    notify(message,{title:names[_role]+' · '+(_outcome==='started'?'Рабочая смена':'Результат работы'),kind:_outcome==='started'?'info':'success',important:_outcome!=='started',target:'career'});
   },
   onPetEvent(_role, _pet, _action, message) {
     if(_action==='treat'||_action==='fishTreat')world.showPetTreat(_pet);
@@ -1443,6 +1456,7 @@ const net = new LiveConnection({
         feedback.show(role,previous.label,effects);
         statusEl.textContent=message;
         if(role===active&&message.includes('✨ Желание исполнено'))notify(message.slice(message.indexOf('✨ Желание исполнено')),{title:'Желание исполнено',kind:'success'});
+        else if(!previous.automatic&&previous.material)notify(previous.material.title,{title:names[role]+' · обучение завершено',kind:'success',important:true,target:'education',key:'study-done:'+taskId});
         else if(role===active&&!previous.automatic)notify(message,{title:'Действие завершено',kind:'success'});
       }
       tasks.delete(role);
@@ -1671,7 +1685,7 @@ function openPetActions(pet: PetId | null = null): void {
       }
       return sent;
     },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);},()=>{actionsEl.hidden=true;const winter=world.place==='snow-valley';const station=stationById(winter?'snow-valley':'resort',winter?'snow-pets':'resort-pets');if(station)locationUI.visit(station);});
-  if(pet)appendFeedingInstall(actionsEl,pet);
+  if(pet){appendFeedingInstall(actionsEl,pet);firstGuide('pets');}
 }
 
 function appendFeedingInstall(container:HTMLElement,pet:PetId){

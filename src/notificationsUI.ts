@@ -8,14 +8,14 @@ export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HT
  const button=(label:string,action:()=>void)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;};
  const go=(target:NoticeTarget,live:boolean)=>{close();if(live)dismiss();navigate(target);};
  function card(n:Notice,live:boolean){
-  const el=document.createElement('article');el.className='notice-card';el.dataset.kind=n.kind;
+  const el=document.createElement('article');el.className='notice-card';el.dataset.kind=n.kind;if(n.important)el.dataset.important='true';
   const symbol=document.createElement('span');symbol.className='notice-symbol';symbol.textContent=icons[n.kind];
   const body=document.createElement('div');body.className='notice-body';
   const title=document.createElement('strong');title.textContent=n.title;
   const detail=document.createElement('p');detail.textContent=n.message;detail.title=n.message;
   body.append(title,detail);
   if(!live){const time=document.createElement('small');time.textContent=new Date(n.time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});body.append(time);}
-  if(n.target){el.dataset.action='true';const target=n.target;const b=button(({finance:'К платежам',health:'Здоровье',pets:'К питомцам',needs:'Потребности',events:'К событиям',holidays:'К праздникам',delivery:'К доставке',autonomy:'К желаниям',messages:'К переписке'})[target],()=>go(target,live));b.className='notice-link';body.append(b);}
+  if(n.target){el.dataset.action='true';const target=n.target;const b=button(({finance:'К платежам',health:'Здоровье',pets:'К питомцам',needs:'Потребности',events:'К событиям',holidays:'К праздникам',delivery:'К доставке',autonomy:'К желаниям',messages:'К переписке',skills:'К навыкам',education:'К обучению',career:'К карьере',map:'К карте'})[target],()=>go(target,live));b.className='notice-link';body.append(b);}
   el.append(symbol,body);
   if(live){const x=button('×',dismiss);x.className='notice-close';x.setAttribute('aria-label','Закрыть уведомление');el.append(x);}
   return el;
@@ -26,7 +26,7 @@ export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HT
   for(const n of queue.history)list.append(card(n,false));
  }
  function schedule(){cancelTimer();if(current&&!suspended&&!document.hidden&&history.hidden)timer=window.setTimeout(dismiss,noticeDuration(current));}
- const routine=(n:Notice)=>n.kind==='info'||n.kind==='success';
+ const routine=(n:Notice)=>!n.important&&(n.kind==='info'||n.kind==='success');
  function pump(){if(current||suspended||document.hidden||!history.hidden||quiet&&queue.pending[0]&&routine(queue.pending[0]))return;current=queue.take();root.replaceChildren();if(!current)return;root.append(card(current,true));schedule();}
  function dismiss(){cancelTimer();current=undefined;root.replaceChildren();pump();}
  function close(){history.hidden=true;root.hidden=false;bell.setAttribute('aria-expanded','false');schedule();pump();}

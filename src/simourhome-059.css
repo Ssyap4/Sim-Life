@@ -218,3 +218,9 @@
 @media (max-width:640px) and (orientation:portrait){
  #app:has(:is(#phone-overlay,#computer-overlay):not([hidden])) #message.notice-stack{top:calc(max(10px,env(safe-area-inset-top)) + 64px);max-height:calc(60dvh - 64px)}
 }
+
+/* Compact priority cards retain readable text even over phone/PC overlays. */
+#app .notice-card[data-important=true]{border-left-color:#4b8c81;background:#fffef8}
+#app #message .notice-card[data-important=true] .notice-body p{display:block;-webkit-line-clamp:unset;overflow:visible}
+#app #message .notice-card[data-important=true][data-action=true] .notice-body{display:block}
+#app #message .notice-card[data-important=true] .notice-link{max-width:none;margin-top:3px}

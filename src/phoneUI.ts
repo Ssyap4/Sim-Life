@@ -579,6 +579,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(next==='delivery') openDelivery(view.state);
     if(next==='jobs') openJobs(view.state,view.role);
     refresh(true);
+    if(next==='career'||next==='education')root.dispatchEvent(new CustomEvent('soh-guide',{bubbles:true,detail:next==='career'?'career':'academy'}));
   }
 
   function close() { cancelWellnessPurchase();clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;closeApps(); root.hidden=true; app=null; }

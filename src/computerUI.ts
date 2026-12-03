@@ -218,6 +218,7 @@ export function createComputerUI(root: HTMLElement, callbacks: Callbacks) {
       }
     }
     preview();refresh();
+    if(next==='career'||next==='study')root.dispatchEvent(new CustomEvent('soh-guide',{bubbles:true,detail:next==='career'?'career':'academy'}));
   }
 
   function gameCard(game:ComputerGame,role:CharacterId,stars:ReadonlyArray<string>){
