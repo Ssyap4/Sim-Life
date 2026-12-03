@@ -1429,7 +1429,8 @@ export class World {
           ['deskJournal','deskGames','vladOrder','vladStudy','alinaStudy','alinaConsult'].includes(command.action)){
           actor.setFurniturePose('work',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw,this.placedDeskKeys(home.furnitureId));
         }else actor.faceTowards(new THREE.Vector3(pose.x,0,pose.z));
-        if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);return;}
+        if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){actor.finishActivity();actor.playResortDrink(command.type==='cook'?0x9b6332:0x75462f,true);return;}
+        if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe, true);return;}
         if(command.type==='eat'||command.type==='eat_takeout'){
           const table=this.household?.furnishing.placed.find(i=>i.id===home.furnitureId);
           const info=table&&FURNITURE_BY_ID.get(table.sku);
@@ -1483,7 +1484,7 @@ export class World {
       } else if (command.type === 'read_book' || study?.channel === 'book' || shelfReading) actor.playDomesticActivity('read');
       else if (study?.channel === 'practice') actor.playStudyWorkbook();
       else if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){actor.finishActivity();actor.playResortDrink(command.type==='cook'?0x9b6332:0x75462f,true);}
-      else if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe);}
+      else if(command.type==='eat'&&command.drinkSeat){actor.playActivity('eat',undefined,command.recipe,true);}
       else if(station==='table'&&(command.type==='eat'||command.type==='eat_takeout')){
         const dish=command.type==='eat_takeout'?command.item:command.recipe;
         const plate=this.showMeal(role,seat.position.x+(role==='vlad'?-.59:.59),DINING_TOP+.014,seat.position.z,dish);
@@ -4083,7 +4084,7 @@ export class World {
       const visit=courierVisit(this.household.world,this.neighborMinute);
       if(this.place==='home'){
         this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
-        this.cleaner.update(this.household.cleaning,this.visualSeconds);
+        this.cleaner.update(this.household.cleaning,this.visualSeconds,this.neighborMinute-gameMinutes(this.household.clock));
         if(this.cleaner.root.visible)this.neighborBodies.push({position:{x:this.cleaner.root.position.x,z:this.cleaner.root.position.z},clearance:.62,person:true,moving:this.household.cleaning?.phase==='walking'||this.household.cleaning?.phase==='leaving'});
       }
       else if(this.place==='district')this.neighborBodies=this.neighbors.update(this.neighborMinute,this.camera,visit?COURIER_INDEX:-1,visit??undefined);
@@ -4637,10 +4638,10 @@ export class World {
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('home118QA')==='1'){
       const v=this.canvas.dataset.home118View;
-      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>={bed:{target:[-7.5,1.3,-5.7],eye:[-3.8,4.0,-2.8]},lamps:{target:[-6.97,.85,-6.2],eye:[-5.0,3.8,-2.7]},desk:{target:[7.2,1.55,-6.8],eye:[7.3,3.25,-2.7]},spare:{target:[-9.15,1.65,.25],eye:[-5.6,2.7,.45]},wing:{target:[15.1,1.4,.65],eye:[9.6,6.8,3.7]}};
+      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>={bed:{target:[-7.5,1.3,-5.7],eye:[-3.8,4.0,-2.8]},lamps:{target:[-6.97,1.05,-6.65],eye:[-6.97,3.35,-1.7]},desk:{target:[7.2,1.9,-6.8],eye:[7.2,2.1,-3.6]},spare:{target:[-9.15,1.65,.25],eye:[-5.6,2.7,.45]},wing:{target:[15.1,1.4,.65],eye:[9.6,6.8,3.7]}};
       const view=v?views[v]:undefined;
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
-      if(v==='cleaner'&&this.cleaner.root.visible){const p=this.cleaner.root.position;this.controls.target.set(p.x,.92,p.z);this.camera.position.set(p.x+2.3,2.8,p.z+3.1);this.camera.lookAt(this.controls.target);}
+      if(v?.startsWith('cleaner')&&this.cleaner.root.visible){const p=this.cleaner.root.position;this.controls.target.set(p.x,.85,p.z);const yaw=this.cleaner.root.rotation.y;const offset=new THREE.Vector3(v==='cleaner-side'?2.8:1.75,2.0,v==='cleaner-side'?.2:2.9).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);this.camera.position.copy(p).add(offset);this.camera.lookAt(this.controls.target);}
       this.canvas.dataset.cleaningQA=JSON.stringify({visible:this.cleaner.root.visible,phase:this.household?.cleaning?.phase,position:this.cleaner.root.position.toArray(),glow:bedsideGlow.emissiveIntensity});
     }
     if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.parkingQA){const mini=this.canvas.dataset.parkingQA==='mini';this.controls.target.set(mini?17.15:15.65,.72,8.63);this.camera.position.set(mini?13.5:15.65,mini?4.8:10.4,mini?3.8:-4.7);this.camera.lookAt(this.controls.target);this.canvas.dataset.parkingVisible=JSON.stringify({family:this.familyCar.visible,mini:this.miniCar.visible});}

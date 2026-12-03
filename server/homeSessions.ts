@@ -239,9 +239,13 @@ export function createHomeSessions(hooks: Hooks) {
       planWalk(origin, to, placeObstacles('home',hooks.state().furnishing,undefined,hooks.state().garden?.installed), HOME_WORLD_FLOOR);
     if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){
       const station=command.type==='brew_coffee'?command.seat!:command.drinkSeat!;
-      if(station==='table'&&hooks.state().furnishing.soldFixtures?.includes('table'))return null;
-      const pickup=walk(from,command.type==='cook'?KITCHEN_WORK.tea.position:KITCHEN_WORK.coffee.position),onward=pickup&&walk(pickup.path.at(-1)??pickup.from,homeSeat(station,role).approach);
-      return pickup&&onward&&{station,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:6500};
+      const state=hooks.state(),id=command.furnitureId;
+      if(id===undefined&&state.furnishing.soldFixtures?.includes(station as 'sofa'|'officeChair'|'table'))return null;
+      const seat=id===undefined?null:station==='table'?diningLocation(state,role,id):furnitureUseLocation(state,role,id,station==='sofa'?'sofaRest':'officeChairSit');
+      if(id!==undefined&&(!seat||station==='table'&&(!('seated' in seat)||!seat.seated)))return null;
+      const pickup=walk(from,command.type==='cook'?KITCHEN_WORK.tea.position:KITCHEN_WORK.coffee.position),onward=pickup&&walk(pickup.path.at(-1)??pickup.from,seat?(seat.route.path.at(-1)??seat.route.from):homeSeat(station,role).approach);
+      if(!pickup||!onward)return null;
+      return {station:seat?'furniture':station,...(seat?{furnitureId:seat.item.id,chairId:'chairId' in seat&&typeof seat.chairId==='number'?seat.chairId:undefined,furniturePose:seat.pose,furnitureSeat:true}:{}),route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:6500};
     }
     if(command.type==='serve_work_coffee'||command.type==='serve_work_drink'){const route=workCoffeeRoute(hooks.state(),role,command.type==='serve_work_drink');return route&&{...route,station:'workCoffee'};}
     if(command.type==='vanity_care'){if(role==='alina'&&bathCare(command.care)){const route=walk(from,BATH_FIXTURES.bathtub.approach);return route&&{route,station:'bathtub'};}if(role==='vlad'){const route=walk(from,BATH_FIXTURES.basin.approach);return route&&{route,station:'basin'};}if(role!=='alina')return null;const route=walk(from,points.vanity);return route&&{route,station:'furniture',vanityCare:command.care,furniturePose:{x:points.vanity.x-.88,y:-.28,z:points.vanity.z,yaw:-Math.PI/2},furnitureSeat:true};}

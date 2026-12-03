@@ -15,7 +15,7 @@ import { computerDevice, computerResource } from '../src/shared/computer';
 import { GAME_BY_ID, VIDEO_CLIPS, isVideoClipId } from '../src/shared/computerGames';
 import { completeComputerGame, completeComputerVideo } from './computers';
 import { taskAccessError } from '../src/shared/serviceAccess';
-import { FURNITURE_ACTIONS, furnitureSource, furnitureUseLocation, diningLocation, isTvFurnitureAction, isComputerFurnitureAction, type FurnitureUseCommand } from '../src/shared/furnitureUse';
+import { FURNITURE_ACTIONS, readyDrinkSeatDenial, furnitureSource, furnitureUseLocation, diningLocation, isTvFurnitureAction, isComputerFurnitureAction, type FurnitureUseCommand } from '../src/shared/furnitureUse';
 import { FURNITURE_BY_ID } from '../src/shared/furniture';
 import {isSpaAction,SPA_ACTIVITIES} from '../src/shared/spa';
 import {GROOM_SERVICES,isGroomAction} from '../src/shared/grooming';
@@ -205,24 +205,24 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
   if(command.type==='serve_work_drink'&&Number.isSafeInteger(command.shiftStart)&&Number(command.shiftStart)>=0&&isHomeDrink(command.recipe))return {command:{type:'serve_work_drink',shiftStart:Number(command.shiftStart),recipe:command.recipe as RecipeId},label:'☕ Принести напиток работающему партнёру',durationMs:7000,resource:'workDrink'};
   if(command.type==='serve_work_coffee'&&Number.isSafeInteger(command.shiftStart)&&Number(command.shiftStart)>=0&&validCoffeeOrder(command.blend,command.drink))return {command:{type:'serve_work_coffee',shiftStart:Number(command.shiftStart),blend:command.blend,drink:command.drink as CoffeeDrink|undefined},label:'☕ Принести кофе работающему партнёру',durationMs:7000,resource:'kitchen'};
   if (command.type === 'brew_coffee') {
-    if (!validCoffeeOrder(command.blend,command.drink)||command.seat!==undefined&&command.seat!=='table'&&command.seat!=='yardTable') return null;
+    if (!validCoffeeOrder(command.blend,command.drink)||command.seat!==undefined&&!isDrinkSeat(command.seat)||command.furnitureId!==undefined&&(!Number.isSafeInteger(command.furnitureId)||!command.seat||command.seat==='yardTable')) return null;
     const blend = command.blend;
-    return { command: { type: 'brew_coffee', blend,drink:command.drink as CoffeeDrink|undefined,...(command.seat==='table'||command.seat==='yardTable'?{seat:command.seat}:{}) }, label: '☕ Готовим ' + (command.drink??GROCERIES[blend].name),
-      durationMs: command.seat?25_000:command.drink?18_000:12_000, resource: 'kitchen' };
+    return { command: { type: 'brew_coffee', blend,drink:command.drink as CoffeeDrink|undefined,...(isDrinkSeat(command.seat)?{seat:command.seat}:{}),...(typeof command.furnitureId==='number'?{furnitureId:command.furnitureId}:{}) }, label: '☕ Готовим ' + (command.drink??GROCERIES[blend].name),
+      durationMs: command.seat?45_000:command.drink?18_000:12_000, resource: 'kitchen' };
   }
   if (command.type === 'cook' || command.type === 'eat') {
     const id = command.recipe;
     if (typeof id !== 'string' || !own(RECIPES, id)) return null;
     const recipe = id as RecipeId;
     const grill = isGrillRecipe(recipe);
-    if(command.drinkSeat!==undefined&&(command.type!=='eat'&&!(command.type==='cook'&&recipe==='blackTeaCup'&&(command.drinkSeat==='table'||command.drinkSeat==='yardTable')&&command.furnitureId===undefined)||!isHomeDrink(recipe)||!isDrinkSeat(command.drinkSeat)||(command.furnitureId!==undefined&&(!Number.isSafeInteger(command.furnitureId)||command.drinkSeat==='yardTable'))))return null;
+    if(command.drinkSeat!==undefined&&(command.type!=='eat'&&!(command.type==='cook'&&recipe==='blackTeaCup'&&isDrinkSeat(command.drinkSeat))||!isHomeDrink(recipe)||!isDrinkSeat(command.drinkSeat)||(command.furnitureId!==undefined&&(!Number.isSafeInteger(command.furnitureId)||command.drinkSeat==='yardTable'))))return null;
     const drinkSeat=isDrinkSeat(command.drinkSeat)?command.drinkSeat:undefined;
     return {
       command: { type: command.type, recipe,
-        ...(command.type==='eat'&&typeof command.furnitureId==='number'?
+        ...((command.type==='eat'||!!drinkSeat)&&typeof command.furnitureId==='number'?
           {furnitureId:command.furnitureId}:{}),...(drinkSeat?{drinkSeat}:{}) },
       label: (command.type === 'cook' ? '🍳 Готовим: ' : isHomeDrink(recipe)?'☕ Пьём: ':'🍽️ Едим: ') + RECIPES[recipe].name,
-      durationMs: command.type==='cook'&&drinkSeat?25_000:command.type === 'cook' ? cookingSeconds(recipe)*1000 : MEAL_EAT_SECONDS*1000,
+      durationMs: drinkSeat?45_000:command.type === 'cook' ? cookingSeconds(recipe)*1000 : MEAL_EAT_SECONDS*1000,
       resource: command.type === 'cook' ? grill ? 'grill' : 'kitchen' : drinkSeat&&typeof command.furnitureId==='number'?'furniture:'+command.furnitureId:drinkSeat==='officeChair'?'officeChair':null,
     };
   }
@@ -418,16 +418,19 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
   if(command.type==='serve_work_drink')return finishWorkDrink(state,role,command);
   if(command.type==='serve_work_coffee')return finishWorkCoffee(state,role,command);
     if (command.type === 'brew_coffee'){
-    if(command.seat==='table'&&state.furnishing.soldFixtures?.includes('table'))return {ok:false,reason:'Обеденный стол недоступен'};
+    if(command.seat){const denial=readyDrinkSeatDenial(state,role,command.seat,command.furnitureId);if(denial)return {ok:false,reason:denial};}
+    const seat=command.seat&&command.furnitureId!==undefined?(command.seat==='table'?diningLocation(state,role,command.furnitureId):furnitureUseLocation(state,role,command.furnitureId,command.seat==='sofa'?'sofaRest':'officeChairSit')):null;
     const result=brewCoffee(state,role,command.blend,command.drink);
-    if(result.ok&&command.seat){Object.assign(result.state.characters[role],homeSeat(command.seat,role).approach,{pose:'sit'});addDirtyDish(result.state.dirtyDishes,command.seat);}
+    if(result.ok&&command.seat){Object.assign(result.state.characters[role],seat?(seat.route.path.at(-1)??seat.route.from):homeSeat(command.seat,role).approach,{pose:'sit'});addDirtyDish(result.state.dirtyDishes,command.seat==='yardTable'?'yardTable':'table');}
     return result;
   }
   if(command.type==='cook'&&command.drinkSeat){
-    if(command.recipe!=='blackTeaCup'||state.world.places[role]!=='home'||command.drinkSeat==='table'&&state.furnishing.soldFixtures?.includes('table'))return {ok:false,reason:'Место для чаепития недоступно'};
+    const denial=readyDrinkSeatDenial(state,role,command.drinkSeat,command.furnitureId);if(command.recipe!=='blackTeaCup'||denial)return {ok:false,reason:denial??'Место для чаепития недоступно'};
     const prepared=applyFoodAction(state,role,{type:'cook',recipe:command.recipe});
     if(!prepared.ok)return prepared;
-    return applyFoodAction(prepared.state,role,{type:'eat',recipe:command.recipe,drinkSeat:command.drinkSeat},Math.random,true);
+    const result=applyFoodAction(prepared.state,role,{type:'eat',recipe:command.recipe,drinkSeat:command.drinkSeat},Math.random,true);
+    if(result.ok&&command.furnitureId!==undefined){const seat=command.drinkSeat==='table'?diningLocation(state,role,command.furnitureId):furnitureUseLocation(state,role,command.furnitureId,command.drinkSeat==='sofa'?'sofaRest':'officeChairSit');if(seat)Object.assign(result.state.characters[role],seat.route.path.at(-1)??seat.route.from,{pose:'sit'});}
+    return result;
   }
   return applyFoodAction(state, role, { type: command.type, recipe: command.recipe });
 }

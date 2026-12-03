@@ -50,7 +50,10 @@ try{
  for(let i=0;i<60&&files.load().cleaning?.phase!=='cleaning';i++)await step(2);
  assert.equal(files.load().cleaning.phase,'cleaning');
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.cleaningQA??'{}').visible,undefined,{timeout:30000});
- await view('cleaner');await delay(500);await shot('04-cleaner-motion');
+ await view('cleaner');await delay(600);await shot('04-cleaner-motion');await view('cleaner-side');await delay(550);await shot('04-cleaner-side-motion');
+ // Check a second working position, then a different room.
+ const first=files.load().cleaning.position;for(let i=0;i<35;i++){await step(2);const a=files.load().cleaning;if(a.phase==='cleaning'&&Math.hypot(a.position.x-first.x,a.position.z-first.z)>1)break;}
+ const second=files.load().cleaning;assert.equal(second.phase,'cleaning');assert.ok(Math.hypot(second.position.x-first.x,second.position.z-first.z)>1);await view('cleaner-side');await shot('04-cleaner-second-spot');
  await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('клининг');await page.locator('[data-phone-app=home]').click();await shot('05-cleaning-status');await close.click();
  // Same clock and client, explicit diagnostic view only for visual evidence.
  await drain();await page.evaluate(()=>document.querySelector('#game-canvas').dataset.qaLightOverride='720');await view('bed');await view('desk');await view('spare');await view('wing');await view('lamps');

@@ -36,7 +36,7 @@ export type WishCommand =
   | {type:'together';action:'sofaTalk'|'yardRest'|'musicTogether'|'nearTalk:careLook'|'teaTogether'|'yardTea'|'cuddle'|'bedRest'}
   | {type:'read_book';book:BookId}
   | {type:'local_activity';action:LocalActivity;station:string}
-  | {type:'brew_coffee';blend:CoffeeBlend;drink?:CoffeeDrink;seat?:'table'|'yardTable'}
+  | {type:'brew_coffee';blend:CoffeeBlend;drink?:CoffeeDrink;seat?:import('./food').DrinkSeat;furnitureId?:number}
   | {type:'cook'|'eat';recipe:RecipeId;drinkSeat?:'table'|'yardTable'}
   | {type:'eat_takeout';item:TakeoutId}
   | {type:'pet_action';pet:PetId;action:'pet'|'play'|'brush'|'feed'}
