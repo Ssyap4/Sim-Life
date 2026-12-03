@@ -4607,6 +4607,7 @@ export class World {
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sanitaryQA')==='1'){const slot=this.canvas.dataset.sanitaryFocus as BathFixture;if(Object.hasOwn(BATH_FIXTURES,slot)){const p=BATH_FIXTURES[slot].center;this.controls.target.set(p.x,slot==='shower'?1.0:.67,p.z);const x=slot==='basin'?2.45:slot==='toilet'||slot==='wcBasin'?2.4:-2.7;this.camera.position.set(p.x+x,3.55,p.z+3.0);this.camera.lookAt(this.controls.target);this.canvas.dataset.sanitaryMotion=JSON.stringify(Object.fromEntries((['vlad','alina'] as const).map(r=>[r,this.actors[r].sanitaryQA()])));}}
     if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.catHandView==='wide'){const owner=this.household?.pets.simba.routine?.manualToy?.owner??'vlad',p=this.actors[owner].root.position,point=this.household?.pets.simba.routine?.manualToy?.point??p;const x=(p.x+point.x)/2,z=(p.z+point.z)/2;this.controls.target.set(x,.45,z);this.camera.position.set(x+2.3,3.8,z+4.4);this.camera.lookAt(this.controls.target);}
+    if(this.cameraQA&&this.place==='work-clinic'&&this.canvas.dataset.healthView==='close'){const s=stationById('work-clinic','service')!.center;this.controls.target.set(s.x,1.08,s.z);this.camera.position.set(s.x+2.7,2.7,s.z+3.0);this.camera.lookAt(this.controls.target);this.canvas.dataset.healthQA=JSON.stringify({phase:this.vetTable?.phase??'ground',pet:this.household?.world.vetVisit?.pet,position:this.household?.world.vetVisit?this.pets[this.household.world.vetVisit.pet].root.position.toArray():null,actions:this.remote?.root.userData.healthActions??{}});}
     if(this.cameraQA&&this.place==='petshop'&&this.canvas.dataset.petCheckoutView==='close'){const cash=stationById('petshop','pet-cash')!.center;this.controls.target.set(cash.x,.98,cash.z+.30);this.camera.position.set(cash.x+3.0,2.50,cash.z+2.55);this.camera.lookAt(this.controls.target);}
     if(this.cameraQA&&this.place==='park'&&new URLSearchParams(location.search).get('agilityQA')==='1'){const action=this.canvas.dataset.agilityView;if(action==='overview'){this.controls.target.set(4.9,.12,4.0);this.camera.position.set(4.9,13.4,1.3);this.camera.lookAt(this.controls.target);}else if(isDogAgility(action)){const d=DOG_AGILITY[action];this.controls.target.set(d.x,.28,d.z);this.camera.position.set(d.x+1.4,3.8,d.z-2.7);this.camera.lookAt(this.controls.target);}}
     if(this.cameraQA&&new URLSearchParams(location.search).get('worldArtQA')==='1'){
@@ -4860,6 +4861,7 @@ export class World {
             this.canvas.dataset['shopFrame'+key]=this.canvas.toDataURL('image/png');
           }
         }
+        if(this.cameraQA&&this.place==='work-clinic'&&this.canvas.dataset.healthView==='close'&&this.vetTable?.phase==='exam'&&!this.canvas.dataset.healthExamFrame){this.canvas.dataset.healthExamFrame=this.canvas.toDataURL('image/png');}
         this.finishPhoto();
       }
       diagnostics.duration('draw',drawStarted);
