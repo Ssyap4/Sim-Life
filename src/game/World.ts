@@ -3160,15 +3160,17 @@ export class World {
     if(!this.marketPayProps){this.marketPayProps=marketPaymentProps();for(const p of Object.values(this.marketPayProps)){p.visible=false;this.scene.add(p);}}
     if(!this.marketItem||this.marketItemKind!=='box'){if(this.marketItem)disposeMarketProp(this.marketItem);this.marketItem=buildMarketGoods('box');this.marketItemKind='box';this.scene.add(this.marketItem);}
     this.marketItem.visible=false;this.impulseCue={role:this.localRole,start:this.visualSeconds,station};
+    if(this.cameraQA){this.canvas.dataset.shopReceiptQA=JSON.stringify({phase:'start',station:station.id});for(const key of ['Card','Receipt','Box']){delete this.canvas.dataset['shopFrame'+key];delete this.canvas.dataset['shopPhase'+key];}}
     actor.faceTowards(this.marketTarget.set(station.center.x,0,station.center.z));actor.playDomesticActivity('reach',this.marketTarget.set(station.center.x+.52,1.12,station.center.z+.22));
   }
-  private clearImpulseCue(){if(!this.impulseCue)return;const actor=this.actors[this.impulseCue.role];if(actor.audioMotion().activity==='reach')actor.finishActivity();this.impulseCue=undefined;if(this.marketItem)this.marketItem.visible=false;if(this.marketPayProps)for(const p of Object.values(this.marketPayProps))p.visible=false;}
+  private clearImpulseCue(){if(!this.impulseCue)return;const actor=this.actors[this.impulseCue.role];if(actor.audioMotion().activity==='reach')actor.finishActivity();this.impulseCue=undefined;if(this.marketItem)this.marketItem.visible=false;if(this.marketPayProps)for(const p of Object.values(this.marketPayProps))p.visible=false;if(this.cameraQA)this.canvas.dataset.shopReceiptQA=JSON.stringify({phase:'done',activity:actor.audioMotion().activity??null,propsHidden:!this.marketItem?.visible&&(!this.marketPayProps||Object.values(this.marketPayProps).every(p=>!p.visible))});}
   private updateImpulseCue(){
     const cue=this.impulseCue;if(!cue)return;const a=this.actors[cue.role],t=this.visualSeconds-cue.start;
     if((cue.station.id==='pet-cash'?this.place!=='petshop':this.place!=='electronics')||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||t>=IMPULSE_RECEIPT_SECONDS){this.clearImpulseCue();return;}
     const phase=impulseReceiptPhase(t);impulseReceiptTarget(cue.station,a.root.position,t,this.marketTarget);a.updateMarketReach(this.marketTarget);a.snowLinkHand(1,this.marketTarget);
     if(this.marketPayProps){const p=this.marketPayProps;p.card.visible=phase==='card';p.receipt.visible=phase==='receipt';p.bag.visible=false;for(const prop of [p.card,p.receipt]){a.snowPalm(1,prop.position);prop.rotation.set(.15,a.root.rotation.y,0);}}
     if(this.marketItem){this.marketItem.visible=phase==='box';a.snowPalm(1,this.marketItem.position);this.marketItem.rotation.set(0,a.root.rotation.y,0);}
+    if(this.cameraQA){const palm=a.snowPalm(1,new THREE.Vector3());this.canvas.dataset.shopReceiptQA=JSON.stringify({phase,t,station:cue.station.id,activity:a.audioMotion().activity,palm:palm.toArray(),target:this.marketTarget.toArray(),error:palm.distanceTo(this.marketTarget),card:!!this.marketPayProps?.card.visible,receipt:!!this.marketPayProps?.receipt.visible,goods:!!this.marketItem?.visible});}
   }
   previewImpulse(value?:ImpulseDemoSelection){if(this.place==='electronics')return this.remote?.root.userData.impulseDemoSelect?.(value)===true;return false;}
   previewComputer(device:ComputerDevice,scene:ComputerScene|null):void {
@@ -4558,6 +4560,7 @@ export class World {
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sanitaryQA')==='1'){const slot=this.canvas.dataset.sanitaryFocus as BathFixture;if(Object.hasOwn(BATH_FIXTURES,slot)){const p=BATH_FIXTURES[slot].center;this.controls.target.set(p.x,slot==='shower'?1.0:.67,p.z);const x=slot==='basin'?2.45:slot==='toilet'||slot==='wcBasin'?2.4:-2.7;this.camera.position.set(p.x+x,3.55,p.z+3.0);this.camera.lookAt(this.controls.target);this.canvas.dataset.sanitaryMotion=JSON.stringify(Object.fromEntries((['vlad','alina'] as const).map(r=>[r,this.actors[r].sanitaryQA()])));}}
     if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.catHandView==='wide'){const owner=this.household?.pets.simba.routine?.manualToy?.owner??'vlad',p=this.actors[owner].root.position,point=this.household?.pets.simba.routine?.manualToy?.point??p;const x=(p.x+point.x)/2,z=(p.z+point.z)/2;this.controls.target.set(x,.45,z);this.camera.position.set(x+2.3,3.8,z+4.4);this.camera.lookAt(this.controls.target);}
+    if(this.cameraQA&&this.place==='petshop'&&this.canvas.dataset.petCheckoutView==='close'){const cash=stationById('petshop','pet-cash')!.center;this.controls.target.set(cash.x,.98,cash.z+.30);this.camera.position.set(cash.x+3.0,2.50,cash.z+2.55);this.camera.lookAt(this.controls.target);}
     if(this.cameraQA&&this.place==='park'&&new URLSearchParams(location.search).get('agilityQA')==='1'){const action=this.canvas.dataset.agilityView;if(action==='overview'){this.controls.target.set(4.9,.12,4.0);this.camera.position.set(4.9,13.4,1.3);this.camera.lookAt(this.controls.target);}else if(isDogAgility(action)){const d=DOG_AGILITY[action];this.controls.target.set(d.x,.28,d.z);this.camera.position.set(d.x+1.4,3.8,d.z-2.7);this.camera.lookAt(this.controls.target);}}
     if(this.cameraQA&&new URLSearchParams(location.search).get('worldArtQA')==='1'){
       const view=this.place==='home'?{target:[3,.1,1],eye:[13,22,22]}:this.place==='district'?{target:[21.38,.1,21.05+DISTRICT_OFFSET_Z],eye:[26,8,29+DISTRICT_OFFSET_Z]}:this.place==='park'?{target:[1.6,.1,-.8],eye:[7.7,10.6,12]}:this.place==='electronics'?{target:[2.5,0,-.7],eye:[8.2,12,16]}:['market','cafe','petshop','clothing','education'].includes(this.place)?{target:[0,.1,-.5],eye:[6.5,11,14]}:undefined;
@@ -4800,6 +4803,15 @@ export class World {
             camera:{pair:this.followingPair,solo:this.snowFocusRole}});
         }
         try{this.renderer.render(this.scene,this.camera);}finally{this.gpuFrameProbe?.end();}
+        if(this.cameraQA&&this.place==='petshop'&&this.canvas.dataset.petCheckoutView==='close'&&this.impulseCue){
+          const t=this.visualSeconds-this.impulseCue.start,phase=impulseReceiptPhase(t);
+          const key=phase==='card'?'Card':phase==='receipt'?'Receipt':'Box';
+          const sample=phase==='card'?.40:phase==='receipt'?1.48:2.52;
+          if(t>=sample&&!this.canvas.dataset['shopFrame'+key]){
+            this.canvas.dataset['shopPhase'+key]=this.canvas.dataset.shopReceiptQA;
+            this.canvas.dataset['shopFrame'+key]=this.canvas.toDataURL('image/png');
+          }
+        }
         this.finishPhoto();
       }
       diagnostics.duration('draw',drawStarted);

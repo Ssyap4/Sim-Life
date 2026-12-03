@@ -27,21 +27,28 @@ try{
  const ev=async(expression:string)=>{const x=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error(JSON.stringify(x.exceptionDetails));return x.result.value};
  const until=async(expr:string,label:string,ms=60000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await ev(expr))return;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}throw Error('Missing '+label+' '+await ev('document.body.innerText.slice(0,600)'));};
  const capture=async(name:string)=>{const shot=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(out,name+'.png'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);};
- const click=(label:string)=>ev('Array.from(document.querySelectorAll("#location-panel button")).find(b=>b.textContent.includes('+JSON.stringify(label)+')&&!b.disabled).click()');
+ const click=async(label:string)=>{const find='Array.from(document.querySelectorAll("#location-panel:not([hidden]) button")).find(b=>b.textContent.includes('+JSON.stringify(label)+')&&!b.disabled)';await until('!!('+find+')','button '+label);await ev('('+find+').click()');};
  await send('Page.enable');await send('Runtime.enable');
  await send('Page.addScriptToEvaluateOnNewDocument',{source:`const NativeWS=window.WebSocket;window.qaPackets=[];window.WebSocket=class extends NativeWS{constructor(...a){super(...a);if(this.url.includes('/sync')){window.qaSocket=this;this.addEventListener('message',e=>{const p=JSON.parse(e.data);if(p.type==='snapshot'||p.type==='ready')window.qaState=p.state;if(p.type==='error')window.qaPackets.push(p);});}}};`});
  await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
- await send('Page.navigate',{url:'http://127.0.0.1:'+server.port+'/?gfx=full'});
+ await send('Page.navigate',{url:'http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1'});
  await until('!!document.querySelector(".enter-button")&&!document.querySelector(".enter-button").disabled','entry');await ev('document.querySelector(".enter-button").click()');
  await until('document.querySelector("#auth")?.hidden&&window.qaState?.world?.places?.vlad==="petshop"','login');
  console.log('LIVE LOGIN');
  await ev('window.qaSocket.send(JSON.stringify({type:"approach",place:"petshop",station:"pet-dog-dry"}))');
  await until('!document.querySelector("#location-panel")?.hidden&&document.querySelector("#location-panel")?.dataset.station==="pet-dog-dry"','food menu');
- await click('В корзину');await capture('live-shelf');assert.equal(files.load().money,100000);
- await click('К кассе');await until('!document.querySelector("#location-panel")?.hidden&&document.querySelector("#location-panel")?.dataset.station==="pet-cash"','cash menu',60000);
- await click('Перейти к оплате');assert.equal(files.load().money,100000);await capture('live-confirm');
+ await ev('(()=>{const btn=(s)=>Array.from(document.querySelectorAll("#location-panel button")).find(b=>b.textContent.includes(s)&&!b.disabled);btn("В корзину").click();btn("К кассе").click();})()');assert.equal(files.load().money,100000);await until('!document.querySelector("#location-panel")?.hidden&&document.querySelector("#location-panel")?.dataset.station==="pet-cash"','cash menu',60000);
+ await click('Перейти к оплате');assert.equal(files.load().money,100000);
+ await ev('document.querySelector("canvas").dataset.petCheckoutView="close"');await sleep(700);
  await click('Подтвердить оплату');await until('window.qaState?.money===99610','paid',30000);
- await capture('live-card');await sleep(950);await capture('live-receipt');await sleep(950);await capture('live-goods');
+ const qa='JSON.parse(document.querySelector("canvas").dataset.shopReceiptQA||"null")';
+ await until(qa+'?.phase==="done"','animation cleanup',60000);const done=await ev(qa);assert.equal(done.propsHidden,true);assert.notEqual(done.activity,'reach');
+ for(const [phase,prop,key] of [['card','card','Card'],['receipt','receipt','Receipt'],['box','goods','Box']] as const){
+  const info=await ev('JSON.parse(document.querySelector("canvas").dataset.shopPhase'+key+'||"null")');assert.ok(info,'Missing sampled '+phase);assert.equal(info.phase,phase);assert.equal(info[prop],true);assert.equal(info.activity,'reach');assert.ok(info.palm.every(Number.isFinite));console.log('CHECKOUT PHASE',JSON.stringify(info));
+  const frame=await ev('document.querySelector("canvas").dataset.shopFrame'+key);assert.ok(frame?.startsWith('data:image/png;base64,'));writeFileSync(join(out,'close-'+phase+'.png'),Buffer.from(frame.split(',')[1],'base64'));console.log('CAPTURE close-'+phase);
+ }
  await until('document.querySelector("#location-panel")?.innerText.includes("Оплачено")','receipt');
+ await ev('delete document.querySelector("canvas").dataset.petCheckoutView;document.querySelector("#location-panel .close-actions").click();window.qaSocket.send(JSON.stringify({type:"approach",place:"petshop",station:"pet-cat-dry"}))');
+ await until('!document.querySelector("#location-panel")?.hidden&&document.querySelector("#location-panel")?.dataset.station==="pet-cat-dry"','post-payment walking',60000);await capture('after-checkout-walk');
  assert.equal(files.load().money,99610);assert.equal(files.load().pets.verdell.foodQueue?.length,10);assert.deepEqual(errors,[]);assert.deepEqual(await ev('window.qaPackets'),[]);console.log('LIVE BROWSER PURCHASE PASS');
 }finally{ws?.close();buddy?.terminate();chrome.kill();await server.close();await sleep(500);try{rmSync(profile,{recursive:true,force:true})}catch{}rmSync(dir,{recursive:true,force:true});}
