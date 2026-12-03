@@ -64,7 +64,7 @@ import {SALON_CAMPAIGNS,salonCampaignActive,salonCampaignDenial,salonReputation,
 import {salonRequestList,SALON_REQUEST_SOURCES,salonContactLimit,salonUnservedContacts} from './shared/salonInbox';
 import {GENERATED_GOALS,generatedSalonClient} from './shared/salonGenerated';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
-import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,humanHealthNote,petHealthNote,type ClinicAction} from './shared/health';
+import {VET_SERVICES,vetAvailable,vetDenial,clinicDenial,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,humanHealthNote,petHealthNote,type ClinicAction} from './shared/health';
 import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessPassDenial,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
 function button(label: string, click: () => void, disabled = false) {
   const node = element('button', 'action-button', label);
@@ -235,6 +235,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   function marketStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.pantry,s.world.sequence[role],s.world.picnic,getWorld().marketQueueBusy(),s.foodTastes?.[role]?.favorites??[]]);}
   function impulseStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.world.electronics,s.furnishing.placed,s.furnishing.stored,s.furnishing.orders,s.ledger.at(-1)?.id,role]);}
   function petStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.petFood,s.pets.verdell.foodPreferences,s.pets.simba.foodPreferences,s.pets.verdell.ownedToys,s.pets.simba.ownedToys,s.world.sequence[role],petReceipt,petPending,role]);}
+  let healthMenuKey='';
+  function medicalMenuKey(s:GameState){const h=humanHealth(s,role),p=s.world.vetVisit?.pet,v=p?petHealth(s,p):undefined;return JSON.stringify([current?.id,role,s.money,s.world.places[role],s.world.vetVisit,h.booking,h.checkupAt,h.illness?.id,h.illness?.diagnosed,h.illness?.medicine,h.illness?.medicated,h.illness?.treated,h.illness?.tested,h.illness?.followup,v?.booking,v?.checkupAt,v?.vaccinationAt,v?.illness?.id,v?.illness?.diagnosed,v?.illness?.treated,v?.illness?.medicine,v?.illness?.medicated,Math.floor(clockMinutes(s.clock)/60)]);}
+  function medicalCard(name:string,price:string,seconds:number,note:string,reason:string|undefined,action:()=>void){
+    const card=element('div','health110-service');
+    card.append(element('strong','',name),element('small','health110-price',price+' · '+seconds+' сек.'),element('small','',note));
+    if(reason)card.append(element('small','health110-reason',reason));else card.append(button('Выбрать услугу',action));
+    return card;
+  }
   function draw() {
     if (!state || !current || panel.hidden) return;
     const station = current;
@@ -242,6 +250,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if(station.action.kind==='shelf'||station.action.kind==='checkout')marketKey=marketStateKey(place);
     if(location==='electronics')impulseKey=impulseStateKey(place);
     if(location==='petshop')petKey=petStateKey(place);
+    if(station.action.kind==='clinic'||location==='work-clinic'&&place.world.vetVisit?.owner===role)healthMenuKey=medicalMenuKey(place);
+    const oldMedicalFold=panel.dataset.salonDraw===station.id?panel.querySelector<HTMLDetailsElement>('.health110-unavailable')?.open:undefined;
     const header = element('div', 'actions-head');
     const mini=station.id==='alina-car';
     if(station.action.kind==='car'&&(mini?place.world.miniDriver||role!=='alina':place.world.carDriver))carPage='destinations';
@@ -414,11 +424,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const pet=place.world.vetVisit.pet,h=petHealth(place,pet);
       options.append(element('small','',(pet==='verdell'?'Верделл':'Симба')+' · '+(h.illness?h.illness.diagnosed?PET_CONDITIONS[h.illness.id].name:'Недомогание':'Здоров')));
       options.append(element('small','',petHealthNote(place,pet)));
-      for(const a of Object.keys(VET_SERVICES) as (keyof typeof VET_SERVICES)[]){const s=VET_SERVICES[a];if(s.station!==station.id)continue;const available=vetAvailable(place,pet,a);
-        options.append(button(s.name+' · '+formatRub(s.price),()=>confirmWellnessPurchase(()=>state,fresh=>fresh.world.places[role]==='work-clinic'&&fresh.world.vetVisit?.owner===role&&fresh.world.vetVisit.pet===pet&&vetAvailable(fresh,pet,a)?{title:s.name,price:s.price,description:(pet==='verdell'?'Верделл':'Симба')+' · списание только после завершения услуги.',stamp:JSON.stringify([pet,a,petHealth(fresh,pet).illness?.id])}:undefined,()=>{const ok=send({type:'local_activity',action:a,station:station.id});if(ok)close();return ok;}),!available||place.money<s.price));
-        if(a==='vetCheckup')options.append(element('small','','Для здорового питомца · не чаще раза в 7 игровых дней. Не заменяет ежедневный уход.'));
-        if(a==='vetVaccination')options.append(element('small','','Необязательная запись в ветпаспорте. После осмотра, не чаще раза в 30 игровых дней. Без штрафов и бонусов к текущим заболеваниям.'));
+      options.append(element('small','health110-price','Бюджет: '+formatRub(place.money)+' · оплата после завершения'));
+      const entries=(Object.keys(VET_SERVICES) as (keyof typeof VET_SERVICES)[]).filter(a=>VET_SERVICES[a].station===station.id);
+      entries.sort((a,b)=>Number(vetAvailable(place,pet,b))-Number(vetAvailable(place,pet,a)));
+      const unavailable=element('details','health110-unavailable');unavailable.append(element('summary','','Другие услуги'));
+      for(const a of entries){const s=VET_SERVICES[a],reason=vetDenial(place,pet,a),note=a==='vetCheckup'?'Профилактика · раз в 7 игровых дней.':a==='vetVaccination'?'Необязательная запись в ветпаспорте · раз в 30 игровых дней.':a==='vetTreatment'?'Ускоряет восстановление.':a==='vetMedicine'?'Лекарство можно дать дома.':'Устанавливает диагноз.';
+        (reason?unavailable:options).append(medicalCard(s.name,formatRub(s.price),s.seconds,note,reason??(place.money<s.price?'Недостаточно средств.':undefined),()=>confirmWellnessPurchase(()=>state,fresh=>fresh.world.places[role]==='work-clinic'&&fresh.world.vetVisit?.owner===role&&fresh.world.vetVisit.pet===pet&&vetAvailable(fresh,pet,a)?{title:s.name,price:s.price,description:(pet==='verdell'?'Верделл':'Симба')+' · оплата только после завершения услуги.',stamp:JSON.stringify([pet,a,petHealth(fresh,pet).illness?.id])}:undefined,()=>{const ok=send({type:'local_activity',action:a,station:station.id});if(ok)close();return ok;})));
       }
+      if(unavailable.childElementCount>1){unavailable.open=oldMedicalFold??!entries.some(a=>vetAvailable(place,pet,a));options.append(unavailable);}
       if(station.id!=='service'&&station.id!=='records')options.append(element('small','','Осмотр и лечение — у смотрового стола, лекарства — у стойки записей.'));
     } else if(station.action.kind==='grooming'){
       const visit=place.world.groomVisit;if(visit&&place.pets[visit.pet].groomedUntil!>clockMinutes(place.clock))options.append(element('small','','Ухоженный питомец · эффект до дня '+(Math.floor(place.pets[visit.pet].groomedUntil!/1440)+1)));options.append(element('small','',visit?.pet==='verdell'?'Верделл · уход за шпицем':'Симба · деликатный уход'));if(station.action.facility==='care'){for(const [id,d] of Object.entries(GROOM_SERVICES))if(visit?.pet===d.pet)options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.seconds+' сек.',()=>{if(send({type:'local_activity',station:station.id,action:id as keyof typeof GROOM_SERVICES}))close();},!!groomingDenial(place,role,id as keyof typeof GROOM_SERVICES)));}else options.append(element('small','','Оплата после завершения процедуры.'));
@@ -701,12 +714,16 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const booking=humanHealth(place,role).booking;
         options.append(element('small','',booking!==undefined&&booking>=now?'Запись сохранена. Пройдите к терапевту.':'Приём доступен без записи. Запись — в телефоне.'));
       }
-      for(const [key,service] of Object.entries(CLINIC_SERVICES)){
-        const a=key as ClinicAction;if(service.station!==station.id)continue;
-        const price=a==='clinicMedicine'?medicinePrice(place,role):service.price;
-        options.append(button(service.name+' · '+formatRub(price),()=>confirmWellnessPurchase(()=>state,fresh=>fresh.world.places[role]==='clinic'&&clinicAvailable(fresh,role,a)?{title:service.name,price:a==='clinicMedicine'?medicinePrice(fresh,role):service.price,description:'Для текущего персонажа. Оплата после завершения услуги.',stamp:JSON.stringify([role,a,humanHealth(fresh,role).illness?.id])}:undefined,()=>{const ok=send({type:'local_activity',station:station.id,action:a});if(ok)close();return ok;}),!clinicAvailable(place,role,a)||place.money<price));
-        if(a==='clinicCheckup')options.append(element('small','','Для здорового персонажа · не чаще раза в 7 игровых дней.'));
+      options.append(element('small','health110-price','Бюджет: '+formatRub(place.money)+' · оплата после завершения'));
+      const entries=(Object.keys(CLINIC_SERVICES) as ClinicAction[]).filter(a=>CLINIC_SERVICES[a].station===station.id);
+      entries.sort((a,b)=>Number(clinicAvailable(place,role,b))-Number(clinicAvailable(place,role,a)));
+      const unavailable=element('details','health110-unavailable');unavailable.append(element('summary','','Другие услуги'));
+      for(const a of entries){
+        const service=CLINIC_SERVICES[a],price=a==='clinicMedicine'?medicinePrice(place,role):service.price,reason=clinicDenial(place,role,a);
+        const note=a==='clinicCheckup'?'Профилактика · раз в 7 игровых дней.':a==='clinicExam'?'Устанавливает диагноз.':a==='clinicMedicine'?'Принять лекарство можно в телефоне.':a==='clinicDiagnosis'?'Сокращает восстановление на 3 игровых часа.':a==='clinicProcedure'?'Ускоряет восстановление.':'Дополнительный приём после лечения.';
+        (reason?unavailable:options).append(medicalCard(service.name,a==='clinicMedicine'&&reason?'По назначению':formatRub(price),service.seconds,note,reason??(place.money<price?'Недостаточно средств.':undefined),()=>confirmWellnessPurchase(()=>state,fresh=>fresh.world.places[role]==='clinic'&&clinicAvailable(fresh,role,a)?{title:service.name,price:a==='clinicMedicine'?medicinePrice(fresh,role):service.price,description:'Для текущего персонажа. Оплата после завершения услуги.',stamp:JSON.stringify([role,a,humanHealth(fresh,role).illness?.id])}:undefined,()=>{const ok=send({type:'local_activity',station:station.id,action:a});if(ok)close();return ok;})));
       }
+      if(unavailable.childElementCount>1){unavailable.open=oldMedicalFold??!entries.some(a=>clinicAvailable(place,role,a));options.append(unavailable);}
     } else if(station.action.kind==='fitness'){
       if(station.action.facility==='reception'){
         options.append(element('small','',fitnessAccess(place,role)?'Вход оплачен'+(fitnessProfile(place,role).until>now?' до '+wellnessDate(fitnessProfile(place,role).until):''):'Выбери билет или абонемент'));
@@ -1206,6 +1223,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='shelf'||current?.action.kind==='checkout'){if(marketKey===marketStateKey(next))return;}
       if(location==='electronics'&&current&&impulseKey===impulseStateKey(next))return;
       if(location==='petshop'&&current&&petKey===petStateKey(next))return;
+      if(current&&(current.action.kind==='clinic'||location==='work-clinic'&&next.world.vetVisit?.owner===role)&&healthMenuKey===medicalMenuKey(next))return;
       draw();
     },
     gardenPurchased() { gardenUI.purchased(); draw(); },

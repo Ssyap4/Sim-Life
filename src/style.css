@@ -1770,3 +1770,15 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .pet109-product .pet109-price{font-weight:750;color:#315d42;font-size:13px;font-variant-numeric:tabular-nums}
 #app .pet109-product button:only-of-type{grid-column:1/-1}
 #app .world-station-options>.pet109-quick{grid-column:1/-1;background:#e1eee0;color:#31553b;border-color:#b8cdbb;text-align:center}
+
+/* Health 110: service cards keep price, duration and availability together. */
+#app .world-station-options>.health110-service,#app .world-station-options>.health110-unavailable,#app .world-station-options>.health110-price{grid-column:1/-1}
+#app .health110-service{display:grid;gap:6px;padding:10px;border:1px solid #c5d6cd;background:#edf4ee;border-radius:12px;color:#314e40;min-width:0}
+#app .health110-service strong{line-height:1.35;overflow-wrap:anywhere}
+#app .health110-service small{line-height:1.4;padding:0}
+#app .health110-price{font-weight:750;color:#315d42;font-variant-numeric:tabular-nums}
+#app .health110-reason{color:#58675e}
+#app .health110-service button{width:100%;margin:0;min-height:44px}
+#app .health110-unavailable{padding:9px;border:1px solid #c5d4cb;border-radius:12px;background:#f3f5ef}
+#app .health110-unavailable summary{font-weight:700;min-height:34px;cursor:pointer}
+#app .health110-unavailable .health110-service{margin-top:7px;background:#f5f6f2}

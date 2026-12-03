@@ -100,7 +100,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   window.addEventListener('blur',()=>{refreshGate.reset();queueRefresh();});
   document.addEventListener('visibilitychange',()=>{refreshGate.reset();queueRefresh();});
   let profileRole:CharacterId='vlad',profileKey='',profileCollection:boolean|'taste'=false;
-  let wellnessTab:'visit'|'passes'|'training'='visit';let spaTab:'visit'|'programs'|'procedures'='visit';let spaKey='',speakerKey='',fitnessKey='',healthKey='',consoleKey='',barberKey='';
+  let healthTab:'me'|'verdell'|'simba'='me';let wellnessTab:'visit'|'passes'|'training'='visit';let spaTab:'visit'|'programs'|'procedures'='visit';let spaKey='',speakerKey='',fitnessKey='',healthKey='',consoleKey='',barberKey='';
   let audioUnsubscribe:(()=>void)|undefined;
   let gameSettingsKey='',confirmReset=false,confirmCheats=false;
   const alarmTimes=new Map<number,string>();
@@ -214,16 +214,16 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(app==='barber'){const now=gameMinutes(state.clock),key=JSON.stringify([role,state.barberBooking,Math.floor(now/60)]);if(key!==barberKey){barberKey=key;const card=block('💈 BRO',role==='vlad'?'Запись бесплатная. Оплата после процедуры. Доехать можно на семейной машине.':'Услуги предназначены для Влада.');if(role==='vlad'){const service=document.createElement('select');service.setAttribute('aria-label','Услуга BRO');for(const [id,d] of Object.entries(BARBER_SERVICES)){const o=document.createElement('option');o.value=id;o.textContent=d.name+' · '+formatRub(d.price);service.append(o);}const slot=document.createElement('select');slot.setAttribute('aria-label','Время записи');const format=(at:number)=>{const c=clockAt(at);return 'День '+c.day+' · '+String(Math.floor(c.minute/60)).padStart(2,'0')+':00';};for(const at of barberSlots(now)){const o=document.createElement('option');o.value=String(at);o.textContent=format(at);slot.append(o);}const book=document.createElement('button');book.textContent='Записаться';book.onclick=()=>barberControl?.({type:'barber_book',at:Number(slot.value),service:service.value as BarberAction});card.append(service,slot,book);if(state.barberBooking){const b=state.barberBooking;card.append(block('Твоя запись',BARBER_SERVICES[b.service].name+' · '+format(b.at)));const cancel=document.createElement('button');cancel.textContent='Отменить';cancel.onclick=()=>barberControl?.({type:'barber_cancel'});card.append(cancel);}}info.replaceChildren(card);}}
     if(app==='health'){
       const h=humanHealth(state,role),now=gameMinutes(state.clock);
-      const key=JSON.stringify([role,h.booking,h.checkupAt,h.history,h.illness?.tested,h.illness?.treated,h.illness?.followup,h.illness?.id,h.illness?.diagnosed,h.illness?.medicine,h.illness?.medicated,Math.ceil((h.illness?.remaining??0)/60),Math.floor(now/60),state.world.places[role],state.world.vetVisit,h.careAt,state.world.carDriver,online,state.pantry.tea,Math.round(state.characters[role].x),Math.round(state.characters[role].z),humanHealth(state,role==='vlad'?'alina':'vlad').illness?.id,...PET_IDS.map(p=>{const q=petHealth(state,p),i=q.illness;return [q.booking,q.checkupAt,q.vaccinationAt,q.history,i?.treated,i?.id,i?.diagnosed,i?.medicine,i?.medicated,Math.ceil((i?.remaining??0)/60)];})]);
+      const key=JSON.stringify([healthTab,role,h.booking,h.checkupAt,h.history,h.illness?.tested,h.illness?.treated,h.illness?.followup,h.illness?.id,h.illness?.diagnosed,h.illness?.medicine,h.illness?.medicated,Math.ceil((h.illness?.remaining??0)/60),Math.floor(now/60),state.world.places[role],state.world.vetVisit,h.careAt,state.world.carDriver,online,state.pantry.tea,Math.round(state.characters[role].x),Math.round(state.characters[role].z),humanHealth(state,role==='vlad'?'alina':'vlad').illness?.id,...PET_IDS.map(p=>{const q=petHealth(state,p),i=q.illness;return [q.booking,q.checkupAt,q.vaccinationAt,q.history,i?.treated,i?.id,i?.diagnosed,i?.medicine,i?.medicated,Math.ceil((i?.remaining??0)/60)];})]);
       if(key!==healthKey){
-        healthKey=key;const scroll=info.scrollTop;
+        healthKey=key;const scroll=info.scrollTop;const opened=new Set(Array.from(info.querySelectorAll<HTMLDetailsElement>('details[data-health-history][open]')).map(d=>d.dataset.healthHistory));const selected=new Map(Array.from(info.querySelectorAll<HTMLSelectElement>('select[aria-label]')).map(s=>[s.getAttribute('aria-label'),s.value]));
         const card=block('Моё здоровье',healthStatus(state,role)+(h.illness?' · восстановление около '+Math.ceil(h.illness.remaining/60)+' игр. ч.':''));
         const b=(label:string,fn:()=>void)=>{const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=fn;return button;};
         if(h.illness?.medicine&&!h.illness.medicated)card.append(b('Принять назначенное лекарство',()=>{healthControl?.({type:'health_medicine'});}));
         if(state.world.places[role]==='home'&&!state.world.carDriver&&online.length===2)card.append(b('Поехать вдвоём',()=>{healthControl?.({type:'clinic_trip'});}));
-        const format=(at:number)=>{const c=clockAt(at);return 'День '+c.day+' · '+String(Math.floor(c.minute/60)).padStart(2,'0')+':00';};
-        const history=(events:HealthEvent[]|undefined)=>{
-          const d=document.createElement('details');d.className='wellness-section';
+        const format=wellnessDate;
+        const history=(events:HealthEvent[]|undefined,id:string)=>{
+          const d=document.createElement('details');d.className='wellness-section';d.dataset.healthHistory=id;d.open=opened.has(id);
           const summary=document.createElement('summary');summary.textContent='История посещений и лечения · '+(events?.length??0);d.append(summary);
           if(!events?.length){const p=document.createElement('p');p.textContent='Пока нет записей. Новые посещения сохраняются автоматически.';d.append(p);}
           for(const e of events??[]){const diagnosis=e.condition?(CONDITIONS[e.condition as keyof typeof CONDITIONS]?.name??PET_CONDITIONS[e.condition as keyof typeof PET_CONDITIONS]?.name):undefined;d.append(block(healthEventName(e),format(e.at)+(diagnosis?' · '+diagnosis:'')+(e.price?' · '+formatRub(e.price):'')));}
@@ -231,19 +231,20 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
         };
         card.append(block('Самочувствие',humanHealthNote(state,role)));
         if(h.checkupAt!==undefined)card.append(block('Последний профилактический осмотр',format(h.checkupAt)));
-        card.append(history(h.history));
+        card.append(history(h.history,'me'));
         const booking=block('Приём терапевта',h.booking!==undefined&&h.booking>=now?'Записан: '+format(h.booking):'Запись бесплатная. При болезни — терапевт, при хорошем самочувствии — профилактический осмотр. Можно без записи.');
         const select=document.createElement('select');select.setAttribute('aria-label','Время приёма');
         for(const at of healthBookingSlots(now)){const opt=document.createElement('option');opt.value=String(at);opt.textContent=format(at);select.append(opt);}
         booking.append(select,b('Записаться',()=>{healthControl?.({type:'health_book',at:Number(select.value)});}));
         if(h.booking!==undefined)booking.append(b('Отменить запись',()=>{healthControl?.({type:'health_cancel'});}));
-        const pets=block('Питомцы','Состояние Верделла и Симбы');
+        const pets=document.createElement('div');pets.className='health110-pets';
         for(const p of PET_IDS){
+          if(healthTab!==p)continue;
           const ph=petHealth(state,p),x=ph.illness,pc=block(PETS[p].name,x?(x.diagnosed?PET_CONDITIONS[x.id].name:'Недомогание')+' · '+Math.ceil(x.remaining/60)+' игр. ч.':'Здоров');
           pc.append(block('Самочувствие',petHealthNote(state,p)));
           if(ph.checkupAt!==undefined)pc.append(block('Последний профилактический осмотр',format(ph.checkupAt)));
           if(ph.vaccinationAt!==undefined)pc.append(block('Ветпаспорт · вакцинация',format(ph.vaccinationAt)+' · игровая запись'));
-          pc.append(history(ph.history));
+          pc.append(history(ph.history,p));
           const slot=document.createElement('select');slot.setAttribute('aria-label','Время ветеринара · '+PETS[p].name);
           for(const at of healthBookingSlots(now)){const opt=document.createElement('option');opt.value=String(at);opt.textContent=format(at);slot.append(opt);}
           pc.append(slot,b('Записать к ветеринару',()=>{healthControl?.({type:'vet_book',pet:p,at:Number(slot.value)});}));
@@ -255,7 +256,10 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
         if(humanHealth(state,partner).illness&&online.includes(partner)){
           care.append(b('Принести чай (1 порция)',()=>{healthControl?.({type:'health_care',care:'tea'});}),b('Поддержать',()=>{healthControl?.({type:'health_care',care:'support'});}));
         }
-        info.replaceChildren(card,booking,pets,care);info.scrollTop=scroll;
+        const nav=document.createElement('nav');nav.className='wellness-tabs';for(const [id,title] of [['me','Я'],['verdell','Верделл'],['simba','Симба']] as const){const tab=b(title,()=>{healthTab=id;healthKey='';refresh(true);info.scrollTop=0;});tab.setAttribute('aria-pressed',String(healthTab===id));nav.append(tab);}
+        info.replaceChildren(nav,...(healthTab==='me'?[card,booking,care]:[pets]));
+        for(const s of info.querySelectorAll<HTMLSelectElement>('select[aria-label]')){const old=selected.get(s.getAttribute('aria-label'));if(old&&Array.from(s.options).some(o=>o.value===old))s.value=old;}
+        info.scrollTop=scroll;
       }
     }
     if(app==='fitness'){
@@ -549,7 +553,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(next==='furnishing'){close();openFurnishing();return;}
     const view=read();
     if (!view) return;
-    cancelWellnessPurchase();wellnessTab='visit';spaTab='visit';clearRefresh();closeApps();
+    cancelWellnessPurchase();wellnessTab='visit';spaTab='visit';healthTab='me';clearRefresh();closeApps();
     audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
     if (next === 'education') education.open(educationView, room, materialId,skillId);
     if (next === 'career') career.open();

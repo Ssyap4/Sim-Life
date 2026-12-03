@@ -150,6 +150,17 @@ export function clinicAvailable(s:GameState,r:CharacterId,a:ClinicAction):boolea
  const h=humanHealth(s,r),x=h.illness;if(a==='clinicCheckup')return !x&&checkupReady(s,h.checkupAt);if(!x)return false;
  return a==='clinicExam'?!x.diagnosed:a==='clinicDiagnosis'?x.diagnosed&&!x.tested:a==='clinicProcedure'?x.diagnosed&&!x.treated:a==='clinicFollowup'?x.diagnosed&&(!!x.medicated||!!x.treated)&&!x.followup:x.diagnosed&&!x.medicine&&!x.medicated;
 }
+export function clinicDenial(s:GameState,r:CharacterId,a:ClinicAction):string|undefined{
+ if(clinicAvailable(s,r,a))return;
+ const h=humanHealth(s,r),x=h.illness;
+ if(a==='clinicCheckup')return x?'При недомогании нужен приём терапевта.':'Осмотр уже пройден. Повтор через 7 игровых дней.';
+ if(!x)return 'Сейчас нет недомогания.';
+ if(a==='clinicExam')return 'Диагноз уже установлен.';
+ if(!x.diagnosed)return 'Сначала посетите терапевта.';
+ if(a==='clinicFollowup')return x.followup?'Повторный приём уже пройден.':'Доступно после лечения или приёма лекарства.';
+ if(a==='clinicMedicine')return x.medicated?'Лекарство уже принято.':'Лекарство уже куплено.';
+ return 'Процедура уже выполнена.';
+}
 export function completeClinicService(s:GameState,r:CharacterId,a:ClinicAction){
  const h=mutable(s).people[r];
  if(a==='clinicCheckup'){recordHealth(s,h,a,CLINIC_SERVICES[a].price);h.checkupAt=healthNow(s);delete h.booking;for(const k of Object.keys(h.risk) as HumanRisk[])h.risk[k]=Math.floor(h.risk[k]/2);return;}
@@ -182,6 +193,17 @@ export function vetAvailable(s:GameState,p:PetId,a:VetAction){
  if(a==='vetVaccination')return !x&&h.checkupAt!==undefined&&healthNow(s)-h.checkupAt<7*1440&&(h.vaccinationAt===undefined||healthNow(s)-h.vaccinationAt>=30*1440);
  if(a==='vetCheckup')return !x&&checkupReady(s,h.checkupAt);
  return !!x&&(a==='vetExam'?!x.diagnosed:a==='vetTreatment'?x.diagnosed&&!x.treated:x.diagnosed&&!x.medicine&&!x.medicated);
+}
+export function vetDenial(s:GameState,p:PetId,a:VetAction):string|undefined{
+ if(vetAvailable(s,p,a))return;
+ const h=petHealth(s,p),x=h.illness;
+ if(a==='vetCheckup')return x?'При недомогании нужен осмотр ветеринара.':'Осмотр уже пройден. Повтор через 7 игровых дней.';
+ if(a==='vetVaccination')return x?'Доступно здоровому питомцу.':h.vaccinationAt!==undefined&&healthNow(s)-h.vaccinationAt<30*1440?'Запись уже есть. Повтор через 30 игровых дней.':'Сначала пройдите профилактический осмотр.';
+ if(!x)return 'Сейчас нет недомогания.';
+ if(a==='vetExam')return 'Диагноз уже установлен.';
+ if(!x.diagnosed)return 'Сначала пройдите осмотр ветеринара.';
+ if(a==='vetMedicine')return x.medicated?'Лекарство уже дано.':'Лекарство уже куплено.';
+ return 'Лечение уже проведено.';
 }
 export function completeVetService(s:GameState,p:PetId,a:VetAction){
  const h=mutable(s).pets[p];
