@@ -243,11 +243,11 @@ export function buildCareerPlace(place: CareerPlace, root: THREE.Group, people: 
   return (time: number) => {
     const visit=id==='clinic'&&people.userData.healthVetVisit===true;
     const actions=Object.values((people.userData.healthActions??{}) as MedicalVisuals);
-    const active=visit?actions.find(a=>a?.station==='service'):undefined;
+    const active=visit&&people.userData.healthPetReady!==false?actions.find(a=>a?.station==='service'):undefined;
     for (const [i,{head,arms,actor,medical}] of staff.entries()) {
       if(visit&&i===1){actor.position.set(.14,0,-3.02);actor.rotation.y=0;medical?.(time,active);continue;}
       if(id==='clinic'&&!visit){const p=WORK_NPCS[id][i];actor.position.set(p.x,0,p.z);actor.rotation.y=-.12+i*.11;medical?.(time); }
-      if(visit&&i===2){medical?.(time,actions.find(a=>a?.station==='records'));continue;}
+      if(visit&&i===2){actor.position.set(3.68,0,.68);actor.rotation.y=0;medical?.(time,actions.find(a=>a?.station==='records'));continue;}
       const beat=time*(i===0?1.4:4.4)+i*1.86;
       head.rotation.y=Math.sin(time*.65+i)*.17;
       head.rotation.x=Math.cos(time*.9+i)*.038;

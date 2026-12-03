@@ -355,15 +355,15 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       else for(let i=0;i<8;i++){const x=(i%4-1.5)*.44,z=i<4?-.19:.16;shape(root,[.24,.27,.15],[x,1.15,z],i%2?white:0xd6e5e6);shape(root,[.22,.055,.015],[x,1.17,z+.085],i%2?teal:0xcf976e);}
     }else{
       for(const x of [-w*.37,w*.37])for(const z of [-d*.31,d*.31])shape(root,[.10,.68,.10],[x,.34,z],metal);
-      shape(root,[w*.77,.13,d*.67],[0,.73,0],white,softCube);
-      shape(root,[w*.72,.13,d*.61],[0,.84,0],f==='diagnostics'?0xc5d9df:0x9cc5c1,softCube);
-      shape(root,[w*.22,.13,d*.53],[-w*.24,.96,0],white,softCube);
+      shape(root,[w*.94,.13,d*.67],[0,.73,0],white,softCube);
+      shape(root,[w*.90,.13,d*.61],[0,.84,0],f==='diagnostics'?0xc5d9df:0x9cc5c1,softCube);
+      shape(root,[w*.22,.13,d*.53],[-w*.34,.96,0],white,softCube);
       for(const x of [-w*.37,w*.37])for(const z of [-d*.31,d*.31])shape(root,[.14,.055,.14],[x,.046,z],0x748e90,drum);
       if(f==='doctor'){shape(root,[.39,.025,.27],[w*.25,.915,.06],0x759c9a);shape(root,[.32,.012,.22],[w*.25,.937,.06],white);for(let i=0;i<3;i++)shape(root,[.24,.004,.012],[w*.25,.946,.01+i*.05],0xa0b5b4);}
       if(f==='diagnostics'){shape(root,[.32,1.24,.30],[w*.39,.62,-d*.30],metal);shape(root,[.53,.35,.11],[w*.39,1.34,-d*.30],0x354952);shape(root,[.44,.26,.018],[w*.39,1.34,-d*.22],0x72b8b4);for(let i=0;i<5;i++)shape(root,[.065,.025+i%3*.033,.008],[w*.39-.16+i*.078,1.29+i%3*.015,-d*.22+.013],0xe3eee6);}
       if(f==='procedure'){shape(root,[.09,1.62,.09],[w*.40,.81,-d*.31],metal);shape(root,[.40,.10,.35],[w*.40,1.66,-d*.31],white);}
     }
-    sign(root,station.name,f==='reception'||f==='pharmacy'?.50:1.04,f==='reception'||f==='pharmacy'?d*.52:d*.36,w*.72,white,textures,materials);
+    sign(root,station.name,f==='reception'||f==='pharmacy'?.50:.65,f==='reception'||f==='pharmacy'?d*.52:d*.39,w*.72,white,textures,materials);
   } else if (kind === 'door') {
     if (station.center.z > 4) root.rotation.y = Math.PI;
     facade(root, C.pine);
