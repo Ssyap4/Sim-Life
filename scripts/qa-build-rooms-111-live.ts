@@ -1,0 +1,58 @@
+import {spawn} from 'node:child_process';
+import {mkdirSync,writeFileSync,rmSync,mkdtempSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {once} from 'node:events';
+import assert from 'node:assert/strict';
+import WebSocket from 'ws';
+import {initialState} from '../src/shared/protocol';
+import {suggestFurnitureSnap,checkFurniturePlacement} from '../src/shared/furnishingPlacement';
+import {approachFor,stationById} from '../src/shared/locations';
+import {openServerFiles} from '../server/storage';
+import {startServer} from '../server/server';
+const dir=mkdtempSync(join(tmpdir(),'rooms111-live-')),profile=mkdtempSync(join(tmpdir(),'rooms111-browser-'));
+const out=resolve('qa-build-rooms-111-live');mkdirSync(out,{recursive:true});
+const files=openServerFiles(dir),seed=initialState();seed.money=100000;seed.autonomy={vlad:'off',alina:'off'};
+const item=suggestFurnitureSnap({id:1,sku:'wardrobe-tall',finish:'sage',x:14.99,z:-7.15,rotation:0},seed);assert.ok(checkFurniturePlacement(seed,item).valid);assert.ok(checkFurniturePlacement(seed,{...item,z:item.z+.1}).valid);
+seed.furnishing.placed=[item];seed.furnishing.nextId=2;
+files.save(seed);
+const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000}});
+const chrome=spawn('C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless=new','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--no-first-run','--no-default-browser-check','--remote-debugging-port=19196','--user-data-dir='+profile,'about:blank'],{stdio:'ignore'});let ws:WebSocket|undefined,buddy:WebSocket|undefined;
+const sleep=(ms:number)=>new Promise(r=>setTimeout(r,ms));
+try{
+ buddy=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');await once(buddy,'open');buddy.on('message',raw=>{const p=JSON.parse(raw.toString());if(p.type==='task_started'&&p.role==='alina'&&p.arrivalGroup!==undefined)buddy!.send(JSON.stringify({type:'pair_arrival',taskId:p.taskId,group:p.arrivalGroup}));});buddy.send(JSON.stringify({type:'auth',role:'alina',code:files.access.alina}));
+ let tabs:any;for(let i=0;i<80;i++){try{tabs=await(await fetch('http://127.0.0.1:19196/json')).json();break;}catch{}await sleep(250)}
+ assert.ok(tabs);ws=new WebSocket(tabs.find((t:any)=>t.type==='page').webSocketDebuggerUrl);await once(ws,'open');
+ let id=0;const pending=new Map<number,{r:(value:any)=>void;j:(reason:any)=>void}>(),errors:any[]=[];
+ ws.on('message',raw=>{const p=JSON.parse(raw.toString());if(p.method==='Runtime.exceptionThrown'){errors.push(p.params);console.log('PAGE ERROR',JSON.stringify(p.params))}if(p.id&&pending.has(p.id)){const {r,j}=pending.get(p.id)!;pending.delete(p.id);p.error?j(Error(JSON.stringify(p.error))):r(p.result)}});
+ const send=(method:string,params:object={})=>new Promise<any>((r,j)=>{const n=++id;pending.set(n,{r,j});ws!.send(JSON.stringify({id:n,method,params}))});
+ const ev=async(expression:string)=>{const x=await send('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true});if(x.exceptionDetails)throw Error(JSON.stringify(x.exceptionDetails));return x.result.value};
+ const until=async(expr:string,label:string,ms=60000)=>{const end=Date.now()+ms;while(Date.now()<end){if(await ev(expr))return;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}throw Error('Missing '+label+' '+await ev('JSON.stringify({sent:window.qaSent?.filter(p=>p.type.startsWith("furniture")),errors:window.qaPackets,closed:window.qaClosed,build:document.querySelector("#game-canvas")?.dataset.buildQA,state:window.qaState?.furnishing?.placed,body:document.body.innerText.slice(0,600)})'));};
+ const capture=async(name:string)=>{const shot=await send('Page.captureScreenshot',{format:'png'});writeFileSync(join(out,name+'.png'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);};
+ const click=async(label:string)=>{const find='Array.from(document.querySelectorAll("#location-panel:not([hidden]) button")).find(b=>b.textContent.includes('+JSON.stringify(label)+')&&!b.disabled)';await until('!!('+find+')','button '+label);await ev('('+find+').click()');};
+ await send('Page.enable');await send('Runtime.enable');
+ await send('Page.addScriptToEvaluateOnNewDocument',{source:`const NativeWS=window.WebSocket;window.qaPackets=[];window.qaSent=[];window.qaClosed=[];window.WebSocket=class extends NativeWS{constructor(...a){super(...a);if(this.url.includes('/sync')){window.qaSocket=this;this.addEventListener('close',e=>window.qaClosed.push({code:e.code,reason:e.reason}));const originalSend=this.send.bind(this);this.send=data=>{window.qaSent.push(JSON.parse(data));return originalSend(data)};this.addEventListener('message',e=>{const p=JSON.parse(e.data);if(p.type==='snapshot'||p.type==='ready')window.qaState=p.state;if(p.type==='task_started'||p.type==='task_ended') (window.qaTasks??=[]).push(p);if(p.type==='error')window.qaPackets.push(p);});}}};`});
+ await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});
+ await send('Page.navigate',{url:'http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1'});
+ await until('!!document.querySelector(".enter-button")&&!document.querySelector(".enter-button").disabled','entry');await ev('document.querySelector(".enter-button").click()');
+ await until('document.querySelector("#auth")?.hidden&&window.qaState?.world?.places?.vlad==="home"','login');
+ console.log('LIVE LOGIN');
+ const q='JSON.parse(document.querySelector("#game-canvas").dataset.buildQA||"null")';
+ await until(q+'?.active===false','world ready');const original=await ev(q);
+ const open=async()=>{await ev('document.querySelector("#game-canvas").dispatchEvent(new Event("qa-build-open"))');await until('!!document.querySelector(".furnish-line[data-furniture-id] button")','item row');await ev('document.querySelector(".furnish-line[data-furniture-id] button").click()');await until(q+'?.active&&'+q+'.sourceVisible===false','editor active');};
+ const btn=async(s:string)=>ev('document.querySelector('+JSON.stringify(s)+').click()');
+ await ev('document.querySelector("#game-canvas").dispatchEvent(new Event("qa-build-open"))');
+ await until('!!document.querySelector(".build111-list-tools button")','room list');
+ await btn('.build111-list-tools button');await until(q+'?.browsing===true','overview');
+ 
+ await ev('(()=>{const s=document.querySelector("[data-pick-room]");s.value="wingNorth";s.dispatchEvent(new Event("change"))})()');
+ await until(q+'?.browsing&&'+q+'.target[0]>12','room focus');
+ const p=await ev(q);console.log('PICK TARGET',JSON.stringify(p));
+ const [x,y]=p.items.find((i:any)=>i.id===1).screen;assert.ok(x>0&&x<390&&y>125&&y<650);
+ await send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});await send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+ await until(q+'?.active&&'+q+'.source===1','direct selection');console.log('DIRECT PICK',JSON.stringify(await ev(q)));
+ await ev('document.querySelector(' + JSON.stringify('[data-nudge="0,1"]') + ').click();');await until(q+'?.ghost[2]>'+ (item.z+.05),'nudge reflected');await until('!document.querySelector("[data-place-apply]").disabled','valid move');await ev('document.querySelector("[data-place-apply]").click()');
+ await until(q+'?.active===false&&window.qaState?.furnishing?.placed[0]?.z>'+ (item.z+.05),'move saved');
+ await until('!!document.querySelector(".build111-undo button")','undo offered');await btn('.build111-undo button');await until(q+'?.active&&Math.abs('+q+'.ghost[2]-('+item.z+'))<.01','undo preview');await btn('[data-place-apply]');await until(q+'?.active===false&&Math.abs(window.qaState?.furnishing?.placed[0]?.z-('+item.z+'))<.01','undo saved');
+ assert.equal(files.load().money,100000);assert.equal(files.load().furnishing.placed[0].z,item.z);assert.deepEqual(errors,[]);console.log('ROOM PICK AND LIVE UNDO PASS');
+}catch(e){console.log('SERVER SAVE',JSON.stringify(files.load().furnishing.placed));throw e;}finally{ws?.close();buddy?.terminate();chrome.kill();await server.close();await sleep(500);try{rmSync(profile,{recursive:true,force:true})}catch{}rmSync(dir,{recursive:true,force:true});}

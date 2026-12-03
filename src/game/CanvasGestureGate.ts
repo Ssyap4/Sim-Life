@@ -78,11 +78,11 @@ export class CanvasGestureGate {
     return { holdTap: pointer.type === 'touch', twistRadians };
   }
 
-  up(pointer: PointerContact): boolean {
+  up(pointer: PointerContact,maxTouchDuration=TOUCH_TAP_MAX_MS): boolean {
     const candidate = this.tap;
     const duration = candidate ? pointer.time - candidate.time : Infinity;
     const isTap = !this.inMultiTouch && candidate?.id === pointer.id &&
-      (pointer.type !== 'touch' || (duration >= 0 && duration <= TOUCH_TAP_MAX_MS)) &&
+      (pointer.type !== 'touch' || (duration >= 0 && duration <= maxTouchDuration)) &&
       Math.hypot(pointer.x - candidate.x, pointer.y - candidate.y) < this.slop(pointer.type);
     this.clear(pointer.id);
     if (!isTap) return false;

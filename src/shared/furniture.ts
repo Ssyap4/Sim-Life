@@ -188,6 +188,26 @@ const RETIRED_OASIS:readonly FurnitureProduct[]=[
   product('oasis-terrace','Терраса «Оазис»','leisure','leisure',32900,3.20,2.0,2.20,'🌿','Деревянная площадка с диванчиком на двоих, мягкими подушками и перголой. Только для двора.'),
 ];
 export const PURCHASABLE_FURNITURE=FURNITURE_CATALOG.filter(item=>item.category!=='decor');
+// Curated, room-ready bundles. Every component remains a normal movable item
+// after unpacking; the bundle only changes checkout, shipping and delivery UX.
+export const FURNITURE_SETS = [
+  {id:'living-room',name:'Гостиная «Тихий вечер»',room:'Гостиная',description:'Семейный диван, два кресла и журнальный столик',discount:8,items:[{sku:'sofa-nord',quantity:1},{sku:'chair-cloud',quantity:2},{sku:'table-pebble',quantity:1}]},
+  {id:'bedroom',name:'Спальня «Спокойная ночь»',room:'Спальня',description:'Большая кровать, две прикроватные тумбы и комод',discount:8,items:[{sku:'bed-aurora',quantity:1},{sku:'nightstand',quantity:2},{sku:'dresser-nora',quantity:1}]},
+  {id:'dining-room',name:'Столовая «Вся семья»',room:'Кухня и столовая',description:'Семейный стол и четыре мягких стула',discount:8,items:[{sku:'table-haven',quantity:1},{sku:'chair-mellow',quantity:4}]},
+  {id:'workspace',name:'Рабочее место «Куборь Digital»',room:'Кабинет',description:'Просторная рабочая станция, кресло и стеллаж',discount:8,items:[{sku:'desk-creator',quantity:1},{sku:'chair-velour',quantity:1},{sku:'shelf-wide',quantity:1}]},
+  {id:'pet-corner',name:'Уголок «Верделл и Симба»',room:'Для питомцев',description:'Две отдельные лежанки, когтеточка и уютный домик',discount:8,items:[{sku:'pet-bed-dog-nest',quantity:1},{sku:'pet-bed-cat-donut',quantity:1},{sku:'pet-scratcher-palm',quantity:1},{sku:'pet-house-igloo',quantity:1}]},
+] as const;
+export type FurnitureSetId = typeof FURNITURE_SETS[number]['id'];
+export const FURNITURE_SET_BY_ID = new Map<FurnitureSetId,typeof FURNITURE_SETS[number]>(FURNITURE_SETS.map(set=>[set.id,set]));
+export function furnitureSetSubtotal(setId:FurnitureSetId):number {
+  const set=FURNITURE_SET_BY_ID.get(setId)!;
+  return set.items.reduce((sum,item)=>sum+FURNITURE_BY_ID.get(item.sku)!.price*item.quantity,0);
+}
+export function furnitureSetPrice(setId:FurnitureSetId):number {
+  const set=FURNITURE_SET_BY_ID.get(setId)!;
+  return Math.round(furnitureSetSubtotal(setId)*(100-set.discount)/100);
+}
+
 export const RETIRED_PET_PRODUCTS:readonly FurnitureProduct[]=[
   product('pet-bed-verdell','Лежанка Верделла «Облачко»','pets','rug',4900,1.08,.94,.15,'🐕','Уютная низкая лежанка с мягкими бортиками; Верделл может на ней спать.',true),
   product('pet-bed-simba','Лежанка Симбы «Полумесяц»','pets','rug',4500,1.14,.90,.15,'🐈','Мягкая лежанка для кота; Симба выбирает её для отдыха.',true),
@@ -297,6 +317,8 @@ export const lampLevel=(mode:LampMode|undefined,night:number)=>mode==='off'?0:mo
 export type FurnishingCommand =
   | { type:'furniture_light'; id:number; mode:LampMode }
   | { type:'furniture_order'; sku:string; finish:FurnitureFinish; shipping:FurnitureShipping; quantity:number }
+  | { type:'furniture_set_order'; setId:FurnitureSetId; finish:FurnitureFinish; shipping:FurnitureShipping }
+  | { type:'furniture_set_unbox'; bundleId:number }
   | { type:'furniture_unbox'; id:number }
   | { type:'furniture_place'; id:number; x:number; z:number; rotation:Rotation }
   | { type:'furniture_move'; id:number; x:number; z:number; rotation:Rotation; expected?:FurniturePosition }
@@ -333,6 +355,8 @@ export interface PlacedFurniture extends FurnitureInstance {
 }
 export interface FurnitureOrder extends FurnitureInstance {
   readyAt:number; shipping:FurnitureShipping;
+  /** Optional shared shipment identity for newly purchased room sets. */
+  bundleId?:number; bundle?:FurnitureSetId;
 }
 export interface FurnishingState {
   nextId:number;
@@ -381,8 +405,10 @@ export function isValidFurnishing(raw:unknown):raw is FurnishingState {
     ids.add(item.id);
     if('readyAt'in item){
       const order=item as FurnitureOrder;
+      const hasBundle=order.bundleId!==undefined||order.bundle!==undefined;
       return Number.isSafeInteger(order.readyAt)&&order.readyAt>=0&&
-        (order.shipping==='regular'||order.shipping==='express');
+        (order.shipping==='regular'||order.shipping==='express')&&
+        (!hasBundle||(Number.isSafeInteger(order.bundleId)&&order.bundleId!>=1&&order.bundleId!<=order.id&&order.bundleId!<state.nextId!&&order.bundle!==undefined&&FURNITURE_SET_BY_ID.has(order.bundle)));
     }
     if('x'in item){
       const placed=item as PlacedFurniture;

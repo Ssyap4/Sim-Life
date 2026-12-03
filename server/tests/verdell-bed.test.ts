@@ -93,7 +93,7 @@ test('automatic staircase placement is valid, reachable and saved by authoritati
  assert.ok(checkFurniturePlacement(s,candidate).valid);
  const snapped=suggestFurnitureSnap({...raw,x:candidate.x+.22,z:candidate.z+.13},s);assert.ok(checkFurniturePlacement(s,snapped).valid);
  const result=applyFurnishing(s,'vlad',{type:'furniture_place',id:raw.id,x:candidate.x,z:candidate.z,rotation:candidate.rotation},gameMinutes(s.clock));
- assert.ok(result.ok);assert.deepEqual(result.state.furnishing.placed.find(i=>i.id===raw.id),candidate);
+ assert.ok(result.ok);assert.deepEqual(result.state.furnishing.placed.find(i=>i.id===raw.id),{...candidate,layoutVersion:1});
  assert.ok(chooseDogBed(result.state,'vlad'));assert.ok(applyPetAction(result.state,'vlad','verdell','bedTogether').ok);
  assert.equal(s.furnishing.stored.some(i=>i.id===raw.id),true);
  const wrong=applyFurnishing(s,'vlad',{type:'furniture_place',id:raw.id,x:raw.x,z:raw.z,rotation:raw.rotation},gameMinutes(s.clock));assert.equal(wrong.ok,false);

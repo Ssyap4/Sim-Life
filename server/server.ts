@@ -1874,7 +1874,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if (typeof message.type==='string' && [
-        'furniture_order','furniture_unbox','furniture_place','furniture_light',
+        'furniture_order','furniture_set_order','furniture_set_unbox','furniture_unbox','furniture_place','furniture_light',
         'furniture_move','furniture_store','furniture_sell','furniture_sell_static',
       ].includes(message.type)) {
         if(message.type==='furniture_order'&&typeof message.sku==='string'&&FURNITURE_BY_ID.get(message.sku)?.category==='lighting'){packet(socket,{type:'error',reason:'Освещение продаётся в ДомСтрое'});return;}

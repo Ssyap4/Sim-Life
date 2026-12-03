@@ -104,3 +104,14 @@
 
 #app .build111-undo{display:grid;gap:7px;border:1px solid #aec5b3;border-radius:12px;padding:10px;margin-bottom:8px;background:#e8f0e5;color:#365c43}
 #app .build111-undo button{min-height:44px}
+
+#app .furnish-placebox[hidden]{display:none!important}
+#app .build111-room,#app .build111-pick-tools{display:grid;grid-template-columns:2fr 1fr;gap:5px}
+#app .build111-pick-tools{grid-template-columns:1fr 1fr 2fr}
+#app .build111-room select,#app .build111-picker select,#app .build111-list-tools select,#app .build111-list-tools input{min-width:0;width:100%;padding:8px;border:1px solid #bfd3c0;border-radius:9px;background:#edf3e9;color:#31573e;min-height:40px;font-size:13px}
+#app .build111-list-tools{display:grid;gap:6px;margin-bottom:10px}
+#app .build111-list-tools button{min-height:44px;background:#456d56;color:white}
+
+#app .furnish-placebox{max-height:min(50dvh,460px);overflow-y:auto;overscroll-behavior:contain}
+#app .furnish-placebox>*{flex-shrink:0}
+#app .furnish-place-buttons{position:sticky;bottom:0;background:#fffdf7;z-index:1}

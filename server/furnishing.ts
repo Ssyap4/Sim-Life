@@ -9,7 +9,7 @@ import { currentCatPerch } from '../src/shared/CatPerches';
 import { currentPetEquipment } from '../src/shared/petFurniture';
 import { petNavigationGeometry } from '../src/game/PetNavigation';
 import { nearestClearPoint, pointIsClear, sampleWalk, segmentIsClear, type FloorRect, type WalkRoute } from '../src/game/navigation';
-import { FURNITURE_BY_ID, PURCHASABLE_FURNITURE, FURNITURE_DELIVERY, FURNITURE_FINISHES,
+import { FURNITURE_BY_ID, PURCHASABLE_FURNITURE, FURNITURE_DELIVERY, FURNITURE_FINISHES, FURNITURE_SET_BY_ID, furnitureSetPrice,
   STATIC_FURNITURE, isStaticFurnitureId, isLamp, LAMP_MODES, furnitureFootprint, type PlacedFurniture,
   sameFurniturePosition,type FurnishingCommand, type Rotation } from '../src/shared/furniture';
 import { checkFurniturePlacement } from '../src/shared/furnishingPlacement';
@@ -69,6 +69,11 @@ function releaseBed(state:GameState,bed:number|'starter'){
     }
   }
 }
+function furnitureCountLabel(count:number):string{
+  const n10=count%10,n100=count%100;
+  const word=n10===1&&n100!==11?'предмет':n10>=2&&n10<=4&&!(n100>=12&&n100<=14)?'предмета':'предметов';
+  return count+' '+word;
+}
 export function applyFurnishing(source:GameState,role:CharacterId,
   command:FurnishingCommand,now:number):FurnishingResult {
   if(source.world.places[role]!=='home')return fail('Обустройство доступно, когда персонаж дома');
@@ -83,6 +88,24 @@ export function applyFurnishing(source:GameState,role:CharacterId,
     command.type==='furniture_sell_static'&&command.fixture==='bed'&&dog.dogBed.bed==='starter'||
     (command.type==='furniture_move'||command.type==='furniture_store'||command.type==='furniture_sell')&&(command.id===dog.dogBed.bed||command.id===dog.equipment?.id)
   ))return fail('Сначала позови Верделла с кровати');
+  if(command.type==='furniture_set_order') {
+    const set=FURNITURE_SET_BY_ID.get(command.setId);
+    if(!set||!Object.hasOwn(FURNITURE_FINISHES,command.finish)||!Object.hasOwn(FURNITURE_DELIVERY,command.shipping)||
+      !set.items.length||set.items.some(part=>!PURCHASABLE_FURNITURE.some(item=>item.id===part.sku)||!Number.isSafeInteger(part.quantity)||part.quantity<1||part.quantity>5))
+      return fail('Комплект больше недоступен или его параметры неверны');
+    const count=set.items.reduce((sum,part)=>sum+part.quantity,0);
+    if(home.nextId+count>1000000)return fail('Не удалось выдать уникальные номера предметам');
+    const info=FURNITURE_DELIVERY[command.shipping],cost=furnitureSetPrice(set.id)+info.fee;
+    if(next.money<cost)return fail('Недостаточно денег в семейном бюджете');
+    const bundleId=home.nextId,readyAt=Math.floor(now)+info.minutes;
+    next.money-=cost;
+    for(const part of set.items)for(let i=0;i<part.quantity;i++)home.orders.push({
+      id:home.nextId++,sku:part.sku,finish:command.finish,readyAt,shipping:command.shipping,bundleId,bundle:set.id,
+    });
+    addLedger(next,role,'expense','furniture',cost,'Комплект: '+set.name);
+    next.revision++;
+    return {ok:true,state:next,message:set.name+' заказан. '+furnitureCountLabel(count)+', скидка '+set.discount+'%, доставка через '+info.minutes+' игровых минут'};
+  }
   if(command.type==='furniture_order') {
     if(!PURCHASABLE_FURNITURE.some(item=>item.id===command.sku)||!Object.hasOwn(FURNITURE_FINISHES,command.finish)||
        !Object.hasOwn(FURNITURE_DELIVERY,command.shipping)||!Number.isSafeInteger(command.quantity)||
@@ -116,6 +139,24 @@ export function applyFurnishing(source:GameState,role:CharacterId,
     next.revision++;
     return {ok:true,state:next,message:'Продано: '+info.label+' — +'+proceeds.toLocaleString('ru-RU')+' ₽'};
   }
+  if(command.type==='furniture_set_unbox') {
+    if(!Number.isSafeInteger(command.bundleId)||command.bundleId<1)return fail('Неверный номер комплекта');
+    const bundle=home.orders.filter(item=>item.bundleId===command.bundleId);
+    if(!bundle.length||bundle.some(item=>!item.bundle))return fail('Комплект не найден');
+    const set=FURNITURE_SET_BY_ID.get(bundle[0].bundle!);
+    if(!set||bundle.some(item=>item.bundle!==set.id||item.finish!==bundle[0].finish||item.shipping!==bundle[0].shipping||item.readyAt!==bundle[0].readyAt))
+      return fail('Состав комплекта повреждён. Распаковка отменена');
+    const expected=new Map(set.items.map(part=>[part.sku,part.quantity]));
+    const actual=new Map<string,number>();
+    for(const item of bundle)actual.set(item.sku,(actual.get(item.sku)??0)+1);
+    if(bundle.length!==set.items.reduce((sum,part)=>sum+part.quantity,0)||set.items.some(part=>actual.get(part.sku)!==expected.get(part.sku)))
+      return fail('Не все предметы комплекта на месте. Распаковка отменена');
+    if(bundle.some(item=>item.readyAt>now))return fail('Комплект ещё собирается и не готов к распаковке');
+    home.orders=home.orders.filter(item=>item.bundleId!==command.bundleId);
+    for(const item of bundle)home.stored.push({id:item.id,sku:item.sku,finish:item.finish});
+    next.revision++;
+    return {ok:true,state:next,message:'Комплект распакован: '+furnitureCountLabel(bundle.length)+' отправлены на склад'};
+  }
   if(!Number.isSafeInteger(command.id)||command.id<1)return fail('Неверный номер предмета');
   const order=home.orders.find(item=>item.id===command.id);
   const stored=home.stored.find(item=>item.id===command.id);
@@ -127,6 +168,7 @@ export function applyFurnishing(source:GameState,role:CharacterId,
   }
   if(command.type==='furniture_unbox') {
     if(!order)return fail('Этой посылки нет');
+    if(order.bundleId!==undefined)return fail('Этот предмет входит в комплект. Распакуй комплект целиком');
     if(order.readyAt>now)return fail('Посылка ещё в пути');
     home.orders=home.orders.filter(item=>item.id!==order.id);
     home.stored.push({id:order.id,sku:order.sku,finish:order.finish});
