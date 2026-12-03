@@ -61,3 +61,31 @@ test('wet-only supplies cannot fill a dry hopper; selling active feeder preserve
  assert.equal(validFeeder({...next.pets.simba,feederReserve:['simba-wet-3']},'simba'),false);
  assert.equal(planTask({type:'pet_action',pet:'simba',action:'loadFeeder'})?.resource,'pet:simba');
 });
+
+test('paid feeding equipment installs from existing stock at the current feeding place for every model',()=>{
+ for(const model of FEEDING_MODELS){
+  const s=initialState();grantStarterPetFurniture(s);const id=s.furnishing.nextId++;
+  s.furnishing.stored.push({id,sku:model.id,finish:'sage'});s.petBowls[model.pet]=2;s.petFood[model.pet]=5;
+  s.pets[model.pet].feederReserve=[null];const before=structuredClone(s);
+  const r=applyFurnishing(s,'vlad',{type:'furniture_feed_install',id},480);assert.ok(r.ok,model.id+': '+(r.ok?'':r.reason));
+  const n=r.state;assert.equal(feedingStation(n.furnishing,model.pet).item?.id,id);
+  assert.equal(n.money,s.money);assert.deepEqual(n.petFood,s.petFood);assert.deepEqual(n.petBowls,s.petBowls);
+  assert.deepEqual(n.pets[model.pet].feederReserve,[null]);assert.deepEqual(s,before);
+  assert.ok(!n.furnishing.stored.some(i=>i.id===id));assert.equal(applyFurnishing(n,'alina',{type:'furniture_feed_install',id},480).ok,false);
+ }
+});
+test('replace an existing feeder without losing stock, budget or old model; stale requests cannot undo a replacement',()=>{
+ let s=initialState();grantStarterPetFurniture(s);
+ for(const pet of ['verdell','simba'] as const){
+  const first=s.furnishing.nextId++,second=s.furnishing.nextId++;
+  s.furnishing.stored.push({id:first,sku:'pet-feed-'+pet+'-ceramic',finish:'sage'},{id:second,sku:'pet-feed-'+pet+'-plus',finish:'sage'});
+  const installed=applyFurnishing(s,'alina',{type:'furniture_feed_install',id:first},480);assert.ok(installed.ok,installed.ok?'':installed.reason);s=installed.state;
+  const before=structuredClone(s);
+  assert.equal(applyFurnishing(s,'vlad',{type:'furniture_feed_install',id:second},480).ok,false);assert.deepEqual(s,before);
+  const replacement=applyFurnishing(s,'vlad',{type:'furniture_feed_install',id:second,expected:first},480);assert.ok(replacement.ok,replacement.ok?'':replacement.reason);s=replacement.state;
+  assert.equal(feedingStation(s.furnishing,pet).item?.id,second);assert.ok(s.furnishing.stored.some(i=>i.id===first));assert.ok(!s.furnishing.placed.some(i=>i.id===first));
+  const restore=applyFurnishing(s,'alina',{type:'furniture_feed_install',id:first,expected:second},480);assert.ok(restore.ok,restore.ok?'':restore.reason);s=restore.state;
+  assert.equal(feedingStation(s.furnishing,pet).item?.id,first);assert.ok(s.furnishing.stored.some(i=>i.id===second));
+ }
+ const dir=mkdtempSync(join(tmpdir(),'feeder-install-113-'));try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().furnishing,s.furnishing);}finally{rmSync(dir,{recursive:true,force:true});}
+});

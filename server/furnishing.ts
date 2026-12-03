@@ -1,6 +1,6 @@
 import {isSurfaceDevice} from '../src/shared/consoleCatalog';
 import {speakerMountAt,supportOccupied} from '../src/shared/speakerPlacement';
-import {feedingStation} from '../src/shared/petFeeders';
+import {feedingStation,feederModel} from '../src/shared/petFeeders';
 import { HOME_FLOOR } from '../src/shared/home';
 import { placeObstacles } from '../src/shared/locations';
 import { PET_IDS, PET_SPEED } from '../src/shared/pets';
@@ -174,6 +174,33 @@ export function applyFurnishing(source:GameState,role:CharacterId,
     home.stored.push({id:order.id,sku:order.sku,finish:order.finish});
     next.revision++;
     return {ok:true,state:next,message:'📦 '+FURNITURE_BY_ID.get(order.sku)!.name+' распакован и добавлен на склад'};
+  }
+  if(command.type==='furniture_feed_install'){
+    const model=stored&&feederModel(stored.sku);
+    if(!stored||!model)return fail('Миска или кормушка не найдена на складе');
+    const active=feedingStation(home,model.pet);
+    if(command.expected!==active.item?.id)return fail('Кормушка уже изменена другим игроком. Открой меню заново.');
+    const previous=active.item;
+    const others=home.placed.filter(i=>i.id!==previous?.id);
+    const origin=previous??{...active.point,rotation:0 as const};
+    const rotations=[origin.rotation,...([0,1,2,3] as const).filter(r=>r!==origin.rotation)];
+    const offsets=[[0,0],[0,.12],[.12,0],[-.12,0],[0,-.12],[0,.25],[.25,0],[-.25,0],[0,-.25]];
+    let destination:PlacedFurniture|undefined;
+    outer:for(const [dx,dz] of offsets)for(const rotation of rotations){
+      const candidate:PlacedFurniture={...stored,x:Math.round((origin.x+dx)*100)/100,z:Math.round((origin.z+dz)*100)/100,rotation,layoutVersion:next.revision+1};
+      if(next.vacuum&&next.vacuum.mode!=='docked'&&!pointIsClear(next.vacuum.position,[furnitureFootprint(candidate,.30)],HOME_FLOOR))continue;
+      if(checkFurniturePlacement(next,candidate,others).valid){destination=candidate;break outer;}
+    }
+    if(!destination)return fail('У текущей миски нет свободного места для новой модели. Переставь её вручную через склад.');
+    home.stored=home.stored.filter(i=>i.id!==stored.id);
+    if(previous)home.stored.push({id:previous.id,sku:previous.sku,finish:previous.finish});
+    home.placed=[...others,destination];
+    // FeedingStation selects the newest ID, so do not allow an older stored
+    // model to be hidden behind another legacy placed feeder.
+    if(feedingStation(home,model.pet).item?.id!==destination.id)return fail('Сначала убери другие установленные кормушки этого питомца на склад.');
+    settleLayout(next,destination,now);
+    next.revision++;
+    return {ok:true,state:next,message:'Установлено: '+model.name+(previous?' · прежняя модель на складе':' · штатная миска заменена')+' · корм сохранён'};
   }
   if(command.type==='furniture_place'||command.type==='furniture_move') {
     const current=command.type==='furniture_place'?stored:placed;

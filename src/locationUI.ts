@@ -1,3 +1,4 @@
+import {feederModel} from './shared/petFeeders';
 import {cancelWellnessPurchase,chooseFitnessPurchase,confirmWellnessPurchase,wellnessDate} from './wellnessPurchaseUI';
 import type {ImpulseDemoSelection} from './game/ImpulseDemo107';
 import {SNOW_PASSES,SNOW_ACTIONS,SNOW_PAIR_ACTIONS,SNOW_LAYOUT,SNOW_MENU,snowAccess,snowActivity,snowMeal,snowNeedsDog,snowNextMeal,snowStation,type SnowAction,type SnowPass,type SnowMenuItem} from './shared/snowValley';
@@ -796,7 +797,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const toys=fold('pet-toys','Игрушки',true);
       for(const p of PET_TOYS){const owned=toyOwned(place.pets[p.pet],p.id),n=petCart.get(p.id)??0;const card=element('div','impulse-product');card.append(element('strong','',(p.pet==='simba'?'🐈 ':'🐕 ')+p.name+' · '+formatRub(p.price)),element('small','',p.description),button(owned?'Уже дома':n?'Убрать из корзины':'В корзину',()=>petCartChange(p.id,n?-1:1),owned||!!petPending));toys.append(card);}
     } else if(kind==='pet-checkout'){
-      if(petReceipt)options.append(element('strong','impulse-receipt',petReceipt),element('small','','Товары дома. Остаток: '+formatRub(place.money)));
+      if(petReceipt)options.append(element('strong','impulse-receipt',petReceipt),element('small','','Товары дома. Миски и кормушки устанавливаются в меню питомца. Остаток: '+formatRub(place.money)));
       const total=petCartTotal(),units=petCartUnits();
       if(!units)options.append(element('small','','Корзина пуста. Выбери товары на витринах.'));
       if(units){
@@ -812,7 +813,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       for(const [id,n] of petCart){
         const p=petCartProduct(id);if(!p)continue;
         const row=element('div','impulse-product pet109-product');
-        row.append(element('strong','',p.name),element('small','pet109-price',n+' шт. · '+formatRub(p.price*n)),button('− 1',()=>petCartChange(id,-1),!!petPending),button('Убрать',()=>petCartChange(id,-n),!!petPending));options.append(row);
+        row.append(element('strong','',p.name),element('small','pet109-price',n+' шт. · '+formatRub(p.price*n)+(feederModel(id)?' · установка дома':'')),button('− 1',()=>petCartChange(id,-1),!!petPending),button('Убрать',()=>petCartChange(id,-n),!!petPending));options.append(row);
       }
     } else if(station.action.kind==='console-display'){
       const sku=station.action.sku,m=CONSOLES[sku],owned=consoleOwned(place,sku);

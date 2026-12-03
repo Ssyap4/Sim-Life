@@ -52,3 +52,6 @@ export function dispenseFeeder(s:GameState,id:PetId,automatic=true){
  s.petBowls[id]=PET_BOWL_CAPACITY;return true;
 }
 export function validFeeder(p:PetState,id:PetId){return p.feederReserve===undefined||Array.isArray(p.feederReserve)&&p.feederReserve.length<=12&&p.feederReserve.every(v=>v===null||typeof v==='string'&&v.includes('-dry-')&&petFoodProduct(v)?.pet===id);}
+
+/** Paid equipment awaiting installation, including purchases from older saves. */
+export const storedFeeders=(f:FurnishingState,pet:PetId)=>f.stored.filter(i=>feederModel(i.sku)?.pet===pet);

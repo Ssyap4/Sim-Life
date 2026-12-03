@@ -171,7 +171,7 @@ export const FURNITURE_CATALOG: readonly FurnitureProduct[] = [
   product('leisure-billiards','Бильярдный стол','leisure','leisure',69900,1.47,2.42,.92,'🎱','Зелёное сукно, лузы, шары и кии.'),
   // Real pet accessories use the existing buy/delivery/placement/move/sell pipeline.
   // Low washable cushions are walkable (no fake invisible collision walls).
-  ...FEEDING_MODELS.map(m=>product(m.id,m.name,'pets','plant',m.price,m.width,m.depth,m.height,'🥣',m.capacity?'Автоматически выдаёт корм из бункера на '+m.capacity+' насыпаний. Только сухой корм.':'Сменная миска для кормления. Новая модель заменяет штатную миску; запас еды сохраняется.')),
+  ...FEEDING_MODELS.map(m=>product(m.id,m.name,'pets','plant',m.price,m.width,m.depth,m.height,'🥣',(m.capacity?'Автоматически выдаёт сухой корм из бункера на '+m.capacity+' насыпаний. ':'Сменная миска для кормления. ')+'После покупки: Питомцы → '+(m.pet==='verdell'?'Верделл':'Симба')+' → установить вместо текущей. Корм сохраняется.')),
   product('pet-bed-stairs','Мягкая лесенка для Верделла','pets','plant',3490,.66,1.02,.76,'🐾','Четыре мягкие ступеньки. При размещении нажми «Подобрать место у кровати»: игра проверит поворот и свободный проход для Верделла.'),
   product("pet-bed-dog-nest","Лежанка «Бублик» для собак","pets","rug",2490,1.08,0.94,0.15,"🐕","Круглый мягкий валик и низкая подушка.",true),
   product("pet-bed-dog-sofa","Лежанка «Софа» для собак","pets","rug",4990,1.24,1,0.15,"🐕","Прямоугольный матрас с мягкой спинкой.",true),
@@ -320,6 +320,7 @@ export type FurnishingCommand =
   | { type:'furniture_set_order'; setId:FurnitureSetId; finish:FurnitureFinish; shipping:FurnitureShipping }
   | { type:'furniture_set_unbox'; bundleId:number }
   | { type:'furniture_unbox'; id:number }
+  | { type:'furniture_feed_install'; id:number; expected?:number }
   | { type:'furniture_place'; id:number; x:number; z:number; rotation:Rotation }
   | { type:'furniture_move'; id:number; x:number; z:number; rotation:Rotation; expected?:FurniturePosition }
   | { type:'furniture_store'; id:number }

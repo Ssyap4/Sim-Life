@@ -1,3 +1,4 @@
+import {feederModel} from '../src/shared/petFeeders';
 import {skillRank} from '../src/shared/education';
 import {isSalonStep,salonStepIdentity} from '../src/shared/salon';
 import {snowTrip,snowCheckout,snowLocalActivity} from './snowValley';
@@ -1874,15 +1875,22 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if (typeof message.type==='string' && [
-        'furniture_order','furniture_set_order','furniture_set_unbox','furniture_unbox','furniture_place','furniture_light',
+        'furniture_order','furniture_set_order','furniture_set_unbox','furniture_unbox','furniture_place','furniture_feed_install','furniture_light',
         'furniture_move','furniture_store','furniture_sell','furniture_sell_static',
       ].includes(message.type)) {
         if(message.type==='furniture_order'&&typeof message.sku==='string'&&FURNITURE_BY_ID.get(message.sku)?.category==='lighting'){packet(socket,{type:'error',reason:'Освещение продаётся в ДомСтрое'});return;}
         // Editing the layout is independent of both residents' actions.
+        const feedingInstall=message.type==='furniture_feed_install';
+        if(feedingInstall){
+          const stored=state.furnishing.stored.find(i=>i.id===message.id),model=stored&&feederModel(stored.sku);
+          if(model&&(homeTasks.reserved('pet:'+model.pet)||[...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet===model.pet))){
+            packet(socket,{type:'error',reason:'Сначала заверши действие с питомцем'});return;
+          }
+        }
         const moved=typeof message.id==='number'&&['furniture_move','furniture_store','furniture_sell'].includes(message.type)
-          ?state.furnishing.placed.find(item=>item.id===message.id):undefined;
+          ?state.furnishing.placed.find(item=>item.id===message.id):feedingInstall&&typeof message.expected==='number'?state.furnishing.placed.find(item=>item.id===message.expected):undefined;
         const fixture=message.type==='furniture_sell_static'&&typeof message.fixture==='string'?message.fixture:undefined;
-        const spatial=!!moved||!!fixture||message.type==='furniture_place';
+        const spatial=!!moved||!!fixture||message.type==='furniture_place'||feedingInstall;
         const adding=message.type==='furniture_place'?state.furnishing.stored.find(p=>p.id===message.id):undefined;
         const deskEdit=fixture==='desk'||[moved,adding].some(p=>p&&FURNITURE_BY_ID.get(p.sku)?.shape==='desk');
         if(deskEdit&&(Object.values(state.activeShifts).some(s=>s?.homeDevice)||Object.values(state.careers.residents).some(r=>r.shift?.mode==='remote')||homeTasks.reserved('career-laptop')||homeTasks.reserved('desk')||[...running.values()].some(t=>['career-laptop','desk'].includes(t.plan.resource??'')))){packet(socket,{type:'error',reason:'Нельзя переставлять рабочий стол во время заказа'});return;}
@@ -1894,7 +1902,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         catch{packet(socket,{type:'error',reason:'Не удалось сохранить мебель'});return;}
         state=result.state;
         if(spatial){
-          const added=message.type==='furniture_place'||message.type==='furniture_move'
+          const added=message.type==='furniture_place'||message.type==='furniture_move'||feedingInstall
             ?state.furnishing.placed.find(item=>item.id===message.id):undefined;
           const block=layoutBlock(added),now=pauseTimers.now();
           const obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),floor=floorFor('home');

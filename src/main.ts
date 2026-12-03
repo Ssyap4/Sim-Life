@@ -97,7 +97,7 @@ import { createMarketUI, showTakeoutChoices } from './marketUI';
 import type { BasketLine } from './shared/market';
 import { makeJobBoard } from './jobsUI';
 import { HOME_OBJECT_DETAILS, storageUsage, FRIDGE_CAPACITY, CUPBOARD_CAPACITY } from './shared/storageSpace';
-import {feedingStation,feederModel,feederReserve,dryRefills} from './shared/petFeeders';
+import {feedingStation,feederModel,feederReserve,dryRefills,storedFeeders} from './shared/petFeeders';
 import { renderPetChoices } from './petMenu';
 import { PETS, PET_IDS, PET_BOWL_CAPACITY, PET_FOOD_REFILLS_PER_PACK, petHungerLevel, type PetId } from './shared/pets';
 import {weatherAt,WEATHER_INFO,weatherTemperature} from './shared/weather';
@@ -1671,8 +1671,26 @@ function openPetActions(pet: PetId | null = null): void {
       }
       return sent;
     },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);},()=>{actionsEl.hidden=true;const winter=world.place==='snow-valley';const station=stationById(winter?'snow-valley':'resort',winter?'snow-pets':'resort-pets');if(station)locationUI.visit(station);});
+  if(pet)appendFeedingInstall(actionsEl,pet);
 }
 
+function appendFeedingInstall(container:HTMLElement,pet:PetId){
+  if(!state||!active||state.world.places[active]!=='home')return;
+  const current=feedingStation(state.furnishing,pet);
+  const items=storedFeeders(state.furnishing,pet);
+  if(!items.length)return;
+  const note=document.createElement('p');note.className='pet-note';
+  note.textContent='Куплено, но не установлено. Замена бесплатна; корм и прежняя купленная модель сохраняются.';
+  container.append(note);
+  for(const item of items){
+    const button=document.createElement('button');button.type='button';button.className='food-action pet-action';
+    const name=document.createElement('strong');name.textContent='Установить: '+(feederModel(item.sku)?.name??item.sku);
+    const hint=document.createElement('small');hint.textContent='Вместо '+(current.model?.name??'штатной миски');
+    button.append(name,hint);
+    button.onclick=()=>{if(net.furnishing({type:'furniture_feed_install',id:item.id,expected:current.item?.id}))actionsEl.hidden=true;};
+    container.append(button);
+  }
+}
 function openPetBowlActions(pet: PetId): void {
   locationUI.close();
   if (!active || !state || !net.isReady()) return notify('Сначала войди в общий дом');
@@ -1704,9 +1722,10 @@ function openPetBowlActions(pet: PetId): void {
     if(net.petAction(pet,'feed')) {actionsEl.hidden=true;statusEl.textContent='Насыпаем корм в миску…';}
   });
   actionsEl.append(refill);
+  appendFeedingInstall(actionsEl,pet);
   if(!station.item){
     const guide=document.createElement('p');guide.className='pet-note';
-    guide.textContent='Купи миску или кормушку в зоомагазине и размести её дома: стартовая исчезнет, а корм сохранится. Продать или переставить новую миску можно нажатием на неё.';
+    guide.textContent='Купи миску или кормушку в зоомагазине. Дома в меню питомца нажми «Установить»: штатная миска заменится, корм сохранится. Продать или переставить новую миску можно нажатием на неё.';
     actionsEl.append(guide);
   }
 }

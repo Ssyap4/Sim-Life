@@ -56,3 +56,20 @@ test('109 two real clients: arrival guard, mixed cart race, retry, second paymen
   console.log('PET109 TWO CLIENTS PASS: '+seed.money+' -> '+(seed.money-total)+' -> '+saved.money);
  }finally{sockets.forEach(s=>s.terminate());if(server.httpServer.listening)await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('feeding equipment installs at home via real socket; both clients see replacement and saved food',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'feeder113-network-')),files=openServerFiles(dir),seed=initialState();
+ seed.money=100000;seed.autonomy={vlad:'off',alina:'off'};
+ seed.furnishing.stored=[{id:seed.furnishing.nextId++,sku:'pet-feed-verdell-plus',finish:'sage'}];
+ const id=seed.furnishing.stored[0].id;seed.petBowls.verdell=2;seed.pets.verdell.feederReserve=[null];files.save(seed);
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000}});
+ const sockets:WebSocket[]=[];
+ async function connect(role:CharacterId){const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);await once(ws,'open');const p=packet(ws,x=>x.type==='ready');ws.send(JSON.stringify({type:'auth',role,code:files.access[role]}));await p;return ws;}
+ try{
+  const v=await connect('vlad'),a=await connect('alina'),cmd={type:'furniture_feed_install',id};
+  const vUpdate=packet(v,p=>p.type==='snapshot'&&p.state.furnishing.placed.some(i=>i.id===id)),aUpdate=packet(a,p=>p.type==='snapshot'&&p.state.furnishing.placed.some(i=>i.id===id));
+  v.send(JSON.stringify(cmd));assert.deepEqual(await vUpdate,await aUpdate);
+  const saved=files.load();assert.equal(saved.money,seed.money);assert.deepEqual(saved.petBowls,seed.petBowls);assert.deepEqual(saved.pets.verdell.feederReserve,[null]);assert.ok(!saved.furnishing.stored.some(i=>i.id===id));
+  const error=packet(a,p=>p.type==='error');a.send(JSON.stringify(cmd));await error;assert.equal(files.load().money,seed.money);
+ }finally{sockets.forEach(s=>s.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

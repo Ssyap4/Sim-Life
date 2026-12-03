@@ -1,3 +1,4 @@
+import {feederModel,feedingStation} from './shared/petFeeders';
 import {DOG_STAIRS} from './shared/dogBed';
 import { FURNITURE_BY_ID, FURNITURE_SET_BY_ID, PURCHASABLE_FURNITURE, FURNITURE_SETS, furnitureSetSubtotal, furnitureSetPrice, FURNITURE_CATEGORIES,
   FURNITURE_STYLES, furnitureStyle, FURNITURE_GROUP_LABELS,
@@ -467,6 +468,15 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
         node('small','',FURNITURE_FINISHES[item.finish].name+' · '+info.width+' × '+info.depth+' м'));
       if('x'in item){const r=roomAt(item);row.append(node('p','',''+(r?.label??'Двор')+' · поворот: '+item.rotation*90+'°'));if(['sofa','corner'].includes(info.shape))row.append(node('small','',sofaFacesTv(item)?'Телевизор: диван подходит для просмотра.':'Телевизор: поставь диван лицом к экрану в гостиной.'));if(info.shape==='desk'&&state)row.append(node('small','',isDesktopHost(state,item)?'Рабочий компьютер установлен.':'Компьютер: основной стол выбирается по существующим правилам.'));}
       const choices=node('div','furnish-line-buttons','');
+      const feeding=feederModel(item.sku);
+      if(!isPlaced&&feeding&&state){
+        const current=feedingStation(state.furnishing,feeding.pet);
+        choices.append(button('Установить вместо текущей',()=>{
+          const live=callbacks.read();if(!live)return;
+          callbacks.send({type:'furniture_feed_install',id:item.id,expected:current.item?.id});
+        }));
+        row.append(node('small','','Установка без ручной расстановки. Прежняя купленная модель вернётся на склад, корм сохранится.'));
+      }
       choices.append(button(isPlaced?'↔ Переставить':'↗ Разместить в доме',()=>{
         begin(item,'rotation'in item?item.rotation:0);
       }));
