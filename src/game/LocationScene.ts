@@ -388,7 +388,8 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
     const model=buildConsoleModel(sku);model.scale.setScalar(1.6);model.position.set(-.63,.865,.06);root.add(model);
     shape(root,[1.11,.69,.09],[.56,1.235,-.27],0x202b35);shape(root,[1.02,.60,.018],[.56,1.235,-.216],accent);
     for(let i=0;i<4;i++){shape(root,[.15,.25,.06],[.13+i*.25,.99,.31],0x26394c);shape(root,[.13,.19,.013],[.13+i*.25,1.01,.346],i%2?accent:0xe2cead);}
-    sign(root,ps?'UFC 6 · PLAYSTATION':'NINTENDO SWITCH 2',1.94,-.14,2.37,C.paper,textures,materials);
+    shape(root,[.035,1.08,.045],[-1.10,1.40,-.39],0x526c79);shape(root,[.035,1.08,.045],[1.10,1.40,-.39],0x526c79);shape(root,[2.37,.30,.055],[0,1.94,-.39],0x405766);
+    sign(root,ps?'UFC 6 · PLAYSTATION':'NINTENDO SWITCH 2',1.94,-.35,2.30,C.paper,textures,materials);
     sign(root,CONSOLES[sku].name,.60,.55,1.75,C.paper,textures,materials);
   } else if(station.action.kind==='speaker-display'){
     shape(root,[2.15,.78,.78],[0,.39,0],0x405766);shape(root,[2.22,.08,.85],[0,.82,0],0xe6edf1);
@@ -396,14 +397,16 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       const model=buildSpeakerModel(sku);model.userData.impulseDemoId=sku;model.position.set((i-1)*.70,.865,0);root.add(model);
       sign(root,['Яндекс','Google','Apple'][i],.67,.48,.52,C.paper,textures,materials);root.children.at(-1)!.position.x=(i-1)*.70;
     });
-    sign(root,station.name,2.10,.30,1.63,C.paper,textures,materials);
+    shape(root,[.035,1.27,.045],[-.83,1.47,-.32],0x526c79);shape(root,[.035,1.27,.045],[.83,1.47,-.32],0x526c79);shape(root,[1.75,.26,.055],[0,2.10,-.32],0x405766);
+    sign(root,station.name,2.10,-.278,1.70,C.paper,textures,materials);root.children.at(-1)!.scale.y=.23;
   } else if(station.action.kind==='vacuum-display'){
     shape(root,[2.15,.65,.78],[0,.325,0],0x405766);shape(root,[2.22,.08,.85],[0,.69,0],0xe6edf1);
     (Object.keys(VACUUM_MODELS) as VacuumSku[]).forEach((sku,i)=>{
       const model=buildVacuumModel(sku);model.userData.impulseDemoId=sku;model.position.set((i-1)*.70,.735,0);model.scale.setScalar(.84);root.add(model);
       sign(root,['Xiaomi','Roborock','Dreame'][i],.67,.48,.52,C.paper,textures,materials);root.children.at(-1)!.position.x=(i-1)*.70;
     });
-    sign(root,station.name,2.10,.30,1.63,C.paper,textures,materials);
+    shape(root,[.035,1.27,.045],[-.83,1.40,-.32],0x526c79);shape(root,[.035,1.27,.045],[.83,1.40,-.32],0x526c79);shape(root,[1.75,.26,.055],[0,2.10,-.32],0x405766);
+    sign(root,station.name,2.10,-.278,1.70,C.paper,textures,materials);root.children.at(-1)!.scale.y=.23;
   } else if(station.action.kind==='renovation-display'){
     const category=station.action.category;
     const accent=category==='wall'?0x668779:category==='floor'?0xa87849:category==='lighting'||category==='portable'?0x9a7849:0x68828a;
@@ -440,12 +443,12 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       sign(root,ELECTRONICS[id].name,tv?.59:.52,d/2+.011,tv?(i===2?1.38:i===1?1.12:.94):.70,C.paper,textures,materials);
       const label=root.children.at(-1)!;label.position.x=x;label.scale.y=.105;
     });
-    sign(root,station.name,tv?2.16:1.83,tv?-.35:.30,tv?3.5:2.10,C.paper,textures,materials);
+    if(!tv){for(const x of [-.95,.95])shape(root,[.035,.95,.045],[x,1.38,-d/2+.065],0x526c79);shape(root,[2.10,.25,.055],[0,1.83,-d/2+.065],0x405766);sign(root,station.name,1.83,-d/2+.106,2.05,C.paper,textures,materials);root.children.at(-1)!.scale.y=.23;}
   } else if(kind==='pet-checkout'){
     shape(root,[1.75,.94,.80],[0,.47,0],0x588e72);shape(root,[1.82,.10,.85],[0,.99,0],0xf2e3c8);shape(root,[.42,.27,.07],[-.4,1.18,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.18,-.075],0x75a0b2);sign(root,'КАССА',.60,.45,1.30,C.paper,textures,materials);
   } else if(kind==='renovation-checkout'||kind==='electronics-checkout'){
     shape(root,[1.75,.94,.80],[0,.47,0],0x456574);shape(root,[1.82,.10,.85],[0,.99,0],0xe0e9ee);shape(root,[.42,.27,.07],[-.4,1.18,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.18,-.075],0x75a0b2);sign(root,'КАССА',.60,.45,1.30,C.paper,textures,materials);
-    if(kind==='electronics-checkout'){shape(root,[.18,.065,.16],[.52,1.07,.22],0x344b5c);shape(root,[.135,.015,.075],[.52,1.111,.22],0x82b9c9);shape(root,[.24,.025,.18],[.05,1.057,.18],0x506671);}
+    if(kind==='electronics-checkout'){shape(root,[.24,.025,.18],[.05,1.057,.18],0x506671);}
   } else if(kind==='clothes-rack'){
     shape(root,[2.24,.08,.78],[0,.05,0],0x9f8069);
     for(const x of [-1.04,1.04])shape(root,[.055,1.8,.055],[x,.95,0],0x48474b,drum);

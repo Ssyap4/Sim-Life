@@ -56,11 +56,11 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
  const rail=(x:number,y:number,z:number,w:number,d:number,c:number)=>{
   piece([w,.055,d],[x,y,z],c);piece([w,.045,.045],[x,y+.037,z+d/2-.022],colors.cream);
  };
- const checkout=(x:number,z:number,accent:number)=>{
+ const checkout=(x:number,z:number,accent:number,terminalX=.25,terminalZ=.13)=>{
   // Real card terminal, receipt printer and scanner on the existing counter.
-  piece([.18,.065,.24],[x+.25,1.08,z+.13],0x384950);
-  piece([.125,.012,.09],[x+.25,1.12,z+.075],0x9eb7ba);
-  for(const dx of [-.04,0,.04])for(const dz of [0,.038,.076])piece([.025,.012,.025],[x+.25+dx,1.118,z+.125+dz],0xd0d5ce);
+  piece([.18,.065,.24],[x+terminalX,1.08,z+terminalZ],0x384950);
+  piece([.125,.012,.09],[x+terminalX,1.12,z+terminalZ-.055],0x9eb7ba);
+  for(const dx of [-.04,0,.04])for(const dz of [0,.038,.076])piece([.025,.012,.025],[x+terminalX+dx,1.118,z+terminalZ-.005+dz],0xd0d5ce);
   piece([.20,.12,.19],[x+.54,1.10,z-.15],0x616d70);
   piece([.12,.012,.08],[x+.54,1.166,z-.15],colors.cream);
   piece([.83,.08,.028],[x,.83,z+.417],accent);
@@ -141,12 +141,12 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
      if(!tv)piece([.65,.022,.15],[px,.924,z+.35],0xacc1ca);
      labels.push({position:[px,tv?.38:.68,z+s.depth/2+.018],size:[tv?.84:.64,.15],title:rub(ELECTRONICS[id].price),lines:[],color:'#425c72'});
     }
-   }else if(s.action.kind==='electronics-checkout')checkout(s.center.x,s.center.z,0x7796aa);
+   }else if(s.action.kind==='electronics-checkout')checkout(s.center.x,s.center.z,0x7796aa,.52,.22);
    else if(s.action.kind==='speaker-display'||s.action.kind==='vacuum-display'||s.action.kind==='console-display'){
     piece([s.width-.13,.06,.055],[s.center.x,.46,s.center.z+s.depth/2+.033],0x819faf);
    }
   }
-  for(const [x,title,lines] of [[-3.8,'РАБОЧАЯ ЗОНА',['Ноутбуки и компьютеры','Выберите подходящую модель']],[0,'МУЛЬТИМЕДИА',['Телевизоры · смартфоны','Домашние развлечения']],[4.0,'УМНЫЙ ДОМ',['Колонки · роботы-пылесосы','Кофемашины']]] as const)
+  for(const [x,title,lines] of [[-3.75,'КОМПЬЮТЕРЫ',['Работа · творчество · игры']],[0,'НОУТБУКИ',['Мобильная рабочая станция']],[3.75,'ТЕЛЕВИЗОРЫ',['43 / 55 / 65 дюймов · 16:9','Сравните изображение']]] as const)
    board([x,1.79,-4.75],[3.2,1.0],title,[...lines],'#405e72');
  }else{
   // Clothing rack fronts, folded outfits, accessories and a full-length mirror.
