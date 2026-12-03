@@ -15,13 +15,13 @@ export const CONDITIONS = {
 export type ConditionId=keyof typeof CONDITIONS;
 export type HumanRisk='cold'|'hunger'|'sleep'|'work';
 type Illness<K extends string>={id:K;remaining:number;diagnosed:boolean;tested?:boolean;treated?:boolean;medicine?:boolean;medicated?:boolean;followup?:boolean};
-type HumanHealth={risk:Record<HumanRisk,number>;illness?:Illness<ConditionId>;cooldown:number;booking?:number;careAt?:number};
+type HumanHealth={risk:Record<HumanRisk,number>;illness?:Illness<ConditionId>;cooldown:number;booking?:number;careAt?:number;checkupAt?:number};
 export const PET_CONDITIONS={
  digestive:{name:'Расстройство пищеварения',minutes:2880},
  stress:{name:'Сильный стресс',minutes:2880}
 } as const;
 export type PetConditionId=keyof typeof PET_CONDITIONS;
-type PetHealth={hunger:number;attention:number;illness?:Illness<PetConditionId>;cooldown:number;booking?:number};
+type PetHealth={hunger:number;attention:number;illness?:Illness<PetConditionId>;cooldown:number;booking?:number;checkupAt?:number};
 export type HealthState={people:Record<CharacterId,HumanHealth>;pets:Record<PetId,PetHealth>};
 const newHuman=():HumanHealth=>({risk:{cold:0,hunger:0,sleep:0,work:0},cooldown:0});
 const newPet=():PetHealth=>({hunger:0,attention:0,cooldown:0});
@@ -37,8 +37,8 @@ export function validHealth(value:unknown):value is HealthState {
  const s=value as HealthState;
  const num=(n:unknown,max=10080)=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0&&n<=max;
  const illness=(v:unknown,ids:object)=>{if(v===undefined)return true;if(!v||typeof v!=='object')return false;const x=v as Illness<string>;return typeof x.id==='string'&&Object.hasOwn(ids,x.id)&&num(x.remaining)&&x.remaining>0&&typeof x.diagnosed==='boolean'&&(['tested','treated','medicine','medicated','followup'] as const).every(k=>x[k]===undefined||typeof x[k]==='boolean');};
- return !!s.people&&!!s.pets&&(['vlad','alina'] as const).every(r=>{const h=s.people[r];return !!h&&!!h.risk&&(['cold','hunger','sleep','work'] as const).every(k=>num(h.risk[k]))&&num(h.cooldown)&&(h.booking===undefined||num(h.booking,Number.MAX_SAFE_INTEGER))&&(h.careAt===undefined||num(h.careAt,Number.MAX_SAFE_INTEGER))&&illness(h.illness,CONDITIONS);})&&
- (['verdell','simba'] as const).every(p=>{const h=s.pets[p];return !!h&&num(h.hunger)&&num(h.attention)&&num(h.cooldown)&&(h.booking===undefined||num(h.booking,Number.MAX_SAFE_INTEGER))&&illness(h.illness,PET_CONDITIONS);});
+ return !!s.people&&!!s.pets&&(['vlad','alina'] as const).every(r=>{const h=s.people[r];return !!h&&!!h.risk&&(['cold','hunger','sleep','work'] as const).every(k=>num(h.risk[k]))&&num(h.cooldown)&&(h.booking===undefined||num(h.booking,Number.MAX_SAFE_INTEGER))&&(h.careAt===undefined||num(h.careAt,Number.MAX_SAFE_INTEGER))&&(h.checkupAt===undefined||num(h.checkupAt,Number.MAX_SAFE_INTEGER))&&illness(h.illness,CONDITIONS);})&&
+ (['verdell','simba'] as const).every(p=>{const h=s.pets[p];return !!h&&num(h.hunger)&&num(h.attention)&&num(h.cooldown)&&(h.booking===undefined||num(h.booking,Number.MAX_SAFE_INTEGER))&&(h.checkupAt===undefined||num(h.checkupAt,Number.MAX_SAFE_INTEGER))&&illness(h.illness,PET_CONDITIONS);});
 }
 /** Mutates only the new clock state, never the source or offline residents. */
 export function advanceHumanHealth(s:GameState,before:GameState,r:CharacterId,minutes:number){
@@ -87,7 +87,11 @@ export function advancePetHealth(s:GameState,minutes:number){
  }
 }
 
+export const HEALTH_CHECKUP_INTERVAL=7*1440;
+const healthNow=(s:GameState)=>(s.clock.day-1)*1440+s.clock.minute;
+export const checkupReady=(s:GameState,at:number|undefined)=>at===undefined||healthNow(s)-at>=HEALTH_CHECKUP_INTERVAL;
 export const CLINIC_SERVICES={
+ clinicCheckup:{name:'Профилактический осмотр',price:900,station:'clinic-doctor',seconds:20},
  clinicExam:{name:'Приём терапевта',price:1500,station:'clinic-doctor',seconds:24},
  clinicDiagnosis:{name:'Диагностика',price:2500,station:'clinic-diagnostics',seconds:28},
  clinicProcedure:{name:'Расширенное обследование и помощь',price:4500,station:'clinic-procedure',seconds:35},
@@ -105,11 +109,13 @@ export function healthStatus(s:GameState,r:CharacterId){
 }
 export function medicinePrice(s:GameState,r:CharacterId){const x=humanHealth(s,r).illness;return x?MEDICINE_PRICE[x.id]:0;}
 export function clinicAvailable(s:GameState,r:CharacterId,a:ClinicAction):boolean{
- const x=humanHealth(s,r).illness;if(!x)return false;
+ const h=humanHealth(s,r),x=h.illness;if(a==='clinicCheckup')return !x&&checkupReady(s,h.checkupAt);if(!x)return false;
  return a==='clinicExam'?!x.diagnosed:a==='clinicDiagnosis'?x.diagnosed&&!x.tested:a==='clinicProcedure'?x.diagnosed&&!x.treated:a==='clinicFollowup'?x.diagnosed&&(!!x.medicated||!!x.treated)&&!x.followup:x.diagnosed&&!x.medicine&&!x.medicated;
 }
 export function completeClinicService(s:GameState,r:CharacterId,a:ClinicAction){
- const h=mutable(s).people[r],x=h.illness!;
+ const h=mutable(s).people[r];
+ if(a==='clinicCheckup'){h.checkupAt=healthNow(s);delete h.booking;for(const k of Object.keys(h.risk) as HumanRisk[])h.risk[k]=Math.floor(h.risk[k]/2);return;}
+ const x=h.illness!;
  if(a==='clinicExam'){x.diagnosed=true;delete h.booking;}
  else if(a==='clinicDiagnosis'){x.tested=true;x.remaining=Math.max(1,x.remaining-180);}
  else if(a==='clinicProcedure'){x.treated=true;x.remaining=Math.max(1,Math.ceil(x.remaining*.65));}
@@ -123,6 +129,7 @@ export function takeGameMedicine(s:GameState,r:CharacterId){
 }
 export function setHealthBooking(s:GameState,r:CharacterId,at?:number){const h=mutable(s).people[r];if(at===undefined)delete h.booking;else h.booking=at;}
 export const VET_SERVICES={
+ vetCheckup:{name:'Профилактический осмотр питомца',station:'service',price:850,seconds:20},
  vetExam:{name:'Осмотр ветеринара',station:'service',price:1200,seconds:24},
  vetTreatment:{name:'Лечение и процедуры',station:'service',price:2300,seconds:30},
  vetMedicine:{name:'Купить назначенное лекарство',station:'records',price:650,seconds:8},
@@ -131,11 +138,14 @@ export type VetAction=keyof typeof VET_SERVICES;
 export const isVetAction=(v:unknown):v is VetAction=>typeof v==='string'&&Object.hasOwn(VET_SERVICES,v);
 export const isHealthPet=(p:unknown):p is PetId=>p==='verdell'||p==='simba';
 export function vetAvailable(s:GameState,p:PetId,a:VetAction){
- const x=petHealth(s,p).illness;
+ const h=petHealth(s,p),x=h.illness;
+ if(a==='vetCheckup')return !x&&checkupReady(s,h.checkupAt);
  return !!x&&(a==='vetExam'?!x.diagnosed:a==='vetTreatment'?x.diagnosed&&!x.treated:x.diagnosed&&!x.medicine&&!x.medicated);
 }
 export function completeVetService(s:GameState,p:PetId,a:VetAction){
- const h=mutable(s).pets[p],x=h.illness!;
+ const h=mutable(s).pets[p];
+ if(a==='vetCheckup'){h.checkupAt=healthNow(s);delete h.booking;h.hunger=Math.floor(h.hunger/2);h.attention=Math.floor(h.attention/2);return;}
+ const x=h.illness!;
  if(a==='vetExam'){x.diagnosed=true;delete h.booking;}
  else if(a==='vetTreatment'){x.treated=true;x.remaining=Math.min(x.remaining,Math.max(1,Math.ceil(x.remaining*.6)));}
  else x.medicine=true;
