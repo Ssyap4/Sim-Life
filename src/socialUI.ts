@@ -5,7 +5,7 @@ import {
   type SocialActivity, type SocialCommand, type SocialGroup, type SocialOffer,
 } from './shared/socialLife';
 import {isGrillRecipe,type RecipeId} from './shared/food';
-import {isGift,giftCount} from './shared/gifts';
+import {isGift,giftCount,FAMILY_GIFTS} from './shared/gifts';
 import { clockAt, clockLabel, gameMinutes } from './shared/life';
 import { names, type CharacterId, type GameState } from './shared/protocol';
 
@@ -40,12 +40,34 @@ const contextOrder=(a:SocialActivity,state:GameState,role:CharacterId)=>{
 
 export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId,online:boolean,busy:string|undefined,
   send:SocialSend,preferred:SocialGroup='talk',activity?:string){
-  let group=preferred,expanded=activity,more=false,query='';
+  let group=preferred,expanded=activity==='gift-picker'?undefined:activity,more=false,query='',giftsOpen=activity==='gift-picker';
   const panel=node('section','','social-menu');
   const search=node('input','','social-search');search.type='search';search.placeholder='Найти совместное действие';search.setAttribute('aria-label','Поиск совместных действий');
   search.addEventListener('input',()=>{query=search.value.trim().toLocaleLowerCase('ru');expanded=undefined;more=false;render();root.scrollTop=0;});
   const content=node('div','','social-menu');panel.append(search,content);
   const denial=(a:SocialActivity)=>!online?'Партнёр пока не в сети':busy??socialRestriction(a,state,role);
+  function renderGiftPicker(){
+    const section=node('section','','social-gift-picker');
+    const owned=Object.entries(FAMILY_GIFTS).filter(([id])=>isGift(id)&&giftCount(state,id)>0);
+    const toggle=button('🎁 Подарить подарок'+(owned.length?' · '+owned.length:'')+(giftsOpen?' ▴':' ▾'),()=>{
+      giftsOpen=!giftsOpen;render();
+      if(giftsOpen)panel.querySelector<HTMLElement>('.social-gift-picker')?.scrollIntoView({block:'nearest'});
+    });
+    toggle.dataset.giftPicker='';toggle.setAttribute('aria-expanded',String(giftsOpen));section.append(toggle);
+    if(!giftsOpen)return section;
+    section.append(node('p',owned.length?'Выбери купленный подарок. Деньги повторно не списываются.':'Подарков пока нет. Купи их в супермаркете или закажи через доставку и получи у двери.','social-list-info'));
+    for(const [id,gift] of owned){
+      if(!isGift(id))continue;
+      const a=SOCIAL_BY_ID.get(id);if(!a)continue;
+      const reason=denial(a);
+      const give=button(gift.emoji+' '+gift.label+' · '+giftCount(state,id)+' шт.',()=>{
+        if(send({type:'social_propose',action:id}))root.hidden=true;
+      },!!reason);
+      give.dataset.giftChoice=id;section.append(give);
+      if(reason)section.append(node('small',reason,'social-reason'));
+    }
+    return section;
+  }
   function render(reveal?:string){
     const scroll=root.scrollTop;
     const tabs=node('nav','','social-tabs');
@@ -97,9 +119,9 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
       }
       cards.append(card);
     }
-    content.replaceChildren(tabs,...(busy||!online?[node('p',busy??'Партнёр пока не в сети','social-reason')]:[]),node('p',query?'Найдено: '+list.length:'Доступно сейчас: '+list.filter(a=>!denial(a)).length+' из '+list.length,'social-list-info'),cards);
+    content.replaceChildren(...(!query?[renderGiftPicker()]:[]),tabs,...(busy||!online?[node('p',busy??'Партнёр пока не в сети','social-reason')]:[]),node('p',query?'Найдено: '+list.length:'Доступно сейчас: '+list.filter(a=>!denial(a)).length+' из '+list.length,'social-list-info'),cards);
     if(!list.length)cards.append(node('p','Нет подходящих действий. Попробуйте другую категорию или запрос.','social-reason'));
-    if(!query&&group==='romance')content.append(node('p','Подарки появляются здесь после получения доставки: телефон → Доставка → Подарки.','social-reason'));
+    if(!query&&group==='romance')content.append(node('p','Подарки можно купить в супермаркете или заказать через доставку. Вручение — через кнопку «Подарить подарок».','social-reason'));
     if(list.length>7){const toggle=button(more?'Свернуть список':'Ещё варианты · '+(list.length-7),()=>{more=!more;if(!more&&list.findIndex(a=>a.id===expanded)>=7)expanded=undefined;render();});toggle.dataset.socialMore='';content.append(toggle);}
     root.scrollTop=scroll;
     if(reveal)revealAction(reveal);
@@ -244,7 +266,7 @@ export function renderRelationship(root:HTMLElement,state:GameState,role:Charact
   if(offered)pane.append(button('Открыть приглашение',onOffer));
   const readyGift=SOCIAL_ACTIVITIES.find(a=>isGift(a.id)&&giftCount(state,a.id)>0);
   if(readyGift){
-    const giftButton=button('🎁 Вручить подарок',()=>suggest('romance',readyGift.id),!partnerOnline||!!current||offered);
+    const giftButton=button('🎁 Подарить подарок',()=>suggest('romance','gift-picker'),!partnerOnline||!!current||offered);
     giftButton.dataset.giftShortcut='';pane.append(giftButton);
   }
   const available=SOCIAL_ACTIVITIES.filter(a=>!a.id.startsWith('nearTalk:')&&!['eveningPlan','evening','eveningTea'].includes(a.id)&&!socialRestriction(a,state,role))

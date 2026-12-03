@@ -45,3 +45,47 @@ test('gift delivery pays once, stays unavailable until collection, and consumes 
  const claimed=applyWorld(s,'vlad',{type:'delivery_claim',id:parcel.id});assert.ok(claimed.ok);s=claimed.state;
  assert.equal(s.gifts?.giftFlowers,1);assert.equal(s.money,before-850-DELIVERY_FEE);assert.equal(cooperationDenial(s,'vlad',cmd),undefined);assert.equal(applyWorld(s,'vlad',{type:'delivery_claim',id:parcel.id}).ok,false);
 });
+
+import {FAMILY_GIFTS,giftCount,GIFT_LIMIT,type GiftId} from '../../src/shared/gifts';
+import {GROCERIES} from '../../src/shared/food';
+test('physical market gifts are purchased at either register by either resident and handed over exactly once',()=>{
+ for(const role of ['vlad','alina'] as const)for(const station of ['checkout','self-checkout'])for(const id of Object.keys(FAMILY_GIFTS) as GiftId[]){
+  let s=initialState();s.money=100000;
+  const initial=structuredClone(s),price=FAMILY_GIFTS[id].price;
+  const cmd={type:'store_pay',sequence:0,lines:[{id:'grocery:bread',quantity:1},{id:'gift:'+id,quantity:1}]};
+  assert.equal(applyWorld(s,role,cmd).ok,false);
+  s.world.places[role]='market';
+  Object.assign(s.characters[role],approachFor(stationById('market','gifts')!,role));
+  assert.equal(applyWorld(s,role,cmd).ok,false);
+  Object.assign(s.characters[role],approachFor(stationById('market',station)!,role));
+  const result=applyWorld(s,role,cmd);assert.ok(result.ok);
+  assert.equal(s.money,100000);assert.equal(giftCount(s,id),0);
+  s=result.state;assert.equal(s.money,100000-price-GROCERIES.bread.price);
+  assert.equal(s.pantry.bread,initial.pantry.bread+GROCERIES.bread.quantity);
+  assert.equal(giftCount(s,id),1);assert.equal(s.world.deliveries.length,0);
+  assert.equal(s.ledger.at(-1)?.category,'gifts');assert.equal(s.ledger.at(-1)?.amount,price);
+  assert.equal(s.world.sequence[role],1);assert.equal(applyWorld(s,role,cmd).ok,false);
+  // Return to the ordinary home state; purchase stock must be usable by the real pair action.
+  s.world.places[role]='home';Object.assign(s.characters[role],initial.characters[role]);
+  const give={type:'together' as const,action:id};
+  assert.equal(cooperationDenial(s,role,give),undefined);
+  const scene=pairScenes(s,role,give);assert.ok(scene);
+  const handed=completeTogether(s,role,give,['vlad','alina'],0,scene);assert.ok(handed.ok);
+  assert.equal(giftCount(handed.state,id),0);assert.equal(handed.state.money,s.money);
+  assert.equal(completeTogether(handed.state,role,give,['vlad','alina'],0,scene).ok,false);
+ }
+});
+test('store checkout respects outstanding gifts, funds and atomic mixed baskets',()=>{
+ let s=initialState();s.money=100000;s.gifts={giftCard:GIFT_LIMIT-2};
+ const delivery=applyWorld(s,'alina',{type:'delivery_order',sequence:0,lines:[{id:'gift:giftCard',quantity:1}]});assert.ok(delivery.ok);
+ s=delivery.state;s.world.places.vlad='market';Object.assign(s.characters.vlad,approachFor(stationById('market','self-checkout')!,'vlad'));
+ const command={type:'store_pay',sequence:0,lines:[{id:'grocery:bread',quantity:1},{id:'gift:giftCard',quantity:2}]};
+ const before=structuredClone(s);
+ assert.equal(applyWorld(s,'vlad',command).ok,false);assert.deepEqual(s,before);
+ command.lines[1].quantity=1;
+ const paid=applyWorld(s,'vlad',command);assert.ok(paid.ok);assert.equal(giftCount(paid.state,'giftCard'),GIFT_LIMIT-1);
+ assert.equal(paid.state.world.deliveries.length,1);
+ const repeat={...command,sequence:1};assert.equal(applyWorld(paid.state,'vlad',repeat).ok,false);
+ const poor=structuredClone(s);poor.money=0;const poorBefore=structuredClone(poor);
+ assert.equal(applyWorld(poor,'vlad',command).ok,false);assert.deepEqual(poor,poorBefore);
+});

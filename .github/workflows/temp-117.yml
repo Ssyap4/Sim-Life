@@ -1,0 +1,28 @@
+name: Focused shop and needs 117
+on:
+  push:
+    branches: [fix/shop-needs-117]
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-shop-needs-117.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shop-needs-117
+          path: /tmp/simourhome-shop-needs-117/
+          if-no-files-found: warn
+          retention-days: 7

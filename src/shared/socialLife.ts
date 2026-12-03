@@ -399,7 +399,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if (!contextAvailable(a,state,from)) return 'Этот разговор пока не подходит к ситуации';
   if(a.id==='sofaMassage'){const last=state.relationship.lastMassageAt?.[to];if(individual||last!==undefined&&gameMinutes(state.clock)-last<240)return 'Партнёру пока достаточно массажа';}
   const gift=familyGift(a.id);
-  if(gift){const last=state.relationship.lastGiftAt?.[from];if(individual||place!=='home')return 'Подарок можно вручить вдвоём дома';if(last!==undefined&&gameMinutes(state.clock)-last<1440)return 'Следующий подарок можно вручить через игровые сутки';if(!isGift(a.id)||giftCount(state,a.id)<1)return 'Сначала закажи подарок в телефоне → Доставка → Подарки и забери у двери';}
+  if(gift){const last=state.relationship.lastGiftAt?.[from];if(individual||place!=='home')return 'Подарок можно вручить вдвоём дома';if(last!==undefined&&gameMinutes(state.clock)-last<1440)return 'Следующий подарок можно вручить через игровые сутки';if(!isGift(a.id)||giftCount(state,a.id)<1)return 'Сначала купи подарок в супермаркете или закажи его через телефон → Доставка → Подарки';}
   const name=a.object;
   if(name==='snowActivity'){
     const d=snowPair(a.id);

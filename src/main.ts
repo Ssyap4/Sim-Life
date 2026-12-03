@@ -89,6 +89,7 @@ import './mobile-refinement-062.css';
 import './phone-launcher.css';
 import './mobile-ui-readability.css';
 import './premium-entry-icons.css';
+import './needs-117.css';
 import type { World } from './game/World';
 import { LiveConnection } from './core/network';
 import { GameClockDisplay } from './core/gameClock';
@@ -218,6 +219,10 @@ app.innerHTML = `
   <section id="skills-overlay" class="skills-overlay" aria-label="Навыки персонажа" hidden></section>
   <section id="needs-panel" class="needs-panel" aria-label="Потребности семьи" hidden>
     <div class="needs-header"><strong>Состояние и потребности</strong><button id="needs-close" type="button" aria-label="Закрыть потребности">×</button></div>
+    <nav id="needs-residents" aria-label="Чьи потребности">
+      <button type="button" data-needs-role="vlad" aria-pressed="true">Влад</button>
+      <button type="button" data-needs-role="alina" aria-pressed="false">Алина</button>
+    </nav>
     <div id="needs-content"></div>
   </section>
   <aside id="thought-dock" class="thought-dock" aria-label="Мысли и желания персонажей" hidden></aside>
@@ -335,13 +340,22 @@ const clockCompact = clockTime.querySelector<HTMLElement>('.clock-compact')!;
 const clockSeason = clockEl.querySelector<HTMLElement>('[data-game-season]')!;
 const needsPanelEl = document.querySelector<HTMLElement>('#needs-panel')!;
 const needsContentEl = document.querySelector<HTMLElement>('#needs-content')!;
+const needsResidentsEl = document.querySelector<HTMLElement>('#needs-residents')!;
+let needsRole:CharacterId='vlad';
+const thoughtExpanded:Record<CharacterId,boolean>={vlad:false,alina:false};
+let autonomyDetailsOpen=false;
+needsResidentsEl.addEventListener('click',event=>{
+  const role=(event.target as HTMLElement).closest<HTMLButtonElement>('[data-needs-role]')?.dataset.needsRole;
+  if(role!=='vlad'&&role!=='alina')return;
+  needsRole=role;needsContentEl.scrollTop=0;renderNeeds(true);
+});
 const needsToggleEl = document.querySelector<HTMLButtonElement>('#needs-toggle')!;
 const marketOverlay = document.querySelector<HTMLElement>('#market-overlay')!;
 function toggleNeeds(open: boolean): void {
-  if(open) thoughts.close();
+  if(open){thoughts.close();needsRole=active??selectedRole;needsContentEl.scrollTop=0;}
   needsPanelEl.hidden = !open;
   needsToggleEl.setAttribute('aria-expanded', String(open));
-  if (open) renderNeeds();
+  if (open) renderNeeds(true);
 }
 needsToggleEl.addEventListener('click', () => toggleNeeds(Boolean(needsPanelEl.hidden)));
 document.querySelector<HTMLButtonElement>('#needs-close')!.addEventListener('click', () => toggleNeeds(false));
@@ -671,10 +685,18 @@ window.setInterval(() => {
 }, 150);
 
 let careDetailsOpen=false;
-function renderNeeds(): void {
+function renderNeeds(force=false): void {
   if (!state || needsPanelEl.hidden) return;
+  const focused=document.activeElement;
+  if(!force&&focused instanceof HTMLSelectElement&&needsContentEl.contains(focused)&&!focused.disabled)return;
+  const scroll=needsContentEl.scrollTop;
+  for(const button of needsResidentsEl.querySelectorAll<HTMLButtonElement>('[data-needs-role]')){
+    const role=button.dataset.needsRole as CharacterId;
+    button.setAttribute('aria-pressed',String(role===needsRole));
+    button.textContent=names[role]+(role===active?' · Вы':'');
+  }
   needsContentEl.replaceChildren();
-  for (const role of ['vlad', 'alina'] as const) {
+  for (const role of [needsRole]) {
     const char = state.characters[role];
     const group = document.createElement('div');
     group.className = 'needs-group';
@@ -685,9 +707,13 @@ function renderNeeds(): void {
     group.append(heading);
     if(role==='alina'){const row=document.createElement('div');row.className='need-row';const label=document.createElement('span');label.textContent='✨ Ухоженность';const track=document.createElement('div');track.className='need-track';const fill=document.createElement('i');fill.style.width=careScore(state)+'%';fill.style.background='#d58ab5';track.append(fill);const value=document.createElement('span');value.className='need-value';value.textContent=careScore(state)+'%';row.append(label,track,value);group.append(row);const effects=careEffects(state);if(effects.length){const detail=document.createElement('details');detail.className='care-effects';detail.open=careDetailsOpen;detail.ontoggle=()=>{if(detail.isConnected)careDetailsOpen=detail.open;};const summary=document.createElement('summary');summary.textContent='Эффекты · '+effects.length;detail.append(summary);for(const e of effects){const note=document.createElement('small');note.textContent=CARE[e.id].label+' · '+rewardTime(e.until-gameMinutes(state.clock));detail.append(note);}group.append(detail);}}
     const thought=thoughtFor(state,role);
-    const thoughtNode=document.createElement('p');
-    thoughtNode.className='autonomy-thought';
-    thoughtNode.textContent=thought.emoji+' '+thought.text;
+    const thoughtNode=document.createElement('button');
+    thoughtNode.type='button';thoughtNode.className='autonomy-thought needs-thought-button';
+    thoughtNode.setAttribute('aria-expanded',String(thoughtExpanded[role]));
+    const copy=document.createElement('span');copy.textContent=thought.emoji+' '+thought.text;
+    const arrow=document.createElement('span');arrow.className='needs-thought-arrow';arrow.textContent=thoughtExpanded[role]?'▴':'▾';arrow.setAttribute('aria-hidden','true');
+    thoughtNode.append(copy,arrow);
+    thoughtNode.onclick=()=>{thoughtExpanded[role]=!thoughtExpanded[role];thoughtNode.setAttribute('aria-expanded',String(thoughtExpanded[role]));arrow.textContent=thoughtExpanded[role]?'▴':'▾';};
     group.append(thoughtNode);
     const settings=document.createElement('div');
     settings.className='autonomy-mode-row';
@@ -709,10 +735,12 @@ function renderNeeds(): void {
     settings.append(name,chosen);
     group.append(settings);
     if(role===active){
-      const note=document.createElement('small');
-      note.className='autonomy-note';
+      const details=document.createElement('details');details.className='needs-autonomy-details';details.open=autonomyDetailsOpen;
+      details.ontoggle=()=>{if(details.isConnected)autonomyDetailsOpen=details.open;};
+      const summary=document.createElement('summary');summary.textContent='О режимах самостоятельности';
+      const note=document.createElement('small');note.className='autonomy-note';
       note.textContent='«Выключена» — спокойный ритм: редкие прогулки и помощь только при очень сильной необходимости. Покупки и работу персонаж не начинает сам.';
-      group.append(note);
+      details.append(summary,note);group.append(details);
     }
     for (const need of VITAL_NEEDS) {
       const info = NEED_INFO[need];
@@ -754,6 +782,7 @@ function renderNeeds(): void {
     }
     needsContentEl.append(group);
   }
+  needsContentEl.scrollTop=scroll;
 }
 
 function renderTimePanel(): void {
@@ -2315,6 +2344,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
       const topEdge=topHud.getBoundingClientRect().bottom;
       const bottomEdge=bottomHud.getBoundingClientRect().top;
       app.style.setProperty('--hud-top', topEdge + 'px');
+      app.style.setProperty('--needs-bottom', Math.max(0,Math.ceil(app.getBoundingClientRect().bottom-bottomBar.getBoundingClientRect().top))+'px');
       app.style.setProperty('--camera-height-bottom', Math.max(111,Math.ceil(app.getBoundingClientRect().bottom-bottomEdge+10))+'px');
       app.classList.toggle('camera-height-no-room',bottomEdge-topEdge<112);
       world.refreshViewport();

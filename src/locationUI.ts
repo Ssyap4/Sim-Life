@@ -1,3 +1,4 @@
+import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from './shared/gifts';
 import {feederModel} from './shared/petFeeders';
 import {cancelWellnessPurchase,chooseFitnessPurchase,confirmWellnessPurchase,wellnessDate} from './wellnessPurchaseUI';
 import type {ImpulseDemoSelection} from './game/ImpulseDemo107';
@@ -228,11 +229,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const control = element('span', 'world-stepper');
     const down = button('−', () => change(id, -1), count === 0 || pending !== null);
     down.setAttribute('aria-label', 'Убрать ' + product.name);
-    const up = button('+', () => change(id, 1), count >= 10 || pending !== null);
+    const giftFull=!!state&&product.kind==='gift'&&isGift(product.stockKey)&&giftCount(state,product.stockKey)+pendingGifts(state,product.stockKey)+count>=GIFT_LIMIT;
+    const up = button('+', () => change(id, 1), count >= 10 || pending !== null || giftFull);
     up.setAttribute('aria-label', 'Добавить ' + product.name);
     up.dataset.product = id;
     control.append(down, element('strong', '', String(count)), up);
     row.append(label, control);
+    if(giftFull)row.append(element('small','market-106-note','Достигнут лимит с учётом заказов и корзины.'));
     if(state&&t&&favorite){const heart=tasteButton(state,role,t.kind,t.item,favorite);heart.classList.add('world-taste-heart');row.append(heart);}
     return row;
   }
@@ -256,7 +259,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let programDraft={name:'',service:'salonSignatureMoisture' as keyof typeof SALON_SIGNATURE_BASE,price:4100,intensive:false};
   let salonCompare:'before'|'after'|undefined;
   let salonSearch='',salonPage=0,portfolioSearch='',portfolioPage=0;
-  function marketStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.pantry,s.world.sequence[role],s.world.picnic,getWorld().marketQueueBusy(),s.foodTastes?.[role]?.favorites??[]]);}
+  function marketStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.pantry,s.gifts,s.world.deliveries,s.world.sequence[role],s.world.picnic,getWorld().marketQueueBusy(),s.foodTastes?.[role]?.favorites??[]]);}
   function impulseStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.world.electronics,s.furnishing.placed,s.furnishing.stored,s.furnishing.orders,s.ledger.at(-1)?.id,role]);}
   function petStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.petFood,s.pets.verdell.foodPreferences,s.pets.simba.foodPreferences,s.pets.verdell.ownedToys,s.pets.simba.ownedToys,s.world.sequence[role],petReceipt,petPending,role]);}
   let healthMenuKey='';
@@ -993,6 +996,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       options.append(links);
       if(station.action.kind==='shelf'){
         const {categories}=station.action;
+        if(station.id==='gifts')options.append(element('small','market-106-note','Купленные подарки можно вручить дома: нажми на партнёра → Подарить подарок. Доставка не нужна.'));
         const products=MARKET_PRODUCTS.filter(p=>station.id==='drinks'?p.category==='drinks'||p.category==='tobacco'||p.stockKey==='tea'||p.stockKey.startsWith('coffee')||p.stockKey.startsWith('beans'):categories.includes(p.category));
         const missing=favoriteRecipeIngredients(place,role);
         const tools=element('div','market-106-links');

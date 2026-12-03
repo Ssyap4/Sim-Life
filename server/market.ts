@@ -1,4 +1,4 @@
-import {isGift,giftCount,GIFT_LIMIT} from '../src/shared/gifts';
+import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from '../src/shared/gifts';
 import { type CharacterId, type GameState, names } from '../src/shared/protocol';
 import { type BasketLine, marketProduct } from '../src/shared/market';
 import { addLedger, formatRub } from '../src/shared/economy';
@@ -95,11 +95,17 @@ export function recordCartExpense(state: GameState, actor: CharacterId, lines: B
   }
 }
 
-export function checkout(source: GameState, actor: CharacterId, unknownLines: unknown): CheckoutResult {
+export function checkout(source: GameState, actor: CharacterId, unknownLines: unknown, physicalStore=false): CheckoutResult {
   const quote = quoteCart(unknownLines);
   if (!quote.ok) return quote;
   const { lines, cost, units } = quote;
-  if(lines.some(line=>marketProduct(line.id)?.kind==='gift'))return {ok:false,reason:'Подарки доступны только через доставку'};
+  for(const line of lines){
+    const product=marketProduct(line.id)!;
+    if(product.kind!=='gift')continue;
+    if(!physicalStore)return {ok:false,reason:'Подарки можно купить на кассе супермаркета или заказать через доставку'};
+    if(!isGift(product.stockKey)||giftCount(source,product.stockKey)+pendingGifts(source,product.stockKey)+line.quantity>GIFT_LIMIT)
+      return {ok:false,reason:'Слишком много подарков с учётом доставки'};
+  }
   if (source.money < cost) return { ok: false, reason: 'Недостаточно денег: нужно ' + formatRub(cost) };
   const grant = grantCart(source, lines);
   if (!grant.ok) return grant;
