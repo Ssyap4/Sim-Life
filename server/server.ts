@@ -2122,7 +2122,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       if(message.type==='fitness_program'){
         const program=fitnessProgram(message.program);
-        if(!program||state.world.places[role]!=='fitness'||!fitnessAccess(state,role)||state.activeShifts[role]||state.careers.residents[role].shift||sleepers.has(role)||(queuedTasks.get(role)?.length??0)>0){packet(socket,{type:'error',reason:'Для программы нужен оплаченный вход в клуб и свободный персонаж'});return;}
+        if(activeFitnessCoach(state,role)){packet(socket,{type:'error',reason:'У тебя активен персональный тренер. Программа запускается автоматически при посещении клуба.'});return;}
+        if(!program||isPaused||activeCarRide(state,role)||running.has(role)||homeTasks.busy(role)||state.world.places[role]!=='fitness'||!fitnessAccess(state,role)||state.activeShifts[role]||state.careers.residents[role].shift||sleepers.has(role)||(queuedTasks.get(role)?.length??0)>0){packet(socket,{type:'error',reason:'Для программы нужен оплаченный вход в клуб и свободный персонаж'});return;}
         const plans=program.stations.map(station=>planTask({type:'local_activity',action:'fitnessTrain',station})!);
         if(plans.some(p=>!p)){packet(socket,{type:'error',reason:'Программа недоступна'});return;}
         const tagged=plans.map(p=>({...p,fitnessProgram:message.program as FitnessProgramId,label:program.name+' · '+p.label}));

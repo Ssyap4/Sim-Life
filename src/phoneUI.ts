@@ -1,3 +1,4 @@
+import {cancelWellnessPurchase,chooseFitnessPurchase,confirmWellnessPurchase,wellnessDate,wellnessFold,wellnessButton,wellnessRemaining} from './wellnessPurchaseUI';
 import {diagnostics} from './core/diagnostics';
 import {createFamilyAlbumUI} from './familyAlbumUI';
 import type {AlbumCommand} from './shared/familyAlbum';
@@ -45,10 +46,10 @@ import {SPEAKER_MODELS,MUSIC_GENRES,trackInfo,type SpeakerSku,type MusicGenre} f
 import {roomAt} from './shared/homeDust';
 import {BARBER_SERVICES,barberSlots,type BarberAction,type BarberCommand} from './shared/barber';
 import {humanHealth,petHealth,healthStatus,healthBookingSlots,PET_CONDITIONS,type HealthCommand} from './shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fitnessStats,fitnessForm,fitnessBonuses,fitnessProfile,fitnessAccess,fitnessBookingSlots,type FitnessCommand,type FitnessPass} from './shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_PROGRAMS,fitnessExercise,type FitnessProgramId,fitnessStats,fitnessForm,fitnessBonuses,fitnessProfile,fitnessAccess,fitnessPassDenial,fitnessBookingSlots,type FitnessCommand,type FitnessPass} from './shared/fitness';
 
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleInstalled,consoleGames,consoleLibrary,type ConsoleSku,type ConsoleCommand} from './shared/consoleCatalog';
-import {SPA_PASSES,SPA_ACTIVITIES,SPA_PROGRAMS,spaProgramSteps,spaPairSteps,type SpaProgram,type SpaCommand} from './shared/spa';
+import {SPA_PASSES,SPA_ACTIVITIES,SPA_PROGRAMS,SPA_MASSAGE_PRICE,spaProgramSteps,spaPairSteps,type SpaProgram,type SpaCommand} from './shared/spa';
 import {apps,createPhoneLauncher,type App} from './phoneLauncher';
 const billingApps = new Set<App>(['finance','subscriptions','utilities','internet','mobile']);
 
@@ -62,7 +63,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   travelToCenter: () => boolean, sendCareer: (command: CareerCommand) => boolean, vote: (enabled: boolean) => boolean,
   social: {suggest:(group:SocialGroup,id?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
   openFurnishing:()=>void, setAutonomy:(mode:AutonomyMode)=>boolean,
-  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean) {
+  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
     <header class="phone-header">
       <button type="button" data-phone-back aria-label="Назад" hidden>‹</button>
@@ -99,7 +100,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   window.addEventListener('blur',()=>{refreshGate.reset();queueRefresh();});
   document.addEventListener('visibilitychange',()=>{refreshGate.reset();queueRefresh();});
   let profileRole:CharacterId='vlad',profileKey='',profileCollection:boolean|'taste'=false;
-  let spaKey='',speakerKey='',fitnessKey='',healthKey='',consoleKey='',barberKey='';
+  let wellnessTab:'visit'|'passes'|'training'='visit';let spaTab:'visit'|'programs'|'procedures'='visit';let spaKey='',speakerKey='',fitnessKey='',healthKey='',consoleKey='',barberKey='';
   let audioUnsubscribe:(()=>void)|undefined;
   let gameSettingsKey='',confirmReset=false,confirmCheats=false;
   const alarmTimes=new Map<number,string>();
@@ -181,18 +182,34 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       }
     }
     if(app==='spa'){
-      const visit=state.world.spa?.[role],key=JSON.stringify([visit,state.world.spa,state.money,state.world.places,state.world.carDriver,online,...(['vlad','alina'].map(r=>{const c=state.characters[r as CharacterId];return [c.energy>=35,c.hunger>=30,c.energy>=20,c.hunger>=20];}))]);
-      if(key!==spaKey){spaKey=key;const card=block('SPA «Лагуна»',visit?'Посещение оплачено · '+SPA_PASSES[visit.pass].name:'Бассейн, джакузи, сауна и зона отдыха. Одиночный вход — у машины.');
-      if(visit){
-        card.append(block('Автоматические программы','Выбери программу один раз — персонаж сам пройдёт доступные процедуры. Массаж включён только в пакет за 4900 ₽. Для совместного отдыха оба нажимают «Вдвоём» у одной программы. Этапы начнутся после прибытия обоих. В совместный отдых входят общие доступные процедуры.'));
-        for(const [id,p] of Object.entries(SPA_PROGRAMS)){const section=block(p.name,p.description),b=document.createElement('button');b.type='button';b.textContent='Самостоятельно';b.disabled=!spaProgramSteps(state,role,id as SpaProgram).length;b.onclick=()=>spaControl?.({type:'spa_program',program:id as SpaProgram});const pair=document.createElement('button');pair.type='button';pair.textContent='Вдвоём';pair.disabled=online.length!==2||!spaPairSteps(state,id as SpaProgram).length;pair.onclick=()=>spaControl?.({type:'spa_program',program:id as SpaProgram,together:true});const controls=document.createElement('div');controls.style.display='grid';controls.style.gridTemplateColumns='1fr 1fr';controls.style.gap='6px';controls.append(b,pair);section.append(controls);card.append(section);}
-        if(state.world.places[role==='vlad'?'alina':'vlad']==='spa'&&state.world.spa?.[role==='vlad'?'alina':'vlad']&&((visit.changed===false)!==(state.world.spa?.[role==='vlad'?'alina':'vlad']?.changed===false)))card.append(block('Перед совместным отдыхом','Переоденьтесь в своих раздевалках: оба должны быть готовы к процедурам.'));
-        const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Отменить программу / приглашение';cancel.onclick=()=>spaControl?.({type:'spa_program_cancel'});card.insertBefore(cancel,card.children[1]??null);
-        for(const [id,a] of Object.entries(SPA_ACTIVITIES)){if(id==='spaLocker')continue;const p=document.createElement('p');p.textContent=a.name+' · '+(visit.used.includes(id as keyof typeof SPA_ACTIVITIES)?'выполнено':'доступно');card.append(p);}}
-      else {card.append(block('Один гость',formatRub(SPA_PASSES.single.price)+' · поездка через семейную машину'));
-      for(const pass of ['pair','package'] as const){const b=document.createElement('button');b.type='button';b.textContent=SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price);b.disabled=state.money<SPA_PASSES[pass].price||online.length!==2||!!state.world.carDriver||Object.values(state.world.places).some(p=>p!=='home');b.onclick=()=>spaControl?.({type:'spa_trip',pass});card.append(b);}
-      card.append(block('Вместе','Оба игрока выбирают один и тот же тариф. Оплата только после согласия. Пакет включает массаж для каждого.'));}
-      info.replaceChildren(card);}
+      const visit=state.world.places[role]==='spa'?state.world.spa?.[role]:undefined,partner=role==='vlad'?'alina':'vlad';
+      const key=JSON.stringify([role,visit,state.world.spa,state.money,state.world.places,state.world.carDriver,online,spaTab,...(['vlad','alina'] as const).map(r=>{const c=state.characters[r];return [c.energy>=35,c.hunger>=30,c.energy>=20,c.hunger>=20];})]);
+      if(key!==spaKey){spaKey=key;const scroll=info.scrollTop;
+        const card=block('SPA «Лагуна»',visit?'Вход оплачен · '+SPA_PASSES[visit.pass].name:'Бассейн, джакузи, сауна, хамам и зона отдыха.');
+        if(!visit){
+          const budget=block('Семейный бюджет',formatRub(state.money));
+          const solo=block('Один гость · '+formatRub(SPA_PASSES.single.price),'Один визит. Массаж отдельно: '+formatRub(SPA_MASSAGE_PRICE)+'. Для поездки выбери SPA у своей машины.');
+          if(wellnessTravel&&state.world.places[role]==='home')solo.append(wellnessButton('К машине',()=>{if(wellnessTravel('car'))close();}));
+          const why=online.length!==2?'Второй игрок не в сети.':state.world.places[role]!=='home'||state.world.places[partner]!=='home'?'Оба персонажа должны быть дома.':state.world.carDriver?'Семейная машина занята.':'';
+          const offers=['pair','package'].map(p=>{const pass=p as 'pair'|'package',offer=SPA_PASSES[pass];const item=block((pass==='pair'?'Вдвоём':'Вдвоём с массажем')+' · '+formatRub(offer.price),pass==='package'?'Вход и по одному массажу каждому.':'Вход для обоих, массаж отдельно по '+formatRub(SPA_MASSAGE_PRICE)+' с человека.');
+          item.append(wellnessButton('Выбрать тариф',()=>confirmWellnessPurchase(()=>read()?.state,s=>s.world.places[role]!=='home'||s.world.places[partner]!=='home'||s.world.carDriver||read()?.online.length!==2?undefined:{title:offer.name,price:offer.price,description:'Цена за двоих. Списание только после согласия обоих игроков.'},()=>spaControl?.({type:'spa_trip',pass})??false),!!why||state.money<offer.price));
+          if(!why&&state.money<offer.price)item.append(block('Недоступно','Недостаточно денег.'));return item;});
+          info.replaceChildren(card,budget,solo,...(why?[block('Парная поездка недоступна',why)]:[]),...offers,block('Как подтвердить поездку','Оба выбирают одинаковый тариф. Пока партнёр не согласился, деньги не списываются.'));
+        }else{
+          const nav=document.createElement('nav');nav.className='wellness-tabs';for(const [id,title] of [['visit','Мой визит'],['programs','Программы'],['procedures','Процедуры']] as const){const b=wellnessButton(title,()=>{spaTab=id;spaKey='';refresh(true);info.scrollTop=0;});b.setAttribute('aria-pressed',String(spaTab===id));nav.append(b);}
+          const included=block('Что включено','Бассейн, джакузи, сауна, хамам, солевая комната, отдых, душ, чай и фрукты. '+(visit.pass==='package'?'Массаж включён.':'Массаж отдельно: '+formatRub(SPA_MASSAGE_PRICE)+'.'));
+          const programs=block('Автоматический отдых','Выбери программу — персонаж сам пройдёт доступные включённые процедуры. Дополнительных списаний нет.');
+          for(const [id,p] of Object.entries(SPA_PROGRAMS)){const steps=spaProgramSteps(state,role,id as SpaProgram),pairSteps=spaPairSteps(state,id as SpaProgram);const section=block(p.name,steps.length?steps.map(x=>SPA_ACTIVITIES[x.action].name).join(' → '):'Доступных этапов нет: проверь самочувствие и уже выполненные процедуры.');
+            const pairReady=online.length===2&&!!pairSteps.length;
+            const controls=document.createElement('div');controls.className='wellness-pair';controls.append(wellnessButton('Самостоятельно',()=>spaControl?.({type:'spa_program',program:id as SpaProgram}),!steps.length),wellnessButton('Вдвоём',()=>spaControl?.({type:'spa_program',program:id as SpaProgram,together:true}),!pairReady));section.append(controls);if(!pairReady)section.append(block('Совместная программа','Оба должны быть онлайн, в SPA и иметь общие доступные этапы.'));programs.append(section);}
+          const returnHome=wellnessButton('Вернуться домой',()=>{if(wellnessTravel?.('home'))close();});
+          const cancel=wellnessButton('Остановить программу / приглашение',()=>spaControl?.({type:'spa_program_cancel'}));
+          const procedures=block('Процедуры за этот визит','Для ручного выбора подойди к нужной зоне. Повторно завершённая процедура не начисляет бонусы.');
+          for(const [id,a] of Object.entries(SPA_ACTIVITIES)){if(id==='spaLocker')continue;const line=document.createElement('p');line.textContent=a.name+' · '+(visit.used.includes(id as keyof typeof SPA_ACTIVITIES)?'выполнено':id==='spaMassage'&&visit.pass!=='package'?(visit.progress?.spaMassage?'уже оплачено, можно продолжить':formatRub(SPA_MASSAGE_PRICE)+' отдельно'):'включено');procedures.append(line);}
+          info.replaceChildren(nav,card,...(spaTab==='visit'?[included,block('Прогресс',visit.used.length+' процедур завершено · '+(visit.changed===false?'нужно переодеться':'можно отдыхать')),cancel,...(wellnessTravel?[returnHome]:[])]:spaTab==='programs'?[programs,cancel]:[procedures]));
+        }
+        info.scrollTop=scroll;
+      }
     }
     if(app==='barber'){const now=gameMinutes(state.clock),key=JSON.stringify([role,state.barberBooking,Math.floor(now/60)]);if(key!==barberKey){barberKey=key;const card=block('💈 BRO',role==='vlad'?'Запись бесплатная. Оплата после процедуры. Доехать можно на семейной машине.':'Услуги предназначены для Влада.');if(role==='vlad'){const service=document.createElement('select');service.setAttribute('aria-label','Услуга BRO');for(const [id,d] of Object.entries(BARBER_SERVICES)){const o=document.createElement('option');o.value=id;o.textContent=d.name+' · '+formatRub(d.price);service.append(o);}const slot=document.createElement('select');slot.setAttribute('aria-label','Время записи');const format=(at:number)=>{const c=clockAt(at);return 'День '+c.day+' · '+String(Math.floor(c.minute/60)).padStart(2,'0')+':00';};for(const at of barberSlots(now)){const o=document.createElement('option');o.value=String(at);o.textContent=format(at);slot.append(o);}const book=document.createElement('button');book.textContent='Записаться';book.onclick=()=>barberControl?.({type:'barber_book',at:Number(slot.value),service:service.value as BarberAction});card.append(service,slot,book);if(state.barberBooking){const b=state.barberBooking;card.append(block('Твоя запись',BARBER_SERVICES[b.service].name+' · '+format(b.at)));const cancel=document.createElement('button');cancel.textContent='Отменить';cancel.onclick=()=>barberControl?.({type:'barber_cancel'});card.append(cancel);}}info.replaceChildren(card);}}
     if(app==='health'){
@@ -228,30 +245,41 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       }
     }
     if(app==='fitness'){
-      const p=fitnessProfile(state,role),now=gameMinutes(state.clock),key=JSON.stringify([role,p,state.money,Math.floor(now/60),state.world.places[role],state.world.carDriver,fitnessCoachStatus(state,role)]);
+      const p=fitnessProfile(state,role),now=gameMinutes(state.clock),key=JSON.stringify([role,p,state.money,Math.floor(now/60),state.world.places[role],state.world.carDriver,online,fitnessProfile(state,role==='vlad'?'alina':'vlad').until,fitnessProfile(state,role==='vlad'?'alina':'vlad').ticket,fitnessCoachStatus(state,role),wellnessTab]);
       if(key!==fitnessKey){
         fitnessKey=key;const scroll=info.scrollTop;
-        const formatTime=(at:number)=>{const c=clockAt(at);return 'День '+c.day+' · '+String(Math.floor(c.minute/60)).padStart(2,'0')+':'+String(c.minute%60).padStart(2,'0')};
-        const card=block('PULSE Fitness',p.until>now?'Абонемент до: '+formatTime(p.until):p.visit?'Разовое посещение активно':p.ticket?'Разовый билет куплен':'Нет действующего абонемента');
-        for(const pass of Object.keys(FITNESS_PASSES) as FitnessPass[]){const product=FITNESS_PASSES[pass],b=document.createElement('button');b.type='button';b.textContent=product.name+' · '+product.price.toLocaleString('ru-RU')+' ₽';b.disabled=state.money<product.price||pass==='single'&&(fitnessAccess(state,role)||!!p.ticket);b.onclick=()=>fitnessControl?.({type:'fitness_pass',pass});card.append(b);}
-        if(state.world.places[role]==='home'&&!state.world.carDriver){const b=document.createElement('button');b.type='button';b.textContent='Поехать вдвоём';b.onclick=()=>fitnessControl?.({type:'fitness_trip'});card.append(b);}
+        const formatTime=wellnessDate;
+        const card=block('PULSE Fitness',p.until>now?'Вход оплачен · '+wellnessRemaining(p.until,now)+' · до '+formatTime(p.until):p.visit?'Разовое посещение активно':p.ticket?'Разовый билет куплен':'Нет оплаченного входа');
+        card.append(block('Семейный бюджет',formatRub(state.money)));
+        const offers=wellnessFold('Обычные абонементы','Для самостоятельных тренировок. Тренер не нужен. При действующем входе повторная покупка недоступна.');
+        for(const pass of Object.keys(FITNESS_PASSES) as FitnessPass[]){const product=FITNESS_PASSES[pass],b=document.createElement('button');b.type='button';b.textContent=product.name+' · '+product.price.toLocaleString('ru-RU')+' ₽';const reason=fitnessPassDenial(state,role,pass);b.disabled=state.money<product.price||!!reason;b.onclick=()=>chooseFitnessPurchase(()=>read()?.state,role,'pass',pass,c=>fitnessControl?.(c)??false);offers.append(b);if(reason)b.title=reason;}
+        const travel=block('Посещение клуба',state.world.places[role]==='fitness'?'Ты уже в клубе.': 'Один: выбери PULSE у своей машины. Поездка вдвоём не покупает абонементы.');
+        if(wellnessTravel&&state.world.places[role]==='home')travel.append(wellnessButton('К машине',()=>{if(wellnessTravel('car'))close();}));
+        if(wellnessTravel&&state.world.places[role]==='fitness')travel.append(wellnessButton('Вернуться домой',()=>{if(wellnessTravel('home'))close();}));
+        if(state.world.places[role]==='home'&&!state.world.carDriver){const b=document.createElement('button');b.type='button';b.textContent='Поехать вдвоём';b.disabled=online.length!==2||Object.values(state.world.places).some(p=>p!=='home');b.onclick=()=>fitnessControl?.({type:'fitness_trip'});travel.append(b);if(b.disabled)travel.append(block('Совместная поездка','Оба игрока должны быть дома, онлайн и свободны.'));}
         const coach=activeFitnessCoach(state,role),coaching=block('Персональный тренер · 10 дней',coach?FITNESS_COACH_PASSES[coach.focus].name+' · до '+formatTime(coach.until)+' · '+fitnessCoachStatus(state,role):'Абонемент включает вход, разминку, до трёх упражнений, перерыв, растяжку, сауну и душ. Нагрузка зависит от самочувствия.');
-        if(!coach)for(const [id,offer] of Object.entries(FITNESS_COACH_PASSES)){const b=document.createElement('button');b.type='button';b.textContent=offer.name.split(' · ')[1]+' · '+offer.price.toLocaleString('ru-RU')+' ₽';b.disabled=!!coach||state.money<offer.price;b.onclick=()=>fitnessControl?.({type:'fitness_coach_pass',focus:id as FitnessCoachId});const hint=document.createElement('small');hint.textContent=offer.description;coaching.append(b,hint);}
+        if(!coach)for(const [id,offer] of Object.entries(FITNESS_COACH_PASSES)){const b=document.createElement('button');b.type='button';b.textContent=offer.name.split(' · ')[1]+' · '+offer.price.toLocaleString('ru-RU')+' ₽';b.disabled=!!coach||state.money<offer.price;b.onclick=()=>chooseFitnessPurchase(()=>read()?.state,role,'coach',id as FitnessCoachId,c=>fitnessControl?.(c)??false);const hint=document.createElement('small');hint.textContent=offer.description;coaching.append(b,hint);}
         const booking=block('Запись',p.booking!==undefined&&p.booking>=now?'Записан: '+formatTime(p.booking):'Выбери удобное время.');
+        booking.append(block('Бесплатная запись','Не покупает абонемент и не запускает поездку. Приходить можно и без записи.'));
+        const oldSlot=info.querySelector<HTMLSelectElement>('select[aria-label="Время посещения"]')?.value;
         const select=document.createElement('select');select.setAttribute('aria-label','Время посещения');
         for(const at of fitnessBookingSlots(now)){const option=document.createElement('option');option.value=String(at);option.textContent=formatTime(at);select.append(option);}
-        const book=document.createElement('button');book.type='button';book.textContent='Записаться';book.onclick=()=>fitnessControl?.({type:'fitness_book',at:Number(select.value)});
+        if(oldSlot&&Array.from(select.options).some(o=>o.value===oldSlot))select.value=oldSlot;
+        const book=document.createElement('button');book.type='button';book.textContent='Записаться бесплатно';book.onclick=()=>fitnessControl?.({type:'fitness_book',at:Number(select.value)});
         booking.append(select,book);if(p.booking!==undefined){const b=document.createElement('button');b.type='button';b.textContent='Отменить запись';b.onclick=()=>fitnessControl?.({type:'fitness_cancel'});booking.append(b);}
         const stats=fitnessStats(state,role),bonus=fitnessBonuses(state,role);
         const form=block('Физическая форма · '+Math.round(fitnessForm(state,role))+'%', 'Сила '+Math.round(stats.strength)+'% · Выносливость '+Math.round(stats.endurance)+'% · Гибкость '+Math.round(stats.flexibility)+'% · Восстановление '+Math.round(stats.recovery)+'%');
         form.append(block('Мышечная усталость · '+Math.round(p.fatigue)+'%','Завершено упражнений: '+(p.workouts??0)+' · Расход энергии −'+Math.round((1-bonus.energyDrain)*100)+'%'));
         const programs=block('Готовые тренировки','Выбери программу в клубе — персонаж сам сменит тренажёры.');
-        for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const program=FITNESS_PROGRAMS[id],b=document.createElement('button');b.type='button';b.textContent=program.name+' · '+program.stations.length+' упр.';b.disabled=state.world.places[role]!=='fitness'||!fitnessAccess(state,role);b.onclick=()=>{if(fitnessControl?.({type:'fitness_program',program:id}))close();};programs.append(b);}
+        for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const program=FITNESS_PROGRAMS[id],b=document.createElement('button');b.type='button';b.textContent=program.name+' · '+program.stations.length+' упр.';b.disabled=!!coach||state.world.places[role]!=='fitness'||!fitnessAccess(state,role);b.onclick=()=>{if(fitnessControl?.({type:'fitness_program',program:id}))close();};programs.append(b);}
         const history=block('Последние упражнения',p.history?.length?'':'Тренировок пока нет.');
         for(const h of p.history??[]){const line=document.createElement('p');line.textContent='День '+h.day+' · '+(fitnessExercise(h.facility)?.name??'Тренировка');history.append(line);}
         const report=p.coachReport,summary=block('Последняя персональная тренировка',report?'День '+report.day+' · '+FITNESS_COACH_PASSES[report.focus].name+' · '+(report.complete?'Завершена':'Не завершена'):'Отчёт появится после начала персональной программы.');
         if(report){for(const line of ['Упражнения: '+report.exercises.length+'/'+report.planned,'Фитнес: +'+Math.round(report.xp*100)/100+' XP · форма +'+report.formGain.toFixed(1)+' п.п.','Усталость: '+Math.round(report.fatigueBefore)+' → '+Math.round(report.fatigueAfter)+'%','Сауна: '+(report.sauna?'посещена':'не посещена')+' · душ: '+(report.complete?'принят':'ещё нет'),...report.exercises.map(id=>fitnessExercise(id)?.name??id)]){const p=document.createElement('p');p.textContent=line;summary.append(p);}}
-        info.replaceChildren(...(coach?[coaching,summary,form,card,booking,programs,history]:[card,coaching,summary,booking,programs,form,history]));info.scrollTop=scroll;
+        const nav=document.createElement('nav');nav.className='wellness-tabs';for(const [id,title] of [['visit','Посещение'],['passes','Абонементы'],['training','Тренировки']] as const){const b=document.createElement('button');b.textContent=title;b.setAttribute('aria-pressed',String(wellnessTab===id));b.onclick=()=>{wellnessTab=id;fitnessKey='';refresh(true);info.scrollTop=0;};nav.append(b);}
+        if(coach)programs.replaceChildren(block('Персональная программа','Тренер сам запустит тренировку при посещении. Готовые самостоятельные программы не нужны.'));
+        if(!coach&&!fitnessAccess(state,role)&&!p.ticket)offers.open=true;
+        info.replaceChildren(nav,card,...(wellnessTab==='visit'?[...(coach?[coaching]:[]),travel,booking]:wellnessTab==='passes'?[...(coach?[coaching,offers]:[coaching,offers])]:[...(coach?[coaching,summary]:[programs]),form,history]));info.scrollTop=scroll;
       }
     }
     if(app==='speakers'){
@@ -507,7 +535,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(next==='furnishing'){close();openFurnishing();return;}
     const view=read();
     if (!view) return;
-    clearRefresh();closeApps();
+    cancelWellnessPurchase();wellnessTab='visit';spaTab='visit';clearRefresh();closeApps();
     audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
     if (next === 'education') education.open(educationView, room, materialId,skillId);
     if (next === 'career') career.open();
@@ -535,7 +563,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     refresh(true);
   }
 
-  function close() { clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;closeApps(); root.hidden=true; app=null; }
+  function close() { cancelWellnessPurchase();clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;closeApps(); root.hidden=true; app=null; }
   const launcher=createPhoneLauncher(grid,id=>show(id),()=>{back.hidden=!launcher.hasContext();refresh(true);});
   function goBack(){if(app!==null){show(null);return;}if(launcher.back()){back.hidden=!launcher.hasContext();refresh(true);}else close();}
   back.addEventListener('click',goBack);

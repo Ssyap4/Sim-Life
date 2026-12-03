@@ -21,7 +21,7 @@ export function isFitnessCoachId(id:unknown):id is FitnessCoachId{return typeof 
 export type FitnessVisitReport={day:number;focus:FitnessCoachId;planned:number;exercises:string[];xp:number;formGain:number;fatigueBefore:number;fatigueAfter:number;sauna:boolean;complete:boolean};
 export type FitnessProfile={until:number;coachReport?:FitnessVisitReport;coach?:{focus:FitnessCoachId;until:number;startedDay?:number};booking?:number;ticket?:boolean;visit?:boolean;fatigue:number;saunaDay:number;stats?:FitnessStats;lastTrainingDay?:number;trainingDay?:number;dailyGain?:number;workouts?:number;history?:{day:number;facility:string}[]};
 export type FitnessState=Record<CharacterId,FitnessProfile>;
-export type FitnessCommand={type:'fitness_pass';pass:FitnessPass}|{type:'fitness_coach_pass';focus:FitnessCoachId}|{type:'fitness_book';at:number}|{type:'fitness_cancel'}|{type:'fitness_program';program:FitnessProgramId}|{type:'fitness_trip'};
+export type FitnessCommand={type:'fitness_pass';pass:FitnessPass;expectedMoney?:number}|{type:'fitness_coach_pass';focus:FitnessCoachId;expectedMoney?:number}|{type:'fitness_book';at:number}|{type:'fitness_cancel'}|{type:'fitness_program';program:FitnessProgramId}|{type:'fitness_trip'};
 export const initialFitness=():FitnessState=>({vlad:{until:0,fatigue:0,saunaDay:0},alina:{until:0,fatigue:0,saunaDay:0}});
 export function fitnessProfile(s:GameState,r:CharacterId){return s.world.fitness?.[r]??initialFitness()[r]}
 export const fitnessAccess=(s:GameState,r:CharacterId)=>fitnessProfile(s,r).until>gameMinutes(s.clock)||!!fitnessProfile(s,r).visit&&s.world.places[r]==='fitness';
@@ -120,3 +120,9 @@ export type FitnessBarAction=keyof typeof FITNESS_BAR;
 export function fitnessBarItem(action:unknown){return typeof action==='string'&&Object.hasOwn(FITNESS_BAR,action)?FITNESS_BAR[action as FitnessBarAction]:undefined}
 export function fitnessCareRole(facility:string){return facility.endsWith('-v')?'vlad':facility.endsWith('-a')?'alina':undefined}
 export function fitnessCareAction(facility:string){return facility.startsWith('locker-')?'fitnessLocker':facility.startsWith('shower-')?'fitnessShower':facility.startsWith('toilet-')?'fitnessToilet':undefined}
+
+/** No silent extension or overlapping base passes. Existing paid access is retained. */
+export function fitnessPassDenial(s:GameState,r:CharacterId,pass:FitnessPass):string|undefined{
+ const owners:CharacterId[]=pass==='family'?['vlad','alina']:[r];
+ for(const owner of owners){const p=fitnessProfile(s,owner);if(fitnessAccess(s,owner)||p.ticket)return pass==='family'?'У одного из персонажей уже есть оплаченный вход. Семейный тариф доступен после окончания обоих.':'Вход уже оплачен. Новый абонемент доступен после окончания текущего.';}
+}

@@ -8,11 +8,11 @@ try{const tabs=await get('http://127.0.0.1:19134/json');ws=new WebSocket(tabs.fi
 async function waitReady(){for(let i=0;i<180;i++){if(await ev("document.body?.dataset.ready==='true'"))return;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}throw Error('ready timeout')}
 async function capture(name,full=false){const height=full?await ev('document.documentElement.scrollHeight'):844;const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:full?1040:390,height,scale:1}});writeFileSync(join(out,name+'.png'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);}
 await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await send('Page.navigate',{url:'http://127.0.0.1:19133/qa-spa-ui-104.html'});await sleep(1000);for(let i=0;i<120;i++){if(await ev("document.body?.dataset.ready==='true'"))break;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}
-assert.equal(await ev("document.querySelectorAll('.phone-info button').length"),7);
+await ev("Array.from(document.querySelectorAll('.wellness-tabs button')).find(b=>b.textContent==='Программы').click()");assert.equal(await ev("document.querySelectorAll('.wellness-pair button').length"),6);
 assert.ok(await ev("document.documentElement.scrollWidth<=392"));
 await capture('spa-mobile-top');
 assert.equal(await ev("Array.from(document.querySelectorAll('.phone-info button')).filter(b=>b.textContent==='Вдвоём'&&!b.disabled).length"),3);
 await ev("Array.from(document.querySelectorAll('.phone-info button')).find(b=>b.textContent==='Вдвоём').click()");assert.deepEqual(await ev('window.sent.at(-1)'),{type:'spa_program',program:'recovery',together:true});
-await ev("Array.from(document.querySelectorAll('.phone-info button')).find(b=>b.textContent.includes('Отменить программу')).click()");assert.deepEqual(await ev('window.sent.at(-1)'),{type:'spa_program_cancel'});
+await ev("Array.from(document.querySelectorAll('.phone-info button')).find(b=>b.textContent.includes('Остановить программу')).click()");assert.deepEqual(await ev('window.sent.at(-1)'),{type:'spa_program_cancel'});
 await ev("document.querySelector('.phone-info').scrollTop=360");await capture('spa-mobile-scroll');assert.deepEqual(errors,[]);
 }finally{ws?.close();chrome.kill();await sleep(500);try{rmSync(profile,{recursive:true,force:true})}catch{}}

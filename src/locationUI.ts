@@ -1,3 +1,4 @@
+import {cancelWellnessPurchase,chooseFitnessPurchase,confirmWellnessPurchase,wellnessDate} from './wellnessPurchaseUI';
 import type {ImpulseDemoSelection} from './game/ImpulseDemo107';
 import {SNOW_PASSES,SNOW_ACTIONS,SNOW_PAIR_ACTIONS,SNOW_LAYOUT,SNOW_MENU,snowAccess,snowActivity,snowMeal,snowNeedsDog,snowNextMeal,snowStation,type SnowAction,type SnowPass,type SnowMenuItem} from './shared/snowValley';
 import { gardenPanel } from './gardenUI';
@@ -64,7 +65,7 @@ import {salonRequestList,SALON_REQUEST_SOURCES,salonContactLimit,salonUnservedCo
 import {GENERATED_GOALS,generatedSalonClient} from './shared/salonGenerated';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
 import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessPassDenial,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
 function button(label: string, click: () => void, disabled = false) {
   const node = element('button', 'action-button', label);
   node.type = 'button';
@@ -108,6 +109,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const showCart = (product?:string) => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0),current??undefined,product,list());
 
   function close() {
+    cancelWellnessPurchase();
     salonKey='';devStudioKey='';studioNameDraft=undefined;salonSearch='';salonPage=0;portfolioSearch='';portfolioPage=0;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
@@ -261,7 +263,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const now = clockMinutes(place.clock);
     const kind = station.action.kind;
     const local = (label: string, action: LocalActivity) =>
-      button(label, () => { if (send({ type: 'local_activity', station: station.id, action })) close(); });
+      button(label, () => {const run=()=>{const ok=send({type:'local_activity',station:station.id,action});if(ok)close();return ok;};const price=action==='fitnessSauna'?fitnessSaunaPrice(place,role):FITNESS_BAR[action as FitnessBarAction]?.price??0;if(location==='fitness'&&price>0)confirmWellnessPurchase(()=>state,s=>s.world.places[role]==='fitness'?{title:label,price:action==='fitnessSauna'?fitnessSaunaPrice(s,role):price,description:'Разовая услуга для текущего персонажа.'}:undefined,run);else run();});
     if(kind==='garden'||kind==='garden-shop'){
       gardenUI.draw(options,station,place,send,id=>send({type:'approach',place:location,station:id}),draw,close);
     }else if(kind==='renovation-home'){
@@ -388,8 +390,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const shopping=section('shopping','Покупки и дела','bag');for(const destination of ['clothing','electronics','petshop','buildshop','garden-shop'] as const)shopping.append(destinationButton(destination));
         const leisure=section('leisure','Отдых и развлечения','game');
         if(!mini)leisure.append(button('🎳 PLAY ARENA вдвоём',()=>{if(send({type:'venue_trip'}))close();}));
-        leisure.append(button('♨️ SPA · один · '+formatRub(SPA_PASSES.single.price),()=>{solo('spa');},place.money<SPA_PASSES.single.price));
-        if(!mini)for(const pass of ['pair','package'] as const)leisure.append(button(SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price),()=>{if(send({type:'spa_trip',pass}))close();},place.money<SPA_PASSES[pass].price));
+        leisure.append(button('♨️ SPA · один · '+formatRub(SPA_PASSES.single.price),()=>confirmWellnessPurchase(()=>state,()=>({title:'SPA · один гость',price:SPA_PASSES.single.price,description:'Один визит. Массаж оплачивается отдельно.'}),()=>{const ok=send({type:'car_travel',place:'spa',...vehicle});if(ok)close();return ok;}),place.money<SPA_PASSES.single.price));
+        if(!mini)for(const pass of ['pair','package'] as const)leisure.append(button(SPA_PASSES[pass].name+' · '+formatRub(SPA_PASSES[pass].price),()=>confirmWellnessPurchase(()=>state,()=>({title:SPA_PASSES[pass].name,price:SPA_PASSES[pass].price,description:'Цена за двоих. Списание после согласия обоих.'}),()=>{const ok=send({type:'spa_trip',pass});if(ok)close();return ok;}),place.money<SPA_PASSES[pass].price));
         const health=section('health','Здоровье и уход','health');
         health.append(destinationButton('fitness'));if(!mini)health.append(button('🏋️ PULSE вдвоём',()=>{if(send({type:'fitness_trip'}))close();}));health.append(destinationButton('clinic'));if(!mini)health.append(button('🏥 В клинику вместе',()=>{if(send({type:'clinic_trip'}))close();}));
         const business=section('business','Работа и бизнес','case');business.append(destinationButton('industrial'));
@@ -521,7 +523,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
  const a=station.action.facility,visit=place.world.spa?.[role];
  if(a==='reception')options.append(element('small','',visit?SPA_PASSES[visit.pass].name+' · оплачено':'Посещение не оплачено'));
  else if((a==='spaLocker'||a==='spaShower')&&!station.id.endsWith('-'+role[0]))options.append(element('small','','Выбери свою раздевалку или душ'));
- else options.append(button((a==='spaLocker'?(visit?.changed===false?'Надеть одежду для SPA':'Надеть свою одежду'):SPA_ACTIVITIES[a].name)+(a==='spaMassage'&&visit?.pass!=='package'?' · '+formatRub(SPA_MASSAGE_PRICE):''),()=>{if(send({type:'local_activity',station:station.id,action:a}))close();},!!spaDenial(place,role,a)));
+ else options.append(button((a==='spaLocker'?(visit?.changed===false?'Надеть одежду для SPA':'Надеть свою одежду'):SPA_ACTIVITIES[a].name)+(a==='spaMassage'&&visit?.pass!=='package'?' · '+formatRub(SPA_MASSAGE_PRICE):''),()=>{const run=()=>{const ok=send({type:'local_activity',station:station.id,action:a});if(ok)close();return ok;};if(a==='spaMassage'&&visit?.pass!=='package'&&!visit?.progress?.[a])confirmWellnessPurchase(()=>state,s=>spaDenial(s,role,a)?undefined:{title:'Массаж SPA',price:SPA_MASSAGE_PRICE,description:'Одна процедура для текущего персонажа.'},run);else run();},!!spaDenial(place,role,a)));
     } else if(station.action.kind==='dev-studio'){
       options.append(element('strong','',place.flagship.vlad.studio?.name??'Студия разработки'));
       const equipment=(id:DevStudioEquipment)=>{const q=DEV_STUDIO_EQUIPMENT[id],owned=place.flagship.vlad.studio?.equipment?.[id],reason=devStudioEquipmentDenial(place,role,id);options.append(element('small','',q.detail),button(owned?'Установлено · '+q.name:'Установить: '+q.name+' · '+formatRub(q.price),()=>studioCommand?.({type:'studio_buy',equipment:id}),!!reason||!studioCommand));if(reason&&!owned)options.append(element('small','',reason));};
@@ -692,13 +694,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       }
     } else if(station.action.kind==='fitness'){
       if(station.action.facility==='reception'){
-        options.append(element('small','',fitnessAccess(place,role)?'Абонемент действует':'Выбери билет или абонемент'));
-        for(const pass of Object.keys(FITNESS_PASSES) as FitnessPass[]){const p=FITNESS_PASSES[pass];options.append(button(p.name+' · '+formatRub(p.price),()=>send({type:'fitness_pass',pass}),place.money<p.price||pass==='single'&&(fitnessAccess(place,role)||!!fitnessProfile(place,role).ticket)));}
+        options.append(element('small','',fitnessAccess(place,role)?'Вход оплачен'+(fitnessProfile(place,role).until>now?' до '+wellnessDate(fitnessProfile(place,role).until):''):'Выбери билет или абонемент'));
+        const passes=fold('fitness-passes','Обычные абонементы',!fitnessAccess(place,role));
+        for(const pass of Object.keys(FITNESS_PASSES) as FitnessPass[]){const p=FITNESS_PASSES[pass];const reason=fitnessPassDenial(place,role,pass);passes.append(button(p.name+' · '+formatRub(p.price),()=>chooseFitnessPurchase(()=>state,role,'pass',pass,c=>send(c)),place.money<p.price||!!reason));if(reason)passes.append(element('small','',reason));}
         const coach=activeFitnessCoach(place,role);
         options.append(element('strong','','Персональный тренер · 10 дней'),element('small','',coach?FITNESS_COACH_PASSES[coach.focus].name+' · '+fitnessCoachStatus(place,role):'Выбери направление. После приезда упражнения запускаются автоматически, без дополнительных списаний.'));
-        if(!coach)for(const [id,p] of Object.entries(FITNESS_COACH_PASSES)){const offer=button(p.name.split(' · ')[1]+' · '+formatRub(p.price),()=>{if(send({type:'fitness_coach_pass',focus:id as FitnessCoachId}))close();},place.money<p.price);offer.classList.add('fitness-coach-offer');options.append(offer,element('small','',p.description));}
-        options.append(element('strong','','Программы тренировок'));
-        for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const p=FITNESS_PROGRAMS[id];options.append(button(p.name+' · '+p.stations.length+' упр.',()=>{if(send({type:'fitness_program',program:id}))close();},!fitnessAccess(place,role)));}
+        if(!coach)for(const [id,p] of Object.entries(FITNESS_COACH_PASSES)){const offer=button(p.name.split(' · ')[1]+' · '+formatRub(p.price),()=>chooseFitnessPurchase(()=>state,role,'coach',id as FitnessCoachId,c=>{const ok=send(c);if(ok)close();return ok;}),place.money<p.price);offer.classList.add('fitness-coach-offer');options.append(offer,element('small','',p.description));}
+        if(coach)options.append(element('small','','Тренировка с тренером начнётся автоматически. Самостоятельные программы не требуются.'));else options.append(element('strong','','Программы тренировок'));
+        if(!coach)for(const id of Object.keys(FITNESS_PROGRAMS) as FitnessProgramId[]){const p=FITNESS_PROGRAMS[id];options.append(button(p.name+' · '+p.stations.length+' упр.',()=>{if(send({type:'fitness_program',program:id}))close();},!fitnessAccess(place,role)));}
       }else if(station.action.facility==='sauna'){
         options.append(element('small','','20 игровых минут · восстановление и комфорт'),local('Посетить сауну · '+(fitnessSaunaPrice(place,role)?formatRub(fitnessSaunaPrice(place,role)):'включено'),'fitnessSauna'));
       }else if(station.action.facility==='bar'){

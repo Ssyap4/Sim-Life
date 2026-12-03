@@ -16,7 +16,7 @@ import {SALON_SERVICES,SALON_STEP_LABELS,isSalonStep,salonStepStation,salonDenia
 import {applySalon,finishSalon} from './salon';
 import {BARBER_SERVICES,isBarberAction,barberSlots,barberDenial,finishBarber} from '../src/shared/barber';
 import {VET_SERVICES,isVetAction,vetAvailable,completeVetService,isHealthPet,setVetBooking,takeVetMedicine,familyCare,CLINIC_SERVICES,isClinicAction,clinicAvailable,completeClinicService,medicinePrice,healthBookingSlots,setHealthBooking,takeGameMedicine} from '../src/shared/health';
-import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,isFitnessCoachStage,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessBookingSlots,initialFitness,validFitness,fitnessSaunaPrice,type FitnessPass} from '../src/shared/fitness';
+import {FITNESS_PASSES,FITNESS_COACH_PASSES,isFitnessCoachId,isFitnessCoachStage,activeFitnessCoach,FITNESS_BAR,fitnessBarItem,fitnessCareRole,fitnessCareAction,fitnessExercise,emptyFitnessStats,fitnessAccess,fitnessProfile,fitnessPassDenial,fitnessBookingSlots,initialFitness,validFitness,fitnessSaunaPrice,type FitnessPass} from '../src/shared/fitness';
 import {skillRank} from '../src/shared/education';
 import { PURCHASABLE_FURNITURE } from '../src/shared/furniture';
 import { toyProduct,toyOwned } from '../src/shared/petToys';
@@ -253,6 +253,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(!takeGameMedicine(next,role))return fail('Нет назначенного лекарства');
     return done(next,'Лекарство принято · восстановление ускорено');
   }
+  if((command.type==='fitness_coach_pass'||command.type==='fitness_pass')&&command.expectedMoney!==undefined&&command.expectedMoney!==source.money)return fail('Семейный бюджет изменился. Подтверди покупку заново.');
   if(command.type==='fitness_coach_pass'){
     if(!isFitnessCoachId(command.focus))return fail('Выбери направление персональной программы');
     if(activeFitnessCoach(source,role))return fail('Персональный абонемент уже действует');
@@ -267,7 +268,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(typeof command.pass!=='string'||!Object.hasOwn(FITNESS_PASSES,command.pass))return fail('Неизвестный абонемент');
     const pass=command.pass as FitnessPass,product=FITNESS_PASSES[pass],now=clockMinutes(source.clock);
     if(source.money<product.price)return fail('Недостаточно денег');
-    if(pass==='single'&&(fitnessAccess(source,role)||fitnessProfile(source,role).ticket))return fail('Посещение уже оплачено');
+    const denial=fitnessPassDenial(source,role,pass);if(denial)return fail(denial);
     const next=structuredClone(source),profiles=next.world.fitness??=initialFitness();
     for(const owner of pass==='family'?ROLES:[role]){
       if(pass==='single'){if(place==='fitness')profiles[owner].visit=true;else profiles[owner].ticket=true;}
