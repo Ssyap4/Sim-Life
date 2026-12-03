@@ -20,6 +20,8 @@ export function petSocialGesture(id:PetId,kind:'beg'|'welcome',elapsed:number):P
 }
 /** Event phrases mix gestures and calm pauses. No random client divergence. */
 export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleGesture|null{
+ if(event==='yardRoll')return null;
+ if(event==='pairMeet')return id==='verdell'?'dogInvite':'catInspect';
  if(event==='welcome'||event==='blink')return petSocialGesture(id,'welcome',elapsed);
  if(event==='watchCook')return 'observe';
  if(event==='invitePlay')return 'dogInvite';

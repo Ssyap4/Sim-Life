@@ -5,13 +5,13 @@ import {placeObstacles} from '../src/shared/locations';
 import {petAway} from '../src/shared/grooming';
 import {weatherAt} from '../src/shared/weather';
 import {GAME_MINUTES_PER_REAL_SECOND} from '../src/shared/life';
-import {petNavigationGeometry} from '../src/game/PetNavigation';
+import {petNavigationGeometry,planPetRoute} from '../src/game/PetNavigation';
 import {sampleWalk,segmentIsClear,pointIsClear,type FloorPoint,type WalkRoute} from '../src/game/navigation';
 import {petRouteDistance} from './petExploration';
 
 const distance=(a:FloorPoint,b:FloorPoint)=>Math.hypot(a.x-b.x,a.z-b.z);
 const at=(r:PetRoutine,id:PetId,now:number)=>sampleWalk(r.route,Math.max(0,now-r.startedAt)*PET_SPEED[id]/GAME_MINUTES_PER_REAL_SECOND);
-const isPair=(r:PetRoutine|undefined)=>r?.kind==='event'&&(r.event==='pairPlay'||r.event==='pairPlayReturn');
+const isPair=(r:PetRoutine|undefined)=>r?.kind==='event'&&(r.event==='pairMeet'||r.event==='pairPlay'||r.event==='pairPlayReturn');
 const safe=(s:GameState,id:PetId,occupied:ReadonlySet<PetId>)=>!occupied.has(id)&&!petAway(s,id)&&!(id==='verdell'&&s.world.dogWalker);
 const weatherOK=(s:GameState)=>!['rain','storm','snow'].includes(weatherAt(s.clock).kind);
 const needs=(s:GameState,id:PetId)=>{const p=s.pets[id];return p.satiety>=45&&p.energy>=55&&p.bladder>=60;};
@@ -32,6 +32,10 @@ export function settlePetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>
  }
  if(valid&&a!.until>now)return true;
  const success=valid&&PET_IDS.every(id=>{const p=s.pets[id];return !!p.routine?.goal&&distance(p.position,p.routine.goal)<.08;});
+ if(success&&a!.event==='pairMeet'){
+  for(const id of PET_IDS)delete s.pets[id].routine;
+  return startCircuit(s,now,PET_IDS.map(id=>s.pets[id].position),()=>.37);
+ }
  if(success&&a!.event==='pairPlay'&&startReturnRound(s,now,g!))return true;
  for(const id of PET_IDS){const p=s.pets[id];if(!isPair(p.routine))continue;
   delete p.routine;
@@ -58,16 +62,39 @@ function startReturnRound(s:GameState,now:number,g:ReturnType<typeof nav>):boole
 }
 
 /** Two short parallel circuits on a clear patch of lawn; never force through furniture. */
-export function startPetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>,random=Math.random):boolean{
+export function startPetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>,random=Math.random,gather=false):boolean{
  if(!weatherOK(s)||!PET_IDS.every(id=>{const p=s.pets[id],r=p.routine;
-  return safe(s,id,occupied)&&p.energy>=76&&p.satiety>=62&&p.bladder>=78&&p.happiness>=45&&
-   now-(p.lastEventAt??-180)>=180&&(!r||r.kind==='wander')&&
-   (!r||r.startedAt===now||at(r,id,now).path.length===0);
+  return safe(s,id,occupied)&&p.energy>=68&&p.satiety>=53&&p.bladder>=70&&
+   now-(p.lastEventAt??-180)>=90&&(!r||r.kind==='wander')&&
+   (gather||!r||r.startedAt===now||at(r,id,now).path.length===0);
  }))return false;
  const origins=PET_IDS.map(id=>{const p=s.pets[id];return p.routine?at(p.routine,id,now).from:p.position;});
  const gap=distance(origins[0],origins[1]);
- if(gap<.95||gap>2.6||origins.some(p=>p.z<HOUSE_ENTRY.z+1))return false;
- if(random()>=.32)return false;
+ if(random()>=(gather?.52:.32))return false;
+ if(gap>=.95&&gap<=2.6&&origins.every(p=>p.z>HOUSE_ENTRY.z+1)&&startCircuit(s,now,origins,random))return true;
+ if(!gather)return false;
+ // Meet at two separate, reachable places before starting the game.
+ // Try a bounded set near the veranda and lawn, respecting installed objects.
+ const g=nav(s);
+ const people=(['vlad','alina'] as const).filter(r=>s.world.places[r]==='home').map(r=>s.characters[r]);
+ const spots=[{x:-3.8,z:8.7},{x:-2.7,z:9.6},{x:-1.8,z:8.1},{x:.5,z:9.5},{x:2.7,z:8.1},{x:3.8,z:9.5},{x:4.7,z:7.8}];
+ const pairs=spots.flatMap(a=>spots.filter(b=>distance(a,b)>=1.1&&distance(a,b)<=2.5).map(b=>[a,b]))
+  .filter(pair=>pair.every(p=>pointIsClear(p,g.obstacles,g.floor)&&people.every(h=>distance(p,h)>=1)))
+  .sort((a,b)=>a.reduce((n,p,i)=>n+distance(p,origins[i]),0)-b.reduce((n,p,i)=>n+distance(p,origins[i]),0));
+ for(const goals of pairs.slice(0,8)){
+  const routes=origins.map((p,i)=>planPetRoute(p,goals[i],g));
+  if(routes.some((r,i)=>!r||r.path.length>60||petRouteDistance(r)>20||distance(r.path.at(-1)??r.from,goals[i])>.035||!clear(r,g)))continue;
+  const paths=routes as WalkRoute[];
+  const seconds=Math.max(...paths.map((r,i)=>petRouteDistance(r)/PET_SPEED[PET_IDS[i]]));
+  for(let i=0;i<2;i++){
+   const p=s.pets[PET_IDS[i]],route=paths[i];p.position=route.from;
+   p.routine={kind:'event',event:'pairMeet',target:0,startedAt:Math.floor(now),until:Math.ceil(now+seconds*GAME_MINUTES_PER_REAL_SECOND+5),route,goal:goals[i]};p.lastEventAt=Math.floor(now);
+  }
+  return true;
+ }
+ return false;
+}
+function startCircuit(s:GameState,now:number,origins:FloorPoint[],random:()=>number):boolean{
  const g=nav(s);
  const residents=(['vlad','alina'] as const).filter(id=>s.world.places[id]==='home').map(id=>s.characters[id]);
  const initialAngle=random()*Math.PI*2;
