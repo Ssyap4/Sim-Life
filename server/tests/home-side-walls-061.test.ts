@@ -12,7 +12,12 @@ test('both actual outer walls match rear timber and height without closing the w
  for(const wall of walls.walls){
   const box=new THREE.Box3().setFromObject(wall.root);
   const x=wall.side==='west'?HOUSE.minX:HOUSE_WING.maxX;
-  assert.ok(Math.abs((box.min.x+box.max.x)/2-x)<.001);
+  // Sills project past the timber on both sides; measure the structural panels only.
+  const timber=new THREE.Box3();
+  wall.root.traverse(o=>{if(o instanceof THREE.Mesh&&o.material===ref.material)timber.union(new THREE.Box3().setFromObject(o));});
+  assert.ok(Math.abs((timber.min.x+timber.max.x)/2-x)<.001);
+  assert.ok(Math.abs(timber.max.x-timber.min.x-.24)<.001);
+  assert.ok(box.min.x>=x-.33&&box.max.x<=x+.33);
   assert.ok(Math.abs(box.max.y-(HOME_WALL_HEIGHT+.05))<.001);
   assert.ok(Math.abs(box.max.z-HOUSE.maxZ)<.001);
   assert.ok(wall.upper.children.some(o=>o instanceof THREE.Mesh&&o.material===ref.material));
@@ -31,4 +36,15 @@ test('camera reveals far timber wall and keeps the foreground cutaway independen
  check(3,3,true,true);check(-21,-5,false,true);check(26,11,true,false);check(-7,-6,true,true);
  assert.equal(sideWallCutaway('west',-21,-25),false);
  assert.ok(SIDE_CUT_HEIGHT<1);
+});
+test('three new side windows have transparent glazing and unobstructed apertures on both faces',()=>{
+ const scene=new THREE.Scene(),{walls}=buildHomeSideWalls(scene);scene.updateMatrixWorld(true);
+ for(const wall of walls){
+  const panes:THREE.Mesh[]=[],solid:THREE.Mesh[]=[];
+  wall.root.traverse(o=>{if(!(o instanceof THREE.Mesh)||Array.isArray(o.material))return;if(o.name==='Clear window glazing')panes.push(o);else if(!o.material.transparent)solid.push(o);});
+  assert.equal(panes.length,wall.side==='west'?2:4);
+  for(const p of panes){const c=p.getWorldPosition(new THREE.Vector3()),m=p.material as THREE.MeshBasicMaterial;assert.ok(m.transparent&&m.opacity<.15&&!m.depthWrite);
+   for(const sign of [-1,1]){const ray=new THREE.Raycaster(new THREE.Vector3(c.x+sign*.52,c.y,c.z),new THREE.Vector3(-sign,0,0),0,1.04);assert.equal(ray.intersectObjects(solid,false).length,0,'opaque surface across side glazing '+c.toArray());}
+  }
+ }
 });
