@@ -37,3 +37,51 @@ test('110: legacy health save without new fields remains valid; invalid checkup 
  s.health.people.alina.checkupAt=-1;assert.equal(validHealth(s.health),false);
  delete s.health.people.alina.checkupAt;s.health.pets.simba.checkupAt=1.5;assert.equal(validHealth(s.health),false);
 });
+
+import {completeClinicService,completeVetService,takeGameMedicine,advanceHumanHealth,humanHealthNote,petHealthNote,healthEventName} from '../../src/shared/health';
+import {openServerFiles} from '../storage';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+test('110: personal records preserve actual medical cost, diagnosis, medicine and recovery',()=>{
+ let s=initialState();s.money=100000;s.health=initialHealth();
+ s.health.people.vlad.illness={id:'poisoning',remaining:1440,diagnosed:false};
+ assert.ok(!humanHealthNote(s,'vlad').includes('Отравление'));
+ s.world.places.vlad='clinic';
+ const perform=(a:import('../../src/shared/health').ClinicAction,id:string)=>{
+  Object.assign(s.characters.vlad,approachFor(stationById('clinic',id)!,'vlad'));const r=localActivity(s,'vlad',a,id);if(!r.ok)assert.fail(r.reason);s=r.state;
+ };
+ perform('clinicExam','clinic-doctor');perform('clinicDiagnosis','clinic-diagnostics');perform('clinicMedicine','clinic-pharmacy');
+ assert.equal(s.money,95350);assert.equal(humanHealth(s,'vlad').history?.reduce((sum,e)=>sum+e.price,0),4650);
+ assert.equal(humanHealth(s,'vlad').history?.[0].condition,'poisoning');
+ assert.equal(humanHealth(s,'alina').history,undefined);
+ assert.ok(takeGameMedicine(s,'vlad'));assert.equal(takeGameMedicine(s,'vlad'),false);
+ advanceHumanHealth(s,structuredClone(s),'vlad',1440);assert.equal(humanHealth(s,'vlad').history?.[0].action,'recovered');assert.equal(humanHealth(s,'vlad').illness,undefined);
+ assert.equal(healthEventName(humanHealth(s,'vlad').history![0]),'Восстановление завершено');
+ assert.ok(validHealth(s.health));
+ const dir=mkdtempSync(join(tmpdir(),'health110-record-'));try{const files=openServerFiles(dir);files.save(s);assert.deepEqual(files.load().health,s.health);}finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('110: optional pet vaccination requires a recent preventive exam and respects separate 30-day records',()=>{
+ let s=initialState();s.money=100000;s.health=initialHealth();
+ assert.equal(vetAvailable(s,'verdell','vetVaccination'),false);
+ Object.assign(s.characters.vlad,approachFor(stationById('home','family-car')!,'vlad'));
+ const trip=applyWorld(s,'vlad',{type:'car_travel',place:'work-clinic',pet:'verdell'});if(!trip.ok)assert.fail(trip.reason);s=trip.state;
+ Object.assign(s.characters.vlad,approachFor(stationById('work-clinic','service')!,'vlad'));
+ const run=(a:import('../../src/shared/health').VetAction)=>{const r=localActivity(s,'vlad',a,'service');if(!r.ok)assert.fail(r.reason);s=r.state;};
+ assert.equal(localActivity(s,'vlad','vetVaccination','service').ok,false);
+ run('vetCheckup');assert.ok(vetAvailable(s,'verdell','vetVaccination'));run('vetVaccination');
+ assert.equal(s.money,97750);assert.equal(petHealth(s,'verdell').history?.[0].action,'vetVaccination');assert.equal(petHealth(s,'simba').vaccinationAt,undefined);
+ assert.equal(localActivity(s,'vlad','vetVaccination','service').ok,false);
+ assert.equal(petHealth(s,'verdell').cooldown,0);assert.ok(petHealthNote(s,'verdell').includes('норме'));
+ s.clock.day+=30;assert.equal(vetAvailable(s,'verdell','vetVaccination'),false);run('vetCheckup');assert.ok(vetAvailable(s,'verdell','vetVaccination'));
+ s.health!.pets.verdell.illness={id:'stress',remaining:100,diagnosed:false};assert.equal(vetAvailable(s,'verdell','vetVaccination'),false);
+ assert.ok(validHealth(s.health));
+});
+test('110: health records are bounded and reject cross-species actions and invalid prices',()=>{
+ const s=initialState();s.health=initialHealth();
+ for(let i=0;i<25;i++){completeClinicService(s,'vlad','clinicCheckup');s.clock.day+=7;}
+ assert.equal(humanHealth(s,'vlad').history?.length,20);assert.ok(validHealth(s.health));
+ const q=structuredClone(s);q.health!.people.vlad.history![0].action='vetVaccination';assert.equal(validHealth(q.health),false);
+ const p=structuredClone(s);p.health!.people.vlad.history![0].price=-5;assert.equal(validHealth(p.health),false);
+ completeVetService(s,'simba','vetCheckup');assert.equal(petHealth(s,'simba').history?.length,1);assert.ok(validHealth(s.health));
+});

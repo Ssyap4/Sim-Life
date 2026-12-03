@@ -64,7 +64,7 @@ import {SALON_CAMPAIGNS,salonCampaignActive,salonCampaignDenial,salonReputation,
 import {salonRequestList,SALON_REQUEST_SOURCES,salonContactLimit,salonUnservedContacts} from './shared/salonInbox';
 import {GENERATED_GOALS,generatedSalonClient} from './shared/salonGenerated';
 import {BARBER_SERVICES,barberDenial,type BarberAction} from './shared/barber';
-import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,type ClinicAction} from './shared/health';
+import {VET_SERVICES,vetAvailable,petHealth,PET_CONDITIONS,CLINIC_SERVICES,clinicAvailable,humanHealth,healthStatus,medicinePrice,humanHealthNote,petHealthNote,type ClinicAction} from './shared/health';
 import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatus,type FitnessCoachId,FITNESS_BAR,fitnessCareAction,fitnessCareRole,type FitnessBarAction,FITNESS_PROGRAMS,type FitnessProgramId,fitnessExercise,fitnessProfile,fitnessPassDenial,fitnessAccess,fitnessSaunaPrice,type FitnessPass} from './shared/fitness';
 function button(label: string, click: () => void, disabled = false) {
   const node = element('button', 'action-button', label);
@@ -413,9 +413,11 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     } else if(station.action.kind==='career'&&place.world.vetVisit?.owner===role){
       const pet=place.world.vetVisit.pet,h=petHealth(place,pet);
       options.append(element('small','',(pet==='verdell'?'Верделл':'Симба')+' · '+(h.illness?h.illness.diagnosed?PET_CONDITIONS[h.illness.id].name:'Недомогание':'Здоров')));
+      options.append(element('small','',petHealthNote(place,pet)));
       for(const a of Object.keys(VET_SERVICES) as (keyof typeof VET_SERVICES)[]){const s=VET_SERVICES[a];if(s.station!==station.id)continue;const available=vetAvailable(place,pet,a);
         options.append(button(s.name+' · '+formatRub(s.price),()=>confirmWellnessPurchase(()=>state,fresh=>fresh.world.places[role]==='work-clinic'&&fresh.world.vetVisit?.owner===role&&fresh.world.vetVisit.pet===pet&&vetAvailable(fresh,pet,a)?{title:s.name,price:s.price,description:(pet==='verdell'?'Верделл':'Симба')+' · списание только после завершения услуги.',stamp:JSON.stringify([pet,a,petHealth(fresh,pet).illness?.id])}:undefined,()=>{const ok=send({type:'local_activity',action:a,station:station.id});if(ok)close();return ok;}),!available||place.money<s.price));
         if(a==='vetCheckup')options.append(element('small','','Для здорового питомца · не чаще раза в 7 игровых дней. Не заменяет ежедневный уход.'));
+        if(a==='vetVaccination')options.append(element('small','','Необязательная запись в ветпаспорте. После осмотра, не чаще раза в 30 игровых дней. Без штрафов и бонусов к текущим заболеваниям.'));
       }
       if(station.id!=='service'&&station.id!=='records')options.append(element('small','','Осмотр и лечение — у смотрового стола, лекарства — у стойки записей.'));
     } else if(station.action.kind==='grooming'){
@@ -694,7 +696,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(station.action.facility==='reception')options.append(element('small','','BRO · услуги у кресла. Можно без записи.'));
       else for(const [id,d] of Object.entries(BARBER_SERVICES)){const action=id as BarberAction;options.append(button(d.name+' · '+formatRub(d.price)+' · '+d.hours+' ч.',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!!barberDenial(place,role,action)));}
     } else if(station.action.kind==='clinic'){
-      options.append(element('small','',healthStatus(place,role)));
+      options.append(element('small','',healthStatus(place,role)),element('small','',humanHealthNote(place,role)));
       if(station.action.facility==='reception'){
         const booking=humanHealth(place,role).booking;
         options.append(element('small','',booking!==undefined&&booking>=now?'Запись сохранена. Пройдите к терапевту.':'Приём доступен без записи. Запись — в телефоне.'));
