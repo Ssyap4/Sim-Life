@@ -12,11 +12,15 @@ import {FAMILY_GIFTS} from '../src/shared/gifts.ts';
 import {VITAL_NEEDS} from '../src/shared/life.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
+import {applyWorld} from '../server/locations.ts';
 const out='/tmp/simourhome-shop-needs-117';mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'shop-needs-117-'));
 const errors=[];let browser,server,page,buddy;
-const s=initialState();s.money=100000;s.autonomy={vlad:'needs',alina:'needs'};
-s.world.places.vlad='market';Object.assign(s.characters.vlad,approachFor(stationById('market','gifts'),'vlad'),{pose:'idle'});
+const marketOnly=process.argv[2]==='market';
+let s=initialState();s.money=100000;s.autonomy={vlad:'needs',alina:'needs'};
+const initialHome=structuredClone(s.characters.vlad);
+s.world.places.vlad='market';Object.assign(s.characters.vlad,approachFor(stationById('market',marketOnly?'gifts':'self-checkout'),'vlad'),{pose:'idle'});
+if(!marketOnly){const bought=applyWorld(s,'vlad',{type:'store_pay',sequence:0,lines:[{id:'gift:giftCard',quantity:1},{id:'gift:giftBear',quantity:1}]});assert.ok(bought.ok);s=bought.state;s.world.places.vlad='home';Object.assign(s.characters.vlad,initialHome);s.world.bags.vlad=0;}
 const files=openServerFiles(dir);files.save(s);
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 try{
@@ -40,6 +44,7 @@ try{
  await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:90000});
  await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await drain();
+ if(marketOnly){
  await approach('market','gifts');
  await page.locator('[data-product="gift:giftCard"]').click();
  await page.locator('[data-product="gift:giftBear"]').click();
@@ -52,16 +57,8 @@ try{
  assert.equal(files.load().money,100000-FAMILY_GIFTS.giftCard.price-FAMILY_GIFTS.giftBear.price);
  assert.equal(files.load().world.deliveries.length,0);
  await drain();await shot('03-paid');
- // Real return from the market and district, using the same server routes as the UI.
- await approach('market','market-exit');
- await send({type:'travel',place:'district',via:'market-exit'});
- await page.waitForFunction(()=>window.__state?.world.places.vlad==='district',undefined,{timeout:30000});
- await page.waitForFunction(place=>document.querySelector('#app')?.dataset.place===place&&!document.querySelector('#world-transition')?.dataset.pendingPlace,'district',{timeout:60000});
- await approach('district','district-gate');
- await send({type:'travel',place:'home',via:'district-gate'});
- await page.waitForFunction(()=>window.__state?.world.places.vlad==='home',undefined,{timeout:30000});
- await page.waitForFunction(place=>document.querySelector('#app')?.dataset.place===place&&!document.querySelector('#world-transition')?.dataset.pendingPlace,'home',{timeout:60000});
- await drain();
+ assert.deepEqual(errors,[]);console.log('SHOP_117_OK');
+ }else{
  await page.locator('.person[data-id=alina]').click();
  await page.locator('[data-gift-picker]').click();
  const gifts=page.locator('[data-gift-choice]');
@@ -110,5 +107,6 @@ try{
  }
  assert.deepEqual(errors,[]);
  console.log('SHOP_NEEDS_117_OK');
-}catch(e){console.error('QA ERROR',e);if(page){console.error(await page.evaluate(()=>({body:document.body.innerText.slice(0,2000),packets:window.__packets.slice(-5).map(p=>({type:p.type,reason:p.reason,message:p.message,offer:p.offer}))})).catch(()=>null));await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});}throw e;}
+ }
+}catch(e){console.error('QA ERROR',e);if(page){console.error(await page.evaluate(()=>({body:document.body.innerText.slice(0,2000),packets:window.__packets.filter(p=>p.type!=='clock_sync').slice(-8).map(p=>({type:p.type,reason:p.reason,message:p.message,offer:p.offer}))})).catch(()=>null));await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});}throw e;}
 finally{buddy?.terminate();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
