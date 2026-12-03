@@ -1,0 +1,29 @@
+name: SimOurHome travel 113 live QA
+on:
+  push:
+    branches: [feat/travel-ui-113]
+    paths: ['src/**', 'server/**', 'scripts/qa-travel-113-live.mjs', '.github/workflows/travel-113-live.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-travel-113-live.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: travel-113-live
+          path: /tmp/simourhome-travel-113/
+          if-no-files-found: warn
+          retention-days: 7
