@@ -1,0 +1,631 @@
+{
+  "renderer": "Chromium / ANGLE SwiftShader / WebGL2",
+  "notes": "Individual renderer samples. CPU timings here are not physical-phone FPS.",
+  "testHouseholdBudget": 100000,
+  "mobileCssViewport": [
+    390,
+    844
+  ],
+  "completeActivityChecks": [
+    "seaTogetherSwim",
+    "seaSun",
+    "seaSurf",
+    "seaTogetherSki",
+    "seaJumpTuck",
+    "seaDive",
+    "seaTogetherYacht"
+  ],
+  "finalCameraActivityChecks": [
+    "seaTogetherSwim",
+    "seaJumpTuck",
+    "seaDive"
+  ],
+  "webglErrors": [],
+  "screenshots": {
+    "01-overview": {
+      "place": "sea-breeze",
+      "calls": 170,
+      "triangles": 227058,
+      "geometries": 271,
+      "textures": 50,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.3999999999068677,
+      "renderAndChecksMs": 2.699999999953434,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "02-coast": {
+      "place": "sea-breeze",
+      "calls": 16,
+      "triangles": 108340,
+      "geometries": 265,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.8999999999068677,
+      "renderAndChecksMs": 2.2000000001862645,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "02a-water-before": {
+      "place": "sea-breeze",
+      "calls": 39,
+      "triangles": 94612,
+      "geometries": 276,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 10.800000000046566,
+      "renderAndChecksMs": 4,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "02b-water-detail": {
+      "place": "sea-breeze",
+      "calls": 11,
+      "triangles": 94876,
+      "geometries": 265,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2,
+      "renderAndChecksMs": 1.2000000001862645,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "03-beach": {
+      "place": "sea-breeze",
+      "calls": 54,
+      "triangles": 121762,
+      "geometries": 265,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3,
+      "renderAndChecksMs": 1.2999999998137355,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "04-cottage-exterior": {
+      "place": "sea-breeze",
+      "calls": 43,
+      "triangles": 136448,
+      "geometries": 276,
+      "textures": 52,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 8.199999999953434,
+      "renderAndChecksMs": 7.2999999998137355,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "05-cottage-interior": {
+      "place": "sea-breeze",
+      "calls": 59,
+      "triangles": 142448,
+      "geometries": 276,
+      "textures": 52,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 6.7000000001862645,
+      "renderAndChecksMs": 5.7000000001862645,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "06-swimming": {
+      "place": "sea-breeze",
+      "calls": 38,
+      "triangles": 220098,
+      "geometries": 270,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 7.400000000372529,
+      "renderAndChecksMs": 3,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaBreast",
+            "frame": {
+              "x": -0.860370573811992,
+              "y": -0.4271564516971232,
+              "z": -5.27,
+              "yaw": -1.7312592190662996,
+              "pose": "breast",
+              "progress": 0.4663925438596491,
+              "pitch": 0,
+              "bank": 0,
+              "splash": 0.18,
+              "wake": 0,
+              "underwater": false
+            },
+            "seconds": 17.722916666666666,
+            "seed": 36,
+            "paired": true,
+            "leader": "vlad"
+          },
+          "alina": {
+            "action": "seaBreast",
+            "frame": {
+              "x": 0.3051920851351697,
+              "y": -0.4369226727319754,
+              "z": -4.33,
+              "yaw": -1.7350582429602797,
+              "pose": "breast",
+              "progress": 0.46385964912279676,
+              "pitch": 0,
+              "bank": 0,
+              "splash": 0.18,
+              "wake": 0,
+              "underwater": false
+            },
+            "seconds": 17.626666666666278,
+            "seed": 49,
+            "paired": true,
+            "leader": "vlad"
+          }
+        },
+        "underwater": false
+      }
+    },
+    "07-sunbathing": {
+      "place": "sea-breeze",
+      "calls": 63,
+      "triangles": 177718,
+      "geometries": 262,
+      "textures": 47,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 7.099999999627471,
+      "renderAndChecksMs": 1.599999999627471,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaSun",
+            "frame": {
+              "x": -11.94,
+              "y": 0.49,
+              "z": 8.790000000000001,
+              "yaw": 0,
+              "pose": "sun",
+              "progress": 0.6060468750000048,
+              "pitch": 0,
+              "bank": 0,
+              "splash": 0,
+              "wake": 0,
+              "underwater": false
+            },
+            "seconds": 24.241875000000192,
+            "seed": 89,
+            "paired": false,
+            "leader": "vlad"
+          }
+        },
+        "underwater": false
+      }
+    },
+    "08-surfing": {
+      "place": "sea-breeze",
+      "calls": 28,
+      "triangles": 152800,
+      "geometries": 271,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 7.899999999906868,
+      "renderAndChecksMs": 2,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaSurf",
+            "frame": {
+              "x": -18.64010931971797,
+              "y": 0.1951284117550232,
+              "z": -8.274875769141076,
+              "yaw": 0.6336801960484607,
+              "pose": "surf",
+              "progress": 0.5907610544217667,
+              "pitch": -0.08903344000223704,
+              "bank": -0.16403894184917822,
+              "splash": 0.2,
+              "wake": 0,
+              "underwater": false,
+              "prop": {
+                "kind": "surf",
+                "x": -18.64010931971797,
+                "y": 0.12512841175502323,
+                "z": -8.274875769141076,
+                "yaw": 0.6336801960484607,
+                "pitch": -0.08903344000223704,
+                "bank": -0.16403894184917822,
+                "carried": false
+              }
+            },
+            "seconds": 28.94729166666657,
+            "seed": 81,
+            "paired": false,
+            "leader": "vlad"
+          }
+        },
+        "underwater": false
+      }
+    },
+    "09-jet-ski": {
+      "place": "sea-breeze",
+      "calls": 39,
+      "triangles": 172174,
+      "geometries": 270,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 6.7000000001862645,
+      "renderAndChecksMs": 5,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaSkiDouble",
+            "frame": {
+              "x": 10.850586664102144,
+              "y": 0.29795058773562144,
+              "z": -23.957461499543808,
+              "yaw": 1.7599540706985528,
+              "pose": "driver",
+              "progress": 0.35772035256410994,
+              "pitch": 0,
+              "bank": -0.23896906133302634,
+              "splash": 0.58,
+              "wake": 1,
+              "underwater": false,
+              "prop": {
+                "kind": "ski",
+                "x": 10.801478516385169,
+                "y": -0.17204941226437856,
+                "z": -23.948059913092166,
+                "yaw": 1.7599540706985528,
+                "pitch": 0.0010770554640223546,
+                "bank": -0.23896906133302634
+              }
+            },
+            "seconds": 18.601458333333717,
+            "seed": 64,
+            "paired": true,
+            "leader": "vlad"
+          },
+          "alina": {
+            "action": "seaSkiDouble",
+            "frame": {
+              "x": 10.238375339191348,
+              "y": 0.2979481551554112,
+              "z": -23.838522219243764,
+              "yaw": 1.761439143301165,
+              "pose": "passenger",
+              "progress": 0.35768830128206613,
+              "pitch": 0,
+              "bank": -0.23895251832947575,
+              "splash": 0.58,
+              "wake": 1,
+              "underwater": false,
+              "prop": {
+                "kind": "ski",
+                "x": 10.798048438645948,
+                "y": -0.1720518448445888,
+                "z": -23.946531578777474,
+                "yaw": 1.761439143301165,
+                "pitch": 0.0010770554640223546,
+                "bank": -0.23895251832947575
+              }
+            },
+            "seconds": 18.59979166666744,
+            "seed": 37,
+            "paired": true,
+            "leader": "vlad"
+          }
+        },
+        "underwater": false
+      }
+    },
+    "10-cliff": {
+      "place": "sea-breeze",
+      "calls": 19,
+      "triangles": 98122,
+      "geometries": 277,
+      "textures": 53,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 1.900000000372529,
+      "renderAndChecksMs": 1.2000000001862645,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "10b-cliff-jump": {
+      "place": "sea-breeze",
+      "calls": 59,
+      "triangles": 164972,
+      "geometries": 274,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2.099999999627471,
+      "renderAndChecksMs": 1.3999999999068677,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaJumpTuck",
+            "frame": {
+              "x": 23.57,
+              "y": -0.7941270262901062,
+              "z": -4.65,
+              "yaw": 3.141592653589793,
+              "pose": "breast",
+              "progress": 0.5532552083333332,
+              "pitch": 0,
+              "bank": 0,
+              "splash": 1.3511458333333282,
+              "wake": 0,
+              "underwater": false
+            },
+            "seconds": 17.704166666666662,
+            "seed": 86,
+            "paired": false,
+            "leader": "vlad"
+          }
+        },
+        "underwater": false
+      }
+    },
+    "11-underwater": {
+      "place": "sea-breeze",
+      "calls": 31,
+      "triangles": 178506,
+      "geometries": 269,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 6.800000000279397,
+      "renderAndChecksMs": 2,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaDive",
+            "frame": {
+              "x": 8.999200850533974,
+              "y": -2.4328179393132565,
+              "z": -11.599999999999998,
+              "yaw": -1.7885420123304516,
+              "pose": "dive",
+              "progress": 0.44292691256830263,
+              "pitch": 0,
+              "bank": 0,
+              "splash": 0.18,
+              "wake": 0,
+              "underwater": true
+            },
+            "seconds": 27.01854166666646,
+            "seed": 93,
+            "paired": false,
+            "leader": "vlad"
+          }
+        },
+        "underwater": true
+      }
+    },
+    "12-yacht": {
+      "place": "sea-breeze",
+      "calls": 44,
+      "triangles": 192072,
+      "geometries": 277,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 3.5,
+      "renderAndChecksMs": 2.3999999999068677,
+      "sea": {
+        "assets": 6,
+        "frames": {
+          "vlad": {
+            "action": "seaYacht",
+            "frame": {
+              "x": 11.515557412342986,
+              "y": 0.7752895555849109,
+              "z": -22.972144876937282,
+              "yaw": 2.137508058702074,
+              "pose": "yacht",
+              "progress": 0.4472413793103348,
+              "pitch": 0,
+              "bank": -0.03950565047654228,
+              "splash": 0.16,
+              "wake": 1,
+              "underwater": false,
+              "prop": {
+                "kind": "yacht",
+                "x": 12.267971081097853,
+                "y": -0.1947104444150891,
+                "z": -24.173965858228108,
+                "yaw": 2.137508058702074,
+                "pitch": 0.050495460035883684,
+                "bank": -0.03950565047654228
+              }
+            },
+            "seconds": 25.93999999999942,
+            "seed": 71,
+            "paired": true,
+            "leader": "vlad"
+          },
+          "alina": {
+            "action": "seaYacht",
+            "frame": {
+              "x": 10.857794621655774,
+              "y": 0.775304389771041,
+              "z": -23.998768306684475,
+              "yaw": 2.1379143758336516,
+              "pose": "yacht",
+              "progress": 0.44721264367815755,
+              "pitch": 0,
+              "bank": -0.03949752142788529,
+              "splash": 0.16,
+              "wake": 1,
+              "underwater": false,
+              "prop": {
+                "kind": "yacht",
+                "x": 12.26510817026576,
+                "y": -0.19469561022895904,
+                "z": -24.171882650107456,
+                "yaw": 2.1379143758336516,
+                "pitch": 0.050495460035883684,
+                "bank": -0.03949752142788529
+              }
+            },
+            "seconds": 25.938333333333137,
+            "seed": 94,
+            "paired": true,
+            "leader": "vlad"
+          }
+        },
+        "underwater": false
+      }
+    },
+    "13-bar": {
+      "place": "sea-breeze",
+      "calls": 29,
+      "triangles": 113228,
+      "geometries": 296,
+      "textures": 61,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 2,
+      "renderAndChecksMs": 1.3000000000465661,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "14-sunset": {
+      "place": "sea-breeze",
+      "calls": 28,
+      "triangles": 121078,
+      "geometries": 267,
+      "textures": 51,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 8.600000000093132,
+      "renderAndChecksMs": 7.7000000001862645,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "15-night": {
+      "place": "sea-breeze",
+      "calls": 16,
+      "triangles": 108076,
+      "geometries": 265,
+      "textures": 49,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 430.80000000004657,
+      "renderAndChecksMs": 429,
+      "sea": {
+        "assets": 6,
+        "frames": {},
+        "underwater": false
+      }
+    },
+    "menu-320": {
+      "place": "home",
+      "calls": 335,
+      "triangles": 305810,
+      "geometries": 219,
+      "textures": 40,
+      "buffer": [
+        281,
+        499
+      ],
+      "cpuFrameMs": 6.600000000093132,
+      "renderAndChecksMs": 5.7000000001862645,
+      "sea": {}
+    },
+    "menu-390": {
+      "place": "home",
+      "calls": 335,
+      "triangles": 305810,
+      "geometries": 219,
+      "textures": 40,
+      "buffer": [
+        390,
+        844
+      ],
+      "cpuFrameMs": 9.799999999813735,
+      "renderAndChecksMs": 8.299999999813735,
+      "sea": {}
+    }
+  }
+}
