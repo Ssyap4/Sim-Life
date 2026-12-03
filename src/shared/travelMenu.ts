@@ -20,3 +20,21 @@ export function travelBusy(state:GameState,role:CharacterId){return !!state.acti
 export function carApproachAvailable(state:GameState,role:CharacterId,mini=false){
  return state.world.places[role]==='home'&&!travelBusy(state,role)&&state.world.dogWalker!==role&&!returnByCar(state,role)&&(mini?role==='alina'&&!state.world.miniDriver:!state.world.carDriver);
 }
+
+/** One catalog for the map and both car menus; access is still decided by existing route rules. */
+export const TRAVEL_GROUPS=[
+ {id:'nearby',label:'Дом и район',places:['home','district']},
+ {id:'shops',label:'Магазины',places:['market','clothing','electronics','petshop','buildshop','garden-shop']},
+ {id:'leisure',label:'Отдых',places:['cafe','park','venue','lake','resort','snow-valley','spa']},
+ {id:'health',label:'Здоровье',places:['fitness','clinic','barber']},
+ {id:'work',label:'Работа и учёба',places:['education','industrial','dev-studio','salon']},
+ {id:'pets',label:'С питомцами',places:['grooming','work-clinic']},
+] as const satisfies readonly {id:string;label:string;places:readonly PlaceId[]}[];
+export type TravelGroupId=typeof TRAVEL_GROUPS[number]['id'];
+export type TravelFilter='all'|TravelGroupId;
+export function travelGroups(available:readonly PlaceId[]){
+ return TRAVEL_GROUPS.map(group=>({id:group.id,label:group.label,places:group.places.filter(id=>available.includes(id)) as PlaceId[]})).filter(group=>group.places.length);
+}
+export const TRAVEL_SHORT_NAMES:Partial<Record<PlaceId,string>>={
+ cafe:'Кафе «Тёплый угол»',clothing:'Одежда «Стиль»',electronics:'Техника «Импульс»',petshop:'Зоомагазин «Лапки»',buildshop:'ДомСтрой',education:'Учёба «Потенциал»',industrial:'Склады WB / Ozon',salon:'Студия Алины','dev-studio':'Студия Влада','work-clinic':'Ветклиника «Лапа и хвост»'
+};

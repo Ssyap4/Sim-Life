@@ -1,0 +1,48 @@
+
+/* 113 — shared travel catalog. Scope all compact rules to map/car screens. */
+#app .travel113-map .world-map-head,#app .travel113-map .map-current{margin-bottom:5px}
+#app .travel113-map .map-note,#app .travel113-car .car-menu-note{font-size:12px;line-height:1.35;margin:0;padding:5px 2px;color:var(--text-secondary,#53665b)}
+#app .travel113-map .travel-mode-tabs{margin:4px 0;gap:6px}
+#app .travel113-map .travel-mode-tabs>.action-button{min-height:44px;font-weight:750;display:flex;align-items:center;justify-content:center;gap:5px}
+#app .travel113-catalog{display:grid;grid-column:1/-1;min-width:0;gap:7px;width:100%}
+#app .travel113-filters{display:flex;flex-wrap:wrap;gap:4px;padding:3px 0 2px;min-width:0}
+#app .travel113-filters>.action-button{flex:1 1 28%;padding:5px 6px;min-height:44px;font-size:12px;font-weight:600;line-height:1.15;min-width:0;text-align:center}
+#app .travel113-filters>.action-button[aria-pressed=true],#app .travel113-vehicles>.action-button[aria-pressed=true]{background:#e2eee2;border-color:#789d81;color:#304d38;font-weight:800;box-shadow:inset 0 0 0 1px #91b196}
+#app .travel113-section{display:grid;min-width:0;gap:4px}
+#app .travel113-section-title{font-size:12px;line-height:1.25;color:#516759;letter-spacing:.015em;padding:3px 2px 0}
+#app .travel113-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-items:stretch}
+#app .travel113-tile.action-button{min-width:0;min-height:56px;padding:7px;display:grid;grid-template-columns:minmax(0,1fr);align-content:center;gap:3px;white-space:normal;text-align:left;overflow-wrap:anywhere;line-height:1.2}
+#app .travel113-tile strong,#app .travel113-vehicles strong{display:flex;align-items:center;gap:5px;font-size:13px;font-weight:700;line-height:1.2;min-width:0}
+#app .travel113-tile small,#app .travel113-vehicles small{font-size:11px;font-weight:500;line-height:1.25;color:#52685a}
+#app .travel113-tile:disabled small{color:inherit}
+#app .travel113-tile .inline-game-icon,#app .travel113-vehicles .inline-game-icon{width:24px;height:24px;flex:0 0 24px;margin:0}
+#app .travel113-vehicles{gap:5px;margin:4px 0}
+#app .travel113-vehicles>.action-button{min-width:0;min-height:54px;padding:6px 7px;text-align:left;display:grid;gap:3px}
+#app .travel113-vehicles>.action-button:only-child{grid-column:1/-1}
+#app .travel113-car>.travel113-catalog,#app .travel113-car>.car-menu-note,#app .travel113-trip-options>.action-button{grid-column:1/-1}
+#app .travel113-trip-options>.action-button{min-height:44px}
+@media(max-width:350px){
+ #app .travel113-tile.action-button{padding:6px;min-height:54px}
+ #app .travel113-tile strong{font-size:12px;gap:4px}
+ #app .travel113-tile .inline-game-icon{width:20px;height:20px;flex-basis:20px}
+ #app .travel113-tile small{font-size:10px}
+ #app .travel113-filters>.action-button{font-size:11px}
+}
+
+#app .travel113-map .map-current{display:flex;align-items:center;gap:6px}
+#app :is(.travel113-map,.travel113-car) .inline-game-icon{display:inline-flex;align-items:center;justify-content:center;flex:0 0 22px;width:22px;height:22px;max-width:22px;max-height:22px;margin:0}
+#app :is(.travel113-map,.travel113-car) .inline-game-icon .soh-icon{display:block;width:18px;height:18px;max-width:18px;max-height:18px}
+#app .travel113-map{max-height:min(78dvh,650px)}
+#app .location-panel:has(.travel113-car){max-height:min(76dvh,640px)}
+#app .travel113-filters{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:thin;padding-bottom:5px}
+#app .travel113-filters>.action-button{flex:0 0 auto;min-width:60px;padding-inline:10px;white-space:nowrap;justify-content:center;text-align:center}
+#app .travel113-map .map-current{padding:5px 7px}
+#app .travel113-vehicles>.action-button:only-child{min-height:44px;display:flex;align-items:center;justify-content:space-between}
+#app .travel113-map .map-note{padding:1px 2px}
+@media(max-width:350px){
+ #app .travel113-map{gap:5px;max-height:82dvh}
+ #app .travel113-map .world-map-head,#app .travel113-map .map-current{margin-bottom:0}
+ #app .travel113-map .map-note{font-size:11px}
+ #app .travel113-filters>.action-button{padding-inline:8px;min-width:55px}
+}
+#app .travel113-filters{position:relative}

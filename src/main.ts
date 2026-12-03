@@ -72,6 +72,7 @@ import './visual-polish-020.css';
 import './mobile-controls-020.css';
 import './mobile-ux-020.css';
 import './district-minimal-021.css';
+import './travel-113.css';
 import './simourhome-059.css';
 import { installMobileInput } from './mobileInput';
 import { installMobileBack } from './mobileBack';
