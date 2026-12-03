@@ -58,14 +58,14 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
         vec2 slope=.068*cos(angle1)*vec2(.40,1.21)+.035*cos(angle2)*vec2(.83,-.72)+.092*cos(angle3)*vec2(.19,.56);
         vec2 drift=.09*vec2(sin(p.x*.25+p.y*.18-t*.38),cos(p.x*.31-p.y*.16+t*.31));
         vec2 textureA=texture2D(normals,p*.085+drift+vec2(-.012*t,.031*t)).rg*2.-1.;
-        vec2 detail=textureA*.48;
+        vec2 detail=textureA*.19;
         if(low>.5){
           vec2 crossUV=vec2(dot(p,vec2(.92,.39)),dot(p,vec2(-.39,.92)));
-          detail+=(texture2D(normals,crossUV*.158-drift+vec2(.018*t,-.027*t)).rg*2.-1.)*.24;
+          detail+=(texture2D(normals,crossUV*.193-drift+vec2(.018*t,-.027*t)).rg*2.-1.)*.11;
         }
-        vec3 n=normalize(vec3(-slope.x*1.64+detail.x,.94,-slope.y*1.64+detail.y));
+        vec3 n=normalize(vec3(-slope.x*1.28+detail.x,1.,-slope.y*1.28+detail.y));
         vec3 viewDir=normalize(cameraPosition-vWorld);
-        float noV=max(.0,dot(n,viewDir)),fresnel=.035+.79*pow(1.-noV,4.);
+        float noV=max(.0,dot(n,viewDir)),fresnel=.025+.68*pow(1.-noV,5.);
         vec3 reflection=reflect(-viewDir,n);
         vec3 skyReflection=mix(sky,skyTop,smoothstep(.02,.62,reflection.y));
         float haze=pow(max(0.,dot(reflection,sun)),8.);
@@ -75,9 +75,9 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
         float caustic=pow(abs(sin(p.x*4.2+p.y*1.6+t*.67)*cos(p.y*4.4-p.x*1.6+t*.58)),3.1);
         water=mix(water,sand*(.70+.14*caustic),(1.-smoothstep(-.05,4.8,d))*.43);
         vec3 c=mix(water,skyReflection,fresnel);
-        float glare=pow(max(0.,dot(n,normalize(sun+viewDir))),low>.5?45.:29.);
+        float glare=pow(max(0.,dot(n,normalize(sun+viewDir))),low>.5?68.:42.);
         float sparkle=pow(max(0.,dot(n,normalize(sun+viewDir))),144.)*smoothstep(.06,.25,textureA.x);
-        c+=shine*(glare*.33+sparkle*.63)*(1.-.55*farFade);
+        c+=shine*(glare*.16+sparkle*.28)*(1.-.65*farFade);
         float foam=0.;
         if(d<3.2){
           float swirl=field(vec2(p.x*2.6-t*.31,p.y*5.2+t*.83));
@@ -127,7 +127,8 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
         vec2 p=vWorld.xz;
         float edge=p.y-coast(p.x);
         float coarse=.22*sin(p.x*.55+p.y*.23)+.14*sin(p.y*1.83-p.x*.44)+.12*sin(.53*p.x*p.y);
-        float grain=fract(sin(dot(floor(p*100.),vec2(92.1,71.9)))*3216.12)-.5;
+        float grain=fract(sin(dot(mod(floor(p*100.),vec2(173.)),vec2(92.1,71.9)))*3216.12)-.5;
+        grain*=1.-smoothstep(8.,30.,distance(cameraPosition,vWorld));
         float ripple=sin(17.*p.y+3.1*sin(1.33*p.x)+.24*p.x*p.x);
         vec3 col=mix(wet,warm,smoothstep(-.3,2.1,edge+coarse));
         col*=.94+coarse*.13+grain*.07+ripple*.013;

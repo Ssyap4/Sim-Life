@@ -4654,20 +4654,34 @@ export class World {
       else if(f){
         const {x,y,z,underwater,prop}=f.frame;
         const swimming=['breast','crawl','float','splash'].includes(f.frame.pose);
-        const target=this.pairCameraTarget.set(prop?.x??x,underwater?y+.23:Math.max(-.02,y)+(swimming?.24:.70),prop?.z??z);
+        const target=this.pairCameraTarget.set(prop?.carried?x:prop?.x??x,underwater?y+.23:Math.max(-.02,y)+(swimming?.24:.70),prop?.carried?z:prop?.z??z);
         const companion=this.seaActivities.frames[this.seaFocus==='vlad'?'alina':'vlad'];
-        if(swimming&&companion?.action===f.action&&Math.hypot(companion.frame.x-x,companion.frame.z-z)<4){
-          target.x=(x+companion.frame.x)*.5;target.z=(z+companion.frame.z)*.5;
+        let span=0;
+        if(f.paired&&companion?.paired&&companion.action===f.action){
+          span=Math.hypot(companion.frame.x-x,companion.frame.z-z);
+          if(span<12&&!prop){
+            target.x=(x+companion.frame.x)*.5;target.z=(z+companion.frame.z)*.5;
+          }
         }
         const mode=seaAction(f.action).mode;
-        if(underwater)this.followDelta.set(2.45,.66,3.55);
+        // Look across the vehicle rather than down a fixed world-space axis.
+        // In portrait, horizontal FOV is much narrower than vertical FOV.
+        if(underwater)this.followDelta.set(2.6,.38,4.5);
         else if(mode==='jump')this.followDelta.set(4.65,3.05,-6.1);
-        else if(prop?.kind==='yacht')this.followDelta.set(6.15,5,8.55);
+        else if(prop?.kind==='yacht')this.followDelta.set(7.5,5.4,8.5);
+        else if(prop?.kind==='ski')this.followDelta.set(5.3,3.1,4.2);
         else if(swimming)this.followDelta.set(3.85,3.35,6.65);
         else this.followDelta.set(4.15,3.85,5.25);
+        if(prop&&!prop.carried)this.followDelta.applyAxisAngle(THREE.Object3D.DEFAULT_UP,prop.yaw);
+        const widthFactor=Math.max(1,Math.min(1.7,.58/Math.max(.25,this.camera.aspect)));
+        const frameScale=widthFactor*Math.max(1,Math.min(1.6,span/3.5));
+        this.followDelta.x*=frameScale;this.followDelta.z*=frameScale;
         const eye=this.pairCameraEye.copy(target).add(this.followDelta);
+        if(underwater)eye.y=Math.min(-.50,eye.y);
         const fraction=1-Math.exp(-Math.min(coffeeDt,.30)*9);
-        this.controls.target.lerp(target,fraction);this.camera.position.lerp(eye,fraction);this.cameraMove=null;
+        this.controls.target.lerp(target,fraction);this.camera.position.lerp(eye,fraction);
+        if(underwater)this.camera.position.y=Math.min(-.50,this.camera.position.y);
+        this.cameraMove=null;
       }
     }
     if(this.snowFocusRole){
