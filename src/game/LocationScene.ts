@@ -63,6 +63,7 @@ import { canopyShade, limestone, paintGround, type GroundArea } from './Landscap
 import { buildMarket, marketCashier, marketOutline, marketStation } from './MarketArt';
 import { buildEducationCenter, educationStation } from './EducationArt';
 import { buildCareerPlace, careerStation } from './CareerArt';
+import {clinicStaff} from './ClinicArt110';
 import { careerAt, isCareerPlace } from '../shared/careers';
 
 const shared = new Set<THREE.BufferGeometry>([cube, softCube, drum, orb, plane, torus, ...locationGeometry, ...landscapeSharedGeometry, ...gardenSharedGeometry]);
@@ -357,10 +358,12 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       shape(root,[w*.77,.13,d*.67],[0,.73,0],white,softCube);
       shape(root,[w*.72,.13,d*.61],[0,.84,0],f==='diagnostics'?0xc5d9df:0x9cc5c1,softCube);
       shape(root,[w*.22,.13,d*.53],[-w*.24,.96,0],white,softCube);
-      if(f==='diagnostics'){shape(root,[.32,1.24,.30],[w*.39,.62,-d*.30],metal);shape(root,[.53,.35,.11],[w*.39,1.34,-d*.30],0x354952);shape(root,[.44,.26,.018],[w*.39,1.34,-d*.22],0x72b8b4);}
+      for(const x of [-w*.37,w*.37])for(const z of [-d*.31,d*.31])shape(root,[.14,.055,.14],[x,.046,z],0x748e90,drum);
+      if(f==='doctor'){shape(root,[.39,.025,.27],[w*.25,.915,.06],0x759c9a);shape(root,[.32,.012,.22],[w*.25,.937,.06],white);for(let i=0;i<3;i++)shape(root,[.24,.004,.012],[w*.25,.946,.01+i*.05],0xa0b5b4);}
+      if(f==='diagnostics'){shape(root,[.32,1.24,.30],[w*.39,.62,-d*.30],metal);shape(root,[.53,.35,.11],[w*.39,1.34,-d*.30],0x354952);shape(root,[.44,.26,.018],[w*.39,1.34,-d*.22],0x72b8b4);for(let i=0;i<5;i++)shape(root,[.065,.025+i%3*.033,.008],[w*.39-.16+i*.078,1.29+i%3*.015,-d*.22+.013],0xe3eee6);}
       if(f==='procedure'){shape(root,[.09,1.62,.09],[w*.40,.81,-d*.31],metal);shape(root,[.40,.10,.35],[w*.40,1.66,-d*.31],white);}
     }
-    sign(root,station.name,1.75,-d*.48,w,white,textures,materials);
+    sign(root,station.name,f==='reception'||f==='pharmacy'?.50:1.04,f==='reception'||f==='pharmacy'?d*.52:d*.36,w*.72,white,textures,materials);
   } else if (kind === 'door') {
     if (station.center.z > 4) root.rotation.y = Math.PI;
     facade(root, C.pine);
@@ -854,8 +857,17 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     shape(floor,[11.9,.29,.025],[0,.48,-4.94],0x579a98,cube);
     sign(floor,'ДОБРЫЙ ДОКТОР',2.52,-4.90,4.4,C.paper,textures,materials);
     for(const x of [-3.7,0,3.7]){shape(floor,[2.3,1.25,.05],[x,1.14,-4.91],0x9fc6cb,cube);shape(floor,[.08,1.28,.065],[x,1.14,-4.87],0xf2f3ed,cube);}
-    for(const [x,z,title] of [[-3.8,1.75,'Администратор'],[-3.7,-4.1,'Терапевт'],[0,-4.1,'Диагност'],[3.7,-4.1,'Медсестра'],[3.7,-.57,'Фармацевт']] as const){
-      const npc=marketCashier(resources,{title,color:0x65a5a2,shirt:0xf3f4ee,animated:true});npc.position.set(x,0,z);root.add(npc);
+    animateCafe=clinicStaff(root,resources);
+    // Wall-mounted fittings, deliberately outside walking lanes.
+    for(const x of [-3.7,0,3.7]){
+      shape(floor,[2.68,.095,.15],[x,2.38,-4.78],0x739c99);
+      shape(floor,[2.40,.065,.028],[x,2.38,-4.69],0xf5f2e5);
+      shape(floor,[.57,.70,.075],[x+1.23,1.50,-4.76],0xeef3ed);
+      for(let j=0;j<4;j++)shape(floor,[.38,.025,.016],[x+1.23,1.72-j*.12,-4.71],0x82a8a4);
+    }
+    for(const x of [-1.85,1.85]){
+      shape(floor,[.07,1.38,.11],[x,1.17,-4.39],0x87a9a7);
+      shape(floor,[.07,1.38,.78],[x,1.17,-4.56],0xc2ded9);
     }
   } else if(place==='fitness'){
     shape(floor,[24.3,.36,14.3],[3,-.20,0],0x414e53,cube);
@@ -1074,7 +1086,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
   return {
     root, stations, horizontal, vertical, snowArt,
-    animate: animateWork ?? animatePark ?? animateCafe,
+    animate: place==='work-clinic'?(seconds:number)=>{const dummy=stations.get('service')?.getObjectByName('vet-training-patient');if(dummy)dummy.visible=!root.userData.healthVetVisit;animateWork?.(seconds);}:animateWork ?? animatePark ?? animateCafe,
     setNight(night: boolean) { resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
     dispose() {
       disposeSalon?.();

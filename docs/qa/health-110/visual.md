@@ -1,0 +1,3 @@
+# Health 110 visual pass
+
+Rendered actual location builders in Chrome using software WebGL. Four frames: clinic overview, therapist at work, veterinary overview, and Verdell examination. Explicit test scene supplies the medical activity state and places the real PetActor on the exam surface; this is not a full network-driven examination. Verified staff targeting with two roles, staff cleanup, training mannequin visibility on visit start/end. Moved signs after first visual review to avoid covering faces/pet. TypeScript pass and 18 existing/new health tests pass. No physical iPhone test, production deploy, or full timed-task browser QA yet. Next: live patient flow, examination pose, pet lift/return and cancellation, pharmacy staff location, mobile menus and confirmation.

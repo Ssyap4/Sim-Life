@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { batchRigidParts, drum, type XYZ } from './ArtKit';
 import { lettering, part, paving, round, smallOrb, trim, type LocationResources } from './LocationArt';
 import { marketCashier } from './MarketArt';
+import {medicalTools,type MedicalVisuals} from './ClinicArt110';
 import { CAREERS, careerAt, type CareerId, type CareerPlace } from '../shared/careers';
 import { WORK_DECOR, WORK_NPCS, WORK_VISITORS, type Station } from '../shared/locations';
 
@@ -136,7 +137,8 @@ export function careerStation(station: Station, career: CareerId, resources?: Lo
     trim(root,[1.45,.104,.94],[0,.847,0],0xa9c1bc);
     trim(root,[.53,.74,.51],[0,.41,0],0x648d87);
     trim(root,[.90,.10,.52],[0,.91,.005],0xe6dbc3);
-    animal(root,0,.97,0);
+    const trainingPatient=new THREE.Group();trainingPatient.name='vet-training-patient';animal(trainingPatient,0,.97,0);batchRigidParts(trainingPatient,true);root.add(trainingPatient);
+    trim(root,[.24,.035,.23],[.53,.92,-.27],0x759a95);
   } else if (id==='service' && career==='marketing') {
     for (const x of [-.58,.58]) part(root,[.07,1.08,.07],[x,.54,0],frame);
     trim(root,[1.83,.92,.15],[0,1.25,0],frame);
@@ -163,7 +165,7 @@ export function careerStation(station: Station, career: CareerId, resources?: Lo
     } else kit(root,scheme.accent);
   }
   if (resources && !(id==='board' && career!=='clinic')) lettering(root,resources,
-    [0,id==='lead'?.93:1.52,id==='lead'?.44:.30],Math.min(1.7,station.width),.23,station.name,['#f6ecd7','#455b53'],undefined,true);
+    [0,career==='clinic'&&id==='service'?.70:id==='lead'?.93:1.52,career==='clinic'&&id==='service'?.50:id==='lead'?.44:.30],Math.min(career==='clinic'&&id==='service'?1.1:1.7,station.width),.23,station.name,['#f6ecd7','#455b53'],undefined,true);
   batchRigidParts(root,true);
   return root;
 }
@@ -220,13 +222,13 @@ export function buildCareerPlace(place: CareerPlace, root: THREE.Group, people: 
   }
   const staff = spec.staff.map((person,index) => {
     const actor = marketCashier(resources,{ title:person.name,color:index?scheme.accent:scheme.base,
-      shirt:index===2?0xc1c6c0:pale,skin:[0xc8957d,0xb87d5d,0xd6a58c][index],animated:true });
+      shirt:id==='clinic'?0xf0f4ee:index===2?0xc1c6c0:pale,medical:id==='clinic',skin:[0xc8957d,0xb87d5d,0xd6a58c][index],animated:true });
     const spot = WORK_NPCS[id][index];
     actor.position.set(spot.x,0,spot.z);
     actor.rotation.y = id==='detail' && index ? (index===1?1.35:-1.35) : -.12 + index*.11;
     people.add(actor);
     const rig = actor.userData.motion as {head:THREE.Group;arms:THREE.Group[]};
-    return { actor, ...rig };
+    return { actor, ...rig, medical:id==='clinic'?medicalTools(actor):undefined };
   });
   const visit = WORK_VISITORS[id];
   const visitor = visit && marketCashier(resources,{title:id==='clinic'?'Владелец пациента':'Посетитель',color:0xb27b70,shirt:0xc7c5ad});
@@ -239,7 +241,13 @@ export function buildCareerPlace(place: CareerPlace, root: THREE.Group, people: 
     people.add(visitor);
   }
   return (time: number) => {
-    for (const [i,{head,arms,actor}] of staff.entries()) {
+    const visit=id==='clinic'&&people.userData.healthVetVisit===true;
+    const actions=Object.values((people.userData.healthActions??{}) as MedicalVisuals);
+    const active=visit?actions.find(a=>a?.station==='service'):undefined;
+    for (const [i,{head,arms,actor,medical}] of staff.entries()) {
+      if(visit&&i===1){actor.position.set(.14,0,-3.02);actor.rotation.y=0;medical?.(time,active);continue;}
+      if(id==='clinic'&&!visit){const p=WORK_NPCS[id][i];actor.position.set(p.x,0,p.z);actor.rotation.y=-.12+i*.11;medical?.(time); }
+      if(visit&&i===2){medical?.(time,actions.find(a=>a?.station==='records'));continue;}
       const beat=time*(i===0?1.4:4.4)+i*1.86;
       head.rotation.y=Math.sin(time*.65+i)*.17;
       head.rotation.x=Math.cos(time*.9+i)*.038;
@@ -254,7 +262,7 @@ export function buildCareerPlace(place: CareerPlace, root: THREE.Group, people: 
     }
     if (visitor) {
       const phase = time % 72;
-      visitor.visible = phase >= 18 && phase < 42;
+      visitor.visible = !visit&&phase >= 18 && phase < 42;
       visitor.rotation.y = Math.PI + .2 + Math.sin(time*.72)*.16;
     }
   };

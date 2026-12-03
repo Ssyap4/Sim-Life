@@ -207,7 +207,7 @@ function sculptFace(group: THREE.Group, skin = 0xbd896d) {
   part(group,[.116,.044,.091],[0,1.485,-.096],0x7a8873,smallOrb);
 }
 
-export function marketCashier(resources: LocationResources, costume?: { title: string; color: number; animated?: boolean; skin?: number; shirt?: number }) {
+export function marketCashier(resources: LocationResources, costume?: { title: string; color: number; animated?: boolean; skin?: number; shirt?: number; medical?: boolean }) {
   const group=new THREE.Group();
   group.name=costume?.title ?? 'Cashier';
   group.position.set(CASHIER_SPOT.x,0,CASHIER_SPOT.z);
@@ -220,6 +220,7 @@ export function marketCashier(resources: LocationResources, costume?: { title: s
   trim(group,[.347,.475,.236],[0,1.068,0],shirt);
   part(group,[.069,.177,.061],[0,1.321,.029],skin,shortCylinder);
   trim(group,[.289,.42,.075],[0,1.02,.129],apron);
+  if(costume?.medical){for(const x of [-.114,.114]){trim(group,[.128,.48,.088],[x,.99,.153],shirt);trim(group,[.10,.09,.024],[x,.91,.205],0xd4e3df);}trim(group,[.31,.24,.25],[0,.785,.0],shirt);}
   for(const x of [-.119,.119]) {
     const strap=trim(group,[.044,.211,.030],[x,1.208,.115],apron);
     strap.rotation.z=x*.44;
@@ -232,7 +233,7 @@ export function marketCashier(resources: LocationResources, costume?: { title: s
     const arm = costume?.animated ? new THREE.Group() : group;
     const pivot = costume?.animated ? 1.17 : 0;
     part(arm,[.102,.122,.095],[side*.182,1.171-pivot,.001],shirt,smallOrb).rotation.z=side*.24;
-    part(arm,[.060,.115,.055],[side*.239,1.046-pivot,.057],skin,smallOrb).rotation.x=-.38;
+    part(arm,[.060,.115,.055],[side*.239,1.046-pivot,.057],costume?.medical?shirt:skin,smallOrb).rotation.x=-.38;
     part(arm,[.059,.065,.138],[side*.208,.958-pivot,.158],skin,smallOrb).rotation.y=side*-.46;
     part(arm,[.049,.039,.068],[side*.172,.934-pivot,.274],skin,smallOrb).rotation.y=side*-.58;
     if (costume?.animated) { arm.position.y = pivot; arms.push(arm); }
