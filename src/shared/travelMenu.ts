@@ -5,10 +5,10 @@ import {isCareerPlace} from './careers';
 /** The map describes existing connections, not new teleport permissions. */
 export const WALK_DESTINATIONS:readonly PlaceId[]=['home','district',...DISTRICT_SITES.filter(s=>!isCareerPlace(s.place)).map(s=>s.place),'industrial'];
 export const CAR_LOCAL:readonly PlaceId[]=['market','cafe','park','clothing','electronics','petshop','buildshop','industrial'];
-export const CAR_REMOTE:readonly PlaceId[]=['garden-shop','lake','resort','snow-valley','venue','spa','fitness','clinic','barber','salon','dev-studio','grooming','work-clinic'];
+export const CAR_REMOTE:readonly PlaceId[]=['garden-shop','lake','resort','snow-valley','sea-breeze','venue','spa','fitness','clinic','barber','salon','dev-studio','grooming','work-clinic'];
 export function carDestinations(state:GameState,role:CharacterId,mini=false):PlaceId[]{
  if(mini&&role!=='alina')return [];
- return [...CAR_LOCAL,...CAR_REMOTE.filter(id=>!(mini&&(id==='venue'||id==='resort'||id==='snow-valley'))&&!(id==='barber'&&role!=='vlad')&&!(id==='salon'&&role!=='alina')&&!(id==='dev-studio'&&(role!=='vlad'||!state.flagship.vlad.studio)))];
+ return [...CAR_LOCAL,...CAR_REMOTE.filter(id=>!(mini&&(id==='venue'||id==='resort'||id==='snow-valley'||id==='sea-breeze'))&&!(id==='barber'&&role!=='vlad')&&!(id==='salon'&&role!=='alina')&&!(id==='dev-studio'&&(role!=='vlad'||!state.flagship.vlad.studio)))];
 }
 export function returnByCar(state:GameState,role:CharacterId){
  return state.world.carDriver===role||state.world.miniDriver===role||CAR_REMOTE.includes(state.world.places[role])&&!isCareerPlace(state.world.places[role]);
@@ -25,7 +25,7 @@ export function carApproachAvailable(state:GameState,role:CharacterId,mini=false
 export const TRAVEL_GROUPS=[
  {id:'nearby',label:'Дом и район',places:['home','district']},
  {id:'shops',label:'Магазины',places:['market','clothing','electronics','petshop','buildshop','garden-shop']},
- {id:'leisure',label:'Отдых',places:['cafe','park','venue','lake','resort','snow-valley','spa']},
+ {id:'leisure',label:'Отдых',places:['cafe','park','venue','lake','resort','snow-valley','sea-breeze','spa']},
  {id:'health',label:'Здоровье',places:['fitness','clinic','barber']},
  {id:'work',label:'Работа и учёба',places:['education','industrial','dev-studio','salon']},
  {id:'pets',label:'С питомцами',places:['grooming','work-clinic']},

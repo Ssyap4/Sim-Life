@@ -1,3 +1,4 @@
+import {SEA_ACTIONS,SEA_COTTAGE_PRICE,SEA_ENTRY_PRICE,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
 import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from './shared/gifts';
 import {feederModel} from './shared/petFeeders';
 import {cancelWellnessPurchase,chooseFitnessPurchase,confirmWellnessPurchase,wellnessDate} from './wellnessPurchaseUI';
@@ -367,7 +368,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       options.classList.add('car-destination-options','travel113-car');
       const vehicle=mini?{car:'mini' as const}:{};
       const solo=(destination:Extract<WorldCommand,{type:'car_travel'}>['place'],extra:Partial<Pick<Extract<WorldCommand,{type:'car_travel'}>,'pass'|'dog'|'pet'>>={})=>{if(send({type:'car_travel',place:destination,...vehicle,...extra}))close();};
-      const petBusy=(pet:'verdell'|'simba')=>!!place.world.groomVisit||!!place.world.vetVisit||pet==='verdell'&&!!place.world.dogWalker||!!place.world.resort?.pets?.includes(pet)||!!place.world.snowValley?.pets?.includes(pet);
+      const petBusy=(pet:'verdell'|'simba')=>!!place.world.groomVisit||!!place.world.vetVisit||pet==='verdell'&&!!place.world.dogWalker||!!place.world.resort?.pets?.includes(pet)||!!place.world.snowValley?.pets?.includes(pet)||!!place.world.seaVisit?.pets?.includes(pet);
       if(mini&&role!=='alina'){
         options.append(element('small','','Это личный автомобиль Алины'));
       }else if(mini?place.world.miniDriver:place.world.carDriver){
@@ -399,6 +400,20 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
           group.append(choices);options.append(group);
         }
+      }else if(carPage===SEA_PLACE){
+        options.append(element('strong','car-menu-heading','Морской бриз'),
+          element('small','car-menu-note','Вход включает пляж, купание, лежаки и прыжки. Домик и прокат оплачиваются отдельно. Питомцы едут бесплатно.'));
+        const choices=element('div','car-lake-choices');
+        for(const [solo,pets,label] of [[false,false,'Вдвоём'],[false,true,'Вдвоём с питомцами'],[true,false,'Один'],[true,true,'Один с питомцами']] as const){
+          const price=SEA_ENTRY_PRICE*(solo?1:2);
+          const entry=button(label+' · '+formatRub(price),()=>confirmWellnessPurchase(()=>state,
+            ()=>({title:'Морской бриз · '+label,price,description:solo?'Стоимость входа.':'Стоимость входа за двоих. Списание после согласия обоих.'}),
+            ()=>{const ok=send({type:'sea_trip',solo,pets});if(ok)close();return ok;}),
+            place.money<price||pets&&(petBusy('simba')||petBusy('verdell')));
+          entry.dataset.seaTrip=(solo?'solo':'pair')+(pets?'-pets':'');
+          choices.append(entry);
+        }
+        options.append(choices);
       }else if(carPage==='snow-valley'){
         options.append(element('strong','car-menu-heading','Снежная долина'));
         options.append(element('small','car-menu-note','Шале, три приёма пищи в день, горка, коньки и купель. Одна цена за шале, питомцы без доплаты.'));
@@ -439,7 +454,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         }else options.append(button('Поехать · '+travelName(destination),()=>solo(destination as Extract<WorldCommand,{type:'car_travel'}>['place'])));
       }else{
         options.append(element('small','car-menu-note',mini?'Mini Cooper · выбери направление':'Семейная машина · выбери направление'));
-        const details=new Set<PlaceId>(['lake','resort','snow-valley','venue','spa','fitness','clinic','grooming','work-clinic']);
+        const details=new Set<PlaceId>([SEA_PLACE,'lake','resort','snow-valley','venue','spa','fitness','clinic','grooming','work-clinic']);
         options.append(travelCatalog(carDestinations(place,role,mini),carFilter,filter=>{carFilter=filter;draw();panel.scrollTop=0;},destination=>{
           const b=travelTile(destination,()=>{
             if(details.has(destination)){carPage=destination;draw();panel.scrollTop=0;}
@@ -482,6 +497,86 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       else {const g=VENUE_GAMES[id];options.append(element('small','',g.name+' · '+g.seconds+' сек. · '+formatRub(g.price)+' за двоих'));if(cafeSocial){options.append(button('Наблюдать · автоигра',()=>{if(cafeSocial(id))close();},place.money<g.price||place.world.places[role==='vlad'?'alina':'vlad']!=='venue'));if(id==='venueBowling'||id==='venueHockey'||id==='venueBilliards'||id==='venueJenga')options.append(button(id==='venueBowling'?'🎳 Играть вручную · 5 фреймов':id==='venueHockey'?'🏒 Играть вручную · до 7 голов':id==='venueBilliards'?'🎱 Играть вручную · 9 шаров':'🧱 Играть вручную · башня',()=>{if(cafeSocial(id+'Manual'))close();},place.money<g.price||place.world.places[role==='vlad'?'alina':'vlad']!=='venue'));}}
       const manualHistory=id==='venueBowling'?place.bowlingHistory:id==='venueHockey'?place.hockeyHistory:id==='venueBilliards'?place.poolHistory:id==='venueJenga'?place.jengaHistory:undefined;
       if(manualHistory?.length){const h=manualHistory;options.append(element('strong','','Ручные партии · Влад '+h.filter(r=>r.vlad>r.alina).length+' : '+h.filter(r=>r.alina>r.vlad).length+' Алина'));for(const r of h.slice(0,5))options.append(element('small','','Влад '+r.vlad+' : '+r.alina+' Алина'));}
+    } else if(station.action.kind==='sea-breeze'){
+      const {facility}=station.action,visit=place.world.seaVisit,now=clockMinutes(place.clock);
+      const guest=seaGuest(place,role), partner=role==='vlad'?'alina':'vlad', rented=seaCottage(place);
+      const remaining=Math.max(0,(visit?.cottageUntil??0)-now);
+      const profile=place.world.seaProfile?.[role];
+      if(facility==='reception'){
+        options.append(element('small','car-menu-note',rented?'Домик · осталось '+Math.floor(remaining/60)+' ч '+remaining%60+' мин':'Летний домик · '+formatRub(SEA_COTTAGE_PRICE)+' в сутки на семью'));
+        const rental=fold('sea-rental',rented?'Продлить аренду':'Арендовать домик',true);
+        for(const days of [1,2,3] as const){
+          const price=days*SEA_COTTAGE_PRICE, label=days+' '+(days===1?'сутки':'суток'), previousUntil=visit?.cottageUntil??0;
+          const until=Math.max(now,previousUntil)+days*1440;
+          const entry=button(label+' · '+formatRub(price),()=>confirmWellnessPurchase(()=>state,
+            ()=>({title:'Летний домик · '+label,price,description:'Выезд в '+Math.floor(until%1440/60)+':'+String(until%60).padStart(2,'0')+', игровой день '+Math.ceil(until/1440)+'. Действует на обоих гостей.'}),
+            ()=>{const ok=send({type:'sea_rent',days,previousUntil});if(ok)close();return ok;}),
+            !guest||place.money<price||remaining+days*1440>4320);
+          entry.dataset.seaRent=String(days);rental.append(entry);
+        }
+        options.append(rental);
+        const directory=fold('sea-directory','Указатель курорта',false);
+        for(const key of ['beach','sun','bar','surf','ski','cliff','dive','yacht','terrace','sunset','volley','pets'] as const){
+          directory.append(button(SEA_SITES[key].name,()=>{if(send({type:'approach',place:SEA_PLACE,station:seaStation(key)}))close();}));
+        }
+        options.append(directory,button('Общий вид берега',()=>{getWorld().seaCamera('overview');close();}),button('Вернуться домой',()=>go('home')));
+      }
+      if(facility==='wardrobe'){
+        const gear=place.world.wardrobe??defaultWardrobe(),personal=gear[role];
+        if(!rented)options.append(element('p','','Гардероб входит в аренду домика.'));
+        else{
+          const group=fold('sea-wardrobe','Ваши комплекты',true);
+          for(const [id,title] of PREVIEW_LOOKS[role])if(personal.owned.includes(id))
+            group.append(button(title,()=>send({type:'clothing_wear',look:id}),!personal.auto&&personal.worn===id&&!personal.equipped));
+          options.append(group);
+        }
+      }
+      if(facility==='sun'){
+        const tan=seaTan(place,role), tag=tan>=70?'насыщенный':tan>=35?'заметный':tan>=8?'лёгкий':'пока нет';
+        options.append(element('small','car-menu-note','Загар · '+tag+((profile?.creamUntil??0)>now?' · крем действует':'')+((profile?.heatUntil??0)>now?' · лучше отдохнуть в тени':'')));
+      }
+      if(facility==='sand'){
+        const collection=fold('sea-shells','Ракушки · '+(profile?.shells.length??0)+'/'+SEA_SHELLS.length,false);
+        for(const shell of profile?.shells??[])collection.append(element('small','',SEA_SHELLS[shell]));
+        options.append(collection);
+      }
+      if(facility==='sunset'||facility==='dive'||facility==='yacht'){
+        if(photo)options.append(button('Сделать фото для семейного альбома',photo));
+      }
+      if(facility==='beach'||facility==='sunset')options.append(button('Осмотреть берег',()=>{getWorld().seaCamera(facility==='beach'?'coast':facility);close();}));
+      const solo=Object.entries(SEA_ACTIONS).filter(([,d])=>d.facility===facility&&!('paired' in d));
+      if(solo.length){
+        const folders=facility==='bar'?
+          {drinks:fold('sea-cold','Холодные напитки',true),warm:fold('sea-warm','Кофе и чай',false),food:fold('sea-snacks','Десерты и фрукты',false)}:null;
+        const list=folders?.drinks??fold('sea-solo','Местные занятия',true);
+        for(const [id,d] of solo){
+          const action=id as SeaAction, detail=seaAction(action), price=seaPrice(action,false);
+          const denied=detail.cottage&&!rented?'арендуйте домик':action==='seaDogWalk'&&!visit?.pets?.includes('verdell')||action==='seaPetCare'&&!visit?.pets?.length?'питомцы дома':undefined;
+          const run=()=>{const ok=send({type:'local_activity',station:station.id,action,confirmedPrice:price});if(ok)close();return ok;};
+          const b=button(d.name+' · '+d.seconds+' с'+(price?' · '+formatRub(price):'')+(denied?' · '+denied:''),()=>{
+            if(price)confirmWellnessPurchase(()=>state,()=>({title:d.name,price,description:'За одну услугу. Оплата после её завершения.'}),run);
+            else run();
+          },!guest||!!denied||place.money<price);
+          b.dataset.seaAction=id;
+          (folders?(d.mode==='eat'?folders.food:detail.drink==='coffee'||detail.drink==='tea'?folders.warm:folders.drinks):list).append(b);
+        }
+        options.append(list);
+        if(folders)options.append(folders.warm,folders.food);
+      }
+      const pairs=Object.entries(SEA_PAIRS).filter(([,pair])=>seaAction(pair[0]).facility===facility);
+      if(cafeSocial&&pairs.length){
+        const list=fold('sea-pairs','Вдвоём',!solo.length);
+        for(const [id,[action,label]] of pairs){
+          const d=seaAction(action),price=seaPrice(action,true),eligible=seaGuest(place,partner);
+          const b=button(label+(price?' · '+formatRub(price)+' за двоих':'')+' · '+d.seconds+' с',()=>{
+            const invite=()=>{const ok=cafeSocial(id);if(ok)close();return ok;};
+            if(price)confirmWellnessPurchase(()=>state,()=>({title:label,price,description:'Стоимость за двоих. Сначала согласие партнёра, затем оплата по итогам.'}),invite);
+            else invite();
+          },!guest||!eligible||place.money<price||!!d.cottage&&!rented);
+          b.dataset.seaTogether=id;list.append(b);
+        }
+        options.append(list);
+      }
     } else if(station.action.kind==='snow-valley'){
       const stay=place.world.snowValley, facility=station.action.facility, now=clockMinutes(place.clock);
       const access=snowAccess(place,role),partner=role==='vlad'?'alina':'vlad',meal=snowMeal(place),next=snowNextMeal(place);

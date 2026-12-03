@@ -384,7 +384,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     }
     if(app==='profiles'){
       const id=profileRole,p=PERSONALITIES[id],emotion=residentEmotion(state,id),thought=thoughtFor(state,id);
-      const key=JSON.stringify(profileCollection==='taste'?[id,role,'taste',state.foodTastes?.[id]?.favorites]:profileCollection?[id,role,'collection',collectionFor(state,id),state.education.characters[id].xp,state.education.characters[id].studied,state.world.fishing?.record[id]]:[id,role,emotion,thought,online.includes(id),state.world.places[id],Math.round(state.characters[id].mood)]);
+      const key=JSON.stringify(profileCollection==='taste'?[id,role,'taste',state.foodTastes?.[id]?.favorites]:profileCollection?[id,role,'collection',collectionFor(state,id),state.education.characters[id].xp,state.education.characters[id].studied,state.world.fishing?.record[id],state.world.seaProfile?.[id]?.shells]:[id,role,emotion,thought,online.includes(id),state.world.places[id],Math.round(state.characters[id].mood)]);
       if(key!==profileKey){
         profileKey=key;const scroll=info.scrollTop;
         const tabs=document.createElement('div');tabs.className='profile-tabs';tabs.setAttribute('aria-label','Выбор персонажа');

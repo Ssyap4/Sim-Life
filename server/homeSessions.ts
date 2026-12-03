@@ -1,4 +1,5 @@
 import {snowReward,snowTransaction} from './snowValley';
+import {seaPair} from '../src/shared/seaBreeze';
 import {snowAccess,snowPair,snowActivity,snowScore,newSnowTubeRun,snowTubeRaceSummary} from '../src/shared/snowValley';
 import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat,RESORT_DRINKS,RESORT_ACTIONS,type ResortDrink,type ResortAction} from '../src/shared/resort';
 import {dishPickupPoint} from '../src/shared/diningSurface';
@@ -701,7 +702,8 @@ export function createHomeSessions(hooks: Hooks) {
     const restDuration=freeRest?Math.max(15,Math.round(FREE_REST_SECONDS*1000*hooks.timeScale)):duration;
     if(freeRest)for(const p of participants){p.packet.durationMs=restDuration;p.packet.effects=freeRestReward(restAction(command,p.packet.home));}
     const snow=command.type==='together'&&!!snowPair(command.action)||snowSoloTub(command);
-    const gate=snow||(participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true);
+    const sea=command.type==='together'&&!!seaPair(command.action);
+    const gate=sea||snow||(participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true);
     if(gate)for(const p of participants)p.packet.arrivalGroup=participants.length===1?-p.packet.taskId:participants[0].packet.taskId;
     const activate=()=>{
         if(session.activeAt!==null||participants.some(p=>sessions.get(p.role)!==session||hooks.socket(p.role)!==p.socket||p.socket.readyState!==WebSocket.OPEN))return;
@@ -710,7 +712,7 @@ export function createHomeSessions(hooks: Hooks) {
           const reason=cooperationDenial(hooks.state(),cooperation.from,command);
           if(reason){cancel(cooperation.from,reason);return;}
         }
-        if(snow&&now()-session.started<travel-40){
+        if((sea||snow)&&now()-session.started<travel-40){
           clearTimer(session.timer);session.timer=schedule(activate,Math.ceil(travel-(now()-session.started)));return;
         }
         clearTimer(session.timer);

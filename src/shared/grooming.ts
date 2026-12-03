@@ -16,7 +16,7 @@ export type GroomAction=keyof typeof GROOM_SERVICES;
 export type GroomStage='wash'|'dry'|'brush'|'paws';
 export type GroomVisit={owner:CharacterId;pet:PetId};
 export const isGroomAction=(x:unknown):x is GroomAction=>typeof x==='string'&&Object.hasOwn(GROOM_SERVICES,x);
-export function petAway(s:GameState,id:PetId){return s.world.vetVisit?.pet===id||s.world.groomVisit?.pet===id||s.world.resort?.pets?.includes(id)===true||s.world.snowValley?.pets?.includes(id)===true;}
+export function petAway(s:GameState,id:PetId){return s.world.vetVisit?.pet===id||s.world.groomVisit?.pet===id||s.world.resort?.pets?.includes(id)===true||s.world.snowValley?.pets?.includes(id)===true||s.world.seaVisit?.pets?.includes(id)===true;}
 export function groomingDenial(s:GameState,r:CharacterId,a:GroomAction){
  const v=s.world.groomVisit,d=GROOM_SERVICES[a];if(!v||v.owner!==r||v.pet!==d.pet||s.world.places[r]!=='grooming')return 'Привези подходящего питомца в салон';
  if(s.money<d.price)return 'Недостаточно денег';

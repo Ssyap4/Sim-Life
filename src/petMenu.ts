@@ -1,3 +1,4 @@
+import {seaGuest} from './shared/seaBreeze';
 import {snowAccess} from './shared/snowValley';
 import {resortPetPortions,RESORT_FEEDER_CAPACITY,resortAccess} from './shared/resort';
 import {petIcons,prependIcon} from './uiIcons';
@@ -143,6 +144,16 @@ export function renderPetChoices(
   }
   const statsBox=document.createElement('details');statsBox.className='pet-wish pet-info';const statsSummary=document.createElement('summary');statsSummary.textContent='Потребности · сытость '+Math.round(stats.satiety)+'% · радость '+Math.round(stats.happiness)+'%';statsBox.append(statsSummary,status);container.append(statsBox);
 
+  if(state.world.seaVisit?.pets?.includes(selected)){
+    const note=document.createElement('p');note.className='pet-note';
+    note.textContent='Морской бриз · в кормушке '+(state.world.seaVisit.petSupplies?.[selected]??RESORT_FEEDER_CAPACITY)+' порций';
+    container.append(note);
+    if(role&&seaGuest(state,role)&&resortCare){
+      const b=document.createElement('button');b.type='button';b.className='food-action pet-action';
+      b.textContent='К лежанкам на курорте';b.onclick=resortCare;container.append(b);
+    }
+    return;
+  }
   if(state.world.snowValley?.pets?.includes(selected)){
     const note=document.createElement('p');note.className='pet-note';
     note.textContent='Снежная долина · в кормушке '+(state.world.snowValley.petSupplies?.[selected]??12)+' порций';

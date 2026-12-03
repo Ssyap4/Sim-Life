@@ -1,6 +1,8 @@
 import {feederModel} from '../src/shared/petFeeders';
 import {skillRank} from '../src/shared/education';
 import {isSalonStep,salonStepIdentity} from '../src/shared/salon';
+import {seaTrip, seaLocalActivity, seaSeed, seaWarning} from './seaBreeze';
+import {isSeaAction, SEA_PLACE, SEA_ENTRY_PRICE} from '../src/shared/seaBreeze';
 import {snowTrip,snowCheckout,snowLocalActivity} from './snowValley';
 import {SNOW_PASSES,isSnowPass,isSnowAction,type SnowPass,snowMeal,snowScore,snowActivity,snowNeedsDog,newSnowTubeRun,snowTubeResult} from '../src/shared/snowValley';
 import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
@@ -231,7 +233,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   let resetVoteTimer:ReturnType<typeof setTimeout>|undefined;
   let resetSerial=0;
   let closePromise:Promise<void>|undefined;
-  let fitnessTripOffer:{from:CharacterId;expires:number;dog?:boolean;pets?:boolean;destination:`snow-${SnowPass}`|'fitness'|'clinic'|'spa-pair'|'spa-package'|'venue'|`resort-${ResortPass}`|`lake-${LakePass}`}|undefined;
+  let fitnessTripOffer:{from:CharacterId;expires:number;dog?:boolean;pets?:boolean;destination:'sea-breeze'|`snow-${SnowPass}`|'fitness'|'clinic'|'spa-pair'|'spa-package'|'venue'|`resort-${ResortPass}`|`lake-${LakePass}`}|undefined;
   const lastAction = new Map<CharacterId, number>();
   const lastIntent = new Map<CharacterId, number>();
   const lastAutoCare = new Map<CharacterId, number>();
@@ -528,6 +530,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const occupiedPets = new Set<PetId>();
     for (const { plan } of running.values()) {
       if (plan.command.type === 'pet_action'&&!['feed','loadFeeder'].includes(plan.command.action)) occupiedPets.add(plan.command.pet);
+      if(plan.command.type==='local_activity'&&isSeaAction(plan.command.action)){
+        if(plan.command.action==='seaDogWalk'||plan.command.action==='seaPetCare')occupiedPets.add('verdell');
+        if(plan.command.action==='seaPetCare')occupiedPets.add('simba');
+      }
       if(plan.command.type==='local_activity'&&isSnowAction(plan.command.action)&&plan.resource==='pet:verdell'){
         occupiedPets.add('verdell');
         if(snowActivity(plan.command.action).facility==='pets'&&!snowNeedsDog(plan.command.action))occupiedPets.add('simba');
@@ -549,6 +555,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       !next.state.careers.residents[role].shift));
     const newFamilyEvent=offerLifeEvent(next.state,clockMinutes(state.clock),online());
     const newHolidays=state.clock.day!==next.state.clock.day?occasionsAhead(next.state,0):[];
+    const seaNotices=seaWarning(next.state,clockMinutes(state.clock));
     const snowStay=state.world.snowValley;
     const snowPrevious=clockMinutes(state.clock),snowNow=clockMinutes(next.state.clock);
     const snowFinished=snowCheckout(next.state,role=>running.has(role)||homeTasks.busy(role)||sleepers.has(role)||
@@ -568,6 +575,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const oldService=resortService(state),newService=resortService(next.state);
     state = next.state;
     all({ type: 'snapshot', state });
+    for(const role of seaNotices)all({type:'world_event',role,message:'Морской бриз · до конца аренды домика час'});
     const gardenNotices=[];
     if(gardenChange.ripe)gardenNotices.push('Теплица · созрело грядок: '+gardenChange.ripe);
     if(gardenChange.dry)gardenNotices.push('Теплицу пора полить');
@@ -944,7 +952,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       return;
     }
     const incomingWalk=walkingHome.get(role);
-    if((plan.command.type==='garden_work'||plan.command.type==='local_activity'&&isSnowAction(plan.command.action))&&incomingWalk){
+    if((plan.command.type==='garden_work'||plan.command.type==='local_activity'&&(isSnowAction(plan.command.action)||isSeaAction(plan.command.action)))&&incomingWalk){
       const distance=(pauseTimers.now()-incomingWalk.started)/1000*HOME_WALK_SPEED;
       Object.assign(state.characters[role],sampleWalk(incomingWalk.route,distance).from,{pose:'idle'});
     }
@@ -977,11 +985,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(gardenApproach&&!gardenApproach.ok){packet(socket,{type:'error',reason:gardenApproach.reason});return;}
     const gardenTarget=gardenApproach?.ok?{x:gardenApproach.state.characters[role].x,z:gardenApproach.state.characters[role].z}:undefined;
     if(gardenWork&&gardenTarget)plan={...plan,command:{...gardenWork,target:gardenTarget,hose:gardenWork.action==='water'&&state.garden?.equipment.hose===true}};
+    const seaCommand=plan.command.type==='local_activity'&&isSeaAction(plan.command.action)?plan.command:undefined;
+    const seaApproach=seaCommand&&applyWorld(state,role,{type:'approach',place:SEA_PLACE,station:seaCommand.station},active.has(otherRole(role)));
+    if(seaApproach&&!seaApproach.ok){packet(socket,{type:'error',reason:seaApproach.reason});return;}
+    const seaTarget=seaApproach?.ok?seaApproach.state.characters[role]:undefined;
+    const seaRun=seaCommand?seaSeed(state,role):undefined;
     const snowCommand=plan.command.type==='local_activity'&&isSnowAction(plan.command.action)?plan.command:undefined;
     const snowApproach=snowCommand&&applyWorld(state,role,{type:'approach',place:'snow-valley',station:snowCommand.station},active.has(otherRole(role)));
     if(snowApproach&&!snowApproach.ok){packet(socket,{type:'error',reason:snowApproach.reason});return;}
     const snowTarget=snowApproach?.ok?snowApproach.state.characters[role]:undefined;
-    const validation = snowCommand&&isSnowAction(snowCommand.action)?
+    const validation = seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,true):snowCommand&&isSnowAction(snowCommand.action)?
       snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget,true):
       evaluateTask(fitnessRoute?.ok?fitnessRoute.state:state, role, plan.command);
     if (!validation.ok) { if(!automatic) packet(socket, { type: 'error', reason: validation.reason }); return; }
@@ -1033,11 +1046,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const duration = fitnessRoute?.ok?activityMs+gymTravelMs:cleaningRoute?activityMs+Math.ceil(pathLengthForTalk(cleaningRoute)/HOME_WALK_SPEED*1000)+2000:bathRoute?plan.durationMs+bathRoute.travelMs+5000:personalCare ? activityMs + travelBudgetMs
       : Math.max(activityMs, travelBudgetMs, cookBudget, dishBudget);
     const snowRoute=snowApproach?.ok?{from:{x:position.x,z:position.z},path:snowApproach.path??[]}:undefined;
+    const seaRoute=seaApproach?.ok?{from:{x:position.x,z:position.z},path:seaApproach.path??[]}:undefined;
+    const seaArrivalMs=seaRoute?1000*pathLengthForTalk(seaRoute)/HOME_WALK_SPEED:0;
     const snowArrivalMs=snowRoute?1000*pathLengthForTalk(snowRoute)/HOME_WALK_SPEED:0;
     const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
     const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
     const gymArrivalMs=gymRoute?1000*pathLengthForTalk(gymRoute)/HOME_WALK_SPEED*scale:0;
-    const arrivalGate=!!plan.spaPaired||!!gymRoute||!!snowRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=!!plan.spaPaired||!!gymRoute||!!snowRoute||!!seaRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok&&!gymRoute)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -1055,7 +1070,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // players cannot create food, rewards or inventory from stale resources.
       const support=current.agility?{cue:current.agility.cue,helper:current.agility.helper&&state.world.places[current.agility.helper]==='park'?current.agility.helper:undefined}:undefined;
       const bedRoutine=state.pets.verdell.routine;
-      const result = salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity?{ok:false as const,reason:'Запись клиентки изменилась — начни этап заново'}:snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
+      const result = salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity?{ok:false as const,reason:'Запись клиентки изменилась — начни этап заново'}:seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,false,seaRun):snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
       if (!result.ok) {
         const skipSauna=plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessSauna';
         if((plan.fitnessProgram&&!skipSauna)||plan.spaProgram)clearQueue(role);
@@ -1110,9 +1125,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     let gardenWaiting=false;
     const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;
       if(salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity){stopTask(role,'Запись клиентки изменилась — начни этап заново');return;}
-      const gatedTarget=gardenTarget??snowTarget??gymTarget;
+      const gatedTarget=gardenTarget??snowTarget??seaTarget??gymTarget;
       if(gatedTarget){
-        const wait=gardenStarted+(gymTarget?gymArrivalMs:snowTarget?snowArrivalMs:gardenArrivalMs)-pauseTimers.now();
+        const wait=gardenStarted+(gymTarget?gymArrivalMs:snowTarget?snowArrivalMs:seaTarget?seaArrivalMs:gardenArrivalMs)-pauseTimers.now();
         if(wait>5){
           if(!gardenWaiting){
             gardenWaiting=true;
@@ -1143,7 +1158,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     else if(cmd.type==='local_activity'&&['dine','rest','swing'].includes(cmd.action))talkSpot=destination;
     const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floorFor(place));
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
-    running.set(role, { id, role, plan, timer, automatic,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??gymRoute)?{route:(gardenRoute??snowRoute??gymRoute)!,started:gardenStarted}:undefined,beginActivity });
+    running.set(role, { id, role, plan, timer, automatic,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??seaRoute??gymRoute)?{route:(gardenRoute??snowRoute??seaRoute??gymRoute)!,started:gardenStarted}:undefined,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
       const a:SpaAction=cmd.action,task=running.get(role)!;
       startSpaProgress=()=>{
@@ -1174,7 +1189,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(bathRoute){const now=Math.floor(liveGameTime());state.pets.verdell.routine={kind:'bath',target:0,startedAt:now,until:now+Math.ceil((durationMs+(arrivalGate?arrivalTimeoutMs:0))/1000*GAME_MINUTES_PER_REAL_SECOND)+2,goal:bathRoute.goal,route:bathRoute.route};state.revision++;all({type:'snapshot',state});}
     all({ type: 'task_started', role, taskId: id, label: plan.label,
       durationMs, command: plan.command, automatic, arrivalGroup:arrivalGate?-id:undefined,
-      home:snowRoute?{station:'furniture',route:snowRoute,snowTubeRun:tubeRun,consoleMatch:snowMatch}:undefined,effects: gains(state,validation.state,role) });
+      home:seaRoute?{station:'furniture',route:seaRoute,seaSeed:seaRun}:snowRoute?{station:'furniture',route:snowRoute,snowTubeRun:tubeRun,consoleMatch:snowMatch}:undefined,effects: gains(state,validation.state,role) });
   };
   /** Sleep is an authentic, long-running action: the next queued command
    * waits for recovery or explicit waking, just like other completed tasks. */
@@ -2069,24 +2084,27 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         packet(socket, { type: 'error', reason: 'Персонаж сейчас занят — заверши или отмени действие' });
         return;
       }
-      if(message.type==='fitness_trip'||message.type==='clinic_trip'||message.type==='spa_trip'||message.type==='venue_trip'||message.type==='lake_trip'||message.type==='resort_trip'||message.type==='snow_trip'){
+      if(message.type==='fitness_trip'||message.type==='clinic_trip'||message.type==='spa_trip'||message.type==='venue_trip'||message.type==='lake_trip'||message.type==='resort_trip'||message.type==='snow_trip'||message.type==='sea_trip'){
         if(message.type==='spa_trip'&&message.pass!=='pair'&&message.pass!=='package'){packet(socket,{type:'error',reason:'Выбери пакет SPA'});return;}
         if(message.type==='lake_trip'&&!lakePass(message.pass)){packet(socket,{type:'error',reason:'Выбери билет клуба'});return;}
-        const snow=message.type==='snow_trip';
+        const snow=message.type==='snow_trip',sea=message.type==='sea_trip';
+        if(sea&&(typeof message.pets!=='boolean'||typeof message.solo!=='boolean')){
+          packet(socket,{type:'error',reason:'Выберите состав поездки'});return;
+        }
         if(snow&&(!isSnowPass(message.pass)||message.pets!==undefined&&typeof message.pets!=='boolean'||message.solo!==undefined&&typeof message.solo!=='boolean')){
           packet(socket,{type:'error',reason:'Выберите тариф и состав поездки'});return;
         }
-        const withPets=(snow||message.type==='resort_trip')&&message.pets===true;
+        const withPets=(sea||snow||message.type==='resort_trip')&&message.pets===true;
         if(message.type==='resort_trip'&&!isResortPass(message.pass)){packet(socket,{type:'error',reason:'Выбери срок аренды'});return;}
-        const destination=snow?`snow-${message.pass as SnowPass}` as const:message.type==='resort_trip'?`resort-${message.pass as ResortPass}` as const:message.type==='lake_trip'?`lake-${message.pass as LakePass}` as const:message.type==='venue_trip'?'venue':message.type==='spa_trip'?(message.pass==='pair'?'spa-pair':'spa-package'):message.type==='clinic_trip'?'clinic':'fitness',label=snow?'Снежная долина · '+SNOW_PASSES[message.pass as SnowPass].name:destination.startsWith('resort-')?'Лазурный берег · '+RESORT_PASSES[destination.slice(7) as ResortPass].name:destination.startsWith('lake-')?'Лесное озеро · '+LAKE_PASSES[destination.slice(5) as LakePass].name:destination==='venue'?'PLAY ARENA':destination==='spa-pair'?'SPA · вдвоём (3200 ₽)':destination==='spa-package'?'SPA · пакет с массажем (4900 ₽)':destination==='clinic'?'«Добрый доктор»':'PULSE Fitness';
+        const destination=sea?SEA_PLACE:snow?`snow-${message.pass as SnowPass}` as const:message.type==='resort_trip'?`resort-${message.pass as ResortPass}` as const:message.type==='lake_trip'?`lake-${message.pass as LakePass}` as const:message.type==='venue_trip'?'venue':message.type==='spa_trip'?(message.pass==='pair'?'spa-pair':'spa-package'):message.type==='clinic_trip'?'clinic':'fitness',label=sea?'«Морской бриз» · '+(2*SEA_ENTRY_PRICE)+' ₽ на двоих':snow?'Снежная долина · '+SNOW_PASSES[message.pass as SnowPass].name:destination.startsWith('resort-')?'Лазурный берег · '+RESORT_PASSES[destination.slice(7) as ResortPass].name:destination.startsWith('lake-')?'Лесное озеро · '+LAKE_PASSES[destination.slice(5) as LakePass].name:destination==='venue'?'PLAY ARENA':destination==='spa-pair'?'SPA · вдвоём (3200 ₽)':destination==='spa-package'?'SPA · пакет с массажем (4900 ₽)':destination==='clinic'?'«Добрый доктор»':'PULSE Fitness';
         if(message.type==='resort_trip'&&message.pets!==undefined&&typeof message.pets!=='boolean'){packet(socket,{type:'error',reason:'Выбери вариант аренды'});return;}
         if(withPets&&PET_IDS.some(id=>homeTasks.reserved('pet:'+id)||[...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet===id))){packet(socket,{type:'error',reason:'Питомец занят'});return;}
         const partner=otherRole(role),otherSocket=active.get(partner),now=pauseTimers.now();
         const available=(r:CharacterId)=>state.world.places[r]==='home'&&!running.has(r)&&!homeTasks.busy(r)&&!sleepers.has(r)&&!(queuedTasks.get(r)?.length)&&!state.activeShifts[r]&&!state.careers.residents[r].shift&&state.world.dogWalker!==r;
         if(message.type==='resort_trip'&&message.solo!==undefined&&typeof message.solo!=='boolean'){packet(socket,{type:'error',reason:'Выбери вариант поездки'});return;}
-        if((snow||message.type==='resort_trip')&&message.solo===true){
+        if((sea||snow||message.type==='resort_trip')&&message.solo===true){
           if(!available(role)){packet(socket,{type:'error',reason:'Нужно быть дома и свободным'});return;}
-          const result=snow?snowTrip(state,role,message.pass,withPets,true):resortTogetherTrip(state,role,message.pass as ResortPass,withPets,true);
+          const result=sea?seaTrip(state,role,withPets,true):snow?snowTrip(state,role,message.pass,withPets,true):resortTogetherTrip(state,role,message.pass as ResortPass,withPets,true);
           if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
           recordCarRide(state,result.state,[role]);
           try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить поездку'});return;}
@@ -2101,7 +2119,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           packet(otherSocket,{type:'world_event',role:partner,message:names[role]+' предлагает поехать в '+label+(snow?'. Выбери такой же тариф и состав поездки у семейной машины.':destination.startsWith('resort-')?'. Выбери такой же срок аренды и вариант с питомцами у машины.':destination.startsWith('lake-')?'. Выбери такой же билет клуба у машины.':destination==='venue'?'. Выбери поездку в PLAY ARENA у машины.':destination.startsWith('spa-')?'. Выбери такой же пакет SPA в телефоне или у машины для подтверждения.':'. Подтверди в телефоне: «Поехать вдвоём».')});
           return;
         }
-        const result=snow?snowTrip(state,fitnessTripOffer.from,message.pass,withPets):destination.startsWith('resort-')?resortTogetherTrip(state,fitnessTripOffer.from,destination.slice(7) as ResortPass,fitnessTripOffer.pets):destination.startsWith('lake-')?lakeTogetherTrip(state,fitnessTripOffer.from,destination.slice(5) as LakePass,fitnessTripOffer.dog):destination==='venue'?venueTogetherTrip(state,fitnessTripOffer.from):destination==='spa-pair'||destination==='spa-package'?spaTogetherTrip(state,fitnessTripOffer.from,destination==='spa-pair'?'pair':'package'):(destination==='clinic'?clinicTogetherTrip:fitnessTogetherTrip)(state,fitnessTripOffer.from);fitnessTripOffer=undefined;
+        const result=sea?seaTrip(state,fitnessTripOffer.from,withPets,false):snow?snowTrip(state,fitnessTripOffer.from,message.pass,withPets):destination.startsWith('resort-')?resortTogetherTrip(state,fitnessTripOffer.from,destination.slice(7) as ResortPass,fitnessTripOffer.pets):destination.startsWith('lake-')?lakeTogetherTrip(state,fitnessTripOffer.from,destination.slice(5) as LakePass,fitnessTripOffer.dog):destination==='venue'?venueTogetherTrip(state,fitnessTripOffer.from):destination==='spa-pair'||destination==='spa-package'?spaTogetherTrip(state,fitnessTripOffer.from,destination==='spa-pair'?'pair':'package'):(destination==='clinic'?clinicTogetherTrip:fitnessTogetherTrip)(state,fitnessTripOffer.from);fitnessTripOffer=undefined;
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         recordCarRide(state,result.state,[role,partner]);
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить поездку'});return;}
@@ -2151,11 +2169,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
       }
       if (typeof message.type === 'string' && worldMessages.has(message.type)) {
-        const winter=state.world.places[role]==='snow-valley',walking=walkingHome.get(role);
+        const winter=state.world.places[role]==='snow-valley',seaside=state.world.places[role]===SEA_PLACE,walking=walkingHome.get(role);
         // Current clients open a station menu after walking. Do not treat
         // the saved route endpoint as proof that the avatar has arrived.
         const stationTransaction=['store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
-        if(walking&&(winter&&['snow_order','snow_extend','travel'].includes(message.type)||options.requireSoloArrival===true&&stationTransaction)&&
+        if(walking&&(winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||options.requireSoloArrival===true&&stationTransaction)&&
           pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/HOME_WALK_SPEED*1000-240){
           packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт к месту'});return;
         }
@@ -2188,7 +2206,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           homeTasks.replay(socket);
         }
         if (result.path) {
-          if (options.requireSoloArrival===true||['home','district','garden-shop','snow-valley'].includes(state.world.places[role])) walkingHome.set(role,{
+          if (options.requireSoloArrival===true||['home','district','garden-shop','snow-valley',SEA_PLACE].includes(state.world.places[role])) walkingHome.set(role,{
             route:{from:{x:from.x,z:from.z},path:result.path},started:pauseTimers.now(),station:result.station,
           });
           if(state.world.places[role]==='home'&&result.station){

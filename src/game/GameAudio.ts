@@ -1,3 +1,4 @@
+import {SeaAmbience,type SeaSound} from './SeaAmbience';
 import {SOUNDTRACK} from './Soundtrack';
 
 export const DEFAULT_MUSIC_VOLUME=.28;
@@ -36,6 +37,7 @@ export class GameAudio {
  private errors=0;
  private listeners=new Set<()=>void>();
  private generation=0;
+ private coast?:SeaAmbience;
  get volume(){return this.value;}
  get currentTrack(){return SOUNDTRACK[this.queue.index];}
  get trackCount(){return SOUNDTRACK.length;}
@@ -73,6 +75,7 @@ export class GameAudio {
  private mix(){
   const audible=this.playing&&!this.paused&&!this.hidden;
   const volume=audible?this.value:0;
+  if(!audible||!volume)this.coast?.mute();
   if(this.gain&&this.context){this.gain.gain.setTargetAtTime(volume,this.context.currentTime,.12);if(this.player)this.player.muted=volume===0;}
   else if(this.player){this.player.volume=volume;this.player.muted=volume===0;}
  }
@@ -89,9 +92,15 @@ export class GameAudio {
  private sync(){
   this.mix();
   if(!this.player)return;
-  if(!this.playing||this.paused||this.hidden){if(!this.playing)this.primed=false;this.player.pause();return;}
+  if(!this.playing||this.paused||this.hidden){if(!this.playing){this.primed=false;this.setSea();}this.player.pause();return;}
   if(this.player.ended)this.choose();
   if(this.unlocked||this.primed)void this.start();
+ }
+ setSea(sound?:SeaSound){
+  if(!sound){this.coast?.dispose();this.coast=undefined;return;}
+  if(!this.context||this.context.state==='closed'||!this.playing)return;
+  this.coast??=new SeaAmbience(this.context);
+  this.coast.update(sound,this.value,!this.paused&&!this.hidden);
  }
  setPlaying(value:boolean){if(this.playing===value&&value)return;this.playing=value;this.sync();}
  setPaused(value:boolean){if(this.paused===value)return;this.paused=value;this.sync();}

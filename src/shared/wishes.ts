@@ -1,3 +1,4 @@
+import {SEA_PLACE,seaAction,seaCottage,seaGuest,seaStation,type SeaAction} from './seaBreeze';
 import {snowAccess,snowActivity,snowMeal,snowStation,type SnowAction} from './snowValley';
 import {BOOKS,type BookId} from './homeLife';
 import {taskAccessError} from './serviceAccess';
@@ -107,6 +108,22 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
     const plan=afterWorkPlan(state,role,dayPhase(clockAt(work.shift.endsAt)));
     result.push(info('after-work',plan.icon,plan.title,care?.active?'Сейчас: '+WORK_BREAKS[care.active.kind].label.toLowerCase()+'. План на свободное время после смены.':'План на свободное время. Когда работа закончится, можно будет заняться этим дома.','После смены','later'));
     return result.slice(0,3);
+  }
+  if(place===SEA_PLACE){
+    if(!seaGuest(state,role))return [];
+    const candidates:[SeaAction,string,VitalNeed?][]=[
+      ['seaBeachToilet','🚻','bladder'],['seaBeachShower','🚿','hygiene'],
+      ['seaShade','⛱️','comfort'],[role==='vlad'?'seaCrawl':'seaFloat','🌊','fun'],
+      [role==='vlad'?'seaWalk':'seaShell',role==='vlad'?'🌊':'🐚'],
+    ];
+    if(seaCottage(state))candidates.push(['seaSleep','🌙','energy']);
+    return candidates.sort(([, ,a],[, ,b])=>(a?person[a]:88)-(b?person[b]:88)).flatMap(([action,icon,need]):Wish[]=>{
+      const id=need?'need-'+need:'seaside-'+action,d=seaAction(action);
+      if(need&&person[need]>52||!wishAvailable(state,role,id))return [];
+      return [{id,icon,need,title:d.name,detail:d.cottage?'Летний домик':'Морской бриз · входит во входной билет',
+        cta:'К месту',command:{type:'local_activity',action,station:seaStation(d.facility)},
+        urgency:need&&person[need]<=25?'urgent':need?'wish':'calm'}];
+    }).slice(0,3);
   }
   if(place==='snow-valley'){
     if(!snowAccess(state,role))return [];

@@ -1,3 +1,4 @@
+import {SEA_COTTAGE_PRICE,SEA_ENTRY_PRICE,SEA_PLACE} from './seaBreeze';
 import {SNOW_PASSES} from './snowValley';
 import {FAMILY_MEMORY_LIMIT} from './familyJournal';
 import type {CharacterId,GameState} from './protocol';
@@ -6,6 +7,7 @@ import {SPA_PASSES} from './spa';
 import {CAFE_MENU} from './locations';
 import {gameMinutes} from './life';
 export const WEEKEND_ACTIVITIES={
+ coast:{title:'Семейный день у моря',icon:'🌊',place:SEA_PLACE,hint:'Вместе прогуляйтесь по берегу. Домик можно арендовать отдельно.',min:2*SEA_ENTRY_PRICE,max:2*SEA_ENTRY_PRICE+SEA_COTTAGE_PRICE},
  winter:{title:'Горный отдых вдвоём',icon:'❄️',place:'snow-valley',hint:'Арендуйте шале и спуститесь с горки вдвоём.',min:SNOW_PASSES.day.price,max:SNOW_PASSES.retreat.price},
  breakfast:{title:'Завтрак вдвоём',icon:'🥐',place:'home',hint:'Общий стол или завтрак с заботой. Нужна еда на двоих.',min:0,max:0},
  pool:{title:'Домашний бассейн',icon:'🏊',place:'home',hint:'Нужен установленный бассейн. Поплавайте или отдохните вместе.',min:0,max:0},
@@ -33,6 +35,7 @@ export const WEEKEND_ACTIVITIES={
 } as const;
 export type WeekendActivity=keyof typeof WEEKEND_ACTIVITIES;
 export const WEEKEND_PRESETS={
+ seaWeekend:{title:'Морской бриз',icon:'🌊',items:['coast']},
  snowWeekend:{title:'Снежная долина',icon:'❄️',items:['winter']},
  home:{title:'Домашний уют',icon:'🏡',items:['breakfast','pool','grill','hookah','ufc']},
  romance:{title:'Романтический день',icon:'❤️',items:['spa','cafe','evening']},
@@ -74,7 +77,7 @@ export function creditWeekend(s:GameState,id:WeekendActivity){
  p.done.push(id);p.finishVotes=[];
 }
 export function creditWeekendTogether(s:GameState,action:string,item?:string){
- const map:Record<string,WeekendActivity>={snowTogetherTube:'winter',breakfastCare:'breakfast',breakfastBed:'breakfast',grill:'grill',yardHookah:'hookah',poolSwimTogether:'pool',cafeMeal:'cafe',cuddle:'evening',sofaTalk:'evening',film:'evening',musicTogether:'evening',venueBowling:'bowling',venueBilliards:'billiards',venueHockey:'hockey',picnic:'picnic',yardCoffee:'coffee'};
+ const map:Record<string,WeekendActivity>={seaTogetherWalk:'coast',seaTogetherSwim:'coast',seaTogetherSunset:'coast',snowTogetherTube:'winter',breakfastCare:'breakfast',breakfastBed:'breakfast',grill:'grill',yardHookah:'hookah',poolSwimTogether:'pool',cafeMeal:'cafe',cuddle:'evening',sofaTalk:'evening',film:'evening',musicTogether:'evening',venueBowling:'bowling',venueBilliards:'billiards',venueHockey:'hockey',picnic:'picnic',yardCoffee:'coffee'};
  const extra:Partial<Record<string,WeekendActivity>>={teaTogether:'tea',yardTea:'tea',eat:'dinner',takeout:'dinner',film:'film',slowDance:'dance',petPlay:'pets',parkRest:'bench',parkBadminton:'badminton',cafeDreams:'cafeTalk','lakeTalk:gratitude':'campfire'};
  const exact=extra[action];
  const p=s.weekends?.plan;

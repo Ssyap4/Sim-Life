@@ -1,3 +1,4 @@
+import {SEA_SHELLS} from './shared/seaBreeze';
 import {collectionFor,collectionSummary} from './shared/personalCollections';
 import {RECIPES,type RecipeId} from './shared/food';
 import {COOKING_ORDER,COOKING_RECIPES} from './shared/cookingProgression';
@@ -49,4 +50,13 @@ export function renderPersonalCollection(root:HTMLElement,s:GameState,role:Chara
  root.append(element('p','Коллекции пополняются только после завершённых занятий. Старые уловы и блюда без личной записи не восстанавливаются.'));
  if(role==='vlad')root.append(fishBook(s,role),studyBook(s,role),recipeBook(s,role));
  else root.append(recipeBook(s,role),studyBook(s,role),fishBook(s,role));
+ const shells=s.world.seaProfile?.[role]?.shells;
+ if(shells?.length){
+  const section=element('section'), list=element('div',undefined,'collection-list');
+  section.dataset.collection='shells';
+  section.append(element('h3','🐚 Ракушки «Морского бриза»','collection-heading'),stats([[shells.length+'/'+SEA_SHELLS.length,'Виды ракушек']]));
+  for(const id of shells)list.append(entry(SEA_SHELLS[id],'Собрано на берегу'));
+  section.append(list);root.append(section);
+ }
+
 }

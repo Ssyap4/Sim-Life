@@ -1782,3 +1782,11 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .health110-unavailable{padding:9px;border:1px solid #c5d4cb;border-radius:12px;background:#f3f5ef}
 #app .health110-unavailable summary{font-weight:700;min-height:34px;cursor:pointer}
 #app .health110-unavailable .health110-service{margin-top:7px;background:#f5f6f2}
+
+/* Sea Breeze uses the existing progress overlay with a distinct destination palette. */
+#car-ride.sea-journey .ride-top, #car-ride.sea-journey .ride-bottom {
+  background: linear-gradient(155deg, #123f54e8, #276f78da);
+  border-color: #9ee4dcc9;
+  color: #fff3d4;
+}
+#car-ride.sea-journey .ride-track i { background: linear-gradient(90deg, #72dfd1, #ffdb9c); }

@@ -302,7 +302,7 @@ test('Context prompts use actual milestones and have enough independently author
 test('Routes stay walkable for both partners at home and in their activity venues',()=>{
   const state=sample();state.dirtyDishes.table=2;state.world.tableBags=1;
   for(const a of SOCIAL_ACTIVITIES.filter(a=>a.object)){
-    const candidates=a.object==='snowActivity'?['snow-valley'] as const:(a.object==='resortMedia'||a.object==='resortRelax')?['resort'] as const:a.object==='lakeTalk'?['lake'] as const:a.object==='venue'?['venue'] as const:['parkRest','parkBadminton','parkSwing','parkTalk','picnic'].includes(a.object??'')?['park'] as const:(a.object==='cafeMeal'||a.object==='cafeTalk')?['cafe'] as const:a.object==='walk'?['park','home'] as const:['home'] as const;
+    const candidates=a.object==='seaActivity'?['sea-breeze'] as const:a.object==='snowActivity'?['snow-valley'] as const:(a.object==='resortMedia'||a.object==='resortRelax')?['resort'] as const:a.object==='lakeTalk'?['lake'] as const:a.object==='venue'?['venue'] as const:['parkRest','parkBadminton','parkSwing','parkTalk','picnic'].includes(a.object??'')?['park'] as const:(a.object==='cafeMeal'||a.object==='cafeTalk')?['cafe'] as const:a.object==='walk'?['park','home'] as const:['home'] as const;
     for(const place of candidates){
       for(const role of residents){state.world.places[role]=place;Object.assign(state.characters[role],spawn(place,role));}
       if(a.object==='resortMedia'||a.object==='resortRelax')state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{}};

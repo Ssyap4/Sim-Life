@@ -216,7 +216,7 @@ export type ActionId = keyof typeof ACTIONS;
 
 export type TimedCommand = import('./garden').GardenWork | Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
   | Extract<EducationCommand, { type: 'study' }>
-  | { type: 'local_activity'; action: LocalActivity; station: string }
+  | { type: 'local_activity'; action: LocalActivity; station: string; confirmedPrice?: number }
   | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }
   | { type:'job_approach'; target:Point; device:import('./computer').ComputerDevice }
   | import('./homeConsumables').HomeConsumableCommand

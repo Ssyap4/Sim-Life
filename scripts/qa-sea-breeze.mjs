@@ -1,0 +1,170 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,mkdtempSync,rmSync,writeFileSync} from 'node:fs';
+import {join,resolve} from 'node:path';
+import {tmpdir} from 'node:os';
+import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
+import WebSocket from 'ws';
+import {approachFor,stationById} from '../src/shared/locations.ts';
+import {initialState} from '../src/shared/protocol.ts';
+import {SEA_PLACE,seaAction,seaPair,seaPrice,seaStation} from '../src/shared/seaBreeze.ts';
+import {seaTrip,seaRent} from '../server/seaBreeze.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+
+const {chromium}=await import(process.env.SEA_PLAYWRIGHT??'playwright');
+const out=resolve(process.env.SEA_CAPTURE_DIR??'/tmp/simourhome-sea');
+mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({
+  headless:true,executablePath:process.env.SEA_CHROMIUM,
+  args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage','--no-sandbox','--disable-renderer-backgrounding'],
+});
+const mode=process.env.SEA_QA_MODE??'all',selected=process.env.SEA_QA_SELECT?.split(',');
+const roles=['vlad','alina'];
+const errors=[],checks=[],metrics={};
+async function scene(station,body,{minute=745,pair=false,home=false,width=390,height=844,scale=.48}={}){
+  const dir=mkdtempSync(join(tmpdir(),'sea-breeze-qa-'));
+  let page,server,peer;
+  try{
+    let s=initialState();
+    s.money=100_000;s.autonomy={vlad:'off',alina:'off'};s.clock.day=2;s.clock.minute=minute;
+    for(const role of roles){
+      s.characters[role].energy=100;s.characters[role].mood=100;s.education.characters[role].xp.fitness=800;
+    }
+    if(!home){
+      const trip=seaTrip(s,'vlad',true,false);assert.ok(trip.ok);s=trip.state;
+      const rent=seaRent(s,'vlad',{days:1,previousUntil:0},true);assert.ok(rent.ok);s=rent.state;
+    }
+    if(station||home)for(const role of roles)Object.assign(s.characters[role],approachFor(stationById(home?'home':SEA_PLACE,home?'family-car':station),role));
+    openServerFiles(dir).save(s);
+    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve(process.env.SEA_DIST_DIR??'dist'),testNoCodes:true,
+      requireSoloArrival:true,requirePairArrival:true,taskTimeScale:scale,
+      lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+    page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+    page.on('pageerror',e=>errors.push(e.message));
+    page.on('console',m=>{if(m.type()==='error'&&/Shader Error|GL_INVALID_OPERATION|THREE.WebGLProgram|Не загрузилась модель Морского бриза/i.test(m.text()))errors.push(m.text());});
+    await page.addInitScript(()=>{const Native=window.WebSocket;window.__seaPackets=[];window.WebSocket=class extends Native{
+      constructor(...args){super(...args);if(!this.url.includes('/sync'))return;window.__seaSocket=this;
+        this.addEventListener('message',e=>{try{window.__seaPackets.push(JSON.parse(e.data));}catch{}});}
+    };});
+    await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
+    await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
+    await page.locator('[data-role=vlad]').first().tap();await page.locator('.enter-button').tap();
+    await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
+    if(!home)await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}').assets===6,undefined,{timeout:60000});
+    const peerPackets=[];
+    if(pair){
+      peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
+      peer.on('message',raw=>{
+        const packet=JSON.parse(String(raw));peerPackets.push(packet);
+        if(packet.type==='task_started'&&packet.role==='alina'&&packet.arrivalGroup!==undefined){
+          const route=packet.home?.route, path=route?[route.from,...route.path]:[];
+          const length=path.slice(1).reduce((sum,p,i)=>sum+Math.hypot(p.x-path[i].x,p.z-path[i].z),0);
+          const socket=peer;
+          setTimeout(()=>{
+            if(socket?.readyState===WebSocket.OPEN)socket.send(JSON.stringify({type:'pair_arrival',taskId:packet.taskId,group:packet.arrivalGroup}));
+          },Math.ceil(length/1.8*1000)+400).unref();
+        }
+      });
+      await once(peer,'open');peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
+    }
+    const send=(command)=>page.evaluate(command=>window.__seaSocket.send(JSON.stringify(command)),command);
+    const canvas=page.locator('#game-canvas');
+    async function view(viewName){
+      await canvas.evaluate((el,name)=>el.dataset.seaView=name,viewName);
+      await page.waitForTimeout(1700);
+    }
+    async function shot(name){
+      await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
+      metrics[name]=await canvas.evaluate(el=>{
+        const r=JSON.parse(el.dataset.resourceReport||'{}'),sea=JSON.parse(el.dataset.seaQA||'{}');
+        const {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs}=r;
+        return {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs,sea};
+      });
+    }
+    async function start(action,{progress=.36,pose,focus=true,underwater=false}={}){
+      const pairAction=seaPair(action), expected=pairAction?.[0]??action;
+      if(pairAction){
+        await send({type:'social_propose',action});
+        let offer, deadline=Date.now()+14000;
+        while(!offer&&Date.now()<deadline){
+          offer=peerPackets.findLast(p=>p.type==='social_pending'&&p.offer?.action===action)?.offer;
+          if(!offer)await delay(60);
+        }
+        assert.ok(offer,'pair invitation');
+        peer.send(JSON.stringify({type:'social_reply',inviteId:offer.id,choice:0}));
+      }else await send({type:'local_activity',station,action,confirmedPrice:seaPrice(action,false)});
+      await page.waitForFunction(action=>window.__seaPackets.some(p=>p.type==='task_started'&&p.role==='vlad'&&p.command?.action===action),action,{timeout:24000});
+      const task=await page.evaluate(action=>window.__seaPackets.findLast(p=>p.type==='task_started'&&p.role==='vlad'&&p.command?.action===action),action);
+      console.log('Started',action,task.taskId);
+      await page.waitForFunction(id=>window.__seaPackets.some(p=>p.type==='task_active'&&p.taskId===id&&p.role==='vlad'),task.taskId,{timeout:50000});
+      if(focus)await page.locator('[data-focus-shared]').first().click({timeout:15000});
+      await page.waitForFunction(([expected,progress,pose,underwater])=>{
+        const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}'),row=data.frames?.vlad;
+        return row?.action===expected&&row.frame.progress>=progress&&(!pose||row.frame.pose===pose)&&(!underwater||data.underwater);
+      },[expected,progress,pose??null,underwater],{timeout:32000});
+      return async()=>{
+        const n=task.taskId;
+        await page.waitForFunction(n=>window.__seaPackets.some(p=>p.type==='task_ended'&&p.taskId===n&&p.role==='vlad'),n,{timeout:80000});
+        const end=await page.evaluate(n=>window.__seaPackets.findLast(p=>p.type==='task_ended'&&p.taskId===n&&p.role==='vlad'),n);
+        assert.equal(end.outcome,'completed',end.message);
+        checks.push(action);
+      };
+    }
+    console.log('Sea QA',station??'view',minute,width,pair?'pair':'solo');
+    await body({page,view,shot,start,send});
+  }catch(error){
+    if(page){
+      console.error(await page.evaluate(()=>({packets:window.__seaPackets?.filter(m=>!['snapshot','time_status','clock_sync'].includes(m.type)).slice(-8),
+        sea:document.querySelector('#game-canvas')?.dataset.seaQA,camera:document.querySelector('#game-canvas')?.dataset.cameraPose})).catch(()=>null));
+      await page.screenshot({path:join(out,'last-failure.jpg')}).catch(()=>{});
+    }
+    throw error;
+  }finally{peer?.close();await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}
+
+function targets(name){return !selected||selected.includes(name);}
+try{
+  if(mode==='scenes'||mode==='all'){
+    if(!selected||selected.some(v=>!['sunset','night','menu'].includes(v)))await scene(undefined,async({view,shot})=>{
+      for(const [name,frame] of [
+        ['01-overview','overview'],['02-coast','coast'],['02b-water-detail','waves'],['03-beach','sun'],['04-cottage-exterior','exterior'],
+        ['05-cottage-interior','cottage'],['10-cliff','cliff'],['13-bar','bar'],
+      ])if(targets(frame)){await view(frame);await shot(name);}
+    });
+    if(targets('sunset'))await scene(undefined,async({view,shot})=>{await view('sunset');await shot('14-sunset');},{minute:1140});
+    if(targets('night'))await scene(undefined,async({view,shot})=>{await view('coast');await shot('15-night');},{minute:1310});
+    if(targets('menu'))for(const [width,height] of [[320,568],[390,844]]){
+      await scene(undefined,async({page,send,shot})=>{
+        await send({type:'approach',place:'home',station:'family-car'});
+        await page.locator('[data-car-page=sea-breeze]').tap({timeout:28000});
+        assert.equal(await page.locator('[data-sea-trip]').count(),4);
+        const overflow=await page.locator('[data-station=family-car]').first().evaluate(el=>el.scrollWidth-el.clientWidth);
+        assert.ok(overflow<3);
+        await shot('menu-'+width);
+      },{width,height,home:true});
+    }
+  }
+  if(mode==='actions'||mode==='all')for(const [action,name,opts] of [
+    ['seaTogetherSwim','06-swimming',{progress:.36,pose:'breast'}],
+    ['seaSun','07-sunbathing',{progress:.37,pose:'sun',focus:false}],
+    ['seaSurf','08-surfing',{progress:.54,pose:'surf'}],
+    ['seaTogetherSki','09-jet-ski',{progress:.31,pose:'driver'}],
+    ['seaJumpTuck','10b-cliff-jump',{progress:.496,pose:'jump'}],
+    ['seaDive','11-underwater',{progress:.42,pose:'dive',underwater:true}],
+    ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
+  ]){
+    if(!targets(action))continue;
+    const pair=seaPair(action),d=seaAction(pair?.[0]??action);
+    await scene(seaStation(d.facility),async({view,shot,start})=>{
+      await view(action==='seaSun'?'sunSeat':d.facility);
+      const finish=await start(action,opts);
+      await shot(name);
+      await finish();
+    },{pair:!!pair});
+  }
+  assert.deepEqual(errors,[]);
+}finally{
+  writeFileSync(join(out,'report.json'),JSON.stringify({metrics,errors,checks},null,2));
+  await browser.close();
+}

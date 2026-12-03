@@ -75,5 +75,6 @@ export type HomePresentation = {
   lesson?: string;
   question?: string;
   pair?: PairPresentation;
+  seaSeed?: number;
   snowTubeRun?:import('./snowValley').SnowTubeRun;
 };

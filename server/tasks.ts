@@ -1,3 +1,4 @@
+import {isSeaAction, seaAction, seaPrice, seaResource, seaStation} from '../src/shared/seaBreeze';
 import {isSnowAction,snowActivity,snowStation,snowResource} from '../src/shared/snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
 import {homeSeat} from '../src/shared/home';
@@ -149,7 +150,14 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
       label: '📖 ' + BOOKS[book][0], durationMs: BOOKS[book][3] * 1000, resource: command.seat ?? null };
   }
   if (command.type === 'local_activity') {
-    if (typeof command.station !== 'string' || typeof command.action !== 'string' || !own(localLabels, command.action)) return null;
+    if (typeof command.station !== 'string' || typeof command.action !== 'string') return null;
+    if (isSeaAction(command.action)) {
+      const action = command.action, d = seaAction(action), confirmedPrice = seaPrice(action, false);
+      if (d.paired || command.station !== seaStation(d.facility) || (confirmedPrice > 0 && command.confirmedPrice !== confirmedPrice)) return null;
+      return { command: {type:'local_activity', action, station:command.station, confirmedPrice},
+        label:d.name, durationMs:d.seconds*1000, resource:seaResource(action) };
+    }
+    if (!own(localLabels, command.action)) return null;
     const action = command.action as LocalActivity;
     if(isSnowAction(action)){const d=snowActivity(action);if(command.station!==snowStation(d.facility))return null;return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:snowResource(action)};}
     if(isResortAction(action)){const d=RESORT_ACTIONS[action],s=stationById('resort',command.station);if(s?.action.kind!=='resort'||s.action.facility!==d.facility||d.media&&!resortMedia(d.media)?.solo)return null;return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:isResortCraft(action)?'resort-craft':d.facility==='pets'?'resort-pets':d.media?'resort-tv':d.cook?'resort-grill':d.facility==='bath'||d.facility==='indoorBath'||d.facility==='shower'||d.facility==='toilet'?s.id:null};}

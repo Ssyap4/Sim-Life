@@ -1,3 +1,6 @@
+import {softCube} from './ArtKit';
+import {poseSeaResident} from './SeaRig';
+import type {SeaFrame} from '../shared/seaMotion';
 import type {CafeItem} from '../shared/locations';
 import {snowBallFrame} from '../shared/snowValley';
 import { buildGardenProp, disposeGardenInstances, GARDEN_SOIL_Y } from './GardenArt';
@@ -251,6 +254,47 @@ export class Actor {
   snowTubeSpill(value:number){this.tubeSpill=value;}
   snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
   snowSkateStage(active:boolean){this.snowSkating=active;}
+  private seaGear?:THREE.Group[];
+  private tanMaterials?:Map<THREE.MeshStandardMaterial,THREE.Color>;
+  private tanAmount=-1;
+  setSeaTan(amount:number){
+    const value=Math.round(amount);
+    if(value===this.tanAmount)return;
+    const previous=this.tanAmount;
+    this.tanAmount=value;
+    if(value<=0&&previous<0)return;
+    if(!this.tanMaterials){
+      this.tanMaterials=new Map();
+      const colors=this.tanMaterials;
+      this.figure.traverse(o=>{
+        if(!(o instanceof THREE.Mesh)||Array.isArray(o.material)||!(o.material instanceof THREE.MeshStandardMaterial)||
+          !/^(Complexion|Skin and trim)/.test(o.material.name))return;
+        const material=o.material.clone();o.material=material;colors.set(material,material.color.clone());
+      });
+    }
+    const tone=new THREE.Color(0xbf885e);
+    for(const [material,base] of this.tanMaterials)material.color.copy(base).lerp(tone,value*.0047);
+  }
+  setSeaEquipment(enabled:boolean){
+    if(enabled&&!this.seaGear){
+      const mask=new THREE.Group(),strap=new THREE.Mesh(softCube,finish(0x28555e));
+      strap.scale.set(.232,.058,.143);strap.position.set(0,.042,.101);mask.add(strap);
+      const lens=new THREE.Mesh(softCube,finish(0x80b6bc,'ceramic'));
+      lens.scale.set(.168,.050,.036);lens.position.set(0,.044,.182);mask.add(lens);
+      const tube=new THREE.Mesh(drum,finish(0xd88456,'ceramic'));
+      tube.scale.set(.018,.285,.019);tube.position.set(.13,.135,.105);tube.rotation.z=-.16;mask.add(tube);
+      this.rig.head.add(mask);
+      const fins=this.rig.ankles.map(ankle=>{
+        const g=new THREE.Group(),sole=new THREE.Mesh(softCube,finish(0x397d82,'ceramic'));
+        sole.scale.set(.153,.038,.391);sole.position.set(0,-.038,.171);g.add(sole);ankle.add(g);return g;
+      });
+      this.seaGear=[mask,...fins];
+    }
+    for(const item of this.seaGear??[])item.visible=enabled;
+  }
+  poseSea(frame:SeaFrame,seconds:number,style?:number){
+    poseSeaResident(this.figure,this.rig,{leftArm:this.leftArm,rightArm:this.rightArm,leftLeg:this.leftLeg,rightLeg:this.rightLeg},frame,seconds,style);
+  }
   snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,1,0);}
   snowPalm(hand:0|1,target:THREE.Vector3){return this.rig.wrists[hand].localToWorld(target.set(0,-.055,0));}
   snowShoulder(hand:0|1,target:THREE.Vector3){return (hand===0?this.leftArm:this.rightArm).getWorldPosition(target);}

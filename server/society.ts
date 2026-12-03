@@ -1,3 +1,5 @@
+import {seaPair,seaAction,seaStation,SEA_PLACE} from '../src/shared/seaBreeze';
+import {applySeaActivity,seaSeed} from './seaBreeze';
 import {snowPair,snowActivity,snowStation,snowLane} from '../src/shared/snowValley';
 import {snowReward} from './snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
@@ -148,6 +150,17 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const to=otherPerson(from),p=command.item;
   const kind=socialFurnitureKind(a),chosen=command.furnitureId;
   if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;
+  if(a.object==='seaActivity'){
+    const pair=seaPair(a.id),station=pair&&stationById(SEA_PLACE,seaStation(seaAction(pair[0]).facility));
+    if(!pair||!station||place!==SEA_PLACE)return null;
+    const homes={} as Record<CharacterId,HomePresentation>;
+    for(const role of ['vlad','alina'] as const){
+      const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);
+      if(!route)return null;
+      homes[role]={route,station:'furniture',seaSeed:seaSeed(state,role),pair:{motion:'sitTalk',place,from,item:pair[0],target:station.center}};
+    }
+    return homes;
+  }
   if(a.object==='snowActivity'){
     const d=snowPair(a.id),station=d&&stationById('snow-valley',snowStation(snowActivity(d.action).facility));
     if(!d||!station||place!=='snow-valley')return null;
@@ -487,6 +500,12 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
   };
   let rejected:EvaluatedTask|undefined;
   switch(a.object){
+    case 'seaActivity': {
+      const pair=seaPair(a.id);
+      if(!pair||roles.length!==2)return fail('Нужны оба гостя');
+      message+=applySeaActivity(state,roles,from,pair[0],{vlad:homes.vlad.seaSeed,alina:homes.alina.seaSeed});
+      break;
+    }
     case 'snowActivity': {
       const pair=snowPair(a.id);
       if(!pair)return fail('Неизвестное занятие');

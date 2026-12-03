@@ -218,8 +218,9 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     if(id==='verdell')pet.cleanliness=drain(pet.cleanliness??100,state.world.dogWalker?5:pet.routine?.kind==='toy'?3:1.8);
     if(paired)continue;
     const winter=state.world.snowValley?.pets?.includes(id)?state.world.snowValley:undefined;
-    if(winter&&occupied.has(id))continue;
-    const holiday=winter??(state.world.resort?.pets?.includes(id)?state.world.resort:undefined);
+    const seaside=state.world.seaVisit?.pets?.includes(id)?state.world.seaVisit:undefined;
+    if((winter||seaside)&&occupied.has(id))continue;
+    const holiday=winter??seaside??(state.world.resort?.pets?.includes(id)?state.world.resort:undefined);
     if(holiday){
       delete pet.routine;
       const care=holiday.petCare??={}, current=care[id];
