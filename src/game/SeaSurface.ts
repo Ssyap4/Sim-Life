@@ -96,7 +96,7 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
         foam=max(foam,rock*.54);
         c=mix(c,shine*.30+vec3(.49,.65,.63),clamp(foam,0.,.94));
         c=mix(c,sky,farFade*.82);
-        if(uUnder>.5)c=mix(shallow*.50,sky,clamp(fresnel*.63+glare*.59,0.,1.));
+        if(uUnder>.5){float window=pow(max(0.,-viewDir.y),1.7);c=mix(deep*.65,shallow*.64,window);c=mix(c,sky,clamp(window*.39+glare*.20,0.,1.));}
         float a=mix(.43,.88,smoothstep(.5,16.4,d))+.22*fresnel+.32*foam+farFade;
         if(uUnder>.5)a=.75+.2*fresnel;
         gl_FragColor=vec4(c,clamp(a,.40,1.));
@@ -141,6 +141,7 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
           float caustic=pow(abs(sin(p.x*4.2+p.y*1.6+t*.67)*cos(p.y*4.4-p.x*1.6+t*.58)),3.1);
           col=mix(vec3(.032,.21,.23),col*.67+vec3(.08,.14,.12)*caustic,smoothstep(-30.,1.,p.y));
           col=mix(col,vec3(.025,.19,.23),smoothstep(3.,21.,distance(cameraPosition,vWorld)));
+          col*=.88+.12*sin(p.x*1.1+p.y*.92+t*.23);
         }
         gl_FragColor=vec4(col,1.);
         ${display}

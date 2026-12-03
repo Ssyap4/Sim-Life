@@ -158,6 +158,7 @@ try{
     ['seaJumpDive','10c-cliff-dive',{progress:.486,pose:'jump'}],
     ['seaJumpFlip','10d-cliff-flip',{progress:.486,pose:'jump'}],
     ['seaDive','11-underwater',{progress:.42,pose:'dive',underwater:true}],
+    ['seaTogetherDive','11b-underwater-pair',{progress:.52,pose:'dive',underwater:true}],
     ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
   ]){
     if(!targets(action))continue;

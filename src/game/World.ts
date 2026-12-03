@@ -5053,7 +5053,7 @@ export class World {
           gameAudio.setSea({shore:Math.max(0,1-Math.abs(this.controls.target.z-3.5)/27),underwater:submerged,
             engine:local?.prop?.kind==='ski'?1:local?.prop?.kind==='yacht'?2:0,wake:local?.wake??0,splash:local?.splash??0});
 
-          if(this.cameraQA)this.canvas.dataset.seaQA=JSON.stringify({assets:art.count(),frames:this.seaActivities.frames,underwater:submerged});
+          if(this.cameraQA)this.canvas.dataset.seaQA=JSON.stringify({assets:art.count(),frames:this.seaActivities.frames,underwater:submerged,reef:art.reefStats()});
         }
         if(this.place==='snow-valley'&&this.remote?.snowArt){
           const art=this.remote.snowArt;

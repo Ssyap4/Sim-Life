@@ -255,6 +255,9 @@ export class Actor {
   snowTubeStage(seated:boolean){this.pose=seated?'sit':'idle';}
   snowSkateStage(active:boolean){this.snowSkating=active;}
   private seaGear?:THREE.Group[];
+  private seaTank?:THREE.Group;
+  private seaSnorkel?:THREE.Object3D;
+  private seaRegulator?:THREE.Group;
   private tanMaterials?:Map<THREE.MeshStandardMaterial,THREE.Color>;
   private tanAmount=-1;
   setSeaTan(amount:number){
@@ -275,22 +278,37 @@ export class Actor {
     const tone=new THREE.Color(0xbf885e);
     for(const [material,base] of this.tanMaterials)material.color.copy(base).lerp(tone,value*.0047);
   }
-  setSeaEquipment(enabled:boolean){
+  setSeaEquipment(enabled:boolean,scuba=false){
     if(enabled&&!this.seaGear){
       const mask=new THREE.Group(),strap=new THREE.Mesh(softCube,finish(0x28555e));
       strap.scale.set(.232,.058,.143);strap.position.set(0,.042,.101);mask.add(strap);
       const lens=new THREE.Mesh(softCube,finish(0x80b6bc,'ceramic'));
       lens.scale.set(.168,.050,.036);lens.position.set(0,.044,.182);mask.add(lens);
       const tube=new THREE.Mesh(drum,finish(0xd88456,'ceramic'));
-      tube.scale.set(.018,.285,.019);tube.position.set(.13,.135,.105);tube.rotation.z=-.16;mask.add(tube);
+      tube.scale.set(.018,.285,.019);tube.position.set(.13,.135,.105);tube.rotation.z=-.16;mask.add(tube);this.seaSnorkel=tube;
       this.rig.head.add(mask);
       const fins=this.rig.ankles.map(ankle=>{
         const g=new THREE.Group(),sole=new THREE.Mesh(softCube,finish(0x397d82,'ceramic'));
         sole.scale.set(.153,.038,.391);sole.position.set(0,-.038,.171);g.add(sole);ankle.add(g);return g;
       });
       this.seaGear=[mask,...fins];
+      const tank=new THREE.Group(),upper=this.rig.head.position.y-.36,center=upper-.26;
+      const add=(g:THREE.Object3D,geom:THREE.BufferGeometry,col:number,at:number[],scale:number[])=>{const m=new THREE.Mesh(geom,finish(col,'ceramic'));m.position.set(at[0],at[1],at[2]);m.scale.set(scale[0],scale[1],scale[2]);g.add(m);return m;};
+      add(tank,drum,0xaab8b7,[0,center,-.195],[.10,.43,.10]);
+      add(tank,orb,0xc3cfcc,[0,center+.215,-.195],[.10,.075,.10]);
+      add(tank,orb,0x35474a,[0,center-.215,-.195],[.10,.045,.10]);
+      add(tank,softCube,0x2d464c,[0,center-.06,-.13],[.28,.085,.24]);
+      add(tank,softCube,0x2d464c,[0,center+.12,-.13],[.28,.065,.24]);
+      for(const side of [-1,1]){add(tank,softCube,0x2d464c,[side*.125,upper-.14,.09],[.056,.29,.034]);add(tank,softCube,0x2d464c,[side*.125,upper+.01,-.025],[.055,.055,.23]);}
+      add(tank,drum,0x37484e,[0,center+.30,-.195],[.028,.09,.028]);
+      this.rig.chest.add(tank);this.seaTank=tank;
+      const reg=new THREE.Group();add(reg,softCube,0x30454a,[0,-.045,.154],[.090,.054,.072]);add(reg,drum,0xa5b5b3,[0,-.045,.194],[.031,.02,.031]).rotation.x=Math.PI/2;
+      this.rig.head.add(reg);this.seaRegulator=reg;
     }
     for(const item of this.seaGear??[])item.visible=enabled;
+    if(this.seaTank)this.seaTank.visible=enabled&&scuba;
+    if(this.seaRegulator)this.seaRegulator.visible=enabled&&scuba;
+    if(this.seaSnorkel)this.seaSnorkel.visible=enabled&&!scuba;
   }
   poseSea(frame:SeaFrame,seconds:number,style?:number){
     poseSeaResident(this.figure,this.rig,{leftArm:this.leftArm,rightArm:this.rightArm,leftLeg:this.leftLeg,rightLeg:this.rightLeg},frame,seconds,style);

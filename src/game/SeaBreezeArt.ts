@@ -3,7 +3,8 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {batchRigidParts,cube,drum,plane,softCube,type XYZ} from './ArtKit';
 import {lettering,part,round,type LocationResources} from './LocationArt';
 import {buildSeaSurface} from './SeaSurface';
-import {SEA_CLIFF,SEA_DOCK,seaFloor,seaSurface,type SeaFrame} from '../shared/seaMotion';
+import {buildSeaReef} from './SeaReef';
+import {SEA_CLIFF,SEA_DOCK,seaSurface,type SeaFrame} from '../shared/seaMotion';
 import {SEA_COTTAGE,SEA_PETS,SEA_SITES,type SeaAction} from '../shared/seaBreeze';
 import type {Station} from '../shared/locations';
 import type {CharacterId,GameState} from '../shared/protocol';
@@ -377,22 +378,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   const ski=roles.map((_,i)=>model('ski',[SEA_DOCK.ski[0]+i*2.16,-.18,SEA_DOCK.ski[1]-1.45],Math.PI));
   const yacht=model('yacht',[SEA_DOCK.yacht[0]+1.8,-.19,SEA_DOCK.yacht[1]-2.12],Math.PI);
   const surf=roles.map(()=>model('surf',[0,0,0]));
-  const rockPool=new THREE.Group();root.add(rockPool);
-  const coralTemplate = [0xce735c,0xcf9f89,0xb583a4,0xdfb66f,0x8eb4a3];
-  for(let i=0;i<35;i++){
-    const x=5.6+(i*3.77)%9.8,z=-4.35-(i*7.12)%11.4,y=seaFloor(x,z);
-    part(rockPool,[.36+i%4*.18,.24+i%3*.16,.41+i%4*.19],[x,y+.13,z],i%2?0x698c83:0x819d97,rock,'wood').rotation.y=i;
-    const shade=coralTemplate[i%coralTemplate.length];
-    for(let j=0;j<4;j++){
-      const a=j*2.399+i*3,dx=Math.sin(a)*.21,dz=Math.cos(a)*.22, h=.20+(i+j)%5*.081;
-      pole(rockPool,[x,y+.24,z],[x+dx,y+.24+h,z+dz],.041,shade);
-      pole(rockPool,[x+dx*.5,y+.24+h*.51,z+dz*.5],[x+dx*1.54,y+.24+h*.82,z+dz*1.6],.030,shade);
-    }
-  }
-  batchRigidParts(rockPool,true);
-  const fishMat=new THREE.MeshStandardMaterial({color:0xefe9a5,roughness:.48,vertexColors:false});
-  const fish=new THREE.InstancedMesh(new THREE.ConeGeometry(.12,.43,6).rotateZ(-Math.PI/2),fishMat,24);
-  root.add(fish);resources.materials.push(fishMat);
+  let reef:ReturnType<typeof buildSeaReef>|undefined;
   const splashMat=new THREE.MeshBasicMaterial({color:0xc9f6f1,transparent:true,opacity:.64,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const wakeMat=new THREE.MeshBasicMaterial({color:0xe5f9e9,transparent:true,opacity:.33,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   const spray=new THREE.InstancedMesh(little,splashMat,34),wash=new THREE.InstancedMesh(new THREE.RingGeometry(.72,1,18).rotateX(-Math.PI/2),wakeMat,16);
@@ -471,17 +457,8 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
     update(seconds:number,camera:THREE.Camera,state:GameState|undefined,frames:Partial<Record<CharacterId,SeaVisual>>,low:boolean){
       sea.update(seconds,camera,low);
       lampMat.color.set(0xd9a267).lerp(tint.set(0xffdfae),sea.dusk());
-      rockPool.visible=fish.visible=camera.position.y<.10;
-      if(fish.visible){
-        fish.count=low?12:24;
-        for(let i=0;i<fish.count;i++){
-          const a=seconds*.73+i*.37,x=10.4+3.1*Math.sin(a)+.11*(i%5),z=-9.2+3.06*Math.cos(a)+.16*(i%5);
-          motion.position.set(x,seaFloor(x,z)+.82+.14*Math.sin(a*2),z);
-          motion.rotation.set(0,Math.atan2(-Math.cos(a),Math.sin(a)),.03*Math.sin(a*5));
-          motion.scale.set(.63+i%6*.09,.77,.57);motion.updateMatrix();fish.setMatrixAt(i,motion.matrix);
-        }
-        fish.instanceMatrix.needsUpdate=true;
-      }
+      if(camera.position.y<.10)reef??=buildSeaReef(root,resources);
+      reef?.update(seconds,camera,frames,low);
       sceneBall.visible=false;
       sandCastle.visible=!!state?.world.seaVisit?.castle;
       for(let i=0;i<roles.length;i++){
@@ -545,8 +522,9 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
       updateStaff(seconds,camera,frames,low);
     },
     count:()=>loaded,
+    reefStats:()=>reef?.stats()??{visible:false,fish:0,bubbles:0},
     dispose(){
-      disposed=true;
+      disposed=true;reef?.dispose();
       for(const rig of staff.values())releaseSalonAsset(rig.root);
       staff.clear();
       for(const geometry of newGeometry)geometry.dispose();

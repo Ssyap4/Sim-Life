@@ -113,7 +113,7 @@ export class SeaActivities {
     const actor=people[role], side=seaLane(role), a=seaAction(s.action), site=SEA_SITES[a.facility], {x,z}=site;
     actor.setPose('idle');
     actor.faceTowards(this.anchor.set(x,0,z));
-    if(a.mode==='snorkel'||a.mode==='dive')actor.setSeaEquipment(true);
+    if(a.mode==='snorkel'||a.mode==='dive')actor.setSeaEquipment(true,a.mode==='dive');
     if(a.mode==='sleep')actor.setFurniturePose('sleep',this.anchor.set(x+side*.58,.69,z-.56),Math.PI);
     else if(a.mode==='shower'){
       actor.setFurniturePose('idle',this.anchor.set(x+.70,.09,z),0);

@@ -49,8 +49,8 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const deep=mode==='dive'||mode==='snorkel', gait=mode==='wade';
     const dive=mode==='dive', entry=Math.min(seaEase(0,.23,p),1-seaEase(.78,1,p));
     const sweep=Math.sin(seaEase(.20,.80,p)*tau);
-    const x=fromX+sweep*(deep?3.15:mode==='splash'?0:2.55);
-    const z=mix(fromZ,(gait?seaShore(x)-1.4:deep?-11.6:-4.8)+(paired?side*.47:0),entry);
+    const x=fromX+(deep?entry*2.4:0)+sweep*(deep?3.15:mode==='splash'?0:2.55);
+    const z=mix(fromZ,(gait?seaShore(x)-1.4:deep?-12.3:-4.8)+(paired?side*.47:0),entry);
     const bottom=seaFloor(x,z), wet=seaEase(.20,.98,entry);
     const y=gait?mix(0,Math.max(-.71,bottom),entry):mix(0,wave(x,z)+(mode==='float'?.075:-.07),wet);
     let pose:SeaPose=mode==='snorkel'?'crawl':mode==='wade'?'walk':mode as SeaPose;
@@ -58,8 +58,8 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const f=frame(x,y,z,entry<.55?(p<.5?Math.PI:0):Math.atan2(Math.cos(seaEase(.20,.80,p)*tau),-.14),pose,p);
     if(mode==='splash')f.yaw=side<0?Math.PI/2:-Math.PI/2;
     if(dive||mode==='duck'){
-      const depth=(dive?2.16:.78)*seaEase(.23,.38,p)*(1-seaEase(.67,.81,p));
-      f.y-=depth;f.underwater=dive&&depth>.85;
+      const depth=(dive?2.05+.28*Math.sin(p*15):.78)*seaEase(.23,.38,p)*(1-seaEase(.67,.81,p));
+      f.y-=depth;if(dive&&depth>.25)f.y=Math.max(Math.min(wave(x,z)-.1,bottom+.65),f.y);f.underwater=dive&&depth>.85;
     }
     if(f.pose==='breast'||f.pose==='crawl'||f.pose==='dive')f.splash=.18+.25*Math.max(0,Math.sin(p*53));
     if(mode==='splash')f.splash=Math.max(0,Math.sin(p*45+(paired?side*.8:0)))*entry;
