@@ -27,7 +27,7 @@ export type SeaFrame = {
 };
 const frame = (x:number,y:number,z:number,yaw:number,pose:SeaPose,progress:number):SeaFrame =>
   ({x,y,z,yaw,pose,progress,pitch:0,bank:0,splash:0,wake:0,underwater:false});
-export const SEA_CLIFF = { x: 24.0, land: 6.85, edge: 1.35, top: 4.05, waterX: 24, waterZ: -3.30 };
+export const SEA_CLIFF = { x: 24.0, land: 6.85, edge: -.35, top: 4.05, waterX: 24, waterZ: -4.65 };
 export const SEA_DOCK = { ski: [13, 1.15], yacht: [19, -.58] } as const;
 
 export function isSeaWet(action: SeaAction) {
@@ -120,7 +120,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const waveAtImpact=wave(lx,targetZ);
     const z= p<launch?mix(fromZ,edge,Math.min(1,top*.91+prep*.09)):mix(edge,targetZ,airtime);
     const swimOut=seaEase(.65,.97,p);
-    const returnX=lx-2.85*Math.sin(swimOut*Math.PI);
+    const returnX=lx-4.1*Math.sin(swimOut*Math.PI);
     const bottomY=wave(returnX,z)-.46;
     const y=p<launch?c.top*top:p<end?
       mix(c.top,waveAtImpact,airtime)+3.90*airtime*(1-airtime):

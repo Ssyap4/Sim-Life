@@ -72,7 +72,11 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
     const canvas=page.locator('#game-canvas');
     async function view(viewName){
       await canvas.evaluate((el,name)=>el.dataset.seaView=name,viewName);
-      await page.waitForTimeout(1700);
+      await page.waitForFunction(()=>{
+        const canvas=document.querySelector('#game-canvas');
+        return !canvas.dataset.seaView&&JSON.parse(canvas.dataset.cameraPose||'{}').moving===false;
+      },undefined,{timeout:35000});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     }
     async function shot(name){
       await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});

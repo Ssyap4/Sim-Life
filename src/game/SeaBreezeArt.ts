@@ -296,8 +296,8 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
     const stone=part(decoration,[1.55+i%4*.28,height,1.35+i%3*.38],[x,height*.31-.12,z],i%3===0?0x9c9b8c:i%3===1?0x788881:0xb1a48f,rock,'wood');
     stone.rotation.set(.16*Math.sin(i),a,.17*Math.cos(i));
   }
-  for(let i=0;i<17;i++){
-    const t=i/16,z=7.15+(cliff.edge-7.15)*t,y=cliff.top*t;
+  for(let i=0;i<21;i++){
+    const t=i/20,z=7.15+(cliff.edge-7.15)*t,y=cliff.top*t;
     box(structure,[1.99,.16,.39],[cliff.x,y-.084,z],i%2?larch:oat);
     if(i%4===0)for(const side of [-1,1])box(structure,[.104,.87,.104],[cliff.x+side*.97,y+.41,z],handrail,true);
   }

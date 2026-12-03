@@ -1,4 +1,5 @@
 import {SEA_PLACE,SEA_PETS,SEA_SITES,isSeaAction,seaAction,seaTan,type SeaFacility} from '../shared/seaBreeze';
+import {seaMotion} from '../shared/seaMotion';
 import {SeaActivities} from './SeaActivities';
 import {CleanerNPC} from './CleanerNPC';
 import {bedsideGlow} from './InteriorArt';
@@ -772,7 +773,7 @@ export class World {
     if(!this.seaActivities.frames[this.localRole]){
       const action=this.seaActivities.action(this.localRole);
       if(action)this.seaCamera(action==='seaTea'||action==='seaCoffee'?'terrace':seaAction(action).facility);
-      return;
+      if(action&&!seaMotion(action,this.localRole,0,0))return;
     }
     this.setFollowPlayer(false);this.followSubject=null;this.inspected=null;this.manualCameraHeight=false;
     this.seaFocus=this.localRole;this.controls.minDistance=2.2;this.controls.maxPolarAngle=1.65;
@@ -4649,8 +4650,8 @@ export class World {
     }
     if(this.seaFocus){
       const f=this.seaActivities.frames[this.seaFocus];
-      if(!f)this.setActivityFocus(false);
-      else {
+      if(!this.seaActivities.has(this.seaFocus))this.setActivityFocus(false);
+      else if(f){
         const {x,y,z,underwater,prop}=f.frame;
         const swimming=['breast','crawl','float','splash'].includes(f.frame.pose);
         const target=this.pairCameraTarget.set(prop?.x??x,underwater?y+.23:Math.max(-.02,y)+(swimming?.24:.70),prop?.z??z);
@@ -4662,10 +4663,10 @@ export class World {
         if(underwater)this.followDelta.set(2.45,.66,3.55);
         else if(mode==='jump')this.followDelta.set(4.65,3.05,-6.1);
         else if(prop?.kind==='yacht')this.followDelta.set(6.15,5,8.55);
-        else if(swimming)this.followDelta.set(3.35,2.4,4.1);
+        else if(swimming)this.followDelta.set(3.85,3.35,6.65);
         else this.followDelta.set(4.15,3.85,5.25);
         const eye=this.pairCameraEye.copy(target).add(this.followDelta);
-        const fraction=1-Math.exp(-dt*5.5);
+        const fraction=1-Math.exp(-Math.min(coffeeDt,.30)*9);
         this.controls.target.lerp(target,fraction);this.camera.position.lerp(eye,fraction);this.cameraMove=null;
       }
     }
