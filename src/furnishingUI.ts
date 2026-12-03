@@ -23,6 +23,9 @@ type Callbacks = {
   send(command:FurnishingCommand):boolean;
   start(item:FurnitureInstance|PlacedFurniture,rotation:Rotation):void;
   rotate(rotation:Rotation):void;
+  cameraMode?(pan:boolean):void;
+  cameraView?(top:boolean):void;
+  zoom?(direction:number):void;
   movePreview?(x:number,z:number,rotation:Rotation):void;
   preview(valid:boolean):void;
   cancel():void;
@@ -46,7 +49,10 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   </section>`;
   controls.innerHTML=`<section class="furnish-placebox" role="group" aria-label="Размещение мебели">
     <strong data-place-title>Расстановка</strong>
-    <small data-place-hint>🟢 Можно поставить · 🔴 Нельзя поставить. Выбери место на полу.</small>
+    <small data-place-hint>Выбери место на полу.</small>
+    <div class="build111-modes"><button data-build-move aria-pressed="true">Мебель</button><button data-build-pan aria-pressed="false">Камера</button><button data-build-view aria-pressed="true">Сверху</button></div>
+    <div class="build111-tools"><button data-build-zoom-out aria-label="Отдалить">−</button><button data-build-zoom-in aria-label="Приблизить">+</button><button data-build-snap aria-pressed="true">Привязка</button><button data-build-reset>Исходное</button></div>
+    <div class="build111-nudge" aria-label="Точное перемещение на 10 сантиметров"><span>10 см</span><button data-nudge="-1,0" aria-label="Влево">←</button><button data-nudge="0,-1" aria-label="Вверх">↑</button><button data-nudge="0,1" aria-label="Вниз">↓</button><button data-nudge="1,0" aria-label="Вправо">→</button></div>
     <button type="button" data-stair-auto hidden>🐾 Подобрать место у кровати</button>
     <div class="furnish-place-buttons">
       <button type="button" data-turn-left aria-label="Повернуть против часовой стрелки">↶ Повернуть</button>
@@ -78,6 +84,9 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   // mid-click can drop taps on slower phones and older desktop machines.
   let lastViewKey='';
   let stairSeen:PlacedFurniture[]=[];
+  let snap=true,pan=false,top=true;
+  let lastCheckKey='',lastTarget:ReturnType<typeof setTarget>|null=null;
+  let origin:{x:number;z:number;rotation:Rotation}|null=null;
   let draft:{item:FurnitureInstance|PlacedFurniture;rotation:Rotation;
     target:{x:number;z:number}|null;
     pending:{x:number;z:number;rotation:Rotation}|null;
@@ -378,41 +387,44 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     }
   }
   function begin(item:FurnitureInstance|PlacedFurniture,rotation:Rotation){
-    stairSeen=[];draft={item,rotation,target:null,pending:null,submitted:false};
+    stairSeen=[];lastCheckKey='';lastTarget=null;origin=null;snap=true;pan=false;top=true;draft={item,rotation,target:null,pending:null,submitted:false};
+    controls.querySelector('[data-build-move]')?.setAttribute('aria-pressed','true');controls.querySelector('[data-build-pan]')?.setAttribute('aria-pressed','false');controls.querySelector('[data-build-view]')?.setAttribute('aria-pressed','true');controls.querySelector('[data-build-view]')!.textContent='Сверху';controls.querySelector('[data-build-snap]')?.setAttribute('aria-pressed','true');
     hideCatalog();
     controls.hidden=false;
     const info=FURNITURE_BY_ID.get(item.sku)!;
     placeTitle.textContent='↔ '+info.name+' · '+FURNITURE_FINISHES[item.finish].name;
-    placeHint.textContent='Тапни по свободному полу, выбери место, затем нажми «Установить».';
+    placeHint.textContent='Перетаскивай мебель пальцем. Для обзора выбери «Камера».';
     apply.disabled=true;
     controls.dataset.valid='unknown';
     auto.hidden=item.sku!==DOG_STAIRS;for(const b of controls.querySelectorAll<HTMLButtonElement>('[data-turn-left],[data-turn-right]'))b.hidden=item.sku===DOG_STAIRS;auto.textContent='🐾 Подобрать место у кровати';
     callbacks.start(item,rotation);
     if(item.sku===DOG_STAIRS)autoPlace(false);
+    if('x'in item)origin={x:item.x,z:item.z,rotation:item.rotation};else if(draft.target)origin={...draft.target,rotation:draft.rotation};
+    apply.textContent='rotation'in item?'✓ Сохранить':'✓ Установить';
   }
-  function setTarget(x:number,z:number):{x:number;z:number;y?:number;rotation?:Rotation}|null{
+  function setTarget(x:number,z:number,precise=false):{x:number;z:number;y?:number;rotation?:Rotation}|null{
     if(!draft||draft.submitted)return null;
     const state=callbacks.read();
     if(!state)return null;
-    const original={...draft.item,x:Math.round(x*100)/100,z:Math.round(z*100)/100,
-      rotation:draft.rotation};
-    const snapped=suggestFurnitureSnap(original,state);
+    const step=snap&&!precise&&!isSurfaceDevice(draft.item.sku)&&draft.item.sku!==DOG_STAIRS?10:100;
+    const original={...draft.item,x:Math.round(x*step)/step,z:Math.round(z*step)/step,rotation:draft.rotation};
+    const key=JSON.stringify([original,snap,precise,state.furnishing.placed,state.furnishing.soldFixtures,state.garden?.installed]);
+    if(key===lastCheckKey&&lastTarget)return lastTarget;
+    const snapped=(snap&&!precise||isSurfaceDevice(original.sku)||original.sku===DOG_STAIRS)?suggestFurnitureSnap(original,state):original;
     const snappedCheck=checkFurniturePlacement(state,snapped);
     // Near a wall we use the magnet ONLY if the result is legal. The selected
     // location remains exact and visible if the proposed snap would block a door.
     const candidate=snappedCheck.valid?snapped:original;
-    const result=snappedCheck.valid?snappedCheck:checkFurniturePlacement(state,original);
+    const result=snappedCheck.valid||snapped.x===original.x&&snapped.z===original.z&&snapped.rotation===original.rotation?snappedCheck:checkFurniturePlacement(state,original);
     draft.target={x:candidate.x,z:candidate.z};draft.rotation=candidate.rotation;
     callbacks.preview(result.valid);
     controls.dataset.valid=String(result.valid);controls.querySelector('.furnish-placebox')?.setAttribute('data-valid',String(result.valid));
-    placeHint.textContent=(result.valid?'🟢 ':'🔴 ')+result.reason+
-      ' · '+candidate.x.toFixed(2)+' / '+candidate.z.toFixed(2)+
-      ' · '+draft.rotation*90+'°';
+    placeHint.textContent=(result.valid?'🟢 ':'🔴 ')+result.reason+' · '+draft.rotation*90+'°';
     apply.disabled=!result.valid;
     const surface=isSurfaceDevice(candidate.sku)&&speakerMountAt(state.furnishing,candidate);
     if(isSurfaceDevice(candidate.sku))placeHint.textContent=surface?'Можно поставить: '+surface.label:'Выбери свободное место на столе, тумбе или комоде';
     if(candidate.sku===DOG_STAIRS)placeHint.textContent=result.valid?'🟢 Верделл сможет подняться. Нажми «Установить».':'🔴 '+result.reason+' · воспользуйся подбором места';
-    return {...draft.target,y:surface?surface.y:undefined,rotation:candidate.rotation};
+    lastCheckKey=key;return lastTarget={...draft.target,y:surface?surface.y:undefined,rotation:candidate.rotation};
   }
   function autoPlace(next=true){
     if(!draft||draft.submitted||draft.item.sku!==DOG_STAIRS)return;
@@ -428,6 +440,7 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
   }
   function turn(amount:number){
     if(!draft||draft.submitted)return;
+    lastCheckKey='';
     if(draft.item.sku===DOG_STAIRS){autoPlace();return;}
     draft.rotation=((draft.rotation+amount+4)%4) as Rotation;
     callbacks.rotate(draft.rotation);
@@ -438,8 +451,10 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
     root.hidden=false;refresh();
   }
   function submit(){
-    if(!draft||!draft.target||draft.submitted)return;
+    if(!draft||!draft.target||draft.submitted||apply.disabled)return;
+    const state=callbacks.read();if(!state)return;
     const {item,rotation,target}=draft;
+    const check=checkFurniturePlacement(state,{...item,...target,rotation});if(!check.valid){apply.disabled=true;callbacks.preview(false);placeHint.textContent=check.reason;return;}
     const command:FurnishingCommand='rotation'in item
       ?{type:'furniture_move',id:item.id,x:target.x,z:target.z,rotation}
       :{type:'furniture_place',id:item.id,x:target.x,z:target.z,rotation};
@@ -458,6 +473,16 @@ export function createFurnishingUI(root:HTMLElement,controls:HTMLElement,callbac
       Math.abs(placed.z-submitted.z)<.01&&placed.rotation===submitted.rotation&&
       !state.furnishing.stored.some(row=>row.id===item.id))cancel();
   }
+  function setPan(value:boolean){pan=value;controls.querySelector('[data-build-pan]')?.setAttribute('aria-pressed',String(pan));controls.querySelector('[data-build-move]')?.setAttribute('aria-pressed',String(!pan));callbacks.cameraMode?.(pan);}
+  controls.querySelector('[data-build-move]')!.addEventListener('click',()=>setPan(false));
+  controls.querySelector('[data-build-pan]')!.addEventListener('click',()=>setPan(true));
+  controls.querySelector('[data-build-view]')!.addEventListener('click',()=>{top=!top;const b=controls.querySelector('[data-build-view]')!;b.setAttribute('aria-pressed',String(top));b.textContent=top?'Сверху':'3D-вид';callbacks.cameraView?.(top);});
+  controls.querySelector('[data-build-zoom-in]')!.addEventListener('click',()=>callbacks.zoom?.(1));
+  controls.querySelector('[data-build-zoom-out]')!.addEventListener('click',()=>callbacks.zoom?.(-1));
+  controls.querySelector('[data-build-snap]')!.addEventListener('click',()=>{snap=!snap;controls.querySelector('[data-build-snap]')?.setAttribute('aria-pressed',String(snap));lastCheckKey='';});
+  function position(x:number,z:number,rotation:Rotation){if(!draft||draft.submitted)return;draft.rotation=rotation;const p=setTarget(x,z,true);if(p)callbacks.movePreview?.(p.x,p.z,p.rotation??rotation);}
+  controls.querySelector('[data-build-reset]')!.addEventListener('click',()=>{if(origin)position(origin.x,origin.z,origin.rotation);});
+  controls.querySelectorAll<HTMLButtonElement>('[data-nudge]').forEach(b=>b.onclick=()=>{if(!draft?.target||draft.item.sku===DOG_STAIRS)return;const [dx,dz]=b.dataset.nudge!.split(',').map(Number);position(draft.target.x+dx*.1,draft.target.z+dz*.1,draft.rotation);});
   controls.querySelector('[data-turn-left]')!.addEventListener('click',()=>turn(-1));
   controls.querySelector('[data-turn-right]')!.addEventListener('click',()=>turn(1));
   controls.querySelector('[data-place-cancel]')!.addEventListener('click',cancel);

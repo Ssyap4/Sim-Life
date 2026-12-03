@@ -336,9 +336,12 @@ export class World {
   private staticFixtureModels=new Map<StaticFurnitureId,THREE.Group>();
   private furnishingVisualKey='';
   private furnishingGhost:THREE.Group|null=null;
+  private buildPan=false;
+  private buildSource?:number;
+  private buildCamera?:{position:THREE.Vector3;target:THREE.Vector3;min:number;max:number;polar:number;rotate:boolean};
   private speakerGhost=false;
   private speakerSurfaceGuides:THREE.Group|null=null;
-  private furnishingPlaceCallback:((x:number,z:number)=>{x:number;z:number;y?:number;rotation?:Rotation}|null)|null=null;
+  private furnishingPlaceCallback:((x:number,z:number,precise?:boolean)=>{x:number;z:number;y?:number;rotation?:Rotation}|null)|null=null;
   private furnishingFootprint:THREE.Mesh|null=null;
   private furnishingOutline:THREE.LineSegments|null=null;
   private furnishingGhostMaterials:THREE.MeshStandardMaterial[]=[];
@@ -634,11 +637,12 @@ export class World {
       primary: event.isPrimary, button: event.button, time: event.timeStamp,
     });
 
-    let toyPointer:number|null=null;
+    let toyPointer:number|null=null,buildPointer:number|null=null;
     const toyPoint=(e:PointerEvent)=>{const b=this.canvas.getBoundingClientRect();this.raycaster.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1),this.camera);const p=this.raycaster.ray.intersectPlane(new THREE.Plane(THREE.Object3D.DEFAULT_UP,0),this.vector);if(p)this.navigation?.toyTap?.(p.x,p.z);};
     const releaseToy=(id:number)=>{if(toyPointer!==id)return false;toyPointer=null;if(this.canvas.hasPointerCapture(id))this.canvas.releasePointerCapture(id);return true;};
     this.canvas.addEventListener('pointerdown', event => {
       this.heldReframe=null;
+      if(this.place==='home'&&this.furnishingGhost&&!this.buildPan){if(event.isPrimary&&event.button===0){buildPointer=event.pointerId;this.canvas.setPointerCapture(event.pointerId);this.previewFurnitureAt(event.clientX,event.clientY);}event.stopImmediatePropagation();event.preventDefault();return;}
       if(this.place==='home'&&!this.furnishingGhost&&this.navigation?.toyDragActive?.()&&event.isPrimary&&event.button===0){toyPointer=event.pointerId;this.canvas.setPointerCapture(event.pointerId);toyPoint(event);event.stopImmediatePropagation();event.preventDefault();return;}
       const touch = event.pointerType === 'touch';
       gate.down(contact(event));
@@ -653,6 +657,7 @@ export class World {
     // stopPropagation on a bubble listener was too late: small finger tremors
     // already panned the camera while the touch still counted as a tap.
     this.canvas.addEventListener('pointermove', event => {
+      if(this.furnishingGhost&&!this.buildPan){if(buildPointer===event.pointerId&&performance.now()-this.lastFurnitureHover>90){this.lastFurnitureHover=performance.now();this.previewFurnitureAt(event.clientX,event.clientY);}event.stopImmediatePropagation();event.preventDefault();return;}
       if(toyPointer===event.pointerId){if(this.navigation?.toyDragActive?.())toyPoint(event);event.stopImmediatePropagation();event.preventDefault();return;}
       const motion = gate.move(contact(event));
       if (motion.holdTap) {
@@ -664,7 +669,7 @@ export class World {
       if(diagnostics.enabled&&(event.buttons||event.pointerType==='touch')&&performance.now()-lastCameraDiagnostic>500){lastCameraDiagnostic=performance.now();diagnostics.event('camera');}
       if (motion.twistRadians)
         this.controls.rotateLeft(-motion.twistRadians);
-      if (event.pointerType === 'mouse' && this.furnishingGhost &&
+      if (event.pointerType === 'mouse' && this.furnishingGhost && !this.buildPan &&
           performance.now() - this.lastFurnitureHover > 125) {
         this.lastFurnitureHover = performance.now();
         this.previewFurnitureAt(event.clientX, event.clientY);
@@ -672,6 +677,7 @@ export class World {
     }, { capture: true });
 
     this.canvas.addEventListener('pointerup', event => {
+      if(buildPointer===event.pointerId){buildPointer=null;if(this.furnishingGhost&&!this.buildPan)this.previewFurnitureAt(event.clientX,event.clientY);if(this.canvas.hasPointerCapture(event.pointerId))this.canvas.releasePointerCapture(event.pointerId);event.stopImmediatePropagation();event.preventDefault();return;}
       if(toyPointer===event.pointerId){if(this.navigation?.toyDragActive?.())toyPoint(event);releaseToy(event.pointerId);event.stopImmediatePropagation();event.preventDefault();return;}
       const picked = gate.up(contact(event));
       if (picked) {
@@ -683,7 +689,7 @@ export class World {
       }
     }, { capture: true });
 
-    const cancel = (event: PointerEvent) => {releaseToy(event.pointerId);gate.cancel(event.pointerId);};
+    const cancel = (event: PointerEvent) => {if(buildPointer===event.pointerId)buildPointer=null;releaseToy(event.pointerId);gate.cancel(event.pointerId);};
     this.canvas.addEventListener('pointercancel', cancel, { capture: true });
     this.canvas.addEventListener('wheel', () => {
       if (this.followingPlayer || this.followingPair || this.activityFocused) this.setFollowPlayer(false);
@@ -2779,7 +2785,7 @@ export class World {
       disposeFurnitureModel(model);
     },(model,item)=>{
       model.position.set(item.x,isSurfaceDevice(item.sku)&&this.household?(speakerHeight(this.household.furnishing,item)??.01):.01,item.z);
-      model.rotation.y=item.rotation*Math.PI/2;
+      model.rotation.y=item.rotation*Math.PI/2;model.visible=item.id!==this.buildSource;
       if(item.sku==='pet-bed-stairs'&&this.household){
         const site=dogBedSites(this.household,item)[0];
         model.scale.y=site?site.height/.76:model.userData.originalScaleY;
@@ -2803,13 +2809,17 @@ export class World {
     }
   }
 
-  setFurnishingPick(onTarget:(x:number,z:number)=>{x:number;z:number;y?:number;rotation?:Rotation}|null,onItem:(id:number)=>void):void {
+  setFurnishingPick(onTarget:(x:number,z:number,precise?:boolean)=>{x:number;z:number;y?:number;rotation?:Rotation}|null,onItem:(id:number)=>void):void {
     this.furnishingPlaceCallback=onTarget;
     this.furnishingItemCallback=onItem;
   }
 
-  beginFurnishingPlacement(sku:string,finish:FurnitureFinish,rotation:Rotation):void {
+  beginFurnishingPlacement(sku:string,finish:FurnitureFinish,rotation:Rotation,source?:PlacedFurniture):void {
     this.endFurnishingPlacement();
+    this.setFollowPlayer(false);this.inspected=null;this.cameraMove=null;
+    this.buildCamera={position:this.camera.position.clone(),target:this.controls.target.clone(),min:this.controls.minPolarAngle,max:this.controls.maxPolarAngle,polar:this.controls.minDistance,rotate:this.controls.enableRotate};
+    this.buildPan=false;this.buildSource=source?.id;
+    if(source){const model=this.furnishingModels.get(source.id);if(model)model.visible=false;}
     this.speakerGhost=isSurfaceDevice(sku);
     this.furnishingGhost=createPlacementGhost(sku,finish);
     this.furnishingGhost.rotation.y=rotation*Math.PI/2;
@@ -2840,19 +2850,23 @@ export class World {
     // above the center of the house. The same callback updates the UI.
     const first=this.speakerGhost&&this.household?speakerSurfaces(this.household.furnishing)[0]:undefined;
     const a=(first?.rotation??0)*Math.PI/2;
-    const target=first?this.furnishingPlaceCallback?.(first.x+first.u*Math.cos(a)+first.v*Math.sin(a),first.z-first.u*Math.sin(a)+first.v*Math.cos(a)):this.furnishingPlaceCallback?.(13.45,-5.65);
+    const target=source?this.furnishingPlaceCallback?.(source.x,source.z,true):first?this.furnishingPlaceCallback?.(first.x+first.u*Math.cos(a)+first.v*Math.sin(a),first.z-first.u*Math.sin(a)+first.v*Math.cos(a)):this.furnishingPlaceCallback?.(13.45,-5.65);
     if(target){this.furnishingGhost.position.set(target.x,target.y??.04,target.z);if(target.rotation!==undefined)this.furnishingGhost.rotation.y=target.rotation*Math.PI/2;}
+    this.controls.target.set(this.furnishingGhost.position.x,0,this.furnishingGhost.position.z);this.setBuildView(true);
   }
 
   turnFurnishingPlacement(rotation:Rotation):void {
     const ghost=this.furnishingGhost;
     if(!ghost)return;
     ghost.rotation.y=rotation*Math.PI/2;
-    const newTarget=this.furnishingPlaceCallback?.(ghost.position.x,ghost.position.z);
+    const newTarget=this.furnishingPlaceCallback?.(ghost.position.x,ghost.position.z,true);
     if(newTarget){ghost.position.set(newTarget.x,newTarget.y??.04,newTarget.z);if(newTarget.rotation!==undefined)ghost.rotation.y=newTarget.rotation*Math.PI/2;}
   }
 
-  moveFurnishingPreview(x:number,z:number,rotation:Rotation):void{const ghost=this.furnishingGhost;if(!ghost)return;ghost.position.set(x,.04,z);ghost.rotation.y=rotation*Math.PI/2;this.setFollowPlayer(false);this.inspected=null;const yaw=rotation*Math.PI/2,target=new THREE.Vector3(x-Math.sin(yaw)*.65,.45,z-Math.cos(yaw)*.65);this.cameraMove={target,position:new THREE.Vector3(x+Math.sin(yaw)*2.1+Math.cos(yaw)*1.7,5.3,z+Math.cos(yaw)*2.1-Math.sin(yaw)*1.7)};}
+  moveFurnishingPreview(x:number,z:number,rotation:Rotation):void{const ghost=this.furnishingGhost;if(!ghost)return;const point=this.furnishingPlaceCallback?.(x,z,true);ghost.position.set(point?.x??x,point?.y??.04,point?.z??z);ghost.rotation.y=(point?.rotation??rotation)*Math.PI/2;}
+  setBuildPan(pan:boolean){this.buildPan=pan;}
+  setBuildView(top:boolean){if(!this.furnishingGhost)return;this.cameraMove=null;this.controls.minPolarAngle=top?.055:.24;this.controls.maxPolarAngle=top?.055:1.25;this.controls.minDistance=3;this.controls.enableRotate=!top;const t=this.controls.target;this.camera.position.copy(t).add(new THREE.Vector3(top?0:4,top?11:7,top?.61:6));this.controls.update();}
+  zoomBuild(direction:number){if(!this.furnishingGhost)return;const delta=this.camera.position.clone().sub(this.controls.target);delta.setLength(THREE.MathUtils.clamp(delta.length()*(direction>0?.8:1.25),3.2,45));this.camera.position.copy(this.controls.target).add(delta);this.controls.update();}
 
   setFurnishingValidity(valid:boolean):void {
     const tint=valid?0x36be73:0xe45555;
@@ -2889,6 +2903,9 @@ export class World {
   endFurnishingPlacement():void {
     if(this.speakerSurfaceGuides){this.speakerSurfaceGuides.removeFromParent();this.speakerSurfaceGuides.traverse(obj=>{if(obj instanceof THREE.Mesh){obj.geometry.dispose();(obj.material as THREE.Material).dispose();}});this.speakerSurfaceGuides=null;}
     if(!this.furnishingGhost)return;
+    if(this.buildSource!==undefined){const source=this.furnishingModels.get(this.buildSource);if(source)source.visible=true;}this.buildSource=undefined;
+    if(this.buildCamera){const c=this.buildCamera;this.controls.minPolarAngle=c.min;this.controls.maxPolarAngle=c.max;this.controls.minDistance=c.polar;this.controls.enableRotate=c.rotate;this.camera.position.copy(c.position);this.controls.target.copy(c.target);this.controls.update();this.buildCamera=undefined;}
+    this.buildPan=false;
     const ghost=this.furnishingGhost;
     ghost.removeFromParent();
     disposeFurnitureModel(ghost,true);
@@ -3730,6 +3747,7 @@ export class World {
     // Never send an unexpected walk or open a different interaction behind it.
     if(this.navigation?.dismissTap?.())return;
     if(this.place==='home'&&this.furnishingGhost){
+      if(this.buildPan)return;
       this.previewFurnitureAt(clientX,clientY);
       this.touchPulse(clientX,clientY,'place');
       return;

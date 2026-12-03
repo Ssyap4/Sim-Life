@@ -1542,9 +1542,10 @@ const furnishing=createFurnishingUI(
     send:command=>net.furnishing(command),
     start:(item,rotation)=>{
       actionsEl.hidden=true;
-      world.beginFurnishingPlacement(item.sku,item.finish,rotation);
+      world.beginFurnishingPlacement(item.sku,item.finish,rotation,'x'in item?item:undefined);
     },
     rotate:rotation=>world.turnFurnishingPlacement(rotation),
+    cameraMode:pan=>world.setBuildPan(pan),cameraView:top=>world.setBuildView(top),zoom:d=>world.zoomBuild(d),
     movePreview:(x,z,rotation)=>world.moveFurnishingPreview(x,z,rotation),
     preview:valid=>world.setFurnishingValidity(valid),
     cancel:()=>world.endFurnishingPlacement(),
@@ -2257,7 +2258,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
         }
       },
     }, simbaRig);
-    world.setFurnishingPick((x,z)=>furnishing.setTarget(x,z),id=>{
+    world.setFurnishingPick((x,z,precise)=>furnishing.setTarget(x,z,precise),id=>{
       const model=state?.furnishing.placed.find(item=>item.id===id);
       if(model&&isSleepBed(model))openPurchasedBedActions(id);
       else if(model&&model.sku.startsWith('speaker-'))phone.openSpeaker(id);
