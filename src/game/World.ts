@@ -4642,6 +4642,9 @@ export class World {
       const view=v?views[v]:undefined;
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
       if(v?.startsWith('cleaner')&&this.cleaner.root.visible){const p=this.cleaner.root.position;this.controls.target.set(p.x,.85,p.z);const yaw=this.cleaner.root.rotation.y;const offset=new THREE.Vector3(v==='cleaner-side'?2.8:1.75,2.0,v==='cleaner-side'?.2:2.9).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);this.camera.position.copy(p).add(offset);this.camera.lookAt(this.controls.target);}
+      if(v==='drink'){const actor=this.actors[this.localRole];const p=actor.bodyPosition(new THREE.Vector3());const target=p.clone().add(new THREE.Vector3(0,.70,0));const offset=new THREE.Vector3(1.7,1.55,2.7).applyAxisAngle(new THREE.Vector3(0,1,0),actor.root.rotation.y);this.controls.target.copy(target);this.camera.position.copy(p).add(offset);this.camera.lookAt(target);}
+      if(v==='gallery'){this.controls.target.set(7.23,1.8,-7.3);this.camera.position.set(7.23,2.65,-2.3);this.camera.lookAt(this.controls.target);}
+      if(v==='bedwide'){this.controls.target.set(-6.98,1.1,-6.45);this.camera.position.set(-6.98,3.8,-1.7);this.camera.lookAt(this.controls.target);}
       this.canvas.dataset.cleaningQA=JSON.stringify({visible:this.cleaner.root.visible,phase:this.household?.cleaning?.phase,position:this.cleaner.root.position.toArray(),glow:bedsideGlow.emissiveIntensity});
     }
     if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.parkingQA){const mini=this.canvas.dataset.parkingQA==='mini';this.controls.target.set(mini?17.15:15.65,.72,8.63);this.camera.position.set(mini?13.5:15.65,mini?4.8:10.4,mini?3.8:-4.7);this.camera.lookAt(this.controls.target);this.canvas.dataset.parkingVisible=JSON.stringify({family:this.familyCar.visible,mini:this.miniCar.visible});}
