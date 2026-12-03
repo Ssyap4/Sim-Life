@@ -160,6 +160,8 @@ try{
     ['seaDive','11-underwater',{progress:.42,pose:'dive',underwater:true}],
     ['seaTogetherDive','11b-underwater-pair',{progress:.52,pose:'dive',underwater:true}],
     ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
+    ['seaTogetherYachtLong','12b-yacht-cove',{progress:.55,pose:'breast'}],
+    ['seaTogetherYachtSunset','12c-yacht-drinks',{progress:.42,pose:'yachtDrink'}],
   ]){
     if(!targets(action))continue;
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);

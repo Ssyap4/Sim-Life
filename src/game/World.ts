@@ -4670,7 +4670,10 @@ export class World {
         const mode=seaAction(f.action).mode;
         // Look across the vehicle rather than down a fixed world-space axis.
         // In portrait, horizontal FOV is much narrower than vertical FOV.
-        if(underwater)this.followDelta.set(2.6,.38,4.5);
+        if(underwater){
+          target.x+=Math.sin(f.frame.yaw)*.65;target.z+=Math.cos(f.frame.yaw)*.65;target.y=y+.15;
+          this.followDelta.set(5.5,.85,3.8).applyAxisAngle(THREE.Object3D.DEFAULT_UP,f.frame.yaw);
+        }
         else if(mode==='jump')this.followDelta.set(4.65,3.05,-6.1);
         else if(prop?.kind==='yacht')this.followDelta.set(8.7,6.1,10.1);
         else if(prop?.kind==='ski')this.followDelta.set(5.3,3.1,4.2);
@@ -4678,7 +4681,7 @@ export class World {
         else this.followDelta.set(4.15,3.85,5.25);
         if(prop&&!prop.carried)this.followDelta.applyAxisAngle(THREE.Object3D.DEFAULT_UP,prop.yaw);
         const widthFactor=Math.max(1,Math.min(1.7,.58/Math.max(.25,this.camera.aspect)));
-        const frameScale=widthFactor*Math.max(1,Math.min(1.6,span/3.5));
+        const frameScale=widthFactor*Math.max(1,Math.min(1.6,span/3.5))*(underwater&&f.paired?1.18:1);
         this.followDelta.x*=frameScale;this.followDelta.z*=frameScale;
         const eye=this.pairCameraEye.copy(target).add(this.followDelta);
         if(underwater)eye.y=Math.min(-.50,eye.y);

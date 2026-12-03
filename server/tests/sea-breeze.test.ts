@@ -253,3 +253,23 @@ test('cliff has prep, brief ballistic flight, recovery and six distinct jump mot
  const ok=seaMotion('seaJumpFlip','vlad',.49,10,80)!,bad=seaMotion('seaJumpFlip','vlad',.49,10,8)!;
  assert.equal(bad.failed,true);assert.notEqual(ok.pitch,bad.pitch);assert.ok(Math.abs(bad.bank)>Math.abs(ok.bank));
 });
+
+test('yacht programs have distinct phases, drinks stay on the lounge and swimming occurs only at anchor',()=>{
+ for(const action of ['seaYacht','seaYachtLong','seaYachtSunset'] as const){
+  const frames=Array.from({length:1001},(_,i)=>seaMotion(action,'vlad',i/1000,i/10,70,true)!);
+  assert.ok(frames.some(f=>f.yachtPhase==='view'&&f.pose==='yachtView'));
+  assert.ok(frames.some(f=>f.yachtPhase==='drink'&&f.pose==='yachtDrink'));
+  for(const f of frames.filter(f=>f.pose==='yachtDrink')){
+   const p=seaCraftPoint(f.prop!,-.61,1.055,-1.28);
+   assert.ok(Math.hypot(p.x-f.x,p.y-f.y,p.z-f.z)<1e-8);
+  }
+  const swimmers=frames.filter(f=>f.yachtPhase==='swim');
+  if(action==='seaYachtLong'){
+   assert.ok(swimmers.length>80);
+   for(const f of swimmers){assert.equal(f.wake,0);assert.equal(f.pose,'breast');}
+   const position=swimmers[0].prop!;
+   for(const f of swimmers){assert.equal(f.prop!.x,position.x);assert.equal(f.prop!.z,position.z);}
+   assert.ok(frames.some(f=>f.pose==='yachtLadder'));
+  }else assert.equal(swimmers.length,0);
+ }
+});

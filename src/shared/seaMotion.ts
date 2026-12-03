@@ -19,10 +19,10 @@ export const seaFloor = (x: number, z: number) => -.53 +
   3.22 * seaEase(-19, -.3, z - seaShore(x)) * (1 - seaEase(-19, -.3, z - seaShore(x))) -
   4.1 * (1 - seaEase(-21, -1.3, z - seaShore(x)));
 
-export type SeaPose = 'walk'|'stand'|'breast'|'crawl'|'float'|'duck'|'splash'|'paddle'|'popUp'|'surf'|'wipeout'|'driver'|'passenger'|'jumpPrep'|'jump'|'jumpRecover'|'dive'|'yacht'|'sun'|'prone'|'turn'|'volley'|'kneel'|'cream';
+export type SeaPose = 'walk'|'stand'|'breast'|'crawl'|'float'|'duck'|'splash'|'paddle'|'popUp'|'surf'|'wipeout'|'driver'|'passenger'|'jumpPrep'|'jump'|'jumpRecover'|'dive'|'yacht'|'yachtDrink'|'yachtView'|'yachtLadder'|'sun'|'prone'|'turn'|'volley'|'kneel'|'cream';
 export type SeaFrame = {
   x: number; y: number; z: number; yaw: number; pitch: number; bank: number;
-  pose: SeaPose; motion?:number; failed?:boolean; splash: number; wake: number; underwater: boolean; progress: number;
+  pose: SeaPose; motion?:number; failed?:boolean; yachtPhase?:'boarding'|'cruise'|'view'|'drink'|'swim'|'ladder'|'return'; splash: number; wake: number; underwater: boolean; progress: number;
   prop?: { kind:'surf'|'ski'|'yacht'; x:number; y:number; z:number; yaw:number; pitch:number; bank:number; carried?:boolean };
 };
 /** Same YXZ transform as the rendered vessel; seats and grips share its local coordinates. */
@@ -103,7 +103,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const yacht=mode==='yacht', tandem=style===2&&!yacht, driver=tandem?leader:role;
     const dock=yacht?SEA_DOCK.yacht:SEA_DOCK.ski, lane=yacht||tandem?0:seaLane(driver);
     const coveStop=yacht&&style===1;
-    const gate=coveStop?.57*seaEase(.13,.46,p)+.43*seaEase(.62,.84,p):seaEase(.13,.84,p);
+    const gate=coveStop?.57*seaEase(.13,.42,p)+.43*seaEase(.71,.84,p):seaEase(.13,.84,p);
     const turns=yacht?1:style===0?1:2;
     const stagger=!yacht&&style===3?(seed-50)*.00075*Math.sin(gate*Math.PI):0;
     const angle=(gate+stagger)*tau*turns;
@@ -123,8 +123,39 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     f.bank=bank*mount;f.pitch=boat.pitch*mount;
     f.prop=boat;
     f.wake=seaEase(.08,.21,p)*(1-seaEase(.75,.86,p));
-    if(coveStop)f.wake*=1-seaEase(.42,.46,p)+seaEase(.62,.67,p);
+    if(coveStop)f.wake*=1-seaEase(.39,.42,p)+seaEase(.71,.75,p);
     f.splash=f.wake*(yacht?.16:.58);
+    if(yacht){
+      f.yachtPhase=mount<.90?(p<.5?'boarding':'return'):'cruise';
+      const viewStart=style===0?.37:style===1?.24:.19,viewEnd=style===0?.51:style===1?.36:.29;
+      // The aft lounge opens forward onto teak; do not cross the fixed windshield or helm.
+      const view=seaEase(viewStart,viewStart+.045,p)*(1-seaEase(viewEnd-.045,viewEnd,p));
+      if(view>0&&rideSeat){
+        const q=seaCraftPoint(boat,side*.61,mix(deck,.89,view),mix(-1.28,-.48,view));
+        Object.assign(f,q);f.pose=view>.95?'yachtView':'walk';f.yaw=yaw+side*.68*view;f.yachtPhase='view';
+      }
+      const drinkStart=style===0?.54:style===1?.73:.32,drinkEnd=style===0?.79:style===1?.83:.79;
+      if(p>=drinkStart&&p<drinkEnd&&rideSeat){f.pose='yachtDrink';f.yachtPhase='drink';}
+      if(coveStop&&p>=.435&&p<.70){
+        // Aft platform and ladder, then a short swim behind the stationary vessel.
+        const out=seaEase(.448,.475,p),down=seaEase(.475,.505,p),back=seaEase(.60,.625,p),up=seaEase(.655,.675,p);
+        const swim=seaEase(.505,.54,p)*(1-seaEase(.60,.625,p));
+        const returnSeat=seaEase(.675,.691,p),inward=seaEase(.691,.70,p),sideStep=seaEase(.435,.448,p)*(1-seaEase(.466,.475,p));
+        const returnSide=seaEase(.675,.680,p)*(1-seaEase(.691,.70,p));
+        const ladderX=side*.57;
+        const localX=mix(ladderX,side*.93,swim)+side*.47*(sideStep+returnSide);
+        const localZ=mix(mix(-1.28,-3.05,out),-5.0,swim);
+        const deckY=mix(deck,.37,out);
+        const point=seaCraftPoint(boat,mix(localX,side*.61,inward),mix(deckY,deck,returnSeat),mix(localZ,-1.28,returnSeat));
+        const waterY=seaSurface(point.x,point.z,seconds)-.07;
+        const immersion=down*(1-up);
+        f.x=point.x;f.z=point.z;f.y=mix(point.y,waterY,immersion);
+        f.pose=immersion>.98?'breast':down>0&&up<1?'yachtLadder':'walk';
+        f.motion=immersion;f.yaw=yaw+Math.PI*(seaEase(.435,.455,p)-back);f.pitch=boat.pitch*(1-immersion);f.bank=boat.bank*(1-immersion);
+        f.yachtPhase=immersion>.98?'swim':f.pose==='yachtLadder'?'ladder':'view';
+        f.splash=immersion>.98?.20+.15*Math.sin(seconds*4)**2:0;
+      }
+    }
     return f;
   }
 

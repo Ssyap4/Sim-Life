@@ -377,6 +377,19 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
 
   const ski=roles.map((_,i)=>model('ski',[SEA_DOCK.ski[0]+i*2.16,-.18,SEA_DOCK.ski[1]-1.45],Math.PI));
   const yacht=model('yacht',[SEA_DOCK.yacht[0]+1.8,-.19,SEA_DOCK.yacht[1]-2.12],Math.PI);
+  // Lightweight furnishings are parented to the actual vessel.
+  const yachtDetails=new THREE.Group();yachtDetails.name='Aurora deck accessories';yacht.add(yachtDetails);
+  for(const side of [-1,1]){
+    box(yachtDetails,[.36,.16,.17],[side*.61,1.23,-1.62],oat,true).rotation.z=side*.12;
+    box(yachtDetails,[.29,.032,.42],[side*.84,.97,-.93],0xd4e1d8,true);
+  }
+  const wheel=new THREE.Mesh(new THREE.TorusGeometry(.19,.022,6,16),new THREE.MeshStandardMaterial({color:0x34494b,roughness:.55}));
+  wheel.position.set(-.53,1.55,.29);wheel.rotation.x=-.40;yachtDetails.add(wheel);resources.materials.push(wheel.material);
+  for(let i=0;i<3;i++){const spoke=box(yachtDetails,[.025,.18,.025],[-.53,1.55,.29],dark);spoke.rotation.z=i*Math.PI/3;}
+  for(const center of [-.56,.56]){
+    for(const x of [center-.20,center+.20])pole(yachtDetails,[x,.12,-3.22],[x,.90,-2.83],.025,dark);
+    for(let i=0;i<3;i++)box(yachtDetails,[.40,.035,.095],[center,.35-i*.15,-3.15],0x9caead,true);
+  }
   const surf=roles.map(()=>model('surf',[0,0,0]));
   let reef:ReturnType<typeof buildSeaReef>|undefined;
   const splashMat=new THREE.MeshBasicMaterial({color:0xc9f6f1,transparent:true,opacity:.64,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
@@ -437,12 +450,13 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
       rig.root.position.set(s.x+(strolling?Math.sin(phase*.19)*3.3:0),0,s.z);
       rig.root.rotation.y=strolling?(Math.cos(phase*.19)>0?Math.PI/2:-Math.PI/2):0;
       if(i===6&&boat){
-        rig.root.position.set(-.54,.87,.09);
-        yacht.localToWorld(rig.root.position);rig.root.rotation.y=yacht.rotation.y;
+        rig.root.position.set(-.54,.59,-.06);
+        yacht.localToWorld(rig.root.position);rig.root.rotation.copy(yacht.rotation);
       }
       const stance=strolling?.35*Math.sin(phase*6):0, work=i===6&&boat||i===1&&order;
       rig.leftLeg.rotation.x=-stance;rig.rightLeg.rotation.x=stance;
       rig.leftKnee.rotation.x=Math.max(0,stance)*.7;rig.rightKnee.rotation.x=Math.max(0,-stance)*.7;
+      if(i===6&&boat){rig.leftLeg.rotation.x=rig.rightLeg.rotation.x=-1.12;rig.leftKnee.rotation.x=rig.rightKnee.rotation.x=1.12;}
       rig.leftArm.rotation.x=work?-.74:stance*.72;rig.rightArm.rotation.x=work?-.83+.13*Math.sin(phase*3.7):-stance*.72-.16;
       rig.leftElbow.rotation.x=work?-.36:-.18;rig.rightElbow.rotation.x=work?-.59:-.27;
       rig.torso.rotation.x=work?.10:0;rig.head.rotation.y=.23*Math.sin(phase*.68);rig.head.rotation.x=.05*Math.cos(phase*.89);

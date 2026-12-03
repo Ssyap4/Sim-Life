@@ -35,6 +35,7 @@ export class SeaActivities {
   action(role:CharacterId){return this.sessions.get(role)?.action;}
   needsSwimwear(role:CharacterId){
     const s=this.sessions.get(role);
+    if(s?.started&&seaAction(s.action).mode==='yacht')return ['swim','ladder'].includes(this.frames[role]?.frame.yachtPhase??'');
     return !!s?.started&&((isSeaWet(s.action)&&!['yacht','shower'].includes(seaAction(s.action).mode))||bathWardrobe.has(seaAction(s.action).mode));
   }
   swimLook(role:CharacterId){return this.needsSwimwear(role)?seaAction(this.sessions.get(role)!.action).mode==='ski'?'sea-vest':'sea-swim':undefined;}
@@ -48,7 +49,7 @@ export class SeaActivities {
         approachFor(stationById(SEA_PLACE,seaStation('terrace'))!,role):c;
       actor.root.position.set(target.x,0,target.z);
     }
-    actor.setSeaEquipment(false);
+    actor.finishRestDrink();actor.setSeaEquipment(false);
     actor.setPose('idle');
     actor.snapFurnitureOffset();
     this.sessions.delete(role);
@@ -70,7 +71,8 @@ export class SeaActivities {
     const f=seaMotion(s.action,role,progress,seaSeconds,s.seed,s.paired,s.leader);
     if(f){
       this.frames[role]={action:s.action,frame:f,seconds:progress*a.seconds,seed:s.seed,paired:s.paired,leader:s.leader};
-      const sitting=f.pose==='driver'||f.pose==='passenger'||f.pose==='yacht';
+      if(a.mode==='yacht'){if(f.pose==='yachtDrink'&&s.stage!==2){s.stage=2;actor.playRestDrink(0xe4b15d,false,'lemonade');}else if(f.pose!=='yachtDrink'&&s.stage===2){s.stage=3;actor.finishRestDrink();}}
+      const sitting=f.pose==='driver'||f.pose==='passenger'||f.pose==='yacht'||f.pose==='yachtDrink';
       const y=sitting?actor.resortSeatOffset(f.y):f.y;
       actor.updateWaterAnchor(this.anchor.set(f.x,y,f.z),f.yaw,f.pose==='walk');
     }else if(a.mode==='drink')this.drinkPhase(role,actor,s,elapsed/s.duration*a.seconds);
@@ -81,6 +83,7 @@ export class SeaActivities {
     if(!s)return;
     const {frame:f,action,seconds}=s;
     actor.poseSea(f,seconds,seaAction(action).style);
+    if(f.pose==='yachtDrink')actor.seaSip(seconds);
     if(f.prop?.kind==='surf'&&(f.pose==='surf'||f.pose==='popUp')){
       const b=f.prop,rotation=new THREE.Euler(b.pitch,b.yaw,b.bank,'YXZ');
       const support=new THREE.Vector3(0,.11,.08).applyEuler(rotation).add(new THREE.Vector3(b.x,b.y,b.z));

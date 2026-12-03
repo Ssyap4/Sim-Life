@@ -314,6 +314,7 @@ export class Actor {
     poseSeaResident(this.figure,this.rig,{leftArm:this.leftArm,rightArm:this.rightArm,leftLeg:this.leftLeg,rightLeg:this.rightLeg},frame,seconds,style);
     this.bathPrivacy.update();
   }
+  seaSip(seconds:number){this.figure.updateMatrixWorld(true);this.animateGlass(seconds);}
   seaBoardSupport(point:THREE.Vector3,amount:number){
     this.figure.updateMatrixWorld(true);
     const feet=this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()));
