@@ -77,6 +77,8 @@ export function createMarketUI(
     if(!state)return false;
     const choices=new Map(cart);
     if(id)choices.set(id,(choices.get(id)??0)+delta);
+    const petStock={...state.petFood};
+    for(const [key,qty] of choices){const p=marketProduct(key);if(qty>0&&p?.kind==='pet'){const pet=p.stockKey as keyof GameState['petFood'];petStock[pet]+=p.quantity*qty;if(petStock[pet]>PET_FOOD_MAX_REFILLS)return false;}}
     const fits=(storage:'fridge'|'table')=>{
       const simulated={clock:state!.clock,pantry:{...state!.pantry},meals:{...state!.meals},
         takeout:{...state!.takeout},readyFood:state!.readyFood.map(batch=>({...batch}))};
@@ -178,7 +180,7 @@ export function createMarketUI(
           : p.kind==='takeout' ? null : null;
         const detail=p.kind==='grocery' ? about?.description
           : p.kind==='gift' ? 'Подарок для любимого человека. После доставки забери у двери.' : p.kind==='takeout' ? TAKEOUT_DESCRIPTIONS[p.stockKey as keyof typeof TAKEOUT_DESCRIPTIONS]
-          : 'Пачка корма: '+p.quantity+' насыпаний по 3 порции — всего '+(p.quantity*PET_BOWL_CAPACITY)+' кормлений.';
+          : 'Зоомагазин «Лапки» · доставка. Пачка корма: '+p.quantity+' насыпаний по 3 порции — всего '+(p.quantity*PET_BOWL_CAPACITY)+' кормлений.';
         description.append(el('small','market-product-about',detail??''),
           el('small','market-shelf',p.kind==='grocery'
             ? about?.area==='fridge'?'🧊 Холодильник':'🗄️ Кухонные полки'

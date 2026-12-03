@@ -19,8 +19,8 @@ test('Pet shop has reachable entrance, displays, checkout and exit for both play
   for(const st of STATIONS.petshop){const p=approachFor(st,role);assert.ok(pointIsClear(p,placeObstacles('petshop'),floorFor('petshop')),st.id);assert.ok(findRoute(spawn('petshop',role),p,placeObstacles('petshop'),floorFor('petshop')),st.id);}
  }
 });
-test('16 differentiated species-specific products; server validates price, location and capacity',()=>{
- assert.equal(PET_SHOP_FOOD.length,16);assert.equal(new Set(PET_SHOP_FOOD.map(p=>p.id)).size,16);
+test('32 differentiated species-specific products; server validates price, location and capacity',()=>{
+ assert.equal(PET_SHOP_FOOD.length,32);assert.equal(new Set(PET_SHOP_FOOD.map(p=>p.id)).size,32);
  let s=initialState();s.money=100000;
  const p=PET_SHOP_FOOD.find(p=>p.id==='simba-wet-3')!;
  assert.equal(applyWorld(s,'vlad',{type:'pet_food_buy',product:p.id}).ok,false);

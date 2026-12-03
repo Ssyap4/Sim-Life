@@ -14,7 +14,7 @@ import {applyWorld} from '../locations';
 test('Expanded market serves every catalog category and every station has a reachable approach',()=>{
  const stations=STATIONS.market, floor=floorFor('market'), blocks=placeObstacles('market');
  const categories=stations.flatMap(s=>s.action.kind==='shelf'?s.action.categories:[]);
- for(const p of MARKET_PRODUCTS) assert.ok(categories.includes(p.category),p.id);
+ for(const p of MARKET_PRODUCTS) if(p.kind!=='pet')assert.ok(categories.includes(p.category),p.id);
  for(const role of ['vlad','alina'] as const){
   const stops=stations.map(s=>approachFor(s,role));
   for(const start of [spawn('market',role),...stops])for(const end of stops)

@@ -4,6 +4,7 @@ import { type BasketLine, marketProduct } from '../src/shared/market';
 import { addLedger, formatRub } from '../src/shared/economy';
 import { storageCanFit } from '../src/shared/storageSpace';
 import { PET_FOOD_MAX_REFILLS } from '../src/shared/pets';
+import {petFoodProduct} from '../src/shared/petShop';
 import { addReadyFood, expireReadyFood, reconcileReadyFood, type ReadyFoodStorage } from '../src/shared/readyFood';
 import { gameMinutes } from '../src/shared/life';
 
@@ -63,6 +64,7 @@ export function grantCart(source: GameState, lines: BasketLine[], readyStorage: 
       const key=product.stockKey as keyof GameState['petFood'];
       if (next.petFood[key]+delta>PET_FOOD_MAX_REFILLS) return {ok:false,reason:'Запас корма заполнен: '+product.name};
       next.petFood[key]+=delta;
+      if(product.id.startsWith('petfood:')){const food=petFoodProduct(product.id.slice(8));if(!food||food.pet!==key)return {ok:false,reason:'Неизвестный корм'};const queue=next.pets[key].foodQueue??=[];for(let i=0;i<delta;i++)queue.push(food.id);}
     }
   }
   const storage=storageCanFit(source,next);

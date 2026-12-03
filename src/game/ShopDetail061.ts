@@ -107,7 +107,7 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
     piece([2.31,.78,.045],[x,1.28,z-.423],0x8eafa1);
     rail(x,1.54,z-.24,2.29,.34,colors.green);
     for(const side of [-1,1])piece([.045,.73,.32],[x+side*1.13,1.24,z-.24],colors.green);
-    for(const [i,p] of products.entries()){
+    for(const [i,p] of products.slice(4).entries()){
      const px=x+(i-1.5)*.55;
      if(form==='dry'){
       piece([.37,.39,.22],[px,1.77,z-.24],p.color);
@@ -120,6 +120,7 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
       }
      }
      labels.push({position:[px,1.574,z-.057],size:[.50,.097],title:rub(p.price),lines:[],color:'#4c7162'});
+     labels.push({position:[px,.89,z+.49],size:[.50,.097],title:rub(products[i].price),lines:[],color:'#4c7162'});
     }
    }else if(s.action.kind==='pet-furniture-display'){
     const x=s.center.x,z=s.center.z;

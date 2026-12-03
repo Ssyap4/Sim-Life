@@ -369,7 +369,7 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
   } else if(station.action.kind==='pet-food-display'){
     const {pet,form}=station.action;
     shape(root,[2.35,.78,.95],[0,.39,0],0x669078);shape(root,[2.43,.08,1.01],[0,.82,0],0xf2e3c8);
-    PET_SHOP_FOOD.filter(p=>p.pet===pet&&p.id.includes('-'+form+'-')).forEach((p,i)=>{const x=(i-1.5)*.55;
+    PET_SHOP_FOOD.filter(p=>p.pet===pet&&p.id.includes('-'+form+'-')).slice(0,4).forEach((p,i)=>{const x=(i-1.5)*.55;
       shape(root,form==='dry'?[.40,.68,.27]:[.38,.34,.30],[x,form==='dry'?1.20:1.03,0],p.color,form==='dry'?softCube:drum);
       shape(root,[.31,.16,.035],[x,form==='dry'?1.25:1.02,.16],0xfff2d6,cube);
       sign(root,p.name.split(' · ')[0],.73,.49,.49,C.paper,textures,materials);const label=root.children.at(-1)!;label.position.x=x;label.scale.y=.095;

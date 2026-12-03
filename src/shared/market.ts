@@ -1,6 +1,7 @@
 import { GROCERIES, TAKEOUT, GROCERY_CATEGORIES,isShopSnack, type IngredientId, type TakeoutId } from './food';
 import { PETS, type PetId } from './pets';
 import {FAMILY_GIFTS} from './gifts';
+import {PET_SHOP_FOOD} from './petShop';
 
 export type MarketCategory = 'dairy' | 'bakery' | 'meat' | 'vegetables' | 'pantry' | 'fruit' | 'fish' | 'grill' | 'drinks' | 'tobacco' | 'sweets' | 'takeout' | 'pets' | 'gifts';
 export interface MarketProduct {
@@ -15,7 +16,7 @@ export interface MarketProduct {
   unit: string;
 }
 export const MARKET_CATEGORIES: Record<MarketCategory, string> = {
-  gifts:'Подарки', ...GROCERY_CATEGORIES, takeout:'Готовая еда · дорого', pets:'Для питомцев',
+  gifts:'Подарки', ...GROCERY_CATEGORIES, takeout:'Готовая еда · дорого', pets:'Лапки · доставка',
 };
 export const MARKET_PRODUCTS: MarketProduct[] = [
   ...Object.entries(FAMILY_GIFTS).map(([id,g])=>({id:'gift:'+id,stockKey:id,kind:'gift' as const,category:'gifts' as const,name:g.label,emoji:g.emoji,price:g.price,quantity:1,unit:'шт.'})),
@@ -27,12 +28,16 @@ export const MARKET_PRODUCTS: MarketProduct[] = [
     id:'takeout:'+id, stockKey:id, kind:'takeout' as const,
     category:isShopSnack(id)?'sweets' as const:'takeout' as const, name:p.name, emoji:p.emoji,price:p.price,quantity:p.quantity,unit:'порц.',
   })),
-  ...Object.entries(PETS).map(([id,p])=>({
-    id:'pet:'+id, stockKey:id, kind:'pet' as const,
-    category:'pets' as const,name:p.foodName,emoji:p.emoji,price:p.foodPrice,quantity:p.foodAmount,unit:'насып.',
+  ...PET_SHOP_FOOD.map(p=>({
+    id:'petfood:'+p.id,stockKey:p.pet,kind:'pet' as const,category:'pets' as const,
+    name:p.name,emoji:PETS[p.pet].emoji,price:p.price,quantity:p.refills,unit:'насып.',
   })),
 ];
-export const MARKET_BY_ID = new Map(MARKET_PRODUCTS.map(p=>[p.id,p]));
+// The old generic IDs stay resolvable for paid deliveries, historical saves and auto-buy.
+const legacyPetProducts:MarketProduct[]=Object.entries(PETS).map(([id,p])=>({
+  id:'pet:'+id,stockKey:id,kind:'pet',category:'pets',name:p.foodName,emoji:p.emoji,price:p.foodPrice,quantity:p.foodAmount,unit:'насып.',
+}));
+export const MARKET_BY_ID = new Map([...MARKET_PRODUCTS,...legacyPetProducts].map(p=>[p.id,p]));
 export interface BasketLine { id: string; quantity: number }
 export function marketProduct(id: string): MarketProduct | undefined { return MARKET_BY_ID.get(id); }
 export function basketPrice(lines: BasketLine[]): number {

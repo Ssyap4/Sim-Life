@@ -1,8 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
-import {applyWorld} from '../locations';
-import {approachFor,stationById} from '../../src/shared/locations';
+import {applyWorld,validWorld} from '../locations';
+import {approachFor,stationById,STATIONS,DELIVERY_FEE} from '../../src/shared/locations';
+import {MARKET_PRODUCTS,marketProduct,basketPrice} from '../../src/shared/market';
+import {grantCart} from '../market';
 import {PET_SHOP_FOOD} from '../../src/shared/petShop';
 import {PET_TOYS,toyOwned} from '../../src/shared/petToys';
 
@@ -46,4 +48,35 @@ test('food and unowned toy can be paid together; duplicate toy fails atomically'
   const cmd={...command(s),expectedTotal:dog.price+toy.price,lines:[{id:dog.id,quantity:1},{id:toy.id,quantity:1}]};
   const r=applyWorld(s,'vlad',cmd);assert.ok(r.ok);assert.ok(toyOwned(r.state.pets[toy.pet],toy.id));assert.equal(r.state.money,s.money-cmd.expectedTotal);
   const before=structuredClone(r.state);assert.equal(applyWorld(r.state,'vlad',{...cmd,sequence:r.state.world.sequence.vlad,expectedMoney:r.state.money}).ok,false);assert.deepEqual(r.state,before);
+});
+
+test('real catalog has 8 products per department; delivery and shop share prices and IDs',()=>{
+  assert.equal(PET_SHOP_FOOD.length,32);
+  for(const pet of ['verdell','simba'])for(const form of ['dry','wet'])
+    assert.equal(PET_SHOP_FOOD.filter(p=>p.pet===pet&&p.id.includes('-'+form+'-')).length,8);
+  assert.equal(new Set(PET_SHOP_FOOD.map(p=>p.name)).size,32);
+  assert.ok(!STATIONS.market.some(s=>s.action.kind==='shelf'&&s.action.categories.includes('pets')));
+  for(const p of PET_SHOP_FOOD){
+    const product=marketProduct('petfood:'+p.id)!;assert.equal(product.price,p.price);assert.equal(product.quantity,p.refills);
+    assert.equal(product.stockKey,p.pet);assert.equal(product.name,p.name);
+  }
+  assert.ok(marketProduct('pet:verdell'));assert.ok(!MARKET_PRODUCTS.some(p=>p.id==='pet:verdell'));
+});
+test('new branded delivery credits the actual food queue, legacy paid delivery remains compatible',()=>{
+  const s=initialState();s.money=100000;
+  const lines=[{id:'petfood:verdell-dry-6',quantity:1},{id:'petfood:simba-wet-7',quantity:1}];
+  const r=applyWorld(s,'vlad',{type:'delivery_order',sequence:s.world.sequence.vlad,lines});assert.ok(r.ok);
+  assert.equal(r.state.money,s.money-basketPrice(lines)-DELIVERY_FEE);assert.ok(validWorld(r.state.world));
+  assert.deepEqual(r.state.petFood,s.petFood);
+  const a=r.state,order=a.world.deliveries[0];order.handedAt=order.readyAt;a.clock.day=Math.floor(order.readyAt/1440)+1;a.clock.minute=order.readyAt%1440;
+  Object.assign(a.characters.vlad,approachFor(stationById('home','parcel')!,'vlad'));
+  const got=applyWorld(a,'vlad',{type:'delivery_claim',id:order.id});assert.ok(got.ok);
+  assert.equal(got.state.petFood.verdell,s.petFood.verdell+10);assert.equal(got.state.pets.verdell.foodQueue?.[0],'verdell-dry-6');
+  assert.equal(got.state.pets.simba.foodQueue?.[0],'simba-wet-7');assert.equal(got.state.money,a.money);
+  const legacy=grantCart(s,[{id:'pet:verdell',quantity:1}]);assert.ok(legacy.ok);assert.equal(legacy.state.petFood.verdell,s.petFood.verdell+10);
+});
+test('supermarket refuses old and new pet-food checkout while grocery checkout works',()=>{
+  const s=initialState();s.world.places.vlad='market';Object.assign(s.characters.vlad,approachFor(stationById('market','checkout')!,'vlad'));
+  for(const id of ['pet:verdell','petfood:verdell-dry-6'])assert.equal(applyWorld(s,'vlad',{type:'store_pay',sequence:s.world.sequence.vlad,lines:[{id,quantity:1}]}).ok,false);
+  assert.ok(applyWorld(s,'vlad',{type:'store_pay',sequence:s.world.sequence.vlad,lines:[{id:'grocery:milk',quantity:1}]}).ok);
 });

@@ -32,8 +32,8 @@ test('Market search handles multiple tokens and product types', () => {
   assert.ok(items.some(item=>item.name.includes('Пепперони')));
   assert.ok(items.every(item=>item.name.toLowerCase().includes('пиц')));
   const pets=findMarketProducts('корм');
-  assert.ok(pets.some(item=>item.name.includes('шпица')));
-  assert.ok(pets.some(item=>item.name.includes('кота')));
+  assert.ok(pets.some(item=>item.kind==='pet'&&item.stockKey==='verdell'));
+  assert.ok(pets.some(item=>item.kind==='pet'&&item.stockKey==='simba'));
 });
 
 test('Market search matches description and category text', () => {

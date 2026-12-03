@@ -648,6 +648,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if (command.type === 'store_pay') {
       if (place !== 'market' || !at(source, role, stationById('market', 'checkout')) && !at(source, role, stationById('market', 'self-checkout')))
         return fail('Оплата доступна у кассы супермаркета');
+      if(Array.isArray(command.lines)&&command.lines.some(line=>line&&typeof line.id==='string'&&marketProduct(line.id)?.kind==='pet'))return fail('Корма продаются в зоомагазине «Лапки» или с доставкой');
       const result = checkout(source, role, command.lines);
       if (!result.ok) return result;
       result.state.world.sequence[role]++;
