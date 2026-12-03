@@ -10,7 +10,7 @@ import {findRoute} from '../../src/game/navigation';
 import {approachFor,clockMinutes,doorwayArrival,floorFor,placeObstacles,stationById,STATIONS} from '../../src/shared/locations';
 import {initialState,type CharacterId,type GameState,type ServerPacket} from '../../src/shared/protocol';
 import {SEA_ACTIONS,SEA_COTTAGE_PRICE,SEA_PAIRS,SEA_PLACE,seaAction,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from '../../src/shared/seaBreeze';
-import {seaMotion,seaSurface} from '../../src/shared/seaMotion';
+import {seaMotion,seaSurface,seaCraftPoint} from '../../src/shared/seaMotion';
 import {applyWorld,validWorld} from '../locations';
 import {seaTrip,seaRent,seaLocalActivity} from '../seaBreeze';
 import {completeTogether,pairScenes} from '../society';
@@ -210,4 +210,13 @@ test('real sockets consent to a boat trip, wait for both arrivals and only charg
     assert.equal((await v.read('task_ended',p=>p.taskId===rental.taskId)).outcome,'cancelled');
     assert.equal(storage.load().money,state.money-3500);
   }finally{clients.forEach(socket=>socket.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('both riders stay on their vessel-local seat through wave pitch and roll',()=>{
+ for(const leader of ['vlad','alina'] as const)for(const role of ['vlad','alina'] as const)for(let i=15;i<84;i++){
+  const f=seaMotion('seaSkiDouble',role,i/100,i,59,true,leader)!;
+  const seat=seaCraftPoint(f.prop!,0,.50,role===leader?.05:-.57);
+  assert.ok(Math.hypot(f.x-seat.x,f.y-seat.y,f.z-seat.z)<1e-8);
+  assert.equal(f.pitch,f.prop!.pitch);
+ }
 });

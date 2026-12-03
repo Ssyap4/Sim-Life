@@ -24,6 +24,28 @@ function privacyMaterial(color:number,region:'chest'|'lap'){
  tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;
  return new THREE.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.80,metalness:0,transparent:false,opacity:1,depthWrite:true});
 }
+export type WaterLook='bath'|'swim'|'vest';
+function swimFabric(color:number,skin:number,kind:'torso'|'shorts'|'vest'|'leg'){
+ const size=64,rgba=new Uint8Array(size*size*4),fabric=new THREE.Color(color),tone=new THREE.Color(skin);
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const u=x/(size-1),v=y/(size-1),front=Math.cos(u*Math.PI*2);
+  const c=kind==='leg'&&v<.80?tone.clone():fabric.clone();
+  if(kind==='leg'&&v>=.80&&v<.83)c.multiplyScalar(.72);
+  if(kind==='torso'&&v>.86)c.copy(tone);
+  if(kind==='torso'&&v<.86&&Math.abs(front)<.20)c.multiplyScalar(.78);
+  if(kind==='vest'){
+   if(v>.89)c.copy(tone);
+   else if(v>.25&&v<.29||v>.53&&v<.57)c.set(0x263e48);
+   else if(Math.abs(u-.5)<.027)c.set(0x283c42);
+   else c.multiplyScalar(.93+.07*Math.cos(u*32));
+  }
+  if(kind==='shorts'&&v>.84&&v<.92)c.multiplyScalar(.72);
+  c.convertLinearToSRGB();const i=(y*size+x)*4;
+  rgba[i]=Math.round(255*c.r);rgba[i+1]=Math.round(255*c.g);rgba[i+2]=Math.round(255*c.b);rgba[i+3]=255;
+ }
+ const tex=new THREE.DataTexture(rgba,size,size,THREE.RGBAFormat);tex.colorSpace=THREE.SRGBColorSpace;tex.magFilter=THREE.LinearFilter;tex.minFilter=THREE.LinearFilter;tex.needsUpdate=true;
+ return new THREE.MeshStandardMaterial({map:tex,color:0xffffff,roughness:.83});
+}
 function bodyProfile(rings:readonly Section[]){
  const mesh=loft(rings,28,30);
  const pos=mesh.getAttribute('position'),uv=mesh.getAttribute('uv');
@@ -86,6 +108,9 @@ export class BathPrivacy{
  private readonly originals:THREE.Object3D[]=[];
  private readonly saved=new Map<THREE.Object3D,boolean>();
  private active=false;
+ private look:WaterLook='bath';
+ private readonly bathMaterials=new Map<THREE.Mesh,THREE.Material|THREE.Material[]>();
+ private swimMaterials?:{torso:THREE.Material;shorts:THREE.Material;leg:THREE.Material;vest:THREE.Material;skin:THREE.Material};
  private built=false;
  private readonly legBends:{bone:THREE.Bone;source:THREE.Object3D}[]=[];
  update(){
@@ -134,8 +159,24 @@ export class BathPrivacy{
   for(const [i,ankle] of rig.ankles.entries())
    add(ankle,footSurface(male,i===0?-1:1),skin,[0,0,0],[1,1,1],'Bath sculpted foot');
  }
- set(enabled:boolean){
-  if(enabled===this.active)return;
+ set(enabled:boolean,look:WaterLook='bath'){
+  if(enabled===this.active&&(!enabled||look===this.look))return;
+  if(enabled&&this.active)this.set(false);
+  if(enabled){
+   this.build();
+   if(look!=='bath'){
+    const male=this.role==='vlad',tone=male?0xdca789:0xe9b79b,color=male?0x176c84:0x9c3d65;
+    this.swimMaterials??={torso:swimFabric(color,tone,'torso'),shorts:swimFabric(color,tone,'shorts'),leg:swimFabric(color,tone,'leg'),vest:swimFabric(0xf09b3f,tone,'vest'),skin:finish(tone,'skin')};
+    for(const o of this.parts){
+     if(!(o instanceof THREE.Mesh))continue;
+     this.bathMaterials.set(o,o.material);const m=this.swimMaterials;
+     if(o.name==='Bath suit torso'||o.name==='Bath mosaic chest')o.material=look==='vest'?m.vest:male?m.skin:m.torso;
+     if(o.name==='Bath mosaic lap')o.material=m.shorts;
+     if(o.name==='Bath continuous leg')o.material=m.leg;
+    }
+   }
+   this.look=look;
+  }
   if(enabled){
    this.build();
    this.active=true;
@@ -155,9 +196,11 @@ export class BathPrivacy{
    // Restore before the next render; no geometry or outfit ownership changes.
    for(const [o,visible] of this.saved)o.visible=visible;
    this.saved.clear();
+   for(const [o,material] of this.bathMaterials)o.material=material;this.bathMaterials.clear();
+   this.look='bath';
    for(const o of this.parts)o.visible=false;
    this.active=false;
   }
  }
- qa(){return {active:this.active,covered:this.parts.filter(o=>o.visible&&o.name.startsWith('Bath mosaic')).length,garments:this.originals.filter(o=>o.visible).length,parts:this.parts.length};}
+ qa(){return {active:this.active,look:this.look,covered:this.parts.filter(o=>o.visible&&o.name.startsWith('Bath mosaic')).length,garments:this.originals.filter(o=>o.visible).length,parts:this.parts.length};}
 }

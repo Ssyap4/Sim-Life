@@ -79,7 +79,7 @@ export class Actor {
   private readonly bathPrivacy:BathPrivacy;
   bathPrivacyQA(){return this.bathPrivacy.qa();}
   suspendBathPrivacy(){this.bathPrivacy.set(false);}
-  syncBathPrivacy(){this.bathPrivacy.set(this.activity==='bath'||this.activity==='shower');}
+  syncBathPrivacy(){const look=this.root.userData.wornLook;const bath=this.activity==='bath'||this.activity==='shower';this.bathPrivacy.set(bath||look==='sea-swim'||look==='sea-vest',bath?'bath':look==='sea-vest'?'vest':'swim');}
   private readonly figureBase = new THREE.Vector3();
   private catToyGrip?:THREE.Group;
   private catToyLine?:THREE.Line;
@@ -294,6 +294,7 @@ export class Actor {
   }
   poseSea(frame:SeaFrame,seconds:number,style?:number){
     poseSeaResident(this.figure,this.rig,{leftArm:this.leftArm,rightArm:this.rightArm,leftLeg:this.leftLeg,rightLeg:this.rightLeg},frame,seconds,style);
+    this.bathPrivacy.update();
   }
   snowLinkHand(hand:0|1,contact:THREE.Vector3){this.reachPartnerPalm(hand,contact,1,0);}
   snowPalm(hand:0|1,target:THREE.Vector3){return this.rig.wrists[hand].localToWorld(target.set(0,-.055,0));}

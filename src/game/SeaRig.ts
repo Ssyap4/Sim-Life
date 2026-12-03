@@ -15,7 +15,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
   const rolling=frame.pose==='turn'?seaEase(.41,.59,p):0;
   let tilt=swim||front?Math.PI*.50:back?-Math.PI*.50:0;
   if(frame.pose==='wipeout')tilt=-.60*Math.sin(p*53);
-  if(frame.pose==='jump')tilt=frame.pitch;
+  if(frame.pose==='jump'||frame.pose==='driver'||frame.pose==='passenger'||frame.pose==='yacht')tilt=frame.pitch;
   if(frame.pose==='turn')tilt=THREE.MathUtils.lerp(-Math.PI*.5,Math.PI*.5,rolling);
   figure.rotation.x=tilt;
   figure.rotation.z=frame.bank+(swim?.045*Math.sin(beat):back?.019*Math.cos(beat*.41):0);

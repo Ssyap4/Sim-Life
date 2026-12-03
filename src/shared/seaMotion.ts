@@ -25,6 +25,13 @@ export type SeaFrame = {
   pose: SeaPose; splash: number; wake: number; underwater: boolean; progress: number;
   prop?: { kind:'surf'|'ski'|'yacht'; x:number; y:number; z:number; yaw:number; pitch:number; bank:number; carried?:boolean };
 };
+/** Same YXZ transform as the rendered vessel; seats and grips share its local coordinates. */
+export function seaCraftPoint(boat:NonNullable<SeaFrame['prop']>,x:number,y:number,z:number){
+ const cb=Math.cos(boat.bank),sb=Math.sin(boat.bank),cp=Math.cos(boat.pitch),sp=Math.sin(boat.pitch),cy=Math.cos(boat.yaw),sy=Math.sin(boat.yaw);
+ const bx=x*cb-y*sb,by=x*sb+y*cb;
+ const py=by*cp-z*sp,pz=by*sp+z*cp;
+ return {x:boat.x+bx*cy+pz*sy,y:boat.y+py,z:boat.z-bx*sy+pz*cy};
+}
 const frame = (x:number,y:number,z:number,yaw:number,pose:SeaPose,progress:number):SeaFrame =>
   ({x,y,z,yaw,pose,progress,pitch:0,bank:0,splash:0,wake:0,underwater:false});
 export const SEA_CLIFF = { x: 24.0, land: 6.85, edge: -.35, top: 4.05, waterX: 24, waterZ: -4.65 };
@@ -97,16 +104,16 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const z=dock[1]-(1-Math.cos(angle))*reach*.50-Math.sin(gate*Math.PI)*(yacht?4:6);
     const yaw=gate<.01||gate>.99?Math.PI:Math.atan2(-Math.cos(angle)*(yacht?9:5.1),-.5*reach*Math.sin(angle));
     const water=wave(x,z), bank=gate>.01&&gate<.99?(yacht?.045:.24)*Math.cos(angle):0;
-    const deck=yacht?.97:.47;
+    const deck=yacht?1.055:.50;
     const sideOffset=yacht?side*.61:0, foreOffset=yacht?-1.28:tandem&&role!==leader?-.57:.05;
-    const actorX=x+sideOffset*Math.cos(yaw)+foreOffset*Math.sin(yaw);
-    const actorZ=z-sideOffset*Math.sin(yaw)+foreOffset*Math.cos(yaw);
+    const boat:NonNullable<SeaFrame['prop']>={kind:yacht?'yacht':'ski',x,y:water,z,yaw,pitch:.055*Math.sin(seconds*2.9),bank};
+    const seat=seaCraftPoint(boat,sideOffset,deck,foreOffset);
     const mount=seaEase(.02,.13,p)*(1-seaEase(.86,.99,p));
     const rideSeat=mount>.90;
     const pose=yacht?'yacht':tandem&&role!==leader?'passenger':'driver';
-    const f=frame(mix(fromX,actorX,mount),mix(0,water+deck,mount),mix(fromZ,actorZ,mount),rideSeat?yaw:Math.PI,rideSeat?pose:'walk',p);
-    f.bank=bank;
-    f.prop={kind:yacht?'yacht':'ski',x,y:water,z,yaw,pitch:.055*Math.sin(seconds*2.9),bank};
+    const f=frame(mix(fromX,seat.x,mount),mix(0,seat.y,mount),mix(fromZ,seat.z,mount),rideSeat?yaw:Math.PI,rideSeat?pose:'walk',p);
+    f.bank=bank*mount;f.pitch=boat.pitch*mount;
+    f.prop=boat;
     f.wake=seaEase(.08,.21,p)*(1-seaEase(.75,.86,p));
     if(coveStop)f.wake*=1-seaEase(.42,.46,p)+seaEase(.62,.67,p);
     f.splash=f.wake*(yacht?.16:.58);

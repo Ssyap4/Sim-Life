@@ -90,3 +90,20 @@ test('fallback rig uses the same opaque bath privacy and exits without orphaned 
   assert.equal(actor.bathPrivacyQA().parts,count);
  }
 });
+
+test('sea swimsuit and life jacket preserve the authored clothes and bathroom materials',()=>{
+ for(const role of ['vlad','alina'] as const){
+  const actor=new Actor(role,[0,0]);const before=clothing(actor);
+  actor.playDomesticActivity('shower');assertPrivate(actor);
+  const lap=actor.root.getObjectByName('Bath mosaic lap') as THREE.Mesh;
+  const original=lap.material;actor.finishActivity();
+  for(const look of ['sea-swim','sea-vest']){
+   actor.root.userData.wornLook=look;actor.syncBathPrivacy();
+   assert.equal(actor.bathPrivacyQA().look,look==='sea-swim'?'swim':'vest');
+   assertPrivate(actor);assert.notEqual(lap.material,original);
+   actor.setPose('idle');actor.syncBathPrivacy();assertPrivate(actor);
+   delete actor.root.userData.wornLook;actor.syncBathPrivacy();assertRestored(actor,before);assert.equal(lap.material,original);
+  }
+  actor.playDomesticActivity('shower');assertPrivate(actor);assert.equal(lap.material,original);
+ }
+});

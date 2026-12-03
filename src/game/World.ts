@@ -734,9 +734,9 @@ export class World {
     const actor=this.actors[role];
     const custom=choices?.length?choices:undefined;
     const key=custom?worn+'|'+custom.join('|'):worn;
-    if(actor.root.userData.wornLook===key)return;
+    if(actor.root.userData.wornLook===key){if(worn==='sea-swim'||worn==='sea-vest')actor.syncBathPrivacy();return;}
     actor.suspendBathPrivacy();
-    if(worn==='spa-visit')fitSpaWardrobe(actor.root,role);
+    if(worn==='spa-visit'||worn==='sea-swim'||worn==='sea-vest')fitSpaWardrobe(actor.root,role);
     else if(worn==='snow-visit'||worn==='snow-skate')fitSnowWardrobe(actor.root,role,worn==='snow-skate');
     else if(worn==='lake-visit')fitLakeWardrobe(actor.root,role);
     else fitWardrobe(actor.root,role,custom??outfitChoices(worn));
@@ -745,6 +745,7 @@ export class World {
   }
 
   seaWet(role:CharacterId){return this.place===SEA_PLACE&&this.seaActivities.needsSwimwear(role);}
+  seaLook(role:CharacterId){return this.place===SEA_PLACE?this.seaActivities.swimLook(role):undefined;}
   seaCamera(view:SeaFacility|'overview'|'coast'|'cottage'|'exterior'|'reef'|'sunSeat'|'waves'){
     if(this.place!==SEA_PLACE)return;
     this.setFollowPlayer(false);this.inspected=null;this.followSubject=null;this.manualCameraHeight=false;
@@ -3395,6 +3396,9 @@ export class World {
       const ordinary=actor.root.userData.snowOrdinary as string|undefined;
       if(ordinary&&/^(snow-|spa-visit$)/.test(String(actor.root.userData.wornLook)))this.setResidentLook(role,ordinary);
       delete actor.root.userData.snowOrdinary;
+      const sea=actor.root.userData.seaOrdinary as {look:string;choices?:readonly string[]}|undefined;
+      if(sea&&/^sea-(swim|vest)$/.test(String(actor.root.userData.wornLook)))this.setResidentLook(role,sea.look,sea.choices);
+      delete actor.root.userData.seaOrdinary;
     }
     for(const outfits of this.snowClothes)for(const mesh of outfits){mesh.removeFromParent();mesh.skeleton.dispose();}
     this.snowClothes=[];
@@ -4270,7 +4274,7 @@ export class World {
         this.seaActivities.update(id,this.actors,now,this.paused,this.visualSeconds,
           (role,x,y,z,food)=>this.showMeal(role,x,y,z,food));
         const activeSea=this.seaActivities.action(id),ordinary=actor.root.userData.seaOrdinary as {look:string;choices?:readonly string[]}|undefined;
-        if(ordinary)this.setResidentLook(id,this.seaWet(id)?'spa-visit':ordinary.look,this.seaWet(id)?undefined:ordinary.choices);
+        if(ordinary){const water=this.seaLook(id);this.setResidentLook(id,water??ordinary.look,water?undefined:ordinary.choices);}
         const f=this.seaActivities.frames[id];
         actor.select(id===this.localRole&&(!f||['walk','sun','prone','turn','cream'].includes(f.frame.pose)));
 
@@ -4668,7 +4672,7 @@ export class World {
         // In portrait, horizontal FOV is much narrower than vertical FOV.
         if(underwater)this.followDelta.set(2.6,.38,4.5);
         else if(mode==='jump')this.followDelta.set(4.65,3.05,-6.1);
-        else if(prop?.kind==='yacht')this.followDelta.set(7.5,5.4,8.5);
+        else if(prop?.kind==='yacht')this.followDelta.set(8.7,6.1,10.1);
         else if(prop?.kind==='ski')this.followDelta.set(5.3,3.1,4.2);
         else if(swimming)this.followDelta.set(3.85,3.35,6.65);
         else this.followDelta.set(4.15,3.85,5.25);

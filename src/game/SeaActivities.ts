@@ -17,7 +17,6 @@ type Session = {
 
 const bathWardrobe = new Set(['sun','prone','turn','cream']);
 const spoon:'fruitSalad'='fruitSalad';
-const up=THREE.Object3D.DEFAULT_UP;
 const actors=['vlad','alina'] as const;
 
 export class SeaActivities {
@@ -36,8 +35,9 @@ export class SeaActivities {
   action(role:CharacterId){return this.sessions.get(role)?.action;}
   needsSwimwear(role:CharacterId){
     const s=this.sessions.get(role);
-    return !!s?.started&&(isSeaWet(s.action)||bathWardrobe.has(seaAction(s.action).mode));
+    return !!s?.started&&((isSeaWet(s.action)&&!['yacht','shower'].includes(seaAction(s.action).mode))||bathWardrobe.has(seaAction(s.action).mode));
   }
+  swimLook(role:CharacterId){return this.needsSwimwear(role)?seaAction(this.sessions.get(role)!.action).mode==='ski'?'sea-vest':'sea-swim':undefined;}
   pause(now:number,old:boolean){for(const s of this.sessions.values())if(s.clock)advanceActiveVisualClock(s.clock,now,old);}
   clear(role:CharacterId,actor:Actor,state?:GameState,completed=false){
     const session=this.sessions.get(role);
@@ -83,9 +83,16 @@ export class SeaActivities {
     actor.poseSea(f,seconds,seaAction(action).style);
     if(f.prop?.kind==='ski'&&f.pose==='driver'){
       const boat=f.prop;
-      const center=this.anchor.set(0,.78,.374).applyAxisAngle(up,boat.yaw).add(new THREE.Vector3(boat.x,boat.y,boat.z));
+      const rotation=new THREE.Euler(boat.pitch,boat.yaw,boat.bank,'YXZ');
       for(const hand of [0,1] as const){
-        const point=new THREE.Vector3(hand===0?-.32:.32,0,0).applyAxisAngle(up,boat.yaw).add(center);
+        const point=new THREE.Vector3(hand===0?-.32:.32,.78,.374).applyEuler(rotation).add(new THREE.Vector3(boat.x,boat.y,boat.z));
+        actor.snowLinkHand(hand,point);
+      }
+    }
+    if(f.prop?.kind==='ski'&&f.pose==='passenger'){
+      const boat=f.prop,rotation=new THREE.Euler(boat.pitch,boat.yaw,boat.bank,'YXZ');
+      for(const hand of [0,1] as const){
+        const point=new THREE.Vector3(hand===0?-.19:.19,1.05,-.08).applyEuler(rotation).add(new THREE.Vector3(boat.x,boat.y,boat.z));
         actor.snowLinkHand(hand,point);
       }
     }

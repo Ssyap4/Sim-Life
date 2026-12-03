@@ -56,22 +56,23 @@ export function buildSeaSurface(root:THREE.Group,resources:LocationResources) {
         float angle2=.83*p.x-.72*p.y-t*2.31;
         float angle3=.19*p.x+.56*p.y-t*1.16;
         vec2 slope=.068*cos(angle1)*vec2(.40,1.21)+.035*cos(angle2)*vec2(.83,-.72)+.092*cos(angle3)*vec2(.19,.56);
-        vec2 drift=.09*vec2(sin(p.x*.25+p.y*.18-t*.38),cos(p.x*.31-p.y*.16+t*.31));
+        vec2 drift=.24*vec2(sin(p.x*.25+p.y*.18-t*.38),cos(p.x*.31-p.y*.16+t*.31));
         vec2 textureA=texture2D(normals,p*.085+drift+vec2(-.012*t,.031*t)).rg*2.-1.;
         vec2 detail=textureA*.19;
         if(low>.5){
           vec2 crossUV=vec2(dot(p,vec2(.92,.39)),dot(p,vec2(-.39,.92)));
           detail+=(texture2D(normals,crossUV*.193-drift+vec2(.018*t,-.027*t)).rg*2.-1.)*.11;
         }
-        vec3 n=normalize(vec3(-slope.x*1.28+detail.x,1.,-slope.y*1.28+detail.y));
+        float rippleFade=1.-.82*smoothstep(18.,100.,length(cameraPosition.xz-p));
+        vec3 n=normalize(vec3(-slope.x*1.08+detail.x*rippleFade,1.,-slope.y*1.08+detail.y*rippleFade));
         vec3 viewDir=normalize(cameraPosition-vWorld);
         float noV=max(.0,dot(n,viewDir)),fresnel=.025+.68*pow(1.-noV,5.);
         vec3 reflection=reflect(-viewDir,n);
         vec3 skyReflection=mix(sky,skyTop,smoothstep(.02,.62,reflection.y));
         float haze=pow(max(0.,dot(reflection,sun)),8.);
         skyReflection=mix(skyReflection,shine,haze*.48);
-        float structure=sin(angle3+sin(angle1)*.52)*.5+cos(angle2+textureA.x)*.5;
-        vec3 water=mix(shallow,deep,depth)*(1.+structure*.14+textureA.x*.085);
+        float structure=sin(angle3+sin(angle1)*1.3+textureA.y*.65)*.5+cos(angle2+sin(angle1)*.85+textureA.x)*.5;
+        vec3 water=mix(shallow,deep,depth)*(1.+structure*.07+textureA.x*.05*rippleFade);
         float caustic=pow(abs(sin(p.x*4.2+p.y*1.6+t*.67)*cos(p.y*4.4-p.x*1.6+t*.58)),3.1);
         water=mix(water,sand*(.70+.14*caustic),(1.-smoothstep(-.05,4.8,d))*.43);
         vec3 c=mix(water,skyReflection,fresnel);

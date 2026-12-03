@@ -905,8 +905,8 @@ function syncResidentLook(role:CharacterId):void{
   if(world.place===SEA_PLACE){
     const choices=contextualOutfitChoices(state,role);
     world.actors[role].root.userData.seaOrdinary={look:worn,choices};
-    const swim=world.seaWet(role);
-    world.setResidentLook(role,swim?'spa-visit':worn,swim?undefined:choices);
+    const swim=world.seaLook(role);
+    world.setResidentLook(role,swim??worn,swim?undefined:choices);
   }else if(world.place==='snow-valley'){
     const ordinary=residentLook(state,role,false);
     world.actors[role].root.userData.snowOrdinary=ordinary;
