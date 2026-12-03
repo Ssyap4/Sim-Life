@@ -23,6 +23,7 @@ test('paid cleaning visits all ten rooms, cleans on arrival and completion, and 
    if(a.done.length>before){count++;assert.equal(s.homeDust![a.done.at(-1)!],0);}
   }
   assert.equal(count,10);assert.equal(s.cleaning?.phase,'finished');assert.equal(s.cleaning?.skipped.length,0);
+  assert.deepEqual(new Set(s.cleaning?.done),new Set(['bedroom','spare','toilet','kitchen','living','office','bathroom','wingNorth','wingMiddle','wingSouth']));
   assert.ok(Object.values(s.homeDust!).every(v=>v===0));assert.equal(s.money,100000-CLEANING_PRICE);
   advanceCleaning(s,600);assert.equal(s.money,100000-CLEANING_PRICE);
  }

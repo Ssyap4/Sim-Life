@@ -41,7 +41,7 @@ export function progressNotices(before:GameState,after:GameState):NoticeInput[]{
  const result:NoticeInput[]=[];
  if(before.cleaning&&before.cleaning.phase!=='finished'&&after.cleaning?.phase==='finished'){
   const a=after.cleaning;
-  result.push({title:'Клининг завершён',message:a.skipped.length?'Убрано комнат: '+a.done.length+' · возвращены деньги за недоступные комнаты':'Все 10 комнат убраны, специалист ушёл.',kind:'success',important:true});
+  result.push({title:'Клининг завершён',message:a.skipped.length?'Убрано комнат: '+a.done.length+' · возвращены деньги за недоступные комнаты':'Весь дом убран: все 10 помещений. Специалист ушёл.',kind:'success',important:true});
  }
  for(const role of ['vlad','alina'] as const){
   const old=before.education.characters[role],next=after.education.characters[role],name=NAMES[role];

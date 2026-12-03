@@ -358,11 +358,18 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       }
       const visit=state.cleaning,activeVisit=visit&&visit.phase!=='finished';
       if(activeVisit)cleaningPending=false;
-      const clean=block('🧹 Клининг на дом',activeVisit?({waiting:'Специалист в пути',walking:'Идёт в комнату: '+(cleaningRoom(visit)?.label??''),cleaning:'Убирает: '+(cleaningRoom(visit)?.label??''),leaving:'Уборка завершена, специалист уходит'}[visit.phase as 'waiting'|'walking'|'cleaning'|'leaving']):'Специалист придёт домой со своим инвентарём. Все 10 комнат · '+formatRub(CLEANING_PRICE));
+      const clean=block('🧹 Клининг на дом',activeVisit?({waiting:'Специалист в пути',walking:'Идёт в комнату: '+(cleaningRoom(visit)?.label??''),cleaning:'Убирает: '+(cleaningRoom(visit)?.label??''),leaving:'Специалист закончил уборку и уходит'}[visit.phase as 'waiting'|'walking'|'cleaning'|'leaving']):'Специалист придёт со своим инвентарём. Уборка всего дома · '+formatRub(CLEANING_PRICE));
       clean.dataset.cleaningCard='';
+      const coverage=document.createElement('p');coverage.dataset.cleaningCoverage='';
+      coverage.textContent='Включено: спальня, кухня, гостиная, кабинет, ванная с душевой, туалет и все 4 дополнительные комнаты.';
+      clean.append(coverage);
+      if(activeVisit){const status=document.createElement('p');status.dataset.cleaningRooms='';
+        status.textContent='Готово: '+(visit.done.map(id=>DUST_ROOMS.find(r=>r.id===id)?.label).join(', ')||'пока нет');
+        clean.append(status);
+      }
       if(activeVisit){const progress=document.createElement('progress');progress.max=DUST_ROOMS.length;progress.value=visit.done.length;progress.style.width='100%';clean.append(progress,document.createTextNode('Убрано: '+visit.done.length+'/'+DUST_ROOMS.length));}
       else{
-       if(visit?.phase==='finished')clean.append(document.createTextNode('Последняя уборка: '+visit.done.length+' из '+DUST_ROOMS.length+(visit.skipped.length?' · возврат за недоступные комнаты':' · всё готово')));
+       if(visit?.phase==='finished')clean.append(document.createTextNode('Последний визит: '+visit.done.length+' из '+DUST_ROOMS.length+(visit.skipped.length?' · возврат за недоступные комнаты':' · всё готово')));
        const reason=cleaningDenial(state,role);if(reason)clean.append(document.createTextNode(reason));
        const b=document.createElement('button');b.type='button';b.dataset.cleaningOrder='';b.disabled=!!reason||cleaningPending;b.textContent=confirmCleaning?'Подтвердить оплату · '+formatRub(CLEANING_PRICE):'Вызвать клининг';
        b.onclick=()=>{if(confirmCleaning){if(vacuumControl?.({type:'cleaning_order'})){cleaningPending=true;confirmCleaning=false;b.disabled=true;close();}}else{confirmCleaning=true;refresh(true);}};clean.append(b);
