@@ -44,7 +44,7 @@ try{
  await ev('document.querySelector("#game-canvas").dispatchEvent(new Event("qa-build-open"))');
  await until('!!document.querySelector(".build111-list-tools button")','room list');
  await btn('.build111-list-tools button');await until(q+'?.browsing===true','overview');
- 
+
  await ev('(()=>{const s=document.querySelector("[data-pick-room]");s.value="wingNorth";s.dispatchEvent(new Event("change"))})()');
  await until(q+'?.browsing&&'+q+'.target[0]>12','room focus');
  const p=await ev(q);console.log('PICK TARGET',JSON.stringify(p));
