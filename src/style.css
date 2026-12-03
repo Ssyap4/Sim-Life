@@ -1763,3 +1763,10 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .wellness-section small{display:block;color:#54685e;padding:4px 2px;font-size:12px}
 
 #app .wellness-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+
+/* Pet shop 109: long real product names, separate prices, compact quantity controls. */
+#app .pet109-product{background:#edf3ed;border-color:#c5d5c7;color:#314e3b}
+#app .pet109-product strong{line-height:1.35;overflow-wrap:anywhere}
+#app .pet109-product .pet109-price{font-weight:750;color:#315d42;font-size:13px;font-variant-numeric:tabular-nums}
+#app .pet109-product button:only-of-type{grid-column:1/-1}
+#app .world-station-options>.pet109-quick{grid-column:1/-1;background:#e1eee0;color:#31553b;border-color:#b8cdbb;text-align:center}

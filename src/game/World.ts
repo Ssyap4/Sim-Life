@@ -3152,8 +3152,9 @@ export class World {
   closeStorage(role = this.localRole): void {this.openDoors.delete(role);}
 
   impulseReceipt(){
-    const actor=this.actors[this.localRole],station=stationById('electronics','tech-cash')!;
-    if(this.place!=='electronics'||!actor.root.visible||actor.isWalking()||Math.hypot(actor.root.position.x-station.approach.x,actor.root.position.z-station.approach.z)>1.1)return;
+    const shop=this.place==='petshop'?'petshop':'electronics';
+    const actor=this.actors[this.localRole],station=stationById(shop,shop==='petshop'?'pet-cash':'tech-cash')!;
+    if(this.place!==shop||!actor.root.visible||actor.isWalking()||Math.hypot(actor.root.position.x-station.approach.x,actor.root.position.z-station.approach.z)>1.1)return;
     const motion=actor.audioMotion();if(motion.activity&&motion.activity!=='reach'||motion.pose!=='idle')return;
     this.clearImpulseCue();
     if(!this.marketPayProps){this.marketPayProps=marketPaymentProps();for(const p of Object.values(this.marketPayProps)){p.visible=false;this.scene.add(p);}}
@@ -3164,7 +3165,7 @@ export class World {
   private clearImpulseCue(){if(!this.impulseCue)return;const actor=this.actors[this.impulseCue.role];if(actor.audioMotion().activity==='reach')actor.finishActivity();this.impulseCue=undefined;if(this.marketItem)this.marketItem.visible=false;if(this.marketPayProps)for(const p of Object.values(this.marketPayProps))p.visible=false;}
   private updateImpulseCue(){
     const cue=this.impulseCue;if(!cue)return;const a=this.actors[cue.role],t=this.visualSeconds-cue.start;
-    if(this.place!=='electronics'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||t>=IMPULSE_RECEIPT_SECONDS){this.clearImpulseCue();return;}
+    if((cue.station.id==='pet-cash'?this.place!=='petshop':this.place!=='electronics')||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||t>=IMPULSE_RECEIPT_SECONDS){this.clearImpulseCue();return;}
     const phase=impulseReceiptPhase(t);impulseReceiptTarget(cue.station,a.root.position,t,this.marketTarget);a.updateMarketReach(this.marketTarget);a.snowLinkHand(1,this.marketTarget);
     if(this.marketPayProps){const p=this.marketPayProps;p.card.visible=phase==='card';p.receipt.visible=phase==='receipt';p.bag.visible=false;for(const prop of [p.card,p.receipt]){a.snowPalm(1,prop.position);prop.rotation.set(.15,a.root.rotation.y,0);}}
     if(this.marketItem){this.marketItem.visible=phase==='box';a.snowPalm(1,this.marketItem.position);this.marketItem.rotation.set(0,a.root.rotation.y,0);}

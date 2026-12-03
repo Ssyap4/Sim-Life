@@ -103,33 +103,39 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
    if(s.action.kind==='pet-food-display'){
     const {pet,form}=s.action,products=PET_SHOP_FOOD.filter(p=>p.pet===pet&&p.id.includes('-'+form+'-'));
     const x=s.center.x,z=s.center.z;
-    // Raised back shelf makes the display a stocked two-tier product fixture.
-    piece([2.31,.78,.045],[x,1.28,z-.423],0x8eafa1);
-    rail(x,1.54,z-.24,2.29,.34,colors.green);
-    for(const side of [-1,1])piece([.045,.73,.32],[x+side*1.13,1.24,z-.24],colors.green);
-    for(const [i,p] of products.slice(4).entries()){
-     const px=x+(i-1.5)*.55;
+    const accent=pet==='verdell'?0x628e70:0x638d9a,ink=pet==='verdell'?'#416a50':'#456877';
+    piece([2.27,1.40,.045],[x,1.49,z-.435],0xc9d8cd);
+    for(const base of [.78,1.47]){rail(x,base-.027,z,2.26,.83,accent);piece([2.24,.12,.035],[x,base-.045,z+(base<1?.481:.416)],accent);}
+    for(const [i,p] of products.entries()){
+     const px=x+(i%4-1.5)*.55,base=i<4?.78:1.47;
+     const brand=p.name.split(' · ')[0];
      if(form==='dry'){
-      piece([.37,.39,.22],[px,1.77,z-.24],p.color);
-      piece([.37,.038,.22],[px,1.975,z-.24],0xf0dfbb);
-      piece([.27,.15,.012],[px,1.79,z-.122],colors.cream);
-     }else{
-      for(const dx of [-.09,.09])for(const y of [1.62,1.75,1.88]){
-       piece([.076,.12,.076],[px+dx,y,z-.24],p.color,drum);
-       piece([.077,.014,.077],[px+dx,y+.063,z-.24],0xe8dbc4,drum);
+      for(const back of [-.21,.16]){
+       piece([.38,.48,.23],[px,base+.24,z+back],p.color);
+       piece([.35,.025,.21],[px,base+.492,z+back],0xead7b0);
+       piece([.36,.055,.012],[px,base+.08,z+back+.122],0xf4ead8);
       }
+      labels.push({position:[px,base+.29,z+.281],size:[.33,.21],title:brand,lines:[p.name.split(' · ')[1]?.slice(0,32)??''],color:ink});
+     }else{
+      for(const dx of [-.105,.105])for(const back of [-.22,.14])for(let row=0;row<2;row++){
+       const y=base+.075+row*.16;
+       piece([.16,.15,.16],[px+dx,y,z+back],p.color,drum);
+       piece([.163,.015,.163],[px+dx,y+.075,z+back],0xdad7ca,drum);
+      }
+      labels.push({position:[px,base+.16,z+.229],size:[.37,.16],title:brand,lines:[p.name.split(' · ')[1]?.slice(0,28)??''],color:ink});
      }
-     labels.push({position:[px,1.574,z-.057],size:[.50,.097],title:rub(p.price),lines:[],color:'#4c7162'});
-     labels.push({position:[px,.89,z+.49],size:[.50,.097],title:rub(products[i].price),lines:[],color:'#4c7162'});
+     labels.push({position:[px,base-.045,z+(base<1?.501:.436)],size:[.50,.105],title:rub(p.price),lines:[],color:ink});
     }
    }else if(s.action.kind==='pet-furniture-display'){
     const x=s.center.x,z=s.center.z;
-    piece([2.25,.84,.04],[x,1.0,z-.46],0x89ac99);
-    for(const dx of [-.96,0,.96])piece([.035,.74,.035],[x+dx,1.02,z-.422],colors.cream);
-   }else if(s.action.kind==='pet-checkout')checkout(s.center.x,s.center.z,0x759d88);
+    for(const [y,title] of [[.29,'ЛЕЖАНКИ И ДОМИКИ'],[.88,'МИСКИ И КОРМУШКИ'],[1.35,'ИГРУШКИ']] as const){
+     labels.push({position:[x,y,z+.43],size:[2.15,.064],title,lines:[],color:'#4c7162'});
+    }
+   }else if(s.action.kind==='pet-checkout')checkout(s.center.x,s.center.z,0x759d88,.52,.22);
   }
-  board([-3.65,1.85,-4.75],[3.1,1.0],'ДЛЯ СОБАК',['Сухие и влажные корма','Лакомства · игрушки'],'#577f69');
-  board([3.65,1.85,-4.75],[3.1,1.0],'ДЛЯ КОШЕК',['Домики · когтеточки','Миски · кормушки'],'#66838b');
+  board([-3.75,1.85,-4.75],[3.1,.72],'ДЛЯ СОБАК',['Сухие и влажные корма','Для маленьких пород'],'#577f69');
+  board([0,1.85,-4.75],[3.1,.72],'ДЛЯ КОШЕК',['Сухие корма','Разные вкусы и линейки'],'#66838b');
+  board([3.75,1.85,-4.75],[3.1,.72],'ВЛАЖНЫЕ КОРМА',['Для кошек','Паштеты и кусочки в соусе'],'#66838b');
  }else if(place==='electronics'){
   for(const s of STATIONS.electronics){
    if(s.action.kind==='electronics-display'){

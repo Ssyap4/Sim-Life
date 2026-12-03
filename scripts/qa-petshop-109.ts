@@ -1,0 +1,13 @@
+import * as THREE from 'three';
+import {createLocation} from '../src/game/LocationScene';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(520,360);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xe4e8df);
+scene.add(new THREE.HemisphereLight(0xfff0d7,0x9ca99e,1.42));const light=new THREE.DirectionalLight(0xfff0d7,1.75);light.position.set(-5,12,8);scene.add(light);
+const loc=createLocation('petshop');scene.add(loc.root);const camera=new THREE.PerspectiveCamera(42,520/360,.1,110);const frames=document.querySelector('#frames')!;
+const shot=async(name:string,target:number[],eye:number[])=>{camera.position.set(...eye as [number,number,number]);camera.lookAt(...target as [number,number,number]);renderer.render(scene,camera);const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL();tile.append(img);const label=document.createElement('small');label.textContent=name;tile.append(label);frames.append(tile);await img.decode();};
+loc.animate?.(1);
+await shot('01 / complete shop',[0,.75,-.4],[8,12,13]);
+await shot('02 / dog dry shelf',[-3.75,1.35,-2.65],[-3.4,2.45,-.35]);
+await shot('03 / accessories',[0,1.05,.85],[.1,2.4,4.7]);
+await shot('04 / checkout and wet food',[3.65,1.05,0],[6.1,4.1,6.1]);
+document.body.dataset.ready='true';

@@ -41,7 +41,6 @@ import {buildVenueStation,animateVenueStation,type VenuePlay} from './VenueArt';
 import { createShopToy } from './PetToys';
 import { PET_TOYS } from '../shared/petToys';
 import {FEEDING_MODELS} from '../shared/petFeeders';
-import { PET_SHOP_FOOD } from '../shared/petShop';
 import {buildConsoleModel} from './ConsoleArt';
 import {CONSOLES} from '../shared/consoleCatalog';
 import {buildSpeakerModel} from './SpeakerArt';
@@ -367,21 +366,38 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
     facade(root, C.pine);
     sign(root, station.name, 2.39, .20, 1.32, C.paper, textures, materials);
   } else if(station.action.kind==='pet-food-display'){
-    const {pet,form}=station.action;
-    shape(root,[2.35,.78,.95],[0,.39,0],0x669078);shape(root,[2.43,.08,1.01],[0,.82,0],0xf2e3c8);
-    PET_SHOP_FOOD.filter(p=>p.pet===pet&&p.id.includes('-'+form+'-')).slice(0,4).forEach((p,i)=>{const x=(i-1.5)*.55;
-      shape(root,form==='dry'?[.40,.68,.27]:[.38,.34,.30],[x,form==='dry'?1.20:1.03,0],p.color,form==='dry'?softCube:drum);
-      shape(root,[.31,.16,.035],[x,form==='dry'?1.25:1.02,.16],0xfff2d6,cube);
-      sign(root,p.name.split(' · ')[0],.73,.49,.49,C.paper,textures,materials);const label=root.children.at(-1)!;label.position.x=x;label.scale.y=.095;
-    });
-    sign(root,station.name,2.12,.35,2.06,C.paper,textures,materials);
+    const {pet}=station.action;
+    const accent=pet==='verdell'?0x628e70:0x638d9a;
+    shape(root,[2.35,.70,.95],[0,.35,0],accent);
+    shape(root,[2.33,.06,.93],[0,.08,0],0x465b50);
+    shape(root,[2.35,.08,.95],[0,.74,0],0xf2e3c8);
+    for(const x of [-1.12,1.12]){
+      shape(root,[.07,1.55,.07],[x,1.49,-.40],accent);
+      shape(root,[.07,1.55,.07],[x,1.49,.40],accent);
+    }
+    shape(root,[2.35,.075,.09],[0,2.25,-.40],accent);
+    shape(root,[2.25,.25,.045],[0,2.13,-.37],accent);
+    sign(root,station.name,2.13,-.34,2.18,C.paper,textures,materials);root.children.at(-1)!.scale.y=.20;
+    // The catalog detail draws all 8 products on two real shelves, with a single label atlas.
   } else if(kind==='pet-furniture-display'){
-    shape(root,[2.35,.48,.95],[0,.24,0],0x669078);shape(root,[2.43,.08,1.01],[0,.52,0],0xf2e3c8);
-    ['pet-bed-dog-nest','pet-house-igloo','pet-scratcher-palm','pet-bed-cat-shell','pet-house-loft','pet-bed-stairs'].forEach((id,i)=>{const m=buildFurnishingModel(id,i<3?'sage':'oak');m.scale.setScalar(.36);m.position.set((i%3-1)*.76,.565,i<3?.19:-.23);root.add(m);});
-    shape(root,[1.9,.05,.30],[0,.875,.40],0xd0b99a);for(const x of [-.89,.89])shape(root,[.035,.34,.035],[x,.70,.40],0x76937c);
-    PET_TOYS.forEach((p,i)=>{const m=createShopToy(p.kind,p.manual);m.scale.setScalar(.67);m.position.set((i%5-2)*.35,.57+Math.floor(i/5)*.34,.40);root.add(m);});
-    for(const [i,p] of FEEDING_MODELS.filter(m=>m.pet==='verdell').entries()){const m=buildFurnishingModel(p.id,'ivory');m.scale.setScalar(.48);m.position.set((i-1.5)*.46,.57,-.42);root.add(m);}
-    sign(root,'ДЛЯ ЖИВОТНЫХ',1.75,.36,2.06,C.paper,textures,materials);
+    const accent=0x78967e;
+    shape(root,[2.35,.25,.95],[0,.125,0],accent);
+    shape(root,[2.30,1.85,.055],[0,1.18,-.43],0xc6d8c6);
+    for(const x of [-1.13,1.13])shape(root,[.07,2.05,.08],[x,1.15,-.38],accent);
+    for(const y of [.29,.88,1.35])shape(root,[2.30,.07,.87],[0,y,-.015],0xf2e3c8);
+    // Fit each display model inside its allotted cell using its actual bounds.
+    const display=(m:THREE.Group,x:number,y:number,z:number,w:number,h:number,d:number)=>{
+      const bounds=new THREE.Box3().setFromObject(m),size=bounds.getSize(new THREE.Vector3());
+      const k=Math.min(w/Math.max(.001,size.x),h/Math.max(.001,size.y),d/Math.max(.001,size.z),1);
+      m.scale.multiplyScalar(k);m.updateMatrixWorld(true);
+      const b=new THREE.Box3().setFromObject(m),center=b.getCenter(new THREE.Vector3());
+      m.position.set(x-center.x,y-b.min.y,z-center.z);root.add(m);
+    };
+    ['pet-bed-dog-nest','pet-house-igloo','pet-scratcher-palm','pet-bed-cat-shell','pet-house-loft','pet-bed-stairs'].forEach((id,i)=>display(buildFurnishingModel(id,i<3?'sage':'oak'),(i%3-1)*.75,.325,i<3?.20:-.22,.67,.49,.37));
+    for(const [i,p] of FEEDING_MODELS.entries())display(buildFurnishingModel(p.id,i<4?'ivory':'sage'),(i%4-1.5)*.55,.915,i<4?.19:-.22,.47,.37,.36);
+    PET_TOYS.forEach((p,i)=>display(createShopToy(p.kind,p.manual),(i%5-2)*.43,1.385,i<5?.19:-.20,.37,.31,.34));
+    shape(root,[2.25,.25,.055],[0,1.92,-.37],accent);
+    sign(root,'АКСЕССУАРЫ',1.92,-.33,2.1,C.paper,textures,materials);root.children.at(-1)!.scale.y=.20;
   } else if(station.action.kind==='console-display'){
     const sku=station.action.sku,ps=sku==='console-ps5',accent=ps?0x305895:0xc65d58;
     shape(root,[2.6,.78,1.02],[0,.39,0],0x394a5a);shape(root,[2.66,.08,1.07],[0,.82,0],0xe7edf1);
@@ -445,7 +461,13 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
     });
     if(!tv){for(const x of [-.95,.95])shape(root,[.035,.95,.045],[x,1.38,-d/2+.065],0x526c79);shape(root,[2.10,.25,.055],[0,1.83,-d/2+.065],0x405766);sign(root,station.name,1.83,-d/2+.106,2.05,C.paper,textures,materials);root.children.at(-1)!.scale.y=.23;}
   } else if(kind==='pet-checkout'){
-    shape(root,[1.75,.94,.80],[0,.47,0],0x588e72);shape(root,[1.82,.10,.85],[0,.99,0],0xf2e3c8);shape(root,[.42,.27,.07],[-.4,1.18,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.18,-.075],0x75a0b2);sign(root,'КАССА',.60,.45,1.30,C.paper,textures,materials);
+    shape(root,[1.75,.94,.80],[0,.47,0],0x588e72);shape(root,[1.82,.10,.85],[0,.99,0],0xf2e3c8);
+    shape(root,[1.69,.09,.04],[0,.15,.41],0x3e6b57);
+    shape(root,[1.59,.08,.045],[0,.85,.42],0xe8cda2);
+    shape(root,[.42,.27,.07],[-.4,1.24,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.24,-.075],0x75a0b2);
+    shape(root,[.065,.13,.065],[-.4,1.09,-.12],0x374a4b);shape(root,[.29,.025,.18],[-.4,1.055,-.12],0x374a4b);
+    shape(root,[.24,.025,.18],[.05,1.057,.18],0x506671);
+    sign(root,'ЛАПКИ · КАССА',.56,.425,1.48,C.paper,textures,materials);root.children.at(-1)!.scale.y=.20;
   } else if(kind==='renovation-checkout'||kind==='electronics-checkout'){
     shape(root,[1.75,.94,.80],[0,.47,0],0x456574);shape(root,[1.82,.10,.85],[0,.99,0],0xe0e9ee);shape(root,[.42,.27,.07],[-.4,1.18,-.12],0x263645);shape(root,[.33,.19,.02],[-.4,1.18,-.075],0x75a0b2);sign(root,'КАССА',.60,.45,1.30,C.paper,textures,materials);
     if(kind==='electronics-checkout'){shape(root,[.24,.025,.18],[.05,1.057,.18],0x506671);}

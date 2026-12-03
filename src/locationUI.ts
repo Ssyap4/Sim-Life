@@ -222,7 +222,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const petCart=new Map<string,number>();
   let petConfirm:{money:number;total:number}|undefined;
   let petPending:{sequence:number;role:CharacterId;total:number;units:number}|undefined;
-  let petReceipt:string|undefined;
+  let petReceipt:string|undefined;let petKey='';
   const petCartProduct=(id:string)=>petFoodProduct(id)??toyProduct(id)??PURCHASABLE_FURNITURE.find(p=>p.category==='pets'&&p.id===id);
   const petCartTotal=()=>[...petCart].reduce((sum,[id,n])=>sum+(petCartProduct(id)?.price??0)*n,0);
   const petCartUnits=()=>[...petCart.values()].reduce((sum,n)=>sum+n,0);
@@ -234,12 +234,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let salonSearch='',salonPage=0,portfolioSearch='',portfolioPage=0;
   function marketStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.pantry,s.world.sequence[role],s.world.picnic,getWorld().marketQueueBusy(),s.foodTastes?.[role]?.favorites??[]]);}
   function impulseStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.world.electronics,s.furnishing.placed,s.furnishing.stored,s.furnishing.orders,s.ledger.at(-1)?.id,role]);}
+  function petStateKey(s:GameState){return JSON.stringify([current?.id,s.money,s.petFood,s.pets.verdell.foodPreferences,s.pets.simba.foodPreferences,s.pets.verdell.ownedToys,s.pets.simba.ownedToys,s.world.sequence[role],petReceipt,petPending,role]);}
   function draw() {
     if (!state || !current || panel.hidden) return;
     const station = current;
     const place = state;
     if(station.action.kind==='shelf'||station.action.kind==='checkout')marketKey=marketStateKey(place);
     if(location==='electronics')impulseKey=impulseStateKey(place);
+    if(location==='petshop')petKey=petStateKey(place);
     const header = element('div', 'actions-head');
     const mini=station.id==='alina-car';
     if(station.action.kind==='car'&&(mini?place.world.miniDriver||role!=='alina':place.world.carDriver))carPage='destinations';
@@ -732,9 +734,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       for(const p of PET_SHOP_FOOD.filter(p=>p.pet===pet&&p.id.includes('-'+form+'-'))){
         const pref=place.pets[pet].foodPreferences?.[p.id],n=petCart.get(p.id)??0;
         const reserved=[...petCart].reduce((sum,[id,count])=>{const f=petFoodProduct(id);return sum+(f?.pet===pet?f.refills*count:0);},0);
-        const card=element('div','impulse-product');
-        card.append(element('strong','',p.name+' · '+formatRub(p.price)),element('small','',petFoodBenefit(p)+' · '+(pref===undefined?'Вкус ещё неизвестен':FOOD_REACTIONS[pref])),button(n?'Добавить ещё · '+n+' в корзине':'В корзину',()=>petCartChange(p.id,1),!!petPending||place.petFood[pet]+reserved+p.refills>50));
-        if(n)card.append(button('Убрать одну упаковку',()=>petCartChange(p.id,-1),!!petPending));options.append(card);
+        const card=element('div','impulse-product pet109-product');
+        card.append(element('strong','',p.name),element('small','pet109-price',formatRub(p.price)+' / уп.'+(n?' · '+n+' в корзине':'')),element('small','',petFoodBenefit(p)+' · '+(pref===undefined?'Вкус ещё неизвестен':FOOD_REACTIONS[pref])),button(n?'Добавить ещё':'В корзину',()=>petCartChange(p.id,1),!!petPending||place.petFood[pet]+reserved+p.refills>50));
+        if(n)card.append(button('− 1 упаковка',()=>petCartChange(p.id,-1),!!petPending));options.append(card);
       }
     } else if(kind==='pet-furniture-display'){
       const furniture=fold('pet-furniture','Лежанки, миски и аксессуары',true);
@@ -745,14 +747,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       const toys=fold('pet-toys','Игрушки',true);
       for(const p of PET_TOYS){const owned=toyOwned(place.pets[p.pet],p.id),n=petCart.get(p.id)??0;const card=element('div','impulse-product');card.append(element('strong','',(p.pet==='simba'?'🐈 ':'🐕 ')+p.name+' · '+formatRub(p.price)),element('small','',p.description),button(owned?'Уже дома':n?'Убрать из корзины':'В корзину',()=>petCartChange(p.id,n?-1:1),owned||!!petPending));toys.append(card);}
     } else if(kind==='pet-checkout'){
-      if(petReceipt)options.append(element('strong','impulse-receipt',petReceipt));
+      if(petReceipt)options.append(element('strong','impulse-receipt',petReceipt),element('small','','Товары дома. Остаток: '+formatRub(place.money)));
       const total=petCartTotal(),units=petCartUnits();
       if(!units)options.append(element('small','','Корзина пуста. Выбери товары на витринах.'));
-      for(const [id,n] of petCart){
-        const p=petCartProduct(id);if(!p)continue;
-        const row=element('div','impulse-product');
-        row.append(element('strong','',p.name+' ×'+n+' · '+formatRub(p.price*n)),button('− 1',()=>petCartChange(id,-1),!!petPending),button('Убрать',()=>petCartChange(id,-n),!!petPending));options.append(row);
-      }
       if(units){
         options.append(element('strong','','Итого: '+formatRub(total)),element('small','','Семейный бюджет: '+formatRub(place.money)+' → '+formatRub(place.money-total)));
         if(petPending)options.append(element('small','','Подтверждаем оплату…'));
@@ -761,7 +758,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           options.append(element('strong','',changed?'Бюджет изменился — проверь сумму':'Подтверди покупку на '+formatRub(q.total)),
             button('Подтвердить оплату',()=>{if(petPending)return;petPending={sequence:place.world.sequence[role],role,total:q.total,units};if(!send({type:'pet_cart_pay',lines:[...petCart].map(([id,quantity])=>({id,quantity})),sequence:petPending.sequence,expectedMoney:q.money,expectedTotal:q.total}))petPending=undefined;draw();},changed||place.money<total),
             button('Отмена',()=>{petConfirm=undefined;draw();}));
-        }else options.append(button('Перейти к оплате',()=>{petConfirm={money:place.money,total};draw();},place.money<total),button('Очистить корзину',()=>{petCart.clear();petConfirm=undefined;draw();}));
+        }else options.append(button('Перейти к оплате',()=>{petConfirm={money:place.money,total};draw();panel.scrollTop=0;},place.money<total),button('Очистить корзину',()=>{petCart.clear();petConfirm=undefined;draw();}));
+      }
+      for(const [id,n] of petCart){
+        const p=petCartProduct(id);if(!p)continue;
+        const row=element('div','impulse-product pet109-product');
+        row.append(element('strong','',p.name),element('small','pet109-price',n+' шт. · '+formatRub(p.price*n)),button('− 1',()=>petCartChange(id,-1),!!petPending),button('Убрать',()=>petCartChange(id,-n),!!petPending));options.append(row);
       }
     } else if(station.action.kind==='console-display'){
       const sku=station.action.sku,m=CONSOLES[sku],owned=consoleOwned(place,sku);
@@ -1121,7 +1123,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(walker&&place.world.places[walker]==='park'){const stats=place.world.parkDog?.agility;options.append(element('strong','','🐾 Полоса препятствий'),element('small','',stats?'Самостоятельно: '+stats.independent+' из '+stats.attempts+' · '+(stats.last?DOG_AGILITY[stats.last.action].name+' — '+(stats.last.independent?'сам':'с подсказкой'):''):'Тренируй знакомые команды на четырёх препятствиях.'));for(const action of AGILITY_ACTIONS){const d=DOG_AGILITY[action];options.append(button(d.name+' · «'+d.cue+'»',()=>{if(send({type:'local_activity',station:station.id,action}))close();},!agilityReady(place.pets.verdell)),element('small','','Уверенность: '+agilityConfidence(place.pets.verdell,action)+'%'));}}
     }
     if(location==='petshop'&&['pet-food-display','pet-furniture-display'].includes(kind)){
-      options.prepend(button('К кассе · '+petCartUnits()+' шт. · '+formatRub(petCartTotal()),()=>{if(send({type:'approach',place:'petshop',station:'pet-cash'}))close();},!!petPending));
+      const quick=button('К кассе · '+petCartUnits()+' шт. · '+formatRub(petCartTotal()),()=>{if(send({type:'approach',place:'petshop',station:'pet-cash'}))close();},!!petPending);
+      quick.classList.add('pet109-quick');options.prepend(quick);
     }
     if(location==='electronics'&&['electronics-display','speaker-display','vacuum-display','console-display'].includes(kind)){
       let card:HTMLDivElement|undefined;for(const child of [...options.children]){if(child.tagName==='STRONG'){card=element('div','impulse-product');options.insertBefore(card,child);}if(card)card.append(child);}
@@ -1185,7 +1188,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       }
       if(impulsePending&&next.ledger.some(e=>e.id>impulsePending!.id&&e.actor===impulsePending!.role&&e.kind==='expense'&&e.category==='electronics'&&e.label===impulsePending!.label&&e.amount===impulsePending!.price)){impulseReceipt='Оплачено · '+impulsePending.label;impulsePending=undefined;getWorld().impulseReceipt();consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;}
       if(petPending&&next.ledger.some(e=>e.actor===petPending!.role&&e.kind==='expense'&&e.category==='pets'&&e.label==='Лапки · '+petPending!.units+' шт. · #'+petPending!.sequence&&e.amount===petPending!.total)){
-        petReceipt='Оплачено · '+formatRub(petPending.total);petPending=undefined;petConfirm=undefined;petCart.clear();
+        petReceipt='Оплачено · '+formatRub(petPending.total);petPending=undefined;petConfirm=undefined;petCart.clear();if(location==='petshop')getWorld().impulseReceipt();
       }
       const newCatch=location==='lake'&&next.world.lake?.[role]?.catch&&!state?.world.lake?.[role]?.catch;
       state = next;
@@ -1196,6 +1199,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(current?.action.kind==='renovation-home'||current?.action.kind==='renovation-display'||current?.action.kind==='renovation-checkout'){const key=JSON.stringify([next.world.renovation,next.money,next.world.sequence[role],current.id,renovationPreview?.spot?[next.furnishing.placed,next.furnishing.soldFixtures]:null]);if(key===renovationKey)return;renovationKey=key;}
       if(current?.action.kind==='shelf'||current?.action.kind==='checkout'){if(marketKey===marketStateKey(next))return;}
       if(location==='electronics'&&current&&impulseKey===impulseStateKey(next))return;
+      if(location==='petshop'&&current&&petKey===petStateKey(next))return;
       draw();
     },
     gardenPurchased() { gardenUI.purchased(); draw(); },
