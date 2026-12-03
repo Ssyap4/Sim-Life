@@ -23,6 +23,7 @@ const C = {
 
 const bedsideShade = new THREE.CylinderGeometry(.13, .23, .24, 12);
 
+export const bedsideGlow = new THREE.MeshStandardMaterial({color:0xf5dfbd,emissive:0xffc078,emissiveIntensity:0,roughness:.92});
 const officeLamp = new THREE.MeshStandardMaterial({
   color: 0xe7c58f, emissive: 0xffb968, emissiveIntensity: .33, roughness: .9,
 });
@@ -484,7 +485,7 @@ export function buildPersonalFurniture(scene: THREE.Scene,
     part(nightstand, [.11, .028, .025], [0, .414, .32], C.brass, 'soft', false, 'metal');
     const lamp = index === 0 ? C.terracotta : C.moss;
     round(nightstand, .11, .31, [0, .735, -.065], lamp, 'ceramic');
-    part(nightstand, [1, 1, 1], [0, .99, -.065], C.linen, bedsideShade);
+    const shade=part(nightstand, [1, 1, 1], [0, .99, -.065], C.linen, bedsideShade);shade.material=bedsideGlow;shade.name='Bedside decorative shade';
     batchRigidParts(nightstand, true);
     polishFurniture(nightstand,false);
     scene.add(nightstand);

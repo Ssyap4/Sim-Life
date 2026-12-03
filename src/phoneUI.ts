@@ -41,6 +41,7 @@ import { hapticsEnabled, setHapticsEnabled, subtleHaptic } from './mobileHaptics
 import {vacuumItem,vacuumState,type VacuumCommand} from './shared/vacuum';
 import {VACUUM_MODELS,type VacuumSku} from './shared/vacuumCatalog';
 import {DUST_ROOMS,initialDust,cleanliness,dustStage,type DustRoomId} from './shared/homeDust';
+import {CLEANING_PRICE,cleaningDenial,cleaningRoom,type CleaningCommand} from './shared/cleaning';
 import {speakerItems,speakerDevice,type SpeakerCommand,type SpeakerAction} from './shared/speaker';
 import {SPEAKER_MODELS,MUSIC_GENRES,trackInfo,type SpeakerSku,type MusicGenre} from './shared/speakerCatalog';
 import {roomAt} from './shared/homeDust';
@@ -63,7 +64,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   travelToCenter: () => boolean, sendCareer: (command: CareerCommand) => boolean, vote: (enabled: boolean) => boolean,
   social: {suggest:(group:SocialGroup,id?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
   openFurnishing:()=>void, setAutonomy:(mode:AutonomyMode)=>boolean,
-  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
+  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand|CleaningCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
     <header class="phone-header">
       <button type="button" data-phone-back aria-label="Назад" hidden>‹</button>
@@ -102,7 +103,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   let profileRole:CharacterId='vlad',profileKey='',profileCollection:boolean|'taste'=false;
   let healthTab:'me'|'verdell'|'simba'='me';let wellnessTab:'visit'|'passes'|'training'='visit';let spaTab:'visit'|'programs'|'procedures'='visit';let spaKey='',speakerKey='',fitnessKey='',healthKey='',consoleKey='',barberKey='';
   let audioUnsubscribe:(()=>void)|undefined;
-  let gameSettingsKey='',confirmReset=false,confirmCheats=false;
+  let gameSettingsKey='',confirmReset=false,confirmCheats=false,confirmCleaning=false,cleaningPending=false;
   const alarmTimes=new Map<number,string>();
   const expandedSpeakers=new Map<number,boolean>();
   let calendarDate: HTMLElement | null = null;
@@ -170,7 +171,10 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(app==='holidays'||app==='hobbies'||app==='events')familyLifeUI.render(state,role,app);
     if (app && billingApps.has(app)) billing.renderPage(state, app as BillingApp);
     if (app === 'education') education.render(state, role);
-    if (app === 'career') career.render(state,role,time);
+    if (app === 'career') {
+        try{career.render(state,role,time);}
+        catch(error){console.error('Career page render failed',error);career.open();const card=block('Не удалось открыть карьеру','Прогресс сохранён. Можно повторить попытку или закрыть телефон.');const retry=document.createElement('button');retry.type='button';retry.textContent='Повторить';retry.onclick=()=>refresh(true);card.append(retry);info.replaceChildren(card);}
+      }
     if(app==='consoles'){
       const key=JSON.stringify([role,state.money,state.consoleLibrary,state.furnishing.placed,state.furnishing.stored,state.world.places[role]]);
       if(key!==consoleKey){consoleKey=key;const scroll=info.scrollTop;const cards=[];
@@ -352,7 +356,19 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
           const b=document.createElement('button');b.type='button';b.textContent='Убрать роботом';b.disabled=v.mode==='cleaning';b.onclick=()=>{vacuumControl?.({type:'vacuum_control',action:'start',room:DUST_ROOMS[i].id});};card.append(b);
         }
       }
-      info.replaceChildren(intro,robot,...cards);info.scrollTop=scroll;
+      const visit=state.cleaning,activeVisit=visit&&visit.phase!=='finished';
+      if(activeVisit)cleaningPending=false;
+      const clean=block('🧹 Клининг на дом',activeVisit?({waiting:'Специалист в пути',walking:'Идёт в комнату: '+(cleaningRoom(visit)?.label??''),cleaning:'Убирает: '+(cleaningRoom(visit)?.label??''),leaving:'Уборка завершена, специалист уходит'}[visit.phase as 'waiting'|'walking'|'cleaning'|'leaving']):'Специалист придёт домой со своим инвентарём. Все 10 комнат · '+formatRub(CLEANING_PRICE));
+      clean.dataset.cleaningCard='';
+      if(activeVisit){const progress=document.createElement('progress');progress.max=DUST_ROOMS.length;progress.value=visit.done.length;progress.style.width='100%';clean.append(progress,document.createTextNode('Убрано: '+visit.done.length+'/'+DUST_ROOMS.length));}
+      else{
+       if(visit?.phase==='finished')clean.append(document.createTextNode('Последняя уборка: '+visit.done.length+' из '+DUST_ROOMS.length+(visit.skipped.length?' · возврат за недоступные комнаты':' · всё готово')));
+       const reason=cleaningDenial(state,role);if(reason)clean.append(document.createTextNode(reason));
+       const b=document.createElement('button');b.type='button';b.dataset.cleaningOrder='';b.disabled=!!reason||cleaningPending;b.textContent=confirmCleaning?'Подтвердить оплату · '+formatRub(CLEANING_PRICE):'Вызвать клининг';
+       b.onclick=()=>{if(confirmCleaning){if(vacuumControl?.({type:'cleaning_order'})){cleaningPending=true;confirmCleaning=false;b.disabled=true;close();}}else{confirmCleaning=true;refresh(true);}};clean.append(b);
+       if(confirmCleaning){const cancel=document.createElement('button');cancel.type='button';cancel.textContent='Отмена';cancel.onclick=()=>{confirmCleaning=false;refresh(true);};clean.append(cancel);}
+      }
+      info.replaceChildren(intro,clean,robot,...cards);info.scrollTop=scroll;
     }
     if(app==='feed'){
       const phone=electronicsModel(state,role,'phone');
@@ -553,8 +569,8 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(next==='furnishing'){close();openFurnishing();return;}
     const view=read();
     if (!view) return;
-    cancelWellnessPurchase();wellnessTab='visit';spaTab='visit';healthTab='me';clearRefresh();closeApps();
-    audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
+    cancelWellnessPurchase();confirmCleaning=false;cleaningPending=false;wellnessTab='visit';spaTab='visit';healthTab='me';clearRefresh();closeApps();
+    audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;root.dataset.app=next??'';gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
     if (next === 'education') education.open(educationView, room, materialId,skillId);
     if (next === 'career') career.open();
     root.hidden=false;
@@ -582,7 +598,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     if(next==='career'||next==='education')root.dispatchEvent(new CustomEvent('soh-guide',{bubbles:true,detail:next==='career'?'career':'academy'}));
   }
 
-  function close() { cancelWellnessPurchase();clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;closeApps(); root.hidden=true; app=null; }
+  function close() { cancelWellnessPurchase();clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;root.hidden=true; app=null;delete root.dataset.app;closeApps(); }
   const launcher=createPhoneLauncher(grid,id=>show(id),()=>{back.hidden=!launcher.hasContext();refresh(true);});
   function goBack(){if(app!==null){show(null);return;}if(launcher.back()){back.hidden=!launcher.hasContext();refresh(true);}else close();}
   back.addEventListener('click',goBack);

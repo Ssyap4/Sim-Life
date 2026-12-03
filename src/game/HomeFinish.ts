@@ -70,21 +70,43 @@ export function batchPassageFinishes(parent:THREE.Group):void{
 }
 
 function wallArtMap(){
- return paintedMap('home-rear-gallery-061',512,256,ctx=>{
+ return paintedMap('home-rear-gallery-118',512,256,ctx=>{
   for(let i=0;i<2;i++){
-   const x=i*256;
-   ctx.fillStyle='#594534';ctx.fillRect(x,0,256,256);
-   ctx.fillStyle='#ebdfcb';ctx.fillRect(x+8,8,240,240);
-   ctx.fillStyle=i?'#b8c2ad':'#c3d1c5';ctx.fillRect(x+23,23,210,210);
+   const x=i*256;ctx.save();ctx.translate(x,0);
+   ctx.fillStyle='#594534';ctx.fillRect(0,0,256,256);
+   ctx.fillStyle='#ebdfcb';ctx.fillRect(8,8,240,240);
+   ctx.beginPath();ctx.rect(23,23,210,210);ctx.clip();
    const sky=ctx.createLinearGradient(0,23,0,233);
-   sky.addColorStop(0,i?'#e1ccac':'#c7ddd5');sky.addColorStop(1,i?'#b2a68a':'#a3b9ab');
-   ctx.fillStyle=sky;ctx.fillRect(x+23,23,210,210);
-   ctx.fillStyle=i?'#f0dfab':'#f7ead0';ctx.beginPath();ctx.arc(x+161,72,24,0,Math.PI*2);ctx.fill();
-   for(const [y,color,offset] of [[135,'#8eaa91',0],[167,'#6e9178',19],[198,'#486f5b',-16]] as const){
-    ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+23,y+18);ctx.quadraticCurveTo(x+70,y-65+offset,x+128,y+8);ctx.quadraticCurveTo(x+185,y-45-offset,x+233,y+2);ctx.lineTo(x+233,233);ctx.lineTo(x+23,233);ctx.closePath();ctx.fill();
-   }
+   sky.addColorStop(0,i?'#adcbd6':'#b7d5da');sky.addColorStop(1,i?'#e7d8b8':'#e0cba6');
+   ctx.fillStyle=sky;ctx.fillRect(23,23,210,210);
+   if(i){
+    const sea=ctx.createLinearGradient(0,116,0,233);sea.addColorStop(0,'#719eae');sea.addColorStop(1,'#276a76');ctx.fillStyle=sea;ctx.fillRect(23,116,210,117);
+    ctx.fillStyle='#f6dc9f';ctx.beginPath();ctx.arc(168,82,22,0,Math.PI*2);ctx.fill();
+    for(let n=0;n<22;n++){ctx.strokeStyle=n%3?'#d2e0d788':'#f8e6ba99';ctx.lineWidth=1+n*.08;ctx.beginPath();const y=121+n*5;ctx.moveTo(23,y);ctx.quadraticCurveTo(100,y+Math.sin(n)*7,233,y-2);ctx.stroke();}
+    ctx.fillStyle='#a6947d';ctx.beginPath();ctx.moveTo(23,174);ctx.lineTo(66,196);ctx.lineTo(96,233);ctx.lineTo(23,233);ctx.fill();
+   }else{
+    const peaks=[[23,178],[61,120],[82,151],[137,59],[177,132],[193,109],[233,174],[233,233],[23,233]];
+    ctx.fillStyle='#627e8e';ctx.beginPath();peaks.forEach(([x,y],j)=>j?ctx.lineTo(x,y):ctx.moveTo(x,y));ctx.closePath();ctx.fill();
+    ctx.fillStyle='#e8eee8';ctx.beginPath();ctx.moveTo(137,59);ctx.lineTo(167,112);ctx.lineTo(145,102);ctx.lineTo(130,123);ctx.lineTo(114,99);ctx.closePath();ctx.fill();
+    for(const [y,color] of [[180,'#6e9081'],[203,'#456f60']] as const){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(23,y);ctx.quadraticCurveTo(81,y-34,130,y+4);ctx.quadraticCurveTo(181,y-24,233,y);ctx.lineTo(233,233);ctx.lineTo(23,233);ctx.fill();}
+   }ctx.restore();
   }
  });
+}
+export function bedroomLandscape(parent:THREE.Group){
+ const root=new THREE.Group();root.name='Bedroom mountain lake artwork';
+ const map=paintedMap('bedroom-mountain-lake-118',512,288,c=>{
+  const sky=c.createLinearGradient(0,0,0,180);sky.addColorStop(0,'#8eb6cb');sky.addColorStop(1,'#f3d9b2');c.fillStyle=sky;c.fillRect(0,0,512,288);
+  for(const [base,col,pts] of [[164,'#8da6b0',[[0,122],[68,64],[125,130],[212,40],[282,123],[355,78],[440,128],[512,80]]],[190,'#577886',[[0,158],[82,107],[152,170],[255,53],[337,157],[401,111],[512,164]]]] as const){c.fillStyle=col;c.beginPath();c.moveTo(0,base);for(const [x,y] of pts)c.lineTo(x,y);c.lineTo(512,base);c.closePath();c.fill();}
+  c.fillStyle='#e9eeeb';c.beginPath();c.moveTo(255,53);c.lineTo(294,105);c.lineTo(266,94);c.lineTo(245,116);c.lineTo(229,86);c.closePath();c.fill();
+  const water=c.createLinearGradient(0,175,0,288);water.addColorStop(0,'#8fb3ad');water.addColorStop(1,'#366d72');c.fillStyle=water;c.fillRect(0,175,512,113);
+  for(let i=0;i<30;i++){const y=180+i*3.5,x=(i*67)%512;c.fillStyle=i%3?'#d2e1cd66':'#e8c89b88';c.fillRect(x,y,42+i*2,1.3);}
+  for(const side of [-1,1])for(let i=0;i<8;i++){const x=side<0?i*14:512-i*15,base=284-i*4,h=42+(i*17)%65;c.fillStyle=i%2?'#254f49':'#38645a';c.beginPath();c.moveTo(x,base-h);c.lineTo(x-17,base);c.lineTo(x+17,base);c.closePath();c.fill();}
+ });
+ const frame=new THREE.Mesh(cube,finish(0x5e4433,'wood'));frame.scale.set(1.95,1.12,.055);root.add(frame);
+ panel(root,[0,0,.033],[1.84,1.02],map,0x829eaa);
+ root.traverse(o=>{if(o instanceof THREE.Mesh)o.raycast=()=>{};});
+ parent.add(root);return root;
 }
 /** Architectural details stay on the existing wall, not in the furnishing grid. */
 export function addRearFinish(parent:THREE.Group){

@@ -165,7 +165,8 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
  return done(next,'Приехали вместе в «Добрый доктор»');
 }
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
-export const worldMessages = new Set(['salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
+import {orderCleaning} from '../src/shared/cleaning';
+export const worldMessages = new Set(['cleaning_order','salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
   'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
@@ -343,6 +344,10 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const next=structuredClone(source);next.money-=product.price;next.petFood[product.pet]+=product.refills;
     const queue=next.pets[product.pet].foodQueue??=[];for(let i=0;i<product.refills;i++)queue.push(product.id);
     addLedger(next,role,'expense','pets',product.price,product.name);return done(next,'Куплено: '+product.name);
+  }
+  if(command.type==='cleaning_order'){
+    const next=structuredClone(source),error=orderCleaning(next,role);
+    return error?fail(error):done(next,'Клининг заказан · специалист скоро придёт');
   }
   if(command.type==='vacuum_control'){
     if(!['start','stop','return','auto'].includes(String(command.action)))return fail('Неизвестное действие');

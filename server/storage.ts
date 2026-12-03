@@ -75,6 +75,7 @@ import { initialHappiness, validHappiness, protectNeeds } from '../src/shared/ha
 import {validEmotionalHistory} from '../src/shared/emotions';
 import {validHealth} from '../src/shared/health';
 import {initialDust,validDust} from '../src/shared/homeDust';
+import {validCleaning} from '../src/shared/cleaning';
 import {migrateSpeakerMounts} from '../src/shared/speakerPlacement';
 import {validSpeakers} from '../src/shared/speaker';
 import {validVacuum} from '../src/shared/vacuum';
@@ -130,6 +131,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.health!==undefined&&!validHealth(state.health))return false;
   if(state.consoleLibrary!==undefined&&!validConsoleLibrary(state.consoleLibrary))return false;
   if(state.homeDust!==undefined&&!validDust(state.homeDust))return false;
+  if(state.cleaning!==undefined&&!validCleaning(state.cleaning))return false;
   if(state.kitchenWindowOpen!==undefined&&typeof state.kitchenWindowOpen!=='boolean')return false;
   if(state.kitchenCurtainsClosed!==undefined&&typeof state.kitchenCurtainsClosed!=='boolean')return false;
   if (state.emotionalEvents !== undefined && !validEmotionalHistory(state.emotionalEvents)) return false;

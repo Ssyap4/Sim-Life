@@ -640,6 +640,7 @@ export type WorldCommand =
   | import('./speaker').SpeakerCommand
   | {type:'vacuum_buy';sku:import('./vacuumCatalog').VacuumSku}
   | import('./vacuum').VacuumCommand
+  | import('./cleaning').CleaningCommand
   | {type:'renovation_sample';sku:string}
   | {type:'renovation_light';room:import('./renovation').RoomId;mode:'auto'|'off'|'soft'|'warm'}
   | {type:'renovation_lamp_order';sku:string;room:import('./renovation').RoomId;x:number;z:number;sequence:number}

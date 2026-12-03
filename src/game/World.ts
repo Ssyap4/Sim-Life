@@ -1,3 +1,5 @@
+import {CleanerNPC} from './CleanerNPC';
+import {bedsideGlow} from './InteriorArt';
 import {IMPULSE_RECEIPT_SECONDS,impulseReceiptPhase,impulseReceiptTarget} from './ImpulseCheckout107';
 import type {ImpulseDemoSelection} from './ImpulseDemo107';
 import {marketBasket,marketReachTarget,disposeMarketProp} from './MarketProps106';
@@ -378,6 +380,7 @@ export class World {
   private tennisStarted:number|null=null;
   private readonly pairStages = new Map<CharacterId,{ arrived:boolean; active:boolean; playing:boolean; action:string; giftClock?:ActiveVisualClock }>();
   private readonly dustArt = new DustArt(this.homeScene);
+  private readonly cleaner = new CleanerNPC(this.homeScene);
   private readonly homeEffects = new HomeEffects(this.homeScene);
   private readonly kitchenEffects = buildCookingStation(this.homeScene);
   private kitchenCooking = false;
@@ -2589,7 +2592,7 @@ export class World {
     (this.scene.background as THREE.Color).copy(sky);
     if(this.scene.fog)this.scene.fog.color.copy(sky);
     const lampLevel=this.place==='home'?THREE.MathUtils.clamp(mix(begin.glow,end.glow)/1.36,0,1):0;
-    this.lampNight=lampLevel;
+    this.lampNight=lampLevel;bedsideGlow.emissiveIntensity=lampLevel*.85;
     const stableHome=this.place==='home'&&this.lightingExperiment!=='baseline';
     this.roomGlow.intensity=stableHome&&lampLevel<=.04?0:lampLevel*12;
     this.roomGlow.visible=stableHome||lampLevel>.04;
@@ -4078,7 +4081,11 @@ export class World {
     if(this.household){
       this.neighborMinute+=dt*GAME_MINUTES_PER_REAL_SECOND;
       const visit=courierVisit(this.household.world,this.neighborMinute);
-      if(this.place==='home')this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
+      if(this.place==='home'){
+        this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
+        this.cleaner.update(this.household.cleaning,this.visualSeconds);
+        if(this.cleaner.root.visible)this.neighborBodies.push({position:{x:this.cleaner.root.position.x,z:this.cleaner.root.position.z},clearance:.62,person:true,moving:this.household.cleaning?.phase==='walking'||this.household.cleaning?.phase==='leaving'});
+      }
       else if(this.place==='district')this.neighborBodies=this.neighbors.update(this.neighborMinute,this.camera,visit?COURIER_INDEX:-1,visit??undefined);
       else if(this.place==='park')this.neighborBodies=[];
     }
@@ -4233,7 +4240,7 @@ export class World {
       const gate=HOME_YARD.gate;
       const near=(p:Point)=>Math.hypot(p.x-gate.x,p.z-gate.z)<1.65;
       const courier=this.household?courierVisit(this.household.world,this.neighborMinute):null;
-      const open=Object.values(this.actors).some(a=>a.root.visible&&near(a.root.position))||Boolean(courier?.place==='home'&&near(courier));
+      const open=Object.values(this.actors).some(a=>a.root.visible&&near(a.root.position))||Boolean(courier?.place==='home'&&near(courier))||(this.cleaner.root.visible&&near(this.cleaner.root.position));
       this.extensions.gateLeaf.rotation.y=THREE.MathUtils.damp(this.extensions.gateLeaf.rotation.y,open?1.43:0,9,dt);
     }
     if (this.place === 'home' && this.entryLeaf) {
@@ -4241,7 +4248,7 @@ export class World {
       const nearEntrance = (object: THREE.Object3D) => object.visible &&
         Math.abs(object.position.x - x) < width / 2 + .25 && Math.abs(object.position.z - z) < 1.82;
       const open = nearEntrance(this.actors.vlad.root) || nearEntrance(this.actors.alina.root) ||
-        nearEntrance(this.pets.verdell.root) || nearEntrance(this.pets.simba.root);
+        nearEntrance(this.pets.verdell.root) || nearEntrance(this.pets.simba.root) || nearEntrance(this.cleaner.root);
       this.entryLeaf.position.x = THREE.MathUtils.damp(this.entryLeaf.position.x, x - (open ? width + .07 : 0), 14, dt);
     }
     for (const [role, prep] of this.preparations) {
@@ -4627,6 +4634,14 @@ export class World {
       if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
       if(this.place==='resort'&&v==='lounger'){const x=this.localRole==='vlad'?-1.6:1;this.controls.target.set(x,.55,11.65);this.camera.position.set(x+2.8,4.95,15.05);this.camera.lookAt(this.controls.target);}
       if(this.place==='resort'&&v==='craft-contact'){const actor=this.actors[this.localRole];const target=actor.bodyPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.75,0));this.controls.target.copy(target);this.camera.position.copy(target).add(new THREE.Vector3(2.7,2.5,3.8));this.camera.lookAt(target);}
+    }
+    if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('home118QA')==='1'){
+      const v=this.canvas.dataset.home118View;
+      const views:Record<string,{target:[number,number,number];eye:[number,number,number]}>={bed:{target:[-7.5,1.3,-5.7],eye:[-3.8,4.0,-2.8]},lamps:{target:[-6.97,.85,-6.2],eye:[-5.0,3.8,-2.7]},desk:{target:[7.2,1.55,-6.8],eye:[7.3,3.25,-2.7]},spare:{target:[-9.15,1.65,.25],eye:[-5.6,2.7,.45]},wing:{target:[15.1,1.4,.65],eye:[9.6,6.8,3.7]}};
+      const view=v?views[v]:undefined;
+      if(view){this.controls.target.set(...view.target);this.camera.position.set(...view.eye);this.camera.lookAt(this.controls.target);}
+      if(v==='cleaner'&&this.cleaner.root.visible){const p=this.cleaner.root.position;this.controls.target.set(p.x,.92,p.z);this.camera.position.set(p.x+2.3,2.8,p.z+3.1);this.camera.lookAt(this.controls.target);}
+      this.canvas.dataset.cleaningQA=JSON.stringify({visible:this.cleaner.root.visible,phase:this.household?.cleaning?.phase,position:this.cleaner.root.position.toArray(),glow:bedsideGlow.emissiveIntensity});
     }
     if(this.cameraQA&&this.place==='home'&&this.canvas.dataset.parkingQA){const mini=this.canvas.dataset.parkingQA==='mini';this.controls.target.set(mini?17.15:15.65,.72,8.63);this.camera.position.set(mini?13.5:15.65,mini?4.8:10.4,mini?3.8:-4.7);this.camera.lookAt(this.controls.target);this.canvas.dataset.parkingVisible=JSON.stringify({family:this.familyCar.visible,mini:this.miniCar.visible});}
     if(this.cameraQA&&this.place==='dev-studio'&&this.canvas.dataset.devStudioView){

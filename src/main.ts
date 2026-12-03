@@ -309,7 +309,7 @@ const timePanelEl = document.querySelector<HTMLDivElement>('#time-panel')!;
 const statusEl = document.querySelector<HTMLDivElement>('#status')!;
 const messageEl = document.querySelector<HTMLDivElement>('#message')!;
 const notifications=createNotifications(messageEl,document.querySelector<HTMLElement>('#notice-history')!,document.querySelector<HTMLButtonElement>('#notice-bell')!,target=>{
-  actionsEl.hidden=true;locationUI.close();computer.close();phone.close();
+  actionsEl.hidden=true;locationUI.close();computer.close();phone.close();skillsPanel.close();furnishing.close();toggleNeeds(false);
   if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else if(target==='skills')skillsPanel.open();else if(target==='map')locationUI.openMap();else phone.open(target);
 });
 const noticeQuietOverlays = ['#phone-overlay', '#computer-overlay', '#needs-panel', '#skills-overlay', '#map-panel', '#location-panel', '#actions']

@@ -32,3 +32,8 @@
  #app .needs-panel{left:50%;width:calc(100% - max(16px,env(safe-area-inset-left,0px) + env(safe-area-inset-right,0px) + 8px));padding:0 10px 8px}
  #app #needs-content .need-row{grid-template-columns:minmax(0,1fr) minmax(28px,0.75fr) 38px;gap:5px}
 }
+
+/* Completion notices remain in history, not on top of the career controls. */
+#app:has(#phone-overlay[data-app="career"]:not([hidden])) #message.notice-stack{visibility:hidden;pointer-events:none}
+#app:has(#phone-overlay[data-app="career"]:not([hidden])) #message.notice-stack *{pointer-events:none}
+#app #phone-overlay[data-app="career"] .phone-header{position:relative;flex:none;z-index:3;touch-action:manipulation}

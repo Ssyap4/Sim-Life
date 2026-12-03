@@ -80,6 +80,7 @@ export interface GameState {
   gifts?: import('./gifts').GiftStock;
   vladCare?: import('./vanity').VanityState;
   homeDust?: HomeDust;
+  cleaning?: import('./cleaning').CleaningVisit;
   vacuum?: import('./vacuum').VacuumState;
   speakers?: import('./speaker').SpeakerState;
   version: 2;

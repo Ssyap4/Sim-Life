@@ -217,7 +217,6 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     const signature = JSON.stringify([page,offerFilter,clientView,productView,salonView,studioView,role==='alina'?state.salon:undefined,salonPortfolioPage,salonPortfolioQuery,expandedMarket,productChoices,customTab,genre,scale,customFeature,customPrice,customPage,portfolioFilter,portfolioSort,platform,predecessor,confirmed,historyCareer,person,now,role,time,state.education.characters[role],state.activeShifts[role],
       Object.values(state.careers.residents).map(member=>Boolean(member.shift)),state.flagship[role],state.money]);
     if (prior === signature||salonView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-salon-portfolio-search')||studioView&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-dev-studio-name')||productView&&customTab&&root.contains(document.activeElement)&&document.activeElement?.hasAttribute('data-custom-product-name')) return;
-    prior = signature;
     const scroll = root.scrollTop;
     const section = node('section','','career-phone');
     const tabs = node('nav','','career-tabs');
@@ -586,7 +585,7 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
       section.append(staff);
     }
     root.replaceChildren(section);
-    root.scrollTop = scroll;
+    root.scrollTop = scroll;prior=signature;
   }
   return { render, open(){prior='';confirmed='';offerFilter='available';careerExpanded.clear();historyCareer=undefined;page='projects';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
 }
