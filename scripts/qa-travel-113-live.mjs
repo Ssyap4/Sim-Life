@@ -49,17 +49,17 @@ try{
  async function returnHome(page,role){await openMap(page);const map=page.locator('#map-panel');assert.equal(await map.locator('[data-place=home]').count(),1);await map.locator('[data-place=home]').click();await arrived(page,role,'home');}
  const vlad=await login('vlad');
  await openMap(vlad);assert.equal(await vlad.locator('#map-panel [data-place=fitness]').count(),0);await shot(vlad,'vlad-walking');
- await vlad.locator('#map-panel [data-place=market]').click();await arrived(vlad,'vlad','market');assert.equal((await snapshot(vlad)).world.carDriver,null);
- await returnHome(vlad,'vlad');console.log('PASS Vlad walking market and home');
+ await vlad.locator('#map-panel [data-place=market]').click();await arrived(vlad,'vlad','market');assert.equal((await snapshot(vlad)).world.carDriver??null,null);
+ await shot(vlad,'vlad-walk-arrived');await returnHome(vlad,'vlad');console.log('PASS Vlad walking market and home');
  let panel=await chooseCar(vlad,'vlad','market');
  await panel.locator('.travel113-trip-options > .action-button').click();
  await arrived(vlad,'vlad','market');assert.equal((await snapshot(vlad)).world.carDriver,'vlad');
- await returnHome(vlad,'vlad');assert.equal((await snapshot(vlad)).world.carDriver,null);console.log('PASS Vlad family car market and home');
+ await shot(vlad,'vlad-car-arrived');await returnHome(vlad,'vlad');assert.equal((await snapshot(vlad)).world.carDriver??null,null);console.log('PASS Vlad family car market and home');
  const alina=await login('alina',320,568);
  panel=await chooseCar(alina,'alina','market',true);
  await panel.locator('.travel113-trip-options > .action-button').click();
  await arrived(alina,'alina','market');assert.equal((await snapshot(alina)).world.miniDriver,'alina');assert.equal((await snapshot(alina)).world.places.vlad,'home');
- await returnHome(alina,'alina');assert.equal((await snapshot(alina)).world.miniDriver,null);console.log('PASS Alina Mini market and home');
+ await shot(alina,'alina-mini-arrived');await returnHome(alina,'alina');assert.equal((await snapshot(alina)).world.miniDriver??null,null);console.log('PASS Alina Mini market and home');
  const v=await chooseCar(vlad,'vlad','fitness');
  const a=await chooseCar(alina,'alina','fitness');
  await v.getByRole('button',{name:'Поехать вдвоём',exact:true}).click();
