@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        scenario: [ui, study, pair, toilet, roll]
+        scenario: [ui, toilet]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

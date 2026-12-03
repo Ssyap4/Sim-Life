@@ -801,7 +801,7 @@ export class PetActor {
       + greeting * .022 * Math.sin(t * 6.5) + happyHop * .075 * Math.sin(this.idleTime*8.2);
     if(this.parkRollTime>0&&dog){const progress=6-this.parkRollTime;const w=Math.min(1,progress/.6,this.parkRollTime/.6);this.body.rotation.z+=w*(Math.PI+.45*Math.sin(progress*5));this.body.position.y+=w*.32;}
     if(rollWeight>0){this.body.rotation.z+=rollWeight*(Math.PI+.34*Math.sin(rollTime*4));this.body.position.y+=rollWeight*.29;}
-    this.body.rotation.z-=dogLift*.12;
+    this.body.rotation.z+=dogLift*.11;
     this.body.rotation.x = -.13 * toilet - scratching*.18 + dogNap*.16 + catNap*.08
       + (dog ? -.10 : .11) * stretching
       + greeting * .085 + playBow * .17 + pounce * -.11 - begging * .49 + curled*.04-sit*.30+lie*.055-bark*.12;
@@ -957,8 +957,8 @@ export class PetActor {
         }
       }
       if(dog){
-        paw.rotation.z=i===3?-dogLift*.86:0;
-        if(i===3){paw.rotation.x-=dogLift*.45;paw.position.y+=dogLift*.14;if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=-dogLift*.8;}
+        paw.rotation.z=i===3?dogLift*1.12:0;
+        if(i===3){paw.rotation.x-=dogLift*.24;paw.position.y+=dogLift*.10;if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=-dogLift*.52;}
         if(rollWeight){paw.rotation.x+=rollWeight*(.75+.22*Math.sin(rollTime*7+i));paw.position.y+=rollWeight*.05;paw.rotation.z+=rollWeight*(i<2?.18:-.18);}
       }
       // A lifted paw reaches the cat's face, rather than twitching on the floor.
@@ -967,7 +967,7 @@ export class PetActor {
         (!dog && i === 0 ? grooming * .10 : 0) + (dog && front ? .075 * begging + .09*dogNap : 0)+sit*(front?.055:.13)+lie*(front?.24:.12);
       paw.position.x = (i < 2 ? -1 : 1) * (dog ? .16 : front ? .094 : .109) +
         (!dog && i === 0 ? grooming * .04 : 0)
-        - (dog && front ? (i<2?-1:1)*.048*begging : 0);
+        - (dog && front ? (i<2?-1:1)*.048*begging : 0)+(dog&&i===3?.105*dogLift:0);
     }
     // These are actual joint/body channels, rather than a collection of icons
     // or name-only idle variants. Keep the physics root fixed.

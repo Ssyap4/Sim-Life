@@ -1693,17 +1693,19 @@ function appendFeedingInstall(container:HTMLElement,pet:PetId){
   const current=feedingStation(state.furnishing,pet);
   const items=storedFeeders(state.furnishing,pet);
   if(!items.length)return;
+  const group=document.createElement('section');group.className='feeder-install-list';
   const note=document.createElement('p');note.className='pet-note';
-  note.textContent='Куплено, но не установлено. Замена бесплатна; корм и прежняя купленная модель сохраняются.';
-  container.append(note);
+  note.textContent='Куплено · установи бесплатно. Корм и прежняя модель сохраняются.';
+  group.append(note);
   for(const item of items){
-    const button=document.createElement('button');button.type='button';button.className='food-action pet-action';
-    const name=document.createElement('strong');name.textContent='Установить: '+(feederModel(item.sku)?.name??item.sku);
-    const hint=document.createElement('small');hint.textContent='Вместо '+(current.model?.name??'штатной миски');
+    const button=document.createElement('button');button.type='button';button.className='food-action pet-action feeder-install';
+    const name=document.createElement('strong');name.textContent='Установить: '+(feederModel(item.sku)?.name??item.sku).split(' · ')[0];
+    const hint=document.createElement('small');hint.textContent='Вместо '+(current.model?.name??'штатной миски').split(' · ')[0];
     button.append(name,hint);
     button.onclick=()=>{if(net.furnishing({type:'furniture_feed_install',id:item.id,expected:current.item?.id}))actionsEl.hidden=true;};
-    container.append(button);
+    group.append(button);
   }
+  const tabs=container.querySelector('.pet-tabs');if(tabs)tabs.after(group);else container.append(group);
 }
 function openPetBowlActions(pet: PetId): void {
   locationUI.close();

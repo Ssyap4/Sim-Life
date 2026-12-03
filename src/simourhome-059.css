@@ -228,3 +228,9 @@
 #app:has(#map-panel:not([hidden])) #message.notice-stack{top:max(8px,env(safe-area-inset-top));max-height:calc(22dvh - 8px);overflow:auto}
 #app:has(#map-panel:not([hidden])) #message .notice-card[data-important=true] .notice-link{min-height:44px}
 #app:has(#map-panel:not([hidden])) .travel113-map{max-height:min(76dvh,640px)}
+
+/* Priority notices reserve real vertical space; map header remains tappable. */
+#app:has(#map-panel:not([hidden])):has(#message .notice-card) #map-panel{max-height:min(calc(78dvh - 88px - var(--safe-bottom,0px)),640px)}
+#app .feeder-install-list{grid-column:1/-1;display:grid;grid-template-columns:1fr;gap:5px;padding:6px;border:1px solid #d5e0d2;border-radius:10px;background:#f4f8ef;min-width:0}
+#app .feeder-install-list .feeder-install{width:100%;min-height:44px;padding:7px;line-height:1.24}
+#app .feeder-install-list .pet-note{margin:0;font-size:12px}

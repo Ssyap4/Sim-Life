@@ -59,7 +59,7 @@ try{
   await drain();await page.locator('#skills-btn').click();await live.getByText('Как растут навыки',{exact:true}).waitFor();await shot('01-skills-guide-320');await drain();
   // Close the overlay via its actual visible button.
   await page.locator('#skills-overlay').getByRole('button',{name:/закрыть/i}).click();
-  await page.locator('#map-btn').click();await live.getByText('Как добраться',{exact:true}).waitFor();await shot('02-map-guide-320');await drain();
+  await page.locator('#map-btn').click();await live.getByText('Как добраться',{exact:true}).waitFor();await shot('02-map-guide-320');const nb=await live.boundingBox(),mb=await page.locator('#map-panel .world-map-head').boundingBox();assert.ok(nb.y+nb.height<=mb.y+1,'priority card overlaps map header');await drain();
   await page.locator('#map-panel').getByRole('button',{name:'Закрыть',exact:true}).click();
   await page.locator('#pets-btn').click();await page.locator('.pet-tab').filter({hasText:'Верделл'}).click();await drain();
   const install=page.locator('#actions button').filter({hasText:'Установить:'}).first();
@@ -76,10 +76,16 @@ try{
   for(let i=0;i<100&&!received.some(p=>p.type==='ready');i++)await new Promise(r=>setTimeout(r,100));
   assert.ok(received.some(p=>p.type==='ready'));buddy.send(JSON.stringify({type:'electronics_buy',model:'laptopPlus'}));
   await live.getByText('Влад купил',{exact:true}).waitFor({timeout:30000});await shot('05-family-macbook');await drain();
-  buddy.send(JSON.stringify({type:'approach',place:'electronics',station:'electronics-exit'}));
-  for(let i=0;i<100&&!received.some(p=>p.type==='world_path'&&p.station==='electronics-exit');i++)await new Promise(r=>setTimeout(r,100));
-  buddy.send(JSON.stringify({type:'travel',place:'district',via:'electronics-exit'}));
+  buddy.send(JSON.stringify({type:'approach',place:'electronics',station:'tech-exit'}));
+  for(let i=0;i<100&&!received.some(p=>p.type==='world_path'&&p.station==='tech-exit');i++)await new Promise(r=>setTimeout(r,100));
+  buddy.send(JSON.stringify({type:'travel',place:'district',via:'tech-exit'}));
   await live.getByText('Влад едет домой',{exact:true}).waitFor({timeout:30000});await shot('06-partner-return');
+  await drain();await page.waitForTimeout(7000);
+  buddy.send(JSON.stringify({type:'approach',place:'home',station:'family-car'}));
+  for(let i=0;i<100&&!received.some(p=>p.type==='world_path'&&p.station==='family-car');i++)await new Promise(r=>setTimeout(r,100));
+  assert.ok(received.some(p=>p.type==='world_path'&&p.station==='family-car'),JSON.stringify(received.slice(-3).map(p=>({type:p.type,reason:p.reason}))));
+  buddy.send(JSON.stringify({type:'car_travel',place:'market'}));
+  await live.getByText('Влад уехал на машине',{exact:true}).waitFor({timeout:30000});await shot('07-partner-departure');
   await drain();await page.locator('#notice-bell').click();await page.locator('#notice-history').waitFor();
   await page.locator('#notice-history').getByText('Влад купил',{exact:true}).waitFor();await shot('07-history');console.log('UI PASS');
  }else if(mode==='study'){
@@ -96,7 +102,7 @@ try{
   }
   console.log('STUDY PASS');
  }else{
-  await focus(mode==='pair'?'pair':'dog');
+  await focus(mode==='pair'?'pair':mode==='toilet'?'dog-side':'dog');
   if(mode==='pair'){
    for(let i=0;i<5;i++){await page.waitForTimeout(1000);await shot('pair-'+i);}
   }else{
