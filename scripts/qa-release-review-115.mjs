@@ -48,7 +48,7 @@ try{
  const send=m=>page.evaluate(m=>window.__socket.send(JSON.stringify(m)),m);
  const shot=async n=>{await page.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90,timeout:30000});console.log('CAPTURE',n)};
  const live=page.locator('#message .notice-card');
- const drain=async()=>{for(let i=0;i<16&&await live.isVisible();i++)await live.locator('.notice-close').click({timeout:5000});};
+ const drain=async()=>page.evaluate(()=>{for(let i=0;i<16;i++){const close=document.querySelector('#message .notice-close');if(!close||!close.getClientRects().length)break;close.click();}});
  const qa=()=>page.evaluate(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA));
  const focus=mode=>page.evaluate(mode=>document.querySelector('#game-canvas').dataset.yardReview=mode,mode);
  await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded',timeout:60000});
