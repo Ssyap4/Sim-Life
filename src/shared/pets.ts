@@ -135,8 +135,8 @@ export const PET_ROAM = [
   {x:-4.15,z:3.3},{x:5.2,z:-3.6},{x:7.1,z:-4.6},
   {x:-4.4,z:8.7},{x:2.7,z:6.7},{x:.5,z:9.5},
   {x:3.8,z:10.1},{x:-3.1,z:10.4},{x:7.3,z:6.9},
-  // Veranda perimeter: additional goals, never inside table or benches.
-  {x:-4.5,z:7.65},{x:-4.5,z:8.05},{x:-2.65,z:8.05},{x:-.65,z:7.05},{x:-.65,z:5.85},
+  // Veranda perimeter: keep saved indices stable and leave the entrance clear.
+  {x:-4.5,z:7.65},{x:-4.5,z:8.05},{x:-2.65,z:8.05},{x:-.65,z:7.05},{x:-.65,z:8.5},
 ] as const;
 
 export function petApproach(position: FloorPoint, obstacles: readonly FloorRect[], floor: FloorRect) {
