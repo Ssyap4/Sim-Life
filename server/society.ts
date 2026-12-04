@@ -150,6 +150,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const to=otherPerson(from),p=command.item;
   const kind=socialFurnitureKind(a),chosen=command.furnitureId;
   if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;
+  if(a.object==='lakeGather'){const station=stationById('lake','lake-grove');if(!station||place!=='lake')return null;const homes={} as Record<CharacterId,HomePresentation>;for(const role of ['vlad','alina'] as const){const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);if(!route)return null;homes[role]={route,station:'furniture',pair:{motion:'sitTalk',place,from,item:'lakeGatherMushrooms',target:station.center}};}return homes;}
   if(a.object==='seaActivity'){
     const pair=seaPair(a.id),station=pair&&stationById(SEA_PLACE,seaStation(seaAction(pair[0]).facility));
     if(!pair||!station||place!==SEA_PLACE)return null;
@@ -500,6 +501,7 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
   };
   let rejected:EvaluatedTask|undefined;
   switch(a.object){
+    case 'lakeGather':{if(roles.length!==2)return fail('Нужны оба грибника');const result=each({type:'local_activity',station:'lake-grove',action:'lakeGatherMushrooms'});if(result)return result;message='Совместный сбор завершён · грибы в семейном запасе';break;}
     case 'seaActivity': {
       const pair=seaPair(a.id);
       if(!pair||roles.length!==2)return fail('Нужны оба гостя');

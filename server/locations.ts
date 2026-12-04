@@ -941,7 +941,7 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
   }
   if(isLakeLeisureAction(action)){
     if(!lakeAccess(source,role)||station?.action.kind!=='lake'||station.action.facility!==LAKE_LEISURE[action].facility||!at(source,role,station))return fail('Подойди к подходящей зоне клуба');
-    if(action==='lakeGatherMushrooms'){if(!source.world.lake?.[role]?.basket)return fail('Сначала арендуй корзинку');const next=structuredClone(source),g=next.world.grove??=emptyGrove();if(MUSHROOM_IDS.every(k=>g.mushrooms[k]>=40))return fail('Запас грибов заполнен');const found=collectGrove(g),c=next.characters[role];c.fun=Math.min(100,c.fun+25);c.mood=Math.min(100,c.mood+18);c.pose='idle';return done(next,'Собрано: '+MUSHROOM_IDS.filter(k=>found[k]).map(k=>MUSHROOMS[k]+' ×'+found[k]).join(', '));}
+    if(action==='lakeGatherMushrooms'){if(!source.world.lake?.[role]?.basket)return fail('Сначала арендуй корзинку');const next=structuredClone(source),g=next.world.grove??=emptyGrove();if(MUSHROOM_IDS.every(k=>g.mushrooms[k]>=40))return fail('Запас грибов заполнен');const found=collectGrove(g,Math.random,role),c=next.characters[role];c.fun=Math.min(100,c.fun+25);c.mood=Math.min(100,c.mood+18);c.pose='idle';return done(next,'Собрано: '+MUSHROOM_IDS.filter(k=>found[k]).map(k=>MUSHROOMS[k]+' ×'+found[k]).join(', '));}
     const walker=source.world.dogWalker;
     if(action==='lakeSwim'&&(!lakeCanSwim(source)||source.characters[role].energy<20))return fail('Купание только в тёплую погоду и при достаточной энергии');
     const dog=action==='lakeDogFetch'||action==='lakeDogRoll';

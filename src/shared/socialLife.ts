@@ -71,7 +71,7 @@ import {VENUE_GAMES,isVenueGame,venueDenial} from './venue';
 export type PairMotion = 'resortMedia' | 'venueManual' | 'venue' | 'gift'|'sofaMassage'|'console' | 'talk'|'listen'|'explain'|'laugh'|'shoulder'|'hug'|'closeHug'|'kiss'|'cheek'|'hands'|'hair'|
   'slowDance'|'dance'|'highFive'|'cuddle'|'sofaLean'|'sofaHands'|'sofaKiss'|'sofaHug'|'bedRest'|'breakfastReceive'|'breakfastServe'|'teaTogether'|'yardHookah'|'musicTogether'|'sitTalk'|'cook'|'prep'|'grill'|'eat'|'serve'|'wash'|'unpack'|'read'|'watch'|'pet'|'feed'|'stroll'|'chess'|'badminton'|'leisure';
 type Context = 'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
-export type ObjectActivity = 'seaActivity' | 'snowActivity' | 'resortRelax' | 'resortMedia' | 'venue' | 'console' | 'cook'|'grill'|'eat'|'takeout'|'bring'|'serve'|'dishes'|'unpack'|'tv'|'film'|'youtube'|'lesson'|'read'|
+export type ObjectActivity = 'lakeGather' | 'seaActivity' | 'snowActivity' | 'resortRelax' | 'resortMedia' | 'venue' | 'console' | 'cook'|'grill'|'eat'|'takeout'|'bring'|'serve'|'dishes'|'unpack'|'tv'|'film'|'youtube'|'lesson'|'read'|
   'petPlay'|'petFeed'|'petPet'|'petBrush'|'walk'|'parkRest'|'parkBadminton'|'parkSwing'|'parkTalk'|'lakeTalk'|'leisure'|'picnic'|'cafeMeal'|'cafeTalk'|'sofa'|'table'|'bedRest'|'teaTogether'|'yardTea'|'yardRest'|'yardCoffee'|'yardHookah'|'breakfastCare'|'breakfastBed';
 export type SocialActivity = {
   id:string; title:string; group:SocialGroup; lines:readonly string[]; replies:readonly string[]; motion:PairMotion;
@@ -222,7 +222,8 @@ const seaActivities:SocialActivity[]=Object.entries(SEA_PAIRS).map(([id,[action,
     replies:['Давай!','С удовольствием.'],motion:'sitTalk',seconds:seaAction(action).seconds,
     object:'seaActivity',resource:seaResource(action)??undefined,memorable:true};
 });
-export const SOCIAL_ACTIVITIES = [...seaActivities,...snowActivities,...resortRelaxActivities,...resortActivities,...venueActivities,...giftActivities,...exchanges,...objects,...PARK_TALK_TOPICS,...LAKE_TALK_TOPICS,...PICNIC_TALK_TOPICS,...NEARBY_TALK_TOPICS];
+const groveTogether:SocialActivity={id:'lakeGatherTogether',title:'Собирать грибы вместе',group:'fun',lines:['Пойдём в грибную рощу? Возьмём обе корзинки.'],replies:['Давай!','С удовольствием!'],motion:'sitTalk',seconds:180,object:'lakeGather',memorable:true};
+export const SOCIAL_ACTIVITIES = [groveTogether,...seaActivities,...snowActivities,...resortRelaxActivities,...resortActivities,...venueActivities,...giftActivities,...exchanges,...objects,...PARK_TALK_TOPICS,...LAKE_TALK_TOPICS,...PICNIC_TALK_TOPICS,...NEARBY_TALK_TOPICS];
 export const SOCIAL_BY_ID = new Map(SOCIAL_ACTIVITIES.map(a=>[a.id,a]));
 export const CAFE_TALK_TOPICS=objects.filter(a=>a.object==='cafeTalk');
 export const SOCIAL_TTL_MS = 30_000;
@@ -408,6 +409,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   const gift=familyGift(a.id);
   if(gift){const last=state.relationship.lastGiftAt?.[from];if(individual||place!=='home')return 'Подарок можно вручить вдвоём дома';if(last!==undefined&&gameMinutes(state.clock)-last<1440)return 'Следующий подарок можно вручить через игровые сутки';if(!isGift(a.id)||giftCount(state,a.id)<1)return 'Сначала купи подарок в супермаркете или закажи его через телефон → Доставка → Подарки';}
   const name=a.object;
+  if(name==='lakeGather')return !individual&&[from,to].every(r=>lakeAccess(state,r)&&state.world.lake?.[r]?.basket)?undefined:'Обоим нужны действующие билеты и корзинки';
   if(name==='seaActivity'){
     const pair=seaPair(a.id);
     if(individual||!pair||!seaGuest(state,from)||!seaGuest(state,to))return 'Нужны два гостя «Морского бриза»';

@@ -1,0 +1,31 @@
+name: Lake grove 121 visual
+on:
+  push:
+    branches: [feat/lake-grove-121]
+permissions:
+  contents: read
+jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [grove, coffee]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: npm run build
+      - run: node --import tsx scripts/qa-lake-grove-121.mjs ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lake-121-${{ matrix.mode }}
+          path: /tmp/simlife-lake-121-${{ matrix.mode }}
+          retention-days: 7

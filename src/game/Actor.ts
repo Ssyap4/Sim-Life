@@ -1,3 +1,5 @@
+import {groveFrame} from '../shared/lakeGrove';
+import {groveBasket,groveKnife,groveMushroom,disposeGroveProp} from './LakeGroveArt';
 import {softCube} from './ArtKit';
 import {poseSeaResident} from './SeaRig';
 import type {SeaFrame} from '../shared/seaMotion';
@@ -50,7 +52,7 @@ type Pose = 'idle' | 'sit' | 'work' | 'sleep';
 type Arrival = () => void;
 type HandTargets = readonly [left: THREE.Vector3, right: THREE.Vector3, mouse?: THREE.Vector3];
 type Steering = (from: FloorPoint, target: FloorPoint) => FloorPoint;
-export type DomesticMotion = 'snowTubRest'|'snowTube'|'snowSkate'|'snowAngel'|'snowPack'|'snowToss'|'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
+export type DomesticMotion = 'lakeGather' | 'snowTubRest'|'snowTube'|'snowSkate'|'snowAngel'|'snowPack'|'snowToss'|'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
 const COUNTER_ACTIONS: ReadonlySet<DomesticMotion> = new Set([
   'dishes', 'wash', 'washHands', 'grill', 'tidy', 'coffee', 'tea', 'prep',
 ]);
@@ -145,6 +147,7 @@ export class Actor {
   private readonly heldPoint=new THREE.Vector3();
   private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;}
   private resortRestDrink=false;
+  playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
   finishRestDrink(){if(this.resortRestDrink)this.finishActivity();}
   playResortDrink(color:number,hot:boolean,drink?:ResortDrink){
@@ -341,7 +344,19 @@ export class Actor {
   showLakeCatch(fish?:FishCatch){const key=fish?fish.species+':'+fish.grams:'';if(key===this.catchKey)return;this.catchKey=key;if(this.catchProp){disposeLakeFish(this.catchProp);this.catchProp=undefined;}if(fish){const g=buildLakeFish(fish.species);g.scale.setScalar(Math.min(1.7,.74+Math.sqrt(fish.grams/1000)*.24));g.rotation.z=Math.PI/2;g.position.set(.03,-.12,.025);this.rig.wrists[1].add(g);this.catchProp=g;}}
   playFishing(kind:LakeRod){this.playDomesticActivity('fishing');this.fishing=new FishingProp(kind);this.root.add(this.fishing.group);}
   private clearFishing(){this.fishing?.dispose();this.fishing=undefined;}
-  private clearVenueProp(){this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
+  private groveProps?:{basket:THREE.Group;knife:THREE.Group;mushroom:THREE.Group;species:string};
+  private clearGroveProps(){if(this.groveProps){for(const p of [this.groveProps.basket,this.groveProps.knife,this.groveProps.mushroom])disposeGroveProp(p);this.groveProps=undefined;}}
+  playLakeGather(){this.playDomesticActivity('lakeGather');const basket=groveBasket(this.id),knife=groveKnife(),mushroom=groveMushroom('porcini',.65);basket.name='Held mushroom basket';mushroom.visible=false;this.rig.wrists[0].add(basket);this.rig.wrists[1].add(knife,mushroom);knife.position.set(.01,-.05,.035);mushroom.position.set(.01,-.065,.04);this.groveProps={basket,knife,mushroom,species:'porcini'};this.startHeldMotion();}
+  poseLakeGather(){const props=this.groveProps;if(!props||this.activity!=='lakeGather')return;const f=groveFrame(this.id,this.activityTime);
+    if(f.crouch>.01){this.figure.updateMatrixWorld(true);this.reach(1,new THREE.Vector3(f.x,.14+.43*(1-f.reach),f.z-.31),f.reach,.35);}
+    this.figure.updateMatrixWorld(true);const body=this.bodyPosition(new THREE.Vector3()),yaw=this.root.rotation.y;const basketGoal=new THREE.Vector3(-.25,.78-.28*f.crouch,.20).applyAxisAngle(up,yaw).add(body);this.reach(0,basketGoal,1,.48);this.aimHand(0,new THREE.Vector3(0,-1,.12).applyAxisAngle(up,yaw),1);
+    this.rig.wrists[0].getWorldQuaternion(this.heldInverse).invert();props.basket.quaternion.copy(this.heldInverse).multiply(this.heldYaw.setFromAxisAngle(up,yaw));props.basket.position.set(0,-.05,0);
+    if(f.deposit>.02){const goal=props.basket.localToWorld(new THREE.Vector3(0,.01,0));this.reach(1,goal,f.deposit,.44);}
+    const contents=props.basket.getObjectByName('Basket contents')!;contents.children.forEach((m,i)=>m.visible=i<f.found);
+    if(props.species!==f.species){disposeGroveProp(props.mushroom);props.mushroom=groveMushroom(f.species,.65);props.mushroom.position.set(.01,-.065,.04);this.rig.wrists[1].add(props.mushroom);props.species=f.species;}
+    props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
+  }
+  private clearVenueProp(){this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
   setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch){this.venueFrame={game,center,t,match};}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
@@ -1407,6 +1422,7 @@ export class Actor {
     const barbecueStep = this.activity === 'grill' ? grillMove(this.cookingRecipe,a) : undefined;
     if (this.activity) {
       switch (this.activity) {
+        case 'lakeGather': {const f=groveFrame(this.id,a);crouch=.40*f.crouch;lean=.54*f.crouch;gaze=.45*f.crouch+.12*Math.sin(a*.7);break;}
         case 'garden': {
           const steady=THREE.MathUtils.smoothstep(a,.12,.87);
           const water=this.garden?.action==='water',harvest=this.garden?.action==='harvest';

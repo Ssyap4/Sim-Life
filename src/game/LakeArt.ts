@@ -1,3 +1,4 @@
+import {groveMushroom,groveBasket} from './LakeGroveArt';
 import {grovePoints,LAKE_GROVE} from '../shared/lakeGrove';
 import {painted} from './LocationArt';
 import {paintGround} from './LandscapeGround';
@@ -28,6 +29,7 @@ export function lakeStation(s:Station,resources:Resources){
    box(g,[2.23,.09,.65],[.95,.99,.8],0xc6ac83);
    box(g,[.28,.25,.13],[.65,1.15,.75],0x3e474b);
    for(let j=0;j<3;j++){box(g,[1.55,.085,.38],[-1.42,.65+j*.54,-1.14],wood);for(let i=0;i<3;i++)box(g,[.31,.28,.30],[-1.92+i*.50,.84+j*.54,-1.14],[0x81935f,0xb89c6d,0x57747b][(i+j)%3],softCube);}
+   const basket=groveBasket();basket.position.set(-.90,1.12,.84);basket.scale.setScalar(.85);g.add(basket);
    // Rental counter: folded tents, labelled bait jars, reels and rolled sleeping mats.
    for(let i=0;i<4;i++){const x=-1.85+i*.42;box(g,[.34,.19,.28],[x,1.98,-1.13],[0x5c8064,0x9ca58b,0xb89c73,0xd9c7a6][i],softCube);box(g,[.035,.195,.29],[x,1.98,-1.13],0x41483b);}
    for(let i=0;i<3;i++){const x=.15+i*.28;box(g,[.16,.22,.16],[x,.13+1.00,.84],0x8e7855,drum);box(g,[.17,.045,.17],[x,1.25,.84],0x485448,drum);box(g,[.13,.09,.015],[x,1.13,.93],0xe8dfc7);}
@@ -37,12 +39,10 @@ export function lakeStation(s:Station,resources:Resources){
    for(let i=0;i<3;i++){const rod=box(g,[.035,1.8,.035],[1.40+i*.28,1.10,-1.15],0x39463d,drum);rod.rotation.z=-.12;}
   }else if(s.action.facility==='grove'){
    const plants=new PlantBatch();
-   for(const [i,x] of [-3.6,-1.8,0,1.8,3.6].entries())growTree(plants,x,-1.12,i%2?'spruce':'birch',.75+(i%3)*.10,1210+i*23,true);
+   for(const [i,x] of [-3.6,-1.8,0,1.8,3.6].entries())growTree(plants,x,-1.12,i%2?'pine':'birch',.75+(i%3)*.10,1210+i*23,false);
    for(const role of ['vlad','alina'] as const)for(const [i,p] of grovePoints(role).entries()){
-     const x=p.x-LAKE_GROVE.x,z=p.z-LAKE_GROVE.z,cap={porcini:0x815130,birch:0x99805b,chanterelle:0xe9a33b,aspen:0xb95c31}[p.species];
-     for(let j=0;j<3;j++){const dx=x+(j-1)*.12,dz=z+.07*Math.sin(i+j),h=.12+(j%2)*.05;
-       box(g,[.065,h,.065],[dx,h*.5,dz],0xe8d8b5,drum);
-       box(g,[.18,.075,.18],[dx,h,dz],cap,orb);}
+     const x=p.x-LAKE_GROVE.x,z=p.z-LAKE_GROVE.z;
+     for(let j=0;j<3;j++){const m=groveMushroom(p.species,.8+(j%2)*.22);m.position.set(x+(j-1)*.12,0,z+.07*Math.sin(i+j));if(j===1)m.name='grove-pick-'+role+'-'+i;g.add(m);}
      growShrub(plants,x+.20,0,z-.16,.23,.14,.24,i%4,190+i);
    }
    plants.attach(g,'Birch and pine grove');

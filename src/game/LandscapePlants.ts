@@ -145,6 +145,7 @@ const species = {
   linden: { bark:0x826449, branch:0x765942, hues:[0x245e40,0x4e9147,0x8cb85a], height:3.32, spread:1.36 },
   maple: { bark:0x86624d, branch:0x805e4a, hues:[0x994b39,0xcf7043,0xeab16c], height:3.13, spread:1.45 },
   ornamental: { bark:0x96725e, branch:0x805d50, hues:[0xad547c,0xe68ba7,0xffd0dc], height:2.52, spread:1.18 },
+  pine: { bark:0xa1714d, branch:0x805a3b, hues:[0x345f42,0x557c46,0x859e5d], height:4.7, spread:1.32 },
   spruce: { bark:0x755b43, branch:0x655144, hues:[0x215448,0x397c60,0x81ae83], height:4.23, spread:1.07 },
   thuja: { bark:0x796647, branch:0x6a6641, hues:[0x356342,0x4e8a4c,0x90b567], height:2.75, spread:.44 },
 } as const;
@@ -185,6 +186,7 @@ export function growTree(batch: PlantBatch, x: number, z: number, kind: Landscap
     }
     return;
   }
+  if(kind==='pine'){for(let i=0;i<7;i++){const a=seed+i*2.399,y=h*(.62+i%4*.085),r=w*(.65-i*.045);const end:XYZ=[x+Math.sin(a)*r,y,z+Math.cos(a)*r];batch.stem(style.branch,[x,y-.35,z],end,.046*size);batch.cluster(style.hues[i%3],end,[w*.64,h*.13,w*.53],a,distant);}batch.cluster(style.hues[1],[x+dx,h*.91,z+dz],[w*.67,h*.15,w*.57],seed,distant);return;}
   if (kind === 'spruce') {
     for (let tier = 0; tier < 6; tier++) {
       const t = tier / 5;

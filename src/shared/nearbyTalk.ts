@@ -19,7 +19,7 @@ export function nearbyTalkDenial(s:GameState,from:CharacterId,positions:Partial<
  if([from,to].some(r=>s.characters[r].pose==='sleep'||s.activeShifts[r]||s.careers.residents[r].shift))return 'Сейчас партнёр спит или работает';
  const a=positions[from],b=positions[to];
  if(!a||!b)return 'Сначала дождитесь окончания перехода';
- if(Math.hypot(a.x-b.x,a.z-b.z)>TALK_RANGE)return 'Подойдите немного ближе';
+ if(Math.hypot(a.x-b.x,a.z-b.z)>(s.world.places[from]==='lake'?2.9:TALK_RANGE))return 'Подойдите немного ближе';
  if(s.world.places[from]==='home'){
   // Test the segment against each solid wall, not furniture: no talking through walls.
   for(const w of HOME_WALLS){

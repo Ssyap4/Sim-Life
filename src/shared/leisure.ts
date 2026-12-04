@@ -14,9 +14,11 @@ export const LEISURE = {
   swingRest:{sku:'leisure-swing',label:'Отдохнуть на садовых качелях',seconds:24,seated:true,paired:true,skill:null,fun:24,mood:15,comfort:24,energy:5},
 } as const;
 // The seconds value is a reward reference, never a seating deadline.
-export function isFreeLeisureRest(action:unknown):boolean{return action==='seaCoffee'||action==='seaTea'||action==='seaTerraceRest'||action==='snowHotTub'||action==='resortLounger'||action==='resortTub'||action==='resortJacuzzi'||action==='resortDining'||action==='resortSwing'||action==='sofaRest'||action==='tableRest'||action==='terraceRest'||action==='poolFloat'||action==='yardRest'||action==='yardLounge'||action==='yardHookah'||action==='yardHookahSolo';}
+export function isFreeLeisureRest(action:unknown):boolean{return action==='lakeFireRest'||action==='lakeDrinkCoffee'||action==='seaCoffee'||action==='seaTea'||action==='seaTerraceRest'||action==='snowHotTub'||action==='resortLounger'||action==='resortTub'||action==='resortJacuzzi'||action==='resortDining'||action==='resortSwing'||action==='sofaRest'||action==='tableRest'||action==='terraceRest'||action==='poolFloat'||action==='yardRest'||action==='yardLounge'||action==='yardHookah'||action==='yardHookahSolo';}
 export const FREE_REST_SECONDS=45;
 export const FREE_REST_REWARDS={
+ lakeFireRest:{energy:8,comfort:18,mood:20,fun:25},
+ lakeDrinkCoffee:{},
  seaTerraceRest:{comfort:20,mood:12},
  seaCoffee:{energy:17,comfort:16},
  seaTea:{comfort:19,mood:11},

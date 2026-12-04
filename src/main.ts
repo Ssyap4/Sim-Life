@@ -165,6 +165,7 @@ interface TaskView {
   agilityFeedback?:Partial<Record<CharacterId,number>>;
   freeRest?:boolean;
   resortDrinkMenu?:boolean;
+  lakeFireRest?:boolean;
   drinkUntil?:number;
   drinkChoice?:ResortDrink;
   soloLounge?:boolean;
@@ -588,7 +589,7 @@ function drawTaskPanel(): void {
       if(task.freeRest&&task.resortDrinkMenu&&task.since!==null){
         const row=document.createElement('div');row.className='rest-drink-row';
         const select=document.createElement('select');select.setAttribute('aria-label','Напиток к месту отдыха');select.dataset.restDrinkChoice='';
-        for(const [id,d] of Object.entries(seaTerraceRestAction(task.seaAction)?SEA_TERRACE_DRINKS:RESORT_DRINKS)){const option=document.createElement('option');option.value=id;option.textContent=d.name+' · '+formatRub(d.price);select.append(option);}select.value=task.drinkChoice??'water';select.onchange=()=>{task.drinkChoice=select.value as ResortDrink;};
+        for(const [id,d] of Object.entries(task.lakeFireRest?{coffee:{name:'Готовый кофе · 1 порция',price:0}}:seaTerraceRestAction(task.seaAction)?SEA_TERRACE_DRINKS:RESORT_DRINKS)){const option=document.createElement('option');option.value=id;option.textContent=d.name+' · '+formatRub(d.price);select.append(option);}select.value=task.lakeFireRest?'coffee':task.drinkChoice??'water';select.onchange=()=>{task.drinkChoice=select.value as ResortDrink;};
         const order=document.createElement('button');order.type='button';order.className='social-button';order.dataset.restDrinkOrder='';order.textContent='Заказать';
         order.onclick=()=>{if(net.social({type:'resort_rest_drink',taskId:task.taskId,drink:select.value as ResortDrink})){task.drinkUntil=taskNow()+1500;order.disabled=true;}};
         const finish=box.querySelector<HTMLButtonElement>('[data-social-finish]');
@@ -1463,7 +1464,8 @@ const net = new LiveConnection({
   onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects, arrivalGroup) {
     const snowId=command.type==='local_activity'?command.action:home?.pair?.item;
     tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup,snowAction:isSnowAction(snowId)?snowId:undefined,seaAction:isSeaAction(snowId)?snowId:undefined,seaLeader:home?.pair?.from??role, since: home||arrivalGroup!==undefined ? null : taskNow(),
-      resortDrinkMenu: seaTerraceRestAction(snowId)||['resortTub','resortJacuzzi'].includes(command.type==='local_activity'?command.action:command.type==='together'?resortPairRest(command.action)?.action??'':''),
+      lakeFireRest: snowId==='lakeFireRest'||snowId==='lakeDrinkCoffee',
+      resortDrinkMenu: snowId==='lakeFireRest'||snowId==='lakeDrinkCoffee'||seaTerraceRestAction(snowId)||['resortTub','resortJacuzzi'].includes(command.type==='local_activity'?command.action:command.type==='together'?resortPairRest(command.action)?.action??'':''),
       fitnessSauna:command.type==='local_activity'&&command.action==='fitnessSauna',agility:command.type==='local_activity'&&isDogAgility(command.action)?command.action:undefined,lakeSwim:command.type==='local_activity'&&command.action==='lakeSwim',resortWater:command.type==='local_activity'&&isResortWaterAction(command.action)||command.type==='together'&&isResortWaterAction(home?.pair?.item),soloLounge:command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId),pool:['poolFloat','poolSwim'].includes(command.type==='furniture_use'?command.action:home?.pair?.item??''),freeRest:!automatic&&isFreeLeisureRest(command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item),paired: command.type==='together'?command:undefined, salonStation:command.type==='local_activity'&&command.action.startsWith('salon')?command.station:undefined,spaStation:command.type==='local_activity'&&command.action.startsWith('spa')?command.station:undefined, isCooking:command.type==='cook',namedMedia:command.type==='movie'&&!!command.selection, question: home?.question, material: command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined });
     if(role===active&&command.type==='together'){actionsEl.hidden=true;phone.close();}
     if (role === active && command.type === 'study') phone.close();
@@ -1502,7 +1504,7 @@ const net = new LiveConnection({
     drawTaskPanel();
   },
   onEducationNotice(message) { if (!computer.educationMessage(message) && !phone.educationMessage(message)) notify(message); },
-  onRestDrink(role,taskId,drink,remainingMs){const task=tasks.get(role);if(task?.taskId!==taskId||!task.resortDrinkMenu)return;task.drinkUntil=taskNow()+remainingMs;const d=seaTerraceRestAction(task.seaAction)?SEA_TERRACE_DRINKS[drink]:RESORT_DRINKS[drink];if(d&&(world.place==='resort'||world.place===SEA_PLACE)){if(remainingMs>0)world.actors[role].playRestDrink(d.color,drink==='coffee'||drink==='tea',drink);else world.actors[role].finishRestDrink();}updateTaskProgress();},
+  onRestDrink(role,taskId,drink,remainingMs){const task=tasks.get(role);if(task?.taskId!==taskId||!task.resortDrinkMenu)return;task.drinkUntil=taskNow()+remainingMs;const d=seaTerraceRestAction(task.seaAction)?SEA_TERRACE_DRINKS[drink]:RESORT_DRINKS[drink];if(task.lakeFireRest&&world.place==='lake'){if(remainingMs>0)world.actors[role].playCampCoffee();else world.actors[role].finishRestDrink();}else if(d&&(world.place==='resort'||world.place===SEA_PLACE)){if(remainingMs>0)world.actors[role].playRestDrink(d.color,drink==='coffee'||drink==='tea',drink);else world.actors[role].finishRestDrink();}updateTaskProgress();},
   onNeedGain(role,label,effects) { feedback.show(role,label,effects); },
   onTvFoodDone(role,taskId){if(tasks.get(role)?.taskId===taskId)world.finishSofaFood(role);},
   onAgilityFeedback(taskId,role,quality){const task=[...tasks.values()].find(t=>t.taskId===taskId);if(task){(task.agilityFeedback??={})[role]=quality??0;if(quality!==undefined)world.releaseAgility(role);updateTaskProgress();}},
