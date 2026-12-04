@@ -36,7 +36,16 @@ export function seaCraftPoint(boat:NonNullable<SeaFrame['prop']>,x:number,y:numb
 }
 const frame = (x:number,y:number,z:number,yaw:number,pose:SeaPose,progress:number):SeaFrame =>
   ({x,y,z,yaw,pose,progress,pitch:0,bank:0,splash:0,wake:0,underwater:false});
-export const SEA_CLIFF = { x: 24.0, land: 6.85, edge: -.35, top: 4.05, waterX: 24, waterZ: -4.65 };
+export const SEA_CLIFF = { x:24,land:7.15,stairEnd:-1.05,edge:-2.22,top:4.05,waterX:24,waterZ:-6.85,returnX:28.2,returnZ:8.1 };
+export function seaCliffStairs(){const c=SEA_CLIFF;return Array.from({length:22},(_,i)=>({z:mix(c.land,c.stairEnd,i/21),y:c.top*i/21}));}
+export function seaCliffRocks(){
+ const c=SEA_CLIFF;
+ return [-1,1].flatMap(side=>Array.from({length:7},(_,i)=>{
+   const z=-.35+i*.84,x=c.x+side*(1.85+.22*Math.sin(i*2.7)),sx=.64+.15*(i%3),sz=.68+.12*(i%2);
+   const h=Math.min(2.2,1.05+.19*(6-i)+.14*Math.sin(i*3));
+   return {x,z,sx,sz,h,y:h*.34-.17,side,i};
+ }));
+}
 export const SEA_DOCK = { ski: [13, 1.15], yacht: [19, -.58] } as const;
 
 export function isSeaWet(action: SeaAction) {
@@ -165,14 +174,15 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
   if(mode==='jump'){
     const c=SEA_CLIFF,lx=c.x+side*.43, edge=c.edge;
     const failed=seed<21,launch=.47,flight=1.24,land=launch+flight/seaAction(action).seconds;
-    const prep=seaEase(.34,launch,p),top=seaEase(0,.34,p);
+    const prep=seaEase(.34,launch,p),approach=seaEase(0,.045,p),climb=seaEase(.045,.30,p),deck=seaEase(.30,.34,p);
     const t=clamp((p-launch)/(land-launch)),impactZ=c.waterZ-(style===5?.65:0);
     const impactX=lx+(failed?side*.45:0),impactY=wave(impactX,impactZ);
     const gravity=.5*9.81*flight*flight;
     let f:SeaFrame;
     if(p<launch){
-      const z=mix(fromZ,edge,top);
-      f=frame(mix(fromX,lx,top),c.top*top,z,Math.PI,p<.34?'walk':'jumpPrep',p);f.motion=prep;
+      const z=mix(mix(mix(fromZ,c.land,approach),c.stairEnd,climb),edge,deck);
+      const stairHeight=c.top*clamp((c.land-z)/(c.land-c.stairEnd));
+      f=frame(mix(fromX,lx,approach),stairHeight,z,Math.PI,p<.34?'walk':'jumpPrep',p);f.motion=prep;
     }else if(p<land){
       const y=mix(c.top,impactY,t)+gravity*t*(1-t);
       f=frame(mix(lx,impactX,t),y,mix(edge,impactZ,t),Math.PI,'jump',p);
@@ -183,12 +193,13 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     }else{
       // Move outside the rock footprint before swimming shoreward.
       const rise=seaEase(land,.65,p),around=seaEase(.66,.79,p),shoreward=seaEase(.79,.92,p),returnWalk=seaEase(.92,1,p);
-      const safeX=c.x+4.8,shoreZ=8.1;
+      const safeX=c.returnX,shoreZ=c.returnZ;
       const x=mix(mix(impactX,safeX,around),fromX,returnWalk),z=mix(mix(impactZ,shoreZ,shoreward),fromZ,returnWalk);
       const sink=Math.sin(rise*Math.PI)*.68;
-      const y=mix(wave(x,z)-sink,0,seaEase(.88,.94,p));
+      const dry=seaEase(seaShore(x)-.35,seaShore(x)+1.2,z);
+      const y=mix(wave(x,z)-sink,0,dry);
       const yaw=Math.PI-Math.PI/2*seaEase(land,.68,p)-Math.PI/2*seaEase(.775,.805,p)-Math.PI/2*seaEase(.90,.945,p);
-      f=frame(x,y,z,yaw,p<.66?'jumpRecover':p<.92?'breast':'walk',p);
+      f=frame(x,y,z,yaw,p<.66?'jumpRecover':dry<.75?'breast':'walk',p);
       f.motion=rise;f.failed=failed;
       f.pitch=failed?.95:style===1?Math.PI*.88:0;f.bank=failed?.70*Math.sin(Math.PI*.65)*(1-rise):0;
       f.splash=Math.max(0,1-(p-land)/.055)*(failed?1.45:style===2?1.65:style===1?.65:1);
@@ -205,7 +216,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     return frame(x,0,fromZ+.63*Math.sin(p*Math.PI),p<.5?Math.PI/2:-Math.PI/2,'walk',p);
   }
   if(mode==='sand'||mode==='shell'||mode==='cream'){
-    return frame(site.x+side*.78,0,site.z+(mode==='cream'?.87:.42),side<0?Math.PI/2:-Math.PI/2,mode==='cream'?'cream':'kneel',p);
+    const f=frame(site.x+side*.78,0,site.z+(mode==='cream'?.87:.42),side<0?Math.PI/2:-Math.PI/2,mode==='cream'?'cream':'kneel',p);f.motion=mode==='sand'?1:mode==='shell'?2:0;return f;
   }
   if(mode==='volley'){
     const t=p*VOLLEY_SECONDS,match=volleyMatch(seed),v=volleyPlayer(match,role,t),ball=volleyBall(match,t);

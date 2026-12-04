@@ -92,6 +92,8 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
     }else if(frame.pose==='kneel'||frame.pose==='cream'){
       arm=-.89+.37*Math.sin(alternation*.78);spread=.12;elbow=-.61-.40*Math.max(0,Math.sin(alternation));
       leg=-.96;knee=1.57;
+      if(frame.pose==='kneel'&&m===1){const scoop=.5+.5*Math.sin(beat*.66);arm=-.82-.55*scoop;elbow=-.30-.83*scoop;spread=.17+side*.035;}
+      if(frame.pose==='kneel'&&m===2){const examine=seaEase(.58,.73,p);arm=i?-1.35+.68*(1-examine):-.72;elbow=i?-.35-1.03*examine:-.52;}
     }
     arms[i].rotation.set(arm,0,side*spread);
     rig.elbows[i].rotation.x=elbow;

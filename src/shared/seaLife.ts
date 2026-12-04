@@ -50,3 +50,9 @@ export function seaGuestPoint(index:number,seconds:number):SeaGuestPoint{
  }
  return {...route[0],gait:0};
 }
+
+/** Match the server's stored castle variant, showing construction in three steps. */
+export function sandCastleStage(saved?:number,seed?:number,progress?:number){
+ if(seed===undefined||progress===undefined)return {variant:Math.max(0,Math.min(2,(saved??1)-1)),stage:saved?3:0};
+ return {variant:((seed%3)+3)%3,stage:progress<.18?0:progress<.43?1:progress<.76?2:3};
+}

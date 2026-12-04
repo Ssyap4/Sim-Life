@@ -1,3 +1,4 @@
+import {sandCastleStage} from '../shared/seaLife';
 import {seaGuestPoint} from '../shared/seaLife';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
@@ -5,7 +6,7 @@ import {batchRigidParts,cube,drum,plane,softCube,type XYZ} from './ArtKit';
 import {lettering,part,round,type LocationResources} from './LocationArt';
 import {buildSeaSurface} from './SeaSurface';
 import {buildSeaReef} from './SeaReef';
-import {SEA_CLIFF,SEA_DOCK,seaSurface,type SeaFrame} from '../shared/seaMotion';
+import {SEA_CLIFF,SEA_DOCK,seaSurface,seaCliffRocks,seaCliffStairs,type SeaFrame} from '../shared/seaMotion';
 import {SEA_COTTAGE,SEA_PETS,SEA_SITES,type SeaAction} from '../shared/seaBreeze';
 import type {Station} from '../shared/locations';
 import type {CharacterId,GameState} from '../shared/protocol';
@@ -338,20 +339,27 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   const rock=new THREE.IcosahedronGeometry(1,1);
   const little=new THREE.IcosahedronGeometry(1,0);
   const handrail=0x7e6851, cliff=SEA_CLIFF;
-  for(let i=0;i<22;i++){
-    const a=i*2.399, x=cliff.x+Math.cos(a)*(i<10?2.36:3.26),z=2.1+Math.sin(a)*(i<10?2.4:3.22);
-    const height= i<10?2.4+(i%4)*.43:1.04+(i%3)*.59;
-    const stone=part(decoration,[1.55+i%4*.28,height,1.35+i%3*.38],[x,height*.31-.12,z],i%3===0?0x9c9b8c:i%3===1?0x788881:0xb1a48f,rock,'wood');
-    stone.rotation.set(.16*Math.sin(i),a,.17*Math.cos(i));
+  for(const r of seaCliffRocks()){
+    const stone=part(decoration,[r.sx,r.h,r.sz],[r.x,r.y,r.z],r.i%3===0?0x9c9b8c:r.i%3===1?0x788881:0xb1a48f,rock,'wood');
+    stone.rotation.y=r.i*2.399;
   }
-  for(let i=0;i<21;i++){
-    const t=i/20,z=7.15+(cliff.edge-7.15)*t,y=cliff.top*t;
-    box(structure,[1.99,.16,.39],[cliff.x,y-.084,z],i%2?larch:oat);
-    if(i%4===0)for(const side of [-1,1])box(structure,[.104,.87,.104],[cliff.x+side*.97,y+.41,z],handrail,true);
+  const stairs=seaCliffStairs();
+  for(const [i,step] of stairs.entries()){
+    box(structure,[1.99,.18,.43],[cliff.x,step.y-.09,step.z],i%2?larch:oat);
+    for(const side of [-1,1]){
+      if(i%4===0)box(structure,[.104,.87,.104],[cliff.x+side*.97,step.y+.41,step.z],handrail,true);
+      if(i%5===0)box(structure,[.18,Math.max(.18,step.y),.20],[cliff.x+side*.75,step.y/2-.06,step.z],teak);
+    }
   }
-  for(const side of [-1,1])pole(structure,[cliff.x+side*.97,.83,7.15],[cliff.x+side*.97,cliff.top+.83,cliff.edge],.055,handrail);
-  box(structure,[2.25,.17,1.16],[cliff.x,cliff.top-.087,cliff.edge],oat);
-  for(const x of [-29.5,-28.3,-26.8,27.5,30.5,33.2])for(let i=0;i<4;i++){
+  for(const side of [-1,1]){
+    pole(structure,[cliff.x+side*.97,.83,cliff.land],[cliff.x+side*.97,cliff.top+.83,cliff.stairEnd],.055,handrail);
+    box(structure,[.10,.87,.10],[cliff.x+side*1.03,cliff.top+.41,cliff.edge+.12],handrail);
+    pole(structure,[cliff.x+side*1.03,cliff.top+.83,cliff.stairEnd],[cliff.x+side*1.03,cliff.top+.83,cliff.edge+.12],.052,handrail);
+    box(structure,[.24,cliff.top,.25],[cliff.x+side*.80,cliff.top/2-.08,cliff.edge+.45],teak);
+  }
+  box(structure,[2.25,.17,1.53],[cliff.x,cliff.top-.087,cliff.edge+.60],oat);
+  for(let i=0;i<8;i++)box(structure,[2.19,.014,.025],[cliff.x,cliff.top+.006,cliff.edge-.13+i*.19],teak);
+  for(const x of [-29.5,-28.3,-26.8,32.2,34.8,37.2])for(let i=0;i<4;i++){
     const z=4.3+i*5.2,xoff=x+.63*Math.cos(i*2+x),h=1.1+(i%3)*.47;
     part(decoration,[1.48,h,2.38],[xoff,h*.25,z],i%2?0xa9a594:0x7e9086,rock,'wood').rotation.y=x*.07+i;
   }
@@ -450,7 +458,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   const spray=new THREE.InstancedMesh(little,splashMat,34),wash=new THREE.InstancedMesh(new THREE.RingGeometry(.72,1,18).rotateX(-Math.PI/2),wakeMat,16);
   spray.count=0;wash.count=0;wash.renderOrder=2;spray.renderOrder=3;spray.frustumCulled=wash.frustumCulled=false;root.add(spray,wash);
   resources.materials.push(splashMat,wakeMat);
-  const ballGeo=new THREE.SphereGeometry(.105,20,14),ballColors=new Float32Array(ballGeo.getAttribute('position').count*3);
+  const ballGeo=new THREE.SphereGeometry(.125,20,14),ballColors=new Float32Array(ballGeo.getAttribute('position').count*3);
   const ballPalette=[new THREE.Color(0xf4eee2),new THREE.Color(0x287aab),new THREE.Color(0xf2bc38)];
   const ballPositions=ballGeo.getAttribute('position');
   for(let i=0;i<ballPositions.count;i++){const angle=Math.atan2(ballPositions.getZ(i),ballPositions.getX(i))+Math.PI+ballPositions.getY(i)*14;
@@ -459,12 +467,32 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   const ballMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65});
   resources.materials.push(ballMat);newGeometry.add(ballGeo);const sceneBall=new THREE.Mesh(ballGeo,ballMat);root.add(sceneBall);sceneBall.visible=false;
   const sandCastle=new THREE.Group();root.add(sandCastle);
-  for(const [dx,dz,h,r] of [[0,0,.51,.26],[-.42,-.26,.28,.16],[.42,-.26,.28,.16],[-.45,.31,.32,.16],[.45,.31,.32,.16]]){
-    const s=SEA_SITES.sand;
-    round(sandCastle,r,h,[s.x+dx,h/2,s.z+dz],0xc79d62);
-    for(let i=0;i<6;i++)box(sandCastle,[.08,.087,.07],[s.x+dx+r*.79*Math.cos(i*1.047),h+.033,s.z+dz+r*.79*Math.sin(i*1.047)],0xd3aa72);
+  const sand=SEA_SITES.sand, castleVariants:THREE.Group[][]=[];
+  const tower=(g:THREE.Group,dx:number,dz:number,h:number,r:number)=>{
+    round(g,r,h,[sand.x+dx,h/2,sand.z+dz],0xc79d62);
+    for(let i=0;i<6;i++)box(g,[.075,.087,.07],[sand.x+dx+r*.79*Math.cos(i*1.047),h+.033,sand.z+dz+r*.79*Math.sin(i*1.047)],0xd3aa72);
+  };
+  for(let variant=0;variant<3;variant++){
+    const stages=Array.from({length:3},()=>new THREE.Group());castleVariants.push(stages);sandCastle.add(...stages);
+    const [base,walls,top]=stages,scale=variant===1?.85:1;
+    round(base,.63*scale,.095,[sand.x,.047,sand.z],0xc9a46e);
+    tower(base,0,0,.26,.26*scale);
+    for(const side of [-1,1]){
+      tower(walls,side*.44*scale,-.25,.25+variant*.045,.15);
+      tower(top,side*.44*scale,.30,.34+variant*.04,.15);
+      box(walls,[.10,.19,.53],[sand.x+side*.44*scale,.095,sand.z+.015],0xcaa16b);
+      box(top,[.32,.19,.10],[sand.x+side*.28*scale,.095,sand.z+.30],0xcaa16b);
+    }
+    tower(top,0,0,.52+variant*.11,.23*scale);
+    if(variant===2){box(top,[.018,.31,.018],[sand.x,.77,sand.z],teak);box(top,[.20,.12,.02],[sand.x+.10,.86,sand.z],coral);}
+    for(const stage of stages){batchRigidParts(stage,true);stage.visible=false;}
   }
-  batchRigidParts(sandCastle,true);
+  const bucket=new THREE.Group();root.add(bucket);
+  const pail=new THREE.Mesh(new THREE.CylinderGeometry(.13,.105,.23,14,1,true),new THREE.MeshStandardMaterial({color:0x41949b,side:THREE.DoubleSide}));
+  pail.position.set(sand.x-1.10,.12,sand.z+.38);bucket.add(pail);newGeometry.add(pail.geometry);resources.materials.push(pail.material);
+  round(bucket,.106,.022,[sand.x-1.10,.015,sand.z+.38],teal);
+  box(bucket,[.05,.30,.035],[sand.x+1.12,.15,sand.z+.38],coral).rotation.z=.34;
+  box(bucket,[.15,.10,.045],[sand.x+1.06,.048,sand.z+.38],coral).rotation.z=.34;
   const birds=new THREE.InstancedMesh(new THREE.ConeGeometry(.42,.10,3).rotateX(Math.PI/2),new THREE.MeshBasicMaterial({color:0xf9f3dd,side:THREE.DoubleSide}),10);
   birds.frustumCulled=false;root.add(birds);resources.materials.push(birds.material as THREE.Material);
 
@@ -548,7 +576,10 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
       if(camera.position.y<.10)reef??=buildSeaReef(root,resources);
       reef?.update(seconds,camera,frames,low);
       sceneBall.visible=false;
-      sandCastle.visible=!!state?.world.seaVisit?.castle;
+      const building=Object.values(frames).find(s=>s.action==='seaCastle'&&s.leader===roles.find(r=>frames[r]===s))??Object.values(frames).find(s=>s.action==='seaCastle');
+      const castle=sandCastleStage(state?.world.seaVisit?.castle,building?.seed,building?.frame.progress);
+      sandCastle.visible=castle.stage>0;
+      for(const [i,stages] of castleVariants.entries())for(const [j,g] of stages.entries())g.visible=castle.variant===i&&j<castle.stage;
       for(let i=0;i<roles.length;i++){
         const x=SEA_DOCK.ski[0]+i*2.16,z=SEA_DOCK.ski[1]-1.45;
         ski[i].position.set(x,seaSurface(x,z,seconds),z);ski[i].rotation.set(0,Math.PI,0);
@@ -588,7 +619,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
             motion.updateMatrix();spray.setMatrixAt(sprayCount++,motion.matrix);
           }
         }
-        if(s.action==='seaCastle')sandCastle.visible=f.progress>.53||sandCastle.visible;
+        // Castle geometry is selected once per frame, outside the per-player loop.
         if(f.volley?.ball&&!sceneBall.visible){const b=f.volley.ball;sceneBall.visible=true;sceneBall.position.set(b.x,b.y,b.z);sceneBall.rotation.set(b.spin*.7,b.spin*.4,b.spin);}
       }
       spray.count=sprayCount;wash.count=wakeCount;

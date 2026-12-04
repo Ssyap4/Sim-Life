@@ -168,6 +168,7 @@ try{
     ['seaCoffee','16-cottage-coffee',{drink:true}],
     ['seaBarMocktail','17-bar-mocktail',{drink:true}],
     ['seaTogetherVolley','18-volleyball',{progress:.08,pose:'volley',volley:true}],
+    ['seaTogetherCastle','19-sandcastle',{progress:.8,pose:'kneel'}],
   ]){
     if(!targets(action))continue;
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);

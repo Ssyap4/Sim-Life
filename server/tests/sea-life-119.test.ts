@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {SEA_GUEST_STOPS,SEA_PET_STOPS,seaGuestPoint,seaPetStop} from '../../src/shared/seaLife';
+import {SEA_GUEST_STOPS,SEA_PET_STOPS,seaGuestPoint,seaPetStop,sandCastleStage} from '../../src/shared/seaLife';
 import {SEA_PLACE,SEA_PETS} from '../../src/shared/seaBreeze';
 import {floorFor,placeObstacles} from '../../src/shared/locations';
 import {findRoute,nearestClearPoint,segmentIsClear} from '../../src/game/navigation';
@@ -32,3 +32,5 @@ test('guest paths are dry, obstacle-free and include distinct pauses and gait',(
   assert.ok(modes.has('walk')&&modes.size>=3);
  }
 });
+
+test('sandcastle develops in three stages and completed variant matches saved result',()=>{for(let seed=0;seed<100;seed++){assert.equal(sandCastleStage(undefined,seed,.1).stage,0);assert.equal(sandCastleStage(undefined,seed,.3).stage,1);assert.equal(sandCastleStage(undefined,seed,.6).stage,2);assert.deepEqual(sandCastleStage(undefined,seed,1),sandCastleStage(seed%3+1));}});

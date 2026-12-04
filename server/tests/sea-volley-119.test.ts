@@ -39,3 +39,5 @@ test('both residents see the same ball and score and remain on their own half',(
   assert.ok(Math.abs(v.z-20.25)<=3&&Math.abs(a.z-20.25)<=3);
  }
 });
+
+test('rally starts and finishes without overlapping the next serve',()=>{for(let seed=0;seed<120;seed++){const m=volleyMatch(seed);for(let i=1;i<m.length;i++)assert.ok(m[i-1].end+1<m[i].start);}});
