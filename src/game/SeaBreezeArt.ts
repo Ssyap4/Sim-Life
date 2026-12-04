@@ -603,7 +603,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
     cutaway(eye:THREE.Vector3,target:THREE.Vector3,hideRoof=false){cutaway(eye,target,hideRoof);barCanopy.visible=!(eye.distanceTo(target)<15&&Math.abs(target.x-7.7)<4&&Math.abs(target.z-13.2)<3.6);
       const terrace=eye.distanceTo(target)<16&&Math.abs(target.x+15.95)<3.2&&Math.abs(target.z-12.4)<1.9;
       const sun=SEA_SITES.sun,closeSun=eye.distanceTo(target)<8&&Math.hypot(target.x-sun.x,target.z-sun.z)<2.6;
-      for(const umbrella of umbrellas)umbrella.visible=!(terrace&&Math.hypot(umbrella.position.x+15.95,umbrella.position.z-12.4)<1.6||closeSun&&Math.hypot(umbrella.position.x-sun.x,umbrella.position.z-sun.z)<2.1);
+      for(const umbrella of umbrellas)umbrella.visible=!(terrace&&Math.hypot(umbrella.position.x+15.95,umbrella.position.z-12.4)<1.6||closeSun&&Math.hypot(umbrella.position.x-sun.x,umbrella.position.z-sun.z)<4.0);
     },
     setTime:sea.setTime,
     update(seconds:number,camera:THREE.Camera,state:GameState|undefined,frames:Partial<Record<CharacterId,SeaVisual>>,low:boolean,media?:{selection:MediaSelection;elapsed:number}){

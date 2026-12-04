@@ -179,12 +179,19 @@ try{
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);
     await scene(seaStation(d.facility),async({view,shot,start,page})=>{
       await view(['seaSun','seaProne','seaTurn'].includes(action)?'sunSeat':d.facility);
+      const phases=[{name:'seated',pose:'yacht',from:.22,to:.36},{name:'rise',pose:'yachtView',from:.385,to:.405},{name:'standing',pose:'yachtView',from:.415,to:.465},{name:'sit',pose:'yachtView',from:.478,to:.50},{name:'drink',pose:'yachtDrink',from:.56,to:.78}];
+      if(opts.yachtSequence)await page.locator('#game-canvas').evaluate((el,p)=>{el.dataset.seaCapturePhases=JSON.stringify(p);el.dataset.seaCaptured='{}';},phases);
       const finish=await start(action,opts);
       if(opts.yachtSequence){
-        await shot(name+'-seated');
-        for(const [phase,pose,progress] of [['rise','yachtView',.392],['standing','yachtView',.435],['sit','yachtView',.485],['drink','yachtDrink',.59]]){
-          await page.waitForFunction(([pose,p])=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}').frames?.vlad?.frame;return f&&f.pose===pose&&f.progress>=p;},[pose,progress],{timeout:16000});
-          await shot(name+'-'+phase);
+        await page.waitForFunction(n=>Object.keys(JSON.parse(document.querySelector('#game-canvas').dataset.seaCaptured||'{}')).length===n,phases.length,{timeout:85000});
+        const captures=await page.locator('#game-canvas').evaluate(el=>{const out=JSON.parse(el.dataset.seaCaptured||'{}');delete el.dataset.seaCapturePhases;delete el.dataset.seaCaptured;return out;});
+        for(const phase of phases){
+          const c=captures[phase.name],f=c.sea.frames.vlad.frame;
+          assert.equal(f.pose,phase.pose);assert.ok(f.progress>=phase.from&&f.progress<=phase.to);
+          if(phase.name==='standing')assert.ok(f.seatBlend<.05);
+          if(phase.name==='rise'||phase.name==='sit')assert.ok(f.seatBlend>0&&f.seatBlend<1);
+          if(phase.name==='drink')assert.ok(c.sea.drinks.vlad.visible&&c.sea.drinks.alina.visible);
+          const file=name+'-'+phase.name;writeFileSync(join(out,file+'.jpg'),Buffer.from(c.image.split(',')[1],'base64'));metrics[file]={sea:c.sea,camera:c.camera};
         }
       }else if(opts.volley){
         await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return Object.values(data.frames??{}).some(s=>s.frame.volley?.ball&&s.frame.volley.kind==='serve'&&s.frame.volley.hit>.5);},undefined,{timeout:16000});
@@ -209,7 +216,7 @@ try{
         await page.locator('[data-social-finish]').click();
       }
       await finish();
-    },{pair:!!pair,scale:d.mode==='jump'||opts.manual||opts.volley?1:.48});
+    },{pair:!!pair,scale:opts.yachtSequence?1.35:d.mode==='jump'||opts.manual||opts.volley?1:.48});
   }
   assert.deepEqual(errors,[]);
 }finally{

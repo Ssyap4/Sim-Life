@@ -779,7 +779,7 @@ export class World {
       reef:[[9.55,-2.16,-10],[3.28,.56,4.8]], cliff:[[23,1.65,1.82],[-8.9,5.98,-6.0]],
       yacht:[[20,.65,.1],[6.68,6.10,10]], sunset:[[-2.8,.28,-1.7],[-2.2,3.6,6.6]],
       bar:[[7.7,1.1,13.3],[.0,2.9,6.7]],sun:[[-11.4,.57,8.15],[1.65,7.25,-8.6]],
-      sunSeat:[[-11.94,.60,8.00],[-2.3,1.95,2.0]],
+      sunSeat:[[-11.94,.65,8.00],[-.95,3.8,4.35]],
       surf:[[-20.7,.26,2.95],[2.5,4.95,8.0]],ski:[[13,0,1.22],[2.5,5.9,9.3]],
     };
     const station=SEA_SITES[view as SeaFacility];
@@ -5161,6 +5161,16 @@ export class World {
             camera:{pair:this.followingPair,solo:this.snowFocusRole}});
         }
         try{this.renderer.render(this.scene,this.camera);}finally{this.gpuFrameProbe?.end();}
+        // Camera-QA only: take the actual rendered frame, not a delayed browser screenshot.
+        if(this.cameraQA&&this.place===SEA_PLACE&&this.canvas.dataset.seaCapturePhases){
+          const frame=this.seaActivities.frames.vlad?.frame;
+          if(frame){
+            const phases=JSON.parse(this.canvas.dataset.seaCapturePhases) as {name:string;pose:string;from:number;to:number}[];
+            const captured=JSON.parse(this.canvas.dataset.seaCaptured??'{}') as Record<string,unknown>;
+            const phase=phases.find(p=>!captured[p.name]&&frame.pose===p.pose&&frame.progress>=p.from&&frame.progress<=p.to);
+            if(phase){captured[phase.name]={image:this.canvas.toDataURL('image/jpeg',.92),sea:JSON.parse(this.canvas.dataset.seaQA??'{}'),camera:JSON.parse(this.canvas.dataset.cameraPose??'{}')};this.canvas.dataset.seaCaptured=JSON.stringify(captured);}
+          }
+        }
         if(this.cameraQA&&this.place==='petshop'&&this.canvas.dataset.petCheckoutView==='close'&&this.impulseCue){
           const t=this.visualSeconds-this.impulseCue.start,phase=impulseReceiptPhase(t);
           const key=phase==='card'?'Card':phase==='receipt'?'Receipt':'Box';
