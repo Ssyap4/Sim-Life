@@ -88,7 +88,7 @@ type SiteAction =
   | {kind:'sea-breeze';facility:SeaFacility}
   | {kind:'snow-valley';facility:SnowFacility}
   | {kind:'resort';facility:ResortFacility}
-  | {kind:'lake';facility:'rental'|'pitch'|'fish'|'fire'|'rest'|'toilet'|'wash'|'swim'|'dog'}
+  | {kind:'lake';facility:'rental'|'pitch'|'fish'|'fire'|'rest'|'toilet'|'wash'|'swim'|'dog'|'grove'}
   | {kind:'venue';facility:import('./venue').VenueGame|'reception'}
   | {kind:'arena-preview';zone:import('./arena105').ArenaZone}
   | {kind:'spa'; facility:import('./spa').SpaAction|'reception'}
@@ -263,6 +263,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     door('resort-exit','Выезд','district',-14,16.5,true),
   ],
   lake:[
+    site('lake-grove','Грибная роща',-7,-12.25,7.8,2.4,{kind:'lake',facility:'grove'},{blocks:false,approach:{x:-7,z:-11.65}}),
     site('lake-rental','Прокат и кемпинг',-10,9,5.0,3.0,{kind:'lake',facility:'rental'},{approach:{x:-10,z:11.2}}),
     ...[[-10,-8],[-4,-8],[-10,1],[-4,1]].map(([x,z],i)=>site('lake-pitch-'+(i+1),'Площадка '+(i+1),x,z,4.0,3.4,{kind:'lake',facility:'pitch'})),
     ...[[-10,-8],[-4,-8],[-10,1],[-4,1]].map(([x,z],i)=>site('lake-fire-'+(i+1),'Костёр '+(i+1),x,z+4,3.24,1.6,{kind:'lake',facility:'fire'},{approach:{x,z:z+5.25}})),
@@ -468,7 +469,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
   if(station.action.kind==='sea-breeze')return {x:station.approach.x+(role==='vlad'?-.54:.54),z:station.approach.z};
   if(station.action.kind==='snow-valley')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='resort')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
-  if(station.action.kind==='lake'&&['fire','pitch'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
+  if(station.action.kind==='lake'&&['fire','pitch','grove'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
   if(station.action.kind==='spa'&&['spaPool','spaJacuzzi','spaSauna','spaHammam','spaSalt','spaTea','spaFruit'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.44:.44),z:station.approach.z};
   if(station.action.kind==='fitness'&&['sauna','bar'].includes(station.action.facility))return {x:station.approach.x+(role==='vlad'?-.42:.42),z:station.approach.z};
   if(station.action.kind==='badminton')return {x:station.center.x,z:station.center.z+(role==='vlad'?1:-1)*1.85};
@@ -622,6 +623,7 @@ export interface WorldState {
   seaProfile?: import('./seaBreeze').SeaProfile;
   snowValley?:import('./snowValley').SnowVisit;
   fishing?:import('./lake').FishingStock;
+  grove?:import('./lakeGrove').GroveStock;
 }
 export function initialWorld(): WorldState {
   return { districtLayout: 4, places: { vlad: 'home', alina: 'home' }, sequence: { vlad: 0, alina: 0 },

@@ -18,6 +18,10 @@ export const LAKE_RODS={
  feeder:{name:'Фидер',price:1200,seconds:90,weights:[50,40,10]}
 } as const;
 export const LAKE_MEALS={
+ mushroomSoup:{name:'Суп из лесных грибов',price:0,hunger:88,mood:30,seconds:65},
+ chanterelleCream:{name:'Жареные лисички в сметане',price:0,hunger:82,mood:35,seconds:60},
+ mushroomMix:{name:'Жареное ассорти из лесных грибов',price:0,hunger:90,mood:40,seconds:70},
+ coffee:{name:'Кофе в турке',price:0,hunger:0,mood:8,seconds:45},
  sausages:{name:'Колбаски на костре',price:220,hunger:65,mood:20,seconds:35},
  fish:{name:'Рыба на решётке',price:90,hunger:80,mood:25,seconds:40},
  soup:{name:'Уха в котелке',price:160,hunger:95,mood:35,seconds:50},
@@ -28,6 +32,10 @@ export const LAKE_MEALS={
 } as const;
 export type LakeMeal=keyof typeof LAKE_MEALS;
 export const LAKE_MEAL_ACTIONS={
+ lakeCookMushroomSoup:{meal:'mushroomSoup',cook:true},lakeEatMushroomSoup:{meal:'mushroomSoup',cook:false},
+ lakeCookChanterelleCream:{meal:'chanterelleCream',cook:true},lakeEatChanterelleCream:{meal:'chanterelleCream',cook:false},
+ lakeCookMushroomMix:{meal:'mushroomMix',cook:true},lakeEatMushroomMix:{meal:'mushroomMix',cook:false},
+ lakeBrewCoffee:{meal:'coffee',cook:true},lakeDrinkCoffee:{meal:'coffee',cook:false},
  lakeCookPotato:{meal:'potato',cook:true},lakeEatPotato:{meal:'potato',cook:false},lakeCookFoil:{meal:'foil',cook:true},lakeEatFoil:{meal:'foil',cook:false},lakeCookSkewers:{meal:'skewers',cook:true},lakeEatSkewers:{meal:'skewers',cook:false},
  lakeCookFish:{meal:'fish',cook:true},lakeCookSoup:{meal:'soup',cook:true},lakeEatFish:{meal:'fish',cook:false},lakeEatSoup:{meal:'soup',cook:false},
  lakeCookSausages:{meal:'sausages',cook:true},lakeCookMarshmallow:{meal:'marshmallow',cook:true},
@@ -66,6 +74,7 @@ export function rollFish(rod:LakeRod,now:number,random:()=>number=Math.random,ba
 }
 export function fishLabel(f:FishCatch){return LAKE_FISH[f.species].name+' · '+(f.grams/1000).toFixed(2)+' кг';}
 export const LAKE_LEISURE={
+ lakeGatherMushrooms:{name:'Собирать грибы',seconds:180,facility:'grove'},
  lakeView:{name:'Любоваться озером',seconds:45,facility:'rest'},
  lakeSwim:{name:'Поплавать в озере',seconds:60,facility:'swim'},
  lakeDogFetch:{name:'Бросать Верделлу палочку',seconds:25,facility:'dog'},
@@ -98,9 +107,9 @@ export function lakeSleepAnchor(tent:LakeTent,role:CharacterId){
 export type LakePass=keyof typeof LAKE_PASSES;
 export type LakeTent=keyof typeof LAKE_TENTS;
 export type LakeRod=keyof typeof LAKE_RODS;
-export type LakeVisit={pass:LakePass;until:number;rod?:LakeRod;bait?:boolean;tent?:LakeTent;pitch?:string;fire?:boolean;catch?:FishCatch;meals?:Partial<Record<LakeMeal,number>>};
+export type LakeVisit={pass:LakePass;until:number;rod?:LakeRod;basket?:boolean;bait?:boolean;tent?:LakeTent;pitch?:string;fire?:boolean;catch?:FishCatch;meals?:Partial<Record<LakeMeal,number>>};
 export type LakeState=Partial<Record<CharacterId,LakeVisit>>;
-export type LakeCommand={type:'lake_trip';pass:LakePass;dog?:boolean}|{type:'lake_rent';item:LakeTent|LakeRod;category:'tent'|'rod'}|{type:'lake_buy_bait'}|{type:'lake_pitch';station:string}|{type:'lake_fire';station:string;lit:boolean}|{type:'lake_dog_treat';station:string;fish:boolean}|{type:'lake_catch';keep:boolean;again?:LakeFishAction;station?:string};
+export type LakeCommand={type:'lake_trip';pass:LakePass;dog?:boolean}|{type:'lake_rent';item:LakeTent|LakeRod|import('./lakeGrove').GroveGood;category:'tent'|'rod'|'grove'}|{type:'lake_buy_bait'}|{type:'lake_pitch';station:string}|{type:'lake_fire';station:string;lit:boolean}|{type:'lake_dog_treat';station:string;fish:boolean}|{type:'lake_catch';keep:boolean;again?:LakeFishAction;station?:string};
 export const lakePass=(v:unknown):v is LakePass=>typeof v==='string'&&Object.hasOwn(LAKE_PASSES,v);
 export const lakeTent=(v:unknown):v is LakeTent=>typeof v==='string'&&Object.hasOwn(LAKE_TENTS,v);
 export const lakeRod=(v:unknown):v is LakeRod=>typeof v==='string'&&Object.hasOwn(LAKE_RODS,v);
@@ -109,6 +118,7 @@ export function validLake(v:unknown):v is LakeState{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const seen=new Set<string>();
  return Object.entries(v).every(([r,p])=>{if(!['vlad','alina'].includes(r)||!p||!lakePass(p.pass)||!Number.isSafeInteger(p.until)||p.until<0||p.rod!==undefined&&!lakeRod(p.rod)||p.tent!==undefined&&!lakeTent(p.tent))return false;
+ if(p.basket!==undefined&&typeof p.basket!=='boolean')return false;
  if(p.bait!==undefined&&typeof p.bait!=='boolean')return false;
  if(p.catch!==undefined&&!validCatch(p.catch))return false;
  if(p.fire!==undefined&&(typeof p.fire!=='boolean'||!p.pitch))return false;

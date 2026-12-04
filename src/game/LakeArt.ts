@@ -1,3 +1,4 @@
+import {grovePoints,LAKE_GROVE} from '../shared/lakeGrove';
 import {painted} from './LocationArt';
 import {paintGround} from './LandscapeGround';
 import {buildDetailedTent,buildCampFire} from './LakeCampArt';
@@ -34,6 +35,21 @@ export function lakeStation(s:Station,resources:Resources){
    const signMap=painted(resources,512,96,ctx=>{ctx.fillStyle='#314b3b';ctx.fillRect(0,0,512,96);ctx.strokeStyle='#c9b991';ctx.strokeRect(4,4,504,88);ctx.fillStyle='#fff0ce';ctx.font='bold 34px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('КЕМПИНГ И РЫБАЛКА',256,48);});
    const signMat=new THREE.MeshBasicMaterial({map:signMap,color:0xffffff});resources.materials.push(signMat);const sign=new THREE.Mesh(new THREE.PlaneGeometry(3.9,.45),signMat);sign.position.set(0,2.54,1.90);g.add(sign);
    for(let i=0;i<3;i++){const rod=box(g,[.035,1.8,.035],[1.40+i*.28,1.10,-1.15],0x39463d,drum);rod.rotation.z=-.12;}
+  }else if(s.action.facility==='grove'){
+   const plants=new PlantBatch();
+   for(const [i,x] of [-3.6,-1.8,0,1.8,3.6].entries())growTree(plants,x,-1.12,i%2?'spruce':'birch',.75+(i%3)*.10,1210+i*23,true);
+   for(const role of ['vlad','alina'] as const)for(const [i,p] of grovePoints(role).entries()){
+     const x=p.x-LAKE_GROVE.x,z=p.z-LAKE_GROVE.z,cap={porcini:0x815130,birch:0x99805b,chanterelle:0xe9a33b,aspen:0xb95c31}[p.species];
+     for(let j=0;j<3;j++){const dx=x+(j-1)*.12,dz=z+.07*Math.sin(i+j),h=.12+(j%2)*.05;
+       box(g,[.065,h,.065],[dx,h*.5,dz],0xe8d8b5,drum);
+       box(g,[.18,.075,.18],[dx,h,dz],cap,orb);}
+     growShrub(plants,x+.20,0,z-.16,.23,.14,.24,i%4,190+i);
+   }
+   plants.attach(g,'Birch and pine grove');
+   for(let i=0;i<5;i++){const x=-3.6+i*1.8;box(g,[.12,.55,.12],[x,.27,1.08],wood);}
+   box(g,[1.15,.42,.09],[0,.77,1.08],wood);
+   const tex=painted(resources,256,96,ctx=>{ctx.fillStyle='#59452d';ctx.fillRect(0,0,256,96);ctx.fillStyle='#fff0ce';ctx.font='bold 28px sans-serif';ctx.textAlign='center';ctx.fillText('ГРИБНАЯ',128,36);ctx.fillText('РОЩА',128,69);});
+   const mat=new THREE.MeshBasicMaterial({map:tex});resources.materials.push(mat);const label=new THREE.Mesh(new THREE.PlaneGeometry(1.10,.39),mat);label.position.set(0,.77,1.135);g.add(label);
   }else if(s.action.facility==='pitch'){
    box(g,[4.10,.035,3.55],[0,.018,0],0xb8aa81,softCube);
    for(const x of [-1.95,1.95])for(const z of [-1.65,1.65])box(g,[.08,.32,.08],[x,.16,z],wood);

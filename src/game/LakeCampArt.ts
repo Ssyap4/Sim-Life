@@ -95,7 +95,12 @@ export function buildCampFood(kind:LakeMeal){
   part(g,[.018,.016,.018],[-.25,.13,.10],0x282e29,orb);
   for(let i=0;i<4;i++){const x=-.15+i*.095;rod(g,[x,.19,-.075],[x+.035,.18,.075],.008,0x67452c);}
   for(const x of [-.10,.12])part(g,[.07,.009,.08],[x,.195,.025],0xe7d36b,drum);
- }else if(kind==='soup'){
+ }else if(kind==='coffee'){
+  part(g,[.23,.25,.23],[0,.13,0],0xa96e43,drum);part(g,[.16,.045,.16],[0,.265,0],0x51341e,drum);part(g,[.30,.035,.045],[.24,.19,0],wood);part(g,[.18,.045,.18],[0,.25,0],steel,torus);
+ }else if(kind==='chanterelleCream'||kind==='mushroomMix'){
+  part(g,[.54,.065,.54],[0,.09,0],0x363a39,drum);part(g,[.34,.04,.055],[.38,.10,0],wood);
+  for(let i=0;i<17;i++){const a=i*2.399,r=.05+(i%5)*.043;part(g,[.075,.035,.065],[Math.cos(a)*r,.14,Math.sin(a)*r],kind==='chanterelleCream'?(i%4?0xd4a34d:0xf0dfbb):[0x97643e,0xb26637,0xe2a348,0xa9906d][i%4],softCube);}
+ }else if(kind==='soup'||kind==='mushroomSoup'){
   part(g,[.27,.28,.27],[0,.17,0],0x343b3c,drum);
   part(g,[.25,.014,.25],[0,.316,0],0xb88b47,drum);
   for(let i=0;i<9;i++){const a=i*2.399;part(g,[.055,.026,.045],[Math.cos(a)*.17,.329,Math.sin(a)*.17],i%3===0?0xc76c36:i%3===1?0xe6c47b:0x6a8b48,softCube);}
@@ -123,7 +128,7 @@ export function buildCampFire(resources:Resources,includeFood=true){
  rod(g,[-.49,.58,-.4],[.49,.58,-.4],.021,steel);rod(g,[-.49,.58,.4],[.49,.58,.4],.021,steel);
  batchRigidParts(g,true);
  const food=new Map<string,THREE.Group>();
- const foodKinds=['fish','soup','sausages','marshmallow','potato','foil','skewers'] as const;
+ const foodKinds=['fish','soup','sausages','marshmallow','potato','foil','skewers','coffee','mushroomSoup','chanterelleCream','mushroomMix'] as const;
  g.userData.setFood=(kind?:string)=>{const sku=includeFood?foodKinds.find(id=>id===kind):undefined;if(sku&&!food.has(sku)){const model=buildCampFood(sku);model.position.y=.58;g.add(model);food.set(sku,model);g.userData.onFoodAdded?.(model);}for(const [id,m] of food)m.visible=id===sku;};
  const active=new THREE.Group();active.name='Campfire active';g.add(active);active.visible=false;
  // Three narrow intersecting flame curtains: feathered orange edges and pointed, dancing tongues.

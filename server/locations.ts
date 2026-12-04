@@ -1,3 +1,4 @@
+import {GROVE_GOODS,emptyGrove,validGrove,collectGrove,grovePurchaseDenial,groveRecipeDenial,consumeGroveRecipe,MUSHROOM_IDS,MUSHROOMS,type GroveGood} from '../src/shared/lakeGrove';
 import {COFFEE_CUPS_PER_DAY,coffeeCupsToday} from '../src/shared/coffee';
 import { PET_IDS } from '../src/shared/pets';
 import { validSeaWorld, leaveSeaBreeze, seaLocalActivity, seaRent } from './seaBreeze';
@@ -79,7 +80,7 @@ export function validWorld(value: unknown): value is WorldState {
     (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['garden-shop','market','cafe','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','snow-valley',SEA_PLACE,'work-clinic'].includes(w.places![w.carDriver]))) &&
     (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&(w.carDriver===w.groomVisit.owner||w.miniDriver===w.groomVisit.owner)&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'||w.miniDriver&&w.places![w.miniDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&(w.carDriver===w.vetVisit.owner||w.miniDriver===w.vetVisit.owner)&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
-    (w.fishing===undefined||validFishing(w.fishing)) &&
+    (w.fishing===undefined||validFishing(w.fishing)) && (w.grove===undefined||validGrove(w.grove)) &&
     (w.lake===undefined?ROLES.every(r=>w.places![r]!=='lake'):validLake(w.lake)&&ROLES.every(r=>!!w.lake?.[r]===(w.places![r]==='lake'))) &&
     (w.resort===undefined?ROLES.every(r=>w.places![r]!=='resort'):validResort(w.resort)&&ROLES.every(r=>w.resort!.guests.includes(r)===(w.places![r]==='resort'))) &&
     validSnowWorld(w as WorldState) && validSeaWorld(w as WorldState) &&
@@ -518,9 +519,10 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     let price:number,label:string;
     if(command.category==='tent'&&lakeTent(command.item)){if(visit.tent||next.world.lake?.[neighbor]?.tent)return fail('Семья уже арендовала палатку');visit.tent=command.item;price=LAKE_TENTS[command.item].price;label=LAKE_TENTS[command.item].name;}
     else if(command.category==='rod'&&lakeRod(command.item)){if(visit.rod)return fail('Снасть уже арендована');visit.rod=command.item;price=LAKE_RODS[command.item].price;label=LAKE_RODS[command.item].name;}
+    else if(command.category==='grove'&&typeof command.item==='string'&&Object.hasOwn(GROVE_GOODS,command.item)){const item=command.item as GroveGood,denial=grovePurchaseDenial(source,role,item);if(denial)return fail(denial);const g=next.world.grove??=emptyGrove();if(item==='basket')visit.basket=true;else if(item==='cezve')g.cezve=true;else if(item==='coffee')g.coffee+=4;else g.kits++;price=GROVE_GOODS[item].price;label=GROVE_GOODS[item].name;}
     else return fail('Выбери оборудование');
     if(next.money<price)return fail('Недостаточно денег');
-    next.money-=price;addLedger(next,role,'expense','services',price,'Прокат · '+label);return done(next,'Арендовано: '+label);
+    next.money-=price;addLedger(next,role,'expense','services',price,'Прокат · '+label);return done(next,(command.category==='grove'&&command.item!=='basket'?'Куплено: ':'Арендовано: ')+label);
   }
   if(command.type==='sea_rent')return seaRent(source,role,command,at(source,role,stationById(place,'sea-reception')));
   if(command.type==='snow_extend'||command.type==='snow_order')return snowTransaction(source,role,command,at(source,role,stationById(place,command.type==='snow_extend'?'snow-reception':'snow-'+String(command.target)))||command.type==='snow_order'&&command.target==='cafe'&&at(source,role,stationById(place,'snow-cafe-counter')));
@@ -910,6 +912,7 @@ export const localLabels: Record<LocalActivity, string> = {
   clinicCheckup:CLINIC_SERVICES.clinicCheckup.name,clinicExam:CLINIC_SERVICES.clinicExam.name,clinicDiagnosis:CLINIC_SERVICES.clinicDiagnosis.name,clinicProcedure:CLINIC_SERVICES.clinicProcedure.name,clinicFollowup:CLINIC_SERVICES.clinicFollowup.name,clinicMedicine:CLINIC_SERVICES.clinicMedicine.name,
   fitnessSauna:'Сауна',fitnessTrain:'Тренировка',fitnessWarmup:'Разминка',fitnessCooldown:'Заминка и растяжка',fitnessCoachWater:'Перерыв на воду',fitnessLocker:'Отдохнуть в раздевалке',fitnessShower:'Принять душ',fitnessToilet:'Воспользоваться туалетом',
   fitnessWater:FITNESS_BAR.fitnessWater.name,fitnessIsotonic:FITNESS_BAR.fitnessIsotonic.name,fitnessShake:FITNESS_BAR.fitnessShake.name,fitnessSmoothie:FITNESS_BAR.fitnessSmoothie.name,fitnessSnack:FITNESS_BAR.fitnessSnack.name,fitnessMeal:FITNESS_BAR.fitnessMeal.name,
+  lakeGatherMushrooms:'Собирать грибы',lakeCookMushroomSoup:'Грибной суп · готовим',lakeEatMushroomSoup:'Грибной суп · едим',lakeCookChanterelleCream:'Лисички в сметане · готовим',lakeEatChanterelleCream:'Лисички в сметане · едим',lakeCookMushroomMix:'Грибное ассорти · готовим',lakeEatMushroomMix:'Грибное ассорти · едим',lakeBrewCoffee:'Варим кофе в турке',lakeDrinkCoffee:'Пьём кофе у костра',
   lakeView:'Любоваться озером',lakeSwim:'Купание в озере',lakeDogFetch:'Палочка для Верделла',lakeDogRoll:'Игры с Верделлом',
   lakeCookPotato:'Картофель · готовим',lakeEatPotato:'Картофель · едим',lakeCookFoil:'Рыба в фольге · готовим',lakeEatFoil:'Рыба в фольге · едим',lakeCookSkewers:'Рыбный шашлык · готовим',lakeEatSkewers:'Рыбный шашлык · едим',
   lakeToilet:'Санузел',lakeWash:'Умывание',
@@ -938,6 +941,7 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
   }
   if(isLakeLeisureAction(action)){
     if(!lakeAccess(source,role)||station?.action.kind!=='lake'||station.action.facility!==LAKE_LEISURE[action].facility||!at(source,role,station))return fail('Подойди к подходящей зоне клуба');
+    if(action==='lakeGatherMushrooms'){if(!source.world.lake?.[role]?.basket)return fail('Сначала арендуй корзинку');const next=structuredClone(source),g=next.world.grove??=emptyGrove();if(MUSHROOM_IDS.every(k=>g.mushrooms[k]>=40))return fail('Запас грибов заполнен');const found=collectGrove(g),c=next.characters[role];c.fun=Math.min(100,c.fun+25);c.mood=Math.min(100,c.mood+18);c.pose='idle';return done(next,'Собрано: '+MUSHROOM_IDS.filter(k=>found[k]).map(k=>MUSHROOMS[k]+' ×'+found[k]).join(', '));}
     const walker=source.world.dogWalker;
     if(action==='lakeSwim'&&(!lakeCanSwim(source)||source.characters[role].energy<20))return fail('Купание только в тёплую погоду и при достаточной энергии');
     const dog=action==='lakeDogFetch'||action==='lakeDogRoll';
@@ -980,14 +984,16 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
     if(cook){
       if(!camp.fire)return fail('Разожги костёр');
       if((stock[meal]??0)>2)return fail('Сначала съешьте готовые порции');
+      const grove=next.world.grove??emptyGrove(),denial=groveRecipeDenial(grove,meal);if(denial)return fail(denial);
       if(next.money<d.price)return fail('Недостаточно денег на продукты');
       if(lakeNeedsFish(meal)){const fish=freshFish(next);if(!fish.length)return fail('Сначала поймайте и заберите рыбу');next.world.fishing!.fish=fish.slice(1);}
-      next.money-=d.price;addLedger(next,role,'expense','takeout',d.price,'Кемпинг · '+d.name);
+      consumeGroveRecipe(grove,meal);if(next.world.grove)next.world.grove=grove;
+      next.money-=d.price;if(d.price)addLedger(next,role,'expense','takeout',d.price,'Кемпинг · '+d.name);
       stock[meal]=(stock[meal]??0)+2;next.characters[role].mood=Math.min(100,next.characters[role].mood+8);
       return done(next,d.name+' · 2 порции готовы');
     }
     if(!stock[meal])return fail('Сначала приготовьте блюдо');
-    stock[meal]!--;const c=next.characters[role];c.hunger=Math.min(100,c.hunger+d.hunger);c.mood=Math.min(100,c.mood+d.mood);c.comfort=Math.min(100,c.comfort+8);c.fun=Math.min(100,c.fun+10);c.pose='idle';
+    stock[meal]!--;const c=next.characters[role];if(meal==='coffee')c.energy=Math.min(100,c.energy+18);c.hunger=Math.min(100,c.hunger+d.hunger);c.mood=Math.min(100,c.mood+d.mood);c.comfort=Math.min(100,c.comfort+8);c.fun=Math.min(100,c.fun+10);c.pose='idle';
     return done(next,d.name+' · съедено');
   }
   if(isSpaAction(action)){
