@@ -16,7 +16,7 @@ import {startServer} from '../server/server.ts';
 const mode=process.argv[2]??'grove';const out=process.env.LAKE_CAPTURE_DIR??'/tmp/simlife-lake-121-'+mode;mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'lake-054-'));let browser,server,buddy,page;
 try{
- let s=initialState();s.clock.minute=mode==='night'?1240:750;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+ let s=initialState();s.clock.day=2;s.clock.minute=mode==='night'?1240:750;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  s.world.wardrobe=defaultWardrobe();s.world.wardrobe.vlad={owned:['signature','polo'],worn:'polo'};s.world.wardrobe.alina={owned:['signature','pink'],worn:'pink'};
  if(mode==='leisure'){for(let day=90;day<190;day++){s.clock=clockAt(day*1440+900);if(lakeCanSwim(s))break;}assert.ok(lakeCanSwim(s));}
  const trip=lakeTogetherTrip(s,'vlad','night',mode==='night'||mode==='leisure');assert.ok(trip.ok);s=trip.state;
@@ -26,12 +26,12 @@ try{
  Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-pitch-2'),'vlad'));apply('vlad',{type:'lake_pitch',station:'lake-pitch-2'});
  Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-fire-2'),'vlad'));apply('vlad',{type:'lake_fire',station:'lake-fire-2',lit:true});Object.assign(s.characters.alina,{x:-2.95,z:-5.75,pose:'idle'});if(mode==='chat')Object.assign(s.characters.alina,approachFor(stationById('lake','lake-fire-2'),'alina'));
  if(mode==='leisure'){Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-swim'),'vlad'));Object.assign(s.characters.alina,approachFor(stationById('lake','lake-swim'),'alina'));}
- if(mode==='grove'){for(const role of ['vlad','alina']){s.world.lake[role].basket=true;Object.assign(s.characters[role],approachFor(stationById('lake','lake-grove'),role));}}
+ if(mode==='grove'||mode==='pair'){for(const role of ['vlad','alina']){s.world.lake[role].basket=true;Object.assign(s.characters[role],approachFor(stationById('lake','lake-grove'),role));}}
  if(mode==='coffee'||mode==='meal'){s.world.lake.vlad.meals={coffee:2,mushroomSoup:2};for(const role of ['vlad','alina'])Object.assign(s.characters[role],approachFor(stationById('lake','lake-fire-2'),role));}
  if(mode==='fish'){Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-fish-2'),'vlad'));Object.assign(s.characters.alina,{x:2.5,z:-5,pose:'idle'});}
  openServerFiles(dir).save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:mode==='grove'?1:.45,lifeClock:{now:()=>0,tickMs:600000}});
- buddy=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');await once(buddy,'open');buddy.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:mode==='grove'||mode==='pair'?1:.45,lifeClock:{now:()=>0,tickMs:600000}});
+ buddy=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');const peerPackets=[];buddy.on('message',raw=>{const p=JSON.parse(String(raw));peerPackets.push(p);if(mode==='pair'&&p.type==='social_pending'&&p.offer?.action==='lakeGatherTogether')buddy.send(JSON.stringify({type:'social_reply',inviteId:p.offer.id,choice:0}));if(mode==='pair'&&p.type==='task_started'&&p.role==='alina'&&p.arrivalGroup!==undefined){const route=p.home?.route,points=route?[route.from,...route.path]:[],length=points.slice(1).reduce((sum,q,i)=>sum+Math.hypot(q.x-points[i].x,q.z-points[i].z),0);setTimeout(()=>{if(buddy.readyState===WebSocket.OPEN)buddy.send(JSON.stringify({type:'pair_arrival',taskId:p.taskId,group:p.arrivalGroup}));},Math.ceil(length/1.8*1000)+400).unref();}});await once(buddy,'open');buddy.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
  browser=await chromium.launch({headless:true,executablePath:process.env.LAKE_CHROMIUM,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error'&&/shader|webgl|three/i.test(m.text()))errors.push(m.text());});
@@ -48,11 +48,22 @@ try{
   await view('grove');await shot('01-grove');
   await send({type:'local_activity',station:'lake-grove',action:'lakeGatherMushrooms'});
   await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.activity==='lakeGather',undefined,{timeout:20000});
-  await view('groveClose');await shot('02-search');
+  await view('groveHands');await shot('02-search');
   await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.grove?.crouch>.85,undefined,{timeout:25000});
   await shot('03-crouch');
   await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.grove?.found>=1,undefined,{timeout:25000});await shot('04-basket');
   assert.ok((await actors()).vlad.grove.found>=1);
+ }else if(mode==='pair'){
+  await view('grove');await send({type:'social_propose',action:'lakeGatherTogether'});
+  await page.waitForFunction(()=>window.__packets.some(p=>p.type==='task_active'&&p.role==='vlad'),undefined,{timeout:45000});
+  const started=await page.evaluate(()=>window.__packets.filter(p=>p.type==='task_started'&&p.command?.action==='lakeGatherTogether'));
+  assert.equal(started.length,2);assert.ok(started.every(p=>p.durationMs===180000));
+  await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.grove?.crouch>.85&&a?.alina?.grove?.crouch>.85;},undefined,{timeout:35000});
+  const a=await actors();assert.ok(a.vlad.grove.x<a.alina.grove.x);await shot('01-pair-crouch');
+  await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.grove?.found>=2&&a?.alina?.grove?.found>=2;},undefined,{timeout:65000});await shot('02-pair-baskets');
+  await page.waitForFunction(ids=>ids.every(id=>window.__packets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='completed')),started.map(p=>p.taskId),{timeout:200000});
+  await page.waitForFunction(()=>{const s=window.__packets.filter(p=>p.type==='snapshot').at(-1)?.state;return Object.values(s?.world?.grove?.mushrooms??{}).reduce((a,b)=>a+b,0)===16;},undefined,{timeout:15000});
+  await shot('03-pair-complete');console.log('Full paired collection: 180000ms, two completions, 16 mushrooms');
  }else{
   await view('fireClose');await send({type:'local_activity',station:'lake-fire-2',action:mode==='meal'?'lakeEatMushroomSoup':'lakeDrinkCoffee'});
   await page.waitForFunction(()=>window.__packets.some(p=>p.type==='resort_rest_drink'&&p.role==='vlad'&&p.remainingMs>0),undefined,{timeout:30000});
