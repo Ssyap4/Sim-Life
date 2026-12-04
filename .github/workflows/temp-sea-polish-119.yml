@@ -5,6 +5,20 @@ on:
 permissions:
   contents: read
 jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run audit:furniture
+      - run: node --test scripts/release-bundle.test.mjs
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
@@ -21,7 +35,7 @@ jobs:
       - run: node --import tsx scripts/qa-sea-breeze.mjs
         env:
           SEA_QA_MODE: all
-          SEA_QA_SELECT: overview,coast,kitchen,bath,terrace,pets,walk,seaTogetherCastle
+          SEA_QA_SELECT: menu,sunset,night,seaTogetherSwim,seaSun
       - uses: actions/upload-artifact@v4
         if: always()
         with:
