@@ -91,7 +91,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
       legs[i].rotation.z=side*(.14+.09*m);
     }else if(frame.pose==='kneel'||frame.pose==='cream'){
       arm=-.89+.37*Math.sin(alternation*.78);spread=.12;elbow=-.61-.40*Math.max(0,Math.sin(alternation));
-      leg=-.96;knee=1.57;
+      leg=-.96;knee=1.57;ankle=-leg-knee;
       if(frame.pose==='kneel'&&m===1){const scoop=.5+.5*Math.sin(beat*.66);arm=-.82-.55*scoop;elbow=-.30-.83*scoop;spread=.17+side*.035;}
       if(frame.pose==='kneel'&&m===2){const examine=seaEase(.58,.73,p);arm=i?-1.35+.68*(1-examine):-.72;elbow=i?-.35-1.03*examine:-.52;}
     }
@@ -106,4 +106,12 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
   rig.chest.rotation.z=swim?Math.sin(beat*.63)*.09:frame.bank*.45;
   rig.head.rotation.x=swim&&!diving?-.34:diving?-.22:frame.pose==='kneel'?.28:damp(rig.head.rotation.x,0);
   if(frame.pose==='yachtView'||frame.pose==='yacht'||frame.pose==='yachtDrink')rig.head.rotation.y=.23*Math.sin(seconds*.58);
+  // Plant the soles on sand after bending knees; otherwise a standing root leaves the crouch suspended.
+  if((frame.pose==='kneel'||frame.pose==='cream')&&figure.parent){
+    figure.updateWorldMatrix(true,true);
+    const sole=new THREE.Vector3();let lowest=Infinity;
+    for(const ankle of rig.ankles){sole.set(0,-.045,.055);ankle.localToWorld(sole);figure.parent.worldToLocal(sole);lowest=Math.min(lowest,sole.y);}
+    if(Number.isFinite(lowest))figure.position.y-=lowest;
+    figure.updateWorldMatrix(true,true);
+  }
 }

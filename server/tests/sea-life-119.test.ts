@@ -1,3 +1,6 @@
+import * as THREE from 'three';
+import {Actor} from '../../src/game/Actor';
+import {seaMotion} from '../../src/shared/seaMotion';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {SEA_GUEST_STOPS,SEA_PET_STOPS,seaGuestPoint,seaPetStop,sandCastleStage} from '../../src/shared/seaLife';
@@ -36,3 +39,5 @@ test('guest paths are dry, obstacle-free and include distinct pauses and gait',(
 test('sandcastle develops in three stages and completed variant matches saved result',()=>{for(let seed=0;seed<100;seed++){assert.equal(sandCastleStage(undefined,seed,.1).stage,0);assert.equal(sandCastleStage(undefined,seed,.3).stage,1);assert.equal(sandCastleStage(undefined,seed,.6).stage,2);assert.deepEqual(sandCastleStage(undefined,seed,1),sandCastleStage(seed%3+1));}});
 
 test('beach guest route leaves sandcastle players room',()=>{for(let i=0;i<1200;i++){const p=seaGuestPoint(0,i*.1);assert.ok(Math.hypot(p.x+5.3,p.z-5.05)>2.5);}});
+
+test('sandcastle crouch plants the feet for both residents without moving the navigation root',()=>{for(const role of ['vlad','alina'] as const){const a=new Actor(role,[0,0]);const f=seaMotion('seaCastle',role,.8,5,75,true)!;a.updateWaterAnchor(new THREE.Vector3(f.x,f.y,f.z),f.yaw,false);const before=a.root.position.clone();a.poseSea(f,5);a.root.updateMatrixWorld(true);const soles=['leftAnkle','rightAnkle'].map(n=>a.root.getObjectByName(n)!.localToWorld(new THREE.Vector3(0,-.045,.055)).y);assert.ok(Math.abs(Math.min(...soles)-before.y)<.015);assert.ok(a.root.position.equals(before));}});

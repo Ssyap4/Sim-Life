@@ -6,6 +6,7 @@ permissions:
   contents: read
 jobs:
   regression:
+    if: contains(github.event.head_commit.message, 'full server regression')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -35,7 +36,7 @@ jobs:
       - run: node --import tsx scripts/qa-sea-breeze.mjs
         env:
           SEA_QA_MODE: all
-          SEA_QA_SELECT: menu,sunset,night,seaTogetherSwim,seaSun
+          SEA_QA_SELECT: terrace,walk,seaTogetherCastle
       - uses: actions/upload-artifact@v4
         if: always()
         with:

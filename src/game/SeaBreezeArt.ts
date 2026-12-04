@@ -365,8 +365,9 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
     part(decoration,[1.48,h,2.38],[xoff,h*.25,z],i%2?0xa9a594:0x7e9086,rock,'wood').rotation.y=x*.07+i;
   }
 
+  const umbrellas:THREE.Group[]=[];
   for(const [x,z,r] of [[-11.2,8.15,0],[-8.75,10.05,.14],[-14.3,7.4,-.14],[-2.8,11.74,.22],[4.2,9.01,.31],[-16.1,11.15,0]] as const) {
-    model('umbrella',[x,0,z+.19],r,.86);
+    umbrellas.push(model('umbrella',[x,0,z+.19],r,.86));
     for(const side of [-1,1]){
       model('lounger',[x+side*.73,0,z-.30],Math.PI+r,.96);
       box(decoration,[.55,.025,.7],[x+side*.74,.541,z-.025],side<0?white:0xb8cfc0);
@@ -569,7 +570,10 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
 
   let loadSky=false;
   return {
-    cutaway(eye:THREE.Vector3,target:THREE.Vector3){cutaway(eye,target);barCanopy.visible=!(eye.distanceTo(target)<15&&Math.abs(target.x-7.7)<4&&Math.abs(target.z-13.2)<3.6);},
+    cutaway(eye:THREE.Vector3,target:THREE.Vector3){cutaway(eye,target);barCanopy.visible=!(eye.distanceTo(target)<15&&Math.abs(target.x-7.7)<4&&Math.abs(target.z-13.2)<3.6);
+      const terrace=eye.distanceTo(target)<16&&Math.abs(target.x+15.95)<3.2&&Math.abs(target.z-12.4)<1.9;
+      for(const umbrella of umbrellas)umbrella.visible=!(terrace&&Math.hypot(umbrella.position.x+15.95,umbrella.position.z-12.4)<1.6);
+    },
     setTime:sea.setTime,
     update(seconds:number,camera:THREE.Camera,state:GameState|undefined,frames:Partial<Record<CharacterId,SeaVisual>>,low:boolean){
       sea.update(seconds,camera,low);
