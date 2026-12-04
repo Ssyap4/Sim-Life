@@ -34,3 +34,5 @@ test('guest paths are dry, obstacle-free and include distinct pauses and gait',(
 });
 
 test('sandcastle develops in three stages and completed variant matches saved result',()=>{for(let seed=0;seed<100;seed++){assert.equal(sandCastleStage(undefined,seed,.1).stage,0);assert.equal(sandCastleStage(undefined,seed,.3).stage,1);assert.equal(sandCastleStage(undefined,seed,.6).stage,2);assert.deepEqual(sandCastleStage(undefined,seed,1),sandCastleStage(seed%3+1));}});
+
+test('beach guest route leaves sandcastle players room',()=>{for(let i=0;i<1200;i++){const p=seaGuestPoint(0,i*.1);assert.ok(Math.hypot(p.x+5.3,p.z-5.05)>2.5);}});

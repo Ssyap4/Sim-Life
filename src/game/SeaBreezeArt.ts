@@ -257,7 +257,7 @@ const staffSites = [
   { title:'Инструктор Surf Club', index:3, x:-21.1,z:5.82, top:0xd9a878, bottom:0x3e6e75 },
   { title:'Сотрудник проката', index:9, x:14.8,z:6.25, top:0x7dbbb0, bottom:0x294a57 },
   { title:'Инструктор подводных экскурсий', index:10, x:7.27,z:5.54, top:0x9cc2b9, bottom:0x3a6e73 },
-  { title:'Спасатель', index:1, x:-4.9,z:5.84, top:0xe79577, bottom:0x514f4b },
+  { title:'Спасатель', index:1, x:-1.6,z:7.0, top:0xe79577, bottom:0x514f4b },
   { title:'Капитан «Авроры»', index:12, x:19,z:5.4, top:0xf5ebca, bottom:0x30515c },
   { title:'Гость курорта', index:4, x:-3.7,z:15.9, top:0xd3a4b1, bottom:0x5d7763 },
   {title:'Beach guest',index:0,x:-7.9,z:5.25,top:0xc9a3a1,bottom:0xd9c7aa},

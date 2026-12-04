@@ -29,7 +29,7 @@ export type SeaGuestPoint={x:number;z:number;yaw:number;gait:number;motion:SeaGu
 type Stop={x:number;z:number;motion:Exclude<SeaGuestMotion,'walk'>;yaw:number;wait:number};
 // Routes intentionally stay on open beach strips, outside activity lanes and rental furniture.
 export const SEA_GUEST_STOPS:readonly (readonly Stop[])[]=[
- [{x:-7.9,z:5.25,motion:'look',yaw:Math.PI,wait:8},{x:-5.9,z:5.25,motion:'phone',yaw:Math.PI,wait:7},{x:-3.8,z:5.25,motion:'wave',yaw:Math.PI,wait:6}],
+ [{x:-10.4,z:5.25,motion:'look',yaw:Math.PI,wait:8},{x:-9.0,z:5.25,motion:'phone',yaw:Math.PI,wait:7},{x:-7.9,z:5.25,motion:'wave',yaw:Math.PI,wait:6}],
  [{x:2.9,z:6.5,motion:'look',yaw:Math.PI,wait:8},{x:5.1,z:6.5,motion:'phone',yaw:Math.PI,wait:9},{x:8.7,z:6.5,motion:'look',yaw:Math.PI,wait:5}],
  [{x:-1.6,z:17.4,motion:'phone',yaw:0,wait:10},{x:3.0,z:17.4,motion:'drink',yaw:Math.PI,wait:10},{x:5.2,z:17.4,motion:'look',yaw:Math.PI,wait:6}],
 ];

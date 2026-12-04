@@ -71,11 +71,11 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
     const send=(command)=>page.evaluate(command=>window.__seaSocket.send(JSON.stringify(command)),command);
     const canvas=page.locator('#game-canvas');
     async function view(viewName){
-      await canvas.evaluate((el,name)=>el.dataset.seaView=name,viewName);
-      await page.waitForFunction(()=>{
+      await canvas.evaluate((el,name)=>{delete el.dataset.seaViewSettled;el.dataset.seaView=name;},viewName);
+      await page.waitForFunction(name=>{
         const canvas=document.querySelector('#game-canvas');
-        return !canvas.dataset.seaView&&JSON.parse(canvas.dataset.cameraPose||'{}').moving===false;
-      },undefined,{timeout:35000});
+        return canvas.dataset.seaViewSettled===name&&JSON.parse(canvas.dataset.cameraPose||'{}').moving===false;
+      },viewName,{timeout:35000});
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
     }
     async function shot(name){
@@ -83,7 +83,7 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
       metrics[name]=await canvas.evaluate(el=>{
         const r=JSON.parse(el.dataset.resourceReport||'{}'),sea=JSON.parse(el.dataset.seaQA||'{}');
         const {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs}=r;
-        return {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs,sea};
+        return {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs,sea,camera:JSON.parse(el.dataset.cameraPose||'{}')};
       });
     }
     async function start(action,{progress=.36,pose,focus=true,underwater=false,drink=false}={}){

@@ -5067,7 +5067,9 @@ export class World {
           const art=this.remote.seaArt;
           if(this.cameraQA&&this.canvas.dataset.seaView){
             const name=this.canvas.dataset.seaView as Parameters<World['seaCamera']>[0];
-            delete this.canvas.dataset.seaView;this.seaCamera(name);
+            delete this.canvas.dataset.seaView;this.canvas.dataset.seaViewPending=name;this.seaCamera(name);
+          }else if(this.cameraQA&&this.canvas.dataset.seaViewPending&&!this.cameraMove){
+            this.canvas.dataset.seaViewSettled=this.canvas.dataset.seaViewPending;delete this.canvas.dataset.seaViewPending;
           }
           art.cutaway(this.camera.position,this.controls.target);
           art.update(this.visualSeconds,this.camera,this.household??undefined,this.seaActivities.frames,this.quality==='low');
