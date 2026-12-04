@@ -216,7 +216,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     return frame(x,0,fromZ+.63*Math.sin(p*Math.PI),p<.5?Math.PI/2:-Math.PI/2,'walk',p);
   }
   if(mode==='sand'||mode==='shell'||mode==='cream'){
-    const f=frame(site.x+side*.78,0,site.z+(mode==='cream'?.87:.42),side<0?Math.PI/2:-Math.PI/2,mode==='cream'?'cream':'kneel',p);f.motion=mode==='sand'?1:mode==='shell'?2:0;return f;
+    const f=frame(site.x+side*(mode==='sand'?1.10:.78),0,site.z+(mode==='cream'?.87:.42),side<0?Math.PI/2:-Math.PI/2,mode==='cream'?'cream':'kneel',p);f.motion=mode==='sand'?1:mode==='shell'?2:0;return f;
   }
   if(mode==='volley'){
     const t=p*VOLLEY_SECONDS,match=volleyMatch(seed),v=volleyPlayer(match,role,t),ball=volleyBall(match,t);

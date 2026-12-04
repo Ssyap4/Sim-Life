@@ -202,13 +202,14 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   for(const g of [base,roof,far,near,...sides,privacy,interior,canopy])batchRigidParts(g,true);
   return (eye:THREE.Vector3,target:THREE.Vector3)=>{
     const close=target.x>x0-.45&&target.x<x1+.45&&target.z>z0-.52&&target.z<z1+.48&&eye.distanceTo(target)<30;
+    const dx=eye.x-target.x,dz=eye.z-target.z;
     roof.visible=!close;
     canopy.visible=!(eye.distanceTo(target)<18&&target.x>x-5.3&&target.x<x+5.3&&target.z>10&&target.z<14.5);
     privacy.visible=!(close&&target.x>bath.x-2&&target.z>bath.z-1.8&&target.z<bath.z+1.8);
-    near.visible=!close||eye.z>=z0;
-    far.visible=!close||eye.z<=z1;
-    sides[0].visible=!close||eye.x>=x0;
-    sides[1].visible=!close||eye.x<=x1;
+    near.visible=!close||dz>=-.12;
+    far.visible=!close||dz<=.12;
+    sides[0].visible=!close||dx>=-.12;
+    sides[1].visible=!close||dx<=.12;
   };
 }
 
@@ -386,8 +387,8 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   }
   const palms:XYZ[]=[
     [-24.5,0,13.2],[-24.3,0,20.8],[-11.8,0,25.0],[-19.8,0,10.22],[-13.2,0,10.15],[-9.2,0,14.4],
-    [-2.7,0,8.61],[2.67,0,10.43],[3.6,0,16.3],[6.4,0,23.85],[12.35,0,13.8],[16.4,0,10.35],
-    [20.4,0,14.23],[24.6,0,18.75],[23.53,0,11.81],[15.9,0,24.53],[-8.45,0,19.5],[-5.65,0,14.7],
+    [-.35,0,11.8],[2.67,0,10.43],[3.6,0,16.3],[3.5,0,25.2],[12.35,0,13.8],[16.4,0,10.35],
+    [20.4,0,14.23],[24.6,0,18.75],[23.53,0,11.81],[20.5,0,25.8],[-8.45,0,19.5],[-5.65,0,14.7],
   ];
   if(typeof window!=='undefined')void load('palm').then(g=>{
     if(disposed)return;

@@ -4696,7 +4696,9 @@ export class World {
           target.x+=Math.sin(f.frame.yaw)*.65;target.z+=Math.cos(f.frame.yaw)*.65;target.y=y+.15;
           this.followDelta.set(5.5,.85,3.8).applyAxisAngle(THREE.Object3D.DEFAULT_UP,f.frame.yaw);
         }
-        else if(mode==='volley'){target.set(SEA_SITES.volley.x,.50,SEA_SITES.volley.z);this.followDelta.set(7.5,9.1,14.7);span=0;}
+        else if(mode==='volley'){target.set(SEA_SITES.volley.x,.85,SEA_SITES.volley.z);this.followDelta.set(5.2,8.4,13.4);span=0;}
+        else if(mode==='sand'){target.set(SEA_SITES.sand.x,.55,SEA_SITES.sand.z);this.followDelta.set(.20,3.55,-6.65);span=0;}
+        else if(mode==='shell'){this.followDelta.set(.8,2.7,-5.2);}
         else if(mode==='jump')this.followDelta.set(-5.4,3.4,-5.7);
         else if(yachtSwim)this.followDelta.set(13.5,7.2,-4.2);
         else if(prop?.kind==='yacht')this.followDelta.set(8.7,6.1,10.1);
