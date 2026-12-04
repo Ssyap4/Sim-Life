@@ -1,0 +1,34 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {SEA_GUEST_STOPS,SEA_PET_STOPS,seaGuestPoint,seaPetStop} from '../../src/shared/seaLife';
+import {SEA_PLACE,SEA_PETS} from '../../src/shared/seaBreeze';
+import {floorFor,placeObstacles} from '../../src/shared/locations';
+import {findRoute,nearestClearPoint,segmentIsClear} from '../../src/game/navigation';
+import {seaShore} from '../../src/shared/seaMotion';
+const floor=floorFor(SEA_PLACE),blocks=placeObstacles(SEA_PLACE);
+test('all pet resort goals stay on dry accessible ground and include rest',()=>{
+ for(const id of ['verdell','simba'] as const){
+  const stops=SEA_PET_STOPS[id];assert.equal(stops.length,6);assert.ok(stops.some(s=>s.bed&&s.kind==='sleep'));
+  const start=nearestClearPoint(SEA_PETS[id].bed,blocks,floor)!;assert.ok(start);
+  for(const s of stops){
+   assert.ok(s.z>seaShore(s.x)+.4);
+   const p=nearestClearPoint(s,blocks,floor)!;assert.ok(p);
+   assert.ok(Math.hypot(s.x-p.x,s.z-p.z)<1.2,JSON.stringify(s));
+   assert.ok(findRoute(start,p,blocks,floor),JSON.stringify(s));
+  }
+  assert.equal(new Set(Array.from({length:6},(_,i)=>seaPetStop(id,i*18))).size,6);
+ }
+});
+test('guest paths are dry, obstacle-free and include distinct pauses and gait',()=>{
+ for(const [index,route] of SEA_GUEST_STOPS.entries()){
+  for(const [i,p] of route.entries()){
+   const q=route[(i+1)%route.length];assert.ok(segmentIsClear(p,q,blocks,floor),JSON.stringify([index,p,q]));
+  }
+  const modes=new Set<string>();
+  for(let i=0;i<1200;i++){
+   const p=seaGuestPoint(index,i*.1);assert.ok(p.z>seaShore(p.x)+.4);modes.add(p.motion);
+   assert.ok(Number.isFinite(p.yaw)&&p.gait>=0&&p.gait<=1);
+  }
+  assert.ok(modes.has('walk')&&modes.size>=3);
+ }
+});

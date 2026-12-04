@@ -280,6 +280,12 @@ export class PetActor {
 
   currentIdleGesture(): PetIdleGesture | null { return this.idleGesture; }
 
+  /** Resort idle cues reuse the same guarded gestures as home. */
+  seaIdle(gesture:PetIdleGesture):boolean{
+    if(this.idleGesture||this.napWeight>.05||this.gaitPace>.08)return false;
+    return this.previewPerformanceQA(gesture);
+  }
+
   /** Isolated visual QA, used only by the explicit camera QA URL. */
   previewPerformanceQA(gesture:string):boolean{
     if(!(PET_PERFORMANCES[this.id] as readonly string[]).includes(gesture)||

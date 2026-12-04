@@ -134,7 +134,7 @@ try{
     if(!selected||selected.some(v=>!['sunset','night','menu'].includes(v)))await scene(undefined,async({view,shot})=>{
       for(const [name,frame] of [
         ['01-overview','overview'],['02-coast','coast'],['02b-water-detail','waves'],['03-beach','sun'],['04-cottage-exterior','exterior'],
-        ['05-cottage-interior','cottage'],['05b-cottage-kitchen','kitchen'],['05c-cottage-bath','bath'],['05d-cottage-terrace','terrace'],['10-cliff','cliff'],['13-bar','bar'],
+        ['03b-beach-guests','walk'],['03c-pets','pets'],['05-cottage-interior','cottage'],['05b-cottage-kitchen','kitchen'],['05c-cottage-bath','bath'],['05d-cottage-terrace','terrace'],['10-cliff','cliff'],['13-bar','bar'],
       ])if(targets(frame)){await view(frame);await shot(name);}
     });
     if(targets('sunset'))await scene(undefined,async({view,shot})=>{await view('sunset');await shot('14-sunset');},{minute:1140});

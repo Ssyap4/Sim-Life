@@ -1,3 +1,4 @@
+import {seaPetStop} from '../shared/seaLife';
 import {SEA_PLACE,SEA_PETS,SEA_SITES,isSeaAction,seaAction,seaTan,type SeaFacility} from '../shared/seaBreeze';
 import {seaMotion} from '../shared/seaMotion';
 import {SeaActivities} from './SeaActivities';
@@ -212,6 +213,9 @@ export class World {
   private readonly seaActivities=new SeaActivities();
   private seaFocus:CharacterId|null=null;
   private seaPetModes:Partial<Record<PetId,string>>={};
+  private seaPetGoals:Partial<Record<PetId,Point>>={};
+  private seaPetRetry:Partial<Record<PetId,number>>={};
+  private seaPetCue:Partial<Record<PetId,string>>={};
   private readonly neighbors = new NeighborPeople();
   private district: ReturnType<typeof createHomeDistrict>|null=null;
   private neighborMinute = 0;
@@ -755,7 +759,7 @@ export class World {
       overview:[[-.65,.45,10],[4,64,-50]], coast:[[-2.8,.06,2.1],[-3.72,3.9,9.1]],
       exterior:[[-16.4,1.65,16.3],[-.90,7.15,-18.95]],
       waves:[[-4.7,.13,-3.0],[1.30,1.52,7.53]],
-      cottage:[[-16.4,.95,17.8],[5.3,6.4,11.1]], kitchen:[[-12.6,.95,21.5],[1.8,3.8,-5.7]], bath:[[-12.6,.92,17.1],[2.65,4.2,3.3]], terrace:[[-15.95,.85,12.7],[2.0,3.2,-4.9]], bed:[[-19.45,.64,20.56],[3.1,3.8,5.1]],
+      cottage:[[-16.4,.95,17.8],[5.3,6.4,11.1]], kitchen:[[-12.1,.95,21.9],[-3.0,2.1,-3.0]], bath:[[-12.45,.95,17.0],[-2.8,2.2,-2.0]], terrace:[[-15.95,.85,12.4],[2.0,2.0,4.9]], bed:[[-19.45,.64,20.56],[3.1,3.8,5.1]],
       reef:[[9.55,-2.16,-10],[3.28,.56,4.8]], cliff:[[23,1.65,1.82],[-8.9,5.98,-6.0]],
       yacht:[[20,.65,.1],[6.68,6.10,10]], sunset:[[-20.8,.82,1.50],[4.35,2.85,9.9]],
       bar:[[7.7,1.1,13.3],[2.5,4.2,6.7]],sun:[[-11.4,.57,8.15],[1.65,7.25,-8.6]],
@@ -3389,7 +3393,7 @@ export class World {
     for (const pet of Object.values(this.pets)) pet.stop();
     this.dogTrail = [];
     this.snowFocusRole=null;
-    this.seaFocus=null;this.seaPetModes={};this.seaActivities.stopAll(this.actors);gameAudio.setSea();
+    this.seaFocus=null;this.seaPetModes={};this.seaPetGoals={};this.seaPetRetry={};this.seaPetCue={};this.seaActivities.stopAll(this.actors);gameAudio.setSea();
     this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
     for(const role of ['vlad','alina'] as const){
       const actor=this.actors[role];
@@ -4448,7 +4452,8 @@ export class World {
     if(seaDogWalk){
       const {x,z,yaw}=seaDogWalk.frame,p=dog.root.position;
       const distance=Math.hypot(x-.58-p.x,z+.42-p.z);
-      if(distance<2.1){
+      const target={x:x-.58,z:z+.42};
+      if(distance<2.1&&segmentIsClear(p,target,this.currentObstacles(),floorFor(SEA_PLACE))){
         if(this.seaPetModes.verdell!=='follow'){
           this.seaPetModes.verdell='follow';
           dog.stop();
@@ -4607,23 +4612,35 @@ export class World {
     }
     if(this.place===SEA_PLACE&&this.household?.world.seaVisit){
       const visit=this.household.world.seaVisit, minute=clockMinutes(this.household.clock);
-      const slot=Math.floor(minute/18)%3;
+      const slot=Math.floor(minute/18);
       const dogOwner=(['vlad','alina'] as const).find(id=>this.seaActivities.frames[id]?.action==='seaDogWalk');
       for(const id of visit.pets??[]){
-        const pet=this.pets[id], anchors=SEA_PETS[id], care=visit.petCare?.[id];
+        const pet=this.pets[id], anchors=SEA_PETS[id], care=visit.petCare?.[id],stop=seaPetStop(id,minute);
         const walking=id==='verdell'&&dogOwner;
         if(walking&&seaDogFollowing)continue;
         const mode=walking?'walk':care?.kind??'rest:'+slot;
-        if(mode===this.seaPetModes[id])continue;
-        this.seaPetModes[id]=mode;
-        pet.stop();
         const look=walking?this.seaActivities.frames[walking]?.frame:undefined;
-        const target=look?{x:look.x-.58,z:look.z+.42}:care?.kind==='toilet'?anchors.toilet:care?.kind==='eat'?anchors.feed:
-          care?.kind==='sleep'?anchors.bed:slot===0?anchors.bed:slot===1?anchors.feed:{x:anchors.bed.x+.61,z:anchors.bed.z-1.11};
+        const target=look?{x:look.x-.58,z:look.z+.42}:care?.kind==='toilet'?anchors.toilet:care?.kind==='eat'?anchors.feed:care?.kind==='sleep'?anchors.bed:stop;
+        const motion=pet.audioMotion(),old=this.seaPetGoals[id];
+        const same=this.seaPetModes[id]===mode;
+        if(same&&old&&(!walking||Math.hypot(old.x-target.x,old.z-target.z)<1.6)){
+          if(motion.walking)continue;
+          if(Math.hypot(pet.root.position.x-old.x,pet.root.position.z-old.z)<.55){
+            if(!care&&!walking&&stop.gesture&&this.seaPetCue[id]!==mode&&motion.settled>.35&&pet.seaIdle(stop.gesture))this.seaPetCue[id]=mode;
+            if(!walking)continue;
+          }
+        }
+        // Retry failed routes at most once per second; never teleport a pet into water.
+        if(this.visualSeconds<(this.seaPetRetry[id]??0))continue;
+        this.seaPetRetry[id]=this.visualSeconds+1;
         const blocks=this.currentObstacles(),floor=floorFor(SEA_PLACE);
         const a=nearestClearPoint(pet.root.position,blocks,floor),b=nearestClearPoint(target,blocks,floor);
         const route=a&&b&&findRoute(a,b,blocks,floor);
-        if(route)pet.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),care?.kind??'wander',undefined,undefined,undefined,care?.kind==='sleep',.25);
+        if(!a||!b||!route)continue;
+        if(!pointIsClear(pet.root.position,blocks,floor))pet.syncGround(a.x,a.z);
+        const kind=walking?'wander':care?.kind??stop.kind,bed=kind==='sleep'&&(!!care||!!stop.bed);
+        pet.stop();this.seaPetModes[id]=mode;this.seaPetGoals[id]=b;
+        pet.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),kind,kind==='eat'?Math.PI:undefined,undefined,undefined,bed,bed?.25:undefined);
       }
     }
     if(this.place==='resort'&&this.household?.world.resort?.pets?.length){for(const id of this.household.world.resort.pets){const pet=this.pets[id],manual=this.remote?.root.userData.resortPetAction,care=this.household.world.resort.petCare?.[id],kind=manual==='resortPetFeed'?'eat':manual==='resortPetRest'?'sleep':manual==='resortPetToilet'?'toilet':care?.kind,slot=Math.floor(clockMinutes(this.household.clock)/22)%3,mode=kind??'wander:'+slot;if(this.resortPetModes[id]===mode)continue;this.resortPetModes[id]=mode;pet.stop();const anchors=RESORT_PET_ANCHORS[id],goals=id==='verdell'?[{x:-12.6,z:-3.7},{x:-10.3,z:2.6},{x:-11.5,z:4.7}]:[{x:-14.8,z:-4.3},{x:-11.3,z:-5.5},{x:-12.3,z:-3.5}],target=kind==='eat'?anchors.feed:kind==='sleep'?anchors.bed:kind==='toilet'?anchors.toilet:goals[slot];const blocks=this.currentObstacles().filter(b=>!(b.minX< -13&&b.maxX> -13&&b.minZ< -5&&b.maxZ> -5)),floor=floorFor('resort'),start=nearestClearPoint(pet.root.position,blocks,floor),goal=nearestClearPoint(target,blocks,floor),path=start&&goal&&findRoute(start,goal,blocks,floor);if(path)pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),kind??'wander',kind==='eat'?Math.PI:undefined,undefined,undefined,kind==='sleep',kind==='sleep'?.275:undefined);}}
@@ -5059,7 +5076,7 @@ export class World {
           gameAudio.setSea({shore:Math.max(0,1-Math.abs(this.controls.target.z-3.5)/27),underwater:submerged,
             engine:local?.prop?.kind==='ski'?1:local?.prop?.kind==='yacht'?2:0,wake:local?.wake??0,splash:local?.splash??0});
 
-          if(this.cameraQA)this.canvas.dataset.seaQA=JSON.stringify({assets:art.count(),frames:this.seaActivities.frames,underwater:submerged,reef:art.reefStats(),drinks:{vlad:this.actors.vlad.drinkQA(),alina:this.actors.alina.drinkQA()},actors:{vlad:this.actors.vlad.bodyPosition(new THREE.Vector3()).toArray(),alina:this.actors.alina.bodyPosition(new THREE.Vector3()).toArray()}});
+          if(this.cameraQA)this.canvas.dataset.seaQA=JSON.stringify({assets:art.count(),frames:this.seaActivities.frames,underwater:submerged,reef:art.reefStats(),life:art.lifeStats(),pets:PET_IDS.map(id=>({id,x:this.pets[id].root.position.x,z:this.pets[id].root.position.z,mode:this.seaPetModes[id],...this.pets[id].performanceQA()})),drinks:{vlad:this.actors.vlad.drinkQA(),alina:this.actors.alina.drinkQA()},actors:{vlad:this.actors.vlad.bodyPosition(new THREE.Vector3()).toArray(),alina:this.actors.alina.bodyPosition(new THREE.Vector3()).toArray()}});
         }
         if(this.place==='snow-valley'&&this.remote?.snowArt){
           const art=this.remote.snowArt;

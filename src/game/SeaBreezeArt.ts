@@ -1,3 +1,4 @@
+import {seaGuestPoint} from '../shared/seaLife';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {batchRigidParts,cube,drum,plane,softCube,type XYZ} from './ArtKit';
@@ -52,7 +53,7 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0;
   const base=new THREE.Group(), roof=new THREE.Group(), near=new THREE.Group(), far=new THREE.Group(), sides=[new THREE.Group(),new THREE.Group()];
   const privacy=new THREE.Group(),interior=new THREE.Group();privacy.name='Cottage bathroom privacy';interior.name='Cottage furnishings';
-  root.add(base,roof,near,far,...sides,privacy,interior);
+  const canopy=new THREE.Group();root.add(base,roof,near,far,...sides,privacy,interior,canopy);
   const paleWood=[0xe9c9a2,0xeccda7,0xf0d4b0,0xe1bd94,0xefd2a8];
   box(base,[w,.12,d],[x,-.062,z],teak);
   for(let i=0;i<36;i++)box(base,[w,.023,d/36-.012],[x,-.008,z0+(i+.5)*d/36],paleWood[i%5]);
@@ -63,7 +64,7 @@ function cottage(root:THREE.Group,resources:LocationResources) {
     for(const depth of [10.5,13.43])box(base,[.13,2.52,.13],[x+offset,1.26,depth],teak,true);
     box(base,[.15,.095,3.2],[x+offset,2.52,12.0],teak);
   }
-  for(let i=0;i<19;i++)box(base,[.108,.088,3.5],[x-4.3+i*.478,2.60,12],i%2?white:larch);
+  for(let i=0;i<19;i++)box(canopy,[.108,.088,3.5],[x-4.3+i*.478,2.60,12],i%2?white:larch);
   const glass=new THREE.MeshStandardMaterial({color:0xbce8e7,transparent:true,opacity:.22,roughness:.26,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
   resources.materials.push(glass);
   for(const at of [x0,x1]){
@@ -197,10 +198,11 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   const litter=SEA_PETS.simba.toilet;
   box(base,[.65,.112,.47],[litter.x,.049,litter.z],0xbeb9a3,true);
   box(base,[.56,.025,.39],[litter.x,.113,litter.z],0xd6c6a9,true);
-  for(const g of [base,roof,far,near,...sides,privacy,interior])batchRigidParts(g,true);
+  for(const g of [base,roof,far,near,...sides,privacy,interior,canopy])batchRigidParts(g,true);
   return (eye:THREE.Vector3,target:THREE.Vector3)=>{
     const close=target.x>x0-.45&&target.x<x1+.45&&target.z>z0-.52&&target.z<z1+.48&&eye.distanceTo(target)<30;
     roof.visible=!close;
+    canopy.visible=!(eye.distanceTo(target)<18&&target.x>x-5.3&&target.x<x+5.3&&target.z>10&&target.z<14.5);
     privacy.visible=!(close&&target.x>bath.x-2&&target.z>bath.z-1.8&&target.z<bath.z+1.8);
     near.visible=!close||eye.z>=z0;
     far.visible=!close||eye.z<=z1;
@@ -209,7 +211,7 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   };
 }
 
-function pavilion(g:THREE.Group,x:number,z:number,width:number,depth:number,bar=false){
+function pavilion(g:THREE.Group,x:number,z:number,width:number,depth:number,bar=false,canopy=g){
   box(g,[width,.11,depth],[x,-.04,z],teak);
   for(let i=0;i<Math.floor(width/.26);i++)box(g,[.244,.029,depth-.08],[x-width/2+.13+i*.26,.025,z],i%3?larch:oat);
   for(const side of [-1,1])for(const end of [-1,1]){
@@ -219,7 +221,7 @@ function pavilion(g:THREE.Group,x:number,z:number,width:number,depth:number,bar=
   }
   for(let i=0;i<18;i++){
     const dx=-width*.54+i*width*1.08/17;
-    const over=box(g,[width*.06,.082,depth+1.08],[x+dx,2.76,z],i%3===0?oat:bar?teal:larch);
+    const over=box(canopy,[width*.06,.082,depth+1.08],[x+dx,2.76,z],i%3===0?oat:bar?teal:larch);
     over.rotation.x=.06;
   }
   box(g,[width*.70,.84,.69],[x,.45,z+.47],bar?teal:dark,true);
@@ -256,6 +258,9 @@ const staffSites = [
   { title:'Спасатель', index:1, x:-4.9,z:5.84, top:0xe79577, bottom:0x514f4b },
   { title:'Капитан «Авроры»', index:12, x:19,z:5.4, top:0xf5ebca, bottom:0x30515c },
   { title:'Гость курорта', index:4, x:-3.7,z:15.9, top:0xd3a4b1, bottom:0x5d7763 },
+  {title:'Beach guest',index:0,x:-7.9,z:5.25,top:0xc9a3a1,bottom:0xd9c7aa},
+  {title:'Beach guest',index:2,x:2.9,z:6.5,top:0xdbe0cb,bottom:0x688d9b},
+  {title:'Promenade guest',index:11,x:-1.6,z:17.4,top:0xe1bb78,bottom:0x70858a},
 ] as const;
 
 export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
@@ -295,7 +300,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   const cutaway=cottage(root,resources);
   pavement(structure,decoration);
   pavilion(structure,-4,20.87,5.45,3.2);
-  pavilion(structure,7.7,12.37,5.35,3.9,true);
+  const barCanopy=new THREE.Group();root.add(barCanopy);pavilion(structure,7.7,12.37,5.35,3.9,true,barCanopy);batchRigidParts(barCanopy,true);
   table(structure,6.1,15.1);
   table(structure,9.25,15.28);
   pavilion(structure,-18.48,8.85,3.75,2.24);
@@ -466,9 +471,11 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
     const boat=yacht.visible&&Object.values(frames).some(s=>s.frame.prop?.kind==='yacht');
     const order=Object.values(frames).some(s=>s.action.startsWith('seaBar'));
     for(const [i,s] of staffSites.entries()){
-      const pos= i===6&&boat?yacht.position: s;
-      const nearby=Math.hypot(pos.x-camera.position.x,pos.z-camera.position.z)<(low?13:19) && camera.position.y<16;
-      const relevant=nearby||((i===6&&boat)||(i===1&&order));
+      const guest=i>=8?seaGuestPoint(i-8,seconds):undefined;
+      const pos= i===6&&boat?yacht.position:guest??s;
+      const nearby=Math.hypot(pos.x-camera.position.x,pos.z-camera.position.z)<(low?10:17) && camera.position.y<16&&camera.position.y>-.25;
+      const guestAllowed=!guest||!low||i<10;
+      const relevant=guestAllowed&&(nearby||((i===6&&boat)||(i===1&&order)));
       const rig=staff.get(i);
       if(!rig){
         if(!relevant||requests.has(i)||bad.has(i)||typeof window==='undefined')continue;
@@ -493,28 +500,40 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
         continue;
       }
       rig.root.visible=relevant;if(!relevant)continue;
-      rig.cup.visible=i===1&&order;
-      const phase=seconds+i*.83, strolling=i===7;
-      rig.root.position.set(s.x+(strolling?Math.sin(phase*.19)*3.3:0),0,s.z);
-      rig.root.rotation.y=strolling?(Math.cos(phase*.19)>0?Math.PI/2:-Math.PI/2):0;
+      const idle=guest?.motion;
+      const servicePhase=(seconds+i*1.7)%18;
+      rig.cup.visible=i===1&&(order||servicePhase<5)||idle==='drink';
+      rig.phone.visible=idle==='phone'||i===0&&servicePhase>11;
+      rig.book.visible=idle==='read'||i===3&&servicePhase>12;
+      rig.tote.visible=i===7||guest?.motion==='walk'&&i===8;
+      const phase=seconds+i*.83, strolling=i===7||guest?.motion==='walk';
+      rig.root.position.set(guest?.x??s.x+(i===7?Math.sin(phase*.19)*3.3:0),0,guest?.z??s.z);
+      const facing=guest?.yaw??(i===7?(Math.cos(phase*.19)>0?Math.PI/2:-Math.PI/2):0);
+      const turn=THREE.MathUtils.euclideanModulo(facing-rig.root.rotation.y+Math.PI,Math.PI*2)-Math.PI;rig.root.rotation.y+=turn*.32;
       if(i===6&&boat){
         rig.root.position.set(-.54,.59,-.06);
         yacht.localToWorld(rig.root.position);rig.root.rotation.copy(yacht.rotation);
       }
-      const stance=strolling?.35*Math.sin(phase*6):0, work=i===6&&boat||i===1&&order;
+      const stance=strolling?.35*Math.sin(phase*6)*(guest?.gait??1):0, work=i===6&&boat||i===1&&(order||servicePhase<5);
       rig.leftLeg.rotation.x=-stance;rig.rightLeg.rotation.x=stance;
       rig.leftKnee.rotation.x=Math.max(0,stance)*.7;rig.rightKnee.rotation.x=Math.max(0,-stance)*.7;
       if(i===6&&boat){rig.leftLeg.rotation.x=rig.rightLeg.rotation.x=-1.12;rig.leftKnee.rotation.x=rig.rightKnee.rotation.x=1.12;}
       rig.leftArm.rotation.x=work?-.74:stance*.72;rig.rightArm.rotation.x=work?-.83+.13*Math.sin(phase*3.7):-stance*.72-.16;
       rig.leftElbow.rotation.x=work?-.36:-.18;rig.rightElbow.rotation.x=work?-.59:-.27;
       rig.torso.rotation.x=work?.10:0;rig.head.rotation.y=.23*Math.sin(phase*.68);rig.head.rotation.x=.05*Math.cos(phase*.89);
+      rig.rightArm.rotation.z=0;
+      if(rig.phone.visible){rig.rightArm.rotation.x=-.76;rig.rightElbow.rotation.x=-1.38;rig.head.rotation.x=.22;}
+      else if(rig.book.visible){rig.leftArm.rotation.x=-.68;rig.leftElbow.rotation.x=-1.18;rig.head.rotation.x=.20;}
+      else if(idle==='drink'){const sip=THREE.MathUtils.smoothstep(servicePhase,1,2.4)*(1-THREE.MathUtils.smoothstep(servicePhase,4,5.5));rig.rightArm.rotation.x=-.38-.63*sip;rig.rightElbow.rotation.x=-.70-.83*sip;}
+      else if(idle==='wave'||i===2&&servicePhase>7&&servicePhase<10){rig.rightArm.rotation.x=-1.45;rig.rightArm.rotation.z=-.42-.21*Math.sin(phase*6);rig.rightElbow.rotation.x=-.45;}
+      else rig.rightArm.rotation.z=0;
       paintNeighborExpression(rig.face,Math.max(0,1-Math.abs(phase%5.1-.12)/.12),work?.21:.07);
     }
   }
 
   let loadSky=false;
   return {
-    cutaway,
+    cutaway(eye:THREE.Vector3,target:THREE.Vector3){cutaway(eye,target);barCanopy.visible=!(eye.distanceTo(target)<15&&Math.abs(target.x-7.7)<4&&Math.abs(target.z-13.2)<3.6);},
     setTime:sea.setTime,
     update(seconds:number,camera:THREE.Camera,state:GameState|undefined,frames:Partial<Record<CharacterId,SeaVisual>>,low:boolean){
       sea.update(seconds,camera,low);
@@ -584,6 +603,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
       updateStaff(seconds,camera,frames,low);
     },
     count:()=>loaded,
+    lifeStats:()=>({loaded:staff.size,visible:[...staff.entries()].filter(([,r])=>r.root.visible).map(([i,r])=>({i,x:r.root.position.x,z:r.root.position.z}))}),
     reefStats:()=>reef?.stats()??{visible:false,fish:0,bubbles:0},
     dispose(){
       disposed=true;reef?.dispose();
