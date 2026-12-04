@@ -130,6 +130,7 @@ export class Actor {
     return new THREE.Box3(head.clone().add(new THREE.Vector3(-.39,-.72,-.39)),head.clone().add(new THREE.Vector3(.39,.32,.39)));
   }
   private glassSip=0;
+  private cupSip=0;
   private glassGap=0;
   private cigaretteGap=0;
   private readonly heldPalm=new THREE.Vector3();
@@ -391,7 +392,7 @@ export class Actor {
   private careContactError:number|null=null;
   private readonly careGoal=new THREE.Vector3();
   private readonly careDirection=new THREE.Vector3();
-  drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.glassSip,rimGap:this.drinkware?this.glassGap:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
+  drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.drinkware?this.glassSip:this.cupSip,rimGap:this.drinkware?this.glassGap:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
   careQA(){return {gift:this.vanityProp?.name.startsWith('Gift ')?{id:this.vanityProp.name.slice(5),visible:this.vanityProp.visible,elapsed:this.partnerGesture?.time??0}:null,id:this.vanityKind??null,phase:this.vanityKind?careFrame(this.vanityKind,this.activityTime).phase:null,elapsed:this.activityTime,prop:this.vanityProp?.visible??false,children:this.vanityProp?.visible?this.vanityProp.children.filter(c=>c.visible).map(c=>c.name):[],error:this.careContactError,blend:this.vanityKind?careFrame(this.vanityKind,this.activityTime).blend:0};}
   syncGiftElapsed(seconds:number){if(this.partnerGesture?.motion==='gift'&&Number.isFinite(seconds))this.partnerGesture.time=Math.max(0,seconds);}
   syncSanitaryElapsed(seconds:number){if((this.activity==='washHands'||this.activity==='wash'||this.activity==='teeth')&&Number.isFinite(seconds))this.activityTime=Math.max(this.activityTime,seconds,0);}
@@ -2784,7 +2785,8 @@ export class Actor {
     this.teaCup.visible=drinking&&!this.drinkware||pair?.motion==='teaTogether'||this.workCoffeeCarrying;
     if(this.teaCup.visible){const liquid=this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>;const recipe=this.carriedDrink??(drinking?this.diningDish as RecipeId:undefined),cold=['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(recipe??'');this.teaCup.getObjectByName('Cold glass')!.visible=cold;this.teaCup.getObjectByName('Drink handle')!.visible=!cold;this.teaCup.getObjectByName('Drink vessel')!.visible=!cold;liquid.position.y=cold?.062:.0415;liquid.material.color.setHex(drinking&&this.resortDrinkTint!==undefined?this.resortDrinkTint:recipe?HOME_DRINK_COLORS[recipe]??0x9b6332:0x9b6332);}
     if(drinking&&this.drinkware)this.animateGlass(a);
-    if(drinking&&!this.drinkware){const phase=a%7,sip=THREE.MathUtils.smoothstep(phase,1.3,2.4)*(1-THREE.MathUtils.smoothstep(phase,3.8,5));this.bodyPosition(this.cupCenter).add(this.cupHandleOffset.set(.15,.80,.29).applyAxisAngle(up,this.root.rotation.y));const mouth=this.rig.head.localToWorld(this.cupGripDirection.set(.025,-.18,.19));this.gripCup(this.cupCenter.lerp(mouth,sip),1);}
+    this.cupSip=0;
+    if(drinking&&!this.drinkware){const phase=a%7,sip=THREE.MathUtils.smoothstep(phase,1.3,2.4)*(1-THREE.MathUtils.smoothstep(phase,3.8,5));this.cupSip=sip;this.bodyPosition(this.cupCenter).add(this.cupHandleOffset.set(.15,.80,.29).applyAxisAngle(up,this.root.rotation.y));const mouth=this.rig.head.localToWorld(this.cupGripDirection.set(.025,-.18,.19));this.gripCup(this.cupCenter.lerp(mouth,sip),1);}
     if(this.teaCup.visible&&pair){
       const phase=(pair.time+(pair.leads?0:2.4))%8;
       const sip=THREE.MathUtils.smoothstep(phase,2,3.2)*(1-THREE.MathUtils.smoothstep(phase,4.2,5.5));
