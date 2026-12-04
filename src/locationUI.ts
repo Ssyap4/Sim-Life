@@ -553,7 +553,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           const action=id as SeaAction, detail=seaAction(action), price=seaPrice(action,false);
           const denied=detail.cottage&&!rented?'арендуйте домик':action==='seaDogWalk'&&!visit?.pets?.includes('verdell')||action==='seaPetCare'&&!visit?.pets?.length?'питомцы дома':undefined;
           const run=()=>{const ok=send({type:'local_activity',station:station.id,action,confirmedPrice:price});if(ok)close();return ok;};
-          const b=button(d.name+(action==='seaTerraceRest'?' · без таймера':' · '+d.seconds+' с')+(price?' · '+formatRub(price):'')+(denied?' · '+denied:''),()=>{
+          const b=button(d.name+(['seaTerraceRest','seaCoffee','seaTea'].includes(action)?' · без таймера':' · '+d.seconds+' с')+(price?' · '+formatRub(price):'')+(denied?' · '+denied:''),()=>{
             if(price)confirmWellnessPurchase(()=>state,()=>({title:d.name,price,description:'За одну услугу. Оплата после её завершения.'}),run);
             else run();
           },!guest||!!denied||place.money<price);

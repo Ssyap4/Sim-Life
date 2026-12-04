@@ -389,7 +389,8 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   for(const [x,z,r] of [[-11.2,8.15,0],[-8.75,10.05,.14],[-14.3,7.4,-.14],[-2.8,11.74,.22],[4.2,9.01,.31],[-16.1,11.15,0]] as const) {
     umbrellas.push(model('umbrella',[x,0,z+.19],r,.86));
     for(const side of [-1,1]){
-      model('lounger',[x+side*.73,0,z-.30],Math.PI+r,.96);
+      const lounger=model('lounger',[x+side*.73,0,z-.30],Math.PI+r,.96);
+      if(x===SEA_SITES.sun.x)lounger.scale.z=1.18;
       if(x===SEA_SITES.sun.x){
         box(decoration,[.55,.026,.29],[x+side*.73,.543,z+.44],0x40b8ac,true);
         box(decoration,[.43,.009,.035],[x+side*.73,.560,z+.44],white);

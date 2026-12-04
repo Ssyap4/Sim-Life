@@ -170,7 +170,7 @@ try{
     ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
     ['seaTogetherYachtLong','12b-yacht-cove',{progress:.55,pose:'breast'}],
     ['seaTogetherYachtSunset','12c-yacht-drinks',{progress:.42,pose:'yachtDrink'}],
-    ['seaCoffee','16-cottage-coffee',{drink:true}],
+    ['seaCoffee','16-cottage-coffee',{drink:true,freeRest:true,focus:true}],
     ['seaBarMocktail','17-bar-mocktail',{drink:true}],
     ['seaTogetherVolley','18-volleyball',{progress:.08,pose:'volley',volley:true}],
     ['seaTogetherCastle','19-sandcastle',{progress:.8,pose:'kneel'}],
@@ -178,7 +178,7 @@ try{
     if(!targets(action))continue;
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);
     await scene(seaStation(d.facility),async({view,shot,start,page})=>{
-      await view(action==='seaSun'?'sunSeat':d.facility);
+      await view(['seaSun','seaProne','seaTurn'].includes(action)?'sunSeat':d.facility);
       const finish=await start(action,opts);
       if(opts.volley){
         await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return Object.values(data.frames??{}).some(s=>s.frame.volley?.ball&&s.frame.volley.kind==='serve'&&s.frame.volley.hit>.5);},undefined,{timeout:16000});
@@ -192,6 +192,16 @@ try{
         await page.waitForFunction(()=>window.__seaPackets.some(p=>p.type==='sea_control_state'&&p.role==='vlad'&&p.controls.some(c=>c.move==='left')),undefined,{timeout:5000});
         await shot(name+'-manual');
       }else await shot(name);
+      if(opts.freeRest){
+        await page.locator('[data-rest-drink-order]').waitFor({state:'visible'});
+        await page.waitForFunction(()=>!document.querySelector('[data-rest-drink-order]').disabled,undefined,{timeout:70000});
+        assert.ok(await page.locator('[data-social-finish]').isVisible());
+        await shot(name+'-rest');
+        await page.locator('[data-rest-drink-choice]').selectOption('water');
+        await page.locator('[data-rest-drink-order]').click();
+        await page.waitForFunction(()=>window.__seaPackets.some(p=>p.type==='resort_rest_drink'&&p.role==='vlad'&&p.remainingMs>0),undefined,{timeout:5000});
+        await page.locator('[data-social-finish]').click();
+      }
       await finish();
     },{pair:!!pair,scale:d.mode==='jump'||opts.manual||opts.volley?1:.48});
   }

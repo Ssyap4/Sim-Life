@@ -9,6 +9,9 @@ export const SEA_ENTRY_PRICE = 4400;
 export const SEA_PAIR_ENTRY_PRICE = 7300;
 export const seaEntryPrice = (solo:boolean) => solo ? SEA_ENTRY_PRICE : SEA_PAIR_ENTRY_PRICE;
 export const SEA_COTTAGE_PRICE = 6500;
+export const seaKitchenRest=(action:unknown)=>action==='seaCoffee'||action==='seaTea';
+export const seaTerraceRestAction=(action:unknown)=>action==='seaTerraceRest'||seaKitchenRest(action);
+export const SEA_KITCHEN_SEATED_SECONDS=19;
 export const SEA_FLOOR = { minX: -26, maxX: 26, minZ: 4.7, maxZ: 25.8 };
 export function seaWeather(minute:number) {
   return {kind:'clear', temp:minute<420||minute>1200?21:minute>=660&&minute<1020?29:25, wind:3} as const;

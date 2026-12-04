@@ -3,7 +3,7 @@ import type {SeaControl} from '../shared/seaControls';
 import * as THREE from 'three';
 import type {CharacterId,GameState} from '../shared/protocol';
 import {approachFor,floorFor,placeObstacles,stationById} from '../shared/locations';
-import {SEA_SITES,SEA_PLACE,seaAction,seaStation,type SeaAction} from '../shared/seaBreeze';
+import {SEA_SITES,SEA_PLACE,seaAction,seaStation,seaKitchenRest,type SeaAction} from '../shared/seaBreeze';
 import {isSeaWet,seaLane,seaMotion} from '../shared/seaMotion';
 import type {RecipeId} from '../shared/food';
 import {findRoute} from './navigation';
@@ -81,7 +81,10 @@ export class SeaActivities {
       const sitting=f.pose==='driver'||f.pose==='passenger'||f.pose==='yacht'||f.pose==='yachtDrink';
       const y=f.seatBlend!==undefined?THREE.MathUtils.lerp(f.y,actor.resortSeatOffset(f.y),f.seatBlend):sitting?actor.resortSeatOffset(f.y):f.y;
       actor.updateWaterAnchor(this.anchor.set(f.x,y,f.z),f.yaw,f.pose==='walk');
-    }else if(a.mode==='drink')this.drinkPhase(role,actor,s,elapsed/s.duration*a.seconds);
+    }else if(a.mode==='drink'){
+      if(seaKitchenRest(s.action)&&elapsed>=s.duration&&s.stage===2){s.stage=3;actor.finishRestDrink();}
+      else this.drinkPhase(role,actor,s,elapsed/s.duration*a.seconds);
+    }
   }
 
   pose(role:CharacterId,actor:Actor){

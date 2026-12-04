@@ -265,6 +265,31 @@ test('terrace rest persists beyond the reward timer, serves drinks and permits i
     assert.ok(!a.messages.some(p=>p.type==='task_ended'&&p.taskId===ar.taskId),'partner remains seated');
     a.send({type:'social_finish',taskId:ar.taskId});
     assert.equal((await a.read('task_ended',p=>p.taskId===ar.taskId)).outcome,'completed');
+    // Kitchen coffee and tea each become a separate open-ended terrace seat.
+    v.send({type:'local_activity',station:'sea-kitchen',action:'seaCoffee',confirmedPrice:0});
+    a.send({type:'local_activity',station:'sea-kitchen',action:'seaTea',confirmedPrice:0});
+    const coffee=await v.read('task_started',p=>p.role==='vlad'&&p.command.type==='local_activity'&&p.command.action==='seaCoffee');
+    const tea=await a.read('task_started',p=>p.role==='alina'&&p.command.type==='local_activity'&&p.command.action==='seaTea');
+    v.send({type:'pair_arrival',taskId:coffee.taskId,group:coffee.arrivalGroup});
+    a.send({type:'pair_arrival',taskId:tea.taskId,group:tea.arrivalGroup});
+    await v.read('task_active',p=>p.role==='vlad'&&p.taskId===coffee.taskId);
+    await a.read('task_active',p=>p.role==='alina'&&p.taskId===tea.taskId);
+    v.send({type:'resort_rest_drink',taskId:coffee.taskId,drink:'water'});
+    await v.read('error',p=>p.reason.includes('допей'));
+    await delay(Math.max(coffee.durationMs,tea.durationMs)+120);
+    assert.ok(!v.messages.some(p=>p.type==='task_ended'&&p.taskId===coffee.taskId));
+    assert.ok(!a.messages.some(p=>p.type==='task_ended'&&p.taskId===tea.taskId));
+    v.send({type:'resort_rest_drink',taskId:coffee.taskId,drink:'water'});
+    await v.read('resort_rest_drink',p=>p.role==='vlad'&&p.taskId===coffee.taskId&&p.remainingMs>0);
+    await v.read('resort_rest_drink',p=>p.role==='vlad'&&p.taskId===coffee.taskId&&p.remainingMs===0);
+    v.send({type:'social_finish',taskId:coffee.taskId});
+    assert.equal((await v.read('task_ended',p=>p.taskId===coffee.taskId)).outcome,'completed');
+    assert.ok(!a.messages.some(p=>p.type==='task_ended'&&p.taskId===tea.taskId));
+    a.send({type:'social_finish',taskId:tea.taskId});
+    assert.equal((await a.read('task_ended',p=>p.taskId===tea.taskId)).outcome,'completed');
+    const saved=storage.load();
+    for(const role of roles){const end=approachFor(stationById(SEA_PLACE,'sea-terrace')!,role);assert.ok(Math.hypot(saved.characters[role].x-end.x,saved.characters[role].z-end.z)<.001);}
+    assert.equal(saved.money,state.money-390);
   }finally{clients.forEach(socket=>socket.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 
