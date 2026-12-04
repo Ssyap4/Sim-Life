@@ -27,7 +27,7 @@ try{
  Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-fire-2'),'vlad'));apply('vlad',{type:'lake_fire',station:'lake-fire-2',lit:true});Object.assign(s.characters.alina,{x:-2.95,z:-5.75,pose:'idle'});if(mode==='chat')Object.assign(s.characters.alina,approachFor(stationById('lake','lake-fire-2'),'alina'));
  if(mode==='leisure'){Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-swim'),'vlad'));Object.assign(s.characters.alina,approachFor(stationById('lake','lake-swim'),'alina'));}
  if(mode==='grove'){for(const role of ['vlad','alina']){s.world.lake[role].basket=true;Object.assign(s.characters[role],approachFor(stationById('lake','lake-grove'),role));}}
- if(mode==='coffee'){s.world.lake.vlad.meals={coffee:2};for(const role of ['vlad','alina'])Object.assign(s.characters[role],approachFor(stationById('lake','lake-fire-2'),role));}
+ if(mode==='coffee'||mode==='meal'){s.world.lake.vlad.meals={coffee:2,mushroomSoup:2};for(const role of ['vlad','alina'])Object.assign(s.characters[role],approachFor(stationById('lake','lake-fire-2'),role));}
  if(mode==='fish'){Object.assign(s.characters.vlad,approachFor(stationById('lake','lake-fish-2'),'vlad'));Object.assign(s.characters.alina,{x:2.5,z:-5,pose:'idle'});}
  openServerFiles(dir).save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:mode==='grove'?1:.45,lifeClock:{now:()=>0,tickMs:600000}});
@@ -54,11 +54,12 @@ try{
   await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.grove?.found>=1,undefined,{timeout:25000});await shot('04-basket');
   assert.ok((await actors()).vlad.grove.found>=1);
  }else{
-  await view('fire');await send({type:'local_activity',station:'lake-fire-2',action:'lakeDrinkCoffee'});
+  await view('fire');await send({type:'local_activity',station:'lake-fire-2',action:mode==='meal'?'lakeEatMushroomSoup':'lakeDrinkCoffee'});
   await page.waitForFunction(()=>window.__packets.some(p=>p.type==='resort_rest_drink'&&p.role==='vlad'&&p.remainingMs>0),undefined,{timeout:30000});
-  await shot('01-metal-mug');assert.equal((await actors()).vlad.pose,'sit');
-  await page.waitForTimeout(3000);await shot('02-coffee');
+  await shot(mode==='meal'?'01-mushroom-soup':'01-metal-mug');assert.equal((await actors()).vlad.pose,'sit');
+  await page.waitForTimeout(3000);await shot(mode==='meal'?'02-eating':'02-coffee');
+  assert.ok(await page.locator('[data-social-finish]').isVisible());
  }
  assert.deepEqual(errors,[]);
  console.log('Lake 121 mobile browser QA passed');
-}finally{buddy?.terminate();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}catch(e){if(page){console.log('QA packets',await page.evaluate(()=>window.__packets?.slice(-12).map(p=>({type:p.type,reason:p.reason,message:p.message,role:p.role,action:p.command?.action}))));await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});}throw e;}finally{buddy?.terminate();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

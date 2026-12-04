@@ -39,6 +39,12 @@ export function lakeStation(s:Station,resources:Resources){
    for(let i=0;i<3;i++){const rod=box(g,[.035,1.8,.035],[1.40+i*.28,1.10,-1.15],0x39463d,drum);rod.rotation.z=-.12;}
   }else if(s.action.facility==='grove'){
    const plants=new PlantBatch();
+   const forestFloor=painted(resources,768,256,ctx=>{const rnd=landscapeRandom(12109);ctx.fillStyle='#77754e';ctx.fillRect(0,0,768,256);for(let i=0;i<2600;i++){const x=rnd()*768,y=rnd()*256;ctx.fillStyle=['#a19564','#8c814f','#645d3a','#4e5736','#b39b6b'][i%5];ctx.globalAlpha=.25+rnd()*.42;ctx.beginPath();ctx.ellipse(x,y,1+rnd()*6,1+rnd()*2,rnd()*Math.PI,0,Math.PI*2);ctx.fill();}ctx.globalAlpha=1;});
+   const floorMat=new THREE.MeshStandardMaterial({map:forestFloor,roughness:1});resources.materials.push(floorMat);const floorPatch=new THREE.Mesh(new THREE.PlaneGeometry(7.7,2.35),floorMat);floorPatch.rotation.x=-Math.PI/2;floorPatch.position.y=.019;g.add(floorPatch);
+   const undergrowth=new THREE.Group();g.add(undergrowth);
+   for(let i=0;i<12;i++){const x=-3.55+i*.64,z=i%2?-.96:.96;if(Math.abs(x)<.75&&z>0)continue;for(let j=0;j<6;j++){const a=j*Math.PI/3+i*.8;for(let k=1;k<=4;k++){const r=k*.063,leaf=box(undergrowth,[.025,.014,.105],[x+Math.sin(a)*r,.10+.13*Math.sin(k*.48),z+Math.cos(a)*r],k%2?0x597946:0x789550,orb);leaf.rotation.set(.22,a+Math.PI*.25,.2);}}}
+   for(const [x,z,yaw] of [[-2.7,-.99,.2],[2.6,-1.02,-.15]]){const log=new THREE.Group();log.position.set(x,.12,z);log.rotation.y=yaw;g.add(log);box(log,[.19,.95,.19],[0,0,0],0x72583b,drum).rotation.z=Math.PI/2;for(const dx of [-.47,.47])box(log,[.17,.022,.17],[dx,0,0],0xb79a67,drum).rotation.z=Math.PI/2;}
+   batchRigidParts(undergrowth,true);
    for(const [i,x] of [-3.6,-1.8,0,1.8,3.6].entries())growTree(plants,x,-1.12,i%2?'pine':'birch',.75+(i%3)*.10,1210+i*23,false);
    for(const role of ['vlad','alina'] as const)for(const [i,p] of grovePoints(role).entries()){
      const x=p.x-LAKE_GROVE.x,z=p.z-LAKE_GROVE.z;

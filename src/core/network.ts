@@ -43,7 +43,7 @@ export interface ConnectionCallbacks {
   onTaskActive(role: CharacterId, taskId: number, elapsedMs: number): void;
   onSeaControl?(role:CharacterId,taskId:number,controls:import('../shared/seaControls').SeaControl[]):void;
   onTaskQueue(role: CharacterId, tasks: QueuedTask[]): void;
-  onRestDrink?(role:CharacterId,taskId:number,drink:import('../shared/resort').ResortDrink,remainingMs:number):void;
+  onRestDrink?(role:CharacterId,taskId:number,drink:import('../shared/lake').RestRefreshment,remainingMs:number):void;
   onNeedGain(role: CharacterId, label: string, effects: NeedEffects): void; onTvFoodDone(role:CharacterId,taskId:number):void;
   onAgilityFeedback?(taskId:number,role:CharacterId,quality?:number):void;
   onTableState?(match:import('../shared/manualTableGames').TableMatch):void;

@@ -43,6 +43,9 @@ export const LAKE_MEAL_ACTIONS={
 } as const;
 export type LakeMealAction=keyof typeof LAKE_MEAL_ACTIONS;
 export const isLakeMealAction=(v:unknown):v is LakeMealAction=>typeof v==='string'&&Object.hasOwn(LAKE_MEAL_ACTIONS,v);
+export const lakeSeatedMeal=(action:unknown):LakeMeal|undefined=>isLakeMealAction(action)&&!LAKE_MEAL_ACTIONS[action].cook?LAKE_MEAL_ACTIONS[action].meal:undefined;
+export const lakeCampRest=(action:unknown)=>action==='lakeFireRest'||!!lakeSeatedMeal(action);
+export type RestRefreshment=import('./resort').ResortDrink|LakeMeal;
 export const LAKE_FISH={
  crucian:{name:'Карась',min:200,max:1500,tier:0},perch:{name:'Окунь',min:150,max:1800,tier:0},roach:{name:'Плотва',min:100,max:800,tier:0},
  bream:{name:'Лещ',min:500,max:3000,tier:1},carp:{name:'Карп',min:1000,max:8000,tier:1},pike:{name:'Щука',min:800,max:7000,tier:1},

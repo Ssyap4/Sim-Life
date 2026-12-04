@@ -5,7 +5,7 @@ import {HOME_DRINK_COLORS,isHomeDrink,type RecipeId,type TakeoutId} from '../sha
 import {buildDrinkware} from './Drinkware';
 import type { CafeItem } from '../shared/locations';
 import type { CampRecipe } from '../shared/park';
-export type ServedDish = RecipeId | TakeoutId | CafeItem | CampRecipe | 'lakeFish' | 'lakeSoup';
+export type ServedDish = RecipeId | TakeoutId | CafeItem | CampRecipe | 'lakeFish' | 'lakeSoup' | 'mushroomSoup' | 'chanterelleCream' | 'mushroomMix';
 
 // One lathed, gently curved glazed ceramic plate, shared by every portion.
 // This replaces the flat cylinder without introducing another draw call.
@@ -282,6 +282,10 @@ function makeDish(id: ServedDish | 'default'): THREE.Group {
     else for(let i=0;i<(id==='saltPopcorn'?14:8);i++){const a=i*2.4,r=.027+(i%4)*.021;bit(g,id==='milkChocolate'||id==='assortedCandy'?palette.chocolate:id==='crispyChips'?palette.potato:id==='saltPopcorn'?palette.cream:palette.crust,Math.sin(a)*r,.025+(i%3)*.013,Math.cos(a)*r,.036,id==='crispyChips'?.009:.024,.035,id==='milkChocolate'?softCube:orb).rotation.y=a;}
   }else if(id==='lakeFish'){
     bit(g,0xb38449,0,.052,0,.21,.062,.105,orb);bit(g,0xa36e38,.10,.045,0,.065,.032,.075,softCube);for(let i=0;i<4;i++)bit(g,0x71492b,-.055+i*.035,.085,0,.009,.006,.075,softCube);bit(g,0xe8c95b,-.085,.087,.032,.05,.009,.05,drum);
+  }else if(id==='chanterelleCream'||id==='mushroomMix'){
+    for(let i=0;i<16;i++){const a=i*2.399,r=.025+(i%5)*.021,x=Math.cos(a)*r,z=Math.sin(a)*r,col=id==='chanterelleCream'?0xdba14c:[0xae8057,0xc57836,0xe0b363,0x92734c][i%4];bit(g,col,x,.030,z,.052,.025,.039,orb);bit(g,0xe7d3a9,x+.015,.026,z,.032,.015,.017,softCube);if(id==='chanterelleCream'&&i%3===0)bit(g,0xf2e5d1,x,.045,z,.035,.008,.025,orb);}
+  }else if(id==='mushroomSoup'){
+    bit(g,0xc4c7c0,0,.046,0,.218,.088,.218,drum);bit(g,0xb49262,0,.091,0,.195,.012,.195,drum);for(let i=0;i<12;i++){const a=i*2.399,r=.030+(i%4)*.016;bit(g,[0xc5a17a,0xe5c78b,0x9c714a,0x78914d][i%4],Math.cos(a)*r,.105,Math.sin(a)*r,.035,.016,.026,softCube);}
   }else if(id==='lakeSoup'){
     bit(g,0xe7e1cc,0,.046,0,.218,.088,.218,drum);bit(g,0xc3a162,0,.091,0,.195,.012,.195,drum);for(let i=0;i<9;i++){const a=i*2.399,r=.032+(i%3)*.016;bit(g,[0xf1dfb3,0xe59a57,0x78914d][i%3],Math.cos(a)*r,.105,Math.sin(a)*r,.028,.018,.024,softCube);}
   }else if(id==='campPotato'){

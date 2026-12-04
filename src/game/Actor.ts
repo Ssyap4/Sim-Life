@@ -147,6 +147,7 @@ export class Actor {
   private readonly heldPoint=new THREE.Vector3();
   private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;}
   private resortRestDrink=false;
+  playCampMeal(plate:THREE.Vector3,dish:RecipeId){this.playActivity('eat',plate,dish,true);this.resortRestDrink=true;}
   playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
   finishRestDrink(){if(this.resortRestDrink)this.finishActivity();}

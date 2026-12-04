@@ -29,7 +29,7 @@ import {HOME_DRINK_COLORS} from '../shared/food';
 import {isHomeDrink} from '../shared/food';
 import {interiorLighting} from './InteriorAtmosphere';
 import {updateWater} from './WaterArt';
-import {isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeRestAction,isLakeCareAction,isLakeLeisureAction,lakeSwimFrame,LAKE_FIRE_SEAT_OFFSET,lakeCampFor,lakeSleepAnchor} from '../shared/lake';
+import {lakeCampRest,type LakeMeal,isLakeMealAction,LAKE_MEAL_ACTIONS,isLakeFishAction,FISH_ACTIONS,isLakeRestAction,isLakeCareAction,isLakeLeisureAction,lakeSwimFrame,LAKE_FIRE_SEAT_OFFSET,lakeCampFor,lakeSleepAnchor} from '../shared/lake';
 import {syncLakeTents,syncLakeCutaway} from './LakeArt';
 import {configureLightingExperiment} from './LightingExperiment';
 import {nearestPickHit} from './NearestPickHit';
@@ -1416,7 +1416,8 @@ export class World {
   }
   private startHomeTask(role: CharacterId, command: TimedCommand, home: HomePresentation): boolean {
     const inCenter = home.station === 'classroom' || home.station === 'lab' || home.station === 'workshop';
-    if (this.place !== (inCenter ? 'education' : 'home')) return true;
+    const atLake=command.type==='local_activity'&&lakeCampRest(command.action)&&command.station.startsWith('lake-fire-');
+    if (this.place !== (atLake?'lake':inCenter ? 'education' : 'home')) return true;
     this.clearHomeTask(role);
     this.preparations.delete(role);
     this.homeTasks.set(role,home);
@@ -3199,8 +3200,9 @@ export class World {
     return false;
   }
 
+  playCampRefreshment(role:CharacterId,meal:LakeMeal,active:boolean){const actor=this.actors[role];if(!active){actor.finishRestDrink();this.meals.get(role)!.visible=false;return;}if(meal==='coffee'){actor.playCampCoffee();return;}const body=actor.bodyPosition(new THREE.Vector3()),yaw=actor.root.rotation.y,offset=new THREE.Vector3(0,0,.29).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);const dish=meal==='mushroomSoup'||meal==='chanterelleCream'||meal==='mushroomMix'?meal:meal==='sausages'||meal==='skewers'?'campSkewers':meal==='marshmallow'?'campMarshmallow':meal==='fish'||meal==='foil'?'lakeFish':meal==='potato'?'campPotato':'lakeSoup';const plate=this.showMeal(role,body.x+offset.x,.62,body.z+offset.z,dish);actor.playCampMeal(plate,(meal==='mushroomSoup'||meal==='soup'?'chickenSoup':'salmonLemon') as RecipeId);}
   private showMeal(role: CharacterId, x: number, y: number, z: number,
-    dish?:RecipeId|TakeoutId|CafeItem|CampRecipe|'lakeFish'|'lakeSoup'): THREE.Vector3 {
+    dish?:RecipeId|TakeoutId|CafeItem|CampRecipe|'lakeFish'|'lakeSoup'|'mushroomSoup'|'chanterelleCream'|'mushroomMix'): THREE.Vector3 {
     const meal = this.meals.get(role)!;
     meal.position.set(x, y, z);meal.rotation.y=0;const tray=meal.getObjectByName('Breakfast tray');if(tray)tray.visible=false;
     const grilled = dish!==undefined && isGrillRecipe(dish as RecipeId);
@@ -4311,7 +4313,7 @@ export class World {
       }
       actor.update(sanitaryDt,this.steering[id],timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
       if(this.place===SEA_PLACE)this.seaActivities.pose(id,actor);
-      if(this.place==='lake'){actor.poseLakeGather();const active=actor.audioMotion().activity==='lakeGather',f=groveFrame(id,actor.audioMotion().activityTime),grove=this.remote?.stations.get('lake-grove');if(grove)for(let i=0;i<8;i++){const m=grove.getObjectByName('grove-pick-'+id+'-'+i);if(m)m.visible=!active||i>=f.found&&!(i===f.index&&f.cut);}}
+      if(this.place==='lake'){actor.poseLakeGather();const active=actor.audioMotion().activity==='lakeGather',f=groveFrame(id,actor.audioMotion().activityTime),grove=this.remote?.stations.get('lake-grove');if(grove){const cache=grove.userData.pickCache??=(Object.fromEntries((['vlad','alina'] as const).map(role=>[role,Array.from({length:8},(_,i)=>grove.getObjectByName('grove-pick-'+role+'-'+i))])));for(let i=0;i<8;i++){const m=cache[id][i];if(m)m.visible=!active||i>=f.found&&!(i===f.index&&f.cut);}}}
       this.recoverPairWalk(id,coffeeDt);
       // The ceramic plate stays while its food gets smaller with each bite.
       // Inventory is only consumed by the server after the timed task finishes.
@@ -4918,7 +4920,7 @@ export class World {
     }
     if(this.cameraQA&&this.place==='lake'&&new URLSearchParams(location.search).get('lakeQA')==='1'){
       const v=this.canvas.dataset.lakeView;
-      const view=v==='grove'?{target:[-7,.40,-12.1],eye:[-6.2,5.9,-5.7]}:v==='groveClose'?{target:[-8.0,.62,-12.3],eye:[-9.75,2.1,-9.6]}:v==='rental'?{target:[-10,1.2,9],eye:[-8.8,3.1,13.4]}:v==='swim'?{target:[7.8,.10,10],eye:[2.4,5.1,13.3]}:v==='dog'?{target:[-2.7,.45,8.6],eye:[-6.2,5.4,14.4]}:v==='sleep'?{target:[-4,.30,-7.7],eye:[-1.1,9.7,-2.1]}:v==='fishing'?{target:[4.45,.65,-6],eye:[.35,2.4,-2.85]}:v==='catch'?{target:[3.35,1.05,-6],eye:[5.55,1.9,-3.15]}:v==='camp'?{target:[-4,.65,-6],eye:[-1.6,3.8,.7]}:v==='fire'?{target:[-4,.72,-4],eye:[-4.2,3.8,2.6]}:v==='shore'?{target:[8.4,.10,-3],eye:[1.1,5.3,3.1]}:v==='water'?{target:[13,.04,1.5],eye:[3.8,6.1,9.2]}:undefined;
+      const view=v==='grove'?{target:[-7,.40,-12.1],eye:[-6.2,5.9,-5.7]}:v==='groveClose'?{target:[-8.0,.62,-12.3],eye:[-10.0,2.15,-13.75]}:v==='rental'?{target:[-10,1.2,9],eye:[-8.8,3.1,13.4]}:v==='swim'?{target:[7.8,.10,10],eye:[2.4,5.1,13.3]}:v==='dog'?{target:[-2.7,.45,8.6],eye:[-6.2,5.4,14.4]}:v==='sleep'?{target:[-4,.30,-7.7],eye:[-1.1,9.7,-2.1]}:v==='fishing'?{target:[4.45,.65,-6],eye:[.35,2.4,-2.85]}:v==='catch'?{target:[3.35,1.05,-6],eye:[5.55,1.9,-3.15]}:v==='camp'?{target:[-4,.65,-6],eye:[-1.6,3.8,.7]}:v==='fire'?{target:[-4,.72,-4],eye:[-4.2,3.8,2.6]}:v==='shore'?{target:[8.4,.10,-3],eye:[1.1,5.3,3.1]}:v==='water'?{target:[13,.04,1.5],eye:[3.8,6.1,9.2]}:undefined;
       if(view){this.controls.target.set(...view.target as [number,number,number]);this.camera.position.set(...view.eye as [number,number,number]);this.camera.lookAt(this.controls.target);}
     }
     if(this.place==='lake'&&this.remote){const occupied=new Set<string>();if(this.rentalRoofHidden)for(const [id,g] of this.remote.stations)if(g.userData.tents)occupied.add(id);for(const r of ['vlad','alina'] as const){const actor=this.actors[r];if(!actor.root.visible||actor.audioMotion().pose!=='sleep')continue;for(const [id,g] of this.remote.stations)if(g.userData.tents&&Math.hypot(actor.root.position.x-g.position.x,actor.root.position.z-g.position.z)<2.5)occupied.add(id);}syncLakeCutaway(this.remote.stations,occupied);}

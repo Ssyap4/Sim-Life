@@ -57,7 +57,7 @@ test('paired gathering requires two baskets and produces separate routes and 16 
 });
 test('campfire stays seated through coffee, conversation, and independent departure',()=>{
  let state=visit(),now=1000,id=0;
- const camp=state.world.lake!.vlad!;camp.tent='basic';camp.pitch='lake-pitch-1';camp.fire=true;camp.meals={coffee:2};
+ const camp=state.world.lake!.vlad!;camp.tent='basic';camp.pitch='lake-pitch-1';camp.fire=true;camp.meals={coffee:2,mushroomSoup:2,chanterelleCream:1};
  for(const role of ['vlad','alina'] as const){at(state,role,'lake-fire-1');state.characters[role].energy=40;}
  const packets:ServerPacket[]=[],timers=new Map<ReturnType<typeof setTimeout>,{at:number;cb:()=>void}>(),sockets={vlad:{readyState:WebSocket.OPEN} as WebSocket,alina:{readyState:WebSocket.OPEN} as WebSocket};
  const h=createHomeSessions({state:()=>state,save:next=>{state=next;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),socket:r=>sockets[r],busy:()=>false,prepare:()=>{},nextId:()=>++id,timeScale:1,gameTime:()=>0,now:()=>now,resourceBusy:()=>false,conversationPosition:r=>state.characters[r],schedule:(cb,ms)=>{const h=++id as unknown as ReturnType<typeof setTimeout>;timers.set(h,{at:now+ms,cb});return h;},clearTimer:h=>{timers.delete(h);}});
@@ -71,6 +71,11 @@ test('campfire stays seated through coffee, conversation, and independent depart
   h.social('alina',sockets.alina,{type:'social_reply',inviteId:offer.offer.id,choice:0});assert.ok(packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
   advance(179999);assert.equal(state.characters.vlad.energy,40);assert.ok(h.busy('vlad')&&h.busy('alina'));
   advance(1);assert.equal(state.characters.vlad.energy,58);assert.ok(h.busy('vlad')&&h.busy('alina'));
+  state.characters.vlad.hunger=10;state.characters.alina.hunger=10;
+  h.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:v.taskId,drink:'mushroomSoup'});
+  h.social('alina',sockets.alina,{type:'resort_rest_drink',taskId:a.taskId,drink:'chanterelleCream'});
+  assert.equal(state.world.lake!.vlad!.meals!.mushroomSoup,1);assert.equal(state.world.lake!.vlad!.meals!.chanterelleCream,0);
+  advance(30000);assert.equal(state.characters.vlad.hunger,98);assert.equal(state.characters.alina.hunger,92);assert.ok(h.busy('vlad')&&h.busy('alina'));
   h.social('vlad',sockets.vlad,{type:'social_finish',taskId:v.taskId});assert.equal(h.busy('vlad'),false);assert.ok(h.busy('alina'));
   h.social('alina',sockets.alina,{type:'social_finish',taskId:a.taskId});assert.equal(h.busy('alina'),false);
  }finally{h.dispose();}

@@ -1,4 +1,4 @@
-import {lakeAccess,lakeCampFor,LAKE_FIRE_SEAT_OFFSET} from '../src/shared/lake';
+import {lakeAccess,lakeCampFor,LAKE_FIRE_SEAT_OFFSET,lakeCampRest,lakeSeatedMeal,LAKE_MEALS,type LakeMeal,type RestRefreshment} from '../src/shared/lake';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {snowReward,snowTransaction} from './snowValley';
 import {seaPair,seaGuest,seaCottage,seaAction,seaTerraceDrinkAction,seaKitchenRest,SEA_KITCHEN_SEATED_SECONDS,SEA_PLACE,SEA_SITES} from '../src/shared/seaBreeze';
@@ -56,7 +56,7 @@ import { parkConversation, completeTogether, cooperationDenial, pairScenes, soci
 import type { PetId } from '../src/shared/pets';
 
 type Started = Extract<ServerPacket, { type: 'task_started' }>;
-type Participant = { restDrink?:{drink:ResortDrink;until:number;timer:ReturnType<typeof setTimeout>}; restPaid?:number; wish?:Wish; role: CharacterId; socket: WebSocket; packet: Started; arriveMs: number };
+type Participant = { restDrink?:{drink:RestRefreshment;until:number;timer:ReturnType<typeof setTimeout>}; restPaid?:number; wish?:Wish; role: CharacterId; socket: WebSocket; packet: Started; arriveMs: number };
 type Cooperation = { from:CharacterId; choice:number; moment?:FamilyMoment };
 type Session = {
   plan: TaskPlan;
@@ -124,7 +124,7 @@ const isEntertainment = (c: TimedCommand) => c.type === 'movie' || c.type === 'y
 
 function resortSoloRest(command:TimedCommand){return command.type==='local_activity'&&isFreeLeisureRest(command.action)?Object.values(RESORT_PAIR_REST).find(d=>d.action===command.action&&d.station===command.station):undefined;}
 
-const lakeRest=(command:TimedCommand)=>command.type==='local_activity'&&['lakeFireRest','lakeDrinkCoffee'].includes(command.action)&&stationById('lake',command.station)?.action.kind==='lake'&&stationById('lake',command.station)?.id.startsWith('lake-fire-');
+const lakeRest=(command:TimedCommand)=>command.type==='local_activity'&&lakeCampRest(command.action)&&stationById('lake',command.station)?.action.kind==='lake'&&stationById('lake',command.station)?.id.startsWith('lake-fire-');
 const lakeRestAccess=(state:GameState,role:CharacterId,command:TimedCommand)=>lakeRest(command)&&command.type==='local_activity'&&lakeAccess(state,role)&&!!lakeCampFor(state,command.station)?.fire;
 const seaSoloRest=(command:TimedCommand)=>command.type==='local_activity'&&(command.action==='seaTerraceRest'&&command.station==='sea-terrace'||seaKitchenRest(command.action)&&command.station==='sea-kitchen');
 const seaRest=(command:TimedCommand)=>seaSoloRest(command)||command.type==='together'&&seaPair(command.action)?.[0]==='seaTerraceRest';
@@ -739,7 +739,7 @@ export function createHomeSessions(hooks: Hooks) {
         for (const {role,packet} of participants) {
           hooks.all({ type: 'task_active', role, taskId: packet.taskId, elapsedMs: 0 });
         }
-        if(lakeRest(command)&&command.type==='local_activity'&&command.action==='lakeDrinkCoffee'){const member=participants[0];orderRestDrink(member.role,member.socket,{taskId:member.packet.taskId,drink:'coffee'});}
+        if(lakeRest(command)&&command.type==='local_activity'){const meal=lakeSeatedMeal(command.action);if(meal){const member=participants[0];orderRestDrink(member.role,member.socket,{taskId:member.packet.taskId,drink:meal});}}
         if(command.type==='together'&&command.manual&&(command.action==='venueJenga'||command.action==='venueDarts'||command.action==='venueGallery'||command.action==='venueArchery'||command.action==='venueDance'||command.action==='venueGladiator'||command.action==='leisureTogether')){
           session.table=command.action==='venueJenga'?newJenga(hooks.nextId(),cooperation!.from):command.action==='venueGallery'?newGallery(hooks.nextId(),cooperation!.from):command.action==='venueArchery'?newArchery(hooks.nextId(),cooperation!.from):command.action==='venueDance'?newDance(hooks.nextId(),cooperation!.from):command.action==='venueGladiator'?newGladiator(hooks.nextId(),cooperation!.from):newDarts(hooks.nextId(),cooperation!.from,command.action==='venueDarts'?'arena-darts':command.item!);hooks.all({type:'table_state',match:session.table});
           const tick=()=>{if(session.participants.some(p=>sessions.get(p.role)!==session||hooks.socket(p.role)!==p.socket||p.socket.readyState!==WebSocket.OPEN)){end(session,'cancelled','Партнёр отключился');return;}const m=session.table!;stepTable(m);if(m.finished){hooks.all({type:'table_state',match:m});complete(session);return;}if(m.tick*TABLE_STEP>=TABLE_LIMIT){cancel(cooperation!.from,'Время партии истекло');return;}if(m.tick%2===0)hooks.all({type:'table_state',match:m});session.timer=schedule(tick,TABLE_STEP);};session.timer=schedule(tick,TABLE_STEP);
@@ -950,13 +950,14 @@ export function createHomeSessions(hooks: Hooks) {
     const lake=!!command&&lakeRest(command);
     if(lake&&command?.type==='local_activity'){
       if(!session?.freeRest||session.activeAt===null||!member||member.socket!==socket||hooks.socket(role)!==socket||!lakeRestAccess(hooks.state(),role,command))return error(socket,'Сначала сядьте у костра');
-      if(message.drink!=='coffee'||member.restDrink)return error(socket,'Доступен только готовый кофе; сначала допейте текущую кружку');
+      if(typeof message.drink!=='string'||!Object.hasOwn(LAKE_MEALS,message.drink)||member.restDrink)return error(socket,'Сначала закончите текущую порцию');
+      const meal=message.drink as LakeMeal,d=LAKE_MEALS[meal];
       const before=hooks.state(),source=structuredClone(before),camp=lakeCampFor(source,command.station);
-      if(!camp?.meals?.coffee)return error(socket,'Сначала сварите кофе в турке');
-      camp.meals.coffee--;source.revision++;try{hooks.save(source);}catch{return error(socket,'Не удалось сохранить порцию кофе');}
-      const duration=180000*hooks.timeScale,taskId=member.packet.taskId;
-      const timer=schedule(()=>{if(sessions.get(role)!==session||!member.restDrink)return;member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink:'coffee',remainingMs:0});if(!lakeRestAccess(hooks.state(),role,command))return;const before=hooks.state(),next=structuredClone(before),c=next.characters[role];c.energy=Math.min(100,c.energy+18);c.mood=Math.min(100,c.mood+8);c.comfort=Math.min(100,c.comfort+8);next.revision++;try{hooks.save(next);}catch{return;}broadcastSnapshot();hooks.all({type:'need_gain',role,label:'Кофе в турке',effects:gains(before,next,role)});},duration);
-      member.restDrink={drink:'coffee',until:now()+duration,timer};broadcastSnapshot();hooks.all({type:'resort_rest_drink',role,taskId,drink:'coffee',remainingMs:duration});return;
+      if(!camp?.meals?.[meal])return error(socket,'Сначала приготовьте '+d.name);
+      camp.meals[meal]!--;source.revision++;try{hooks.save(source);}catch{return error(socket,'Не удалось сохранить порцию');}
+      const duration=(meal==='coffee'?180000:30000)*hooks.timeScale,taskId=member.packet.taskId;
+      const timer=schedule(()=>{if(sessions.get(role)!==session||!member.restDrink)return;member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink:meal,remainingMs:0});if(!lakeRestAccess(hooks.state(),role,command))return;const before=hooks.state(),next=structuredClone(before),c=next.characters[role];if(meal==='coffee')c.energy=Math.min(100,c.energy+18);c.hunger=Math.min(100,c.hunger+d.hunger);c.mood=Math.min(100,c.mood+d.mood);c.comfort=Math.min(100,c.comfort+8);if(meal!=='coffee')c.fun=Math.min(100,c.fun+10);next.revision++;try{hooks.save(next);}catch{return;}broadcastSnapshot();hooks.all({type:'need_gain',role,label:d.name,effects:gains(before,next,role)});},duration);
+      member.restDrink={drink:meal,until:now()+duration,timer};broadcastSnapshot();hooks.all({type:'resort_rest_drink',role,taskId,drink:meal,remainingMs:duration});return;
     }
     if(!session?.freeRest||session.activeAt===null||!member||hooks.socket(role)!==socket||member.socket!==socket||(coast?!seaRestAccess(hooks.state(),role):!rest||!['resortTub','resortJacuzzi'].includes(rest.action)||!resortAccess(hooks.state(),role)))return error(socket,'Напитки доступны во время отдыха в чане или джакузи');
     if(typeof message.drink!=='string'||!Object.hasOwn(RESORT_DRINKS,message.drink))return error(socket,'Неизвестный напиток');
