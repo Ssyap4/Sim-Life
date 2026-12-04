@@ -61,7 +61,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
       if(frame.pose.startsWith('yacht')){arm=-.31-.10*Math.sin(alternation*.35);elbow=-.63-.15*Math.sin(alternation*.30);}
     }else if(frame.pose==='yachtView'){
       const seated=frame.seatBlend??0;
-      arm=THREE.MathUtils.lerp(-.32-.12*Math.sin(alternation*.45),-.31-.10*Math.sin(alternation*.35),seated);elbow=THREE.MathUtils.lerp(-.32,-.63-.15*Math.sin(alternation*.30),seated);spread=THREE.MathUtils.lerp(.14,.16,seated);leg=THREE.MathUtils.lerp(-.035,-1.18,seated);knee=THREE.MathUtils.lerp(.08,1.09,seated);ankle=-.11*seated;
+      arm=THREE.MathUtils.lerp(-.32-.12*Math.sin(alternation*.45),-.31-.10*Math.sin(alternation*.35),seated);elbow=THREE.MathUtils.lerp(-.32,-.63-.15*Math.sin(alternation*.30),seated);spread=THREE.MathUtils.lerp(.14,.16,seated);leg=THREE.MathUtils.lerp(-.035,-1.18,seated);knee=THREE.MathUtils.lerp(.08,1.09,seated);ankle=-.11*seated;legs[i].rotation.z=side*.10*seated;
     }else if(frame.pose==='yachtLadder'){
       arm=-2.05+.22*Math.sin(alternation);elbow=-.75;spread=.20;leg=-.33+.27*Math.sin(alternation);knee=.50+.28*Math.sin(alternation);
     }else if(frame.pose==='jumpPrep'){
@@ -101,7 +101,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
     arms[i].rotation.set(arm,0,side*spread);
     rig.elbows[i].rotation.x=elbow;
     legs[i].rotation.x=leg;
-    if(!['surf','popUp','driver','passenger','yacht','yachtDrink','volley'].includes(frame.pose))legs[i].rotation.z=0;
+    if(!['surf','popUp','driver','passenger','yacht','yachtDrink','yachtView','volley'].includes(frame.pose))legs[i].rotation.z=0;
     rig.knees[i].rotation.x=knee;
     rig.ankles[i].rotation.x=ankle;
   }

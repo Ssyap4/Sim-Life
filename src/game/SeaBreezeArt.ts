@@ -464,7 +464,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   batchRigidParts(decoration,true);
 
   const ski=roles.map((_,i)=>model('ski',[SEA_DOCK.ski[0]+i*2.16,-.18,SEA_DOCK.ski[1]-1.45],Math.PI));
-  const yacht=model('yacht',[SEA_DOCK.yacht[0]+1.8,-.19,SEA_DOCK.yacht[1]-2.12],Math.PI);
+  const yacht=model('yacht',[SEA_DOCK.yacht[0],-.19,SEA_DOCK.yacht[1]],Math.PI);
   // Lightweight furnishings are parented to the actual vessel.
   const yachtDetails=new THREE.Group();yachtDetails.name='Aurora deck accessories';yacht.add(yachtDetails);
   for(const side of [-1,1]){
@@ -602,7 +602,8 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   return {
     cutaway(eye:THREE.Vector3,target:THREE.Vector3,hideRoof=false){cutaway(eye,target,hideRoof);barCanopy.visible=!(eye.distanceTo(target)<15&&Math.abs(target.x-7.7)<4&&Math.abs(target.z-13.2)<3.6);
       const terrace=eye.distanceTo(target)<16&&Math.abs(target.x+15.95)<3.2&&Math.abs(target.z-12.4)<1.9;
-      for(const umbrella of umbrellas)umbrella.visible=!(terrace&&Math.hypot(umbrella.position.x+15.95,umbrella.position.z-12.4)<1.6);
+      const sun=SEA_SITES.sun,closeSun=eye.distanceTo(target)<8&&Math.hypot(target.x-sun.x,target.z-sun.z)<2.6;
+      for(const umbrella of umbrellas)umbrella.visible=!(terrace&&Math.hypot(umbrella.position.x+15.95,umbrella.position.z-12.4)<1.6||closeSun&&Math.hypot(umbrella.position.x-sun.x,umbrella.position.z-sun.z)<2.1);
     },
     setTime:sea.setTime,
     update(seconds:number,camera:THREE.Camera,state:GameState|undefined,frames:Partial<Record<CharacterId,SeaVisual>>,low:boolean,media?:{selection:MediaSelection;elapsed:number}){
@@ -621,7 +622,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
         ski[i].position.set(x,seaSurface(x,z,seconds),z);ski[i].rotation.set(0,Math.PI,0);
         ski[i].visible=true;surf[i].visible=false;
       }
-      yacht.position.set(SEA_DOCK.yacht[0]+1.8,seaSurface(20.8,1.53,seconds),1.53);yacht.rotation.set(0,Math.PI,0);
+      yacht.position.set(SEA_DOCK.yacht[0],seaSurface(...SEA_DOCK.yacht,seconds),SEA_DOCK.yacht[1]);yacht.rotation.set(.055*Math.sin(seconds*2.9),Math.PI,0,'YXZ');
       let wakeCount=0,sprayCount=0;
       for(const [i,role] of roles.entries()){
         const s=frames[role], f=s?.frame;
@@ -706,6 +707,13 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
         captain.root.position.set(-.54,.59,-.06);
         yacht.localToWorld(captain.root.position);
         captain.root.rotation.copy(yacht.rotation);
+        // Re-evaluate the entire helm pose at render cadence, not the shore NPC tick.
+        captain.root.visible=true;
+        captain.leftLeg.rotation.set(-1.12,0,-.055);captain.rightLeg.rotation.set(-1.12,0,.055);
+        captain.leftKnee.rotation.x=captain.rightKnee.rotation.x=1.12;
+        captain.leftArm.rotation.set(-.74,0,-.10);captain.rightArm.rotation.set(-.78,0,.10);
+        captain.leftElbow.rotation.x=-.44;captain.rightElbow.rotation.x=-.52;
+        captain.torso.rotation.set(.06,0,0);captain.head.rotation.set(.025,.16*Math.sin(seconds*.63),0);
       }
     },
     count:()=>loaded,

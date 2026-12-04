@@ -167,7 +167,7 @@ try{
     ['seaJumpFlip','10d-cliff-flip',{progress:.486,pose:'jump'}],
     ['seaDive','11-underwater',{progress:.42,pose:'dive',underwater:true}],
     ['seaTogetherDive','11b-underwater-pair',{progress:.52,pose:'dive',underwater:true}],
-    ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
+    ['seaTogetherYacht','12-yacht',{progress:.25,pose:'yacht',yachtSequence:true}],
     ['seaTogetherYachtLong','12b-yacht-cove',{progress:.55,pose:'breast'}],
     ['seaTogetherYachtSunset','12c-yacht-drinks',{progress:.42,pose:'yachtDrink'}],
     ['seaCoffee','16-cottage-coffee',{drink:true,freeRest:true,focus:true}],
@@ -180,7 +180,13 @@ try{
     await scene(seaStation(d.facility),async({view,shot,start,page})=>{
       await view(['seaSun','seaProne','seaTurn'].includes(action)?'sunSeat':d.facility);
       const finish=await start(action,opts);
-      if(opts.volley){
+      if(opts.yachtSequence){
+        await shot(name+'-seated');
+        for(const [phase,pose,progress] of [['rise','yachtView',.392],['standing','yachtView',.435],['sit','yachtView',.485],['drink','yachtDrink',.59]]){
+          await page.waitForFunction(([pose,p])=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}').frames?.vlad?.frame;return f&&f.pose===pose&&f.progress>=p;},[pose,progress],{timeout:16000});
+          await shot(name+'-'+phase);
+        }
+      }else if(opts.volley){
         await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return Object.values(data.frames??{}).some(s=>s.frame.volley?.ball&&s.frame.volley.kind==='serve'&&s.frame.volley.hit>.5);},undefined,{timeout:16000});
         await shot(name+'-serve');
         await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return Object.values(data.frames??{}).some(s=>s.frame.volley?.kind==='spike'&&s.frame.volley.hit>.6);},undefined,{timeout:18000});

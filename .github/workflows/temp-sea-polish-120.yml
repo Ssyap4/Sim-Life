@@ -36,7 +36,7 @@ jobs:
       - run: node --import tsx scripts/qa-sea-breeze.mjs
         env:
           SEA_QA_MODE: all
-          SEA_QA_SELECT: seaSun,seaTurn,seaCoffee
+          SEA_QA_SELECT: cliff,seaSun,seaTurn,seaTogetherYacht
       - uses: actions/upload-artifact@v4
         if: always()
         with:

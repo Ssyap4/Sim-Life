@@ -380,3 +380,18 @@ test('reef excursion has distinct underwater observation periods and returns to 
   assert.ok(frames.every(f=>Number.isFinite(f.y)&&Number.isFinite(f.pitch)));
  }
 });
+
+test('yacht heading and rendered seat height remain continuous at the dock and lounge',()=>{
+ for(const action of ['seaYacht','seaYachtLong','seaYachtSunset'] as const)for(const role of roles){
+  let previous=seaMotion(action,role,0,10,75,true)!;
+  for(let i=1;i<=2000;i++){
+   const f=seaMotion(action,role,i/2000,10,75,true)!;
+   const delta=f.prop!.yaw-previous.prop!.yaw;
+   assert.ok(Math.abs(Math.atan2(Math.sin(delta),Math.cos(delta)))<.14,'no heading jump');
+   assert.ok(Math.hypot(f.x-previous.x,f.z-previous.z)<.24,'no deck position jump');
+   assert.ok(Math.abs(f.y-previous.y)<.15,'no vertical jump');
+   assert.ok(f.seatBlend===undefined||f.seatBlend>=0&&f.seatBlend<=1);
+   previous=f;
+  }
+ }
+});
