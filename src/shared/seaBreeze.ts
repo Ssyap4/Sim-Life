@@ -201,4 +201,5 @@ export function seaTan(state: GameState, role: CharacterId) {
 
 export type SeaCommand =
   | { type: 'sea_trip'; pets: boolean; solo: boolean }
-  | { type: 'sea_rent'; days: 1|2|3; previousUntil: number };
+  | { type: 'sea_rent'; days: 1|2|3; previousUntil: number }
+  | { type:'sea_control';taskId:number;move:import('./seaControls').SeaManeuver };

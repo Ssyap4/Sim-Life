@@ -1,3 +1,4 @@
+import {seaCanControl,seaControlGate,type SeaControl,type SeaManeuver} from './shared/seaControls';
 import {isSeaAction,SEA_PLACE,seaWeather,type SeaAction} from './shared/seaBreeze';
 import {GuideSeen,guideNotice,todayNotices,progressNotices,familyPurchaseNotices,partnerRideNotice,type GuideTopic} from './shared/firstSteps';
 import {spaDryLook} from './shared/spa';
@@ -155,6 +156,7 @@ interface TaskView {
   fitnessSauna?:boolean;
   snowAction?:SnowAction;
   seaAction?:SeaAction;
+  seaLeader?:CharacterId;seaControls?:SeaControl[];seaPendingUntil?:number;
   snowHits?:Set<number>;
   snowDrink?:SnowMenuItem;
   isCooking?:boolean;
@@ -516,6 +518,15 @@ function drawTaskPanel(): void {
         const photo=document.createElement('button');photo.type='button';photo.className='task-focus';photo.dataset.seaPhoto='';
         photo.textContent='Фото';photo.onclick=startPhotoMode;box.append(photo);
       }
+      if(task.seaAction&&seaCanControl(task.seaAction,role,task.seaLeader??role)&&task.since!==null){
+        const panel=document.createElement('div');panel.dataset.seaControls='';panel.style.gridColumn='1 / -1';
+        const note=document.createElement('small');note.dataset.seaControlNote='';note.textContent='Автопилот · манёвры по желанию';panel.append(note);
+        const row=document.createElement('div');row.style.display='flex';row.style.gap='5px';
+        const moves:SeaManeuver[]=task.seaAction.startsWith('seaSurf')?['left','right']:['left','boost','right'];
+        for(const move of moves){const button=document.createElement('button');button.type='button';button.className='task-focus';button.style.flex='1';button.dataset.seaMove=move;button.textContent=move==='left'?'← Влево':move==='right'?'Вправо →':'Ускорить';button.disabled=true;
+          button.onclick=()=>{if(net.world({type:'sea_control',taskId:task.taskId,move})){task.seaPendingUntil=taskNow()+600;for(const b of row.querySelectorAll('button'))b.disabled=true;}};row.append(button);}
+        panel.append(row);box.append(panel);
+      }
       if(task.snowAction&&snowCues(task.snowAction).length){
         const cue=document.createElement('button');cue.type='button';cue.className='task-focus';cue.dataset.snowCue='';
         cue.disabled=true;cue.textContent='Манёвр · авто';
@@ -642,6 +653,13 @@ function updateTaskProgress(): void {
         const ready=!!drink&&!!state&&drink.readyAt<=gameMinutes(state.clock);
         button.textContent=drink?(ready?'Выпить':'Готовится…'):'Заказать';
         button.disabled=!!drink&&!ready;
+      }
+    }
+    if(task.seaAction&&role===active){
+      const panel=taskPanelEl.querySelector<HTMLElement>('[data-sea-controls]');
+      if(panel){const gate=seaControlGate(task.seaAction,elapsed/task.durationMs),used=task.seaControls?.some(c=>c.gate===gate);
+        for(const b of panel.querySelectorAll<HTMLButtonElement>('[data-sea-move]'))b.disabled=gate<0||!!used||taskNow()<(task.seaPendingUntil??0);
+        const note=panel.querySelector<HTMLElement>('[data-sea-control-note]');if(note)taskText(note,gate<0?'Автопилот · манёвры по желанию':used?'Манёвр принят':'Можно выполнить манёвр');
       }
     }
     if(task.snowAction&&role===active){
@@ -1441,7 +1459,7 @@ const net = new LiveConnection({
   },
   onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects, arrivalGroup) {
     const snowId=command.type==='local_activity'?command.action:home?.pair?.item;
-    tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup,snowAction:isSnowAction(snowId)?snowId:undefined,seaAction:isSeaAction(snowId)?snowId:undefined, since: home||arrivalGroup!==undefined ? null : taskNow(),
+    tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup,snowAction:isSnowAction(snowId)?snowId:undefined,seaAction:isSeaAction(snowId)?snowId:undefined,seaLeader:home?.pair?.from??role, since: home||arrivalGroup!==undefined ? null : taskNow(),
       resortDrinkMenu: ['resortTub','resortJacuzzi'].includes(command.type==='local_activity'?command.action:command.type==='together'?resortPairRest(command.action)?.action??'':''),
       fitnessSauna:command.type==='local_activity'&&command.action==='fitnessSauna',agility:command.type==='local_activity'&&isDogAgility(command.action)?command.action:undefined,lakeSwim:command.type==='local_activity'&&command.action==='lakeSwim',resortWater:command.type==='local_activity'&&isResortWaterAction(command.action)||command.type==='together'&&isResortWaterAction(home?.pair?.item),soloLounge:command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId),pool:['poolFloat','poolSwim'].includes(command.type==='furniture_use'?command.action:home?.pair?.item??''),freeRest:!automatic&&isFreeLeisureRest(command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item),paired: command.type==='together'?command:undefined, salonStation:command.type==='local_activity'&&command.action.startsWith('salon')?command.station:undefined,spaStation:command.type==='local_activity'&&command.action.startsWith('spa')?command.station:undefined, isCooking:command.type==='cook',namedMedia:command.type==='movie'&&!!command.selection, question: home?.question, material: command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined });
     if(role===active&&command.type==='together'){actionsEl.hidden=true;phone.close();}
@@ -1457,6 +1475,7 @@ const net = new LiveConnection({
     waitingTasks.set(role,queued);
     drawTaskPanel();
   },
+  onSeaControl(role,taskId,controls){const task=tasks.get(role);if(task?.taskId!==taskId)return;task.seaControls=controls;task.seaPendingUntil=0;world.seaControl(role,controls);updateTaskProgress();},
   onTaskActive(role,taskId,elapsedMs) {
     const task=tasks.get(role);
     if(task?.taskId!==taskId) return;

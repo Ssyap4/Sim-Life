@@ -1,3 +1,4 @@
+import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {feederModel} from '../src/shared/petFeeders';
 import {skillRank} from '../src/shared/education';
 import {isSalonStep,salonStepIdentity} from '../src/shared/salon';
@@ -256,7 +257,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
   const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string }>();
   const stationMenuOpen = new Map<CharacterId, string>();
-  interface RunningTask { snow?:{action:import('../src/shared/snowValley').SnowAction;started:number;duration:number;hits:Set<number>}; agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; gardenWalk?:{route:WalkRoute;started:number}; beginActivity?:()=>void }
+  interface RunningTask { sea?:{action:import('../src/shared/seaBreeze').SeaAction;started:number;duration:number;controls:SeaControl[]}; snow?:{action:import('../src/shared/snowValley').SnowAction;started:number;duration:number;hits:Set<number>}; agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; gardenWalk?:{route:WalkRoute;started:number}; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
   const pathLengthForTalk=(route:WalkRoute)=>route.path.reduce((sum,p,i)=>{const prev=route.path[i-1]??route.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0);
   // Only the owner can enqueue. Each queue is per resident, in memory, and
@@ -1138,7 +1139,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         Object.assign(state.characters[role],{x:gatedTarget.x,z:gatedTarget.z,pose:'idle'});
       }
-      pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.snow)task.snow.started=pauseTimers.now();if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
+      pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.sea)task.sea.started=pauseTimers.now();if(task.snow)task.snow.started=pauseTimers.now();if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
     const cmd=plan.command,place=state.world.places[role];
@@ -1158,7 +1159,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     else if(cmd.type==='local_activity'&&['dine','rest','swing'].includes(cmd.action))talkSpot=destination;
     const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floorFor(place));
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
-    running.set(role, { id, role, plan, timer, automatic,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??seaRoute??gymRoute)?{route:(gardenRoute??snowRoute??seaRoute??gymRoute)!,started:gardenStarted}:undefined,beginActivity });
+    running.set(role, { id, role, plan, timer, automatic,sea:seaCommand&&isSeaAction(seaCommand.action)?{action:seaCommand.action,started:pauseTimers.now(),duration:durationMs,controls:[]}:undefined,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??seaRoute??gymRoute)?{route:(gardenRoute??snowRoute??seaRoute??gymRoute)!,started:gardenStarted}:undefined,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
       const a:SpaAction=cmd.action,task=running.get(role)!;
       startSpaProgress=()=>{
@@ -1713,6 +1714,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(message.type==='hockey_move'){homeTasks.hockeyInput(role,socket,message);return;}
       if(message.type==='bowling_roll'){homeTasks.bowlingRoll(role,socket,message);return;}
       if(message.type==='snow_rest_order'||message.type==='snow_rest_sip'){homeTasks.snowDrink(role,socket,message);return;}
+      if(message.type==='sea_control'){
+        if(isPaused||active.get(role)!==socket)return;
+        const task=running.get(role);
+        if(task&&task.id===message.taskId&&task.sea&&!task.waitingArrival){
+          const sea=task.sea,p=(pauseTimers.now()-sea.started)/sea.duration;
+          const input=acceptSeaControl(sea.action,role,role,p,message.move,sea.controls);
+          if(input){sea.controls.push(input);all({type:'sea_control_state',role,taskId:task.id,controls:sea.controls});}
+        }else homeTasks.seaInput(role,socket,message);
+        return;
+      }
       if(message.type==='snow_input'){
         const task=running.get(role);
         if(task&&task.id===message.taskId&&task.snow&&!task.waitingArrival){

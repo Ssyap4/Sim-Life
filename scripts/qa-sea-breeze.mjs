@@ -153,8 +153,9 @@ try{
   if(mode==='actions'||mode==='all')for(const [action,name,opts] of [
     ['seaTogetherSwim','06-swimming',{progress:.36,pose:'breast'}],
     ['seaSun','07-sunbathing',{progress:.37,pose:'sun',focus:false}],
-    ['seaSurf','08-surfing',{progress:.54,pose:'surf'}],
-    ['seaTogetherSki','09-jet-ski',{progress:.31,pose:'driver'}],
+    ['seaSurf','08-surfing',{progress:.52,manual:true}],
+    ['seaTogetherSki','09-jet-ski',{progress:.21,pose:'driver',manual:true}],
+    ['seaSki','09b-ski-solo',{progress:.21,pose:'driver',manual:true}],
     ['seaJumpTuck','10b-cliff-jump',{progress:.486,pose:'jump'}],
     ['seaJumpDive','10c-cliff-dive',{progress:.486,pose:'jump'}],
     ['seaJumpFlip','10d-cliff-flip',{progress:.486,pose:'jump'}],
@@ -168,12 +169,16 @@ try{
   ]){
     if(!targets(action))continue;
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);
-    await scene(seaStation(d.facility),async({view,shot,start})=>{
+    await scene(seaStation(d.facility),async({view,shot,start,page})=>{
       await view(action==='seaSun'?'sunSeat':d.facility);
       const finish=await start(action,opts);
-      await shot(name);
+      if(opts.manual){
+        const button=page.locator('[data-sea-move=left]');await button.waitFor({state:'visible'});await button.click({timeout:8000});
+        await page.waitForFunction(()=>window.__seaPackets.some(p=>p.type==='sea_control_state'&&p.role==='vlad'&&p.controls.some(c=>c.move==='left')),undefined,{timeout:5000});
+        await shot(name+'-manual');
+      }else await shot(name);
       await finish();
-    },{pair:!!pair,scale:d.mode==='jump'?1:.48});
+    },{pair:!!pair,scale:d.mode==='jump'||opts.manual?1:.48});
   }
   assert.deepEqual(errors,[]);
 }finally{

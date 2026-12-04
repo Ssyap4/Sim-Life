@@ -41,6 +41,7 @@ export interface ConnectionCallbacks {
   onPetEvent(role: CharacterId, pet: PetId, action: PetAction, message: string): void;
   onTaskStarted(role: CharacterId, taskId: number, label: string, durationMs: number, command: TimedCommand, automatic?: boolean, home?: HomePresentation, effects?: NeedEffects, arrivalGroup?:number): void;
   onTaskActive(role: CharacterId, taskId: number, elapsedMs: number): void;
+  onSeaControl?(role:CharacterId,taskId:number,controls:import('../shared/seaControls').SeaControl[]):void;
   onTaskQueue(role: CharacterId, tasks: QueuedTask[]): void;
   onRestDrink?(role:CharacterId,taskId:number,drink:import('../shared/resort').ResortDrink,remainingMs:number):void;
   onNeedGain(role: CharacterId, label: string, effects: NeedEffects): void; onTvFoodDone(role:CharacterId,taskId:number):void;
@@ -416,6 +417,7 @@ export class LiveConnection {
         this.callbacks.onGameSettings?.(packet);
       } else if (packet.type === 'task_queue' && this.authorized) {
         this.callbacks.onTaskQueue(packet.role,packet.tasks);
+      } else if(packet.type==='sea_control_state'&&this.authorized){this.callbacks.onSeaControl?.(packet.role,packet.taskId,packet.controls);
       } else if (packet.type === 'task_active' && this.authorized) {
         this.callbacks.onTaskActive(packet.role,packet.taskId,packet.elapsedMs);
       } else if (packet.type === 'tv_food_done' && this.authorized) {

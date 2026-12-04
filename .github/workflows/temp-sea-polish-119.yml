@@ -21,7 +21,7 @@ jobs:
       - run: node --import tsx scripts/qa-sea-breeze.mjs
         env:
           SEA_QA_MODE: all
-          SEA_QA_SELECT: walk,pets,kitchen,bath,terrace,bar,seaCoffee,seaBarMocktail
+          SEA_QA_SELECT: walk,pets,kitchen,bath,terrace,bar,seaSurf,seaSki,seaTogetherSki
       - uses: actions/upload-artifact@v4
         if: always()
         with:

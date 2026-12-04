@@ -1,3 +1,4 @@
+import type {SeaControl} from '../shared/seaControls';
 import * as THREE from 'three';
 import type {CharacterId,GameState} from '../shared/protocol';
 import {approachFor,floorFor,placeObstacles,stationById} from '../shared/locations';
@@ -13,6 +14,7 @@ type Session = {
   action:SeaAction; duration:number; leader:CharacterId; paired:boolean; seed:number;
   arrived:boolean; started:boolean; stage:number; clock?:ActiveVisualClock;
   drinkRoute?:{x:number;z:number}[];
+  controls?:SeaControl[];
 };
 
 const bathWardrobe = new Set(['sun','prone','turn','cream']);
@@ -31,6 +33,7 @@ export class SeaActivities {
   activate(role:CharacterId,elapsed:number){
     const s=this.sessions.get(role);if(s)s.clock={elapsed:Math.max(0,elapsed/1000),last:performance.now()};
   }
+  control(role:CharacterId,controls:SeaControl[]){const s=this.sessions.get(role);if(s)s.controls=controls;}
   has(role:CharacterId){return this.sessions.has(role);}
   action(role:CharacterId){return this.sessions.get(role)?.action;}
   needsSwimwear(role:CharacterId){
@@ -68,7 +71,7 @@ export class SeaActivities {
     }
     const a=seaAction(s.action), elapsed=advanceActiveVisualClock(s.clock,now,paused);
     const progress=Math.min(1,elapsed/s.duration);
-    const f=seaMotion(s.action,role,progress,seaSeconds,s.seed,s.paired,s.leader);
+    const f=seaMotion(s.action,role,progress,seaSeconds,s.seed,s.paired,s.leader,(s.action==='seaSkiDouble'?this.sessions.get(s.leader):s)?.controls);
     if(f){
       this.frames[role]={action:s.action,frame:f,seconds:progress*a.seconds,seed:s.seed,paired:s.paired,leader:s.leader};
       if(a.mode==='yacht'){if(f.pose==='yachtDrink'&&s.stage!==2){s.stage=2;actor.playRestDrink(0xe4b15d,false,'lemonade');}else if(f.pose!=='yachtDrink'&&s.stage===2){s.stage=3;actor.finishRestDrink();}}

@@ -318,6 +318,7 @@ export type ServerPacket =
   | { type: 'movie_offer'; inviteId: number; from: CharacterId; genre: MediaGenre; food?:import('./food').MediaFood; selection?:import('./mediaCatalog').MediaSelection }
   | { type: 'movie_offer_closed'; inviteId: number; message: string }
   | { type: 'task_queue'; role: CharacterId; tasks: QueuedTask[] }
+  | { type:'sea_control_state';role:CharacterId;taskId:number;controls:import('./seaControls').SeaControl[] }
   | { type: 'task_active'; role: CharacterId; taskId: number; elapsedMs: number }
   | { type: 'need_gain'; role: CharacterId; label: string; effects: NeedEffects }
   | { type: 'tv_food_done'; role:CharacterId; taskId:number }

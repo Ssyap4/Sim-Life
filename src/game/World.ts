@@ -211,6 +211,7 @@ export class World {
   private readonly fieldsStarted=diagnostics.start();
   private sideWalls!:ReturnType<typeof buildHomeSideWalls>;
   private readonly seaActivities=new SeaActivities();
+  seaControl(role:CharacterId,controls:import('../shared/seaControls').SeaControl[]){this.seaActivities.control(role,controls);}
   private seaFocus:CharacterId|null=null;
   private seaPetModes:Partial<Record<PetId,string>>={};
   private seaPetGoals:Partial<Record<PetId,Point>>={};
@@ -759,15 +760,16 @@ export class World {
       overview:[[-.65,.45,10],[4,64,-50]], coast:[[-2.8,.06,2.1],[-3.72,3.9,9.1]],
       exterior:[[-16.4,1.65,16.3],[-.90,7.15,-18.95]],
       waves:[[-4.7,.13,-3.0],[1.30,1.52,7.53]],
-      cottage:[[-16.4,.95,17.8],[5.3,6.4,11.1]], kitchen:[[-12.1,.95,21.9],[-3.0,2.1,-3.0]], bath:[[-12.45,.95,17.0],[-2.8,2.2,-2.0]], terrace:[[-15.95,.85,12.4],[2.0,2.0,4.9]], bed:[[-19.45,.64,20.56],[3.1,3.8,5.1]],
+      cottage:[[-16.4,.95,17.8],[5.3,6.4,11.1]], kitchen:[[-12.65,.88,21.72],[.10,2.25,-5.15]], bath:[[-12.45,.93,17.0],[4.4,2.1,.25]], terrace:[[-15.95,.85,12.4],[.10,1.8,-5.2]], walk:[[-5.9,.8,5.25],[.0,2.5,-5.6]], bed:[[-19.45,.64,20.56],[3.1,3.8,5.1]],
       reef:[[9.55,-2.16,-10],[3.28,.56,4.8]], cliff:[[23,1.65,1.82],[-8.9,5.98,-6.0]],
       yacht:[[20,.65,.1],[6.68,6.10,10]], sunset:[[-20.8,.82,1.50],[4.35,2.85,9.9]],
-      bar:[[7.7,1.1,13.3],[2.5,4.2,6.7]],sun:[[-11.4,.57,8.15],[1.65,7.25,-8.6]],
+      bar:[[7.7,1.1,13.3],[.0,2.9,6.7]],sun:[[-11.4,.57,8.15],[1.65,7.25,-8.6]],
       sunSeat:[[-11.68,.64,8.55],[-1.60,1.28,-4.27]],
       surf:[[-20.7,.26,2.95],[2.5,4.95,8.0]],ski:[[13,0,1.22],[2.5,5.9,9.3]],
     };
     const station=SEA_SITES[view as SeaFacility];
-    const [look,offset]=refs[view]??[[station.x,.9,station.z],[2.7,5.3,7.6]];
+    const pet=this.pets.verdell.root.position;
+    const [look,offset]=view==='pets'&&this.pets.verdell.root.visible?[[pet.x,.28,pet.z],[1.2,1.35,-3.4]]:refs[view]??[[station.x,.9,station.z],[2.7,5.3,7.6]];
     const target=new THREE.Vector3().fromArray(look);
     this.controls.minDistance=2;this.controls.maxDistance=160;
     this.controls.maxPolarAngle=view==='reef'?1.65:1.55;

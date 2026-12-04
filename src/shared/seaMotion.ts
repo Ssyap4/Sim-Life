@@ -1,3 +1,4 @@
+import {seaControlEffect,type SeaControl} from './seaControls';
 import { SEA_SITES, seaAction, seaApproach, type SeaAction } from './seaBreeze';
 import type { CharacterId } from './protocol';
 
@@ -40,8 +41,9 @@ export const SEA_DOCK = { ski: [13, 1.15], yacht: [19, -.58] } as const;
 export function isSeaWet(action: SeaAction) {
   return ['wade','breast','crawl','float','duck','splash','surf','ski','jump','snorkel','dive','yacht','shower'].includes(seaAction(action).mode);
 }
-export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seconds:number,seed=50,paired=false,leader:CharacterId='vlad'):SeaFrame|null {
+export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seconds:number,seed=50,paired=false,leader:CharacterId='vlad',controls:readonly SeaControl[]=[]):SeaFrame|null {
   const { mode,facility,style=0 } = seaAction(action), p=clamp(progress);
+  const input=seaControlEffect(action,p,controls);
   const site=SEA_SITES[facility], side=seaLane(role), wave=(x:number,z:number)=>seaSurface(x,z,seconds);
   const fromX=site.x+side*.54, fromZ=seaApproach(facility).z;
 
@@ -75,9 +77,9 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const reach=style===2?9.5:7.3,curvature=seed>=70?1.7:(seed%7-3)*.35;
     const launchX=site.x+lane,rideX=launchX+ride*reach+Math.sin(ride*Math.PI)*curvature;
     const rideZ=mix(mix(fromZ,-13-side*.28,paddle),fall?.1:2.8,ride);
-    const x=mix(rideX,fromX,home),z=mix(rideZ,fromZ,home);
+    const x=mix(rideX,fromX,home)+input.steer*.50,z=mix(rideZ,fromZ,home);
     const turn=ride<.001?Math.PI:Math.atan2(reach+Math.PI*curvature*Math.cos(ride*Math.PI),15.2);
-    const yaw=ride<.001?Math.PI:turn+Math.sin(ride*tau)*.14;
+    const yaw=ride<.001?Math.PI:turn+Math.sin(ride*tau)*.14+input.steer*.20;
     const rise=seaEase(catchT,catchT+.065,p), wet=seaEase(.12,.23,p)*(1-seaEase(.89,.97,p));
     const carried=p<.16||p>.95;
     const pose:SeaPose=carried?'walk':p<catchT?'paddle':p<catchT+.065?'popUp':p<exit?'surf':fall&&p<exit+.075?'wipeout':p>.91?'walk':'breast';
@@ -85,7 +87,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const boardX=x+drift*.93,boardZ=z+drift*.55;
     const boardY=wave(boardX,boardZ)+.025;
     const slopeX=(wave(boardX+.15,boardZ)-wave(boardX-.15,boardZ))/.30,slopeZ=(wave(boardX,boardZ+.15)-wave(boardX,boardZ-.15))/.30;
-    const bank=-(slopeX*Math.cos(yaw)-slopeZ*Math.sin(yaw))*.65+.16*Math.sin(ride*7+seed*.12)*Math.sin(ride*Math.PI);
+    const bank=-(slopeX*Math.cos(yaw)-slopeZ*Math.sin(yaw))*.65+.16*Math.sin(ride*7+seed*.12)*Math.sin(ride*Math.PI)+input.steer*.10;
     const pitch=(slopeX*Math.sin(yaw)+slopeZ*Math.cos(yaw))*.75;
     const prop:NonNullable<SeaFrame['prop']>={kind:'surf',x:boardX,y:boardY,z:boardZ,yaw,pitch,bank,carried};
     const standing=pose==='surf'||pose==='popUp';
@@ -106,12 +108,12 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const gate=coveStop?.57*seaEase(.13,.42,p)+.43*seaEase(.71,.84,p):seaEase(.13,.84,p);
     const turns=yacht?1:style===0?1:2;
     const stagger=!yacht&&style===3?(seed-50)*.00075*Math.sin(gate*Math.PI):0;
-    const angle=(gate+stagger)*tau*turns;
+    const angle=(gate+stagger+(yacht?0:input.boost*.027))*tau*turns;
     const reach=18+(yacht?3:style===0?0:3);
-    const x=dock[0]+lane*1.38-Math.sin(angle)*(yacht?9:5.1+lane*.65)-Math.sin(gate*Math.PI)*2.5;
+    const x=dock[0]+lane*1.38-Math.sin(angle)*(yacht?9:5.1+lane*.65)-Math.sin(gate*Math.PI)*2.5+(yacht?0:input.steer*.45);
     const z=dock[1]-(1-Math.cos(angle))*reach*.50-Math.sin(gate*Math.PI)*(yacht?4:6);
-    const yaw=gate<.01||gate>.99?Math.PI:Math.atan2(-Math.cos(angle)*(yacht?9:5.1),-.5*reach*Math.sin(angle));
-    const water=wave(x,z), bank=gate>.01&&gate<.99?(yacht?.045:.24)*Math.cos(angle):0;
+    const yaw=gate<.01||gate>.99?Math.PI:Math.atan2(-Math.cos(angle)*(yacht?9:5.1),-.5*reach*Math.sin(angle))+(yacht?0:input.steer*.20);
+    const water=wave(x,z), bank=gate>.01&&gate<.99?(yacht?.045:.24)*Math.cos(angle)+(yacht?0:input.steer*.12):0;
     const deck=yacht?1.055:.50;
     const sideOffset=yacht?side*.61:0, foreOffset=yacht?-1.28:tandem&&role!==leader?-.57:.05;
     const boat:NonNullable<SeaFrame['prop']>={kind:yacht?'yacht':'ski',x,y:water,z,yaw,pitch:.055*Math.sin(seconds*2.9),bank};
@@ -122,7 +124,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const f=frame(mix(fromX,seat.x,mount),mix(0,seat.y,mount),mix(fromZ,seat.z,mount),rideSeat?yaw:Math.PI,rideSeat?pose:'walk',p);
     f.bank=bank*mount;f.pitch=boat.pitch*mount;
     f.prop=boat;
-    f.wake=seaEase(.08,.21,p)*(1-seaEase(.75,.86,p));
+    f.wake=seaEase(.08,.21,p)*(1-seaEase(.75,.86,p))*(1+(yacht?0:input.boost*.35));
     if(coveStop)f.wake*=1-seaEase(.39,.42,p)+seaEase(.71,.75,p);
     f.splash=f.wake*(yacht?.16:.58);
     if(yacht){
