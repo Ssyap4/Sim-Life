@@ -126,7 +126,7 @@ export class SeaActivities {
     actor.setPose('idle');
     actor.faceTowards(this.anchor.set(x,0,z));
     if(a.mode==='snorkel'||a.mode==='dive')actor.setSeaEquipment(true,a.mode==='dive');
-    if(a.mode==='sleep')actor.setFurniturePose('sleep',this.anchor.set(x+side*.64,.91,z-.93),Math.PI);
+    if(a.mode==='sleep')actor.setFurniturePose('sleep',this.anchor.set(x+side*.64,.95,z-.99),Math.PI);
     else if(a.mode==='shower'){
       actor.setFurniturePose('idle',this.anchor.set(x+.70,.09,z),0);
       actor.playDomesticActivity('shower');

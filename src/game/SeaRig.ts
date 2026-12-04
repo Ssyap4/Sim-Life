@@ -13,6 +13,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
   const front=frame.pose==='prone';
   const rolling=frame.pose==='turn'?seaEase(.41,.59,p):0;
   let tilt=swim||front?Math.PI*.50:back?-Math.PI*.50:0;
+  if(diving)tilt+=frame.pitch;
   if(frame.pose==='wipeout')tilt=.60+frame.pitch;
   if(frame.pose==='popUp')tilt=Math.PI*.5*(1-m);
   if(frame.pose==='jumpRecover')tilt=THREE.MathUtils.lerp(frame.pitch,Math.PI*.5,m);
@@ -34,7 +35,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
         arm=-1.52-1.09*Math.cos(beat);spread=.26+.94*Math.max(0,Math.sin(beat));elbow=-.18-1.22*Math.max(0,Math.sin(beat-.35));
         leg=-.24*Math.max(0,-Math.cos(beat));knee=.18+.86*(.5+.5*Math.sin(beat-1.8))**3;
       }else if(diving){
-        arm=-1.98+.30*Math.sin(alternation*.52);spread=.26;elbow=-.37-.19*Math.sin(alternation);leg=.19*kick;knee=.17+.38*Math.max(0,-kick);
+        const inspect=frame.motion??0;arm=THREE.MathUtils.lerp(-1.98+.30*Math.sin(alternation*.52),i?-1.42:-.62,inspect);spread=.26+.20*inspect;elbow=-.37-.19*Math.sin(alternation)-.40*inspect;leg=.19*kick*(1-.65*inspect);knee=.17+.38*Math.max(0,-kick)*(1-.65*inspect);
       }else{
         const stroke=frame.pose==='paddle'?alternation*.84:alternation;
         arm=-1.12-1.62*Math.cos(stroke);spread=.26+.35*Math.max(0,Math.sin(stroke));elbow=-.23-1.03*Math.max(0,Math.sin(stroke-.32));
@@ -106,7 +107,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
   }
   rig.chest.rotation.x=frame.pose==='surf'?.20:frame.pose==='driver'?.17:frame.pose==='kneel'?.34:frame.pose==='cream'?.23:0;
   rig.chest.rotation.z=swim?Math.sin(beat*.63)*.09:frame.bank*.45;
-  rig.head.rotation.x=swim&&!diving?-.34:diving?-.22:frame.pose==='kneel'?.28:damp(rig.head.rotation.x,0);
+  rig.head.rotation.x=swim&&!diving?-.34:diving?-.22+.27*(frame.motion??0):frame.pose==='kneel'?.28:damp(rig.head.rotation.x,0);
   if(frame.pose==='yachtView'||frame.pose==='yacht'||frame.pose==='yachtDrink')rig.head.rotation.y=.23*Math.sin(seconds*.58);
   // Plant the soles on sand after bending knees; otherwise a standing root leaves the crouch suspended.
   if((frame.pose==='kneel'||frame.pose==='cream')&&figure.parent){

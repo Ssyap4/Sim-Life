@@ -343,3 +343,15 @@ test('yacht lounge transition preserves continuous seat blend',()=>{
   assert.ok(view.some(f=>f.seatBlend!==undefined&&f.seatBlend>.1&&f.seatBlend<.9));
   assert.ok(view.every(f=>f.pose==='yachtView'&&f.seatBlend!>=0&&f.seatBlend!<=1));
 });
+
+test('reef excursion has distinct underwater observation periods and returns to dry approach',()=>{
+ for(const role of roles){
+  const frames=Array.from({length:1001},(_,i)=>seaMotion('seaDive',role,i/1000,10,75,true)!);
+  assert.ok(frames[420].underwater&&frames[620].underwater);
+  assert.ok(frames[420].motion!>.9&&frames[620].motion!>.9);
+  assert.ok(frames[530].motion!<.2);
+  assert.ok(Math.abs(frames[420].y-frames[620].y)>.10);
+  assert.ok(Math.hypot(frames[0].x-frames[1000].x,frames[0].z-frames[1000].z)<.001);
+  assert.ok(frames.every(f=>Number.isFinite(f.y)&&Number.isFinite(f.pitch)));
+ }
+});

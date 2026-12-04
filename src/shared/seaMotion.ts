@@ -57,9 +57,28 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
   const site=SEA_SITES[facility], side=seaLane(role), wave=(x:number,z:number)=>seaSurface(x,z,seconds);
   const fromX=site.x+side*.54, fromZ=seaApproach(facility).z;
 
-  if (['wade','breast','crawl','float','duck','splash','snorkel','dive'].includes(mode)) {
-    const deep=mode==='dive'||mode==='snorkel', gait=mode==='wade';
-    const dive=mode==='dive', entry=Math.min(seaEase(0,.23,p),1-seaEase(.78,1,p));
+  if(mode==='dive'){
+    // A continuous reef loop: swim out, descend, inspect two reef patches, rise and return.
+    const lane=paired?side*.90:side*.25, phase=seaEase(.22,.80,p), angle=tau*phase;
+    const entry=seaEase(0,.23,p)*(1-seaEase(.80,1,p));
+    const inspect=seaEase(.34,.42,p)*(1-seaEase(.48,.54,p));
+    const second=seaEase(.56,.62,p)*(1-seaEase(.67,.74,p));
+    const x=mix(fromX,site.x+2.35+lane+3.1*Math.sin(angle),entry);
+    const z=mix(fromZ,-11.4-2.7*(1-Math.cos(angle))*.5,entry);
+    const depth=(1.68+.54*inspect+.82*second+.10*Math.sin(angle*2))*seaEase(.23,.37,p)*(1-seaEase(.72,.86,p));
+    const surface=wave(x,z), wet=seaEase(.20,.98,entry);
+    const y=Math.max(Math.min(surface-.07,seaFloor(x,z)+.70),mix(0,surface-.07,wet)-depth);
+    const yaw=p<.22?Math.PI:p>.80?0:Math.atan2(3.1*Math.cos(angle),-1.35*Math.sin(angle));
+    const f=frame(x,y,z,yaw,entry<.30?'walk':'dive',p);
+    f.underwater=depth>.85;f.motion=Math.max(inspect,second);
+    f.pitch=.17*seaEase(.23,.32,p)*(1-seaEase(.34,.43,p))-.18*seaEase(.72,.79,p)*(1-seaEase(.83,.90,p));
+    f.bank=.06*Math.sin(angle);
+    f.splash=f.underwater?0:.15*wet;
+    return f;
+  }
+  if (['wade','breast','crawl','float','duck','splash','snorkel'].includes(mode)) {
+    const deep=mode==='snorkel', gait=mode==='wade';
+    const entry=Math.min(seaEase(0,.23,p),1-seaEase(.78,1,p));
     const sweep=Math.sin(seaEase(.20,.80,p)*tau);
     const x=fromX+(deep?entry*2.4:0)+sweep*(deep?3.15:mode==='splash'?0:2.55);
     const z=mix(fromZ,(gait?seaShore(x)-1.4:deep?-12.3:-4.8)+(paired?side*.47:0),entry);
@@ -69,9 +88,9 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     if(!gait&&entry<.30)pose='walk';
     const f=frame(x,y,z,entry<.55?(p<.5?Math.PI:0):Math.atan2(Math.cos(seaEase(.20,.80,p)*tau),-.14),pose,p);
     if(mode==='splash')f.yaw=side<0?Math.PI/2:-Math.PI/2;
-    if(dive||mode==='duck'){
-      const depth=(dive?2.05+.28*Math.sin(p*15):.78)*seaEase(.23,.38,p)*(1-seaEase(.67,.81,p));
-      f.y-=depth;if(dive&&depth>.25)f.y=Math.max(Math.min(wave(x,z)-.1,bottom+.65),f.y);f.underwater=dive&&depth>.85;
+    if(mode==='duck'){
+      const depth=.78*seaEase(.23,.38,p)*(1-seaEase(.67,.81,p));
+      f.y-=depth;
     }
     if(f.pose==='breast'||f.pose==='crawl'||f.pose==='dive')f.splash=.18+.25*Math.max(0,Math.sin(p*53));
     if(mode==='splash')f.splash=Math.max(0,Math.sin(p*45+(paired?side*.8:0)))*entry;
@@ -123,10 +142,10 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     const x=dock[0]+lane*1.38-Math.sin(angle)*(yacht?9:5.1+lane*.65)-Math.sin(gate*Math.PI)*2.5+(yacht?0:input.steer*.45);
     const z=dock[1]-(1-Math.cos(angle))*reach*.50-Math.sin(gate*Math.PI)*(yacht?4:6);
     const yaw=gate<.01||gate>.99?Math.PI:Math.atan2(-Math.cos(angle)*(yacht?9:5.1),-.5*reach*Math.sin(angle))+(yacht?0:input.steer*.20);
-    const water=wave(x,z), bank=gate>.01&&gate<.99?(yacht?.045:.24)*Math.cos(angle)+(yacht?0:input.steer*.12):0;
+    const water=wave(x,z), active=seaEase(.13,.21,p)*(1-seaEase(.75,.84,p)), bank=gate>.01&&gate<.99?(yacht?.045:.24)*Math.cos(angle)+(yacht?0:input.steer*.12):0;
     const deck=yacht?1.055:.50;
     const sideOffset=yacht?side*.61:0, foreOffset=yacht?-1.28:tandem&&role!==leader?-.57:.05;
-    const boat:NonNullable<SeaFrame['prop']>={kind:yacht?'yacht':'ski',x,y:water,z,yaw,pitch:.055*Math.sin(seconds*2.9),bank};
+    const boat:NonNullable<SeaFrame['prop']>={kind:yacht?'yacht':'ski',x,y:water,z,yaw,pitch:yacht?.055*Math.sin(seconds*2.9):(.045+active*(style===1||style===3?.085:.045))*Math.sin(seconds*(style===1||style===3?4.1:2.9))+.045*input.boost,bank};
     const seat=seaCraftPoint(boat,sideOffset,deck,foreOffset);
     const mount=seaEase(.02,.13,p)*(1-seaEase(.86,.99,p));
     const rideSeat=mount>.90;
@@ -209,7 +228,7 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
 
   if (['sun','prone','turn'].includes(mode)){
     const blend=seaEase(.035,.13,p)*(1-seaEase(.86,.98,p));
-    return frame(mix(fromX,site.x+side*.74,blend),.65*blend,mix(fromZ,site.z+.60,blend),mode==='prone'?Math.PI:0,blend>.9?mode as SeaPose:'walk',p);
+    return frame(mix(fromX,site.x+side*.73,blend),.76*blend,mix(fromZ,site.z+.83,blend),mode==='prone'?Math.PI:0,blend>.9?mode as SeaPose:'walk',p);
   }
   if(mode==='walk'){
     const x=fromX+12.1*Math.sin(p*Math.PI)**2;
