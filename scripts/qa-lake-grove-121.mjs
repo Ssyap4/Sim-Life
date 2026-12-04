@@ -54,9 +54,9 @@ try{
   await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.grove?.found>=1,undefined,{timeout:25000});await shot('04-basket');
   assert.ok((await actors()).vlad.grove.found>=1);
  }else{
-  await view('fire');await send({type:'local_activity',station:'lake-fire-2',action:mode==='meal'?'lakeEatMushroomSoup':'lakeDrinkCoffee'});
+  await view('fireClose');await send({type:'local_activity',station:'lake-fire-2',action:mode==='meal'?'lakeEatMushroomSoup':'lakeDrinkCoffee'});
   await page.waitForFunction(()=>window.__packets.some(p=>p.type==='resort_rest_drink'&&p.role==='vlad'&&p.remainingMs>0),undefined,{timeout:30000});
-  await shot(mode==='meal'?'01-mushroom-soup':'01-metal-mug');assert.equal((await actors()).vlad.pose,'sit');
+  await shot(mode==='meal'?'01-mushroom-soup':'01-metal-mug');const v=(await actors()).vlad;assert.equal(v.pose,'sit');if(mode==='meal'){assert.ok(v.campServing?.held);assert.ok(v.campServing.handGap<.12);}else assert.equal(v.drink.glass,'campMug');
   await page.waitForTimeout(3000);await shot(mode==='meal'?'02-eating':'02-coffee');
   assert.ok(await page.locator('[data-social-finish]').isVisible());
  }

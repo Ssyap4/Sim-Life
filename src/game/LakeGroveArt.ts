@@ -4,7 +4,8 @@ import {grovePoints,type Mushroom} from '../shared/lakeGrove';
 export function groveMushroom(kind:Mushroom,size=1){
  const g=new THREE.Group(),colors={porcini:0x815130,birch:0x99805b,chanterelle:0xe9a33b,aspen:0xb95c31};
  const stem=new THREE.Mesh(drum,finish(kind==='chanterelle'?0xdca444:0xe7d5b6,'fabric'));stem.scale.set(.034,.12,.034);stem.position.y=.06;g.add(stem);
- const cap=new THREE.Mesh(orb,finish(colors[kind],'fabric'));cap.scale.set(.089,kind==='chanterelle'?.035:.055,.089);cap.position.y=.125;g.add(cap);
+ const cap=new THREE.Mesh(orb,finish(colors[kind],'fabric'));cap.scale.set(kind==='porcini'?.108:.089,kind==='chanterelle'?.025:kind==='aspen'?.068:.055,kind==='porcini'?.108:.089);cap.position.y=.125;g.add(cap);
+ if(kind==='chanterelle'){for(let i=0;i<5;i++){const a=i*2*Math.PI/5,lobe=new THREE.Mesh(orb,finish(0xe4ae4f,'fabric'));lobe.position.set(.051*Math.cos(a),.128,.051*Math.sin(a));lobe.scale.set(.047,.021,.047);g.add(lobe);}}else{const underside=new THREE.Mesh(orb,finish(kind==='porcini'?0xd1ba88:0xcec1a8,'fabric'));underside.scale.set(kind==='porcini'?.095:.077,.016,kind==='porcini'?.095:.077);underside.position.y=.094;g.add(underside);if(kind==='birch'||kind==='aspen')for(let i=0;i<4;i++){const a=i*2.39,m=new THREE.Mesh(orb,finish(0x736356,'fabric'));m.scale.set(.006,.013,.006);m.position.set(.018*Math.cos(a),.022+i*.020,.018*Math.sin(a));g.add(m);}}
  g.scale.setScalar(size);return g;
 }
 export function groveBasket(role:'vlad'|'alina'='vlad'){

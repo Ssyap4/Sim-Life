@@ -1,3 +1,4 @@
+import {ceramicPlate,selectIndoorDish,type ServedDish} from './MealArt';
 import {groveFrame} from '../shared/lakeGrove';
 import {groveBasket,groveKnife,groveMushroom,disposeGroveProp} from './LakeGroveArt';
 import {softCube} from './ArtKit';
@@ -147,7 +148,10 @@ export class Actor {
   private readonly heldPoint=new THREE.Vector3();
   private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;}
   private resortRestDrink=false;
-  playCampMeal(plate:THREE.Vector3,dish:RecipeId){this.playActivity('eat',plate,dish,true);this.resortRestDrink=true;}
+  private campServing?:THREE.Group;
+  playCampMeal(dish:ServedDish,animation:RecipeId){this.playActivity('eat',new THREE.Vector3(),animation,true);this.resortRestDrink=true;const bowl=new THREE.Group();bowl.name='Held camp serving';if(dish!=='lakeSoup'&&dish!=='mushroomSoup')bowl.add(ceramicPlate());const food=new THREE.Group();food.position.y=.016;selectIndoorDish(food,dish);bowl.add(food);bowl.scale.setScalar(.78);this.rig.wrists[0].add(bowl);this.campServing=bowl;this.startHeldMotion();}
+  private holdCampServing(){const g=this.campServing;if(!g||!this.pan)return;const yaw=this.root.rotation.y;const goal=this.bodyPosition(new THREE.Vector3()).add(new THREE.Vector3(-.14,.72,.37).applyAxisAngle(up,yaw));this.reach(0,goal,1,.48);this.aimHand(0,new THREE.Vector3(.05,.03,1).applyAxisAngle(up,yaw),1);this.rig.wrists[0].getWorldQuaternion(this.heldInverse).invert();g.quaternion.copy(this.heldInverse).multiply(this.heldYaw.setFromAxisAngle(up,yaw));g.position.copy(new THREE.Vector3(0,.035,.075).applyQuaternion(g.quaternion));g.updateWorldMatrix(true,false);this.pan.copy(g.localToWorld(new THREE.Vector3(0,.15,0)));}
+  campServingQA(){return this.campServing?{held:true,position:this.campServing.getWorldPosition(new THREE.Vector3()).toArray(),handGap:this.campServing.getWorldPosition(new THREE.Vector3()).distanceTo(this.rig.wrists[0].getWorldPosition(new THREE.Vector3()))}:null;}
   playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
   finishRestDrink(){if(this.resortRestDrink)this.finishActivity();}
@@ -357,7 +361,7 @@ export class Actor {
     if(props.species!==f.species){disposeGroveProp(props.mushroom);props.mushroom=groveMushroom(f.species,.65);props.mushroom.position.set(.01,-.065,.04);this.rig.wrists[1].add(props.mushroom);props.species=f.species;}
     props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
   }
-  private clearVenueProp(){this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
+  private clearVenueProp(){this.campServing?.removeFromParent();this.campServing=undefined;this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
   setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch){this.venueFrame={game,center,t,match};}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
@@ -2882,6 +2886,7 @@ export class Actor {
       const swing=taskCadence(a,this.id,3.1);
       this.toolContact(this.props.tongs,this.stationTarget(this.pan,.085*Math.sin(swing),.035+.08*Math.max(0,Math.sin(swing)),.055*Math.cos(swing)),.173,0,0,-.50);
     }else if(this.pan&&this.activity==='eat'&&!drinking){
+      this.holdCampServing();
       const mealTime=this.mealSlow?a/2.8:a;
       const meal=mealGesture(mealTime,this.id);
       // The portion is collected from the actual personal plate, then
