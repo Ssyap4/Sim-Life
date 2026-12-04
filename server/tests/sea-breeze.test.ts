@@ -52,7 +52,7 @@ test('beach entrances, cottage rooms and activity stations have separate reachab
 test('one entry charge, separate cottage lease, stale rent rejected and old saves remain valid',()=>{
   const original=household(),main=stay();
   assert.ok(validWorld(original.world));assert.ok(validWorld(main.world));
-  assert.equal(main.money,98_200);
+  assert.equal(main.money,92_700);
   assert.deepEqual(main.world.seaVisit?.pets,['verdell','simba']);
   assert.equal(seaTrip(main,'vlad',true,true).ok,false);
   assert.equal(seaTrip({...original,money:1700},'vlad',false,false).ok,false);
@@ -74,10 +74,10 @@ test('paid services require the quoted price, validate budget again at completio
   assert.equal(planTask({type:'local_activity',action:'seaSkiFast',station:'sea-ski',confirmedPrice:500}),null);
   assert.ok(planTask({type:'local_activity',action:'seaSkiFast',station:'sea-ski',confirmedPrice:2800}));
   assert.equal(seaLocalActivity(state,'vlad','seaSkiFast','sea-ski',true).ok,true);
-  assert.equal(state.money,98_200);
+  assert.equal(state.money,92_700);
   assert.equal(action({...state,money:500},'vlad','seaSkiFast').ok,false);
   const result=action(state,'vlad','seaSkiFast');
-  assert.ok(result.ok);assert.equal(result.state.money,95_400);
+  assert.ok(result.ok);assert.equal(result.state.money,89_900);
   assert.equal(action(state,'vlad','seaSkiDouble').ok,false);
 });
 
@@ -152,7 +152,7 @@ test('marine trajectories enter and leave water, differentiate styles and keep a
   }
   const v=seaMotion('seaSkiDouble','vlad',.48,10,36,true),a=seaMotion('seaSkiDouble','alina',.48,10,84,true);
   assert.deepEqual(v?.prop,a?.prop);assert.equal(v?.pose,'driver');assert.equal(a?.pose,'passenger');
-  assert.notEqual(seaMotion('seaJumpFlip','vlad',.5,15)?.pitch,seaMotion('seaJumpBack','vlad',.5,15)?.pitch);
+  assert.notEqual(seaMotion('seaJumpFlip','vlad',.47+.62/seaAction('seaJumpFlip').seconds,15)?.pitch,seaMotion('seaJumpBack','vlad',.47+.62/seaAction('seaJumpBack').seconds,15)?.pitch);
   assert.ok(seaMotion('seaDive','vlad',.49,31)?.underwater);
   const cove=seaMotion('seaYachtLong','vlad',.48,30)!,anchored=seaMotion('seaYachtLong','vlad',.6,42)!;
   assert.equal(cove.prop?.x,anchored.prop?.x);
@@ -165,6 +165,7 @@ test('real sockets consent to a boat trip, wait for both arrivals and only charg
   const dir=mkdtempSync(join(tmpdir(),'sea-breeze-live-'));
   const storage=openServerFiles(dir),state=stay();
   for(const role of roles)at(state,role,'sea-ski');
+  state.world.seaVisit!.cottageUntil=clockMinutes(state.clock)+1440;
   storage.save(state);
   const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,testNoCodes:true,taskTimeScale:.03,
     lifeClock:{now:()=>0,tickMs:600000}});
@@ -209,6 +210,61 @@ test('real sockets consent to a boat trip, wait for both arrivals and only charg
     v.send({type:'cancel_task',taskId:rental.taskId});
     assert.equal((await v.read('task_ended',p=>p.taskId===rental.taskId)).outcome,'cancelled');
     assert.equal(storage.load().money,state.money-3500);
+  }finally{clients.forEach(socket=>socket.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('terrace rest persists beyond the reward timer, serves drinks and permits independent departure',async()=>{
+  const dir=mkdtempSync(join(tmpdir(),'sea-terrace-live-'));
+  const storage=openServerFiles(dir),state=stay();
+  for(const role of roles)at(state,role,'sea-terrace');
+  state.world.seaVisit!.cottageUntil=clockMinutes(state.clock)+1440;
+  storage.save(state);
+  const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,testNoCodes:true,taskTimeScale:.03,
+    lifeClock:{now:()=>0,tickMs:600000}});
+  const clients:WebSocket[]=[];
+  async function connect(role:CharacterId){
+    const sock=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');clients.push(sock);
+    const messages:ServerPacket[]=[];
+    sock.on('message',raw=>messages.push(JSON.parse(String(raw))));
+    await once(sock,'open');
+    const send=(packet:object)=>sock.send(JSON.stringify(packet));
+    async function read<T extends ServerPacket['type']>(type:T,where:(packet:Extract<ServerPacket,{type:T}>)=>boolean=()=>true){
+      const end=Date.now()+7000;
+      while(Date.now()<end){
+        const i=messages.findIndex(p=>p.type===type&&where(p as Extract<ServerPacket,{type:T}>));
+        if(i>=0)return messages.splice(i,1)[0] as Extract<ServerPacket,{type:T}>;
+        await delay(15);
+      }
+      throw new Error('Expected '+type+', received '+messages.map(p=>p.type).join(','));
+    }
+    send({type:'auth',role,code:'TEST-LOCAL-NO-CODES'});await read('ready');
+    return {send,read,messages};
+  }
+  try{
+    const v=await connect('vlad'),a=await connect('alina');
+    v.send({type:'social_propose',action:'seaTogetherTerrace'});
+    const terrace=await a.read('social_pending',);
+    a.send({type:'social_reply',inviteId:terrace.offer.id,choice:0});
+    const vr=await v.read('task_started',p=>p.role==='vlad');
+    const ar=await a.read('task_started',p=>p.role==='alina');
+    v.send({type:'pair_arrival',taskId:vr.taskId,group:vr.arrivalGroup});
+    a.send({type:'pair_arrival',taskId:ar.taskId,group:ar.arrivalGroup});
+    await v.read('task_active',p=>p.role==='vlad'&&p.taskId===vr.taskId);
+    v.send({type:'resort_rest_drink',taskId:vr.taskId,drink:'juice'});
+    await v.read('resort_rest_drink',p=>p.role==='vlad'&&p.remainingMs>0);
+    a.send({type:'social_propose',action:'nearTalk:day'});
+    const chat=await v.read('social_pending',p=>p.offer.action==='nearTalk:day');
+    v.send({type:'social_reply',inviteId:chat.offer.id,choice:0});
+    await v.read('conversation',p=>p.remainingMs>0);
+    await v.read('resort_rest_drink',p=>p.role==='vlad'&&p.remainingMs===0);
+    await delay(50);
+    assert.equal(storage.load().money,state.money-390);
+    assert.ok(!v.messages.some(p=>p.type==='task_ended'&&p.taskId===vr.taskId),'rest must persist beyond reward duration');
+    v.send({type:'social_finish',taskId:vr.taskId});
+    assert.equal((await v.read('task_ended',p=>p.taskId===vr.taskId)).outcome,'completed');
+    assert.ok(!a.messages.some(p=>p.type==='task_ended'&&p.taskId===ar.taskId),'partner remains seated');
+    a.send({type:'social_finish',taskId:ar.taskId});
+    assert.equal((await a.read('task_ended',p=>p.taskId===ar.taskId)).outcome,'completed');
   }finally{clients.forEach(socket=>socket.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 
@@ -272,4 +328,18 @@ test('yacht programs have distinct phases, drinks stay on the lounge and swimmin
    assert.ok(frames.some(f=>f.pose==='yachtLadder'));
   }else assert.equal(swimmers.length,0);
  }
+});
+
+test('sea holiday entry uses group pricing and cottage movies are included',()=>{
+  assert.equal(stay(true,false).money,95_600);
+  assert.equal(stay(false,false).money,92_700);
+  const films=Object.entries(SEA_ACTIONS).filter(([id])=>id.startsWith('seaFilm-'));
+  assert.ok(films.length>0);
+  for(const [id,d] of films){assert.equal(d.facility,'sofa');assert.equal(seaPrice(id as SeaAction,false),0);assert.equal(seaPrice(id as SeaAction,true),0);assert.ok(seaAction(id as SeaAction).media);assert.ok(d.cottage);}
+});
+test('yacht lounge transition preserves continuous seat blend',()=>{
+  const samples=Array.from({length:1001},(_,i)=>seaMotion('seaYacht','vlad',i/1000,10,75)!);
+  const view=samples.filter(f=>f.yachtPhase==='view');
+  assert.ok(view.some(f=>f.seatBlend!==undefined&&f.seatBlend>.1&&f.seatBlend<.9));
+  assert.ok(view.every(f=>f.pose==='yachtView'&&f.seatBlend!>=0&&f.seatBlend!<=1));
 });

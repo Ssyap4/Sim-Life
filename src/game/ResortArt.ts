@@ -39,9 +39,10 @@ export function buildResort(root:THREE.Group,r:Resources){
  for(let i=0;i<4;i++){const p=new THREE.Mesh(cube,glass);p.scale.set(3.55,2.25,.04);p.position.set(-14+i*4,1.48,-2.05);if(i%2===0)g.add(p);else{p.geometry=cube;p.scale.x=.84;p.position.x+=1.36;g.add(p);}b(g,[.10,2.55,.14],[-15.8+i*4,1.45,-2.06],ink);}
  b(g,[16,.10,.10],[-8,2.66,-2.06],ink);for(const x of [-14,-6])b(g,[3.55,.13,.20],[x,.23,-2.06],ink);for(const x of [-15.45,-11.45,-7.45,-3.45]){b(g,[.36,2.35,.13],[x,1.45,-1.96],cream,softCube);for(let j=0;j<4;j++)b(g,[.048,2.3,.04],[x-.12+j*.08,1.45,-1.87],0xd7cfba);}
  // Short pergola beams leave the cutaway view open.
- for(let i=0;i<9;i++)b(g,[.15,.16,.68],[-15.3+i*1.82,2.91,-1.69],oak);
+ const roofOutline=new THREE.Group();roofOutline.name='rental-roof-outline';root.add(roofOutline);
+ for(let i=0;i<9;i++)b(roofOutline,[.15,.16,.68],[-15.3+i*1.82,2.91,-1.69],oak);
  // Open cutaway roof outline and veranda deck.
- b(g,[16.5,.20,1.0],[-8,3.05,-14],oak);b(g,[.22,3.0,.22],[-15.9,1.5,-1.7],oak);b(g,[.22,3.0,.22],[-.2,1.5,-1.7],oak);
+ b(roofOutline,[16.5,.20,1.0],[-8,3.05,-14],oak);batchRigidParts(roofOutline,true);b(g,[.22,3.0,.22],[-15.9,1.5,-1.7],oak);b(g,[.22,3.0,.22],[-.2,1.5,-1.7],oak);
  b(g,[15,.17,5],[-8,.04,.5],oak);for(let i=0;i<30;i++)b(g,[.493,.025,4.9],[-15.25+i*.5,.14,.5],i%2?0xc3a17a:0xbf9a74);
  // Interior partition accents, cabinets, kitchen worktop and bath screen.
  b(g,[.14,2.5,4.7],[-10,1.35,-11.6],cream);b(g,[.14,2.5,3.2],[-4,1.35,-12.4],cream);

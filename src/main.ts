@@ -1,5 +1,5 @@
 import {seaCanControl,seaControlGate,type SeaControl,type SeaManeuver} from './shared/seaControls';
-import {isSeaAction,SEA_PLACE,seaWeather,type SeaAction} from './shared/seaBreeze';
+import {isSeaAction,SEA_PLACE,SEA_TERRACE_DRINKS,seaWeather,type SeaAction} from './shared/seaBreeze';
 import {GuideSeen,guideNotice,todayNotices,progressNotices,familyPurchaseNotices,partnerRideNotice,type GuideTopic} from './shared/firstSteps';
 import {spaDryLook} from './shared/spa';
 import {isSnowAction,snowActivity,snowWeather,SNOW_MENU,type SnowMenuItem,snowCues,type SnowAction} from './shared/snowValley';
@@ -217,7 +217,7 @@ app.innerHTML = `
       </div>
     </div>
   </header>
-  <div class="camera-dock"><button id="camera-reset" class="camera-reset" type="button" aria-label="Сбросить камеру к общему виду" title="Вернуть общий вид">⌂</button><button id="camera-follow" class="camera-reset camera-follow" type="button" aria-label="Следовать за персонажем" aria-pressed="false" title="Следовать за персонажем">◎</button></div>
+  <div class="camera-dock"><button id="camera-reset" class="camera-reset" type="button" aria-label="Сбросить камеру к общему виду" title="Вернуть общий вид">⌂</button><button id="camera-follow" class="camera-reset camera-follow" type="button" aria-label="Следовать за персонажем" aria-pressed="false" title="Следовать за персонажем">◎</button><button id="rental-roof" class="camera-reset camera-follow" type="button" aria-label="Скрыть крышу вручную" aria-pressed="false" title="Скрыть крышу вручную" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7 9 7M6 13v6h12v-6M3 21 21 3"/></svg></button></div>
   <div class="camera-dock camera-height-dock" role="group" aria-label="Высота камеры"><button id="camera-height-up" class="camera-reset" type="button" aria-label="Поднять камеру" title="Поднять камеру"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button><button id="camera-height-down" class="camera-reset" type="button" aria-label="Опустить камеру" title="Опустить камеру"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg></button></div>
   <section id="pause-sheet" class="pause-sheet" aria-live="polite" hidden><div class="pause-card"><span class="pause-emblem">⏸</span><strong id="pause-title">Пауза</strong><p id="pause-description"></p><div id="pause-actions"></div></div></section>
   <section id="skills-overlay" class="skills-overlay" aria-label="Навыки персонажа" hidden></section>
@@ -395,6 +395,7 @@ document.querySelector<HTMLButtonElement>('#camera-reset')!.addEventListener('cl
   world.resetCamera();
 });
 document.querySelector<HTMLButtonElement>('#camera-follow')!.addEventListener('click',()=>world?.toggleFollowPlayer());
+document.querySelector<HTMLButtonElement>('#rental-roof')!.addEventListener('click',()=>world?.toggleRentalRoof());
 bindCameraHeightButtons((direction,seconds)=>world?.adjustCameraHeight(direction,seconds));
 document.addEventListener('keydown', (event) => {
   if (event.key === 'Escape' && !showcaseReturn.hidden) focusModel(null);
@@ -587,7 +588,7 @@ function drawTaskPanel(): void {
       if(task.freeRest&&task.resortDrinkMenu&&task.since!==null){
         const row=document.createElement('div');row.className='rest-drink-row';
         const select=document.createElement('select');select.setAttribute('aria-label','Напиток к месту отдыха');select.dataset.restDrinkChoice='';
-        for(const [id,d] of Object.entries(RESORT_DRINKS)){const option=document.createElement('option');option.value=id;option.textContent=d.name+' · '+formatRub(d.price);select.append(option);}select.value=task.drinkChoice??'water';select.onchange=()=>{task.drinkChoice=select.value as ResortDrink;};
+        for(const [id,d] of Object.entries(task.seaAction==='seaTerraceRest'?SEA_TERRACE_DRINKS:RESORT_DRINKS)){const option=document.createElement('option');option.value=id;option.textContent=d.name+' · '+formatRub(d.price);select.append(option);}select.value=task.drinkChoice??'water';select.onchange=()=>{task.drinkChoice=select.value as ResortDrink;};
         const order=document.createElement('button');order.type='button';order.className='social-button';order.dataset.restDrinkOrder='';order.textContent='Заказать';
         order.onclick=()=>{if(net.social({type:'resort_rest_drink',taskId:task.taskId,drink:select.value as ResortDrink})){task.drinkUntil=taskNow()+1500;order.disabled=true;}};
         const finish=box.querySelector<HTMLButtonElement>('[data-social-finish]');
@@ -1462,7 +1463,7 @@ const net = new LiveConnection({
   onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects, arrivalGroup) {
     const snowId=command.type==='local_activity'?command.action:home?.pair?.item;
     tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup,snowAction:isSnowAction(snowId)?snowId:undefined,seaAction:isSeaAction(snowId)?snowId:undefined,seaLeader:home?.pair?.from??role, since: home||arrivalGroup!==undefined ? null : taskNow(),
-      resortDrinkMenu: ['resortTub','resortJacuzzi'].includes(command.type==='local_activity'?command.action:command.type==='together'?resortPairRest(command.action)?.action??'':''),
+      resortDrinkMenu: snowId==='seaTerraceRest'||['resortTub','resortJacuzzi'].includes(command.type==='local_activity'?command.action:command.type==='together'?resortPairRest(command.action)?.action??'':''),
       fitnessSauna:command.type==='local_activity'&&command.action==='fitnessSauna',agility:command.type==='local_activity'&&isDogAgility(command.action)?command.action:undefined,lakeSwim:command.type==='local_activity'&&command.action==='lakeSwim',resortWater:command.type==='local_activity'&&isResortWaterAction(command.action)||command.type==='together'&&isResortWaterAction(home?.pair?.item),soloLounge:command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId),pool:['poolFloat','poolSwim'].includes(command.type==='furniture_use'?command.action:home?.pair?.item??''),freeRest:!automatic&&isFreeLeisureRest(command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item),paired: command.type==='together'?command:undefined, salonStation:command.type==='local_activity'&&command.action.startsWith('salon')?command.station:undefined,spaStation:command.type==='local_activity'&&command.action.startsWith('spa')?command.station:undefined, isCooking:command.type==='cook',namedMedia:command.type==='movie'&&!!command.selection, question: home?.question, material: command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined });
     if(role===active&&command.type==='together'){actionsEl.hidden=true;phone.close();}
     if (role === active && command.type === 'study') phone.close();
@@ -1500,7 +1501,7 @@ const net = new LiveConnection({
     drawTaskPanel();
   },
   onEducationNotice(message) { if (!computer.educationMessage(message) && !phone.educationMessage(message)) notify(message); },
-  onRestDrink(role,taskId,drink,remainingMs){const task=tasks.get(role);if(task?.taskId!==taskId||!task.resortDrinkMenu)return;task.drinkUntil=taskNow()+remainingMs;const d=RESORT_DRINKS[drink];if(d&&world.place==='resort'){if(remainingMs>0)world.actors[role].playRestDrink(d.color,drink==='coffee'||drink==='tea',drink);else world.actors[role].finishRestDrink();}updateTaskProgress();},
+  onRestDrink(role,taskId,drink,remainingMs){const task=tasks.get(role);if(task?.taskId!==taskId||!task.resortDrinkMenu)return;task.drinkUntil=taskNow()+remainingMs;const d=RESORT_DRINKS[drink];if(d&&(world.place==='resort'||world.place===SEA_PLACE)){if(remainingMs>0)world.actors[role].playRestDrink(d.color,drink==='coffee'||drink==='tea',drink);else world.actors[role].finishRestDrink();}updateTaskProgress();},
   onNeedGain(role,label,effects) { feedback.show(role,label,effects); },
   onTvFoodDone(role,taskId){if(tasks.get(role)?.taskId===taskId)world.finishSofaFood(role);},
   onAgilityFeedback(taskId,role,quality){const task=[...tasks.values()].find(t=>t.taskId===taskId);if(task){(task.agilityFeedback??={})[role]=quality??0;if(quality!==undefined)world.releaseAgility(role);updateTaskProgress();}},

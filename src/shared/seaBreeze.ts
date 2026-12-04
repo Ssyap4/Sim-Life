@@ -1,10 +1,13 @@
 import { gameMinutes } from './life';
 import type { CharacterId, GameState } from './protocol';
 import type { PetId } from './pets';
-import type { ResortPetCare } from './resort';
+import {RESORT_MEDIA,RESORT_DRINKS,type ResortDrink,type ResortPetCare} from './resort';
+import type {MediaSelection} from './mediaCatalog';
 
 export const SEA_PLACE = 'sea-breeze';
-export const SEA_ENTRY_PRICE = 900;
+export const SEA_ENTRY_PRICE = 4400;
+export const SEA_PAIR_ENTRY_PRICE = 7300;
+export const seaEntryPrice = (solo:boolean) => solo ? SEA_ENTRY_PRICE : SEA_PAIR_ENTRY_PRICE;
 export const SEA_COTTAGE_PRICE = 6500;
 export const SEA_FLOOR = { minX: -26, maxX: 26, minZ: 4.7, maxZ: 25.8 };
 export function seaWeather(minute:number) {
@@ -70,78 +73,87 @@ type SeaActivity = {
   skill?: 'fitness'|'attention';
   gear?: 'surfboard'|'jet-ski'|'yacht'|'cliff'|'volley'|'bath';
   style?: number;
+  media?: MediaSelection;
   drink?: 'coffee'|'tea'|'juice'|'wine';
 };
 
+const SEA_FILMS=Object.fromEntries(Object.entries(RESORT_MEDIA).filter(([,d])=>!!d.selection).map(([id,d])=>['seaFilm-'+id.slice('resortFilm-'.length),{name:d.name,facility:'sofa',mode:'sit',seconds:d.seconds+20,cottage:true,media:d.selection,effects:{fun:27,comfort:15}}])) as Record<`seaFilm-${string}`,SeaActivity>;
+export const SEA_TERRACE_DRINKS=Object.fromEntries(Object.entries(RESORT_DRINKS).map(([id,d])=>[id,{...d,price:['coffee','tea','water'].includes(id)?0:d.price}])) as Record<ResortDrink,{name:string;price:number;alcohol:boolean;color:number}>;
+export const seaTerraceDrinkAction=(id:ResortDrink):`seaTerraceDrink-${ResortDrink}`=>'seaTerraceDrink-'+id as `seaTerraceDrink-${ResortDrink}`;
+const SEA_TERRACE_ACTIONS=Object.fromEntries(Object.entries(SEA_TERRACE_DRINKS).map(([id,d])=>[seaTerraceDrinkAction(id as ResortDrink),{name:d.name,facility:'terrace',mode:'drink',cottage:true,price:d.price,seconds:65,drink:d.alcohol?'wine':id==='coffee'?'coffee':id==='tea'?'tea':'juice',effects:id==='coffee'?{energy:17,comfort:16}:d.alcohol?{mood:18,energy:-4}:{comfort:14,mood:9}}])) as Record<`seaTerraceDrink-${ResortDrink}`,SeaActivity>;
 export const SEA_ACTIONS = {
-  seaWade: { name: 'Побродить по мелководью', facility: 'beach', mode: 'wade', seconds: 20, effects: { comfort: 9 } },
-  seaBreast: { name: 'Поплавать брассом', facility: 'beach', mode: 'breast', seconds: 38, effects: { fun: 17, energy: -7 }, skill: 'fitness' },
-  seaCrawl: { name: 'Поплавать кролем', facility: 'beach', mode: 'crawl', seconds: 40, effects: { fun: 23, energy: -11 }, skill: 'fitness' },
-  seaFloat: { name: 'Расслабиться на спине', facility: 'beach', mode: 'float', seconds: 34, effects: { comfort: 21, mood: 10 } },
-  seaDuck: { name: 'Нырнуть и вынырнуть', facility: 'beach', mode: 'duck', seconds: 30, effects: { fun: 14 } },
-  seaSplash: { name: 'Поплескаться водой', facility: 'beach', mode: 'splash', seconds: 28, paired: true, effects: { fun: 23, social: 14 } },
-  seaSun: { name: 'Загорать на спине', facility: 'sun', mode: 'sun', seconds: 40, sun: 12, effects: { comfort: 15, mood: 9 } },
-  seaProne: { name: 'Загорать на животе', facility: 'sun', mode: 'prone', seconds: 40, sun: 12, effects: { comfort: 15, mood: 9 } },
-  seaTurn: { name: 'Позагорать с переворотом', facility: 'sun', mode: 'turn', seconds: 42, sun: 14, effects: { comfort: 14 } },
-  seaShade: { name: 'Почитать под зонтом', facility: 'sun', mode: 'read', seconds: 38, effects: { fun: 18, comfort: 17 } },
-  seaCream: { name: 'Нанести солнцезащитный крем', facility: 'sun', mode: 'cream', seconds: 15 },
-  seaCreamPair: { name: 'Помочь нанести крем на спину', facility: 'sun', mode: 'cream', seconds: 21, paired: true, effects: { social: 12 } },
-  seaSurfLesson: { name: 'Серфинг с инструктором', facility: 'surf', mode: 'surf', style: 0, seconds: 55, price: 3200, gear: 'surfboard', skill: 'fitness', effects: { fun: 24, energy: -10 } },
-  seaSurf: { name: 'Поймать волну', facility: 'surf', mode: 'surf', style: 1, seconds: 49, price: 1800, gear: 'surfboard', skill: 'fitness', effects: { fun: 24, energy: -10 } },
-  seaSurfAdvanced: { name: 'Поймать высокую волну', facility: 'surf', mode: 'surf', style: 2, seconds: 53, price: 1800, gear: 'surfboard', skill: 'fitness', effects: { fun: 30, energy: -15 } },
-  seaSki: { name: 'Прогулка на гидроцикле', facility: 'ski', mode: 'ski', style: 0, seconds: 46, price: 2800, gear: 'jet-ski', effects: { fun: 28, mood: 12 } },
-  seaSkiFast: { name: 'Скоростная поездка', facility: 'ski', mode: 'ski', style: 1, seconds: 52, price: 2800, gear: 'jet-ski', effects: { fun: 34, energy: -8 } },
-  seaSkiDouble: { name: 'Вдвоём на одном гидроцикле', facility: 'ski', mode: 'ski', style: 2, paired: true, seconds: 52, price: 3500, gear: 'jet-ski', effects: { fun: 30, social: 15 } },
-  seaSkiRace: { name: 'Дружеская гонка на двух гидроциклах', facility: 'ski', mode: 'ski', style: 3, paired: true, seconds: 54, price: 5600, gear: 'jet-ski', effects: { fun: 33, social: 14 } },
-  seaJumpStraight: { name: 'Прыгнуть солдатиком', facility: 'cliff', mode: 'jump', style: 0, seconds: 31, gear: 'cliff', effects: { fun: 15 } },
-  seaJumpDive: { name: 'Прыгнуть рыбкой', facility: 'cliff', mode: 'jump', style: 1, seconds: 32, gear: 'cliff', effects: { fun: 19 } },
-  seaJumpTuck: { name: 'Прыгнуть бомбочкой', facility: 'cliff', mode: 'jump', style: 2, seconds: 32, gear: 'cliff', effects: { fun: 20 } },
-  seaJumpFlip: { name: 'Сальто вперёд', facility: 'cliff', mode: 'jump', style: 3, seconds: 34, gear: 'cliff', skill: 'fitness', effects: { fun: 24 } },
-  seaJumpBack: { name: 'Сальто назад', facility: 'cliff', mode: 'jump', style: 4, seconds: 34, gear: 'cliff', skill: 'fitness', effects: { fun: 24 } },
-  seaJumpRun: { name: 'Прыжок с разбегом', facility: 'cliff', mode: 'jump', style: 5, seconds: 33, gear: 'cliff', effects: { fun: 21 } },
-  seaSnorkel: { name: 'Снорклинг у рифа', facility: 'dive', mode: 'snorkel', price: 1500, seconds: 44, effects: { fun: 22 } },
-  seaDive: { name: 'Подводная экскурсия', facility: 'dive', mode: 'dive', price: 4500, seconds: 61, effects: { fun: 32, mood: 15 } },
-  seaDivePair: { name: 'Подводная экскурсия на двоих', facility: 'dive', mode: 'dive', paired: true, price: 9000, seconds: 61, effects: { fun: 32, mood: 15, social: 14 } },
-  seaYacht: { name: 'Короткая прогулка на яхте', facility: 'yacht', mode: 'yacht', style: 0, price: 8500, gear: 'yacht', seconds: 58, effects: { comfort: 28, mood: 15 } },
-  seaYachtLong: { name: 'Яхта и остановка в бухте', facility: 'yacht', mode: 'yacht', style: 1, price: 15000, gear: 'yacht', seconds: 81, effects: { comfort: 35, mood: 18 } },
-  seaYachtSunset: { name: 'Романтическая яхта на закате', facility: 'yacht', mode: 'yacht', style: 2, paired: true, price: 18000, gear: 'yacht', seconds: 76, effects: { comfort: 35, social: 25, mood: 23 } },
-  seaSleep: { name: 'Поспать в летнем домике', facility: 'bed', mode: 'sleep', cottage: true, seconds: 85, effects: { energy: 68, comfort: 22 } },
-  seaTV: { name: 'Посмотреть телевизор', facility: 'sofa', mode: 'sit', cottage: true, seconds: 46, effects: { fun: 27, comfort: 15 } },
-  seaMeal: { name: 'Подать лёгкий обед на террасе', facility: 'terrace', mode: 'eat', cottage: true, price: 570, seconds: 33, effects: { hunger: 68 } },
-  seaDinner: { name: 'Ужин на террасе вдвоём', facility: 'terrace', mode: 'eat', cottage: true, paired: true, price: 1150, seconds: 41, effects: { hunger: 74, social: 23 } },
-  seaCoffee: { name: 'Сварить кофе и выпить на террасе', facility: 'kitchen', mode: 'drink', cottage: true, drink: 'coffee', seconds: 61, effects: { energy: 17, comfort: 16 } },
-  seaCottageFruit: { name: 'Подать фрукты из холодильника', facility: 'terrace', mode: 'eat', cottage: true, price: 260, seconds: 31, effects: { hunger: 37 } },
-  seaTea: { name: 'Заварить чай и выпить на террасе', facility: 'kitchen', mode: 'drink', cottage: true, drink: 'tea', seconds: 61, effects: { comfort: 19, mood: 11 } },
-  seaShower: { name: 'Принять душ', facility: 'bath', mode: 'shower', cottage: true, seconds: 31, gear: 'bath', effects: { hygiene: 100 } },
-  seaToilet: { name: 'В туалет домика', facility: 'bath', mode: 'toilet', cottage: true, seconds: 12, gear: 'bath', effects: { bladder: 100 } },
-  seaBeachShower: { name: 'Смыть соль под пляжным душем', facility: 'publicBath', mode: 'shower', seconds: 23, gear: 'bath', effects: { hygiene: 40 } },
-  seaBeachToilet: { name: 'В пляжный туалет', facility: 'publicBath', mode: 'toilet', seconds: 12, gear: 'bath', effects: { bladder: 100 } },
-  seaBarWater: { name: 'Вода со льдом', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 45, effects: { comfort: 11 } },
-  seaBarLemon: { name: 'Мятный лимонад', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 50, price: 290, effects: { comfort: 12, mood: 13 } },
-  seaBarJuice: { name: 'Свежевыжатый апельсиновый сок', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 50, price: 370, effects: { comfort: 13, mood: 11 } },
-  seaBarSmoothie: { name: 'Клубничный смузи', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 50, price: 430, effects: { hunger: 24, mood: 12 } },
-  seaBarMilk: { name: 'Ванильный молочный коктейль', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 50, price: 440, effects: { hunger: 29, comfort: 13 } },
-  seaBarTea: { name: 'Чай с лимоном', facility: 'bar', mode: 'drink', drink: 'tea', seconds: 50, price: 210, effects: { comfort: 17 } },
-  seaBarMocktail: { name: 'Безалкогольный «Морской бриз»', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 50, price: 460, effects: { mood: 17 } },
-  seaBarCoffee: { name: 'Холодный кофе', facility: 'bar', mode: 'drink', drink: 'coffee', seconds: 50, price: 340, effects: { energy: 16, mood: 9 } },
-  seaBarIce: { name: 'Мороженое с манго', facility: 'bar', mode: 'eat', seconds: 27, price: 380, effects: { hunger: 30, mood: 14 } },
-  seaBarFruit: { name: 'Фруктовая тарелка', facility: 'bar', mode: 'eat', seconds: 31, price: 470, effects: { hunger: 43, mood: 12 } },
-  seaBarCocktail: { name: 'Закатный спритц', facility: 'bar', mode: 'drink', drink: 'wine', seconds: 50, price: 620, effects: { mood: 20, energy: -4 } },
-  seaSunset: { name: 'Посмотреть на море', facility: 'sunset', mode: 'sit', seconds: 36, effects: { comfort: 18, mood: 13 } },
-  seaHug: { name: 'Обняться на берегу', facility: 'sunset', mode: 'hug', seconds: 17, paired: true, effects: { social: 19, mood: 9 } },
-  seaKiss: { name: 'Поцеловаться на фоне моря', facility: 'sunset', mode: 'kiss', seconds: 16, paired: true, effects: { social: 19, mood: 13 } },
-  seaWalk: { name: 'Прогуляться вдоль берега', facility: 'walk', mode: 'walk', seconds: 33, effects: { mood: 11 } },
-  seaDogWalk: { name: 'Прогуляться с Верделлом', facility: 'walk', mode: 'walk', seconds: 34, effects: { mood: 13 } },
-  seaShell: { name: 'Поискать ракушки', facility: 'sand', mode: 'shell', seconds: 27, effects: { fun: 13 } },
-  seaCastle: { name: 'Построить песочный замок', facility: 'sand', mode: 'sand', seconds: 39, effects: { fun: 19 } },
-  seaVolley: { name: 'Сыграть в пляжный волейбол', facility: 'volley', mode: 'volley', paired: true, gear: 'volley', seconds: 49, skill: 'fitness', effects: { fun: 26, energy: -13, social: 12 } },
-  seaPetCare: { name: 'Покормить питомцев', facility: 'pets', mode: 'pet', seconds: 17, effects: { mood: 7 } },
+  ...SEA_TERRACE_ACTIONS,
+  seaTerraceRest:{name:'Посидеть на веранде',facility:'terrace',mode:'sit',cottage:true,seconds:65,effects:{comfort:20,mood:12}},
+  ...SEA_FILMS,
+  seaWade: { name: 'Побродить по мелководью', facility: 'beach', mode: 'wade', seconds: 40, effects: { comfort: 9 } },
+  seaBreast: { name: 'Поплавать брассом', facility: 'beach', mode: 'breast', seconds: 58, effects: { fun: 17, energy: -7 }, skill: 'fitness' },
+  seaCrawl: { name: 'Поплавать кролем', facility: 'beach', mode: 'crawl', seconds: 60, effects: { fun: 23, energy: -11 }, skill: 'fitness' },
+  seaFloat: { name: 'Расслабиться на спине', facility: 'beach', mode: 'float', seconds: 54, effects: { comfort: 21, mood: 10 } },
+  seaDuck: { name: 'Нырнуть и вынырнуть', facility: 'beach', mode: 'duck', seconds: 50, effects: { fun: 14 } },
+  seaSplash: { name: 'Поплескаться водой', facility: 'beach', mode: 'splash', seconds: 48, paired: true, effects: { fun: 23, social: 14 } },
+  seaSun: { name: 'Загорать на спине', facility: 'sun', mode: 'sun', seconds: 60, sun: 12, effects: { comfort: 15, mood: 9 } },
+  seaProne: { name: 'Загорать на животе', facility: 'sun', mode: 'prone', seconds: 60, sun: 12, effects: { comfort: 15, mood: 9 } },
+  seaTurn: { name: 'Позагорать с переворотом', facility: 'sun', mode: 'turn', seconds: 62, sun: 14, effects: { comfort: 14 } },
+  seaShade: { name: 'Почитать под зонтом', facility: 'sun', mode: 'read', seconds: 58, effects: { fun: 18, comfort: 17 } },
+  seaCream: { name: 'Нанести солнцезащитный крем', facility: 'sun', mode: 'cream', seconds: 35 },
+  seaCreamPair: { name: 'Помочь нанести крем на спину', facility: 'sun', mode: 'cream', seconds: 41, paired: true, effects: { social: 12 } },
+  seaSurfLesson: { name: 'Серфинг с инструктором', facility: 'surf', mode: 'surf', style: 0, seconds: 75, price: 3200, gear: 'surfboard', skill: 'fitness', effects: { fun: 24, energy: -10 } },
+  seaSurf: { name: 'Поймать волну', facility: 'surf', mode: 'surf', style: 1, seconds: 69, price: 1800, gear: 'surfboard', skill: 'fitness', effects: { fun: 24, energy: -10 } },
+  seaSurfAdvanced: { name: 'Поймать высокую волну', facility: 'surf', mode: 'surf', style: 2, seconds: 73, price: 1800, gear: 'surfboard', skill: 'fitness', effects: { fun: 30, energy: -15 } },
+  seaSki: { name: 'Прогулка на гидроцикле', facility: 'ski', mode: 'ski', style: 0, seconds: 66, price: 2800, gear: 'jet-ski', effects: { fun: 28, mood: 12 } },
+  seaSkiFast: { name: 'Скоростная поездка', facility: 'ski', mode: 'ski', style: 1, seconds: 72, price: 2800, gear: 'jet-ski', effects: { fun: 34, energy: -8 } },
+  seaSkiDouble: { name: 'Вдвоём на одном гидроцикле', facility: 'ski', mode: 'ski', style: 2, paired: true, seconds: 72, price: 3500, gear: 'jet-ski', effects: { fun: 30, social: 15 } },
+  seaSkiRace: { name: 'Дружеская гонка на двух гидроциклах', facility: 'ski', mode: 'ski', style: 3, paired: true, seconds: 74, price: 5600, gear: 'jet-ski', effects: { fun: 33, social: 14 } },
+  seaJumpStraight: { name: 'Прыгнуть солдатиком', facility: 'cliff', mode: 'jump', style: 0, seconds: 51, gear: 'cliff', effects: { fun: 15 } },
+  seaJumpDive: { name: 'Прыгнуть рыбкой', facility: 'cliff', mode: 'jump', style: 1, seconds: 52, gear: 'cliff', effects: { fun: 19 } },
+  seaJumpTuck: { name: 'Прыгнуть бомбочкой', facility: 'cliff', mode: 'jump', style: 2, seconds: 52, gear: 'cliff', effects: { fun: 20 } },
+  seaJumpFlip: { name: 'Сальто вперёд', facility: 'cliff', mode: 'jump', style: 3, seconds: 54, gear: 'cliff', skill: 'fitness', effects: { fun: 24 } },
+  seaJumpBack: { name: 'Сальто назад', facility: 'cliff', mode: 'jump', style: 4, seconds: 54, gear: 'cliff', skill: 'fitness', effects: { fun: 24 } },
+  seaJumpRun: { name: 'Прыжок с разбегом', facility: 'cliff', mode: 'jump', style: 5, seconds: 53, gear: 'cliff', effects: { fun: 21 } },
+  seaSnorkel: { name: 'Снорклинг у рифа', facility: 'dive', mode: 'snorkel', price: 1500, seconds: 64, effects: { fun: 22 } },
+  seaDive: { name: 'Подводная экскурсия', facility: 'dive', mode: 'dive', price: 4500, seconds: 81, effects: { fun: 32, mood: 15 } },
+  seaDivePair: { name: 'Подводная экскурсия на двоих', facility: 'dive', mode: 'dive', paired: true, price: 9000, seconds: 81, effects: { fun: 32, mood: 15, social: 14 } },
+  seaYacht: { name: 'Короткая прогулка на яхте', facility: 'yacht', mode: 'yacht', style: 0, price: 8500, gear: 'yacht', seconds: 78, effects: { comfort: 28, mood: 15 } },
+  seaYachtLong: { name: 'Яхта и остановка в бухте', facility: 'yacht', mode: 'yacht', style: 1, price: 15000, gear: 'yacht', seconds: 101, effects: { comfort: 35, mood: 18 } },
+  seaYachtSunset: { name: 'Романтическая яхта на закате', facility: 'yacht', mode: 'yacht', style: 2, paired: true, price: 18000, gear: 'yacht', seconds: 96, effects: { comfort: 35, social: 25, mood: 23 } },
+  seaSleep: { name: 'Поспать в летнем домике', facility: 'bed', mode: 'sleep', cottage: true, seconds: 105, effects: { energy: 68, comfort: 22 } },
+  seaTV: { name: 'Посмотреть телевизор', facility: 'sofa', mode: 'sit', cottage: true, seconds: 66, effects: { fun: 27, comfort: 15 } },
+  seaMeal: { name: 'Подать лёгкий обед на террасе', facility: 'terrace', mode: 'eat', cottage: true, price: 570, seconds: 53, effects: { hunger: 68 } },
+  seaDinner: { name: 'Ужин на террасе вдвоём', facility: 'terrace', mode: 'eat', cottage: true, paired: true, price: 1150, seconds: 61, effects: { hunger: 74, social: 23 } },
+  seaCoffee: { name: 'Сварить кофе и выпить на террасе', facility: 'kitchen', mode: 'drink', cottage: true, drink: 'coffee', seconds: 81, effects: { energy: 17, comfort: 16 } },
+  seaCottageFruit: { name: 'Подать фрукты из холодильника', facility: 'terrace', mode: 'eat', cottage: true, price: 260, seconds: 51, effects: { hunger: 37 } },
+  seaTea: { name: 'Заварить чай и выпить на террасе', facility: 'kitchen', mode: 'drink', cottage: true, drink: 'tea', seconds: 81, effects: { comfort: 19, mood: 11 } },
+  seaShower: { name: 'Принять душ', facility: 'bath', mode: 'shower', cottage: true, seconds: 51, gear: 'bath', effects: { hygiene: 100 } },
+  seaToilet: { name: 'В туалет домика', facility: 'bath', mode: 'toilet', cottage: true, seconds: 32, gear: 'bath', effects: { bladder: 100 } },
+  seaBeachShower: { name: 'Смыть соль под пляжным душем', facility: 'publicBath', mode: 'shower', seconds: 43, gear: 'bath', effects: { hygiene: 40 } },
+  seaBeachToilet: { name: 'В пляжный туалет', facility: 'publicBath', mode: 'toilet', seconds: 32, gear: 'bath', effects: { bladder: 100 } },
+  seaBarWater: { name: 'Вода со льдом', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 65, effects: { comfort: 11 } },
+  seaBarLemon: { name: 'Мятный лимонад', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 70, price: 290, effects: { comfort: 12, mood: 13 } },
+  seaBarJuice: { name: 'Свежевыжатый апельсиновый сок', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 70, price: 370, effects: { comfort: 13, mood: 11 } },
+  seaBarSmoothie: { name: 'Клубничный смузи', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 70, price: 430, effects: { hunger: 24, mood: 12 } },
+  seaBarMilk: { name: 'Ванильный молочный коктейль', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 70, price: 440, effects: { hunger: 29, comfort: 13 } },
+  seaBarTea: { name: 'Чай с лимоном', facility: 'bar', mode: 'drink', drink: 'tea', seconds: 70, price: 210, effects: { comfort: 17 } },
+  seaBarMocktail: { name: 'Безалкогольный «Морской бриз»', facility: 'bar', mode: 'drink', drink: 'juice', seconds: 70, price: 460, effects: { mood: 17 } },
+  seaBarCoffee: { name: 'Холодный кофе', facility: 'bar', mode: 'drink', drink: 'coffee', seconds: 70, price: 340, effects: { energy: 16, mood: 9 } },
+  seaBarIce: { name: 'Мороженое с манго', facility: 'bar', mode: 'eat', seconds: 47, price: 380, effects: { hunger: 30, mood: 14 } },
+  seaBarFruit: { name: 'Фруктовая тарелка', facility: 'bar', mode: 'eat', seconds: 51, price: 470, effects: { hunger: 43, mood: 12 } },
+  seaBarCocktail: { name: 'Закатный спритц', facility: 'bar', mode: 'drink', drink: 'wine', seconds: 70, price: 620, effects: { mood: 20, energy: -4 } },
+  seaSunset: { name: 'Посмотреть на море', facility: 'sunset', mode: 'sit', seconds: 56, effects: { comfort: 18, mood: 13 } },
+  seaHug: { name: 'Обняться на берегу', facility: 'sunset', mode: 'hug', seconds: 37, paired: true, effects: { social: 19, mood: 9 } },
+  seaKiss: { name: 'Поцеловаться на фоне моря', facility: 'sunset', mode: 'kiss', seconds: 36, paired: true, effects: { social: 19, mood: 13 } },
+  seaWalk: { name: 'Прогуляться вдоль берега', facility: 'walk', mode: 'walk', seconds: 53, effects: { mood: 11 } },
+  seaDogWalk: { name: 'Прогуляться с Верделлом', facility: 'walk', mode: 'walk', seconds: 54, effects: { mood: 13 } },
+  seaShell: { name: 'Поискать ракушки', facility: 'sand', mode: 'shell', seconds: 47, effects: { fun: 13 } },
+  seaCastle: { name: 'Построить песочный замок', facility: 'sand', mode: 'sand', seconds: 59, effects: { fun: 19 } },
+  seaVolley: { name: 'Сыграть в пляжный волейбол', facility: 'volley', mode: 'volley', paired: true, gear: 'volley', seconds: 69, skill: 'fitness', effects: { fun: 26, energy: -13, social: 12 } },
+  seaPetCare: { name: 'Покормить питомцев', facility: 'pets', mode: 'pet', seconds: 37, effects: { mood: 7 } },
 } as const satisfies Record<string, SeaActivity>;
 export type SeaAction = keyof typeof SEA_ACTIONS;
 export const seaAction = (id: SeaAction): SeaActivity => SEA_ACTIONS[id];
 export const isSeaAction = (id: unknown): id is SeaAction => typeof id === 'string' && Object.hasOwn(SEA_ACTIONS, id);
 
 export const SEA_PAIRS = {
+  ...Object.fromEntries(Object.entries(SEA_FILMS).map(([id,d])=>['seaTogetherFilm-'+id.slice('seaFilm-'.length),[id as SeaAction,d.name,'Посмотрим вместе?'] as const])) as Record<`seaTogetherFilm-${string}`,readonly [SeaAction,string,string]>,
   seaTogetherSwim: ['seaBreast', 'Искупаться вместе', 'Проплывём вдоль берега?'],
   seaTogetherSplash: ['seaSplash', 'Поплескаться вдвоём', 'Давай немного подурачимся в воде?'],
   seaTogetherSun: ['seaSun', 'Позагорать рядом', 'Ляжем рядом и послушаем прибой?'],
@@ -153,6 +165,7 @@ export const SEA_PAIRS = {
   seaTogetherYacht: ['seaYacht', 'Выйти в море на яхте', 'Прокатимся на «Авроре»?'],
   seaTogetherYachtLong: ['seaYachtLong', 'Вдвоём на яхте до бухты', 'Попросим капитана задержаться у бухты?'],
   seaTogetherYachtSunset: ['seaYachtSunset', 'Встретить закат на яхте', 'Встретим закат вдвоём на воде?'],
+  seaTogetherTerrace:['seaTerraceRest','Отдыхать и общаться на веранде','Посидим вместе на веранде?'],
   seaTogetherDinner: ['seaDinner', 'Поужинать на террасе', 'Накроем на террасе к ужину?'],
   seaTogetherSunset: ['seaSunset', 'Посмотреть закат вдвоём', 'Пойдём к беседке смотреть на море?'],
   seaTogetherHug: ['seaHug', 'Обняться на берегу', 'Можно тебя обнять?'],
@@ -168,7 +181,7 @@ export function seaPrice(action: SeaAction, paired: boolean) {
   return (seaAction(action).price ?? 0) * (paired && action === 'seaSurf' ? 2 : 1);
 }
 export function seaResource(action: SeaAction) {
-  return action === 'seaDogWalk' ? 'pet:verdell' : seaAction(action).gear ? 'sea:' + seaAction(action).gear : null;
+  return seaAction(action).facility==='sofa'?'sea:tv':action === 'seaDogWalk' ? 'pet:verdell' : seaAction(action).gear ? 'sea:' + seaAction(action).gear : null;
 }
 
 type SeaResident = {

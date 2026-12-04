@@ -1,4 +1,4 @@
-import {SEA_ACTIONS,SEA_COTTAGE_PRICE,SEA_ENTRY_PRICE,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
+import {SEA_ACTIONS,SEA_COTTAGE_PRICE,seaEntryPrice,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
 import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from './shared/gifts';
 import {feederModel} from './shared/petFeeders';
 import {cancelWellnessPurchase,chooseFitnessPurchase,confirmWellnessPurchase,wellnessDate} from './wellnessPurchaseUI';
@@ -405,7 +405,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           element('small','car-menu-note','Вход включает пляж, купание, лежаки и прыжки. Домик и прокат оплачиваются отдельно. Питомцы едут бесплатно.'));
         const choices=element('div','car-lake-choices');
         for(const [solo,pets,label] of [[false,false,'Вдвоём'],[false,true,'Вдвоём с питомцами'],[true,false,'Один'],[true,true,'Один с питомцами']] as const){
-          const price=SEA_ENTRY_PRICE*(solo?1:2);
+          const price=seaEntryPrice(solo);
           const entry=button(label+' · '+formatRub(price),()=>confirmWellnessPurchase(()=>state,
             ()=>({title:'Морской бриз · '+label,price,description:solo?'Стоимость входа.':'Стоимость входа за двоих. Списание после согласия обоих.'}),
             ()=>{const ok=send({type:'sea_trip',solo,pets});if(ok)close();return ok;}),
@@ -544,16 +544,16 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         if(photo)options.append(button('Сделать фото для семейного альбома',photo));
       }
       if(facility==='beach'||facility==='sunset')options.append(button('Осмотреть берег',()=>{getWorld().seaCamera(facility==='beach'?'coast':facility);close();}));
-      const solo=Object.entries(SEA_ACTIONS).filter(([,d])=>d.facility===facility&&!('paired' in d));
+      const solo=Object.entries(SEA_ACTIONS).filter(([id,d])=>d.facility===facility&&!('paired' in d)&&!id.startsWith('seaTerraceDrink-'));
       if(solo.length){
         const folders=facility==='bar'?
           {drinks:fold('sea-cold','Холодные напитки',true),warm:fold('sea-warm','Кофе и чай',false),food:fold('sea-snacks','Десерты и фрукты',false)}:null;
-        const list=folders?.drinks??fold('sea-solo','Местные занятия',true);
+        const list=folders?.drinks??fold('sea-solo',facility==='sofa'?'Netflix · включено в аренду':'Местные занятия',true);
         for(const [id,d] of solo){
           const action=id as SeaAction, detail=seaAction(action), price=seaPrice(action,false);
           const denied=detail.cottage&&!rented?'арендуйте домик':action==='seaDogWalk'&&!visit?.pets?.includes('verdell')||action==='seaPetCare'&&!visit?.pets?.length?'питомцы дома':undefined;
           const run=()=>{const ok=send({type:'local_activity',station:station.id,action,confirmedPrice:price});if(ok)close();return ok;};
-          const b=button(d.name+' · '+d.seconds+' с'+(price?' · '+formatRub(price):'')+(denied?' · '+denied:''),()=>{
+          const b=button(d.name+(action==='seaTerraceRest'?' · без таймера':' · '+d.seconds+' с')+(price?' · '+formatRub(price):'')+(denied?' · '+denied:''),()=>{
             if(price)confirmWellnessPurchase(()=>state,()=>({title:d.name,price,description:'За одну услугу. Оплата после её завершения.'}),run);
             else run();
           },!guest||!!denied||place.money<price);
@@ -568,7 +568,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const list=fold('sea-pairs','Вдвоём',!solo.length);
         for(const [id,[action,label]] of pairs){
           const d=seaAction(action),price=seaPrice(action,true),eligible=seaGuest(place,partner);
-          const b=button(label+(price?' · '+formatRub(price)+' за двоих':'')+' · '+d.seconds+' с',()=>{
+          const b=button(label+(price?' · '+formatRub(price)+' за двоих':'')+(action==='seaTerraceRest'?' · без таймера':' · '+d.seconds+' с'),()=>{
             const invite=()=>{const ok=cafeSocial(id);if(ok)close();return ok;};
             if(price)confirmWellnessPurchase(()=>state,()=>({title:label,price,description:'Стоимость за двоих. Сначала согласие партнёра, затем оплата по итогам.'}),invite);
             else invite();

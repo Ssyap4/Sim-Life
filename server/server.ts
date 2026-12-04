@@ -3,7 +3,7 @@ import {feederModel} from '../src/shared/petFeeders';
 import {skillRank} from '../src/shared/education';
 import {isSalonStep,salonStepIdentity} from '../src/shared/salon';
 import {seaTrip, seaLocalActivity, seaSeed, seaWarning} from './seaBreeze';
-import {isSeaAction, SEA_PLACE, SEA_ENTRY_PRICE} from '../src/shared/seaBreeze';
+import {isSeaAction, SEA_PLACE, SEA_PAIR_ENTRY_PRICE} from '../src/shared/seaBreeze';
 import {snowTrip,snowCheckout,snowLocalActivity} from './snowValley';
 import {SNOW_PASSES,isSnowPass,isSnowAction,type SnowPass,snowMeal,snowScore,snowActivity,snowNeedsDog,newSnowTubeRun,snowTubeResult} from '../src/shared/snowValley';
 import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
@@ -2107,7 +2107,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         const withPets=(sea||snow||message.type==='resort_trip')&&message.pets===true;
         if(message.type==='resort_trip'&&!isResortPass(message.pass)){packet(socket,{type:'error',reason:'Выбери срок аренды'});return;}
-        const destination=sea?SEA_PLACE:snow?`snow-${message.pass as SnowPass}` as const:message.type==='resort_trip'?`resort-${message.pass as ResortPass}` as const:message.type==='lake_trip'?`lake-${message.pass as LakePass}` as const:message.type==='venue_trip'?'venue':message.type==='spa_trip'?(message.pass==='pair'?'spa-pair':'spa-package'):message.type==='clinic_trip'?'clinic':'fitness',label=sea?'«Морской бриз» · '+(2*SEA_ENTRY_PRICE)+' ₽ на двоих':snow?'Снежная долина · '+SNOW_PASSES[message.pass as SnowPass].name:destination.startsWith('resort-')?'Лазурный берег · '+RESORT_PASSES[destination.slice(7) as ResortPass].name:destination.startsWith('lake-')?'Лесное озеро · '+LAKE_PASSES[destination.slice(5) as LakePass].name:destination==='venue'?'PLAY ARENA':destination==='spa-pair'?'SPA · вдвоём (3200 ₽)':destination==='spa-package'?'SPA · пакет с массажем (4900 ₽)':destination==='clinic'?'«Добрый доктор»':'PULSE Fitness';
+        const destination=sea?SEA_PLACE:snow?`snow-${message.pass as SnowPass}` as const:message.type==='resort_trip'?`resort-${message.pass as ResortPass}` as const:message.type==='lake_trip'?`lake-${message.pass as LakePass}` as const:message.type==='venue_trip'?'venue':message.type==='spa_trip'?(message.pass==='pair'?'spa-pair':'spa-package'):message.type==='clinic_trip'?'clinic':'fitness',label=sea?'«Морской бриз» · '+(SEA_PAIR_ENTRY_PRICE)+' ₽ на двоих':snow?'Снежная долина · '+SNOW_PASSES[message.pass as SnowPass].name:destination.startsWith('resort-')?'Лазурный берег · '+RESORT_PASSES[destination.slice(7) as ResortPass].name:destination.startsWith('lake-')?'Лесное озеро · '+LAKE_PASSES[destination.slice(5) as LakePass].name:destination==='venue'?'PLAY ARENA':destination==='spa-pair'?'SPA · вдвоём (3200 ₽)':destination==='spa-package'?'SPA · пакет с массажем (4900 ₽)':destination==='clinic'?'«Добрый доктор»':'PULSE Fitness';
         if(message.type==='resort_trip'&&message.pets!==undefined&&typeof message.pets!=='boolean'){packet(socket,{type:'error',reason:'Выбери вариант аренды'});return;}
         if(withPets&&PET_IDS.some(id=>homeTasks.reserved('pet:'+id)||[...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet===id))){packet(socket,{type:'error',reason:'Питомец занят'});return;}
         const partner=otherRole(role),otherSocket=active.get(partner),now=pauseTimers.now();

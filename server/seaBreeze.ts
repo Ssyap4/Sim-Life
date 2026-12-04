@@ -6,7 +6,7 @@ import { petAway } from '../src/shared/grooming';
 import type { CharacterId, GameState } from '../src/shared/protocol';
 import { consumeResortPetPortion, RESORT_FEEDER_CAPACITY } from '../src/shared/resort';
 import {
-  SEA_COTTAGE_PRICE, SEA_ENTRY_PRICE, SEA_PLACE, SEA_SHELLS, isSeaAction, seaAction, seaCottage,
+  SEA_COTTAGE_PRICE, seaEntryPrice, SEA_PLACE, SEA_SHELLS, isSeaAction, seaAction, seaCottage,
   seaGuest, seaPrice, seaStation, seaTan, type SeaAction,
 } from '../src/shared/seaBreeze';
 import { practiceXP } from './education';
@@ -52,7 +52,7 @@ export function seaTrip(source: GameState, driver: CharacterId, pets: boolean, s
     source.world.places[id] !== 'home' || source.activeShifts[id] || source.careers.residents[id].shift ||
     source.world.miniDriver === id || source.world.dogWalker === id)) return fail('Для поездки нужно быть дома и свободными');
   if (pets && (source.world.dogWalker || PET_IDS.some(id => petAway(source, id)))) return fail('Питомцы сейчас заняты');
-  const price = SEA_ENTRY_PRICE * guests.length;
+  const price = seaEntryPrice(solo);
   if (source.money < price) return fail('Недостаточно денег для входа');
   const next = structuredClone(source);
   next.world.seaVisit = { guests };

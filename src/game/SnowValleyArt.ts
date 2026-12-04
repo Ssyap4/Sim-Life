@@ -538,10 +538,10 @@ export function buildSnowValley(root:THREE.Group,resources:LocationResources) {
   }
 
   return {
-    cutaway(camera:THREE.Vector3,target:THREE.Vector3) {
+    cutaway(camera:THREE.Vector3,target:THREE.Vector3,hideRoof=false) {
       const room=target.x>=SNOW_CHALET.minX-.8&&target.x<=SNOW_CHALET.maxX+.8&&target.z>=SNOW_CHALET.minZ-.7&&target.z<=.54;
       const zoom=camera.distanceTo(target);
-      roof.visible=!room||zoom>25;
+      roof.visible=!hideRoof&&(!room||zoom>25);
       for(const wall of walls)wall.g.visible=!room||zoom>25||(camera[wall.axis]-wall.bound)*wall.out<0;
       front.visible=!room||zoom>25||camera.z<SNOW_CHALET.maxZ;
       partitions.visible=!room||camera.y>5.0;

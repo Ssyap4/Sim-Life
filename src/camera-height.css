@@ -8,3 +8,6 @@
 
 #app .camera-height-dock,#app:has(#task-panel:not([hidden]),#time-panel:not([hidden])) .camera-height-dock{bottom:max(111px,calc(env(safe-area-inset-bottom) + 105px),var(--camera-height-bottom,111px));}
 #app.camera-height-no-room .camera-dock{visibility:hidden}
+
+#app #rental-roof[hidden]{display:none!important}
+#app #rental-roof{width:36px;height:36px;min-width:36px;align-self:center}

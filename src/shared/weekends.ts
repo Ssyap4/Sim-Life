@@ -1,4 +1,4 @@
-import {SEA_COTTAGE_PRICE,SEA_ENTRY_PRICE,SEA_PLACE} from './seaBreeze';
+import {SEA_COTTAGE_PRICE,SEA_PAIR_ENTRY_PRICE,SEA_PLACE} from './seaBreeze';
 import {SNOW_PASSES} from './snowValley';
 import {FAMILY_MEMORY_LIMIT} from './familyJournal';
 import type {CharacterId,GameState} from './protocol';
@@ -7,7 +7,7 @@ import {SPA_PASSES} from './spa';
 import {CAFE_MENU} from './locations';
 import {gameMinutes} from './life';
 export const WEEKEND_ACTIVITIES={
- coast:{title:'Семейный день у моря',icon:'🌊',place:SEA_PLACE,hint:'Вместе прогуляйтесь по берегу. Домик можно арендовать отдельно.',min:2*SEA_ENTRY_PRICE,max:2*SEA_ENTRY_PRICE+SEA_COTTAGE_PRICE},
+ coast:{title:'Семейный день у моря',icon:'🌊',place:SEA_PLACE,hint:'Вместе прогуляйтесь по берегу. Домик можно арендовать отдельно.',min:SEA_PAIR_ENTRY_PRICE,max:SEA_PAIR_ENTRY_PRICE+SEA_COTTAGE_PRICE},
  winter:{title:'Горный отдых вдвоём',icon:'❄️',place:'snow-valley',hint:'Арендуйте шале и спуститесь с горки вдвоём.',min:SNOW_PASSES.day.price,max:SNOW_PASSES.retreat.price},
  breakfast:{title:'Завтрак вдвоём',icon:'🥐',place:'home',hint:'Общий стол или завтрак с заботой. Нужна еда на двоих.',min:0,max:0},
  pool:{title:'Домашний бассейн',icon:'🏊',place:'home',hint:'Нужен установленный бассейн. Поплавайте или отдохните вместе.',min:0,max:0},

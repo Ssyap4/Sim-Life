@@ -86,7 +86,7 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
         return {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs,sea,camera:JSON.parse(el.dataset.cameraPose||'{}')};
       });
     }
-    async function start(action,{progress=.36,pose,focus=true,underwater=false,drink=false}={}){
+    async function start(action,{progress=.36,pose,focus=true,underwater=false,drink=false,still=false}={}){
       const pairAction=seaPair(action), expected=pairAction?.[0]??action;
       if(pairAction){
         await send({type:'social_propose',action});
@@ -104,6 +104,7 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
       await page.waitForFunction(id=>window.__seaPackets.some(p=>p.type==='task_active'&&p.taskId===id&&p.role==='vlad'),task.taskId,{timeout:50000});
       if(focus)await page.locator('[data-focus-shared]').first().click({timeout:15000});
       if(drink)await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return data.drinks?.vlad?.visible&&data.drinks.vlad.sip>.35;},undefined,{timeout:32000});
+      else if(still)await delay(1600);
       else await page.waitForFunction(([expected,progress,pose,underwater])=>{
         const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}'),row=data.frames?.vlad;
         return row?.action===expected&&row.frame.progress>=progress&&(!pose||row.frame.pose===pose)&&(!underwater||data.underwater);
@@ -138,6 +139,7 @@ try{
         ['03b-beach-guests','walk'],['03c-pets','pets'],['05-cottage-interior','cottage'],['05b-cottage-kitchen','kitchen'],['05c-cottage-bath','bath'],['05d-cottage-terrace','terrace'],['10-cliff','cliff'],['13-bar','bar'],
       ])if(targets(frame)){await view(frame);await shot(name);}
     });
+    if(targets('roof'))await scene(undefined,async({page,view,shot})=>{await view('exterior');await page.locator('#rental-roof').click();assert.equal(await page.locator('#rental-roof').getAttribute('aria-pressed'),'true');await shot('roof-hidden');await page.locator('#rental-roof').click();assert.equal(await page.locator('#rental-roof').getAttribute('aria-pressed'),'false');});
     if(targets('sunset'))await scene(undefined,async({view,shot})=>{await view('sunset');await shot('14-sunset');},{minute:1140});
     if(targets('night'))await scene(undefined,async({view,shot})=>{await view('coast');await shot('15-night');},{minute:1310});
     if(targets('menu'))for(const [width,height] of [[320,568],[390,844]]){
@@ -154,6 +156,9 @@ try{
   if(mode==='actions'||mode==='all')for(const [action,name,opts] of [
     ['seaTogetherSwim','06-swimming',{progress:.36,pose:'breast'}],
     ['seaSun','07-sunbathing',{progress:.37,pose:'sun',focus:false}],
+    ['seaSleep','05e-cottage-sleep',{still:true,focus:false}],
+    ['seaTurn','07b-turn',{progress:.64,pose:'turn',focus:false}],
+    ['seaSurfLesson','08b-instructor',{progress:.53}],
     ['seaSurf','08-surfing',{progress:.52,manual:true}],
     ['seaTogetherSki','09-jet-ski',{progress:.21,pose:'driver',manual:true}],
     ['seaSki','09b-ski-solo',{progress:.21,pose:'driver',manual:true}],

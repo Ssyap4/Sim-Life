@@ -17,10 +17,11 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
   if(frame.pose==='popUp')tilt=Math.PI*.5*(1-m);
   if(frame.pose==='jumpRecover')tilt=THREE.MathUtils.lerp(frame.pitch,Math.PI*.5,m);
   if(frame.pose==='jump'||frame.pose==='driver'||frame.pose==='passenger'||frame.pose==='yacht'||frame.pose==='yachtDrink'||frame.pose==='yachtView'||frame.pose==='yachtLadder')tilt=frame.pitch;
-  if(frame.pose==='turn')tilt=THREE.MathUtils.lerp(-Math.PI*.5,Math.PI*.5,rolling);
+  if(frame.pose==='turn')tilt=-Math.PI*.5;
   figure.rotation.y=0;
   figure.rotation.x=tilt;
   figure.rotation.z=frame.bank+(swim?.045*Math.sin(beat):back?.019*Math.cos(beat*.41):0);
+  if(frame.pose==='turn')figure.rotateY(Math.PI*rolling);
   if(frame.pose==='surf'||frame.pose==='popUp') {figure.rotation.x+=frame.bank;figure.rotation.z=-frame.pitch;}
   if(frame.pose==='jumpPrep')figure.position.y-=.13*Math.sin(m*Math.PI);
   if(frame.pose==='jump'||frame.pose==='jumpRecover'){const pivot=new THREE.Vector3(0,rig.waistY*.90,0);const shift=pivot.clone().sub(pivot.clone().applyQuaternion(figure.quaternion));figure.position.addScaledVector(shift,frame.pose==='jump'?1:1-m);}
@@ -58,7 +59,8 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
       leg=-1.18;knee=1.09;ankle=-.11;legs[i].rotation.z=side*(frame.pose.startsWith('yacht')?.10:.25);
       if(frame.pose.startsWith('yacht')){arm=-.31-.10*Math.sin(alternation*.35);elbow=-.63-.15*Math.sin(alternation*.30);}
     }else if(frame.pose==='yachtView'){
-      arm=-.32-.12*Math.sin(alternation*.45);elbow=-.32;spread=.14;leg=-.035;knee=.08;
+      const seated=frame.seatBlend??0;
+      arm=THREE.MathUtils.lerp(-.32-.12*Math.sin(alternation*.45),-.31-.10*Math.sin(alternation*.35),seated);elbow=THREE.MathUtils.lerp(-.32,-.63-.15*Math.sin(alternation*.30),seated);spread=THREE.MathUtils.lerp(.14,.16,seated);leg=THREE.MathUtils.lerp(-.035,-1.18,seated);knee=THREE.MathUtils.lerp(.08,1.09,seated);ankle=-.11*seated;
     }else if(frame.pose==='yachtLadder'){
       arm=-2.05+.22*Math.sin(alternation);elbow=-.75;spread=.20;leg=-.33+.27*Math.sin(alternation);knee=.50+.28*Math.sin(alternation);
     }else if(frame.pose==='jumpPrep'){

@@ -37,6 +37,7 @@ export class SeaActivities {
   control(role:CharacterId,controls:SeaControl[]){const s=this.sessions.get(role);if(s)s.controls=controls;}
   has(role:CharacterId){return this.sessions.has(role);}
   action(role:CharacterId){return this.sessions.get(role)?.action;}
+  media(){for(const s of this.sessions.values()){const selection=seaAction(s.action).media;if(s.started&&selection&&s.clock)return {selection,elapsed:s.clock.elapsed};}return undefined;}
   needsSwimwear(role:CharacterId){
     const s=this.sessions.get(role);
     if(s?.started&&seaAction(s.action).mode==='yacht')return ['swim','ladder'].includes(this.frames[role]?.frame.yachtPhase??'');
@@ -78,7 +79,7 @@ export class SeaActivities {
       this.frames[role]={action:s.action,frame:f,seconds:progress*a.seconds,seed:s.seed,paired:s.paired,leader:s.leader};
       if(a.mode==='yacht'){if(f.pose==='yachtDrink'&&s.stage!==2){s.stage=2;actor.playRestDrink(0xe4b15d,false,'lemonade');}else if(f.pose!=='yachtDrink'&&s.stage===2){s.stage=3;actor.finishRestDrink();}}
       const sitting=f.pose==='driver'||f.pose==='passenger'||f.pose==='yacht'||f.pose==='yachtDrink';
-      const y=sitting?actor.resortSeatOffset(f.y):f.y;
+      const y=f.seatBlend!==undefined?THREE.MathUtils.lerp(f.y,actor.resortSeatOffset(f.y),f.seatBlend):sitting?actor.resortSeatOffset(f.y):f.y;
       actor.updateWaterAnchor(this.anchor.set(f.x,y,f.z),f.yaw,f.pose==='walk');
     }else if(a.mode==='drink')this.drinkPhase(role,actor,s,elapsed/s.duration*a.seconds);
   }
@@ -125,7 +126,7 @@ export class SeaActivities {
     actor.setPose('idle');
     actor.faceTowards(this.anchor.set(x,0,z));
     if(a.mode==='snorkel'||a.mode==='dive')actor.setSeaEquipment(true,a.mode==='dive');
-    if(a.mode==='sleep')actor.setFurniturePose('sleep',this.anchor.set(x+side*.58,.69,z-.56),Math.PI);
+    if(a.mode==='sleep')actor.setFurniturePose('sleep',this.anchor.set(x+side*.64,.91,z-.93),Math.PI);
     else if(a.mode==='shower'){
       actor.setFurniturePose('idle',this.anchor.set(x+.70,.09,z),0);
       actor.playDomesticActivity('shower');
@@ -137,6 +138,8 @@ export class SeaActivities {
       actor.setSpaSeat(tx+side*.52,tz+.69,.52,Math.PI);
       const meal:RecipeId=s.action==='seaDinner'?'salmonLemon':s.action==='seaBarIce'?'berryCheesecake':spoon;
       actor.playActivity('eat',serve(role,tx+side*.44,.925,tz,meal),meal,true);
+    }else if(s.action==='seaTerraceRest'){
+      actor.setSpaSeat(x+side*.52,z+.69,.52,Math.PI);
     }else if(a.mode==='sit'||a.mode==='read'){
       const sun=a.facility==='sun', sunset=a.facility==='sunset', yaw=sunset||a.facility==='sofa'?Math.PI:0;
       actor.setSpaSeat(x+side*(sun?.73:.55),z+(sun?.35:sunset?.25:0),sun?.54:.58,yaw);
@@ -166,7 +169,7 @@ export class SeaActivities {
         actor.carryHomeDrink('blackTeaCup');
       }
     }
-    if(s.stage>=2||seconds<(cottage?16:a.seconds-45))return;
+    if(s.stage>=2||seconds<(cottage?16:Math.max(0,a.seconds-65)))return;
     if(cottage&&actor.isWalking()){if(seconds<19)return;actor.recoverWalk();}
     actor.clearProps();
     s.stage=2;

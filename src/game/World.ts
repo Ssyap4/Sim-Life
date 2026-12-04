@@ -325,6 +325,20 @@ export class World {
   private dogTrail: Point[] = [];
   private lastDogPoint: Point | null = null;
   place: PlaceId = 'home';
+  private rentalRoofHidden=false;
+  toggleRentalRoof(){
+    if(!['sea-breeze','snow-valley','lake','resort'].includes(this.place))return;
+    this.rentalRoofHidden=!this.rentalRoofHidden;
+    if(this.place==='resort'){const outline=this.remote?.root.getObjectByName('rental-roof-outline');if(outline)outline.visible=!this.rentalRoofHidden;}
+    this.syncRentalRoofButton();
+  }
+  private syncRentalRoofButton(){
+    const button=document.querySelector<HTMLButtonElement>('#rental-roof');
+    if(!button)return;
+    button.hidden=!['sea-breeze','snow-valley','lake','resort'].includes(this.place);
+    button.setAttribute('aria-pressed',String(this.rentalRoofHidden));
+    button.title=this.rentalRoofHidden?'Вернуть автоматическое отображение крыши':'Скрыть крышу вручную';button.setAttribute('aria-label',button.title);
+  }
   readonly renderer: THREE.WebGLRenderer;
   readonly camera: THREE.PerspectiveCamera;
   readonly controls: OrbitControls;
@@ -3460,6 +3474,7 @@ export class World {
     for (const actor of Object.values(this.actors)) actor.clearProps();
     stopUfcHighlight();
     this.place = place;
+    this.rentalRoofHidden=false;this.syncRentalRoofButton();
     this.weather.enter(this.scene,place);
     this.horizon.enter(this.scene,place);
     this.camera.far=place==='snow-valley'?160:place==='resort'||place===SEA_PLACE?230:place==='district'||place==='home'?180:110;
@@ -4901,7 +4916,7 @@ export class World {
       const view=v==='rental'?{target:[-10,1.2,9],eye:[-8.8,3.1,13.4]}:v==='swim'?{target:[7.8,.10,10],eye:[2.4,5.1,13.3]}:v==='dog'?{target:[-2.7,.45,8.6],eye:[-6.2,5.4,14.4]}:v==='sleep'?{target:[-4,.30,-7.7],eye:[-1.1,9.7,-2.1]}:v==='fishing'?{target:[4.45,.65,-6],eye:[.35,2.4,-2.85]}:v==='catch'?{target:[3.35,1.05,-6],eye:[5.55,1.9,-3.15]}:v==='camp'?{target:[-4,.65,-6],eye:[-1.6,3.8,.7]}:v==='fire'?{target:[-4,.72,-4],eye:[-4.2,3.8,2.6]}:v==='shore'?{target:[8.4,.10,-3],eye:[1.1,5.3,3.1]}:v==='water'?{target:[13,.04,1.5],eye:[3.8,6.1,9.2]}:undefined;
       if(view){this.controls.target.set(...view.target as [number,number,number]);this.camera.position.set(...view.eye as [number,number,number]);this.camera.lookAt(this.controls.target);}
     }
-    if(this.place==='lake'&&this.remote){const occupied=new Set<string>();for(const r of ['vlad','alina'] as const){const actor=this.actors[r];if(!actor.root.visible||actor.audioMotion().pose!=='sleep')continue;for(const [id,g] of this.remote.stations)if(g.userData.tents&&Math.hypot(actor.root.position.x-g.position.x,actor.root.position.z-g.position.z)<2.5)occupied.add(id);}syncLakeCutaway(this.remote.stations,occupied);}
+    if(this.place==='lake'&&this.remote){const occupied=new Set<string>();if(this.rentalRoofHidden)for(const [id,g] of this.remote.stations)if(g.userData.tents)occupied.add(id);for(const r of ['vlad','alina'] as const){const actor=this.actors[r];if(!actor.root.visible||actor.audioMotion().pose!=='sleep')continue;for(const [id,g] of this.remote.stations)if(g.userData.tents&&Math.hypot(actor.root.position.x-g.position.x,actor.root.position.z-g.position.z)<2.5)occupied.add(id);}syncLakeCutaway(this.remote.stations,occupied);}
         if(this.place==='home'){
       this.sideWalls.update(this.camera.position.x,this.controls.target.x);
       if(this.cameraQA){
@@ -5071,8 +5086,8 @@ export class World {
           }else if(this.cameraQA&&this.canvas.dataset.seaViewPending&&!this.cameraMove){
             this.canvas.dataset.seaViewSettled=this.canvas.dataset.seaViewPending;delete this.canvas.dataset.seaViewPending;
           }
-          art.cutaway(this.camera.position,this.controls.target);
-          art.update(this.visualSeconds,this.camera,this.household??undefined,this.seaActivities.frames,this.quality==='low');
+          art.cutaway(this.camera.position,this.controls.target,this.rentalRoofHidden);
+          art.update(this.visualSeconds,this.camera,this.household??undefined,this.seaActivities.frames,this.quality==='low',this.seaActivities.media());
           const local=this.seaActivities.frames[this.localRole]?.frame;
           const submerged=this.camera.position.y<-.31;
           if(this.scene.fog instanceof THREE.Fog){
@@ -5088,7 +5103,7 @@ export class World {
         }
         if(this.place==='snow-valley'&&this.remote?.snowArt){
           const art=this.remote.snowArt;
-          art.cutaway(this.camera.position,this.controls.target);
+          art.cutaway(this.camera.position,this.controls.target,this.rentalRoofHidden);
           art.update(this.visualSeconds,this.household??undefined,this.snowSportFrames,this.lastDayPhase==='night'||this.lastDayPhase==='evening');
           const contacts:Record<string,unknown>={};
           for(const role of ['vlad','alina'] as const){

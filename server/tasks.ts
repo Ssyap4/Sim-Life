@@ -153,7 +153,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if (typeof command.station !== 'string' || typeof command.action !== 'string') return null;
     if (isSeaAction(command.action)) {
       const action = command.action, d = seaAction(action), confirmedPrice = seaPrice(action, false);
-      if (d.paired || command.station !== seaStation(d.facility) || (confirmedPrice > 0 && command.confirmedPrice !== confirmedPrice)) return null;
+      if (action.startsWith('seaTerraceDrink-') || d.paired || command.station !== seaStation(d.facility) || (confirmedPrice > 0 && command.confirmedPrice !== confirmedPrice)) return null;
       return { command: {type:'local_activity', action, station:command.station, confirmedPrice},
         label:d.name, durationMs:d.seconds*1000, resource:seaResource(action) };
     }
