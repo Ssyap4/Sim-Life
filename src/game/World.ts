@@ -755,7 +755,7 @@ export class World {
       overview:[[-.65,.45,10],[4,64,-50]], coast:[[-2.8,.06,2.1],[-3.72,3.9,9.1]],
       exterior:[[-16.4,1.65,16.3],[-.90,7.15,-18.95]],
       waves:[[-4.7,.13,-3.0],[1.30,1.52,7.53]],
-      cottage:[[-16.4,.95,17.8],[5.3,6.4,11.1]], bed:[[-19.45,.64,20.56],[3.1,3.8,5.1]],
+      cottage:[[-16.4,.95,17.8],[5.3,6.4,11.1]], kitchen:[[-12.6,.95,21.5],[1.8,3.8,-5.7]], bath:[[-12.6,.92,17.1],[2.65,4.2,3.3]], terrace:[[-15.95,.85,12.7],[2.0,3.2,-4.9]], bed:[[-19.45,.64,20.56],[3.1,3.8,5.1]],
       reef:[[9.55,-2.16,-10],[3.28,.56,4.8]], cliff:[[23,1.65,1.82],[-8.9,5.98,-6.0]],
       yacht:[[20,.65,.1],[6.68,6.10,10]], sunset:[[-20.8,.82,1.50],[4.35,2.85,9.9]],
       bar:[[7.7,1.1,13.3],[2.5,4.2,6.7]],sun:[[-11.4,.57,8.15],[1.65,7.25,-8.6]],
@@ -4663,11 +4663,13 @@ export class World {
         let span=0;
         if(f.paired&&companion?.paired&&companion.action===f.action){
           span=Math.hypot(companion.frame.x-x,companion.frame.z-z);
-          if(span<12&&!prop){
+          if(span<12&&(!prop||f.frame.yachtPhase==='swim')){
             target.x=(x+companion.frame.x)*.5;target.z=(z+companion.frame.z)*.5;
           }
         }
         const mode=seaAction(f.action).mode;
+        const yachtSwim=prop?.kind==='yacht'&&f.frame.yachtPhase==='swim';
+        if(yachtSwim&&prop){const partner=f.paired&&companion?.frame.yachtPhase==='swim'?companion.frame:undefined;target.x=((partner?(x+partner.x)*.5:x)+prop.x)*.5;target.z=((partner?(z+partner.z)*.5:z)+prop.z)*.5;target.y=.35;}
         // Look across the vehicle rather than down a fixed world-space axis.
         // In portrait, horizontal FOV is much narrower than vertical FOV.
         if(underwater){
@@ -4675,13 +4677,14 @@ export class World {
           this.followDelta.set(5.5,.85,3.8).applyAxisAngle(THREE.Object3D.DEFAULT_UP,f.frame.yaw);
         }
         else if(mode==='jump')this.followDelta.set(4.65,3.05,-6.1);
+        else if(yachtSwim)this.followDelta.set(13.5,7.2,-4.2);
         else if(prop?.kind==='yacht')this.followDelta.set(8.7,6.1,10.1);
         else if(prop?.kind==='ski')this.followDelta.set(5.3,3.1,4.2);
         else if(swimming)this.followDelta.set(3.85,3.35,6.65);
         else this.followDelta.set(4.15,3.85,5.25);
         if(prop&&!prop.carried)this.followDelta.applyAxisAngle(THREE.Object3D.DEFAULT_UP,prop.yaw);
         const widthFactor=Math.max(1,Math.min(1.7,.58/Math.max(.25,this.camera.aspect)));
-        const frameScale=widthFactor*Math.max(1,Math.min(1.6,span/3.5))*(underwater&&f.paired?1.18:1);
+        const frameScale=widthFactor*Math.max(1,Math.min(1.6,span/3.5))*(underwater&&f.paired?1.36:1);
         this.followDelta.x*=frameScale;this.followDelta.z*=frameScale;
         const eye=this.pairCameraEye.copy(target).add(this.followDelta);
         if(underwater)eye.y=Math.min(-.50,eye.y);
@@ -5056,7 +5059,7 @@ export class World {
           gameAudio.setSea({shore:Math.max(0,1-Math.abs(this.controls.target.z-3.5)/27),underwater:submerged,
             engine:local?.prop?.kind==='ski'?1:local?.prop?.kind==='yacht'?2:0,wake:local?.wake??0,splash:local?.splash??0});
 
-          if(this.cameraQA)this.canvas.dataset.seaQA=JSON.stringify({assets:art.count(),frames:this.seaActivities.frames,underwater:submerged,reef:art.reefStats()});
+          if(this.cameraQA)this.canvas.dataset.seaQA=JSON.stringify({assets:art.count(),frames:this.seaActivities.frames,underwater:submerged,reef:art.reefStats(),drinks:{vlad:this.actors.vlad.drinkQA(),alina:this.actors.alina.drinkQA()},actors:{vlad:this.actors.vlad.bodyPosition(new THREE.Vector3()).toArray(),alina:this.actors.alina.bodyPosition(new THREE.Vector3()).toArray()}});
         }
         if(this.place==='snow-valley'&&this.remote?.snowArt){
           const art=this.remote.snowArt;

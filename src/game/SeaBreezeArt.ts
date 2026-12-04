@@ -51,7 +51,8 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   const {minX:x0,maxX:x1,minZ:z0,maxZ:z1}=SEA_COTTAGE;
   const x=(x0+x1)/2,z=(z0+z1)/2,w=x1-x0,d=z1-z0;
   const base=new THREE.Group(), roof=new THREE.Group(), near=new THREE.Group(), far=new THREE.Group(), sides=[new THREE.Group(),new THREE.Group()];
-  root.add(base,roof,near,far,...sides);
+  const privacy=new THREE.Group(),interior=new THREE.Group();privacy.name='Cottage bathroom privacy';interior.name='Cottage furnishings';
+  root.add(base,roof,near,far,...sides,privacy,interior);
   const paleWood=[0xe9c9a2,0xeccda7,0xf0d4b0,0xe1bd94,0xefd2a8];
   box(base,[w,.12,d],[x,-.062,z],teak);
   for(let i=0;i<36;i++)box(base,[w,.023,d/36-.012],[x,-.008,z0+(i+.5)*d/36],paleWood[i%5]);
@@ -63,16 +64,21 @@ function cottage(root:THREE.Group,resources:LocationResources) {
     box(base,[.15,.095,3.2],[x+offset,2.52,12.0],teak);
   }
   for(let i=0;i<19;i++)box(base,[.108,.088,3.5],[x-4.3+i*.478,2.60,12],i%2?white:larch);
-  for(const at of [x-4.84,x+4.84]){
+  const glass=new THREE.MeshStandardMaterial({color:0xbce8e7,transparent:true,opacity:.22,roughness:.26,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
+  resources.materials.push(glass);
+  for(const at of [x0,x1]){
     const side=at<x?sides[0]:sides[1],wallX=at<x?x0:x1;
-    box(side,[.15,3.20,d],[wallX,1.60,z],oat);
-    for(let i=0;i<14;i++)box(side,[.021,.034,d-.03],[wallX+(at<x?-.084:.084),.18+i*.224,z],paleWood[i%5]);
+    const wz=at<x?19.35:20.55,ww=1.8,bottom=1.03,top=2.65;
+    for(const [a,b] of [[z0,wz-ww/2],[wz+ww/2,z1]])box(side,[.15,3.20,b-a],[wallX,1.60,(a+b)/2],oat);
+    box(side,[.15,bottom,ww],[wallX,bottom/2,wz],oat);box(side,[.15,3.2-top,ww],[wallX,(3.2+top)/2,wz],oat);
+    for(const zz of [wz-ww/2+.055,wz,wz+ww/2-.055])box(side,[.18,top-bottom,.09],[wallX,(top+bottom)/2,zz],teak);
+    box(side,[.27,.09,ww+.12],[wallX,bottom,wz],larch,true);box(side,[.20,.09,ww],[wallX,top,wz],teak);
+    const pane=new THREE.Mesh(plane,glass);pane.rotation.y=Math.PI/2;pane.position.set(wallX,(top+bottom)/2,wz);pane.scale.set(ww-.09,top-bottom-.09,1);side.add(pane);
+    for(let i=0;i<14;i++){const y=.18+i*.224;for(const [a,b] of (y>bottom&&y<top?[[z0,wz-ww/2],[wz+ww/2,z1]]:[[z0,z1]]))box(side,[.021,.034,b-a-.03],[wallX+(at<x?-.084:.084),y,(a+b)/2],paleWood[i%5]);}
   }
   box(far,[w,3.2,.15],[x,1.60,z1],oat);
   for(let i=0;i<14;i++)box(far,[w,.038,.023],[x,.18+i*.224,z1+.088],paleWood[i%5]);
 
-  const glass=new THREE.MeshStandardMaterial({color:0xbce8e7,transparent:true,opacity:.22,roughness:.26,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true});
-  resources.materials.push(glass);
   for(const [a,b] of [[x0,x-1.16],[x+1.16,x1]]){
     const c=(a+b)/2, width=b-a;
     box(near,[width,.59,.19],[c,.295,z0],oat);
@@ -86,9 +92,9 @@ function cottage(root:THREE.Group,resources:LocationResources) {
       curtain.rotation.z=side*i*.033;
     }
   }
-  const pitch=.25;
+  const pitch=Math.atan2(1.64,w/2);const run=(w+.90)/2,rise=run*Math.tan(pitch);
   for(const side of [-1,1]){
-    const p=box(roof,[(w+.90)*.52,.19,d+1.1],[x+side*(w+.55)*.25,4.05,z],dark);
+    const p=box(roof,[Math.hypot(run,rise),.19,d+1.1],[x+side*run/2,4.79-rise/2,z],dark);
     p.rotation.z=-side*pitch;
     for(let i=0;i<=12;i++){
       const xx=(w+.71)*.5*i/12;
@@ -96,12 +102,13 @@ function cottage(root:THREE.Group,resources:LocationResources) {
     }
     const gable=new THREE.Shape();
     gable.moveTo(x0,3.15);gable.lineTo(x,4.79);gable.lineTo(x1,3.15);gable.closePath();
-    for(const zz of [z0,z1]){
+    if(side===1)for(const zz of [z0,z1]){
       const material=new THREE.MeshStandardMaterial({color:oat,side:THREE.DoubleSide});
       const mesh=new THREE.Mesh(new THREE.ShapeGeometry(gable),material);
       mesh.position.z=zz;roof.add(mesh);resources.materials.push(material);
     }
   }
+  box(roof,[.18,.14,d+1.14],[x,4.86,z],teal,true);
   const bed=SEA_SITES.bed,sofa=SEA_SITES.sofa,kitchen=SEA_SITES.kitchen,bath=SEA_SITES.bath,tr=SEA_SITES.terrace;
   box(base,[2.97,.29,2.22],[bed.x,.20,bed.z],teak,true);
   box(base,[2.74,.34,2.05],[bed.x,.49,bed.z],white,true);
@@ -136,6 +143,34 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   box(base,[.105,.195,.057],[kitchen.x-.79,1.012,kitchen.z-.005],dark,true);
   table(base,tr.x,tr.z);
   table(base,-13.7,20.05,.77);
+  // Woven runner, folded towels and seaside artwork, with no new walk blockers.
+  for(let i=0;i<13;i++)box(interior,[2.10,.009,.085],[sofa.x,.043,sofa.z-1.70+i*.081],i%4===0?0xf5dfbd:i%4===1?0xc18055:0xd9a67c);
+  for(const side of [-1,1]){
+    box(interior,[.47,.05,.31],[bed.x+side*.85,.775,bed.z-.58],side<0?oat:0xd1e0d2,true);
+    box(interior,[.37,.055,.25],[bed.x+side*.85,.82,bed.z-.58],side<0?white:0xb2c9b8,true);
+    box(interior,[.11,.16,.11],[tr.x+side*.43,.985,tr.z],side<0?white:teal,true);
+    box(interior,[.25,.025,.18],[tr.x+side*.43,.925,tr.z],oat,true);
+  }
+  const gallery=new THREE.Group();gallery.position.set(bed.x,1.96,z1-.10);interior.add(gallery);
+  box(gallery,[2.10,1.10,.065],[0,0,0],teak,true);
+  box(gallery,[1.95,.96,.030],[0,0,-.045],0xf1d3a6);
+  box(gallery,[1.87,.45,.028],[0,-.23,-.063],0x508c95);
+  box(gallery,[1.87,.15,.030],[0,-.43,-.082],0xe9bd87);
+  for(let i=0;i<5;i++){const p=box(gallery,[.31,.045,.02],[-.65+i*.31,-.18-(i%2)*.10,-.087],0xc7e4da);p.rotation.z=(i%2?.025:-.03);}
+  part(gallery,[.20,.20,.02],[.49,.22,-.077],0xffe6a8,drum).rotation.x=Math.PI/2;
+  for(let i=0;i<3;i++){box(interior,[.12,.16,.12],[kitchen.x+.10+i*.16,.99,kitchen.z+.24],i%2?teal:oat,true);}
+  box(interior,[.26,.025,.24],[kitchen.x+.54,.92,kitchen.z-.15],0x6d7f79,true);
+  for(const dx of [-.08,.08])round(interior,.045,.038,[kitchen.x+.54+dx,.955,kitchen.z-.15],oat);
+  for(let i=0;i<3;i++)box(interior,[.30,.037,.24],[kitchen.x-.14,.945+i*.04,kitchen.z+.24],oat,true);
+  box(interior,[.42,.09,.33],[bath.x-.51,.95,bath.z+.48],teak,true);
+  for(let i=0;i<3;i++)box(interior,[.31,.06,.24],[bath.x-.51,1.02+i*.06,bath.z+.48],i%2?0xa9cdc1:white,true);
+  // Side partition and a rear screen occupy the existing bathroom footprint.
+  box(privacy,[.07,1.30,1.10],[bath.x-1.23,.65,bath.z],larch);
+  box(privacy,[1.02,1.30,.07],[bath.x-.56,.65,bath.z-.49],larch);
+  for(let i=0;i<10;i++)box(privacy,[.055,1.92,.074],[bath.x-1.23,.99,bath.z-.48+i*.104],i%2?teak:larch);
+  box(privacy,[.10,.08,1.10],[bath.x-1.23,1.99,bath.z],teak);
+  for(let i=0;i<9;i++)box(privacy,[.10,1.89,.054],[bath.x-.98+i*.105,.99,bath.z-.49],i%2?larch:teak);
+  box(privacy,[.99,.08,.11],[bath.x-.56,1.97,bath.z-.49],teak);
   box(base,[2.92,.024,2.08],[bath.x,.014,bath.z],0x9dbab0);
   for(let i=0;i<6;i++)box(base,[2.93,.009,.017],[bath.x,.030,bath.z-.92+i*.365],oat);
   const wardrobe=SEA_SITES.wardrobe;
@@ -162,10 +197,11 @@ function cottage(root:THREE.Group,resources:LocationResources) {
   const litter=SEA_PETS.simba.toilet;
   box(base,[.65,.112,.47],[litter.x,.049,litter.z],0xbeb9a3,true);
   box(base,[.56,.025,.39],[litter.x,.113,litter.z],0xd6c6a9,true);
-  for(const g of [base,roof,far,near,...sides])batchRigidParts(g,true);
+  for(const g of [base,roof,far,near,...sides,privacy,interior])batchRigidParts(g,true);
   return (eye:THREE.Vector3,target:THREE.Vector3)=>{
     const close=target.x>x0-.45&&target.x<x1+.45&&target.z>z0-.52&&target.z<z1+.48&&eye.distanceTo(target)<30;
     roof.visible=!close;
+    privacy.visible=!(close&&target.x>bath.x-2&&target.z>bath.z-1.8&&target.z<bath.z+1.8);
     near.visible=!close||eye.z>=z0;
     far.visible=!close||eye.z<=z1;
     sides[0].visible=!close||eye.x>=x0;
@@ -197,6 +233,12 @@ function pavilion(g:THREE.Group,x:number,z:number,width:number,depth:number,bar=
       round(g,.064,h,[x+dx,1.45+h/2,z-depth*.30],i%3===0?coral:i%3===1?teal:0xcfa24d);
       round(g,.037,.082,[x+dx,1.46+h,z-depth*.30],oat);
     }
+    // Bar equipment and fruit display share the counter footprint.
+    box(g,[.56,.31,.40],[x-.92,1.14,z+.44],dark,true);
+    box(g,[.48,.06,.34],[x-.92,.997,z+.64],0xc2c9ba,true);
+    for(const dx of [-.14,.14])round(g,.055,.10,[x-.92+dx,1.08,z+.63],oat);
+    for(let i=0;i<5;i++){const xx=x+.48+(i%3)*.14;part(g,[.075,.075,.075],[xx,1.06+Math.floor(i/3)*.10,z+.52],i%2?0xe8a347:0x9ebd67,softCube);}
+    box(g,[.55,.064,.30],[x+.61,1.012,z+.52],teak,true);
     for(const dx of [-1.4,0,1.4]) {
       round(g,.23,.066,[x+dx,.51,z+1.60],coral);
       round(g,.039,.49,[x+dx,.245,z+1.60],dark);
@@ -315,6 +357,12 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
       model('lounger',[x+side*.73,0,z-.30],Math.PI+r,.96);
       box(decoration,[.55,.025,.7],[x+side*.74,.541,z-.025],side<0?white:0xb8cfc0);
       box(decoration,[.31,.45,.28],[x+side*1.24,.23,z+.52],side<0?coral:teal,true);
+      // Folded towel stripes and beach bag handles on the existing side table.
+      for(let j=0;j<3;j++)box(decoration,[.53,.009,.035],[x+side*.74,.556,z-.23+j*.15],side<0?teal:oat);
+      const bagX=x+side*1.24,bagZ=z+.52;
+      box(decoration,[.23,.048,.22],[bagX,.48,bagZ],larch,true);
+      for(const dx of [-.08,.08])box(decoration,[.023,.13,.025],[bagX+dx,.55,bagZ],teak,true);
+      box(decoration,[.18,.024,.025],[bagX,.615,bagZ],teak,true);
     }
   }
   model('surf',[-21.08,1.14,5.18],Math.PI*.5,.92).rotation.x=.64;

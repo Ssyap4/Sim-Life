@@ -86,7 +86,7 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
         return {place,calls,triangles,geometries,textures,buffer,cpuFrameMs,renderAndChecksMs,sea};
       });
     }
-    async function start(action,{progress=.36,pose,focus=true,underwater=false}={}){
+    async function start(action,{progress=.36,pose,focus=true,underwater=false,drink=false}={}){
       const pairAction=seaPair(action), expected=pairAction?.[0]??action;
       if(pairAction){
         await send({type:'social_propose',action});
@@ -103,7 +103,8 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
       console.log('Started',action,task.taskId);
       await page.waitForFunction(id=>window.__seaPackets.some(p=>p.type==='task_active'&&p.taskId===id&&p.role==='vlad'),task.taskId,{timeout:50000});
       if(focus)await page.locator('[data-focus-shared]').first().click({timeout:15000});
-      await page.waitForFunction(([expected,progress,pose,underwater])=>{
+      if(drink)await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return data.drinks?.vlad?.visible&&data.drinks.vlad.sip>.35;},undefined,{timeout:32000});
+      else await page.waitForFunction(([expected,progress,pose,underwater])=>{
         const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}'),row=data.frames?.vlad;
         return row?.action===expected&&row.frame.progress>=progress&&(!pose||row.frame.pose===pose)&&(!underwater||data.underwater);
       },[expected,progress,pose??null,underwater],{timeout:32000});
@@ -133,7 +134,7 @@ try{
     if(!selected||selected.some(v=>!['sunset','night','menu'].includes(v)))await scene(undefined,async({view,shot})=>{
       for(const [name,frame] of [
         ['01-overview','overview'],['02-coast','coast'],['02b-water-detail','waves'],['03-beach','sun'],['04-cottage-exterior','exterior'],
-        ['05-cottage-interior','cottage'],['10-cliff','cliff'],['13-bar','bar'],
+        ['05-cottage-interior','cottage'],['05b-cottage-kitchen','kitchen'],['05c-cottage-bath','bath'],['05d-cottage-terrace','terrace'],['10-cliff','cliff'],['13-bar','bar'],
       ])if(targets(frame)){await view(frame);await shot(name);}
     });
     if(targets('sunset'))await scene(undefined,async({view,shot})=>{await view('sunset');await shot('14-sunset');},{minute:1140});
@@ -162,6 +163,8 @@ try{
     ['seaTogetherYacht','12-yacht',{progress:.32,pose:'yacht'}],
     ['seaTogetherYachtLong','12b-yacht-cove',{progress:.55,pose:'breast'}],
     ['seaTogetherYachtSunset','12c-yacht-drinks',{progress:.42,pose:'yachtDrink'}],
+    ['seaCoffee','16-cottage-coffee',{drink:true}],
+    ['seaBarMocktail','17-bar-mocktail',{drink:true}],
   ]){
     if(!targets(action))continue;
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);

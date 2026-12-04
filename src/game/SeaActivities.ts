@@ -151,21 +151,24 @@ export class SeaActivities {
 
   private drinkPhase(role:CharacterId,actor:Actor,s:Session,seconds:number){
     const a=seaAction(s.action), cottage=!!a.cottage, side=seaLane(role);
-    if(cottage&&s.stage===0&&seconds>=8&&seconds<16){
+    if(cottage&&s.stage===0&&seconds>=8){
       s.stage=1;
       if(s.drinkRoute?.length){
         actor.walkPath(s.drinkRoute.map(p=>new THREE.Vector3(p.x,0,p.z)),()=>{});
-        actor.carryFoodContainer();
+        actor.carryHomeDrink('blackTeaCup');
       }
     }
     if(s.stage>=2||seconds<(cottage?16:a.seconds-45))return;
+    if(cottage&&actor.isWalking()){if(seconds<19)return;actor.recoverWalk();}
+    actor.clearProps();
     s.stage=2;
     const x=cottage?SEA_SITES.terrace.x:6.1,z=cottage?SEA_SITES.terrace.z:15.10;
     actor.setSpaSeat(x+side*.52,z+.69,.52,Math.PI);
     actor.snapFurnitureOffset();
     const hot=cottage&&a.drink!=='juice'||a.drink==='tea';
-    actor.playRestDrink(a.drink==='wine'?0xd47e61:a.drink==='coffee'?0x9b6b46:a.drink==='tea'?0xb87742:0xc9d27f,
-      hot,a.drink==='wine'?'redWine':a.drink==='coffee'?'coffee':a.drink==='tea'?'tea':'lemonade');
+    const palette:Partial<Record<SeaAction,number>>={seaBarWater:0xb9e8f4,seaBarLemon:0xd9d77d,seaBarJuice:0xf2a544,seaBarSmoothie:0xc96087,seaBarMilk:0xe8d6bf,seaBarMocktail:0x9edbc3,seaBarCoffee:0x986842,seaBarCocktail:0xe38a61};
+    actor.playRestDrink(palette[s.action]??(a.drink==='wine'?0xd47e61:a.drink==='coffee'?0x9b6b46:a.drink==='tea'?0xb87742:0xc9d27f),
+      hot,s.action==='seaBarCocktail'||s.action==='seaBarMocktail'?'spritz':a.drink==='wine'?'redWine':a.drink==='coffee'?'coffee':a.drink==='tea'?'tea':'lemonade');
     actor.syncHeldMotion(performance.now(),false);
   }
 

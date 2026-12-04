@@ -21,7 +21,7 @@ jobs:
       - run: node --import tsx scripts/qa-sea-breeze.mjs
         env:
           SEA_QA_MODE: all
-          SEA_QA_SELECT: seaTogetherDive,seaTogetherYachtLong,seaTogetherYachtSunset
+          SEA_QA_SELECT: sun,exterior,cottage,kitchen,bath,terrace,bar,seaCoffee,seaBarMocktail,seaTogetherYachtLong
       - uses: actions/upload-artifact@v4
         if: always()
         with:
