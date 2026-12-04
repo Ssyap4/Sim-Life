@@ -1,3 +1,4 @@
+import {volleyMatch,volleyScore,volleySeed,VOLLEY_SECONDS} from '../src/shared/seaVolley';
 import { addLedger } from '../src/shared/economy';
 import { approachFor, clockMinutes, doorwayArrival, stationById, type WorldState } from '../src/shared/locations';
 import { PET_IDS, type PetId } from '../src/shared/pets';
@@ -177,6 +178,10 @@ export function applySeaActivity(state: GameState, roles: readonly CharacterId[]
     const facility=action==='seaCoffee'||action==='seaTea'?'terrace':d.facility;
     const endpoint = approachFor(stationById(SEA_PLACE, seaStation(facility))!, role);
     Object.assign(person, endpoint, { pose: 'idle' });
+  }
+  if(action==='seaVolley'){
+    const score=volleyScore(volleyMatch(volleySeed(seeds.vlad??50,seeds.alina??50)),VOLLEY_SECONDS);
+    notes.push('Волейбол: Влад '+score.vlad+' : '+score.alina+' Алина · победа '+(score.vlad>score.alina?'Влада':'Алины'));
   }
   if (action === 'seaSkiRace') {
     const v = seeds.vlad ?? 50, a = seeds.alina ?? 50;

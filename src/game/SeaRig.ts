@@ -81,8 +81,14 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
       arm=-.63-.85*Math.max(0,Math.sin(beat));spread=.27;elbow=-.50+.29*Math.sin(beat);
       leg=-.16;knee=.31;
     }else if(frame.pose==='volley'){
-      const raise=Math.max(0,Math.sin(p*31.4+side*1.57));
-      arm=-.71-2.0*raise;spread=.17;elbow=-.61+.29*raise;leg=-.34*raise;knee=.55*raise;
+      const hit=frame.volley?.hit??0,k=frame.volley?.kind;
+      arm=-.56+.18*kick*m;spread=.25;elbow=-.58;leg=-.17+.28*kick*m;knee=.30+.30*Math.max(0,-kick)*m;ankle=-.08*kick*m;
+      if(k==='receive'||k==='miss'){arm=-.82-.36*hit;spread=.065;elbow=-.08;leg=-.33-.22*hit;knee=.65+.35*hit;}
+      else if(k==='set'||k==='block'){arm=-.68-2.12*hit;spread=.18;elbow=-.68+.46*hit;leg=-.27*(1-hit);knee=.50*(1-hit);}
+      else if(k==='serve'||k==='spike'){arm=i?-1.15-1.65*hit:-.50-.7*hit;spread=i?.40:.22;elbow=i?-.78+.63*hit:-.50;leg=-.25*(1-hit);knee=.45*(1-hit);}
+      else if(k==='celebrate'){arm=-.65-1.9*hit;spread=.48;elbow=-.58;}
+      else if(k==='react'){arm=-.42-.35*hit;spread=.18;elbow=-.83;}
+      legs[i].rotation.z=side*(.14+.09*m);
     }else if(frame.pose==='kneel'||frame.pose==='cream'){
       arm=-.89+.37*Math.sin(alternation*.78);spread=.12;elbow=-.61-.40*Math.max(0,Math.sin(alternation));
       leg=-.96;knee=1.57;
@@ -90,7 +96,7 @@ export function poseSeaResident(figure:THREE.Object3D, rig:CharacterRig, body:Pi
     arms[i].rotation.set(arm,0,side*spread);
     rig.elbows[i].rotation.x=elbow;
     legs[i].rotation.x=leg;
-    if(!['surf','popUp','driver','passenger','yacht','yachtDrink'].includes(frame.pose))legs[i].rotation.z=0;
+    if(!['surf','popUp','driver','passenger','yacht','yachtDrink','volley'].includes(frame.pose))legs[i].rotation.z=0;
     rig.knees[i].rotation.x=knee;
     rig.ankles[i].rotation.x=ankle;
   }

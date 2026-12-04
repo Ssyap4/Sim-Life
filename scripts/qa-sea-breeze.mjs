@@ -112,6 +112,7 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
         const n=task.taskId;
         await page.waitForFunction(n=>window.__seaPackets.some(p=>p.type==='task_ended'&&p.taskId===n&&p.role==='vlad'),n,{timeout:80000});
         const end=await page.evaluate(n=>window.__seaPackets.findLast(p=>p.type==='task_ended'&&p.taskId===n&&p.role==='vlad'),n);
+        if(expected==='seaVolley'){assert.match(end.message,/\d : \d/);const points=end.message.match(/(\d) : (\d)/);assert.equal(Number(points[1])+Number(points[2]),5);}
         assert.equal(end.outcome,'completed',end.message);
         checks.push(action);
       };
@@ -166,19 +167,27 @@ try{
     ['seaTogetherYachtSunset','12c-yacht-drinks',{progress:.42,pose:'yachtDrink'}],
     ['seaCoffee','16-cottage-coffee',{drink:true}],
     ['seaBarMocktail','17-bar-mocktail',{drink:true}],
+    ['seaTogetherVolley','18-volleyball',{progress:.08,pose:'volley',volley:true}],
   ]){
     if(!targets(action))continue;
     const pair=seaPair(action),d=seaAction(pair?.[0]??action);
     await scene(seaStation(d.facility),async({view,shot,start,page})=>{
       await view(action==='seaSun'?'sunSeat':d.facility);
       const finish=await start(action,opts);
-      if(opts.manual){
+      if(opts.volley){
+        await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return Object.values(data.frames??{}).some(s=>s.frame.volley?.ball&&s.frame.volley.kind==='serve'&&s.frame.volley.hit>.5);},undefined,{timeout:16000});
+        await shot(name+'-serve');
+        await page.waitForFunction(()=>{const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}');return Object.values(data.frames??{}).some(s=>s.frame.volley?.kind==='spike'&&s.frame.volley.hit>.6);},undefined,{timeout:18000});
+        await shot(name+'-spike');
+        await page.waitForFunction(()=>{const s=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}').frames?.vlad?.frame?.volley?.score;return s&&s.vlad+s.alina>=2;},undefined,{timeout:25000});
+        await shot(name+'-score');
+      }else if(opts.manual){
         const button=page.locator('[data-sea-move=left]');await button.waitFor({state:'visible'});await button.click({timeout:8000});
         await page.waitForFunction(()=>window.__seaPackets.some(p=>p.type==='sea_control_state'&&p.role==='vlad'&&p.controls.some(c=>c.move==='left')),undefined,{timeout:5000});
         await shot(name+'-manual');
       }else await shot(name);
       await finish();
-    },{pair:!!pair,scale:d.mode==='jump'||opts.manual?1:.48});
+    },{pair:!!pair,scale:d.mode==='jump'||opts.manual||opts.volley?1:.48});
   }
   assert.deepEqual(errors,[]);
 }finally{

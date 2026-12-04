@@ -1,3 +1,4 @@
+import {volleyMatch,volleyPlayer,volleyBall,VOLLEY_SECONDS,type VolleyKind} from './seaVolley';
 import {seaControlEffect,type SeaControl} from './seaControls';
 import { SEA_SITES, seaAction, seaApproach, type SeaAction } from './seaBreeze';
 import type { CharacterId } from './protocol';
@@ -23,7 +24,7 @@ export const seaFloor = (x: number, z: number) => -.53 +
 export type SeaPose = 'walk'|'stand'|'breast'|'crawl'|'float'|'duck'|'splash'|'paddle'|'popUp'|'surf'|'wipeout'|'driver'|'passenger'|'jumpPrep'|'jump'|'jumpRecover'|'dive'|'yacht'|'yachtDrink'|'yachtView'|'yachtLadder'|'sun'|'prone'|'turn'|'volley'|'kneel'|'cream';
 export type SeaFrame = {
   x: number; y: number; z: number; yaw: number; pitch: number; bank: number;
-  pose: SeaPose; motion?:number; failed?:boolean; yachtPhase?:'boarding'|'cruise'|'view'|'drink'|'swim'|'ladder'|'return'; splash: number; wake: number; underwater: boolean; progress: number;
+  pose: SeaPose; volley?:{kind:VolleyKind|'ready'|'celebrate'|'react';hit:number;contact?:{x:number;y:number;z:number};ball?:{x:number;y:number;z:number;spin:number};score:Record<CharacterId,number>}; motion?:number; failed?:boolean; yachtPhase?:'boarding'|'cruise'|'view'|'drink'|'swim'|'ladder'|'return'; splash: number; wake: number; underwater: boolean; progress: number;
   prop?: { kind:'surf'|'ski'|'yacht'; x:number; y:number; z:number; yaw:number; pitch:number; bank:number; carried?:boolean };
 };
 /** Same YXZ transform as the rendered vessel; seats and grips share its local coordinates. */
@@ -207,8 +208,10 @@ export function seaMotion(action:SeaAction,role:CharacterId,progress:number,seco
     return frame(site.x+side*.78,0,site.z+(mode==='cream'?.87:.42),side<0?Math.PI/2:-Math.PI/2,mode==='cream'?'cream':'kneel',p);
   }
   if(mode==='volley'){
-    const hit=clamp(Math.sin(p*31.4+side*1.57));
-    return frame(site.x+side*(2.44+.42*Math.cos(p*21)),.38*hit**3,site.z+.8*Math.sin(p*31+side*.6),side<0?Math.PI/2:-Math.PI/2,'volley',p);
+    const t=p*VOLLEY_SECONDS,match=volleyMatch(seed),v=volleyPlayer(match,role,t),ball=volleyBall(match,t);
+    const blend=seaEase(0,.035,p)*(1-seaEase(.94,1,p));
+    const f=frame(mix(fromX,site.x+v.x,blend),v.jump*blend,mix(fromZ,site.z+v.z,blend),side<0?Math.PI/2:-Math.PI/2,blend>.98?'volley':'walk',p);
+    f.motion=v.gait;f.volley={kind:v.kind,hit:v.hit,score:v.score,contact:v.contact?{x:site.x+v.contact.x,y:v.contact.y,z:site.z+v.contact.z}:undefined,ball:ball?{...ball,x:site.x+ball.x,z:site.z+ball.z}:undefined};return f;
   }
   return null;
 }

@@ -450,7 +450,14 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
   const spray=new THREE.InstancedMesh(little,splashMat,34),wash=new THREE.InstancedMesh(new THREE.RingGeometry(.72,1,18).rotateX(-Math.PI/2),wakeMat,16);
   spray.count=0;wash.count=0;wash.renderOrder=2;spray.renderOrder=3;spray.frustumCulled=wash.frustumCulled=false;root.add(spray,wash);
   resources.materials.push(splashMat,wakeMat);
-  const sceneBall=part(root,[.183,.183,.183],[0,0,0],0xfed38c,little,'ceramic');
+  const ballGeo=new THREE.SphereGeometry(.105,20,14),ballColors=new Float32Array(ballGeo.getAttribute('position').count*3);
+  const ballPalette=[new THREE.Color(0xf4eee2),new THREE.Color(0x287aab),new THREE.Color(0xf2bc38)];
+  const ballPositions=ballGeo.getAttribute('position');
+  for(let i=0;i<ballPositions.count;i++){const angle=Math.atan2(ballPositions.getZ(i),ballPositions.getX(i))+Math.PI+ballPositions.getY(i)*14;
+    const c=ballPalette[Math.floor(THREE.MathUtils.euclideanModulo(angle,Math.PI*2)/(Math.PI*2/6))%3];ballColors.set([c.r,c.g,c.b],i*3);}
+  ballGeo.setAttribute('color',new THREE.BufferAttribute(ballColors,3));
+  const ballMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.65});
+  resources.materials.push(ballMat);newGeometry.add(ballGeo);const sceneBall=new THREE.Mesh(ballGeo,ballMat);root.add(sceneBall);sceneBall.visible=false;
   const sandCastle=new THREE.Group();root.add(sandCastle);
   for(const [dx,dz,h,r] of [[0,0,.51,.26],[-.42,-.26,.28,.16],[.42,-.26,.28,.16],[-.45,.31,.32,.16],[.45,.31,.32,.16]]){
     const s=SEA_SITES.sand;
@@ -582,11 +589,7 @@ export function buildSeaBreeze(root:THREE.Group,resources:LocationResources) {
           }
         }
         if(s.action==='seaCastle')sandCastle.visible=f.progress>.53||sandCastle.visible;
-        if(f.pose==='volley'){
-          sceneBall.visible=true;
-          const t=(f.progress*10)%1,turn=Math.floor(f.progress*10)%2===0?t:1-t;
-          sceneBall.position.set(volley.x+(turn-.5)*5.1,1.57+2.01*Math.sin(t*Math.PI),volley.z+Math.sin(t*5)*.49);
-        }
+        if(f.volley?.ball&&!sceneBall.visible){const b=f.volley.ball;sceneBall.visible=true;sceneBall.position.set(b.x,b.y,b.z);sceneBall.rotation.set(b.spin*.7,b.spin*.4,b.spin);}
       }
       spray.count=sprayCount;wash.count=wakeCount;
       spray.instanceMatrix.needsUpdate=true;wash.instanceMatrix.needsUpdate=true;

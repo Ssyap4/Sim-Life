@@ -518,6 +518,7 @@ function drawTaskPanel(): void {
         const photo=document.createElement('button');photo.type='button';photo.className='task-focus';photo.dataset.seaPhoto='';
         photo.textContent='Фото';photo.onclick=startPhotoMode;box.append(photo);
       }
+      if(task.seaAction==='seaVolley'&&task.since!==null){const score=document.createElement('strong');score.dataset.seaVolleyScore='';score.style.gridColumn='1 / -1';score.style.textAlign='center';score.textContent='Влад 0 : 0 Алина';box.append(score);}
       if(task.seaAction&&seaCanControl(task.seaAction,role,task.seaLeader??role)&&task.since!==null){
         const panel=document.createElement('div');panel.dataset.seaControls='';panel.style.gridColumn='1 / -1';
         const note=document.createElement('small');note.dataset.seaControlNote='';note.textContent='Автопилот · манёвры по желанию';panel.append(note);
@@ -655,6 +656,7 @@ function updateTaskProgress(): void {
         button.disabled=!!drink&&!ready;
       }
     }
+    if(task.seaAction==='seaVolley'&&role===active){const score=world?.seaVolleyScore(role),el=taskPanelEl.querySelector<HTMLElement>('[data-sea-volley-score]');if(score&&el)taskText(el,'Влад '+score.vlad+' : '+score.alina+' Алина');}
     if(task.seaAction&&role===active){
       const panel=taskPanelEl.querySelector<HTMLElement>('[data-sea-controls]');
       if(panel){const gate=seaControlGate(task.seaAction,elapsed/task.durationMs),used=task.seaControls?.some(c=>c.gate===gate);

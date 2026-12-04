@@ -1,3 +1,4 @@
+import {volleySeed} from '../shared/seaVolley';
 import type {SeaControl} from '../shared/seaControls';
 import * as THREE from 'three';
 import type {CharacterId,GameState} from '../shared/protocol';
@@ -71,7 +72,8 @@ export class SeaActivities {
     }
     const a=seaAction(s.action), elapsed=advanceActiveVisualClock(s.clock,now,paused);
     const progress=Math.min(1,elapsed/s.duration);
-    const f=seaMotion(s.action,role,progress,seaSeconds,s.seed,s.paired,s.leader,(s.action==='seaSkiDouble'?this.sessions.get(s.leader):s)?.controls);
+    const matchSeed=s.action==='seaVolley'?volleySeed(this.sessions.get('vlad')?.seed??50,this.sessions.get('alina')?.seed??50):s.seed;
+    const f=seaMotion(s.action,role,progress,seaSeconds,matchSeed,s.paired,s.leader,(s.action==='seaSkiDouble'?this.sessions.get(s.leader):s)?.controls);
     if(f){
       this.frames[role]={action:s.action,frame:f,seconds:progress*a.seconds,seed:s.seed,paired:s.paired,leader:s.leader};
       if(a.mode==='yacht'){if(f.pose==='yachtDrink'&&s.stage!==2){s.stage=2;actor.playRestDrink(0xe4b15d,false,'lemonade');}else if(f.pose!=='yachtDrink'&&s.stage===2){s.stage=3;actor.finishRestDrink();}}
@@ -87,6 +89,9 @@ export class SeaActivities {
     const {frame:f,action,seconds}=s;
     actor.poseSea(f,seconds,seaAction(action).style);
     if(f.pose==='yachtDrink')actor.seaSip(seconds);
+    if(f.pose==='volley'&&f.volley?.contact&&f.volley.hit>.78){const p=f.volley.contact;const k=f.volley.kind;
+      for(const hand of (k==='serve'||k==='spike'?[1] as const:[0,1] as const))actor.snowLinkHand(hand,new THREE.Vector3(p.x,p.y-.10,p.z+(hand===0?-.065:.065)));
+    }
     if(f.prop?.kind==='surf'&&(f.pose==='surf'||f.pose==='popUp')){
       const b=f.prop,rotation=new THREE.Euler(b.pitch,b.yaw,b.bank,'YXZ');
       const support=new THREE.Vector3(0,.11,.08).applyEuler(rotation).add(new THREE.Vector3(b.x,b.y,b.z));
