@@ -122,9 +122,39 @@ class IndividualPortrait(Portrait):
         dark=blend(base,rgb('252222'),.31)
         light=blend(base,rgb('d8bb99'),.30)
         mesh=Mesh('Styled hair','Neighbor hair',.69)
+        # Reuse Vlad's sculpted crop construction for Vanya, with his own face
+        # profile and a black pigment instead of Vlad's brown palette.
+        if mode=='contact-vlad-fade':
+            rows=[]
+            for t in steps(22):
+                row=[]
+                for u in steps(59):
+                    a=(u-.5)*2*pi
+                    front,side=cos(a),sin(a)
+                    f=max(0,front)
+                    edge=.046+.090*f**.84-.123*max(0,-front)**.94
+                    edge+=.014*f*sin(a+.68)+.006*f*cos(a*3+.14)
+                    h=edge+(HIGH-edge)*(1-(1-t)**1.17)
+                    rx,rz,z0=profile(self.widths,h)
+                    swell=sin(pi*t)**.90
+                    flow=a*11+t*13+2.1*sin(a-t*2.1)+.47*cos(3*a+t*2.8)
+                    strand=(.5+.5*cos(flow))**3
+                    quiff=(.019+.031*f)*f*swell*(.84+.37*side)
+                    taper=(1-f**2)*bell(t/.18)
+                    loft=.0025+swell*(.004+.019*f+.004*strand)
+                    x=(rx+loft)*side-.024*swell*f
+                    z=z0+(rz+loft)*front+quiff*.32
+                    y=h+quiff+.014*t
+                    c=blend(base,rgb('393638'),.16+.30*strand)
+                    c=blend(c,self.base,taper*.55)
+                    row.append(((x,self.height+y,z),c,HEAD,(u,t)))
+                rows.append(row)
+            mesh.grid(rows)
+            mesh.faces.append(tuple(range(len(mesh.points)-len(rows[-1]),len(mesh.points))))
+            return mesh
         rings=[]
         styles=('bob','waves','straight','braid','ringlets')
-        height={'buzz':.009,'grey':.017,'undercut':.032,'swept':.053,'curls':.043,'sidepart':.053,'contact-fade':.047,'contact-shortpart':.018}.get(mode,.026)
+        height={'buzz':.009,'grey':.017,'undercut':.032,'swept':.053,'curls':.043,'sidepart':.053,'contact-fade':.047,'contact-shortpart':.018,'contact-fringe':.043,'contact-buzz':0}.get(mode,.026)
         part={'bob':-.44,'pony':.22,'waves':.05,'sidepart':.69,'undercut':-.73,'contact-fade':-.85,'contact-shortpart':1.12}.get(mode,.19)
         for t in steps(16):
             ring=[]
@@ -132,6 +162,10 @@ class IndividualPortrait(Portrait):
                 a=(u-.5)*2*pi
                 back=max(0,-cos(a));front=max(0,cos(a))
                 edge=.032+.104*front**.75-.090*back+.024*front*sin(a+part)
+                if mode=='contact-fringe':
+                    edge-=front*(.047+.017*sin(a*3+.65))+.027*back+.016*abs(sin(a))
+                if mode=='contact-buzz':
+                    edge=.035+.103*front**.8-.104*back
                 if mode in styles:
                     edge-=.078*back+.045*max(0,abs(sin(a))-.28)
                 y=edge+(HIGH-edge)*t
@@ -142,6 +176,12 @@ class IndividualPortrait(Portrait):
                 if self.index>=14 and mode=='buzz':
                     bulk=.002+(.002+.001*ridge)*sin(t*pi)
                     quiff*=.20
+                if mode=='contact-buzz':
+                    bulk=.0014+.0008*sin(t*pi)
+                    quiff=0
+                if mode=='contact-fringe':
+                    bulk+=.010*front*sin(t*pi)
+                    quiff*=.85
                 if mode=='contact-fade':
                     bulk*=.30+.70*ramp(.15,.55,t)
                     quiff*=.38+.62*front
@@ -153,6 +193,9 @@ class IndividualPortrait(Portrait):
                 if self.index>=14 and mode=='buzz':
                     lift=.003*t
                     pigment=blend(base,self.base,.34+.14*(1-t))
+                if mode=='contact-buzz':
+                    lift=.0015*t
+                    pigment=blend(base,self.base,.52+.16*(1-t))
                 if mode=='contact-fade':
                     pigment=blend(pigment,self.base,.58*(1-ramp(.0,.45,t))*(1-front*.65))
                 ring.append(((sin(a)*(rx+bulk)+.017*sin(part)*front*sin(pi*t),self.height+y+quiff+lift,
@@ -338,7 +381,7 @@ class Neighbor(Resident):
                     sleeve_bind,rings=14,sides=15,warp=crease)
             self.hand(trim,x,s-a-f,direction,'Wrist'+suffix)
             self.trousers(clothes,clothes,pants,blend(pants,detail,.31),rgb('524c46' if d.woman else '5b554c'),
-                rgb('8f7868' if d.woman else '5d625e'),direction,suffix,hem+.045 if long else None,style='track' if mode=='track-stripes' else None)
+                rgb('8f7868' if d.woman else '5d625e'),direction,suffix,hem+.045 if long else None,style='track' if mode=='track-stripes' else None,leg_width=.82 if self.portrait.index==16 else 1.0)
 
 
 def main():

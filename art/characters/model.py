@@ -186,7 +186,7 @@ class Resident:
                  ((x-side*.035,y-.048,.020),.008),((x-side*.034,y-.057,.021),.005)]
         body.cord(thumb,self.portrait.base,solid(wrist),sides=7)
 
-    def trousers(self, clothing, trim, pants, seam, sole, upper, side, suffix, covered_above=None, style=None):
+    def trousers(self, clothing, trim, pants, seam, sole, upper, side, suffix, covered_above=None, style=None, leg_width=1.0):
         h,k = self.hip,self.leg
         x = side*.111
         thigh,knee,ankle = 'Thigh'+suffix,'Knee'+suffix,'Ankle'+suffix
@@ -194,6 +194,8 @@ class Resident:
                  (h-k-.110,.068,.073,-.014),(h-k,.074,.077,.000),
                  (h-.247,.083,.085,-.017),(h-.105,.091,.092,-.013),
                  (h+.012,.094,.099,-.010),(h+.048,.061,.078,-.018)]
+        if leg_width!=1.0:
+            shape=[(y,rx*leg_width,rz*leg_width,z) for y,rx,rz,z in shape]
         if covered_above is not None:
             fit=profile(shape,covered_above)
             shape=[ring for ring in shape if ring[0]<covered_above]+[(covered_above,*fit)]
