@@ -41,9 +41,11 @@ try{
    const propose=page.locator('[data-social-propose="'+action+'"]');await propose.waitFor();const start=packets.length;await propose.tap();
    const offer=await wait(p=>p.type==='social_pending'&&p.offer?.action===action,start);buddy.send(JSON.stringify({type:'social_reply',inviteId:offer.offer.id,choice:0}));
    const task=await wait(p=>p.type==='task_started'&&p.role===role&&p.command?.action===action,start);
-   await canvas.evaluate(e=>e.dataset.holidayView='action');
-   await page.waitForFunction(({action,particles})=>{const d=JSON.parse(document.querySelector('canvas[data-holiday-action]')?.dataset.holidayAction||'{}');return d.vlad?.id===action&&d.alina?.id===action&&d.vlad.elapsed>.8&&d.alina.elapsed>.8&&(!particles||d.vlad.particles>0&&d.alina.particles>0);},{action,particles},{timeout:45000});
+      await canvas.evaluate(e=>{e.dataset.holidayView='action';window.__holidaySeen={};window.__holidayWatch?.disconnect();const capture=()=>{const d=JSON.parse(e.dataset.holidayAction||'{}');for(const r of ['vlad','alina']){const p=d[r];if(p?.particles>0)window.__holidaySeen[p.id+':'+r]=true;}};window.__holidayWatch=new MutationObserver(capture);window.__holidayWatch.observe(e,{attributes:true,attributeFilter:['data-holiday-action']});capture();});
+   await page.waitForFunction(({action,particles})=>{const d=JSON.parse(document.querySelector('canvas[data-holiday-action]')?.dataset.holidayAction||'{}');return d.vlad?.id===action&&d.alina?.id===action&&d.vlad.elapsed>.8&&d.alina.elapsed>.8&&(!particles||d.vlad.particles>0&&d.alina.particles>0||window.__holidaySeen?.[action+':vlad']&&window.__holidaySeen?.[action+':alina']);},{action,particles},{timeout:45000});
    await shot(name+'-animation');
+   const hud=await page.addStyleTag({content:'#message{visibility:hidden!important}'});
+   await shot(name+'-detail');await hud.evaluate(e=>e.remove());
    if(cancel)buddy.send(JSON.stringify({type:'cancel_task',taskId:(await wait(p=>p.type==='task_started'&&p.role===other&&p.command?.action===action,start)).taskId}));
    const ended=await wait(p=>p.type==='task_ended'&&p.role===role&&p.taskId===task.taskId,start);
    assert.equal(ended.outcome,cancel?'cancelled':'completed');

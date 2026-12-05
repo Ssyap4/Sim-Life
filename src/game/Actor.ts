@@ -478,13 +478,14 @@ export class Actor {
     this.playPartnerGesture(celebrate?'holidayCelebrate':'holidayDecorate',leads);
     const g=new THREE.Group();g.name='Holiday '+id;
     const add=(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number)=>{
-      const mesh=new THREE.Mesh(geo,finish(color,'metal'));mesh.position.set(x,y,z);g.add(mesh);return mesh;
+      const mesh=new THREE.Mesh<THREE.BufferGeometry,THREE.Material>(geo,finish(color,'metal'));mesh.position.set(x,y,z);g.add(mesh);return mesh;
     };
     if(celebrate){
       add(new THREE.CylinderGeometry(spark?.004:.025,spark?.004:.022,spark?.25:.14,8),spark?0x777777:0xbb4664,0,.065,.025);
       if(!spark)for(let i=0;i<3;i++)add(new THREE.CylinderGeometry(.026,.026,.008,8),0xeac16d,0,.02+i*.045,.025);
       for(let i=0;i<12;i++){
-        const p=add(new THREE.BoxGeometry(spark?.008:.022,spark?.008:.012,spark?.008:.006),spark?(i%2?0xffd685:0xfff6d4):[0xe16e8a,0xe6b953,0x77ae9f,0x93a4dc][i%4],0,0,0);
+                const p=add(new THREE.BoxGeometry(spark?.018:.036,spark?.018:.020,spark?.012:.009),spark?(i%2?0xffd685:0xfff6d4):[0xe16e8a,0xe6b953,0x77ae9f,0x93a4dc][i%4],0,0,0);
+        if(spark){p.material=new THREE.MeshBasicMaterial({color:i%2?0xffcb70:0xfff0b0});p.userData.holidayMaterial=true;}
         p.name='holiday-particle';p.visible=false;
       }
     }else{
@@ -497,7 +498,7 @@ export class Actor {
     }
     g.position.set(0,-.025,.04);this.rig.wrists[1].add(g);this.vanityProp=g;
   }
-  private clearVanity(){this.salonStep=undefined;this.salonContactError=null;if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
+  private clearVanity(){this.salonStep=undefined;this.salonContactError=null;if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();if(o.userData.holidayMaterial&&o.material instanceof THREE.Material)o.material.dispose();}});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
   playConsole(game:ConsoleGameId){this.playDomesticActivity('consolePlay');const sku=CONSOLE_GAMES[game].console;this.gamepads??={};let pad=this.gamepads[sku];if(!pad){pad=buildGamepad(sku);this.figure.add(pad);this.gamepads[sku]=pad;}for(const p of Object.values(this.gamepads))p.visible=p===pad;this.activePad=pad;this.activeConsoleGame=game;}
   private hideGamepad(){if(this.activePad)this.activePad.visible=false;this.activePad=undefined;this.activeConsoleGame=undefined;}
   handheldQA(){
@@ -1895,9 +1896,9 @@ export class Actor {
           if(this.vanityProp&&celebrate){
             const particles=this.vanityProp.children.filter(c=>c.name==='holiday-particle');
             for(let i=0;i<particles.length;i++){
-              const p=particles[i],age=spark?(sec*2.4+i*.137)%1:sec-2.1-i*.035,a=i*2.399;
-              p.visible=sec>1.3&&age>=0&&age<(spark?1:1.75);
-              if(p.visible){const radius=spark?.035+age*.16:age*.30;p.position.set(Math.cos(a)*radius,.19+(spark?age*.15:.68*age-.38*age*age),.025+Math.sin(a)*radius);p.rotation.set(age*4+i,age*3,a);}
+              const p=particles[i],age=spark?(sec*2.4+i*.137)%1:sec-2.1-i*.23,a=i*2.399;
+              p.visible=sec>1.3&&age>=0&&age<(spark?1:3.5);
+              if(p.visible){const radius=spark?.045+age*.23:Math.min(.72,age*.26);p.position.set(Math.cos(a)*radius,.19+(spark?age*.22:.55*age-.15*age*age),.025+Math.sin(a)*radius);p.rotation.set(age*4+i,age*3,a);}
             }
           }
           break;

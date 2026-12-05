@@ -922,3 +922,21 @@ test('two actual cafe clients share a ready dinner with different drinks and con
   const saved=f.files.load();assert.equal(saved.world.cafe.vlad,undefined);assert.equal(saved.world.cafe.alina,undefined);assert.equal(saved.money,100000);assert.equal(saved.dailyAlcohol?.vlad?.count,1);assert.equal(saved.coffeeDaily.alina.cups,1);
  }finally{await f.close();}
 });
+
+test('Holiday action refusal and active cancellation preserve both stock and relationship',async()=>{
+ const state=sample();state.money=100000;state.autonomy={vlad:'off',alina:'off'};
+ state.familyLife!.decor={stock:{poppers:4,sparklers:6,tree:1},installed:{}};
+ const f=await meet({state,scale:.2,fixedClock:true});
+ try{
+  const v=await f.connect('vlad'),a=await f.connect('alina');
+  const first=await propose(v,a,'holiday:poppers');a.send({type:'social_reply',inviteId:first.id,choice:null});assert.equal((await v.take('social_closed')).phase,'declined');
+  assert.deepEqual(f.files.load().familyLife?.decor,state.familyLife!.decor);
+  const second=await propose(a,v,'holiday:sparklers');await accept(a,v,second.id);
+  const task=await started(v,'vlad'),peer=await started(a,'alina');
+  if(task.arrivalGroup!==undefined)v.send({type:'pair_arrival',taskId:task.taskId,group:task.arrivalGroup});
+  if(peer.arrivalGroup!==undefined)a.send({type:'pair_arrival',taskId:peer.taskId,group:peer.arrivalGroup});
+  a.send({type:'cancel_task',taskId:peer.taskId});
+  assert.notEqual((await ended(v,'vlad',task.taskId)).outcome,'completed');assert.notEqual((await ended(a,'alina',peer.taskId)).outcome,'completed');
+  const saved=f.files.load();assert.deepEqual(saved.familyLife?.decor,state.familyLife!.decor);assert.deepEqual(saved.relationship,state.relationship);assert.equal(saved.money,100000);
+ }finally{await f.close();}
+});
