@@ -81,6 +81,19 @@ class IndividualPortrait(Portrait):
         chin=(self.design.jaw-1)*.037*bell(x/.064)*bell((y+.158)/.043)
         return super().face_depth(x,y,cosine)+frontal*(cheek+chin)
 
+    def ear(self, mesh, side):
+        start=len(mesh.points)
+        super().ear(mesh,side)
+        if self.index<14:
+            return
+        # Place the ear against this sculpt's actual temple, not the fixed
+        # shared head width. The original district assets remain unchanged.
+        rx,_,_=profile(self.widths,-.039)
+        anchor=min(.139,rx-.006)
+        for i in range(start,len(mesh.points)):
+            x,y,z=mesh.points[i]
+            mesh.points[i]=(side*anchor+(x-side*.139)*.9,y,z)
+
     def paint(self):
         # The portrait uses painted vertex bands, so a visiting NPC costs no skin atlas.
         return None
@@ -163,7 +176,7 @@ class IndividualPortrait(Portrait):
                 back=max(0,-cos(a));front=max(0,cos(a))
                 edge=.032+.104*front**.75-.090*back+.024*front*sin(a+part)
                 if mode=='contact-fringe':
-                    edge-=front*(.047+.017*sin(a*3+.65))+.027*back+.016*abs(sin(a))
+                    edge-=front*(.047+.017*sin(a*3+.65)+.006*cos(a*13+.2))+.027*back+.016*abs(sin(a))
                 if mode=='contact-buzz':
                     edge=.035+.103*front**.8-.104*back
                 if mode in styles:

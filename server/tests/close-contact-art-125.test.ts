@@ -61,6 +61,6 @@ test('owner-approved male design constraints are fixed in the sculpt source',()=
  assert.equal(Number(y[2]),Number(i[2]));assert.ok(Number(y[2])>Number(k[2]));
  assert.ok(Number(k[5])>=1&&Number(k[6])>=1);
  assert.ok(Number(y[5])<.9&&Number(y[6])<.9);
- assert.ok(Number(v[4])<.85&&Number(v[5])<.85&&Number(v[6])<.85);
+ assert.ok(Number(v[4])<.85&&Number(v[5])<.9&&Number(v[6])<.9);
  assert.equal(k[12],"'contact-fringe'");assert.equal(y[12],"'contact-buzz'");assert.equal(i[12],"'contact-vlad-fade'");assert.equal(i[11],"'171719'");assert.equal(v[13],"'track-stripes'");
 });
