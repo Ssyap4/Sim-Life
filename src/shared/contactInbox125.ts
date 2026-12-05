@@ -1,3 +1,4 @@
+import {offerContactLoan,advanceContactLoans,applyContactLoan,type ContactLoanCommand} from './closeContacts125';
 
 import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
@@ -87,7 +88,7 @@ export function initialContactInbox():ContactInbox{return {nextId:1,items:{vlad:
 export function contactInbox(s:Pick<GameState,'contactInbox'>){return s.contactInbox??initialContactInbox();}
 export function unreadContacts(s:GameState,role:CharacterId){return contactInbox(s).items[role].filter(e=>e.status==='new'||e.status==='missed');}
 export function incomingContent(e:IncomingContact){return INCOMING_CONTACTS[e.contact][e.scenario];}
-export type IncomingContactCommand={type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
+export type IncomingContactCommand=ContactLoanCommand|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactInbox;
@@ -103,6 +104,7 @@ export function validContactInbox(v:unknown):v is ContactInbox{
 export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
  const at=gameMinutes(s.clock),minute=s.clock.minute,day=s.clock.day;
  if(!online.length)return;
+ advanceContactLoans(s);
  const m=s.contactInbox??=initialContactInbox();
  for(const role of online){
   const list=m.items[role];
@@ -123,10 +125,11 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   const id=ranked[0];if(!id)continue;
   const previous=list.filter(e=>e.contact===id),scenario=previous.length%INCOMING_CONTACTS[id].length;
   const channel:ContactChannel=(day+today.length+order.indexOf(id))%3===0?'call':'sms';
-  list.push({id:m.nextId++,at,contact:id,channel,scenario,status:'new'});m.items[role]=list.slice(-80);m.lastAt[role]=at;
+  const messageId=m.nextId++;list.push({id:messageId,at,contact:id,channel,scenario,status:'new'});offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){
+ if(c.type==='contact_loan_answer')return applyContactLoan(source,role,c);
  if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply','contact_incoming_continue'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
  const old=contactInbox(source).items[role].find(e=>e.id===c.id);
  if(!old)return {ok:false as const,reason:'Разговор недоступен'};

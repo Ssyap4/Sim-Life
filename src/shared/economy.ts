@@ -6,7 +6,7 @@ export interface LedgerEntry {
   minute: number;
   actor: CharacterId | 'family';
   kind: 'expense' | 'income';
-  category: 'groceries' | 'takeout' | 'pets' | 'work' | 'services' | 'education' | 'furniture' | 'clothing' | 'electronics' | 'gifts' | 'test';
+  category: 'groceries' | 'takeout' | 'pets' | 'work' | 'services' | 'education' | 'furniture' | 'clothing' | 'electronics' | 'gifts' | 'loans' | 'test';
   amount: number;
   label: string;
 }

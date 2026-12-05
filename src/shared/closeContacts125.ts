@@ -1,3 +1,5 @@
+import {gameMinutes} from './life';
+import {addLedger} from './economy';
 import type {CharacterId,GameState} from './protocol';
 import {treatsRemaining} from './pets';
 
@@ -45,7 +47,9 @@ export function guestDogCareDenial(state:GameState,id:CloseContactId,action:stri
 }
 // No romance fields or romantic events exist in this independent save section.
 export type ContactBond={closeness:number;lastContact?:number};
-export type CloseContactState={version:1;bonds:Record<CloseContactId,Record<CharacterId,ContactBond>>};
+export type LoanContact='vityok'|'sonya';
+export type ContactLoan={id:number;role:CharacterId;amount:number;requestedAt:number;expiresAt:number;status:'offered'|'active'|'declined'|'expired'|'repaid';acceptedAt?:number;dueAt?:number;resolvedAt?:number};
+export type CloseContactState={version:1;bonds:Record<CloseContactId,Record<CharacterId,ContactBond>>;loans?:Partial<Record<LoanContact,ContactLoan>>};
 export function initialCloseContacts():CloseContactState{
  const bonds={} as CloseContactState['bonds'];
  for(const id of CLOSE_CONTACT_IDS){
@@ -58,7 +62,57 @@ const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&
 const keys=(o:Record<string,unknown>,allowed:readonly string[])=>Object.keys(o).every(k=>allowed.includes(k));
 const validBond=(v:unknown)=>object(v)&&keys(v,['closeness','lastContact'])&&typeof v.closeness==='number'&&Number.isInteger(v.closeness)&&v.closeness>=0&&v.closeness<=100&&(v.lastContact===undefined||typeof v.lastContact==='number'&&Number.isSafeInteger(v.lastContact)&&v.lastContact>=0);
 export function validCloseContacts(v:unknown):v is CloseContactState{
- if(!object(v)||!keys(v,['version','bonds'])||v.version!==1||!object(v.bonds)||!keys(v.bonds,CLOSE_CONTACT_IDS))return false;
+ if(!object(v)||!keys(v,['version','bonds','loans'])||v.version!==1||!object(v.bonds)||!keys(v.bonds,CLOSE_CONTACT_IDS))return false;
+ if(v.loans!==undefined&&!validLoans(v.loans))return false;
  const bonds=v.bonds;
  return CLOSE_CONTACT_IDS.every(id=>{const b=bonds[id];return object(b)&&keys(b,['vlad','alina'])&&validBond(b.vlad)&&validBond(b.alina);});
+}
+
+export const LOAN_TERMS={vityok:{role:'vlad',amounts:[1500,2500,3500],days:5},sonya:{role:'alina',amounts:[500,1000,1500],days:3}} as const;
+export function isLoanContact(id:unknown):id is LoanContact{return id==='vityok'||id==='sonya';}
+export function contactLoan(s:GameState,id:CloseContactId){return isLoanContact(id)?s.closeContacts?.loans?.[id]:undefined;}
+function validLoans(value:unknown){
+ if(!object(value)||!keys(value,['vityok','sonya']))return false;
+ return Object.entries(value).every(([id,l])=>{
+  if(!isLoanContact(id)||!object(l)||!keys(l,['id','role','amount','requestedAt','expiresAt','status','acceptedAt','dueAt','resolvedAt']))return false;
+  const t=LOAN_TERMS[id],loan=l as unknown as ContactLoan;
+  const date=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
+  if(!date(loan.id)||loan.id<1||loan.role!==t.role||!(t.amounts as readonly number[]).includes(loan.amount)||!date(loan.requestedAt)||loan.expiresAt!==loan.requestedAt+1440)return false;
+  if(loan.status==='offered')return loan.acceptedAt===undefined&&loan.dueAt===undefined&&loan.resolvedAt===undefined;
+  if(loan.status==='declined'||loan.status==='expired')return loan.acceptedAt===undefined&&loan.dueAt===undefined&&date(loan.resolvedAt)&&loan.resolvedAt>=loan.requestedAt;
+  if(loan.status!=='active'&&loan.status!=='repaid')return false;
+  return date(loan.acceptedAt)&&loan.acceptedAt>=loan.requestedAt&&loan.acceptedAt<loan.expiresAt&&loan.dueAt===loan.acceptedAt+t.days*1440&&(loan.status==='active'?loan.resolvedAt===undefined:date(loan.resolvedAt)&&loan.resolvedAt>=loan.dueAt!);
+ });
+}
+// An authored money-related message may create an offer, never a transaction.
+export function offerContactLoan(s:GameState,id:CloseContactId,role:CharacterId,messageId:number,scenario:number){
+ if(!isLoanContact(id)||LOAN_TERMS[id].role!==role||scenario!==2)return;
+ const at=Math.floor(gameMinutes(s.clock)),old=contactLoan(s,id);
+ if(old&&(old.status==='active'||old.status==='offered'||at-(old.resolvedAt??at)<7*1440))return;
+ const t=LOAN_TERMS[id],contacts=s.closeContacts??=initialCloseContacts();
+ (contacts.loans??={})[id]={id:messageId,role,amount:t.amounts[(s.clock.day+messageId)%t.amounts.length],requestedAt:at,expiresAt:at+1440,status:'offered'};
+}
+export function advanceContactLoans(s:GameState){
+ const at=Math.floor(gameMinutes(s.clock));
+ for(const id of ['vityok','sonya'] as const){
+  const l=contactLoan(s,id);if(!l)continue;
+  if(l.status==='offered'&&at>=l.expiresAt){l.status='expired';l.resolvedAt=at;}
+  if(l.status==='active'&&at>=l.dueAt!){
+   s.money+=l.amount;l.status='repaid';l.resolvedAt=at;
+   addLedger(s,l.role,'income','loans',l.amount,'Возврат долга: '+contactProfile(id).name);
+  }
+ }
+}
+export type ContactLoanCommand={type:'contact_loan_answer';contact:LoanContact;id:number;accept:boolean};
+export function applyContactLoan(source:GameState,role:CharacterId,c:Record<string,unknown>){
+ if(!isLoanContact(c.contact)||typeof c.accept!=='boolean'||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Некорректный ответ на просьбу'};
+ const old=contactLoan(source,c.contact),at=Math.floor(gameMinutes(source.clock));
+ if(!old||old.role!==role||old.id!==c.id||old.status!=='offered'||at>=old.expiresAt)return {ok:false as const,reason:'Просьба уже недоступна'};
+ if(c.accept&&source.money<old.amount)return {ok:false as const,reason:'Недостаточно денег в семейном бюджете'};
+ const s=structuredClone(source),l=contactLoan(s,c.contact)!;
+ if(c.accept){
+  s.money-=l.amount;l.status='active';l.acceptedAt=at;l.dueAt=at+LOAN_TERMS[c.contact].days*1440;
+  addLedger(s,role,'expense','loans',l.amount,'Деньги в долг: '+contactProfile(c.contact).name);
+ }else{l.status='declined';l.resolvedAt=at;}
+ s.revision++;return {ok:true as const,state:s};
 }
