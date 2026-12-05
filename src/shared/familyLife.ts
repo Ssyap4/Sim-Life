@@ -211,7 +211,7 @@ export function contextualEvents(s:GameState,eligible:readonly CharacterId[]):Li
   suggest('supportAlina',home&&Math.min(s.characters.alina.energy,s.characters.alina.mood)<45);
   suggest('celebrateWork',home&&s.ledger.some(e=>e.kind==='income'&&e.category==='work'&&e.amount>=2000&&e.day>=s.clock.day-2&&e.day<=s.clock.day&&e.actor!=='family'));
   suggest('sharedBreakfast',home&&s.clock.minute<720&&Math.min(s.characters.vlad.hunger,s.characters.alina.hunger)<80);
-  suggest('freshAirTogether',(home||park)&&!['rain','storm','snow'].includes(w.kind)&&!recent(['walk','yardRest','parkRest']));
+  suggest('freshAirTogether',(home||park)&&!['rain','storm','snow'].includes(w.kind)&&!recent(['walk','gardenWalk','yardRest','pergolaTogether','parkRest']));
   suggest('petFamilyTime',home&&Math.min(s.pets.verdell.happiness,s.pets.simba.happiness)<75);
   suggest('quietReading',home&&s.clock.day%3===0&&!recent(['read']));
   suggest('homeTeam',home&&(s.world.tableBags>0||Object.values(s.dirtyDishes).some(n=>n>0)));

@@ -5,7 +5,8 @@ import {HOME_FLOOR, HOME_GARDEN_PATHS, HOME_REAR_BEDS, HOME_PERGOLA, HOME_PERGOL
 import {initialState} from '../../src/shared/protocol';
 import {checkFurniturePlacement} from '../../src/shared/furnishingPlacement';
 import {placeObstacles} from '../../src/shared/locations';
-import {pointIsClear,findRoute} from '../../src/game/navigation';
+import {pairScenes} from '../society';
+import {pointIsClear,findRoute,segmentIsClear} from '../../src/game/navigation';
 import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
 import {PET_ROAM,PET_IDS} from '../../src/shared/pets';
 import {lawnAt,pavingCells} from '../../src/game/YardLandscape';
@@ -50,6 +51,22 @@ test('rear garden paths join the pergola and leave the perimeter and flowers cle
  for(const p of HOME_GARDEN_PATHS)assert.ok(pavingCells().some(c=>c.minX<=(p.minX+p.maxX)/2&&c.maxX>=(p.minX+p.maxX)/2&&c.minZ<=(p.minZ+p.maxZ)/2&&c.maxZ>=(p.minZ+p.maxZ)/2));
  const scene=new THREE.Scene();buildYard(scene);const beds=scene.getObjectByName('Rear garden flower borders');assert.ok(beds);
  let meshes=0;beds.traverse(o=>{if(o instanceof THREE.Mesh)meshes++;assert.equal(o.castShadow,false);assert.ok(!(o instanceof THREE.Light));});assert.ok(meshes<=4);
+});
+test('garden stroll follows both lanes from the eastern path to the pergola',()=>{
+ for(const installed of [false,true]){
+  const s=initialState();if(s.garden)s.garden.installed=installed;
+  const scenes=pairScenes(s,'vlad',{type:'together',action:'gardenWalk'});assert.ok(scenes);
+  const obs=placeObstacles('home',s.furnishing,undefined,installed);
+  for(const role of ['vlad','alina'] as const){
+   const h:NonNullable<ReturnType<typeof pairScenes>>['vlad']=scenes[role];let p:{x:number;z:number}=h.route.path.at(-1)??h.route.from;
+   assert.ok(Math.abs(p.x-19.1)<.5&&Math.abs(p.z-8.25)<.02);
+   let distance=0;
+   for(const q of h.pair!.stroll!){assert.ok(segmentIsClear(p,q,obs,HOME_FLOOR));distance+=Math.hypot(q.x-p.x,q.z-p.z);p=q;}
+   assert.ok(distance>30&&distance<50);
+   assert.ok(Math.abs(p.x-3.15)<.02&&Math.abs(p.z+10.25)<.5);
+  }
+  assert.notDeepEqual(scenes.vlad.pair!.stroll!.at(-1),scenes.alina.pair!.stroll!.at(-1));
+ }
 });
 test('pergola roof slats cut away only for an obstructed close view',()=>{
  const target={x:0,y:.8,z:-10.25};

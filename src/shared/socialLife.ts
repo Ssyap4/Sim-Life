@@ -131,6 +131,7 @@ const objects: readonly SocialActivity[] = [
   {id:'petFeed',title:'Наполнить миску вместе',group:'care',lines:['Проверим миску и насыплем корм, если она пустая?'],replies:['Посмотрю, есть ли место в миске.','Я побуду рядом, пока ты насыплешь корм.'],motion:'feed',seconds:6,object:'petFeed',memorable:true},
   {id:'petPet',title:'Уделить питомцу внимание',group:'care',lines:['Подойдём тихо? Пусть питомец сам решит, сколько внимания ему нужно.'],replies:['Я буду рядом и поглажу после тебя.','Можно немного понаблюдать, а потом подойти.'],motion:'pet',seconds:8,object:'petPet',memorable:true},
   {id:'petBrush',title:'Расчесать питомца вместе',group:'home',lines:['Подержишь внимание питомца, пока я возьму щётку?'],replies:['Да, побуду рядом с другой стороны.','Хорошо, поможем ему привыкнуть к щётке.'],motion:'pet',seconds:10,object:'petBrush',memorable:true},
+  {id:'gardenWalk',title:'Прогуляться по садовой аллее',group:'fun',lines:['Пройдём по дорожкам вокруг дома до перголы?'],replies:['Давай прогуляемся.','С удовольствием.'],motion:'stroll',seconds:32,object:'walk',memorable:true},
   {id:'walk',title:'Прогуляться вместе',group:'fun',lines:['Пройдёмся вместе? Выберем такой темп, чтобы было удобно обоим.'],replies:['Давай пройдём по дорожке.','Хочу немного свежего воздуха.'],motion:'stroll',seconds:22,object:'walk',memorable:true},
   {id:'parkSwing',title:'Отдохнуть на качелях вдвоём',group:'fun',lines:['Покачаемся вместе?'],replies:['Давай!','Хорошая идея.'],motion:'sitTalk',seconds:24,object:'parkSwing',memorable:true},
   {id:'parkBadminton',title:'Играть в бадминтон вдвоём',group:'fun',lines:['Поиграем с воланчиком?'],replies:['Хорошо, начинай.','Давай, посмотрим кто выиграет.'],motion:'badminton',seconds:BADMINTON_SECONDS,object:'parkBadminton',memorable:true},
@@ -463,6 +464,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if(name==='resortMedia')return !individual&&resortMedia(a.id)?.paired&&resortAccess(state,from)&&resortAccess(state,to)?undefined:'Нужны два гостя с действующей арендой';
   if(name==='lakeTalk')return !individual&&lakeTalkStation(state,from)?undefined:'Оба игрока должны быть рядом с одним горящим костром';
   if(name==='venue')return isVenueGame(a.id)?venueDenial(state,a.id,individual):'Неизвестная игра';
+  if(a.id==='gardenWalk'&&(individual||place!=='home'))return 'Для прогулки по саду нужно согласие второго игрока дома';
   if (name==='walk'&&place!=='home'&&place!=='park') return 'Для прогулки нужен двор или парк';
   if((name==='parkBadminton'||name==='parkSwing'||name==='parkTalk'||name==='picnic')&&place!=='park')return 'Это занятие доступно в парке';
   if(name==='parkTalk'&&!['park-swing','park-picnic'].some(id=>[from,to].every(r=>{const s=stationById('park',id)!,p=approachFor(s,r),c=state.characters[r];return c.pose==='sit'&&Math.hypot(p.x-c.x,p.z-c.z)<.28;})))return 'Сядьте вместе на качели или у пледа';

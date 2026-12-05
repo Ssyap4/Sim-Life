@@ -56,7 +56,7 @@ export const FAMILY_EVENT_ACTIONS:Record<FamilyEvent124,readonly string[]> = {
  supportAlina:["sofaTalk","listen","nearTalk:listen","comfortHug","sofaMassage"],
  celebrateWork:["smallVictory","nearTalk:smallVictory","proud","highFive","teaTogether"],
  sharedBreakfast:["breakfastCare","breakfastBed","eat","takeout"],
- freshAirTogether:["walk","yardRest","parkRest"],
+ freshAirTogether:["walk","gardenWalk","yardRest","pergolaTogether","parkRest"],
  petFamilyTime:["petPlay","petPet","petBrush"],
  quietReading:["read"],
  homeTeam:["dishes","unpack"],
