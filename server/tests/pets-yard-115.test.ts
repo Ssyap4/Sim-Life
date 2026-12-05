@@ -1,3 +1,4 @@
+import {isOutdoorHomePoint} from '../../src/shared/home';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -35,7 +36,7 @@ test('natural life tick coordinates a meeting from separate indoor starts then r
 });
 test('new veranda points are actual reachable unobstructed locations',()=>{
  const {s}=ready(),g=petNavigationGeometry(placeObstacles('home',s.furnishing),floorFor('home'));
- for(const p of PET_ROAM.slice(27)){assert.ok(pointIsClear(p,g.obstacles,g.floor),JSON.stringify(p));assert.ok(p.z>HOUSE_ENTRY.z);}
+ for(const p of PET_ROAM.slice(27)){assert.ok(pointIsClear(p,g.obstacles,g.floor),JSON.stringify(p));assert.ok(isOutdoorHomePoint(p));}
 });
 test('dog toilet is an outdoor route, holds until the animation has time to play and restores bladder once',()=>{
  const {s,minute}=ready();const dog=s.pets.verdell;dog.bladder=40;

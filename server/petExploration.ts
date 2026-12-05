@@ -1,6 +1,6 @@
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import {PET_ROAM,type PetId} from '../src/shared/pets';
-import {HOUSE_ENTRY} from '../src/shared/home';
+import {isOutdoorHomePoint} from '../src/shared/home';
 import {planPetRoute,petNavigationGeometry} from '../src/game/PetNavigation';
 import {pointIsClear,type FloorPoint,type WalkRoute} from '../src/game/navigation';
 
@@ -20,7 +20,7 @@ export function extendPetWander(id:PetId,route:WalkRoute,target:number,geometry:
  for(let leg=0;leg<count;leg++){
   const candidates=PET_ROAM.map((p,i)=>({p,i,d:Math.hypot(p.x-last.x,p.z-last.z)}))
    .filter(({p,i,d})=>!visited.has(i)&&d>=1.15&&d<=4.2&&
-    (p.z>HOUSE_ENTRY.z)===(last.z>HOUSE_ENTRY.z)&&(!shelter||p.z<=HOUSE_ENTRY.z)&&
+    isOutdoorHomePoint(p)===isOutdoorHomePoint(last)&&(!shelter||!isOutdoorHomePoint(p))&&
     Math.hypot(p.x-other.x,p.z-other.z)>.85&&pointIsClear(p,geometry.obstacles,geometry.floor))
    .sort((a,b)=>a.d-b.d).slice(0,5);
   if(!candidates.length)break;

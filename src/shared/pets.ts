@@ -126,9 +126,9 @@ export const PETS = {
 // Spacious, deliberate resting/sniffing spots. Avoid walls, tight door
 // edges, kitchen furniture and shared household work positions.
 export const PET_ROAM = [
-  { x: -2.90, z: 3.34 }, { x: -6.26, z: -3.71 }, { x: -.25, z: 1.32 },
+  { x: -2.90, z: 3.34 }, { x: -6.26, z: -3.71 }, { x: .20, z: 1.32 },
   { x: .17, z: -.47 }, { x: -1.70, z: 4.00 }, { x: 1.12, z: 1.84 }, { x: 7.65, z: -3.72 },
-  { x: -2.70, z: 8.20 }, { x: -3.65, z: 9.55 }, { x: -.96, z: 10.28 }, { x: 1.40, z: 8.85 },
+  { x: -2.70, z: 9.18 }, { x: -3.65, z: 9.55 }, { x: -.96, z: 10.28 }, { x: 1.40, z: 8.85 },
   {x:3.2,z:8.1},{x:4.65,z:9.35},{x:6.85,z:8.1},{x:4.75,z:6.2},
   // Append only: existing persisted target indices remain valid.
   {x:-.08,z:-5.03},{x:1.08,z:-4.86},{x:-1.25,z:-4.86},
@@ -136,7 +136,9 @@ export const PET_ROAM = [
   {x:-4.4,z:8.7},{x:2.7,z:6.7},{x:.5,z:9.5},
   {x:3.8,z:10.1},{x:-3.1,z:10.4},{x:7.3,z:6.9},
   // Veranda perimeter: keep saved indices stable and leave the entrance clear.
-  {x:-4.5,z:7.65},{x:-4.5,z:8.05},{x:-2.65,z:8.05},{x:-.65,z:7.05},{x:-.65,z:8.5},
+  {x:-4.5,z:7.65},{x:-4.5,z:8.05},{x:-2.65,z:9.55},{x:-.65,z:7.05},{x:-.65,z:8.5},
+  // New rear garden destinations, appended to preserve saved target IDs.
+  {x:-3.15,z:-10.25},{x:3.15,z:-10.25},
 ] as const;
 
 export function petApproach(position: FloorPoint, obstacles: readonly FloorRect[], floor: FloorRect) {

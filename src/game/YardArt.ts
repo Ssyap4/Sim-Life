@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {freezeLocalTransforms} from './StaticTransforms';
 import { GRILL_RECIPES, type RecipeId } from '../shared/food';
-import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, furniturePosition } from '../shared/home';
+import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, HOME_VERANDA, HOME_PERGOLA, furniturePosition } from '../shared/home';
 import { batchRigidParts, colors as C, cube, drum, finish, orb, paintedMap, plane, softCube, type XYZ } from './ArtKit';
 
 import {seasonalMaterial} from './SeasonalPalette';
@@ -135,6 +135,15 @@ function grillAndTable() {
   for(const dx of [-.98,.98])shape(table,[.12,.19,.56],[dx,.64,.75],0x454947,softCube,true,'metal');
   for (const dx of [-.71, .71])
     shape(table, [.102, .433, .18], [dx, .225, .80], C.walnut, softCube, true, 'wood');
+  // Matching two-place bench opposite the hosts; separate back and cushions.
+  const guestBench=new THREE.Group();guestBench.name='Veranda guest bench';guestBench.rotation.y=Math.PI;table.add(guestBench);
+  shape(guestBench,[2.04,.17,.62],[0,.39,.75],0x3e4543,softCube,true,'metal');
+  for(const dx of [-.47,.47]){
+    shape(guestBench,[.94,.13,.54],[dx,.456,.72],0x879a90,softCube,true,'fabric');
+    shape(guestBench,[.94,.49,.19],[dx,.76,.98],0xa7b8ac,softCube,true,'fabric');
+  }
+  for(const dx of [-.98,.98])shape(guestBench,[.12,.19,.56],[dx,.64,.75],0x454947,softCube,true,'metal');
+  for(const dx of [-.71,.71])shape(guestBench,[.102,.433,.18],[dx,.225,.80],C.walnut,softCube,true,'wood');
   // No fabric runner or accessories in the serving area.
   // Floor hookah, inspired by a dark metal stem and smoked glass silhouette.
   const hookah=new THREE.Group();hookah.name='Lounge floor hookah';hookah.position.set(LOUNGE_HOOKAH_BASE.x,0,LOUNGE_HOOKAH_BASE.z);
@@ -269,16 +278,43 @@ function eveningGarden(parent:THREE.Group){
   if(glow){const material=new THREE.MeshBasicMaterial({map:glow,transparent:true,depthWrite:false});const positions:number[]=[],uvs:number[]=[],indices:number[]=[];for(const [x,z] of [[.48,6.15],[.48,10.95],[-4.95,8.15],...YARD_WARM_LAMPS.map(p=>[p.x*.87,p.z])]){const j=positions.length/3;positions.push(x-1.05,.017,z-1.05,x+1.05,.017,z-1.05,x+1.05,.017,z+1.05,x-1.05,.017,z+1.05);uvs.push(0,0,1,0,1,1,0,1);indices.push(j,j+2,j+1,j,j+3,j+2);}const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geo.setAttribute('uv',new THREE.Float32BufferAttribute(uvs,2));geo.setIndex(indices);const mesh=new THREE.Mesh(geo,material);mesh.raycast=()=>{};night.add(mesh);}
   // Warm white ambience after dusk: baked pool and emissive strips, no shadow lights.
   const warm=paintedMap('lounge-warm-pool-v3',128,128,ctx=>{const g=ctx.createRadialGradient(64,64,5,64,64,64);g.addColorStop(0,'rgba(255,222,167,.62)');g.addColorStop(.55,'rgba(255,199,123,.32)');g.addColorStop(1,'rgba(255,199,123,0)');ctx.fillStyle=g;ctx.fillRect(0,0,128,128);});
-  if(warm){const pool=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({map:warm,transparent:true,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.scale.set(4.5,3.0,1);pool.position.set(-3.38,.023,6.77);pool.raycast=()=>{};night.add(pool);}
+  if(warm){const pool=new THREE.Mesh(plane,new THREE.MeshBasicMaterial({map:warm,transparent:true,depthWrite:false}));pool.rotation.x=-Math.PI/2;pool.scale.set(4.5,HOME_VERANDA.depth,1);pool.position.set(HOME_VERANDA.x,.023,HOME_VERANDA.z);pool.raycast=()=>{};night.add(pool);}
   const stripMat=new THREE.MeshBasicMaterial({color:0xffdfac}),strips=new THREE.Group();
-  for(const z of [5.29,8.15]){const strip=new THREE.Mesh(cube,stripMat);strip.name='Warm evening strip';strip.position.set(-3.38,2.40,z);strip.scale.set(4.50,.022,.028);strips.add(strip);}
-  for(const x of [-5.65,-1.11]){const strip=new THREE.Mesh(cube,stripMat);strip.position.set(x,2.40,6.72);strip.scale.set(.028,.022,2.86);strips.add(strip);}
+  for(const z of [HOME_VERANDA.back+.02,HOME_VERANDA.front-.02]){const strip=new THREE.Mesh(cube,stripMat);strip.name='Warm evening strip';strip.position.set(-3.38,2.40,z);strip.scale.set(4.50,.022,.028);strips.add(strip);}
+  for(const x of [-5.65,-1.11]){const strip=new THREE.Mesh(cube,stripMat);strip.position.set(x,2.40,HOME_VERANDA.z);strip.scale.set(.028,.022,HOME_VERANDA.depth-.09);strips.add(strip);}
   batchRigidParts(strips);for(const strip of [...strips.children]){strip.name='Warm evening strip';strip.raycast=()=>{};night.add(strip);}
   const glowCore=new THREE.MeshBasicMaterial({color:0xffd49a});
   const glass=new THREE.InstancedMesh(softCube,glowCore,YARD_WARM_LAMPS.length);glass.name='Lit lantern glass';glass.raycast=()=>{};const transform=new THREE.Object3D();
   for(const [i,p] of YARD_WARM_LAMPS.entries()){transform.position.set(p.x,1.24,p.z);transform.scale.set(.234,.286,.234);transform.updateMatrix();glass.setMatrixAt(i,transform.matrix);}
   glass.computeBoundingSphere();night.add(glass);
   parent.add(night);return night;
+}
+
+/** Four real seat surfaces, open side approaches and a lightweight slatted roof. */
+export function buildHomePergola(){
+  const p=HOME_PERGOLA,g=new THREE.Group();g.name='Home garden pergola';g.position.set(p.x,0,p.z);
+  const wood=0x9b7757,trim=0x494744;
+  shape(g,[p.width,.035,p.depth],[0,-.013,0],wood,cube,false,'wood');
+  for(let i=0;i<24;i++)shape(g,[.194,.012,p.depth-.08],[-2.3+i*.2,.011,0],i%3===0?0xc1a080:0xb2916f,cube,false,'wood');
+  for(const x of [-2.18,2.18])for(const z of [-1.50,1.50]){
+    shape(g,[.17,2.62,.17],[x,1.31,z],wood,cube,false,'wood');
+    shape(g,[.24,.12,.24],[x,.06,z],trim,cube,false,'metal');
+  }
+  for(const z of [-1.50,1.50])shape(g,[4.62,.18,.18],[0,2.62,z],wood,cube,false,'wood');
+  for(const x of [-2.18,2.18])shape(g,[.18,.18,3.30],[x,2.62,0],wood,cube,false,'wood');
+  for(let i=0;i<13;i++)shape(g,[.105,.105,3.44],[-2.18+i*4.36/12,2.77,0],wood,cube,false,'wood');
+  for(const side of [-1,1]){
+    const seat=new THREE.Group();seat.name='Pergola two-seat sofa';seat.position.z=side*1.08;seat.rotation.y=side===1?0:Math.PI;g.add(seat);
+    shape(seat,[2.10,.28,.82],[0,.28,.03],trim,softCube,false,'metal');
+    for(const x of [-.56,.56]){
+      shape(seat,[1.02,.16,.68],[x,.45,0],0x81958a,softCube,false,'fabric');
+      shape(seat,[1.02,.50,.17],[x,.76,.35],0x9aaca0,softCube,false,'fabric');
+    }
+    for(const x of [-1.11,1.11])shape(seat,[.15,.42,.83],[x,.54,.04],wood,softCube,false,'wood');
+  }
+  shape(g,[.99,.065,.66],[0,.49,0],0xd4c0a3,softCube,false,'wood');
+  for(const x of [-.36,.36])for(const z of [-.22,.22])shape(g,[.065,.45,.065],[x,.235,z],trim,cube,false,'metal');
+  g.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});batchRigidParts(g,true);return g;
 }
 
 export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
@@ -334,17 +370,17 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
 
   // Built-in lounge: timber deck and slim transparent canopy.
   // No ground posts in the existing grill, seating or pet routes.
-  shape(yard,[4.78,.036,3.04],[-3.38,-.012,6.77],0xab8863,cube,false,'wood');
-  for(let i=0;i<24;i++)shape(yard,[.188,.009,3.0],[-5.62+i*.19,.012,6.77],i%3===0?0xc0a17b:0xb69a78,cube,false,'wood');
+  shape(yard,[HOME_VERANDA.width,.036,HOME_VERANDA.depth],[HOME_VERANDA.x,-.012,HOME_VERANDA.z],0xab8863,cube,false,'wood');
+  for(let i=0;i<24;i++)shape(yard,[.188,.009,HOME_VERANDA.depth-.04],[-5.62+i*.19,.012,HOME_VERANDA.z],i%3===0?0xc0a17b:0xb69a78,cube,false,'wood');
   const canopy=new THREE.Group();canopy.name='Lounge glass canopy';
   const graphite=0x42494b;
   for(const x of [-5.65,-1.11])shape(canopy,[.065,2.42,.065],[x,1.21,5.27],graphite,cube,false,'metal');
-  for(const z of [5.27,8.17])shape(canopy,[4.64,.055,.055],[-3.38,2.46,z],graphite,cube,false,'metal');
-  for(const x of [-5.65,-1.11])shape(canopy,[.055,.065,2.95],[x,2.46,6.72],graphite,cube,false,'metal');
+  for(const z of [HOME_VERANDA.back,HOME_VERANDA.front])shape(canopy,[4.64,.055,.055],[-3.38,2.46,z],graphite,cube,false,'metal');
+  for(const x of [-5.65,-1.11])shape(canopy,[.055,.065,HOME_VERANDA.depth],[x,2.46,HOME_VERANDA.z],graphite,cube,false,'metal');
   // Single lightweight pane, no reflection/refraction or shadow pass.
-  const glass=new THREE.Mesh(new THREE.PlaneGeometry(4.51,2.86),new THREE.MeshBasicMaterial({color:0xc2dde2,transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
-  glass.name='Lounge transparent roof';glass.rotation.x=-Math.PI/2;glass.position.set(-3.38,2.475,6.72);glass.castShadow=false;glass.receiveShadow=false;glass.raycast=()=>{};canopy.add(glass);
-  for(const x of [-4.14,-2.62]){const seam=shape(canopy,[.013,.018,2.86],[x,2.476,6.72],0xb6c4c6,cube,false,'metal');seam.material=new THREE.MeshStandardMaterial({color:0xb6c4c6,transparent:true,opacity:.25,depthWrite:false,roughness:.65});}
+  const glass=new THREE.Mesh(new THREE.PlaneGeometry(4.51,HOME_VERANDA.depth-.09),new THREE.MeshBasicMaterial({color:0xc2dde2,transparent:true,opacity:.085,depthWrite:false,side:THREE.DoubleSide,forceSinglePass:true}));
+  glass.name='Lounge transparent roof';glass.rotation.x=-Math.PI/2;glass.position.set(HOME_VERANDA.x,2.475,HOME_VERANDA.z);glass.castShadow=false;glass.receiveShadow=false;glass.raycast=()=>{};canopy.add(glass);
+  for(const x of [-4.14,-2.62]){const seam=shape(canopy,[.013,.018,HOME_VERANDA.depth-.09],[x,2.476,HOME_VERANDA.z],0xb6c4c6,cube,false,'metal');seam.material=new THREE.MeshStandardMaterial({color:0xb6c4c6,transparent:true,opacity:.25,depthWrite:false,roughness:.65});}
   canopy.traverse(o=>{o.raycast=()=>{};});batchRigidParts(canopy,true);yard.add(canopy);
   // Two compact planters beside the barbecue pad, outside the walking lane.
   const shrubs=new PlantBatch();
@@ -359,6 +395,7 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   // and grill effects below retain their live transforms.
   freezeLocalTransforms(yard);
   scene.add(yard);
+  const pergola=buildHomePergola();freezeLocalTransforms(pergola);yard.add(pergola);
   const furniture = grillAndTable();
   // Smoke and ember FX are visual-only overlays. Detach them from the
   // clickable grill: this preserves the established static furniture mesh

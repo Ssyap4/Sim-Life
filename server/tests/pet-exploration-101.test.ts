@@ -2,16 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {PET_ROAM,PET_IDS} from '../../src/shared/pets';
-import {HOUSE_ENTRY,HOME_FLOOR} from '../../src/shared/home';
+import {HOME_FLOOR,isOutdoorHomePoint} from '../../src/shared/home';
 import {placeObstacles} from '../../src/shared/locations';
 import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
 import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createPetReturnTracker,extendPetWander,petRouteDistance} from '../petExploration';
 import {runPetRoutines} from '../pets';
 
-test('all seventeen appended patrol destinations are physically reachable in the starter house without greenhouse',()=>{
+test('all nineteen appended patrol destinations are physically reachable in the starter house without greenhouse',()=>{
  const s=initialState(),g=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,false),HOME_FLOOR);
- assert.equal(PET_ROAM.length,32);
+ assert.equal(PET_ROAM.length,34);
  for(let i=15;i<PET_ROAM.length;i++){
   const p=PET_ROAM[i];assert.ok(pointIsClear(p,g.obstacles,g.floor),'blocked '+i);
   for(const id of PET_IDS){const r=planPetRoute(s.pets[id].position,p,g);assert.ok(r,'no route '+i);const end=r.path.at(-1)??r.from;assert.ok(Math.hypot(end.x-p.x,end.z-p.z)<.035,'snapped '+i);}
@@ -31,7 +31,7 @@ test('multi-stop circuits remain collision-free, bounded, and do not revisit the
   let prev=extended.route.from;
   for(const p of extended.route.path){assert.ok(segmentIsClear(prev,p,g.obstacles,g.floor));prev=p;}
   assert.deepEqual(prev,extended.goal);
-  assert.ok(extended.stops.every(i=>(PET_ROAM[i].z>HOUSE_ENTRY.z)===(point.z>HOUSE_ENTRY.z)));
+  assert.ok(extended.stops.every(i=>isOutdoorHomePoint(PET_ROAM[i])===isOutdoorHomePoint(point)));
  }
 });
 

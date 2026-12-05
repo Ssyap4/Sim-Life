@@ -2,6 +2,10 @@ import type { FloorRect } from '../game/navigation';
 
 export const HOUSE_ENTRY = { x: .48, z: 5.17, width: 2.42 };
 export const HOUSE = { minX: -9.50, maxX: 9.50, minZ: -7.58, maxZ: HOUSE_ENTRY.z };
+/** Both the original house and east wing share the same exterior rectangle. */
+export function isOutdoorHomePoint(p:{x:number;z:number}):boolean {
+  return p.x<HOUSE.minX||p.x>HOUSE_WING.maxX||p.z<HOUSE.minZ||p.z>HOUSE.maxZ;
+}
 export const WEST_WALL = -4.35;
 export const EAST_WALL = 4.95;
 export const BEDROOM_END = -1.35;
@@ -109,7 +113,7 @@ export const HOME_PLACEMENTS = {
   bookcase: { x: 8.97, z: -4.49 },
   officeChair: { x: 6.47, z: -2.84 },
   grill: { x: -4.72, z: 6.49 },
-  yardTable: { x: -2.68, z: 6.43 },
+  yardTable: { x: -2.68, z: 7.30 },
 } as const;
 
 export const BATH_FIXTURES = {
@@ -136,7 +140,27 @@ export function homeSeat(id: import('./homeLife').HomeSeat, role: import('./prot
   return { position: {x:p.x+x,y,z:p.z+z}, yaw, approach: {x:p.x+approachX,z:p.z+approachZ} };
 }
 
+/** Physical guest anchors; no visit/session is created by these coordinates. */
+export function homeGuestSeats(id:'table'|'sofa'|'yardTable',layout?:HomeLayout) {
+  const p=furniturePosition(id,layout);
+  return [-1,1].map(side=>id==='table'?
+    {position:{x:p.x,z:p.z+side*1.14},seatTop:.5575,yaw:side===1?Math.PI:0,
+      approach:{x:p.x,z:p.z+side*1.94}}:
+    id==='yardTable'?{position:{x:p.x+side*.57,z:p.z-.72},seatTop:.521,yaw:0,
+      approach:{x:p.x+side*.57,z:p.z-1.48}}:
+    {position:{x:p.x+side*1.38,z:p.z-.27},seatTop:.849,yaw:Math.PI,
+      approach:{x:p.x+side*1.38,z:p.z-1.10}});
+}
+
 export const DINING_TOP = .86;
+// Rear reserve lawn: outside the buildable front yard, greenhouse and parking.
+export const HOME_PERGOLA={x:0,z:-10.25,width:4.8,depth:3.5} as const;
+export const HOME_PERGOLA_SEATS=[-1,1].flatMap(side=>[-1,1].map(column=>({
+  position:{x:HOME_PERGOLA.x+column*.56,z:HOME_PERGOLA.z+side*1.08},
+  seatTop:.53,yaw:side===1?Math.PI:0,
+  approach:{x:HOME_PERGOLA.x+column*1.86,z:HOME_PERGOLA.z+side*.46}
+})));
+export const HOME_VERANDA={x:-3.38,z:7.40,width:4.78,depth:4.30,back:5.27,front:9.53} as const;
 export const LOUNGE_HOOKAH_BASE={x:HOME_PLACEMENTS.yardTable.x+1.26,z:HOME_PLACEMENTS.yardTable.z+.04};
 export const LOUNGE_HOOKAH={...LOUNGE_HOOKAH_BASE,y:.32};
 
@@ -147,15 +171,15 @@ export function homeFootprint(center: { x: number; z: number },
 }
 
 const movableBounds = {
-  sofa: [-1.34, 1.34, -.53621, .60],
+  sofa: [-1.84, 1.84, -.53621, .60],
   bed: [-1.34, 1.34, -1.38, 1.35],
   desk: [-1.125, 1.125, -.49, 1.46],
   tv: [-.96, .96, -.275, .284],
-  table: [-1.36, 1.36, -.62, .62],
+  table: [-1.36, 1.36, -1.48, 1.48],
   bookcase: [-.44, .44, -1.02, 1.02],
   officeChair: [-.56, .52, -.64, .64],
   grill: [-.60, .60, -.45, .47],
-  yardTable: [-1.04, 1.04, -.46, 1.09],
+  yardTable: [-1.04, 1.04, -1.09, 1.09],
 } as const;
 export type HomeFurnitureId = keyof typeof movableBounds;
 export type HomeLayout = Partial<Record<HomeFurnitureId, { x: number; z: number }>>;
@@ -204,7 +228,14 @@ export const HOME_YARD = {
   planter: { x: -5.73, z: 8.15 },
 };
 
+export const HOME_PERGOLA_OBSTACLES=[
+  ...[-1,1].flatMap(side=>[-1,1].map(column=>homeFootprint(
+    {x:HOME_PERGOLA.x+column*2.18,z:HOME_PERGOLA.z+side*1.50},-.34,.34,-.34,.34))),
+  ...[-1,1].map(side=>homeFootprint({x:HOME_PERGOLA.x,z:HOME_PERGOLA.z+side*1.08},-1.30,1.30,-.60,.60)),
+  homeFootprint(HOME_PERGOLA,-.72,.72,-.55,.55),
+];
 export const HOME_STRUCTURE_OBSTACLES = [
+  ...HOME_PERGOLA_OBSTACLES,
   ...HOME_WALLS.map(wall => ({
     minX: wall.minX - ACTOR_CLEARANCE, maxX: wall.maxX + ACTOR_CLEARANCE,
     minZ: wall.minZ - ACTOR_CLEARANCE, maxZ: wall.maxZ + ACTOR_CLEARANCE,
@@ -249,4 +280,4 @@ export type BathFixture = keyof typeof BATH_FIXTURES;
 export type HomeLeisure = 'tv' | 'computer' | 'verdell' | 'simba' | 'chat' | 'stroll';
 /** The server selects the furniture; the client must not guess from proximity. */
 export type HomeLeisureRoute = import('../game/navigation').WalkRoute & {furnitureId?:number};
-export const HOME_STROLL_STOPS = [{x:-2.8,z:9.0},{x:2.65,z:8.0},{x:4.65,z:9.35},{x:6.85,z:8.10}] as const;
+export const HOME_STROLL_STOPS = [{x:-2.8,z:9.0},{x:2.65,z:8.0},{x:4.65,z:9.35},{x:6.85,z:8.10},{x:3.15,z:-10.25},{x:-3.15,z:-10.25}] as const;

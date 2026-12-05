@@ -13,7 +13,7 @@ export type DiningSurface={
 };
 export function diningSurface(state:Pick<GameState,'furnishing'>):DiningSurface{
   if(!state.furnishing.soldFixtures?.includes('table'))
-    return {kind:'starter',...HOME_PLACEMENTS.table,height:DINING_TOP,width:1.72,depth:.93,rotation:0};
+    return {kind:'starter',...HOME_PLACEMENTS.table,height:DINING_TOP,width:1.40,depth:1.68,rotation:0};
   const found=state.furnishing.placed
     .filter(item=>{const itemInfo=FURNITURE_BY_ID.get(item.sku);
       return itemInfo?.shape==='table'&&itemInfo.height>=.63;})

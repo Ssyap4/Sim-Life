@@ -94,28 +94,28 @@ function pillow(parent: THREE.Group, position: XYZ, color: number, angle: number
 function makeSofa(): THREE.Group {
   const sofa = group(HOME_PLACEMENTS.sofa.x, HOME_PLACEMENTS.sofa.z);
   // A recessed timber plinth makes the upholstery read as one suspended frame.
-  part(sofa, [2.36, 0.23, 0.87], [0, 0.155, 0.02], C.woodDark, 'soft', true, 'wood');
-  part(sofa, [2.64, 0.35, 1.08], [0, 0.42, 0.024], C.mossDark, cushionGeometry, true);
-  const back = part(sofa, [2.58, 0.29, 0.83], [0, 0.87, 0.407], C.moss, cushionGeometry, true);
+  part(sofa, [3.36, 0.23, 0.87], [0, 0.155, 0.02], C.woodDark, 'soft', true, 'wood');
+  part(sofa, [3.62, 0.35, 1.08], [0, 0.42, 0.024], C.mossDark, cushionGeometry, true);
+  const back = part(sofa, [3.56, 0.29, 0.83], [0, 0.87, 0.407], C.moss, cushionGeometry, true);
   back.rotation.x = Math.PI / 2 + 0.10;
-  for (const x of [-1.15, 1.15]) {
+  for (const x of [-1.65, 1.65]) {
     part(sofa, [0.37, 0.52, 1.08], [x, 0.61, 0.01], C.moss, cushionGeometry, true);
   }
-  for (const x of [-0.498, 0.498]) {
-    part(sofa, [0.984, 0.25, 0.82], [x, 0.724, -0.105], 0x709181, cushionGeometry, true);
-    const pad = part(sofa, [0.99, 0.22, 0.53], [x, 0.96, 0.274], 0x5c8274, cushionGeometry, true);
+  for (const x of [-1.38, -.46, .46, 1.38]) {
+    part(sofa, [.90, 0.25, 0.82], [x, 0.724, -0.105], 0x709181, cushionGeometry, true);
+    const pad = part(sofa, [.91, 0.22, 0.53], [x, 0.96, 0.274], 0x5c8274, cushionGeometry, true);
     pad.rotation.x = Math.PI / 2 + 0.16;
   }
   // Recessed front upholstery piping; no seat height or footprint change.
-  for(const x of [-.498,.498])part(sofa,[.84,.018,.022],[x,.685,-.487],0x41665a,'square');
+  for(const x of [-1.38,-.46,.46,1.38])part(sofa,[.84,.018,.022],[x,.685,-.487],0x41665a,'square');
   // Tailored arm-front inset and restrained welt seam; no changes to seats.
   for(const x of [-1.15,1.15]){
     part(sofa,[.27,.27,.012],[x,.63,-.523],0x63877a,'soft',false,'fabric');
     for(const edge of [-.119,.119])
       part(sofa,[.014,.23,.010],[x+edge,.63,-.533],0x41665a,'square');
   }
-  pillow(sofa, [-0.83, 0.96, -0.08], C.linen, -0.30);
-  pillow(sofa, [0.84, 0.98, -0.085], C.terracotta, 0.27);
+  pillow(sofa, [-1.56, 1.03, .25], C.linen, -0.30);
+  pillow(sofa, [1.56, 1.03, .25], C.terracotta, 0.27);
   return sofa;
 }
 
@@ -383,11 +383,11 @@ function makeTv(): THREE.Group {
 function makeDiningTable(): THREE.Group {
   const table = group(HOME_PLACEMENTS.table.x, HOME_PLACEMENTS.table.z);
   // Smoked tempered glass: inexpensive glossy dark glass, no transmission pass.
-  const glass=part(table,[1.40,.075,1.14],[0,DINING_TOP-.0375,0],0x25383c,'soft',true,'ceramic');
+  const glass=part(table,[1.40,.075,1.68],[0,DINING_TOP-.0375,0],0x25383c,'soft',true,'ceramic');
   glass.material=new THREE.MeshPhysicalMaterial({color:0x25383c,roughness:.19,metalness:.06,clearcoat:.78,clearcoatRoughness:.19,transparent:true,opacity:.89,depthWrite:true});
-  part(table,[1.18,.070,.91],[0,DINING_TOP-.109,0],0x343f40,'soft',false,'metal');
-  for(const side of [-1,1])part(table,[1.26,.012,.018],[0,DINING_TOP-.034,side*.555],0x607779,'square',false,'metal');
-  for (const x of [-.55, .55]) for (const z of [-.41, .41]) {
+  part(table,[1.18,.070,1.45],[0,DINING_TOP-.109,0],0x343f40,'soft',false,'metal');
+  for(const side of [-1,1])part(table,[1.26,.012,.018],[0,DINING_TOP-.034,side*.825],0x607779,'square',false,'metal');
+  for (const x of [-.55, .55]) for (const z of [-.68, .68]) {
     part(table, [.085, .70, .085], [x, .36, z], 0x30383b, 'soft', true, 'metal');
   }
   for (const side of [-1, 1]) {
@@ -400,6 +400,18 @@ function makeDiningTable(): THREE.Group {
       part(table, [.07, .91, .07], [back, .46, z], C.woodDark, 'soft', false, 'wood');
     }
     part(table, [.08, .23, .57], [back, .83, 0], C.wood, 'soft', true, 'wood');
+  }
+  // Two additional end chairs, with the same seat height as the existing pair.
+  for(const side of [-1,1]){
+    const chair=new THREE.Group();chair.name='Guest dining chair';
+    chair.position.z=side*1.14;chair.rotation.y=-side*Math.PI/2;table.add(chair);
+    part(chair,[.60,.10,.63],[0,.45,0],C.wood,'soft',true,'wood');
+    part(chair,[.53,.075,.55],[-.015,.52,0],C.paleSage,cushionGeometry);
+    for(const z of [-.235,.235]){
+      part(chair,[.066,.43,.066],[-.23,.22,z],C.woodDark,'soft',false,'wood');
+      part(chair,[.07,.91,.07],[.28,.46,z],C.woodDark,'soft',false,'wood');
+    }
+    part(chair,[.08,.23,.57],[.28,.83,0],C.wood,'soft',true,'wood');
   }
   // Bare glass surface keeps the existing plate and food anchors unobstructed.
   return table;

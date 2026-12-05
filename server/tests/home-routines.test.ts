@@ -9,6 +9,7 @@ import { runPetRoutines } from '../pets';
 import { openServerFiles } from '../storage';
 import { HOUSE_ENTRY } from '../../src/shared/home';
 import { floorFor, placeObstacles } from '../../src/shared/locations';
+import {isOutdoorHomePoint} from '../../src/shared/home';
 import { PETS, PET_IDS, PET_ROAM, petDestination } from '../../src/shared/pets';
 import { initialState } from '../../src/shared/protocol';
 import { findRoute, pointIsClear, sampleWalk } from '../../src/game/navigation';
@@ -58,7 +59,7 @@ test('Both pets walk out to the lawn on shared persistent routes', () => {
       assert.equal(routine?.kind, 'wander');
       assert.ok(routine && routine.route.from.z < HOUSE_ENTRY.z);
       const lawn = sampleWalk(routine.route, 100).from;
-      assert.ok(lawn.z > HOUSE_ENTRY.z);
+      assert.ok(isOutdoorHomePoint(lawn));
       // They both reach the lawn, without claiming the very same patch.
       assert.deepEqual(lawn, PET_ROAM[routine.target]);
     }

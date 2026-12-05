@@ -1,0 +1,50 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as THREE from 'three';
+import {HOME_FLOOR, HOME_PERGOLA, HOME_PERGOLA_SEATS, HOME_VERANDA, homeSeat, homeGuestSeats, isOutdoorHomePoint} from '../../src/shared/home';
+import {initialState} from '../../src/shared/protocol';
+import {placeObstacles} from '../../src/shared/locations';
+import {pointIsClear,findRoute} from '../../src/game/navigation';
+import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
+import {PET_ROAM,PET_IDS} from '../../src/shared/pets';
+import {buildYard} from '../../src/game/YardArt';
+import {buildHolidayGarlands} from '../../src/game/HolidayArt';
+import {buildFurniture} from '../../src/game/InteriorArt';
+test('four independent furniture approaches and all pergola approaches are reachable with and without greenhouse',()=>{
+ const s=initialState();
+ for(const garden of [false,true]){
+  const obs=placeObstacles('home',s.furnishing,undefined,garden);
+  for(const id of ['table','sofa','yardTable'] as const){
+   const seats=[...(['vlad','alina'] as const).map(role=>homeSeat(id,role)),...homeGuestSeats(id)];
+   assert.equal(new Set(seats.map(p=>JSON.stringify(p.position))).size,4);
+   for(const role of ['vlad','alina'] as const)for(const p of seats){
+    assert.ok(pointIsClear(p.approach,obs,HOME_FLOOR),JSON.stringify({id,p}));
+    assert.ok(findRoute(s.characters[role],p.approach,obs,HOME_FLOOR),JSON.stringify({id,p}));
+   }
+  }
+  for(const p of HOME_PERGOLA_SEATS){
+   assert.ok(pointIsClear(p.approach,obs,HOME_FLOOR));
+   for(const role of ['vlad','alina'] as const)assert.ok(findRoute(s.characters[role],p.approach,obs,HOME_FLOOR));
+  }
+  const geo=petNavigationGeometry(obs,HOME_FLOOR);
+  for(const p of PET_ROAM.slice(-2)){
+   assert.ok(isOutdoorHomePoint(p));assert.ok(pointIsClear(p,geo.obstacles,geo.floor));
+   for(const id of PET_IDS){const route=planPetRoute(s.pets[id].position,p,geo);assert.ok(route);assert.ok(Math.hypot(route.path.at(-1)!.x-p.x,route.path.at(-1)!.z-p.z)<.03);}
+  }
+ }
+});
+test('new seat surfaces and holiday garland agree with actual art and no dynamic lights',()=>{
+ const scene=new THREE.Scene(),yard=buildYard(scene),items=new Map<string,THREE.Group>();buildFurniture((id,group)=>{items.set(id,group);scene.add(group);});
+ scene.updateMatrixWorld(true);
+ const pergola=scene.getObjectByName('Home garden pergola');assert.ok(pergola);
+ const ray=(x:number,z:number,y:number,group:THREE.Object3D)=>new THREE.Raycaster(new THREE.Vector3(x,y,z),new THREE.Vector3(0,-1,0)).intersectObject(group,true)[0];
+ for(const id of ['table','sofa','yardTable'] as const){
+  const model=id==='yardTable'?yard.table:items.get(id)!;model.updateMatrixWorld(true);
+  for(const seat of homeGuestSeats(id)){const hit=ray(seat.position.x,seat.position.z,seat.seatTop+.13,model);assert.ok(hit&&Math.abs(hit.point.y-seat.seatTop)<.06,JSON.stringify({id,seat,y:hit?.point.y}));}
+ }
+ const roof=scene.getObjectByName('Lounge transparent roof')!;assert.equal(roof.position.z,HOME_VERANDA.z);
+ const garlands=buildHolidayGarlands();garlands.root.updateMatrixWorld(true);
+ const bounds=new THREE.Box3().setFromObject(garlands.groups.winter);assert.ok(Math.abs((bounds.min.z+bounds.max.z)/2-(HOME_VERANDA.front-.025))<.06);
+ assert.ok(new THREE.Box3().setFromObject(pergola).containsPoint(new THREE.Vector3(HOME_PERGOLA.x,.2,HOME_PERGOLA.z)));
+ let lights=0;pergola.traverse(o=>{if(o instanceof THREE.Light)lights++;});assert.equal(lights,0);
+});

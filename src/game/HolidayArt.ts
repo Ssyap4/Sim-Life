@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {batchRigidParts,cube,drum,orb,finish} from './ArtKit';
-import {HOME_YARD} from '../shared/home';
+import {HOME_YARD,HOME_VERANDA} from '../shared/home';
 import {gameDate} from '../shared/life';
 import type {GameState} from '../shared/protocol';
 import {occasionsAhead} from '../shared/familyLife';
@@ -64,9 +64,9 @@ export function buildHolidayGarlands(){
   g.name='Holiday '+theme;g.visible=false;root.add(g);
   const colors=theme==='birthday'?[0xd88099,0xe5c077,0x89b2a1]:theme==='easter'?[0xe1b4c6,0xc0d69e,0xf0cd88]:theme==='spring'?[0xe4a2b3,0xe4cfb2,0x92b5a0]:[0xc74845,0x336a50,0xe5bc69];
   const house=theme==='house',winter=theme==='winter'||house;
-  // Veranda: front steel beam at y 2.46, z 8.17. Home: inner face of living-room front wall.
+  // Veranda: front steel beam at y 2.46, z 9.53. Home: inner face of living-room front wall.
   for(let i=0;i<23;i++){
-   const t=i/22,x=house?-4.05+t*3.00:-5.45+t*4.12,y=(house?2.36:2.415)-Math.sin(t*Math.PI)*.13,z=house?5.045:8.145;
+   const t=i/22,x=house?-4.05+t*3.00:-5.45+t*4.12,y=(house?2.36:2.415)-Math.sin(t*Math.PI)*.13,z=house?5.045:HOME_VERANDA.front-.025;
    part(g,cube,winter?0x345f49:0x9b7751,x,y,z,house?.143:.20,.022,.028);
    if(winter){
     part(g,orb,colors[i%3],x,y-.035,z,.045,.055,.045);

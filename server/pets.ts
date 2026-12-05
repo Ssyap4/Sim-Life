@@ -3,7 +3,7 @@ import {petAway} from '../src/shared/grooming';
 import {weatherAt} from '../src/shared/weather';
 import {freshFish} from '../src/shared/lake';
 import {chooseDogBed,currentDogBed,dogBedSleeping,currentAssistedDogBed,manualDogBedPlan,type ManualDogBedPlacement} from '../src/shared/dogBed';
-import { HOUSE_ENTRY } from '../src/shared/home';
+import { HOUSE_ENTRY,isOutdoorHomePoint } from '../src/shared/home';
 import {discoverFurniture,furniturePreference,housePreferenceKey,eventTargetsOwner,type PetEvent} from '../src/shared/petPreferences';
 import {feedingStation,feedingOwnerPoint,loadFeeder,dispenseFeeder,dryRefills,feederReserve} from '../src/shared/petFeeders';
 import {dogBathPlan,DOG_BATH_APPROACH,DOG_BATH_OWNER} from '../src/shared/dogBath';
@@ -507,7 +507,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     if(kind==='wander'&&context.availableOwners&&previous?.kind==='wander'&&previous.until<=now&&previous.target>=15&&previous.goal&&
       Math.hypot(previous.goal.x-pet.position.x,previous.goal.z-pet.position.z)<.08&&
       now-(pet.lastEventAt??0)>=120&&pet.satiety>=55&&pet.energy>=65&&pet.bladder>=70&&
-      (id==='verdell'?pet.position.z>HOUSE_ENTRY.z:pet.position.z<HOUSE_ENTRY.z)&&random()<.40){
+      (id==='verdell'?isOutdoorHomePoint(pet.position):!isOutdoorHomePoint(pet.position))&&random()<.40){
       const g=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       if(pointIsClear(pet.position,g.obstacles,g.floor)){
         chosenGoal={...pet.position};chosenRoute={from:chosenGoal,path:[]};target=0;
@@ -530,7 +530,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     // Optional short rest in an actual clear spot, independent of purchased beds.
     if(kind==='wander'&&context.availableOwners&&previous?.kind==='wander'&&previous.until<=now&&pet.energy>=64&&pet.energy<=78&&pet.satiety>=55&&pet.bladder>=72&&now-(pet.lastEventAt??0)>=120&&random()<.24){
       const g=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
-      if(pet.position.z<HOUSE_ENTRY.z&&pointIsClear(pet.position,g.obstacles,g.floor)&&Math.hypot(pet.position.x-companion.position.x,pet.position.z-companion.position.z)>.85){
+      if(!isOutdoorHomePoint(pet.position)&&pointIsClear(pet.position,g.obstacles,g.floor)&&Math.hypot(pet.position.x-companion.position.x,pet.position.z-companion.position.z)>.85){
         chosenGoal={...pet.position};chosenRoute={from:chosenGoal,path:[]};target=0;chosenEvent='quietRest';kind='event';pet.lastEventAt=Math.floor(now);
       }
     }
@@ -597,10 +597,10 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       const familyFull=(['vlad','alina'] as const).some(role=>state.autonomy[role]==='full'&&state.world.places[role]==='home');
       const weather=familyFull?weatherAt(state.clock):undefined;
       const shelter=!!weather&&['rain','storm','snow'].includes(weather.kind);
-      const outdoor=!shelter&&PET_ROAM[target].z>HOUSE_ENTRY.z;
-      const candidates=PET_ROAM.map((_,i)=>(target+i)%PET_ROAM.length).sort((a,b)=>Number((PET_ROAM[b].z>HOUSE_ENTRY.z)===outdoor)-Number((PET_ROAM[a].z>HOUSE_ENTRY.z)===outdoor));
+      const outdoor=!shelter&&isOutdoorHomePoint(PET_ROAM[target]);
+      const candidates=PET_ROAM.map((_,i)=>(target+i)%PET_ROAM.length).sort((a,b)=>Number(isOutdoorHomePoint(PET_ROAM[b])===outdoor)-Number(isOutdoorHomePoint(PET_ROAM[a])===outdoor));
       for(const i of candidates){
-        const goal=PET_ROAM[i];if(shelter&&goal.z>HOUSE_ENTRY.z)continue;
+        const goal=PET_ROAM[i];if(shelter&&isOutdoorHomePoint(goal))continue;
         if((previous?.kind==='wander'&&previous.target===i)||(other?.kind==='wander'&&other.target===i)||Math.hypot(goal.x-pet.position.x,goal.z-pet.position.z)<.65||!pointIsClear(goal,nav.obstacles,nav.floor)||Math.hypot(goal.x-(other?.goal??state.pets[otherId].position).x,goal.z-(other?.goal??state.pets[otherId].position).z)<.7)continue;
         const route=planPetRoute(pet.position,goal,nav);
         if(route&&arrivesAt(route,goal)&&route.path.length<=60){target=i;chosenRoute=route;chosenGoal=goal;break;}

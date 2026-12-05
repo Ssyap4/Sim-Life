@@ -160,7 +160,7 @@ export const points: Record<Exclude<ItemId, 'delivery'>, { x: number; z: number 
   kitchen: KITCHEN_WORK.stove.position, kettle: KITCHEN_WORK.tea.position, coffeeMaker: KITCHEN_WORK.coffee.position,
   grill: GRILL_WORK.position, yardTable: homeSeat('yardTable', 'vlad').approach,
   tv: { x: HOME_PLACEMENTS.tv.x + 1.53, z: HOME_PLACEMENTS.tv.z + .63 },
-  table: { x: HOME_PLACEMENTS.table.x, z: HOME_PLACEMENTS.table.z + 1.14 },
+  table: { x: HOME_PLACEMENTS.table.x, z: HOME_PLACEMENTS.table.z + 1.94 },
   toilet: BATH_FIXTURES.toilet.approach, shower: BATH_FIXTURES.shower.approach,
   bathtub: BATH_FIXTURES.bathtub.approach, basin: BATH_FIXTURES.basin.approach, wcBasin: BATH_FIXTURES.wcBasin.approach,
 };

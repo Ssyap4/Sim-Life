@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {HOUSE,HOUSE_WING,HOME_FLOOR,HOME_YARD,HOUSE_ENTRY} from '../shared/home';
+import {HOUSE,HOUSE_WING,HOME_FLOOR,HOME_YARD,HOUSE_ENTRY,HOME_VERANDA,HOME_PERGOLA} from '../shared/home';
 import {paintedMap} from './ArtKit';
 import {landscapeRandom} from './LandscapePlants';
 import {seasonalMaterial} from './SeasonalPalette';
@@ -10,7 +10,7 @@ type Rect=FloorRect;
 const rect=(x:number,z:number,w:number,d:number):Rect=>({minX:x-w/2,maxX:x+w/2,minZ:z-d/2,maxZ:z+d/2});
 export const YARD_SURFACE={minX:HOME_FLOOR.minX-.25,maxX:HOME_FLOOR.maxX+.25,minZ:HOME_FLOOR.minZ-.45,maxZ:HOME_YARD.gate.z+.09};
 const house:Rect={minX:HOUSE.minX-.10,maxX:HOUSE_WING.maxX+.10,minZ:HOUSE.minZ-.10,maxZ:HOUSE.maxZ+.10};
-export const LOUNGE_DECK=rect(-3.38,6.77,4.78,3.04);
+export const LOUNGE_DECK=rect(HOME_VERANDA.x,HOME_VERANDA.z,HOME_VERANDA.width,HOME_VERANDA.depth);
 const p=HOME_YARD.parking,g=HOME_YARD.gate;
 export const YARD_PAVING:readonly Rect[]=[
  {minX:HOUSE_ENTRY.x-.94,maxX:HOUSE_ENTRY.x+.94,minZ:HOUSE_ENTRY.z,maxZ:g.z+.09},
@@ -21,7 +21,7 @@ export const YARD_PAVING:readonly Rect[]=[
 ];
 const planter=rect(HOME_YARD.planter.x,HOME_YARD.planter.z,.68,3.9);
 const contains=(r:Rect,x:number,z:number,pad=0)=>x>=r.minX-pad&&x<=r.maxX+pad&&z>=r.minZ-pad&&z<=r.maxZ+pad;
-export const lawnAt=(x:number,z:number)=>contains(YARD_SURFACE,x,z)&&![house,LOUNGE_DECK,planter,...YARD_PAVING].some(r=>contains(r,x,z,.13));
+export const lawnAt=(x:number,z:number)=>contains(YARD_SURFACE,x,z)&&![house,LOUNGE_DECK,rect(HOME_PERGOLA.x,HOME_PERGOLA.z,HOME_PERGOLA.width,HOME_PERGOLA.depth),planter,...YARD_PAVING].some(r=>contains(r,x,z,.13));
 /** Split rectangular union into disjoint quads; shared edges have world-scale UVs. */
 export function pavingCells():Rect[]{
  const xs=[...new Set(YARD_PAVING.flatMap(r=>[r.minX,r.maxX]))].sort((a,b)=>a-b);
