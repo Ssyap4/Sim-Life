@@ -1,3 +1,4 @@
+import {petCarePose,twoBoneAngles} from './PetCarePose';
 import {ceramicPlate,selectIndoorDish,type ServedDish} from './MealArt';
 import {groveFrame} from '../shared/lakeGrove';
 import {groveBasket,groveKnife,groveMushroom,disposeGroveProp} from './LakeGroveArt';
@@ -1117,11 +1118,9 @@ export class Actor {
 
   private bend(upper: THREE.Object3D, lower: THREE.Object3D, l1: number, l2: number,
     y: number, z: number, direction: number, alpha: number): void {
-    const d = THREE.MathUtils.clamp(Math.hypot(y, z), Math.abs(l1 - l2) + 0.003, l1 + l2 - 0.001);
-    const shoulder = Math.acos(THREE.MathUtils.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1));
-    const flex = Math.PI - Math.acos(THREE.MathUtils.clamp((l1 * l1 + l2 * l2 - d * d) / (2 * l1 * l2), -1, 1));
-    upper.rotation.x = THREE.MathUtils.lerp(upper.rotation.x, Math.atan2(-z, -y) - direction * shoulder, alpha);
-    lower.rotation.x = THREE.MathUtils.lerp(lower.rotation.x, direction * flex, alpha);
+    const angles=twoBoneAngles(l1,l2,y,z,direction);
+    upper.rotation.x=THREE.MathUtils.lerp(upper.rotation.x,angles.upper,alpha);
+    lower.rotation.x=THREE.MathUtils.lerp(lower.rotation.x,angles.lower,alpha);
   }
 
   /** Solve the shoulder and elbow in the plane through the wrist target.
@@ -1775,15 +1774,13 @@ export class Actor {
           expression = 0.20;
           break;
         case 'bathe': {
-          const stroke=Math.sin(a*4.7);crouch=.10;lean=.34+.018*stroke;gaze=.38;leftY=-.24;rightY=-.20+.045*stroke;leftZ=.40;rightZ=.45;expression=.17;break;
+          const stroke=Math.sin(a*4.7);({crouch,lean,gaze}=petCarePose('bathe',a));leftY=-.24;rightY=-.20+.045*stroke;leftZ=.40;rightZ=.45;expression=.17;break;
         }
         case 'brush': {
           // Short, repeatable strokes, with the body leaning toward the pet.
           // No navigation or physics movement: only bones and a held prop.
           const stroke = Math.sin(a * 6.2);
-          crouch = .51;
-          lean = .60 + .016 * stroke;
-          gaze = .29;
+          ({crouch,lean,gaze}=petCarePose('brush',a));
           leftY = -.31;
           leftZ = .31;
           rightY = -.19 + .045 * stroke;
@@ -1808,8 +1805,8 @@ export class Actor {
           }
           break;
         default:
-          crouch = this.activity === 'feed' ? 0.42 : this.activity==='pet'?.60:0.32;
-          if(this.activity==='pet'){lean=.72;gaze=.40;expression=.28;}
+          crouch=petCarePose(this.activity==='feed'?'feed':this.activity==='pet'?'pet':'treat',a).crouch;
+          if(this.activity==='pet'){({lean,gaze}=petCarePose('pet',a));expression=.28;}
           leftY = -0.49;
           rightY = -0.455 + Math.sin(a * 4) * 0.034;
           leftZ = 0.20;

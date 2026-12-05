@@ -1,3 +1,5 @@
+import {petCarePose,twoBoneAngles} from './PetCarePose';
+import {walkFootTarget} from './WalkingGait';
 import { COURIER_INDEX, type CourierVisit } from '../shared/courier';
 import { DISTRICT_OFFSET_Z } from '../shared/district';
 import * as THREE from 'three';
@@ -279,41 +281,45 @@ export class NeighborPeople {
     if(kind==='treat')target.y+=.015;
     else if(kind==='pet'||kind==='bath')target.y+=.015;
     const wristTarget=target.clone().sub(offset);
-    const pelvis=new THREE.Vector3(0,hip,0);
-    // Select a balanced, reachable pose. Feet remain on the floor, thighs
-    // and torso stay connected, and elbows have a fixed outward bend plane.
-    // Prefer a higher, balanced crouch; the previous deep squat is retained only as a reach fallback.
-    const base=kind==='bath'?.34:kind==='feed'?1.14:1.05;
-    const idealLean=kind==='bath'?.43:kind==='feed'?.35:.28;
+    // Retarget the exact player stance to the mother's existing compatible rig.
+    // The leg lengths and waist pivot come from her own skeleton, not Alina's mesh.
+    const pose=petCarePose(kind==='bath'?'bathe':kind,t);
+    const waist=hip-.061;
+    const pivot=new THREE.Vector3(0,waist,0);
+    const legLength=thigh+shin;
+    const base=pose.crouch*legLength/.767;
+    const idealLean=pose.lean;
     const leftGoal=kind==='bath'&&left&&leftContact?leftContact.clone().add(new THREE.Vector3(0,.015,0)):undefined;
     const leftWristTarget=leftGoal?.clone().sub(palmTip.clone().applyQuaternion(leftWorld));
     const leftLocal=leftWristTarget?parent.worldToLocal(leftWristTarget.clone()):undefined;
     const leftLength=rig.leftElbow.position.length()+(left?.position.length()??0);
     const length=rig.rightElbow.position.length()+rig.rightWrist.position.length();
     const targetLocal=parent.worldToLocal(wristTarget.clone());
-    let best={bend:base,lean:idealLean,score:Infinity};
-    for(const bend of [base,base+.10,base+.20,base+.30,base-.12,base-.24,kind==='bath'?.20:kind==='feed'?1.26:1.17]){
-      if(bend<.08||bend>1.42)continue;
-      const shinAngle=bend*.90,drop=thigh*(Math.cos(bend)-1)+shin*(Math.cos(shinAngle)-1),back=-thigh*Math.sin(bend)+shin*Math.sin(shinAngle);
-      for(const lean of [idealLean,idealLean+.14,idealLean+.28,idealLean-.12,idealLean+.42]){
-        if(lean<.05||lean>1.03)continue;
-        const shoulder=rig.rightArm.position.clone().sub(pelvis).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pelvis).add(new THREE.Vector3(0,drop,back));
-        const gap=shoulder.distanceTo(targetLocal);
-        let score=Math.max(0,gap-length+.015)*80+Math.max(0,.22-gap)*8+Math.abs(bend-base)*1.25+Math.abs(lean-idealLean)*2.4;
-        if(leftLocal){const leftShoulder=rig.leftArm.position.clone().sub(pelvis).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pelvis).add(new THREE.Vector3(0,drop,back));
-          const leftGap=leftShoulder.distanceTo(leftLocal);score+=Math.max(0,leftGap-leftLength+.015)*80+Math.max(0,.22-leftGap)*8;}
-        if(score<best.score)best={bend,lean,score};
+    // Correct only the unavoidable reach difference caused by the guest's
+    // individual proportions and the location of the actual dog/bowl.
+    let best={drop:base,lean:idealLean,score:Infinity};
+    for(const drop of [base,base+.04,base-.04,base+.08,base-.08,base+.12,base-.12,base+.18,base-.18]){
+      if(drop<0||drop>legLength-.10)continue;
+      for(const lean of [idealLean,idealLean+.10,idealLean+.20,idealLean+.30,idealLean-.10,idealLean-.20,idealLean+.40,idealLean+.55]){
+        if(lean<0||lean>.90)continue;
+        const shoulderAt=(p:THREE.Vector3)=>p.clone().sub(pivot).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pivot).add(new THREE.Vector3(0,-drop,-drop*.08));
+        const gap=shoulderAt(rig.rightArm.position).distanceTo(targetLocal);
+        let score=Math.max(0,gap-length+.003)*120+Math.max(0,.12-gap)*8+Math.abs(drop-base)*9+Math.abs(lean-idealLean)*3;
+        if(leftLocal){const leftGap=shoulderAt(rig.leftArm.position).distanceTo(leftLocal);score+=Math.max(0,leftGap-leftLength+.003)*120+Math.max(0,.12-leftGap)*8;}
+        if(score<best.score)best={drop,lean,score};
       }
     }
-    const bend=best.bend*weight,shinAngle=bend*.90;
-    root.position.y=thigh*(Math.cos(bend)-1)+shin*(Math.cos(shinAngle)-1);
-    root.position.z=-thigh*Math.sin(bend)+shin*Math.sin(shinAngle);
-    for(const leg of [rig.leftLeg,rig.rightLeg])leg.rotation.set(-bend,0,0);
-    for(const knee of [rig.leftKnee,rig.rightKnee])knee.rotation.set(bend+shinAngle,0,0);
-    for(const foot of [rig.leftFoot,rig.rightFoot])foot.rotation.set(-shinAngle,0,0);
+    const drop=best.drop*weight;
+    root.position.y=-drop;root.position.z=-drop*.08;
+    for(const [i,leg,knee,ankle] of [[0,rig.leftLeg,rig.leftKnee,rig.leftFoot],[1,rig.rightLeg,rig.rightKnee,rig.rightFoot]] as const){
+      const foot=walkFootTarget(0,i,legLength,1.31,0,0,drop);
+      const angles=twoBoneAngles(thigh,shin,foot.y,foot.z,1);
+      leg.rotation.set(angles.upper,0,0);knee.rotation.set(angles.lower,0,0);
+      ankle.rotation.set(-angles.upper-angles.lower,0,0);
+    }
     rig.torso.rotation.set(best.lean*weight,0,0);
-    rig.torso.position.copy(pelvis).sub(pelvis.clone().applyQuaternion(rig.torso.quaternion));
-    rig.head.rotation.set((kind==='bath'?.10:kind==='feed'?.18:.20)*weight,0,0);
+    rig.torso.position.copy(pivot).sub(pivot.clone().applyQuaternion(rig.torso.quaternion));
+    rig.head.rotation.set((pose.gaze-best.lean*.55)*weight,0,0);
     const idleRight=[rig.rightArm.quaternion.clone(),rig.rightElbow.quaternion.clone(),rig.rightWrist.quaternion.clone()];
     const idleLeft=[rig.leftArm.quaternion.clone(),rig.leftElbow.quaternion.clone(),left?.quaternion.clone()];
     root.updateWorldMatrix(true,true);
