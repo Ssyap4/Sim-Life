@@ -287,7 +287,7 @@ const isValidState = (value: unknown): value is GameState => {
         (routine.training===undefined?routine.kind!=='train':id==='verdell'&&validTrainingAttempt(routine.training)&&routine.target===0&&point(routine.goal)&&(routine.kind==='train'||routine.kind==='fetch'&&routine.training.command==='fetch'&&routine.training.success)) &&
         (routine.kind==='event'?validEvent(routine.event,id)&&routine.target<2&&point(routine.goal):routine.event===undefined) &&
         (routine.kind==='bedTogether'?id==='verdell'&&!!routine.dogBed&&(routine.dogBed.assisted===true?!routine.equipment:!!routine.equipment&&routine.dogBed.assisted===undefined)&&(routine.dogBed.awaitingPlacement===undefined||routine.dogBed.assisted===true&&typeof routine.dogBed.awaitingPlacement==='boolean')&&typeof routine.dogBed.joined==='boolean'&&(routine.dogBed.bed==='starter'||Number.isSafeInteger(routine.dogBed.bed)&&routine.dogBed.bed>0)&&point(routine.goal):routine.dogBed===undefined) &&
-        (routine.guestCaller===undefined||id==='verdell'&&routine.kind==='come'&&routine.guestCaller==='alinaMom') &&
+        (routine.guestCaller===undefined||id==='verdell'&&(routine.kind==='come'||routine.kind==='bath')&&routine.guestCaller==='alinaMom') &&
         (routine.kind!=='bath'||id==='verdell'&&routine.target===0&&point(routine.goal)) &&
         (routine.kind!=='beg'||routine.target<2&&point(routine.goal)) &&
         (routine.kind!=='scratch'||routine.equipment!==undefined) &&
@@ -372,7 +372,7 @@ function restorePet(id: PetId, saved: PetState | undefined,
     delete pet.favoriteBedId;
   if(pet.furnitureYield&&(!furnishing||!currentCatPerch(furnishing,pet.furnitureYield.perch)||
     !Number.isFinite(pet.furnitureYield.clearAt)||!Number.isFinite(pet.furnitureYield.cooldownUntil)))delete pet.furnitureYield;
-  if(pet.routine?.kind==='bath'||pet.routine?.kind==='bedTogether')delete pet.routine;
+  if(pet.routine?.kind==='bath'&&pet.routine.guestCaller!=='alinaMom'||pet.routine?.kind==='bedTogether')delete pet.routine;
   const route = pet.routine?.route;
   if (route && pet.routine) {
     const invalidPerch=pet.routine.kind==='perch' &&

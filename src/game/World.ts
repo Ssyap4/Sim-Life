@@ -232,6 +232,7 @@ export class World {
   private readonly bags = { vlad: carryingBag(), alina: carryingBag() };
   private bathingRole:CharacterId|undefined;
   private bathWashing=false;
+  private guestBathWashing=false;
   private readonly preparations = new Map<CharacterId, { remaining: number; next: () => void }>();
   private served: THREE.Group | null = null;
   private displayedMealRecipe: RecipeId | TakeoutId | undefined;
@@ -3427,6 +3428,7 @@ export class World {
     this.lastDayPhase = null;
     this.preparations.clear();
     if(this.bathingRole)this.endDogBath(this.bathingRole);
+    if(this.guestBathWashing){this.guestBathWashing=false;this.pets.verdell.setBath(false);this.homeEffects.dogBath(null);}
     this.petRoutines.clear();
     this.homeLeisure.clear();
     this.sleepingOffline.clear();
@@ -3868,7 +3870,7 @@ export class World {
         }
       }
       pet.followRoute(route.path.map(p => new THREE.Vector3(p.x, 0, p.z)), routine.kind,
-        scratchFace??(routine.guestCaller==='alinaMom'?Math.PI:undefined)??routine.training?.yaw??(routine.kind==='event'&&routine.event==='parcelLook'&&routine.goal?Math.atan2(parcelObservationPoint().x-routine.goal.x,parcelObservationPoint().z-routine.goal.z):undefined)??(routine.kind==='event'&&(routine.event==='visitFriend'||routine.event==='pairMeet'||routine.event==='pairPlay'||routine.event==='pairPlayReturn')&&routine.goal?Math.atan2((state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).x-routine.goal.x,(state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).z-routine.goal.z):undefined)??((routine.kind==='beg'||routine.kind==='event'&&(routine.event==='welcome'||routine.event==='blink'||routine.event==='watchCook'||routine.event==='invitePlay'||routine.event==='bagLook'||routine.event==='seeOff'))&&routine.goal?Math.atan2(state.characters[routine.target===0?'vlad':'alina'].x-routine.goal.x,state.characters[routine.target===0?'vlad':'alina'].z-routine.goal.z):routine.kind==='toy'?0:routine.kind === 'eat' ? station.yaw : routine.kind === 'sleep' ? Math.PI / 2 : undefined),
+        scratchFace??(routine.guestCaller==='alinaMom'&&routine.kind==='come'?Math.PI:undefined)??routine.training?.yaw??(routine.kind==='event'&&routine.event==='parcelLook'&&routine.goal?Math.atan2(parcelObservationPoint().x-routine.goal.x,parcelObservationPoint().z-routine.goal.z):undefined)??(routine.kind==='event'&&(routine.event==='visitFriend'||routine.event==='pairMeet'||routine.event==='pairPlay'||routine.event==='pairPlayReturn')&&routine.goal?Math.atan2((state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).x-routine.goal.x,(state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).z-routine.goal.z):undefined)??((routine.kind==='beg'||routine.kind==='event'&&(routine.event==='welcome'||routine.event==='blink'||routine.event==='watchCook'||routine.event==='invitePlay'||routine.event==='bagLook'||routine.event==='seeOff'))&&routine.goal?Math.atan2(state.characters[routine.target===0?'vlad':'alina'].x-routine.goal.x,state.characters[routine.target===0?'vlad':'alina'].z-routine.goal.z):routine.kind==='toy'?0:routine.kind === 'eat' ? station.yaw : routine.kind === 'sleep' ? Math.PI / 2 : undefined),
         perch??undefined,
         routine.kind==='fetch'&&routine.fetchPoint?{
           point:routine.fetchPoint,
@@ -4215,8 +4217,11 @@ export class World {
       if(this.place==='home'){
         this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
         const guests=this.household.guestVisits?.items??[];
-        this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,guests));
-        if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(guests));
+        const bath=guests.find(v=>v.contact==='alinaMom')?.dogBath,dog=this.pets.verdell;
+        const guestWash=!this.bathingRole&&bath?.status==='pending'&&this.household.pets.verdell.routine?.guestCaller==='alinaMom'&&this.household.pets.verdell.routine.kind==='bath'&&this.neighborMinute>=bath.washAt&&this.neighborMinute<bath.returnAt-2&&Math.hypot(dog.root.position.x-DOG_BATH_APPROACH.x,dog.root.position.z-DOG_BATH_APPROACH.z)<.15;
+        if(!!guestWash!==this.guestBathWashing){this.guestBathWashing=!!guestWash;if(!this.bathingRole)dog.setBath(!!guestWash);if(!guestWash&&!this.bathWashing)this.homeEffects.dogBath(null);}
+        this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,guests,this.guestBathWashing?dog.coatContact(new THREE.Vector3(),Math.sin(this.visualSeconds*3.1)):undefined));
+        if(this.cameraQA){this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(guests));this.canvas.dataset.guestBathQA=JSON.stringify({active:this.guestBathWashing,phase:dog.bathPhase,coat:dog.coatContact(new THREE.Vector3()).toArray()});}
         this.cleaner.update(this.household.cleaning,this.visualSeconds,this.neighborMinute-gameMinutes(this.household.clock));
         if(this.cleaner.root.visible)this.neighborBodies.push({position:{x:this.cleaner.root.position.x,z:this.cleaner.root.position.z},clearance:.62,person:true,moving:this.household.cleaning?.phase==='walking'||this.household.cleaning?.phase==='leaving'});
       }
@@ -5033,7 +5038,7 @@ export class World {
       }
       for(const id of PET_IDS){const visual=this.feederVisual[id];if(visual?.started===undefined||!this.household)continue;const station=feedingStation(this.household.furnishing,id);const elapsed=this.visualSeconds-visual.started;if(elapsed>=.8||visual.id!==station.item?.id)delete visual.started;
         this.bowlFood[id].forEach((piece,index)=>{const angle=index/PET_BOWL_CAPACITY*Math.PI*2,t=THREE.MathUtils.clamp((elapsed-index*.10)/.42,0,1),arc=1-t*t;piece.position.set(station.point.x+Math.cos(angle)*.075*t+Math.sin(station.yaw)*.12*(1-t),station.foodY+.14*arc,station.point.z+Math.sin(angle)*.075*t+Math.cos(station.yaw)*.12*(1-t));});}
-      if(this.bathWashing)this.homeEffects.dogBath(this.pets.verdell.bathPhase);
+      if(this.bathWashing||this.guestBathWashing)this.homeEffects.dogBath(this.pets.verdell.bathPhase);
       const bathElapsed=this.actors.alina.bathBombSample(this.framePartPosition);if(bathElapsed!==null)this.homeEffects.updateBathCare(bathElapsed,this.framePartPosition);
       this.homeEffects.update(this.visualSeconds);
       this.computerScreens.update(this.visualSeconds);

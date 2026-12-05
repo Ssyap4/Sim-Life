@@ -1,4 +1,4 @@
-import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed} from '../src/shared/guestVisits125';
+import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed,guestDogBathReady,planGuestDogBath,GUEST_DOG_BATH_MINUTES} from '../src/shared/guestVisits125';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
@@ -140,6 +140,34 @@ export function advanceGuestDogFeed(s:GameState,now:number,occupied:ReadonlySet<
  if(!valid){f.status='cancelled';return;}
  if(now<f.arriveAt+3)return;
  f.status=refillPetBowl(s,'verdell')?'done':'cancelled';
+}
+
+/** A guest bath uses the existing real bathtub and pet route without changing
+ * either player's coordinates or awarding hygiene before the wash finishes. */
+export function applyGuestDogBath(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
+ const v=guestVisits(source).items.find(g=>g.contact===contact),at=gameMinutes(source.clock);
+ if(contact!=='alinaMom'||!v||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
+ if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл или ванна сейчас заняты'};
+ if(!guestDogBathReady(source,v))return {ok:false,reason:'Верделл должен быть свободен и нуждаться в купании'};
+ const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact==='alinaMom')!;
+ pausePetRoutine(next,'verdell',at);
+ const geometry=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR),route=planPetRoute(next.pets.verdell.position,DOG_BATH_APPROACH,geometry);
+ if(!route||route.path.length>60||!arrivesAt(route,DOG_BATH_APPROACH))return {ok:false,reason:'Нет свободного пути к ванной'};
+ const travel=Math.max(1,Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.verdell));
+ const bath=planGuestDogBath(next,visit,at,at+travel);
+ if(!bath)return {ok:false,reason:'Нет свободного подхода или мама скоро уходит'};
+ visit.dogBath=bath;next.pets.verdell.routine={kind:'bath',target:0,startedAt:at,until:bath.returnAt,route,goal:{...DOG_BATH_APPROACH},guestCaller:'alinaMom'};next.revision++;
+ return {ok:true,state:next,message:'Мама идёт купать Верделла'};
+}
+export function advanceGuestDogBath(s:GameState,now:number,occupied:ReadonlySet<PetId>,bathBusy=false){
+ const v=guestVisits(s).items.find(g=>g.contact==='alinaMom'),b=v?.dogBath;
+ if(!v||!b||b.status!=='pending')return;
+ const p=s.pets.verdell,r=p.routine;
+ const valid=v.phase==='visiting'&&now<b.returnAt&&!bathBusy&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&r?.kind==='bath'&&r.guestCaller==='alinaMom'&&r.startedAt===b.startAt&&p.satiety>=20&&p.energy>=15&&p.bladder>=18;
+ if(!valid){b.status='cancelled';if(r?.guestCaller==='alinaMom'&&r.kind==='bath')pausePetRoutine(s,'verdell',now);return;}
+ if(now<b.washAt+GUEST_DOG_BATH_MINUTES)return;
+ if(Math.hypot(p.position.x-DOG_BATH_APPROACH.x,p.position.z-DOG_BATH_APPROACH.z)>.08){b.status='cancelled';pausePetRoutine(s,'verdell',now);return;}
+ p.cleanliness=100;p.happiness=clamp(p.happiness+5);p.bond=clamp(p.bond+7);p.energy=clamp(p.energy-4);b.status='done';
 }
 
 /** Treat only after the actual call route has reached its destination.

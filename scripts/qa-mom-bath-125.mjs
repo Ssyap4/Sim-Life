@@ -1,0 +1,43 @@
+import {chromium} from 'playwright';
+import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {initialState} from '../src/shared/protocol.ts';
+import {clockAt,gameMinutes} from '../src/shared/life.ts';
+import {applyGuestVisit,advanceGuestVisits} from '../src/shared/guestVisits125.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+import {openPhoneApp} from './qa-phone-navigation.mjs';
+const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'mum-bath-visual-125-'));mkdirSync(out,{recursive:true});
+let server,browser,now=0;const errors=[];
+try{
+ let s=initialState();s.clock.minute=600;s.money=100000;s.petFood.verdell=4;s.petBowls.verdell=0;s.autonomy={vlad:'off',alina:'off'};
+ let r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);s=r.state;
+ s.clock=clockAt(s.guestVisits.items[0].arriveAt+2);advanceGuestVisits(s,['alina']);
+ r=applyGuestVisit(s,'alina',{type:'guest_extend',contact:'alinaMom'});assert.ok(r.ok);s=r.state;
+ r=applyGuestVisit(s,'alina',{type:'guest_move',contact:'alinaMom',station:'yardTable'},true);assert.ok(r.ok);s=r.state;
+ s.clock=clockAt(s.guestVisits.items[0].arriveAt+2);advanceGuestVisits(s,['alina']);Object.assign(s.pets.verdell,{satiety:95,energy:95,bladder:95,cleanliness:45});
+ const files=openServerFiles(dir);files.save(s);
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>now,tickMs:350}});
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+ const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
+ await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
+ await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=alina]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
+ const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
+ const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;now+=Math.min(8,target-before)*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
+ const shot=async n=>p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.visible&&v.seated>.99),undefined,{timeout:45000});
+ await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();
+
+ await p.locator('[data-guest-dog-bath]:enabled').click();await wait(()=>files.load().guestVisits.items[0].dogBath?.status==='pending','bath pending');
+ const b=files.load().guestVisits.items[0].dogBath;assert.equal(files.load().pets.verdell.routine?.kind,'bath');
+ await p.locator('[data-guest-dog-bath]:disabled').waitFor({timeout:15000});await shot('mom-bath-menu');await p.locator('[data-phone-close]').click();
+ await advance(b.washAt+1);await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='bath');
+ await p.waitForFunction(()=>{const c=document.querySelector('#game-canvas'),d=JSON.parse(c.dataset.guestBathQA||'{}'),g=JSON.parse(c.dataset.guestQA||'[]').find(v=>v.contact==='alinaMom');return d.active&&d.phase==='wet'&&d.coat?.[1]>.6&&g?.bathingDog&&g.seated<.01;},undefined,{timeout:35000});await shot('mom-bath-wet');
+ await p.waitForFunction(()=>{const d=JSON.parse(document.querySelector('#game-canvas').dataset.guestBathQA||'{}');return d.active&&d.phase==='soap';},undefined,{timeout:25000});await shot('mom-bath-soap');
+ assert.ok(files.load().pets.verdell.cleanliness<95);
+ await advance(b.returnAt-2);await wait(()=>files.load().guestVisits.items[0].dogBath.status==='done','bath done');assert.ok(files.load().pets.verdell.cleanliness>=99);
+ await advance(b.endAt+1);await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.seated>.99),undefined,{timeout:30000});
+ assert.deepEqual(errors,[]);console.log('MOM_DOG_BATH_OK');
+}finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

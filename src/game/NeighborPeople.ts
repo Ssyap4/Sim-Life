@@ -8,7 +8,7 @@ import { GAME_MINUTES_PER_REAL_SECOND } from '../shared/life';
 import type { NeighborAction } from '../shared/neighbors';
 import { createNeighborModel, paintNeighborExpression, type NeighborRig } from './NeighborModel';
 import type { TrafficBody } from './ResidentFlow';
-import {guestVisualPose,guestDrinking,guestEating,type GuestVisit} from '../shared/guestVisits125';
+import {guestVisualPose,guestDrinking,guestEating,guestDogBathWashing,type GuestVisit} from '../shared/guestVisits125';
 import {contactProfile,type CloseContactId} from '../shared/closeContacts125';
 // Keep the owner's approved coral-clothed, eyewear-free bob model unchanged.
 export const APPROVED_MOM_RIG=0;
@@ -186,7 +186,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[]):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],bathContact?:THREE.Vector3):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -205,11 +205,14 @@ export class NeighborPeople {
         const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
         const calling=!pose.moving&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
         this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        const bathing=!!bathContact&&guestDogBathWashing(visit,gameMinute);
         const feeding=visit.dogFeed?.status==='pending'&&gameMinute>=visit.dogFeed.arriveAt&&gameMinute<visit.dogFeed.arriveAt+3;
         const careKind=treating?'treat':care;
         let handGap:number|undefined;
         if(careKind&&visit.dogMeet&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,visit.dogMeet.dogPoint,careKind,gameMinute/GAME_MINUTES_PER_REAL_SECOND);
         if(feeding&&visit.dogFeed&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,visit.dogFeed.bowl,'feed',gameMinute/GAME_MINUTES_PER_REAL_SECOND);
+        if(bathing&&bathContact&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,bathContact,'bath',gameMinute/GAME_MINUTES_PER_REAL_SECOND);
+        entry.mounted.userData.guestBathing=bathing;
         rig.guestBrush.visible=care==='brush'&&handGap!==undefined;rig.guestFeedScoop.visible=!!feeding&&handGap!==undefined;entry.mounted.userData.guestFeeding=!!feeding;
         entry.mounted.userData.guestCare=care;entry.mounted.userData.guestHandGap=handGap;
         if(drinking&&visit.drink?.alcohol){rig.cup.visible=false;rig.guestGlass.visible=true;}
@@ -222,7 +225,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,brushVisible:e?.model?.guestBrush.visible===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -244,17 +247,17 @@ export class NeighborPeople {
     model.root.removeFromParent();entry.model=null;
   }
 
-  private crouchForDog(rig:NeighborRig,point:{x:number;z:number},kind:'treat'|'pet'|'brush'|'feed',t:number){
+  private crouchForDog(rig:NeighborRig,point:{x:number;y?:number;z:number},kind:'treat'|'pet'|'brush'|'feed'|'bath',t:number){
     const thigh=Math.abs(rig.leftKnee.position.y),shin=Math.abs(rig.leftFoot.position.y);
-    const bend=kind==='feed'?1.22:.98;
+    const bend=kind==='bath'?.42:kind==='feed'?1.02:.98;
     rig.root.position.y=(thigh+shin)*(Math.cos(bend)-1);
     for(const leg of [rig.leftLeg,rig.rightLeg])leg.rotation.x=-bend;
     for(const knee of [rig.leftKnee,rig.rightKnee])knee.rotation.x=2*bend;
     for(const foot of [rig.leftFoot,rig.rightFoot])foot.rotation.x=-bend;
-    rig.torso.rotation.x=kind==='feed'?.82:.40;rig.head.rotation.x=.20;
+    rig.torso.rotation.x=kind==='bath'?.38:kind==='feed'?.53:.40;rig.head.rotation.x=.20;
     rig.leftArm.rotation.x=-.25;rig.leftElbow.rotation.x=-.68;
     const stroke=kind==='treat'?0:Math.sin(t*(kind==='brush'?2.1:1.55))*.09;
-    const target=new THREE.Vector3(point.x+(kind==='feed'?0:stroke),kind==='feed'?.35:kind==='treat'?.53:kind==='brush'?.55:.58,point.z-(kind==='feed'?0:kind==='treat'?.30:.12));
+    const target=new THREE.Vector3(point.x+(kind==='feed'?0:stroke),kind==='bath'?(point.y??.85)+.055:kind==='feed'?.42:kind==='treat'?.53:kind==='brush'?.55:.58,point.z-(kind==='feed'||kind==='bath'?0:kind==='treat'?.30:.12));
     const wrist=rig.rightWrist;
     rig.root.updateWorldMatrix(true,true);
     for(let i=0;i<5;i++)for(const joint of [rig.rightElbow,rig.rightArm]){
@@ -268,6 +271,7 @@ export class NeighborPeople {
       joint.quaternion.copy(parent.invert().multiply(correction.multiply(world)));
       joint.updateWorldMatrix(false,true);
     }
+    if(kind==='bath'){const left=rig.leftElbow.children.find(c=>c.name==='WristL');if(left){const other=target.clone().add(new THREE.Vector3(-.12,.025,-.09));for(let i=0;i<5;i++)for(const joint of [rig.leftElbow,rig.leftArm]){const origin=joint.getWorldPosition(new THREE.Vector3()),a=left.getWorldPosition(new THREE.Vector3()).sub(origin).normalize(),b=other.clone().sub(origin).normalize();if(a.lengthSq()<.5||b.lengthSq()<.5)continue;const world=joint.getWorldQuaternion(new THREE.Quaternion()),parent=joint.parent!.getWorldQuaternion(new THREE.Quaternion());joint.quaternion.copy(parent.invert().multiply(new THREE.Quaternion().setFromUnitVectors(a,b).multiply(world)));joint.updateWorldMatrix(false,true);}}}
     return wrist.getWorldPosition(new THREE.Vector3()).distanceTo(target);
   }
 
