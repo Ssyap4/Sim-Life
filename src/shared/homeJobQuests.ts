@@ -1,4 +1,5 @@
 import {CAREER_QUESTS_123} from './careerQuests123';
+import {CONTEXT_QUEST_ROWS} from './contextCareerQuests123';
 import type { HomeJobId, ShiftAssignment } from "./jobs";
 export interface HomeQuest { title:string; prompt:string; options:readonly string[]; answer:number; explanation:string; kind?:"single"|"binary"|"multi"|"sequence"; answers?:readonly number[] }
 export interface HomeQuestRun { nonce:string; index:number; at:number; until:number; order:number[]; result?:"correct"|"wrong"|"skipped" }
@@ -1541,6 +1542,24 @@ export const HOME_QUESTS:Record<HomeJobId,readonly HomeQuest[]> = {
   ]
 };
 for (const [job,extra] of Object.entries(CAREER_QUESTS_123)) { const id=job as HomeJobId; HOME_QUESTS[id]=[...HOME_QUESTS[id],...extra]; }
+export const regularQuestCount=(job:HomeJobId)=>regularCounts[job];
+const regularCounts=Object.fromEntries(Object.entries(HOME_QUESTS).map(([job,rows])=>[job,rows.length])) as Record<HomeJobId,number>;
+const contextualIndices=new Map<string,number[]>();
+for(const row of CONTEXT_QUEST_ROWS){
+ const index=HOME_QUESTS[row.job].length;
+ HOME_QUESTS[row.job]=[...HOME_QUESTS[row.job],row.quest];
+ const key=row.contract+':'+row.stage+':'+row.job;
+ const indices=contextualIndices.get(key)??[];indices.push(index);contextualIndices.set(key,indices);
+}
+export function contextQuestIndices(job:HomeJobId,contract:string,stage:number):readonly number[]{
+ const exact=contextualIndices.get(contract+':'+stage+':'+job);if(exact)return exact;
+ const own=/^own:([^:]+)(?::.*)?$/.exec(contract);
+ if(!own)return [];
+ const custom=/^custom-([a-z]+)-[a-z]+-[0-9]+$/.exec(own[1]);
+ const key=custom?'custom:'+custom[1]:'own:'+own[1];
+ return contextualIndices.get(key+':-1:'+job)??[];
+}
+export function isContextQuest(job:HomeJobId,index:number){return index>=regularCounts[job]&&index<HOME_QUESTS[job].length;}
 export function pendingHomeQuest(shift:ShiftAssignment|undefined,now:number){return shift?.quests?.find(q=>!q.result&&q.at<=now&&now<q.until);}
 export function homeQuestContent(shift:ShiftAssignment,run:HomeQuestRun):HomeQuest|undefined {return HOME_QUESTS[shift.job as HomeJobId]?.[run.index];}
 
@@ -1553,13 +1572,15 @@ export function correctQuestChoice(spec:HomeQuest,run:HomeQuestRun):number{
  if(spec.kind!=='multi')return run.order.indexOf(spec.answer);
  return 100+run.order.reduce((mask,key,i)=>mask|((spec.answers??[]).includes(key)?1<<i:0),0);
 }
-export function validHomeQuests(shift:Record<string,unknown>):boolean{
+export function validHomeQuests(shift:Record<string,unknown>,context?:{contract:string;stage:number}):boolean{
  if(shift.quests===undefined)return true;
  const pool=HOME_QUESTS[shift.job as HomeJobId];
  if(!pool||!Array.isArray(shift.quests)||![2,3,4,5].includes(shift.quests.length))return false;
- const seen=new Set<number>(),nonces=new Set<string>();let end=Number(shift.startedAt);
+ const job=shift.job as HomeJobId,allowed=context?contextQuestIndices(job,context.contract,context.stage):undefined;
+ const seen=new Set<number>(),nonces=new Set<string>();let end=Number(shift.startedAt),contextCount=0;
  for(const q of shift.quests){
   if(!q||typeof q.nonce!=="string"||q.nonce.length!==36||nonces.has(q.nonce)||!Number.isInteger(q.index)||!pool[q.index]||seen.has(q.index)||!Number.isInteger(q.at)||!Number.isInteger(q.until)||q.at<end||q.until<=q.at||q.until>Number(shift.endsAt)||!Array.isArray(q.order)||q.order.length!==pool[q.index].options.length||!q.order.every((n:unknown)=>Number.isInteger(n))||[...q.order].sort().join(",")!==pool[q.index].options.map((_,i)=>i).join(",")||(q.result!==undefined&&!["correct","wrong","skipped"].includes(q.result)))return false;
+  if(isContextQuest(job,q.index)&&(!shift.flagship||++contextCount>1||allowed&&!allowed.includes(q.index)))return false;
   seen.add(q.index);nonces.add(q.nonce);end=q.until;
  }
  return true;

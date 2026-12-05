@@ -14,7 +14,7 @@ import { awardHomeJobPractice } from './education';
 import { homeJobSkillXP } from '../src/shared/homeJobSkills';
 import { SKILLS } from '../src/shared/education';
 import { randomInt, randomUUID } from 'node:crypto';
-import { HOME_QUESTS, pendingHomeQuest, homeQuestContent, validQuestChoice, correctQuestChoice, type HomeQuestRun } from '../src/shared/homeJobQuests';
+import { HOME_QUESTS, regularQuestCount, contextQuestIndices, pendingHomeQuest, homeQuestContent, validQuestChoice, correctQuestChoice, type HomeQuestRun } from '../src/shared/homeJobQuests';
 import { JOBS, isOfferedJob, totalGameMinutes, shiftFullPay, shiftWage, shiftWorkedMinutes,
   type JobId, type ShiftAssignment } from '../src/shared/jobs';
 import { addLedger, formatRub } from '../src/shared/economy';
@@ -51,7 +51,8 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
   state.activeShifts[role]={job:id,hours,startedAt,endsAt:startedAt+duration,targetPay,...(home&&computerDevice(device)?{homeDevice:device,homeSpeed}:{})};
   if(flagship!==undefined){if(skill)Object.assign(state.activeShifts[role]!,{flagshipSpeed:skill.speed,flagshipQuality:skill.quality});const reason=startProjectStage(state,role,id,flagship);if(reason)return {ok:false,reason};}
   if(isHomeJob(id)){
-    const pool=HOME_QUESTS[id], indices=pool.map((_,i)=>i);
+    const pool=HOME_QUESTS[id],indices=Array.from({length:regularQuestCount(id)},(_,i)=>i);
+    const contextual=project&&marker?contextQuestIndices(id,project.contract,marker.stage):[];
     const segment=duration/hours;
     const quests:HomeQuestRun[]=[];
     // Include one genuine multiple-selection task and one alternate format in every order.
@@ -59,7 +60,7 @@ export function beginShift(source:GameState,role:CharacterId,id:unknown,device?:
     const take=(choices:number[])=>{const index=choices[randomInt(choices.length)];selected.push(index);indices.splice(indices.indexOf(index),1);};
     take(indices.filter(i=>pool[i].kind==='multi'));
     take(indices.filter(i=>pool[i].kind==='binary'||pool[i].kind==='sequence'));
-    take(indices.filter(i=>!pool[i].kind||pool[i].kind==='single'));
+    if(contextual.length)selected.push(contextual[randomInt(contextual.length)]);else take(indices.filter(i=>!pool[i].kind||pool[i].kind==='single'));
     while(selected.length<hours)take(indices);
     for(let j=selected.length-1;j>0;j--){const k=randomInt(j+1);[selected[j],selected[k]]=[selected[k],selected[j]];}
     for(let i=0;i<selected.length;i++){

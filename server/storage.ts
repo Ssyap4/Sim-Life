@@ -227,8 +227,9 @@ const isValidState = (value: unknown): value is GameState => {
       if(shift.flagship!==undefined&&(!isHomeJob(shift.job)||!validFlagship(state.flagship)||!validStageMark(state.flagship,role as 'vlad'|'alina',shift.job,shift.flagship)))return false;
       if(shift.flagshipSpeed!==undefined&&(!shift.flagship||typeof shift.flagshipSpeed!=='number'||![0,2,4,6,8,10].includes(shift.flagshipSpeed)))return false;
       if(shift.flagshipQuality!==undefined&&(!shift.flagship||!Number.isInteger(shift.flagshipQuality)||Number(shift.flagshipQuality)<0||Number(shift.flagshipQuality)>10))return false;
-      if(!validHomeQuests(shift))return false;
+
       const project=shift.flagship?(state.flagship as import('../src/shared/flagship').FlagshipState)[role as 'vlad'|'alina'].project:undefined;
+      if(!validHomeQuests(shift,project?{contract:project.contract,stage:project.scores.length}:undefined))return false;
       const devMinutes=project?devStudioPreparationMinutes(state as unknown as import('../src/shared/protocol').GameState,role as 'vlad'|'alina',project.workspace,devEffects(contractById(project.contract)!,project.workspace).minutes)+hairEffects(contractById(project.contract)!,project).minutes-devStudioHelpEffects(project).minutes:0;
       const hours=shift.hours;
       return Number.isSafeInteger(hours) &&

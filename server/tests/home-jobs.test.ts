@@ -52,11 +52,11 @@ test('Shared computer exclusion; two separate devices allowed; partial payment a
   assert.equal(partial.state.activeShifts.vlad,undefined);
 });
 
-import {HOME_QUESTS,pendingHomeQuest,homeQuestContent,validHomeQuests,correctQuestChoice,validQuestChoice} from '../../src/shared/homeJobQuests';
+import {regularQuestCount,pendingHomeQuest,homeQuestContent,validHomeQuests,correctQuestChoice,validQuestChoice} from '../../src/shared/homeJobQuests';
 import {answerHomeQuest,expireHomeQuests} from '../jobs';
 test('Every job gets four or five distinct randomly scheduled quests with shuffled answers and valid storage',()=>{
  for(const role of ['vlad','alina'] as const)for(const id of homeJobsFor(role)){
-  assert.equal(HOME_QUESTS[id].length,['vibeSite','vibeBot','gameFix','automation','hairConsult','hairLesson'].includes(id)?16:10);
+  assert.equal(regularQuestCount(id),['vibeSite','vibeBot','gameFix','automation','hairConsult','hairLesson'].includes(id)?16:10);
   for(let i=0;i<12;i++){
    const started=beginShift(initialState(),role,id,'desktop',3);assert.ok(started.ok);
    const shift=started.state.activeShifts[role]!,runs=shift.quests!;

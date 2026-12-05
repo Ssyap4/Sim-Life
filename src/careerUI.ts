@@ -1,3 +1,4 @@
+import {isHomeJob} from './shared/jobs';
 import {prependIcon} from './uiIcons';
 import {workBreakStatus} from './shared/workContext';
 import {devBusinessOverview,devStudioHirePayback,DEV_STUDIO_EXPANSION_PRICE,DEV_STUDIO_EXPANSION_REQUIREMENTS,DEV_STUDIO_HIRE,devStudioExpansionProgress,devStudioExpansionDenial,devStudioHireDenial,devStudioTaskPrice,DEV_STUDIO_TEAM,devStudioHelpDenial,devStudioHelpEffects,type DevStudioSpecialist,DEV_STUDIO_EQUIPMENT,devStudioSpeed,devStudioEquipmentDenial,devStudioPreparationMinutes,type DevStudioEquipment,DEV_STUDIO_PRICE,DEV_STUDIO_REQUIREMENTS,DEV_STUDIO_DEFAULT,DEV_STUDIO_CONTRACTS,devStudioProgress,devStudioDenial,normalizeDevStudioName,isDevStudioContract} from './shared/devStudio';
@@ -18,7 +19,7 @@ import {APPROACHES,CONTRACTS,availableContracts,candidateContracts,contractById,
 import { electronicsModel } from "./shared/electronics";
 import { homeJobSkillLabel, homeJobSkillXP, homeJobSkillCap, HOME_JOB_SKILLS } from "./shared/homeJobSkills";
 import { SKILLS,certificateName } from "./shared/education";
-import { pendingHomeQuest, homeQuestContent } from "./shared/homeJobQuests";
+import { pendingHomeQuest, homeQuestContent, isContextQuest } from "./shared/homeJobQuests";
 import { JOBS, homeJobsFor, shiftFullPay, shiftWage, stageForJob, type JobId } from './shared/jobs';
 import type { ComputerDevice } from './shared/computer';
 import { CAREERS, CAREER_IDS, CLINIC_MODULES, DETAIL_SERVICES, nextCareerShift, shiftWindow, dayOf,
@@ -128,6 +129,7 @@ function homeQuestCard(state:GameState,role:CharacterId,answer:HomeAnswer){
   const card=block('⚡ '+spec.title,spec.prompt);
   card.classList.add('home-quest-card');
   card.dataset.homeQuest=run.nonce;
+  if(shift.flagship&&isHomeJob(shift.job)&&isContextQuest(shift.job,run.index)){const c=contractById(state.flagship[role].project?.contract);if(c)card.append(node('small','По проекту: '+c.title+' · '+c.stages[shift.flagship.stage].title));}
   const bonus=shift.flagship?0:Math.max(0,Math.min(150,3500-shiftFullPay(shift)));
   if(shift.flagship)card.append(node('small','Осталось '+(run.until-now)+' мин. · ответ влияет на качество проекта'));
   else card.append(node('small','Осталось '+(run.until-now)+' игровых мин. · '+(bonus?'бонус '+formatRub(bonus):'бонус настроения')));
