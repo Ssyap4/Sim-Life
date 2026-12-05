@@ -1,6 +1,6 @@
 import {advanceSalonInbox,salonRequestList,salonRequestDecision} from '../../src/shared/salonInbox';
-import {collectReviews} from '../../src/shared/productMarket';
-import type {Product} from '../../src/shared/ownProducts';
+import {collectReviews,audienceReviewText,focusTopic,UPDATE_FOCUSES} from '../../src/shared/productMarket';
+import {customProductId,type Product} from '../../src/shared/ownProducts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState,type CharacterId,type ServerPacket} from '../../src/shared/protocol';
@@ -10,7 +10,7 @@ import {applyFlagship} from '../flagship';
 import {clientOutcome} from '../../src/shared/flagshipClients';
 import {validFlagship} from '../../src/shared/flagship';
 import {levelXP} from '../../src/shared/education';
-import {advanceWorkMessages,applyWorkMessage,workMailbox,unreadWorkMessages,validWorkMessages,workContent,workMessageClosed,workRelatedOffers} from '../../src/shared/workMessages';
+import {advanceWorkMessages,applyWorkMessage,workMailbox,unreadWorkMessages,validWorkMessages,workContent,workMessageClosed,workRelatedOffers,deliveryMessageGroup} from '../../src/shared/workMessages';
 import {WORK_MESSAGE_SCENARIOS} from '../../src/shared/workMessageContent';
 import {openServerFiles} from '../storage';
 import {startServer} from '../server';
@@ -71,7 +71,7 @@ test('Save reload preserves message identity and reply, legacy state restores em
 test('All authored templates have distinctive text and three complete dialogue branches',()=>{
  const prompts=new Set<string>();let count=0;
  for(const entries of Object.values(WORK_MESSAGE_SCENARIOS))for(const [subject,prompt,replies,feedback] of entries){assert.ok(subject.length>5&&prompt.length>25&&!prompts.has(prompt));prompts.add(prompt);assert.equal(new Set(replies).size,3);assert.equal(new Set(feedback).size,3);count++;}
- assert.equal(count,65);
+ assert.equal(count,83);
 });
 function wait(ws:WebSocket,predicate:(p:ServerPacket)=>boolean){return new Promise<ServerPacket>((resolve,reject)=>{const timer=setTimeout(()=>{ws.off('message',on);reject(Error('Packet timeout'));},5000);function on(raw:WebSocket.RawData){const p=JSON.parse(raw.toString()) as ServerPacket;if(predicate(p)){clearTimeout(timer);ws.off('message',on);resolve(p);}}ws.on('message',on);});}
 test('Real authenticated sockets: partner cannot answer, owner reads and replies, both snapshots and disk reflect only one mutation',async()=>{
@@ -160,4 +160,43 @@ test('Paid salon staff and assigned in-house specialist send contextual messages
  advanceWorkMessages(v,['vlad']);const mail=workMailbox(v,'vlad').items[0];assert.equal(mail.source,'staff');assert.equal(mail.name,'Михаил');assert.ok(validWorkMessages(v.workMessages));
  const done=applyWorkMessage(v,'vlad',{type:'work_message_reply',id:mail.id,choice:0});assert.ok(done.ok);assert.deepEqual(done.state.flagship.vlad,v.flagship.vlad);assert.equal(done.state.money,v.money);
  const noAssignment=structuredClone(v);delete noAssignment.workMessages;delete noAssignment.flagship.vlad.project!.studioHelp;advanceWorkMessages(noAssignment,['vlad']);assert.equal(workMailbox(noAssignment,'vlad').items.length,0);
+});
+
+test('Recorded missed deadlines, dissatisfaction and rare gratitude determine real delivery messages, never imaginary outcomes',()=>{
+ for(const role of ['vlad','alina'] as const){
+  const cases=[{quality:95,late:true,expected:role+'LateAfter'},{quality:55,late:false,expected:role+'ProblemAfter'},{quality:95,late:false,expected:role+'ThanksAfter'}];
+  for(const entry of cases){
+   const s=initialState();s.clock=clockAt(840);const contract=role==='vlad'?'coffee-site':'care-first';
+   clientOutcome(s,role,contract,540,entry.quality,5000,0,entry.late,false);advanceWorkMessages(s,[role]);
+   const m=workMailbox(s,role).items[0];assert.equal(m.group,entry.expected);assert.ok(validWorkMessages(s.workMessages));
+   const previous=s.flagship[role].clients![contract].trust;
+   const r=applyWorkMessage(s,role,{type:'work_message_reply',id:m.id,choice:0});assert.ok(r.ok);assert.equal(r.state.flagship[role].clients![contract].trust,Math.min(100,previous+3));assert.equal(r.state.money,s.money);
+  }
+ }
+ assert.equal(deliveryMessageGroup('alina',true,60,'',540),'alinaTrainingProblemAfter');
+ assert.equal(deliveryMessageGroup('alina',true,95,'срок был нарушен',540),'alinaTrainingLateAfter');
+ assert.equal(deliveryMessageGroup('alina',true,95,'',540),'alinaTrainingThanksAfter');
+ assert.equal(deliveryMessageGroup('vlad',false,85,'В следующий раз хотелось бы лучше учесть мои приоритеты.',540),'vladPriorityAfter');
+});
+test('Personal salon stories require actual repeat visits; no imaginary gratitude after poor result',()=>{
+ for(const [visits,quality,group] of [[1,95,'salonAfter'],[2,85,'salonPersonalAfter'],[3,95,'salonThanksAfter'],[3,50,'salonProblemAfter']] as const){
+  const s=initialState();s.clock=clockAt(840);const g=allocateGeneratedSalonClient(initialGeneratedSalonDirectory(123),1)!;
+  const id=g.profile.id;s.salon={...initialSalon(),owned:{day:1},generated:g.directory,inbox:{lastDay:1,pending:[],accepted:[id]},completed:visits,revenue:2000*visits};
+  const visit={client:id,service:salonCustomerSpec(s.salon,id).service,at:600,before:40,after:80,quality,pay:2000};
+  s.salon.history=[visit];s.salon.clients={[id]:{visits,revenue:2000*visits,last:visit,trust:70}};
+  advanceWorkMessages(s,['alina']);const m=workMailbox(s,'alina').items[0];assert.equal(m.group,group);assert.ok(validWorkMessages(s.workMessages));
+ }
+});
+test('Repeated same category rotates scenario rather than repeating same text; cancelled delivery never gets a congratulatory message',()=>{
+ const s=initialState();s.clock=clockAt(840);clientOutcome(s,'vlad','coffee-site',540,95,5000,0,false,false);advanceWorkMessages(s,['vlad']);const first=workMailbox(s,'vlad').items[0];
+ s.clock=clockAt(1440+840);clientOutcome(s,'vlad','coffee-site',1440+540,95,5000,0,false,false);advanceWorkMessages(s,['vlad']);
+ const second=workMailbox(s,'vlad').items[1];assert.equal(first.group,second.group);assert.notEqual(first.variant,second.variant);assert.notEqual(workContent(first)[1],workContent(second)[1]);
+ const cancelled=initialState();cancelled.clock=clockAt(840);clientOutcome(cancelled,'vlad','coffee-site',300,95,5000,0,false,false);clientOutcome(cancelled,'vlad','coffee-site',540,90,0,0,false,true);advanceWorkMessages(cancelled,['vlad']);assert.equal(workMailbox(cancelled,'vlad').items.length,0);
+});
+test('All ten custom genres have distinct review topics; every rating has four voices, no market accounting changes',()=>{
+ const genres=['sim','strategy','racing','adventure','puzzle','coop','utility','finance','learning','social'] as const;
+ for(const f of UPDATE_FOCUSES)assert.equal(new Set(genres.map(g=>focusTopic(customProductId(g,'small',1),f))).size,10);
+ for(const genre of genres)for(const stars of [1,2,3,4,5])for(const f of UPDATE_FOCUSES){
+  const id=customProductId(genre,'small',1),texts=[0,1,2,3].map(seed=>audienceReviewText(id,f,stars,seed));assert.equal(new Set(texts).size,4);assert.ok(texts.every(t=>t.includes(focusTopic(id,f))&&t.length<=240));
+ }
 });

@@ -35,7 +35,7 @@ export function validWorkMessages(value:unknown):value is WorkMessages{
   let previous=0;const earlier=new Map<number,WorkMessage>();const children=new Set<number>();
   return box.items.every(m=>{
    if(!m||!int(m.id,previous+1,box.nextId-1)||!int(m.at,0,1e12)||!int(m.event,0,1e12)||!['sms','mail'].includes(m.channel)||!['project','delivery','salon','offer','inquiry','review','staff'].includes(m.source)||!safeText(m.contact,100)||!safeText(m.name,100)||!safeText(m.topic,150)||typeof m.group!=='string'||!Object.hasOwn(WORK_MESSAGE_SCENARIOS,m.group)||!int(m.variant,0,WORK_MESSAGE_SCENARIOS[m.group].length-1)||typeof m.read!=='boolean')return false;
-   if(m.source==='inquiry'){if(role!=='alina'||!isGeneratedSalonId(m.contact)||!m.group.startsWith('salonInquiry')||m.channel!=='sms'||m.parent!==undefined||!safeText(m.detail,300))return false;}else if(m.source==='review'){if(role!=='vlad'||!isProductId(m.contact)||!m.group.startsWith('vladReview')||m.channel!=='mail'||m.parent!==undefined||!safeText(m.detail,300)||m.event<1)return false;}else if(m.source==='staff'){if(m.parent!==undefined||!safeText(m.detail,300)||(role==='vlad'?(!isDevStudioSpecialist(m.contact)||m.group!==(m.contact==='qa'?'vladStaffQA':'vladStaffFrontend')):(!isSalonStaffRole(m.contact)||m.group!==(m.contact==='administrator'?'alinaStaffAdministrator':'alinaStaffAssistant'))))return false;}else if(m.detail!==undefined|| (m.source==='salon'?(role!=='alina'||!['salonAfter','salonProblemAfter','salonContinueAfter','salonRepairAfter'].includes(m.group)):(!m.group.startsWith(role)||!Object.hasOwn(CLIENTS,m.contact)||contractById(m.contact)?.owner!==role||m.parent===undefined&&(m.source==='delivery')!==m.group.endsWith('After'))))return false;
+   if(m.source==='inquiry'){if(role!=='alina'||!isGeneratedSalonId(m.contact)||!m.group.startsWith('salonInquiry')||m.channel!=='sms'||m.parent!==undefined||!safeText(m.detail,300))return false;}else if(m.source==='review'){if(role!=='vlad'||!isProductId(m.contact)||!m.group.startsWith('vladReview')||m.channel!=='mail'||m.parent!==undefined||!safeText(m.detail,300)||m.event<1)return false;}else if(m.source==='staff'){if(m.parent!==undefined||!safeText(m.detail,300)||(role==='vlad'?(!isDevStudioSpecialist(m.contact)||m.group!==(m.contact==='qa'?'vladStaffQA':'vladStaffFrontend')):(!isSalonStaffRole(m.contact)||m.group!==(m.contact==='administrator'?'alinaStaffAdministrator':'alinaStaffAssistant'))))return false;}else if(m.detail!==undefined|| (m.source==='salon'?(role!=='alina'||!['salonAfter','salonProblemAfter','salonContinueAfter','salonRepairAfter','salonThanksAfter','salonPersonalAfter'].includes(m.group)):(!m.group.startsWith(role)||!Object.hasOwn(CLIENTS,m.contact)||contractById(m.contact)?.owner!==role||m.parent===undefined&&(m.source==='delivery')!==m.group.endsWith('After'))))return false;
    if(['inquiry','review','staff'].includes(m.source)&&m.offer!==undefined)return false; if(m.source==='offer'){
     const f=FOLLOWUPS.find(x=>x.contract.id===m.offer);
     if(!f||f.source!==m.contact||f.contract.owner!==role||m.parent!==undefined||m.group!==role+(f.kind==='repeat'?'RepeatOffer':'ReferralOffer'))return false;
@@ -51,6 +51,15 @@ export function validWorkMessages(value:unknown):value is WorkMessages{
   });
  });
 }
+export function deliveryMessageGroup(role:CharacterId,training:boolean,quality:number,lastReview:string,event:number):WorkScenarioGroup{
+ // These messages describe a recorded outcome, never an invented success or missed deadline.
+ if(role==='alina'&&training)return quality<80?'alinaTrainingProblemAfter':lastReview.includes('срок был нарушен')?'alinaTrainingLateAfter':quality>=90&&Math.floor(event/60)%3===0?'alinaTrainingThanksAfter':'alinaTrainingAfter';
+ if(quality<80)return role==='vlad'?'vladProblemAfter':'alinaProblemAfter';
+ if(lastReview.includes('срок был нарушен'))return role==='vlad'?'vladLateAfter':'alinaLateAfter';
+ if(lastReview.includes('учесть мои приоритеты'))return role==='vlad'?'vladPriorityAfter':'alinaPriorityAfter';
+ if(quality>=90&&Math.floor(event/60)%3===0)return role==='vlad'?'vladThanksAfter':'alinaThanksAfter';
+ return role==='vlad'?'vladAfter':'alinaAfter';
+}
 type Candidate=Omit<WorkMessage,'id'|'at'|'read'|'variant'|'channel'>;
 function candidates(s:GameState,role:CharacterId,now:number):Candidate[]{
  const p=s.flagship[role],items:Candidate[]=[];
@@ -63,12 +72,12 @@ function candidates(s:GameState,role:CharacterId,now:number):Candidate[]{
   const r=salonClientRecord(s.salon,id);
   if(!r||now<r.last.at+120||now-r.last.at>=7*1440)continue;
   if(!isSalonLead(id)&&!isGeneratedSalonId(id)&&!p.clients?.[id])continue;
-  items.push({contact:id,source:'salon',event:r.last.at,name:salonCustomerSpec(s.salon,id).name,topic:'После визита в салон',group:r.last.quality<75?'salonProblemAfter':'salonAfter'});
+  items.push({contact:id,source:'salon',event:r.last.at,name:salonCustomerSpec(s.salon,id).name,topic:'После визита в салон',group:r.last.quality<75?'salonProblemAfter':r.last.quality>=90&&r.visits%3===0?'salonThanksAfter':r.visits>=2&&r.visits%2===0?'salonPersonalAfter':'salonAfter'});
  }
  for(const [id,r] of Object.entries(p.clients??{})){
   const contract=contractById(id);
-  if(!r.completed||!r.lastQuality||!contract||contract.owner!==role||!Object.hasOwn(CLIENTS,id)||now<r.lastAt+120||now-r.lastAt>=7*1440)continue;
-  items.push({contact:id,source:'delivery',event:r.lastAt,name:contract.client,topic:contract.title,group:role==='vlad'?(r.lastQuality<80?'vladProblemAfter':'vladAfter'):contract.stages.some(x=>x.job==='hairLesson')?'alinaTrainingAfter':r.lastQuality<80?'alinaProblemAfter':'alinaAfter'});
+  if(!r.completed||!r.lastQuality||r.lastReview.startsWith('Заказ отменён.')||!contract||contract.owner!==role||!Object.hasOwn(CLIENTS,id)||now<r.lastAt+120||now-r.lastAt>=7*1440)continue;
+  items.push({contact:id,source:'delivery',event:r.lastAt,name:contract.client,topic:contract.title,group:deliveryMessageGroup(role,contract.stages.some(x=>x.job==='hairLesson'),r.lastQuality,r.lastReview,r.lastAt)});
  }
  if(!p.project&&p.clients&&Object.keys(p.clients).length)for(const c of availableContracts(s,role,now)){
   const f=FOLLOWUPS.find(x=>x.contract.id===c.id);if(!f)continue;
@@ -125,10 +134,13 @@ export function advanceWorkMessages(s:GameState,online:readonly CharacterId[]){
   const target=(s.workMessages??=emptyWorkMessages())[role];target.lastDay=day;
   const n=WORK_MESSAGE_SCENARIOS[candidate.group].length;
   let variant=(target.nextId-1)%n;
+  // Rotate by the actual previous occurrence of this topic instead of message ID alone.
+  const prior=target.items.slice().reverse().find(m=>m.group===candidate.group&&m.contact===candidate.contact)??target.items.slice().reverse().find(m=>m.group===candidate.group);
+  if(prior&&n>1)variant=(prior.variant+1)%n;
   // Training clients and individual consultations should not share inappropriate greetings.
   if(candidate.group==='alinaActiveQuality'){
    // New training projects have their own group; retain legacy third template for saved letters.
-   variant=(target.nextId-1)%2;
+   variant=prior?(prior.variant+1)%2:(target.nextId-1)%2;
   }
   const channel:WorkChannel=candidate.source==='offer'||candidate.source==='review'?'mail':candidate.source==='inquiry'||candidate.source==='staff'?'sms':candidate.parent!==undefined&&parent?parent.channel:candidate.source==='salon'?'sms':role==='vlad'?(candidate.source==='project'||target.nextId%2===0?'mail':'sms'):(target.nextId%2===0?'mail':'sms');
   target.items.push({...candidate,id:target.nextId++,at:now,channel,variant,read:false});

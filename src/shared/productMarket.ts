@@ -14,7 +14,30 @@ const topics:Record<StarterProductId,Record<UpdateFocus,string>>={
  'cozy-pets':{stability:'сохранения и плавность на телефоне',content:'новые игры и реакции питомцев',ease:'управление и подсказки для новичка'},
  'cozy-coop':{stability:'переподключение и синхронизация',content:'совместные занятия и общий инвентарь',ease:'приглашение второго игрока и понятное меню'}
 };
-export const focusTopic=(id:ProductId,focus:UpdateFocus)=>topics[id as StarterProductId]?.[focus]??({stability:'стабильность и сохранение прогресса',content:'новые возможности и контент',ease:'интерфейс и обучение новичков'})[focus];
+const genreTopics:Record<string,Record<UpdateFocus,string>>={
+ sim:{stability:'сохранение прогресса и повседневных действий',content:'новые занятия и развитие мира',ease:'выбор действий и понятные подсказки'},
+ strategy:{stability:'корректный расчёт ресурсов и сохранение партии',content:'новые сценарии и экономические решения',ease:'читаемость статистики и управление ресурсами'},
+ racing:{stability:'плавность заезда и сохранение результатов',content:'новые трассы и испытания',ease:'настройки управления и выбор трассы'},
+ adventure:{stability:'сохранение прогресса заданий',content:'новые места и сюжетные задания',ease:'ориентирование в мире и журнал заданий'},
+ puzzle:{stability:'сохранение пройденных уровней',content:'новые головоломки и уровни',ease:'объяснение правил и управление'},
+ coop:{stability:'переподключение и согласованность действий игроков',content:'новые совместные занятия',ease:'приглашение партнёра и общие меню'},
+ utility:{stability:'сохранение настроек и восстановление после перезапуска',content:'автоматизация повторяющихся действий',ease:'быстрый доступ к частым инструментам'},
+ finance:{stability:'корректность расчётов и сохранение записей',content:'новые отчёты и семейные цели',ease:'ввод расходов и фильтры'},
+ learning:{stability:'сохранение учебного прогресса',content:'новые задания и учебные темы',ease:'навигация между занятиями и подсказки'},
+ social:{stability:'доставка сообщений и сохранение настроек доступа',content:'группы и дополнительные возможности общения',ease:'поиск переписок и настройки уведомлений'}
+};
+export const focusTopic=(id:ProductId,focus:UpdateFocus)=>topics[id as StarterProductId]?.[focus]??genreTopics[id.split('-')[1]]?.[focus]??({stability:'стабильность и сохранение прогресса',content:'новые возможности и контент',ease:'интерфейс и обучение новичков'})[focus];
+const reviewVoices:Record<number,readonly string[]>={
+ 5:['Очень нравится! Есть идея на будущее: ','Покупкой доволен. Буду следить за обновлениями. Особенно интересует: ','Приятный опыт, хочется возвращаться. Из пожеланий — ','Хорошая работа, спасибо! Было бы здорово развить направление: '],
+ 4:['Хороший продукт. Следующее пожелание: ','В целом покупка радует. Из пожеланий: ','Пока впечатления положительные. Обратите внимание на следующее: ','Уже освоился, однако есть вопрос к следующему обновлению: '],
+ 3:['Пользоваться можно. Что стоит улучшить: ','Идея интересная, впечатления смешанные. Что стоит доработать: ','Пока не всё удобно, в первую очередь жду улучшений: ','Есть удачные моменты, но пока не хватает полировки. Приоритет — '],
+ 2:['Пока сложно рекомендовать. Обратите внимание на следующее: ','Ожидания были выше. Прежде чем возвращаться, хотелось бы увидеть улучшения: ','Покупка пока не оправдала ожиданий. Главный вопрос — ','Есть потенциал, но текущая версия оставляет вопросы. Что нужно улучшить: '],
+ 1:['Пока разочарован. Приоритет для доработки: ','С этой версией мне трудно освоиться. Надеюсь на улучшения в этой области: ','Пока не готов рекомендовать знакомым. Жду работы над направлением: ','Хотелось бы вернуться после серьёзной доработки. Главный вопрос — ']
+};
+export function audienceReviewText(id:ProductId,focus:UpdateFocus,stars:number,seed:number){
+ const variants=reviewVoices[stars]??reviewVoices[3];
+ return variants[Math.abs(seed)%variants.length]+focusTopic(id,focus)+'.';
+}
 const count=(n:unknown,max:number)=>Number.isSafeInteger(n)&&Number(n)>=0&&Number(n)<=max;
 export function validMarket(p:Product,updating:boolean){
  const m=p.market;if(m===undefined)return true;
@@ -30,8 +53,8 @@ export function collectReviews(id:ProductId,p:Product,day:number,sold:number){
   const focus=UPDATE_FOCUSES[(seed+(p.quality<75?0:1))%3];
   const variation=[-1,0,0,1,0][seed%5];
   const stars=Math.max(1,Math.min(5,Math.round(p.quality/20)+variation));
-  const request=focusTopic(id,focus);
-  const text=stars>=5?'Очень нравится! Было бы здорово добавить или улучшить: '+request+'.':stars>=4?'Хороший продукт. Следующее пожелание: '+request+'.':stars>=3?'Пользоваться можно, но хочется улучшить '+request+'.':'Пока сложно рекомендовать. Обратите внимание на '+request+'.';
+
+  const text=audienceReviewText(id,focus,stars,seed);
   m.ratings[stars-1]++;m.requests[focus]++;
   m.reviews.push({day,version:p.version,author:names[seed%names.length],stars,focus,text});
  }
