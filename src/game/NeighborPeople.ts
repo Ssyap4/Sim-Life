@@ -201,9 +201,15 @@ export class NeighborPeople {
         const rig=entry.model;rig.root.visible=true;setFade(rig,1);
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
         const eating=pose.seated>.99&&guestEating(visit,gameMinute);
-        const treating=pose.seated>.99&&visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
-        const calling=pose.seated>.99&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
+        const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
+        const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
+        const calling=!pose.moving&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
         this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        const careKind=treating?'treat':care;
+        let handGap:number|undefined;
+        if(careKind&&visit.dogMeet&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,visit.dogMeet.dogPoint,careKind,gameMinute/GAME_MINUTES_PER_REAL_SECOND);
+        rig.guestBrush.visible=care==='brush'&&handGap!==undefined;
+        entry.mounted.userData.guestCare=care;entry.mounted.userData.guestHandGap=handGap;
         if(drinking&&visit.drink?.alcohol){rig.cup.visible=false;rig.guestGlass.visible=true;}
         entry.mounted.userData.guestSeated=pose.seated;
         entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;entry.mounted.userData.guestCallingDog=calling;entry.mounted.userData.guestDogTreat=treating;
@@ -214,7 +220,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,brushVisible:e?.model?.guestBrush.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -234,6 +240,33 @@ export class NeighborPeople {
     for(const mesh of skins)mesh.geometry.dispose();
     for(const material of model.materials)material.dispose();
     model.root.removeFromParent();entry.model=null;
+  }
+
+  private crouchForDog(rig:NeighborRig,point:{x:number;z:number},kind:'treat'|'pet'|'brush',t:number){
+    const thigh=Math.abs(rig.leftKnee.position.y),shin=Math.abs(rig.leftFoot.position.y);
+    const bend=.98;
+    rig.root.position.y=(thigh+shin)*(Math.cos(bend)-1);
+    for(const leg of [rig.leftLeg,rig.rightLeg])leg.rotation.x=-bend;
+    for(const knee of [rig.leftKnee,rig.rightKnee])knee.rotation.x=2*bend;
+    for(const foot of [rig.leftFoot,rig.rightFoot])foot.rotation.x=-bend;
+    rig.torso.rotation.x=.54;rig.head.rotation.x=.20;
+    rig.leftArm.rotation.x=-.25;rig.leftElbow.rotation.x=-.68;
+    const stroke=kind==='treat'?0:Math.sin(t*(kind==='brush'?2.1:1.55))*.09;
+    const target=new THREE.Vector3(point.x+stroke,kind==='treat'?.53:kind==='brush'?.55:.58,point.z-.08);
+    const wrist=rig.rightWrist;
+    rig.root.updateWorldMatrix(true,true);
+    for(let i=0;i<5;i++)for(const joint of [rig.rightElbow,rig.rightArm]){
+      const origin=joint.getWorldPosition(new THREE.Vector3());
+      const a=wrist.getWorldPosition(new THREE.Vector3()).sub(origin).normalize();
+      const b=target.clone().sub(origin).normalize();
+      if(a.lengthSq()<.5||b.lengthSq()<.5)continue;
+      const world=joint.getWorldQuaternion(new THREE.Quaternion());
+      const correction=new THREE.Quaternion().setFromUnitVectors(a,b);
+      const parent=joint.parent!.getWorldQuaternion(new THREE.Quaternion());
+      joint.quaternion.copy(parent.invert().multiply(correction.multiply(world)));
+      joint.updateWorldMatrix(false,true);
+    }
+    return wrist.getWorldPosition(new THREE.Vector3()).distanceTo(target);
   }
 
   private animateRig(rig:NeighborRig,action:NeighborAction,blend:number,t:number,index:number,walking:number,carrying=false,seated=0,lookYaw=0,seatTop=NEIGHBOR_BENCH_TOP):void {

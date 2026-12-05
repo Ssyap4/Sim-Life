@@ -5,7 +5,7 @@ import {createHash} from 'node:crypto';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {initialState} from '../../src/shared/protocol';
 import {clockAt} from '../../src/shared/life';
-import {applyGuestVisit,advanceGuestVisits,guestSeat} from '../../src/shared/guestVisits125';
+import {applyGuestVisit,advanceGuestVisits,guestSeat,planGuestDogMeet,guestDogMeetReturnDuration} from '../../src/shared/guestVisits125';
 import {APPROVED_MOM_RIG,GUEST_RIGS,NeighborPeople} from '../../src/game/NeighborPeople';
 import {CLOSE_CONTACT_IDS,CLOSE_CONTACTS} from '../../src/shared/closeContacts125';
 
@@ -63,4 +63,20 @@ test('owner-approved male design constraints are fixed in the sculpt source',()=
  assert.ok(Number(y[5])<.9&&Number(y[6])<.9);
  assert.ok(Number(v[4])<.85&&Number(v[5])<.9&&Number(v[6])<.9);
  assert.equal(k[12],"'contact-fringe'");assert.equal(y[12],"'contact-buzz'");assert.equal(i[12],"'contact-vlad-fade'");assert.equal(i[11],"'171719'");assert.equal(v[13],"'track-stripes'");
+});
+
+test('approved mother rig crouches and reaches the dog point for each care animation',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/neighbors/neighbor-01.glb',import.meta.url));
+ crowd.mountGuest('alinaMom',await loader.parseAsync(Uint8Array.from(raw).buffer,''));
+ const s=initialState();s.clock.minute=600;const r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);
+ const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+2);advanceGuestVisits(r.state,['alina']);
+ const at=v.arriveAt+2,m=planGuestDogMeet(r.state,v,at)!;assert.ok(m);
+ v.dogCalledAt=at;v.dogMeet={...m,returnAt:m.arriveAt+30,endAt:m.arriveAt+30+guestDogMeetReturnDuration(m)};
+ const start=m.arriveAt+1;
+ for(const kind of ['treat','pet','brush'] as const){
+  delete v.dogTreat;delete v.dogCare;
+  if(kind==='treat')v.dogTreat={startAt:start,until:start+4,status:'pending'};
+  else v.dogCare={[kind]:{startAt:start,until:start+7,status:'pending'}};
+  for(let i=0;i<8;i++){crowd.updateCourier(start+i*.3,null);crowd.updateGuests(start+i*.3,[v]);const t=crowd.guestTelemetry([v])[0];assert.equal(t.seated,0);assert.ok(Number.isFinite(t.handGap)&&t.handGap!<.15,kind+' gap '+t.handGap);assert.equal(t.brushVisible,kind==='brush');}
+ }
 });
