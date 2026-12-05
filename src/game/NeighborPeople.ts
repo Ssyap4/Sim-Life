@@ -8,7 +8,7 @@ import { GAME_MINUTES_PER_REAL_SECOND } from '../shared/life';
 import type { NeighborAction } from '../shared/neighbors';
 import { createNeighborModel, paintNeighborExpression, type NeighborRig } from './NeighborModel';
 import type { TrafficBody } from './ResidentFlow';
-import {guestVisualPose,guestDrinking,type GuestVisit} from '../shared/guestVisits125';
+import {guestVisualPose,guestDrinking,guestEating,type GuestVisit} from '../shared/guestVisits125';
 import type {CloseContactId} from '../shared/closeContacts125';
 // Temporary rig bases for route QA only, not the approved final appearances.
 const GUEST_RIGS:Record<CloseContactId,number>={kuzya:1,yura:3,vityok:5,vanya:9,alisa:0,alinaMom:2,ksyusha:4,sonya:6};
@@ -171,9 +171,10 @@ export class NeighborPeople {
       else{
         const rig=entry.model;rig.root.visible=true;setFade(rig,1);
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
-        this.animateRig(rig,drinking?'sitSip':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        const eating=pose.seated>.99&&guestEating(visit,gameMinute);
+        this.animateRig(rig,eating?'sitEat':drinking?'sitSip':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
         entry.mounted.userData.guestSeated=pose.seated;
-        entry.mounted.userData.guestDrinking=drinking;
+        entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;
         traffic.push({position:{x:pose.x,z:pose.z},clearance:.65,person:true,moving:pose.moving});
       }
     }
@@ -181,7 +182,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray(),seated:e.mounted.userData.guestSeated??0,drinking:e.mounted.userData.guestDrinking===true,cupVisible:e.model?.cup.visible===true,hip:e.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray(),seated:e.mounted.userData.guestSeated??0,drinking:e.mounted.userData.guestDrinking===true,cupVisible:e.model?.cup.visible===true,eating:e.mounted.userData.guestEating===true,plateVisible:e.model?.guestPlate.visible===true,hip:e.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -313,6 +314,11 @@ export class NeighborPeople {
       rx=THREE.MathUtils.lerp(rx,-.42-.16*sip,blend);
       re=THREE.MathUtils.lerp(re,-.85-.29*sip,blend);
       headX=THREE.MathUtils.lerp(headX,.08,blend);
+    } else if(action==='sitEat') {
+      const bite=THREE.MathUtils.smoothstep(.5+.5*Math.sin(t*.85+index),.25,.85);
+      lx=THREE.MathUtils.lerp(lx,-.27,blend);le=THREE.MathUtils.lerp(le,-1.08,blend);
+      rx=THREE.MathUtils.lerp(rx,-.40-.26*bite,blend);re=THREE.MathUtils.lerp(re,-.80-.65*bite,blend);
+      headX=THREE.MathUtils.lerp(headX,.09+.07*(1-bite),blend);
     } else if(action==='sitChat') {
       const speaker=THREE.MathUtils.smoothstep(.5+.5*Math.sin(t*.51+index*2),.4,.67);
       const emphasis=speaker*Math.max(0,Math.sin(t*1.1+index));
@@ -444,6 +450,8 @@ export class NeighborPeople {
     rig.basket.visible=action==='harvest'&&blend>.12;
     rig.wateringCan.visible=action==='water'&&blend>.12;
     rig.wateringCan.rotation.z=-.25-.3*Math.sin(t*1.2);
+    rig.guestPlate.visible=rig.guestFork.visible=action==='sitEat'&&blend>.12;
+    rig.cup.scale.setScalar(seatTop===NEIGHBOR_BENCH_TOP?1:1.25);
     rig.cup.visible=(action==='sip'||action==='sitSip'||action==='taste')&&blend>.12;
     rig.letter.visible=action==='mail'&&blend>.12;
     rig.marketBag.visible=carrying||action==='carry'&&blend>.12;

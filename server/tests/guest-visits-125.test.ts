@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {addReadyFood} from '../../src/shared/readyFood';
-import {guestDrinkChoices,guestDrinking} from '../../src/shared/guestVisits125';
+import {guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating} from '../../src/shared/guestVisits125';
 import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} from '../../src/shared/contactPhone125';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
@@ -100,4 +100,26 @@ test('guest refreshments consume one real fresh portion, share the outdoor dishe
  const expired=structuredClone(s);expired.readyFood.filter(b=>b.item==='blackTeaCup').forEach(b=>b.expiresAt=gameMinutes(expired.clock));assert.equal(applyGuestVisit(expired,'alina',c,true).ok,false);
  const fridge=structuredClone(s);fridge.readyFood.filter(b=>b.item==='blackTeaCup').forEach(b=>b.storage='fridge');assert.equal(applyGuestVisit(fridge,'alina',c,true).ok,false);
  const leaving=applyGuestVisit(r.state,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(leaving.ok);assert.equal(guestDrinking(guestVisits(leaving.state).items[0],gameMinutes(leaving.state.clock)),false);assert.equal(leaving.state.meals.blackTeaCup,2);
+});
+
+test('coffee and meals respect shared stock, coffee machine and mutually exclusive consumption',()=>{
+ let s=invite(atHome(),'kuzya');const v=guestVisits(s).items[0];s.clock=clockAt(v.arriveAt+2);advanceGuestVisits(s,['vlad']);
+ s.pantry.coffeeNescafeGold=2;s.pantry.beansLavazza=2;s.meals.toast=2;addReadyFood(s,'meal','toast',2,'table');s.takeout.pizzaCheese=2;addReadyFood(s,'takeout','pizzaCheese',2,'table');
+ const coffee={type:'guest_coffee',contact:'kuzya',blend:'coffeeNescafeGold'},meal={type:'guest_meal',contact:'kuzya',kind:'meal',item:'toast'};
+ assert.ok(guestCoffeeChoices(s,'vlad').some(c=>c.blend==='coffeeNescafeGold'));
+ assert.equal(applyGuestVisit(s,'vlad',coffee).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...coffee,blend:'beansLavazza',drink:'Капучино'},true).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...coffee,drink:'Капучино'},true).ok,false);
+ const machine=structuredClone(s);machine.world.electronics={desktop:'pcStart',laptop:'laptopStart',tv:'tvStart',phones:{vlad:'phoneStart',alina:'phoneStart'},coffee:'coffeeBasic'};
+ const latte=applyGuestVisit(machine,'vlad',{...coffee,blend:'beansLavazza',drink:'Латте'},true);assert.ok(latte.ok);assert.equal(latte.state.pantry.beansLavazza,1);assert.equal(guestVisits(latte.state).items[0].drink?.style,'Латте');assert.ok(validGuestVisits(latte.state.guestVisits));
+ const r=applyGuestVisit(s,'vlad',coffee,true);assert.ok(r.ok);assert.equal(r.state.pantry.coffeeNescafeGold,1);assert.deepEqual(r.state.coffeeDaily,s.coffeeDaily);assert.equal(r.state.money,s.money);assert.ok(validGuestVisits(r.state.guestVisits));assert.equal(applyGuestVisit(r.state,'vlad',meal,true).ok,false);
+ r.state.clock=clockAt(guestVisits(r.state).items[0].drink!.until);advanceGuestVisits(r.state,['vlad']);
+ assert.equal(guestMealChoices(r.state).length,2);
+ const served=applyGuestVisit(r.state,'vlad',meal,true);assert.ok(served.ok);assert.equal(served.state.meals.toast,1);assert.equal(served.state.takeout.pizzaCheese,2);assert.ok(guestEating(guestVisits(served.state).items[0],gameMinutes(served.state.clock)));assert.equal(served.state.dirtyDishes.yardTable,s.dirtyDishes.yardTable+2);
+ assert.equal(applyGuestVisit(served.state,'vlad',coffee,true).ok,false);assert.ok(validGuestVisits(served.state.guestVisits));
+ served.state.clock=clockAt(guestVisits(served.state).items[0].meal!.until);advanceGuestVisits(served.state,['vlad']);
+ assert.equal(applyGuestVisit(served.state,'vlad',{...meal,kind:'takeout',item:'pizzaCheese'},true).ok,false);
+ assert.ok(applyGuestVisit(served.state,'vlad',coffee,true).ok);
+ const expired=structuredClone(s);expired.readyFood.filter(b=>b.item==='toast').forEach(b=>b.expiresAt=gameMinutes(expired.clock));assert.equal(applyGuestVisit(expired,'vlad',meal,true).ok,false);
+ const takeout=applyGuestVisit(s,'vlad',{...meal,kind:'takeout',item:'pizzaCheese'},true);assert.ok(takeout.ok);assert.equal(takeout.state.takeout.pizzaCheese,1);
 });

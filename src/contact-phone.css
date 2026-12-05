@@ -30,3 +30,7 @@
 #app .contact-reply-card button{text-align:left;font-size:13px;min-height:40px;}
 #app .contact-reply-card button[data-contact-decline]{background:transparent;color:#617265;}
 @media(max-width:350px){.contact-list-item{min-height:54px}.contact-history{max-height:160px}.close-contact-phone{gap:7px}}
+
+#app .contact-reply-card details{display:grid;min-width:0;}
+#app .contact-reply-card details summary{font-size:13px;font-weight:600;cursor:pointer;padding:9px 5px;color:#294936;}
+#app .contact-reply-card details button{display:block;width:100%;margin-top:5px;}

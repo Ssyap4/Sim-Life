@@ -3,19 +3,25 @@ import {HOME_GUEST_LIMIT,isCloseContactId,type CloseContactId} from './closeCont
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {HOME_FLOOR,HOME_PERGOLA_SEATS} from './home';
 import {HOME_GATE_INSIDE} from './district';
-import {isHomeDrink,RECIPES,type RecipeId} from './food';
-import {consumeReadyPortion} from './readyFood';
+import {isHomeDrink,RECIPES,TAKEOUT,GROCERIES,type RecipeId} from './food';
+import {BEAN_COFFEE,INSTANT_COFFEE,COFFEE_DRINKS,coffeeMachineTier,validCoffeeOrder,type CoffeeBlend,type CoffeeDrink} from './coffee';
+import {consumeReadyPortion,readyFoodName,type ReadyFoodKind} from './readyFood';
 import {addDirtyDish} from './dirtyDishes';
 import {placeObstacles} from './locations';
 import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute,type FloorPoint} from '../game/navigation';
 
 export const GUEST_SPEED=1.6;
 export const GUEST_STAY_MINUTES=90;
-export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId;until:number;count:number}};
+export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend;until:number;count:number;coffee?:true;style?:CoffeeDrink};meal?:{kind:ReadyFoodKind;item:string;until:number}};
 export type GuestVisits={version:1;items:GuestVisit[]};
-export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId}|{type:'guest_drink';contact:CloseContactId;item:RecipeId};
+export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string};
 export const GUEST_DRINK_MINUTES=12;
 export const GUEST_DRINK_LIMIT=2;
+export const GUEST_MEAL_MINUTES=20;
+export function guestCoffeeChoices(s:GameState,role:CharacterId){return [...INSTANT_COFFEE.filter(b=>s.pantry[b]>0).map(blend=>({blend:blend as CoffeeBlend,drink:undefined as CoffeeDrink|undefined,label:GROCERIES[blend].name,portions:s.pantry[blend]})),...(coffeeMachineTier(s,role)?BEAN_COFFEE.filter(b=>s.pantry[b]>0).flatMap(blend=>COFFEE_DRINKS.map(drink=>({blend:blend as CoffeeBlend,drink,label:drink+' · '+GROCERIES[blend].name,portions:s.pantry[blend]}))):[])];}
+const validMeal=(kind:unknown,item:unknown):item is string=>typeof item==='string'&&(kind==='meal'?Object.hasOwn(RECIPES,item)&&!isHomeDrink(item):kind==='takeout'&&Object.hasOwn(TAKEOUT,item));
+export function guestMealChoices(s:GameState){const items=new Map<string,{kind:ReadyFoodKind;item:string;portions:number;label:string}>();for(const b of s.readyFood)if(b.storage==='table'&&b.expiresAt>gameMinutes(s.clock)&&validMeal(b.kind,b.item)){const key=b.kind+':'+b.item,old=items.get(key);items.set(key,{kind:b.kind,item:b.item,portions:(old?.portions??0)+b.portions,label:readyFoodName(b.kind,b.item)});}return [...items.values()];}
+export function guestEating(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.meal&&at<v.meal.until;}
 export function guestDrinkChoices(s:GameState){const items=new Map<RecipeId,number>();for(const b of s.readyFood)if(b.kind==='meal'&&b.storage==='table'&&b.expiresAt>gameMinutes(s.clock)&&isHomeDrink(b.item)){const id=b.item as RecipeId;items.set(id,(items.get(id)??0)+b.portions);}return [...items].map(([item,portions])=>({item,portions,label:RECIPES[item].name}));}
 export function guestDrinking(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.drink&&at<v.drink.until;}
 export const initialGuestVisits=():GuestVisits=>({version:1,items:[]});
@@ -82,17 +88,30 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
  });
 }
 export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
- if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_drink'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
+ if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_drink','guest_coffee','guest_meal'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
- if(c.type==='guest_drink'){
+ if(c.type==='guest_drink'||c.type==='guest_coffee'||c.type==='guest_meal'){
   if(!existing||existing.phase!=='visiting'||at<existing.arriveAt+1||!confirmedGuestSeat||source.world.places[role]!=='home')return {ok:false as const,reason:'Сначала сядьте рядом с гостем в перголе'};
-  if(typeof c.item!=='string'||!isHomeDrink(c.item))return {ok:false as const,reason:'Выбери готовый домашний напиток'};
-  if(guestDrinking(existing,at))return {ok:false as const,reason:'Гость ещё не допил напиток'};
+  if(guestDrinking(existing,at)||guestEating(existing,at))return {ok:false as const,reason:'Гость ещё не закончил угощение'};
+  if(c.type==='guest_meal'){
+   if(existing.meal)return {ok:false as const,reason:'Гость уже поел'};
+   if(at+GUEST_MEAL_MINUTES>existing.endAt)return {ok:false as const,reason:'Гость скоро уходит'};
+   if(!validMeal(c.kind,c.item))return {ok:false as const,reason:'Выбери готовое блюдо'};
+   const kind=c.kind as ReadyFoodKind;
+   if(!guestMealChoices(s).some(d=>d.kind===kind&&d.item===c.item)||!consumeReadyPortion(s,kind,c.item,'table'))return {ok:false as const,reason:'Нет свежей готовой порции на столе'};
+   existing.meal={kind,item:c.item,until:at+GUEST_MEAL_MINUTES};addDirtyDish(s.dirtyDishes,'yardTable');s.revision++;return {ok:true as const,state:s};
+  }
   if((existing.drink?.count??0)>=GUEST_DRINK_LIMIT)return {ok:false as const,reason:'Гостю уже достаточно напитков'};
   if(at+GUEST_DRINK_MINUTES>existing.endAt)return {ok:false as const,reason:'Гость скоро уходит'};
-  if(!guestDrinkChoices(s).some(d=>d.item===c.item)||!consumeReadyPortion(s,'meal',c.item,'table'))return {ok:false as const,reason:'Нет свежей готовой порции на столе'};
-  existing.drink={item:c.item as RecipeId,until:at+GUEST_DRINK_MINUTES,count:(existing.drink?.count??0)+1};
+  const count=(existing.drink?.count??0)+1,until=at+GUEST_DRINK_MINUTES;
+  if(c.type==='guest_coffee'){
+   if(!validCoffeeOrder(c.blend,c.drink)||!guestCoffeeChoices(s,role).some(d=>d.blend===c.blend&&d.drink===c.drink))return {ok:false as const,reason:'Нет подходящего кофе или кофемашины'};
+   s.pantry[c.blend]--;existing.drink={item:c.blend,until,count,coffee:true,...(c.drink!==undefined?{style:c.drink as CoffeeDrink}:{})};
+  }else{
+   if(typeof c.item!=='string'||!guestDrinkChoices(s).some(d=>d.item===c.item)||!consumeReadyPortion(s,'meal',c.item,'table'))return {ok:false as const,reason:'Нет свежей готовой порции на столе'};
+   existing.drink={item:c.item as RecipeId,until,count};
+  }
   // Used cups are collected with existing outdoor dishes; no new inventory bucket.
   addDirtyDish(s.dirtyDishes,'yardTable');
  }else if(c.type==='guest_depart'){
@@ -122,7 +141,8 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
- if(v.drink!==undefined&&(!v.drink||!isHomeDrink(v.drink.item)||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
+ if(v.drink!==undefined&&(!v.drink||!(v.drink.coffee===true?validCoffeeOrder(v.drink.item,v.drink.style):v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeDrink(v.drink.item))||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
+ if(v.meal!==undefined&&(!v.meal||!validMeal(v.meal.kind,v.meal.item)||!Number.isSafeInteger(v.meal.until)||v.meal.until<0))return false;
  if(v.rise!==undefined&&(v.rise!==true||v.phase!=='leaving'||!same(v.route.from,guestMeetingPoint(v.slot))))return false;
  const end=v.route.path.at(-1)??v.route.from;
  if(!same(end,v.phase==='leaving'?HOME_GATE_INSIDE:guestMeetingPoint(v.slot)))return false;
