@@ -2,7 +2,7 @@ import {buildSpaStaff} from './SpaStaff';
 import * as THREE from 'three';
 import {cube,softCube,drum,orb,batchRigidParts,finish,type XYZ} from './ArtKit';
 import {PlantBatch,growTree,growShrub,growFlowers} from './LandscapePlants';
-import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_PEDAL,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_LOUNGER_SEAT,RESORT_CABANA,RESORT_MASSAGE_TABLE,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
+import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_PEDAL,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_LOUNGER_SEAT,RESORT_CABANA,RESORT_MASSAGE_TABLE,isResortPremiumDish,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
 import {paintGround} from './LandscapeGround';
 import {painted} from './LocationArt';
 import {drawConsoleFrame} from './ConsoleFrames';
@@ -109,7 +109,7 @@ export function buildResort(root:THREE.Group,r:Resources){
  const screenCanvas=typeof document==='undefined'?null:document.createElement('canvas');if(screenCanvas){screenCanvas.width=256;screenCanvas.height=144;}const ctx=screenCanvas?.getContext('2d')??null;const tex=ctx&&screenCanvas?new THREE.CanvasTexture(screenCanvas):null;if(tex){tex.colorSpace=THREE.SRGBColorSpace;r.textures.push(tex);}const screenMat=new THREE.MeshBasicMaterial({map:tex,color:tex?0xffffff:0x192b32});r.materials.push(screenMat);const screen=new THREE.Mesh(new THREE.PlaneGeometry(2.84,1.48),screenMat);screen.position.set(-7,1.55,-9.66);root.add(screen);let lastFrame=-2;
  const waiter=marketCashier(r,{title:'Официант',color:0x344c50,shirt:0xf8efdf,animated:true});waiter.visible=false;root.add(waiter);const tray=new THREE.Group();tray.position.set(0,.96,.36);waiter.add(tray);b(tray,[.58,.04,.35],[0,0,0],ink,softCube);for(const x of [-.15,.15]){b(tray,[.22,.025,.22],[x,.035,0],cream,drum);b(tray,[.18,.075,.18],[x,.075,0],stone,softCube);}batchRigidParts(tray,true);
  const plates=new Map<string,THREE.Group>();for(const meal of Object.keys(RESORT_MEAL_DISHES) as ResortMeal[])for(const role of ['vlad','alina'] as const){const group=new THREE.Group();group.name='Served '+meal+' '+role;group.visible=false;group.position.set(-8+(role==='vlad'?-.80:.80),.872,.4);for(let i=0;i<3;i++){const dish=new THREE.Group();dish.position.set(i===0?0:i===1?-.30:.30,0,i===0?.12:-.22);selectIndoorDish(dish,RESORT_MEAL_DISHES[meal][i]);group.add(dish);}root.add(group);plates.set(meal+role,group);}
- const skewers=new Map<ResortGrill,THREE.Group>();for(const [id,d] of Object.entries(RESORT_GRILL)){const group=new THREE.Group();group.position.set(-13,1.10,.6);for(let i=0;i<4;i++){const x=-.48+i*.30;b(group,[.025,.025,.70],[x,0,0],stone);for(let j=0;j<4;j++){const z=-.21+j*.14;b(group,[.14,.085,.11],[x,.045,z],d.color,softCube);b(group,[.11,.008,.018],[x,.090,z],0x644331);}}batchRigidParts(group,true);group.visible=false;root.add(group);skewers.set(id as ResortGrill,group);}
+ const skewers=new Map<ResortGrill,THREE.Group>();for(const [id,d] of Object.entries(RESORT_GRILL)){const group=new THREE.Group();group.position.set(-13,1.10,.6);if(isResortPremiumDish(id)){for(const x of [-.32,.32]){const dish=new THREE.Group();dish.position.set(x,.04,0);dish.scale.setScalar(1.7);selectIndoorDish(dish,`resortDish-${id}`);group.add(dish);if(id==='mussels'||id==='fondue'||id==='camembert')b(group,[.49,.045,.49],[x,.015,0],0x384043,drum,'metal');}}else for(let i=0;i<4;i++){const x=-.48+i*.30;b(group,[.025,.025,.70],[x,0,0],stone);for(let j=0;j<4;j++){const z=-.21+j*.14;b(group,[.14,.085,.11],[x,.045,z],d.color,softCube);b(group,[.11,.008,.018],[x,.090,z],0x644331);}}batchRigidParts(group,true);group.visible=false;root.add(group);skewers.set(id as ResortGrill,group);}
  // Two boards and one shared pedal catamaran, with separate moving rig and water wake.
  const craftDecks=new Map<string,THREE.Group>();
  const deck=(name:string,kind:'sup'|'cat',color:number)=>{
@@ -183,18 +183,20 @@ export function resortStation(s:Station,r:Resources){
   const cabana=f==='cabana',w=cabana?3.0:4.7,d=cabana?2.65:3.65,h=2.65;
   b(g,[w,.12,d],[0,.01,0],0xc8b79c,softCube);
   for(const x of [-w*.47,w*.47])for(const z of [-d*.46,d*.46])b(g,[.12,h,.12],[x,h/2,z],oak);
-  for(const z of [-d*.46,d*.46])b(g,[w,.14,.13],[0,h-.05,z],oak);
-  for(let i=0;i<11;i++){const x=-w*.46+i*w*.092;b(g,[.10,.10,d],[x,h+.03,0],oak);}
+  const roof=new THREE.Group();roof.name='resort-'+f+'-roof';g.add(roof);
+  for(const z of [-d*.46,d*.46])b(roof,[w,.14,.13],[0,h-.05,z],oak);
+  for(let i=0;i<11;i++){const x=-w*.46+i*w*.092;b(roof,[.10,.10,d],[x,h+.03,0],oak);}
   // Open front and restrained fabric canopy keep both guests visible to the camera.
-  b(g,[w-.15,.035,d*.62],[0,h-.12,-d*.13],cream,softCube,'fabric');
+  b(roof,[w-.15,.035,d*.62],[0,h-.12,-d*.13],cream,softCube,'fabric');
   for(const x of [-w*.46,w*.46])for(let i=0;i<5;i++)b(g,[.045,2.18,.16],[x,1.46,-d*.40+i*.15],0xe9e1d4,softCube,'fabric');
+  batchRigidParts(roof,true);
   if(cabana){
    b(g,[2.48,.28,2.30],[0,.26,0],oak,softCube);
    const mattress=b(g,[RESORT_CABANA.width,.20,RESORT_CABANA.length],[0,.50,0],cream,softCube,'fabric');mattress.name='resort-cabana-mattress';
    for(const x of [-.59,.59])b(g,[1.02,.022,.32],[x,.611,-.88],0xa6c0b9,softCube,'fabric');
    b(g,[.022,.008,2.1],[0,.604,0],0xc7b8a2);
    for(const x of [-1.22,1.22])b(g,[.16,.19,2.23],[x,.49,0],oak,softCube);
-   for(const x of [-1.40,1.40]){b(g,[.38,.50,.42],[x,.31,.89],oak,softCube);b(g,[.40,.07,.45],[x,.59,.89],stone,softCube);}
+   for(const x of [-1.40,1.40]){b(g,[.38,.50,.42],[x,.31,.89],oak,softCube);b(g,[.40,.07,.45],[x,.59,.89],stone,softCube);b(g,[.18,.025,.17],[x,.64,.89],0xc3b7a3,drum,'ceramic');b(g,[.10,.15,.10],[x,.72,.89],0x9caea3,drum,'ceramic');}
   }else{
    for(const side of [-1,1]){const x=side*RESORT_MASSAGE_TABLE.offset;
     for(const dx of [-.33,.33])for(const z of [-.78,.78])b(g,[.09,.66,.09],[x+dx,.33,z],oak);

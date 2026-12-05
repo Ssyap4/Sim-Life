@@ -1,3 +1,4 @@
+import type {ResortPremiumDish} from '../shared/resort';
 import * as THREE from 'three';
 import { drum, orb, softCube, batchRigidParts } from './ArtKit';
 import {HOME_DRINK_COLORS,isHomeDrink,type RecipeId,type TakeoutId} from '../shared/food';
@@ -5,7 +6,7 @@ import {HOME_DRINK_COLORS,isHomeDrink,type RecipeId,type TakeoutId} from '../sha
 import {buildDrinkware} from './Drinkware';
 import type { CafeItem } from '../shared/locations';
 import type { CampRecipe } from '../shared/park';
-export type ServedDish = RecipeId | TakeoutId | CafeItem | CampRecipe | 'lakeFish' | 'lakeSoup' | 'mushroomSoup' | 'chanterelleCream' | 'mushroomMix';
+export type ServedDish = `resortDish-${ResortPremiumDish}` | RecipeId | TakeoutId | CafeItem | CampRecipe | 'lakeFish' | 'lakeSoup' | 'mushroomSoup' | 'chanterelleCream' | 'mushroomMix';
 
 // One lathed, gently curved glazed ceramic plate, shared by every portion.
 // This replaces the flat cylinder without introducing another draw call.
@@ -253,8 +254,22 @@ function restaurantDish(g: THREE.Group, id: ServedDish): void {
 }
 
 const cafeArtAliases:Partial<Record<CafeItem,ServedDish>> = {"cafeLemonade":"mintLemonade","cafeCocoa":"marshmallowCocoa","cafeCroissant":"butterCroissant","cafeCheesecake":"berryCheesecake","cafeFondant":"chocolateFondant","cafePannaCotta":"pannaCotta","cafeSalmon":"salmonLemon","cafeLinguine":"shrimpLinguine","cafeRisotto":"mushroomRisotto","cafeLasagna":"lasagna","cafeChicken":"creamyChicken","cafeDuck":"duckOrange","cafeMedallions":"pepperMedallions"};
+function premiumDish(id:ResortPremiumDish){
+ const g=new THREE.Group(),leaf=(x:number,z:number,y=.05)=>bit(g,0x53804d,x,y,z,.025,.008,.055,orb).rotation.y=x*12;
+ const lemon=(x:number,z:number)=>{bit(g,0xdfbb47,x,.047,z,.064,.012,.064,drum);bit(g,0xf5df84,x,.055,z,.055,.006,.055,drum);};
+ const prawn=(x:number,z:number,y=.038,a=0)=>{const p=new THREE.Group();p.position.set(x,y,z);p.rotation.y=a;g.add(p);for(let i=0;i<5;i++){const t=i*.50;bit(p,i%2?0xf0b39a:0xdf805c,.032*Math.sin(t),.012,.03*Math.cos(t),.024,.025,.026,orb);}bit(p,0xc45d42,.048,.01,-.015,.032,.011,.029,softCube).rotation.y=.7;};
+ const mussel=(x:number,z:number,a:number)=>{const m=new THREE.Group();m.position.set(x,.04,z);m.rotation.y=a;g.add(m);bit(m,0x303743,0,0,0,.048,.032,.073,orb);bit(m,0x545461,0,.015,0,.042,.022,.066,orb);bit(m,0xf0a66a,0,.028,.007,.029,.020,.043,orb);};
+ if(id==='ribeye'){bit(g,0x7d4937,-.02,.04,0,.205,.068,.153,orb).rotation.y=.22;bit(g,0xa96a47,-.02,.066,0,.18,.012,.126,orb);for(let i=0;i<5;i++)bit(g,0x492c24,-.085+i*.035,.076,0,.009,.006,.105,softCube).rotation.y=-.35;for(let i=0;i<5;i++)leaf(.09+i*.009,-.055+i*.018,.047);bit(g,0xe9bb76,.10,.045,.055,.05,.025,.055,orb);}
+ else if(id==='salmon'||id==='seafood'){const x=id==='salmon'?-.025:-.06;bit(g,0xbd6f4f,x,.029,0,.132,.029,.164,softCube).rotation.y=.14;bit(g,0xf1a486,x,.05,0,.12,.038,.153,softCube).rotation.y=.14;for(let i=0;i<5;i++)bit(g,0xf5ccb0,x,.07,-.052+i*.026,.10,.005,.009,softCube).rotation.y=.24;lemon(.10,-.065);leaf(.095,.07);if(id==='seafood'){prawn(.075,.03,.042,.3);prawn(.035,.075,.038,2);mussel(-.03,.095,1.3);}}
+ else if(id==='prawns'){for(let i=0;i<6;i++){const a=i*Math.PI/3;prawn(Math.cos(a)*.075,Math.sin(a)*.075,.03,a);}lemon(0,0);leaf(.01,.025,.07);}
+ else if(id==='mussels'){bit(g,0xe9dcc6,0,.021,0,.26,.034,.26,drum);bit(g,0xe6c79c,0,.043,0,.229,.010,.229,drum);for(let i=0;i<7;i++){const a=i*2.399,r=.035+(i%3)*.035;mussel(Math.cos(a)*r,Math.sin(a)*r,a);}leaf(.015,.005,.08);}
+ else if(id==='camembert'){bit(g,0xb48852,0,.025,0,.167,.037,.167,drum);bit(g,0xf1e1b5,0,.052,0,.15,.035,.15,drum);for(let i=0;i<4;i++){const a=i*Math.PI/4;bit(g,0xd3a368,0,.073,0,.012,.005,.122,softCube).rotation.y=a;}for(let i=0;i<3;i++){bit(g,0xc69558,.10,.026,-.074+i*.071,.068,.038,.052,softCube);leaf(-.085,.03+i*.021,.035);}}
+ else{bit(g,0xded3c4,0,.042,0,.135,.08,.135,drum);bit(g,0x663723,0,.086,0,.121,.011,.121,drum);for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*.118,z=Math.sin(a)*.118;bit(g,0xbf3c38,x,.032,z,.047,.05,.045,orb);bit(g,0x63894b,x,.06,z,.036,.009,.035,orb);bit(g,0xe8bf8d,x*.68,.049,z*.68,.009,.008,.13,softCube).rotation.y=Math.PI/2-a;}}
+ batchRigidParts(g,true);return g;
+}
 function makeDish(id: ServedDish | 'default'): THREE.Group {
   const original=id;
+  if(id.startsWith('resortDish-'))return premiumDish(id.slice(11) as ResortPremiumDish);
   if(original==='cafeBruschetta'){const g=new THREE.Group();for(const x of [-.055,.055]){bit(g,palette.crust,x,.028,0,.084,.045,.139,softCube);bit(g,palette.bread,x,.055,0,.072,.012,.124,softCube);for(let i=0;i<5;i++){bit(g,palette.tomato,x+Math.sin(i*2.4)*.025,.072,-.046+i*.021,.028,.022,.023,softCube);bit(g,palette.leaf,x+.015,.084,-.040+i*.019,.015,.006,.020,orb);}}batchRigidParts(g,true);return g;}
   if(original==='cafePumpkinSoup'){const g=new THREE.Group();bit(g,0xe9ddd1,0,.045,0,.227,.091,.227,drum);bit(g,0xe5a34c,0,.092,0,.199,.012,.199,drum);for(let i=0;i<5;i++){const a=i*2.4;bit(g,palette.crust,Math.cos(a)*.06,.105,Math.sin(a)*.06,.025,.018,.025,softCube);bit(g,palette.cream,Math.cos(a)*.027,.1,Math.sin(a)*.027,.022,.006,.014,orb);}bit(g,palette.leaf,0,.109,0,.031,.006,.016,orb);batchRigidParts(g,true);return g;}
   if(['cafeRedSemi','cafeRedDry','cafeWhiteSemi','cafeWhiteDry'].includes(original)){

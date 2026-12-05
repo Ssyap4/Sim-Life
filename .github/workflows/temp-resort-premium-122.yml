@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [terrace, cabana, massage]
+        mode: [terrace, cabana, massage, food]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

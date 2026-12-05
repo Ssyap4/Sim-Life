@@ -246,3 +246,13 @@ test('cabana pair uses distinct resting positions and stays included in rental',
  assert.notEqual(homes.vlad.furniturePose?.x,homes.alina.furniturePose?.x);assert.equal(homes.vlad.furniturePose?.z,homes.alina.furniturePose?.z);
  assert.ok(planTask({type:'local_activity',station:'resort-cabana',action:'resortCabana'}));
 });
+
+test('all seven premium dishes buy and cook exactly two servings without duplicate charges',()=>{
+ let s=trip();const bar=stationById('resort','resort-bar')!,grill=stationById('resort','resort-grill')!,table=stationById('resort','resort-terrace')!;
+ for(const item of ['ribeye','salmon','prawns','mussels','seafood','camembert','fondue'] as const){
+  const before=s.money;Object.assign(s.characters.vlad,approachFor(bar,'vlad'));const buy=applyWorld(s,'vlad',{type:'resort_buy_meat',item});assert.ok(buy.ok,item);s=buy.state;assert.equal(s.money,before-RESORT_GRILL[item].price);assert.equal(s.world.resort?.raw?.[item],1);
+  Object.assign(s.characters.vlad,approachFor(grill,'vlad'));const cook=localActivity(s,'vlad',`resortCook-${item}`,grill.id);assert.ok(cook.ok,item);s=cook.state;assert.equal(s.world.resort?.raw?.[item],0);assert.equal(s.world.resort?.cooked?.[item],2);assert.equal(localActivity(s,'vlad',`resortCook-${item}`,grill.id).ok,false);
+  for(const role of ['vlad','alina'] as const){Object.assign(s.characters[role],approachFor(table,role),{hunger:5});const eat=localActivity(s,role,`resortEat-${item}`,table.id);assert.ok(eat.ok,item);s=eat.state;assert.equal(s.characters[role].hunger,Math.min(100,5+RESORT_GRILL[item].hunger));}
+  assert.equal(s.money,before-RESORT_GRILL[item].price);assert.equal(s.world.resort?.cooked?.[item],0);assert.ok(validWorld(s.world));assert.equal(localActivity(s,'vlad',`resortEat-${item}`,table.id).ok,false);
+ }
+});
