@@ -1,13 +1,14 @@
 import { GROCERIES, TAKEOUT, GROCERY_CATEGORIES,isShopSnack, type IngredientId, type TakeoutId } from './food';
 import { PETS, type PetId } from './pets';
 import {FAMILY_GIFTS} from './gifts';
+import {HOLIDAY_GOODS} from './holidayDecor124';
 import {PET_SHOP_FOOD} from './petShop';
 
-export type MarketCategory = 'dairy' | 'bakery' | 'meat' | 'vegetables' | 'pantry' | 'fruit' | 'fish' | 'grill' | 'drinks' | 'tobacco' | 'sweets' | 'takeout' | 'pets' | 'gifts';
+export type MarketCategory = 'dairy' | 'bakery' | 'meat' | 'vegetables' | 'pantry' | 'fruit' | 'fish' | 'grill' | 'drinks' | 'tobacco' | 'sweets' | 'takeout' | 'pets' | 'gifts' | 'holidays';
 export interface MarketProduct {
   id: string;
   stockKey: string;
-  kind: 'grocery' | 'takeout' | 'pet' | 'gift';
+  kind: 'grocery' | 'takeout' | 'pet' | 'gift' | 'holiday';
   category: MarketCategory;
   name: string;
   emoji: string;
@@ -16,9 +17,10 @@ export interface MarketProduct {
   unit: string;
 }
 export const MARKET_CATEGORIES: Record<MarketCategory, string> = {
-  gifts:'Подарки', ...GROCERY_CATEGORIES, takeout:'Готовая еда · дорого', pets:'Лапки · доставка',
+  gifts:'Подарки', holidays:'Праздники', ...GROCERY_CATEGORIES, takeout:'Готовая еда · дорого', pets:'Лапки · доставка',
 };
 export const MARKET_PRODUCTS: MarketProduct[] = [
+  ...Object.entries(HOLIDAY_GOODS).map(([id,g])=>({id:'holiday:'+id,stockKey:id,kind:'holiday' as const,category:'holidays' as const,name:g.name,emoji:g.emoji,price:g.price,quantity:g.quantity,unit:'шт.'})),
   ...Object.entries(FAMILY_GIFTS).map(([id,g])=>({id:'gift:'+id,stockKey:id,kind:'gift' as const,category:'gifts' as const,name:g.label,emoji:g.emoji,price:g.price,quantity:1,unit:'шт.'})),
   ...Object.entries(GROCERIES).filter(([id]) => id !== 'coffee').map(([id, p]) => ({
     id:'grocery:'+id, stockKey:id, kind:'grocery' as const,

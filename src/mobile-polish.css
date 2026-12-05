@@ -683,3 +683,5 @@
 #app .holiday-step button{min-height:44px;}
 #app .holiday-step button{border:1px solid #c9d6cb;border-radius:10px;background:#f6faf4;color:#345a48;padding:9px 10px;font:inherit;font-weight:650;font-size:13px;line-height:1.35;white-space:normal;}
 #app .holiday-step button:active{background:#dce9df;}
+#app .holiday-decor-card{display:grid;gap:8px;}
+#app .holiday-recipe-shortcut{min-height:44px;background:#edf5eb;color:#345a48;border:1px solid #c9d6cb;border-radius:10px;font-weight:700;grid-column:1/-1;}

@@ -30,10 +30,10 @@ export const COOKING_RECIPES: Record<RecipeId, { minLevel: number; baseXP: numbe
   chickenSoup: { minLevel: 3, baseXP: 44, tier: 'Домашнее' },
   buckwheatChicken: { minLevel: 2, baseXP: 46, tier: 'Домашнее' },
   pancakes: { minLevel: 3, baseXP: 48, tier: 'Домашнее' },
-  easterBerryPancakes:{minLevel:1,baseXP:52,tier:'Праздничное'},
+  easterBerryPancakes:{minLevel:0,baseXP:52,tier:'Праздничное'},
   easterHoneyPancakes:{minLevel:0,baseXP:52,tier:'Праздничное'},
-  birthdayCake:{minLevel:2,baseXP:54,tier:'Праздничное'},
-  christmasApples:{minLevel:1,baseXP:35,tier:'Праздничное'},
+  birthdayCake:{minLevel:0,baseXP:54,tier:'Праздничное'},
+  christmasApples:{minLevel:0,baseXP:35,tier:'Праздничное'},
   chickenRice: { minLevel: 3, baseXP: 50, tier: 'Домашнее' },
   grillChicken: { minLevel: 3, baseXP: 52, tier: 'Домашнее' },
   pastaBolognese: { minLevel: 4, baseXP: 56, tier: 'Домашнее' },
@@ -64,6 +64,7 @@ export const COOKING_ORDER = (Object.keys(COOKING_RECIPES) as RecipeId[])
   .sort((a, b) => COOKING_RECIPES[a].minLevel - COOKING_RECIPES[b].minLevel ||
     COOKING_RECIPES[a].baseXP - COOKING_RECIPES[b].baseXP);
 
+const techniqueLevel=(id:RecipeId)=>id==='birthdayCake'?2:id==='christmasApples'||id==='easterBerryPancakes'?1:COOKING_RECIPES[id].minLevel;
 const repeatMultiplier = (count: number): number =>
   count === 0 ? 1.2 : count < 3 ? .9 : count < 7 ? .68 : count < 15 ? .43 : .24;
 
@@ -75,7 +76,7 @@ export function cookingExperience(profile: EducationProfile, role: CharacterId, 
   const recipe = COOKING_RECIPES[id];
   const completed = profile.studied['life:recipe:' + id]?.completions ?? 0;
   // A dish far below the cook's ability is practice, not an efficient grinding route.
-  const overqualified = Math.max(0, level - recipe.minLevel - 5);
+  const overqualified = Math.max(0, level - techniqueLevel(id) - 5);
   const relevance = Math.max(.12, 1 - overqualified * .17);
   const help = assisting ? .55 : 1;
   return Math.max(1, Math.round(recipe.baseXP * repeatMultiplier(completed) *
@@ -83,7 +84,7 @@ export function cookingExperience(profile: EducationProfile, role: CharacterId, 
 }
 
 export function cookingEnergy(level: number, id: RecipeId): number {
-  const required = COOKING_RECIPES[id].minLevel;
+  const required = techniqueLevel(id);
   if(isHomeDrink(id))return 1;
   const tier = required >= 16 ? 8 : required >= 11 ? 7 : required >= 7 ? 6 : required >= 3 ? 5 : 4;
   return Math.max(2, tier - (level >= required + 5 ? 2 : level >= required + 2 ? 1 : 0));
@@ -91,7 +92,7 @@ export function cookingEnergy(level: number, id: RecipeId): number {
 
 /** Base real seconds after arrival. Shared by server and recipe cards. */
 function baseCookingSeconds(id: RecipeId): number {
-  const level=COOKING_RECIPES[id].minLevel;
+  const level=techniqueLevel(id);
   const seconds=level>=17?42:level>=11?36:level>=7?30:level>=5?24:level>=2?18:12;
   return Math.max(isGrillRecipe(id)?15:12,seconds);
 }

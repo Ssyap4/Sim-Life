@@ -1,4 +1,6 @@
 import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from '../src/shared/gifts';
+import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,holidayDecor,pendingHoliday} from '../src/shared/holidayDecor124';
+import {familyLife} from '../src/shared/familyLife';
 import { type CharacterId, type GameState, names } from '../src/shared/protocol';
 import { type BasketLine, marketProduct } from '../src/shared/market';
 import { addLedger, formatRub } from '../src/shared/economy';
@@ -57,6 +59,9 @@ export function grantCart(source: GameState, lines: BasketLine[], readyStorage: 
       if (next.takeout[key]+delta>40) return {ok:false,reason:'Слишком много готовой еды: '+product.name};
       next.takeout[key]+=delta;
       addReadyFood(next,'takeout',key,delta,readyStorage,readyAt);
+    } else if(product.kind==='holiday'){
+      const id=product.stockKey;if(!isHolidayGood(id)||holidayOwned(next,id)+delta>HOLIDAY_GOODS[id].limit)return {ok:false,reason:'Запас праздничных товаров заполнен'};
+      next.familyLife=familyLife(next);const d=holidayDecor(next);d.stock[id]=holidayOwned(next,id)+delta;next.familyLife.decor=d;
     } else if(product.kind==='gift'){
       const key=product.stockKey;if(!isGift(key)||giftCount(next,key)+delta>GIFT_LIMIT)return {ok:false,reason:'Слишком много подарков'};
       (next.gifts??={})[key]=giftCount(next,key)+delta;
@@ -79,7 +84,7 @@ export function recordCartExpense(state: GameState, actor: CharacterId, lines: B
   const categories=['groceries','takeout','pets','gifts'] as const;
   const groups=categories.map(category=>({category,lines:lines.filter(line=>{
     const kind=marketProduct(line.id)!.kind;
-    return category===(kind==='grocery'?'groceries':kind==='pet'?'pets':kind==='gift'?'gifts':'takeout');
+    return category===(kind==='grocery'?'groceries':kind==='pet'?'pets':(kind==='gift'||kind==='holiday')?'gifts':'takeout');
   })})).filter(group=>group.lines.length).map(group=>({...group,
     subtotal:group.lines.reduce((sum,line)=>sum+marketProduct(line.id)!.price*line.quantity,0)}));
   const total=groups.reduce((sum,group)=>sum+group.subtotal,0);
@@ -101,6 +106,10 @@ export function checkout(source: GameState, actor: CharacterId, unknownLines: un
   const { lines, cost, units } = quote;
   for(const line of lines){
     const product=marketProduct(line.id)!;
+    if(product.kind==='holiday'){
+      if(!physicalStore)return {ok:false,reason:'Праздничные товары покупаются в магазине или доставке'};
+      const id=product.stockKey;if(!isHolidayGood(id)||holidayOwned(source,id)+pendingHoliday(source,id)+line.quantity*product.quantity>HOLIDAY_GOODS[id].limit)return {ok:false,reason:'Запас праздничных товаров заполнен с учётом доставки'};
+    }
     if(product.kind!=='gift')continue;
     if(!physicalStore)return {ok:false,reason:'Подарки можно купить на кассе супермаркета или заказать через доставку'};
     if(!isGift(product.stockKey)||giftCount(source,product.stockKey)+pendingGifts(source,product.stockKey)+line.quantity>GIFT_LIMIT)

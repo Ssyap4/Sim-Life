@@ -152,7 +152,7 @@ import { diningLocation, furnitureUseLocation,laptopWorkplace,laptopApproach } f
 import { buildCottageLights } from './CottageLights';
 import { polishFurniture } from './FurnitureSurfaceArt';
 import { buildYard, grilledFood, selectGrilledFood } from './YardArt';
-import {buildHolidayTree,buildHolidayGarlands} from './HolidayArt';
+import {buildHolidayTree,buildHolidayGarlands,updateHolidayTree} from './HolidayArt';
 import { clockAt, dayPhase, gameMinutes, GAME_MINUTES_PER_REAL_SECOND } from '../shared/life';
 import { RESIDENT_CLEARANCE, unoccupiedDestination } from './residentCollision';
 import { residentTraffic, resetResidentTraffic, smoothResidentTrafficStep, type TrafficBody } from './ResidentFlow';
@@ -235,6 +235,7 @@ export class World {
   private readonly preparations = new Map<CharacterId, { remaining: number; next: () => void }>();
   private served: THREE.Group | null = null;
   private displayedMealRecipe: RecipeId | TakeoutId | undefined;
+  private displayedCakeCelebration=false;
   private readonly meals = new Map<CharacterId, THREE.Group>();
   private readonly vector = new THREE.Vector3();
   private remote: ReturnType<typeof createLocation> | null = null;
@@ -2647,8 +2648,8 @@ export class World {
     if(this.cameraQA||this.perfQA)this.qaLightMinute=minute;
     const clock=clockAt(Math.max(0,minute));
     const current=weatherAt(clock);
-    const festiveKey=clock.day+':'+JSON.stringify(this.household?.familyLife?.dates??{});
-    if(this.yard&&festiveKey!==this.festiveKey){this.festiveKey=festiveKey;const theme=this.festiveGarlands.update(clock.day,this.household??undefined);this.festiveTree.visible=theme==='winter';this.yard.gardenPlants.visible=theme!=='winter';}
+    const festiveKey=clock.day+':'+JSON.stringify(this.household?.familyLife?.dates??{})+':'+JSON.stringify(this.household?.familyLife?.decor?.installed??{});
+    if(this.yard&&festiveKey!==this.festiveKey){this.festiveKey=festiveKey;this.festiveGarlands.update(clock.day,this.household??undefined);updateHolidayTree(this.festiveTree,this.household??undefined);this.yard.gardenPlants.visible=!this.festiveTree.visible;}
     if(this.place===SEA_PLACE)this.remote?.seaArt?.setTime(minute);
     this.weather.setWeather(this.place==='snow-valley'||this.place===SEA_PLACE?'clear':current.kind,this.scene,this.place);
     applySeason(current,this.weather.visualKind);
@@ -3756,13 +3757,16 @@ export class World {
         this.served.position.set(platePos.x,top.height+.014,platePos.z);
         // Totals include the fridge, but only food actually served on the
         // table is allowed to appear in the 3D scene.
-        const recipe=state.readyFood.find(batch=>batch.storage==='table'&&
+        const available=state.readyFood.filter(batch=>batch.storage==='table'&&
           batch.portions>0&&batch.expiresAt>clockMinutes(state.clock)&&
-          (batch.kind==='takeout'||!isGrillRecipe(batch.item as RecipeId)))?.item as
-            (RecipeId|TakeoutId|undefined);
-        if(recipe!==this.displayedMealRecipe&&recipe){
-          selectIndoorDish(this.served.getObjectByName('Indoor serving')! as THREE.Group,recipe);
+          (batch.kind==='takeout'||!isGrillRecipe(batch.item as RecipeId)));
+        const birthdayCake=available.find(batch=>batch.kind==='meal'&&batch.item==='birthdayCake'&&batch.portions===4);
+        const recipe=(birthdayCake??available[0])?.item as (RecipeId|TakeoutId|undefined);
+        const celebration=!!birthdayCake;
+        if(recipe&&(recipe!==this.displayedMealRecipe||celebration!==this.displayedCakeCelebration)){
+          selectIndoorDish(this.served.getObjectByName('Indoor serving')! as THREE.Group,recipe,celebration);
         }
+        this.displayedCakeCelebration=celebration;
         this.displayedMealRecipe=recipe;
         this.served.visible=recipe!==undefined;
       }
@@ -4840,7 +4844,12 @@ export class World {
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('holidayQA')==='1'){
       const v=this.canvas.dataset.holidayView;
       if(v==='tree'){this.controls.target.set(-4.9,1.15,8.05);this.camera.position.set(.9,5.7,13.3);this.camera.lookAt(this.controls.target);}
+            if(v==='veranda'){this.controls.target.set(-3.38,1.9,6.72);this.camera.position.set(1.0,4.0,10.7);this.camera.lookAt(this.controls.target);}
+      if(v==='house'){this.controls.target.set(-2.6,1.8,4.8);this.camera.position.set(2.0,4.2,-1.7);this.camera.lookAt(this.controls.target);}
       this.canvas.dataset.holidayTree=String(this.festiveTree.visible);
+      this.canvas.dataset.holidayTreeKind=this.festiveTree.children.find(g=>g.visible)?.name??'';
+      this.canvas.dataset.holidayVeranda=String(this.festiveGarlands.groups.winter.visible);
+      this.canvas.dataset.holidayHouse=String(this.festiveGarlands.groups.house.visible);
     }
     if(this.cameraQA&&new URLSearchParams(location.search).get('shopDetailQA')==='1'){
       const v=this.canvas.dataset.shopDetailView;

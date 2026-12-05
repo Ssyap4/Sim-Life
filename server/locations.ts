@@ -1,3 +1,4 @@
+import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from '../src/shared/holidayDecor124';
 import {isResortMassage,RESORT_MASSAGES,resortFloatingDenial,RESORT_FLOAT_BREAKFAST} from '../src/shared/resort';
 import {GROVE_GOODS,emptyGrove,validGrove,collectGrove,grovePurchaseDenial,groveRecipeDenial,consumeGroveRecipe,MUSHROOM_IDS,MUSHROOMS,type GroveGood} from '../src/shared/lakeGrove';
 import {COFFEE_CUPS_PER_DAY,coffeeCupsToday} from '../src/shared/coffee';
@@ -716,6 +717,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       const quote = quoteCart(command.lines);
       if (!quote.ok) return quote;
       for(const line of quote.lines){const product=marketProduct(line.id)!;if(product.kind==='gift'&&isGift(product.stockKey)&&giftCount(source,product.stockKey)+pendingGifts(source,product.stockKey)+line.quantity>GIFT_LIMIT)return fail('Слишком много подарков с учётом доставки');}
+      for(const line of quote.lines){const p=marketProduct(line.id)!;if(p.kind==='holiday'&&isHolidayGood(p.stockKey)&&holidayOwned(source,p.stockKey)+pendingHoliday(source,p.stockKey)+line.quantity*p.quantity>HOLIDAY_GOODS[p.stockKey].limit)return fail('Запас праздничных товаров заполнен с учётом доставки');}
       const cost = quote.cost + DELIVERY_FEE;
       if (source.money < cost) return fail('Недостаточно денег с учётом доставки');
       // The buyer can decide at the door whether takeaway goes in the fridge

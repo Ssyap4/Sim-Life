@@ -1,4 +1,5 @@
 import {FAMILY_MEMORY_LIMIT} from './familyJournal';
+import {validHolidayDecor,isDecor,setHolidayDecor,HOLIDAY_GOODS,type DecorId,type HolidayDecor} from './holidayDecor124';
 import {FAMILY_EVENTS_124,FAMILY_EVENT_ACTIONS,isFamilyEvent124,type FamilyEvent124} from './familyEvents124';
 import {bondFor,bothFree} from './relationshipBond';
 import {SOCIAL_BY_ID,socialRestriction,activityItems,needsItem} from './socialLife';
@@ -59,6 +60,7 @@ export interface FamilyLifeState{
  eventHistory?:EventOffer[];
  displayWorks?:Record<string,keyof typeof HOBBY_RESULTS>;
  holidayProgress?:HolidayProgressMap;
+ decor?:HolidayDecor;
 }
 const defaultDates=()=>({vladBirthday:{month:1,day:25},alinaBirthday:{month:2,day:4}});
 export const initialFamilyLife=():FamilyLifeState=>({dates:defaultDates(),celebrated:{},hobbies:{vlad:{},alina:{}}});
@@ -76,6 +78,7 @@ export function validFamilyLife(v:unknown):v is FamilyLifeState{
  if(!Object.entries(v.celebrated).every(([k,d])=>member(k,OCCASIONS)&&int(d,1,10000000)))return false;
  if(Object.keys(v.hobbies).length!==2||!['vlad','alina'].every(role=>{const h=v.hobbies as Record<string,unknown>;return object(h[role])&&Object.entries(h[role]).every(([k,p])=>member(k,HOBBIES)&&object(p)&&int(p.sessions,1,1000000)&&int(p.lastDay,1,10000000)&&Array.isArray(p.unique)&&p.unique.length<=40&&p.unique.every(x=>typeof x==='string'&&x.length<=80)&&new Set(p.unique).size===p.unique.length);}))return false;
  if(v.displayWorks!==undefined&&(!object(v.displayWorks)||Object.keys(v.displayWorks).length>10000||!Object.entries(v.displayWorks).every(([k,x])=>/^[1-9][0-9]{0,5}$/.test(k)&&member(x,HOBBY_RESULTS))))return false;
+ if(v.decor!==undefined&&!validHolidayDecor(v.decor))return false;
  if(v.holidayProgress!==undefined&&(!object(v.holidayProgress)||!Object.entries(v.holidayProgress).every(([k,p])=>{
   if(!member(k,OCCASIONS)||!object(p)||!int(p.day,1,10000000)||!object(p.done))return false;
   const steps=HOLIDAY_PLANS[k as Occasion],day=Number(p.day),start=(day-1)*1440,end=start+1440;
@@ -275,12 +278,17 @@ export function creditLifeEvent(s:GameState,role:CharacterId,command:TimedComman
  if(joint||themed)memories(s,'lifeEvent:'+e.id,LIFE_EVENTS[e.id].title,themed&&command.type==='together'?'Вместе: '+(SOCIAL_BY_ID.get(command.action)?.title??'семейное занятие'):'Устроили уютный вечер вдвоём.');
  return ' · Событие выполнено: '+LIFE_EVENTS[e.id].title;
 }
-export type FamilyLifeCommand={type:'family_date';id:PersonalOccasion;month:number;day:number}|{type:'family_event';day:number;id:LifeEvent;accept:boolean};
+export type FamilyLifeCommand={type:'holiday_decor';id:DecorId;install:boolean}|{type:'family_date';id:PersonalOccasion;month:number;day:number}|{type:'family_event';day:number;id:LifeEvent;accept:boolean};
 type Result={ok:true;state:GameState;message:string}|{ok:false;reason:string};
 export function applyFamilyLife(source:GameState,role:CharacterId,cmd:Record<string,unknown>):Result{
  const fail=(reason:string):Result=>({ok:false,reason});
  const s=structuredClone(source),f=mutable(s);
  const ok=(message:string):Result=>{s.revision++;return {ok:true,state:s,message};};
+ if(cmd.type==='holiday_decor'){
+  if(!isDecor(cmd.id)||typeof cmd.install!=='boolean')return fail('Неизвестное украшение');
+  const error=setHolidayDecor(s,role,cmd.id,cmd.install);if(error)return fail(error);
+  return ok(HOLIDAY_GOODS[cmd.id].name+(cmd.install?' · установлено':' · убрано на хранение'));
+ }
  if(cmd.type==='family_date'){
   if(!PERSONAL_OCCASIONS.includes(cmd.id as PersonalOccasion)||!validPersonalDate(cmd.month,cmd.day))return fail('Укажи существующую дату.');
   f.dates[cmd.id as PersonalOccasion]={month:Number(cmd.month),day:Number(cmd.day)};

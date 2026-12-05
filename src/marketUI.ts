@@ -3,6 +3,7 @@ import {favoriteProduct,productTaste,favoriteRecipeIngredients} from './shared/t
 import {favoriteFood} from './shared/foodTastes';
 import {tasteButton,tasteLabel,tastePair,type TasteSubmit} from './foodTasteUI';
 import {isGift,giftCount,pendingGifts,GIFT_LIMIT,FAMILY_GIFTS} from './shared/gifts';
+import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import { serviceAvailable, SERVICE_MESSAGES } from './shared/services';
 import { findMarketProducts } from './marketSearch';
 import { clockMinutes } from './shared/locations';
@@ -41,10 +42,11 @@ function button(text: string, action: () => void, className = '', disabled = fal
 function owned(state: GameState, p: MarketProduct): number {
   if (p.kind === 'grocery') return state.pantry[p.stockKey as keyof GameState['pantry']];
   if (p.kind === 'takeout') return state.takeout[p.stockKey as keyof GameState['takeout']];
+  if(p.kind==='holiday'&&isHolidayGood(p.stockKey))return holidayOwned(state,p.stockKey)+pendingHoliday(state,p.stockKey);
   if(p.kind==='gift'&&isGift(p.stockKey))return giftCount(state,p.stockKey)+pendingGifts(state,p.stockKey);
   return state.petFood[p.stockKey as keyof GameState['petFood']];
 }
-function limit(p: MarketProduct): number { return p.kind === 'grocery' ? 99 : p.kind === 'takeout' ? 40 : p.kind==='gift'?GIFT_LIMIT:PET_FOOD_MAX_REFILLS; }
+function limit(p: MarketProduct): number { return p.kind==='holiday'&&isHolidayGood(p.stockKey)?HOLIDAY_GOODS[p.stockKey].limit:p.kind === 'grocery' ? 99 : p.kind === 'takeout' ? 40 : p.kind==='gift'?GIFT_LIMIT:PET_FOOD_MAX_REFILLS; }
 
 export function createMarketUI(
   root: HTMLElement,
@@ -69,7 +71,7 @@ export function createMarketUI(
   // someone is tapping +, scrolling, or typing into the mobile catalogue.
   const householdView=(household:GameState)=>JSON.stringify([
     household.money,household.pantry,household.meals,household.takeout,
-    household.petFood,household.petBowls,household.readyFood,household.ledger,household.gifts,household.world.deliveries,
+    household.petFood,household.petBowls,household.readyFood,household.ledger,household.gifts,household.familyLife?.decor,household.world.deliveries,
     mealPlannerView(household),
     household.billing,household.foodTastes?.vlad?.favorites,household.foodTastes?.alina?.favorites,tastes?.role(),Math.floor(clockMinutes(household.clock)/30),
   ]);
@@ -179,12 +181,12 @@ export function createMarketUI(
         const about=p.kind==='grocery' ? GROCERY_DETAILS[p.stockKey as keyof typeof GROCERY_DETAILS]
           : p.kind==='takeout' ? null : null;
         const detail=p.kind==='grocery' ? about?.description
-          : p.kind==='gift' ? 'Подарок для любимого человека. После доставки забери у двери.' : p.kind==='takeout' ? TAKEOUT_DESCRIPTIONS[p.stockKey as keyof typeof TAKEOUT_DESCRIPTIONS]
+          : p.kind==='holiday'?'Праздничные товары. После получения открой Праздники → Украшения дома.':p.kind==='gift' ? 'Подарок для любимого человека. После доставки забери у двери.' : p.kind==='takeout' ? TAKEOUT_DESCRIPTIONS[p.stockKey as keyof typeof TAKEOUT_DESCRIPTIONS]
           : 'Зоомагазин «Лапки» · доставка. Пачка корма: '+p.quantity+' насыпаний по 3 порции — всего '+(p.quantity*PET_BOWL_CAPACITY)+' кормлений.';
         description.append(el('small','market-product-about',detail??''),
           el('small','market-shelf',p.kind==='grocery'
             ? about?.area==='fridge'?'🧊 Холодильник':'🗄️ Кухонные полки'
-            : p.kind==='gift'?'🎁 Подарки':p.kind==='takeout'?'🧊 Готовое блюдо':'🐾 Запасы питомца'));
+            : p.kind==='holiday'?'🎄 Праздники':p.kind==='gift'?'🎁 Подарки':p.kind==='takeout'?'🧊 Готовое блюдо':'🐾 Запасы питомца'));
         const pricing=el('div','market-price',formatRub(p.price));
         description.append(pricing);
         if(role&&taste&&tastes)description.append(tasteButton(state!,role,taste.kind,taste.item,tastes.submit));

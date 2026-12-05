@@ -1836,7 +1836,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         packet(socket, { type: 'education_notice', role, message: result.message });
         return;
       }
-      if(message.type==='family_date'||message.type==='family_event'){
+      if(message.type==='family_date'||message.type==='family_event'||message.type==='holiday_decor'){
         const result=applyFamilyLife(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить событие'});return;}

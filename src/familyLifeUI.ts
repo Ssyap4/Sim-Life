@@ -1,6 +1,7 @@
 import {OCCASIONS,PERSONAL_OCCASIONS,HOBBIES,HOBBY_LEVELS,HOBBY_RESULTS,LIFE_EVENTS,occasionsAhead,familyLife,currentLifeEvent,isGoalEvent,eventStatus,type FamilyLifeCommand,type Hobby} from './shared/familyLife';
 import type {GameState,CharacterId} from './shared/protocol';
 import {displayDate} from './shared/life';
+import {DECOR_IDS,HOLIDAY_GOODS,holidayDecor,holidayOwned,installedTree,isTree,decorDenial} from './shared/holidayDecor124';
 import {HOLIDAY_PLANS} from './shared/holidayPlans124';
 import {holidayProgressFor} from './shared/familyLife';
 import {isGift,giftCount,FAMILY_GIFTS} from './shared/gifts';
@@ -12,11 +13,25 @@ export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>
  function card(title:string,description:string){const a=make('article');a.append(make('strong',title),make('p',description));return a;}
  function button(label:string,action:()=>void){const b=make('button',label);b.type='button';b.onclick=action;return b;}
  function render(s:GameState,role:CharacterId,view:'holidays'|'hobbies'|'events'){
-  const f=familyLife(s),e=currentLifeEvent(s),signature=JSON.stringify([view,role,s.clock.day,view==='holidays'?[f.dates,f.celebrated,f.holidayProgress,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.pantry,s.readyFood,s.gifts]:view==='hobbies'?f.hobbies[role]:[e,s.money,f.eventHistory,f.event,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.relationship.bond?.values,s.pantry,s.readyFood,s.dirtyDishes]]);
+  const f=familyLife(s),e=currentLifeEvent(s),signature=JSON.stringify([view,role,s.clock.day,view==='holidays'?[f.dates,f.celebrated,f.holidayProgress,f.decor,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.pantry,s.readyFood,s.gifts]:view==='hobbies'?f.hobbies[role]:[e,s.money,f.eventHistory,f.event,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.relationship.bond?.values,s.pantry,s.readyFood,s.dirtyDishes]]);
   if(signature===key)return;key=signature;
   const scroll=info.scrollTop,nodes:HTMLElement[]=[];
   if(view==='holidays'){
    nodes.push(card('🎉 Семейные праздники','Праздники по семейному календарю. Отметьте их совместным занятием: праздничные возможности доступны все игровые сутки, в которые попадает дата.'));
+   const decor=card('🎄 Украшения дома','Купите товары в отделе «Подарки и праздники» или через доставку. Установка в готовые места, хранение бесплатно.');
+   decor.classList.add('holiday-decor-card');
+   for(const id of DECOR_IDS){
+    const row=make('div');row.className='holiday-step';row.dataset.decorId=id;const installed=!!holidayDecor(s).installed[id],owned=holidayOwned(s,id);
+    row.append(make('strong',HOLIDAY_GOODS[id].emoji+' '+HOLIDAY_GOODS[id].name));
+    row.append(make('small',installed?'Установлено':owned?'В запасе':'Не куплено · '+HOLIDAY_GOODS[id].price+' ₽'));
+    if(owned){
+      const b=button(installed?'Убрать на хранение':isTree(id)&&installedTree(s)?'Заменить ёлку':'Установить',()=>send({type:'holiday_decor',id,install:!installed}));
+      const why=decorDenial(s,role,id,!installed);b.disabled=!!why;row.append(b);if(why)row.append(make('small',why));
+    }
+    decor.append(row);
+   }
+   for(const id of ['poppers','sparklers'] as const)decor.append(make('small',HOLIDAY_GOODS[id].name+' · запас: '+holidayOwned(s,id)));
+   const fold=make('details');fold.className='holiday-decor-fold';fold.append(make('summary','🎄 Украшения дома и праздничный инвентарь'),decor);fold.open=info.querySelector<HTMLDetailsElement>('.holiday-decor-fold')?.open??false;nodes.push(fold);
    for(const o of occasionsAhead(s)){
     const c=card(OCCASIONS[o.id].title,o.date+'.'+String(o.month).padStart(2,'0')+' · '+(o.inDays===0?o.celebrated?'Уже отметили':'Можно праздновать!':'Через '+o.inDays+' игр. дн.'));
     if(o.id==='easter')c.append(make('small','В этот день на кухне: блинчики с ягодами и сливками, с мёдом и яблоками.'));

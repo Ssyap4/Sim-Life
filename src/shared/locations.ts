@@ -411,7 +411,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     shelf('drinks', 'Напитки', 6, -3.2, ['drinks','tobacco']),
     shelf('sweets', 'Сладости', -6, -.15, ['sweets']),
     shelf('grill', 'Всё для гриля', -2, -.15, ['grill']),
-    shelf('gifts', 'Подарки', 4, -.15, ['gifts']),
+    shelf('gifts', 'Подарки и праздники', 4, -.15, ['gifts','holidays']),
     site('checkout', 'Касса', 0, 1.83, 1.50, 0.72, { kind: 'checkout' }),
     site('self-checkout', 'Касса самообслуживания', 4.1, 2.1, 1.45, .90, { kind: 'checkout' },{approach:{x:3.85,z:3.02}}),
     door('market-exit', 'Выход на улицу', 'district', -2.75, 4.60, true),

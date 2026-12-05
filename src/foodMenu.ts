@@ -56,7 +56,7 @@ export function showFoodChoices(
     info.className='food-cooking-skill';
     info.textContent='🍲 Кулинария · ур. '+skill.level+'/20 · '+
       (skill.next?skill.current+'/'+skill.next+' XP':'максимальный уровень')+
-      '. Новые рецепты открываются с ростом уровня. Прогресс всех навыков — кнопка «Навыки» в главном интерфейсе.';
+      '. Обычные рецепты открываются с ростом уровня. Праздничные блюда — в нужный день, без требований к навыку.';
     container.append(info);
     const chance=document.createElement("small");chance.className="food-cooking-skill";
     const [bad,average,good,perfect]=foodQualityChances(skill.level);
@@ -93,6 +93,14 @@ export function showFoodChoices(
       b.addEventListener('click',()=>{currentFilter=filter;renderRecipes();});
       filters.append(b);return b;
     });
+    const seasonal=recipes.filter(r=>COOKING_RECIPES[r.id].tier==='Праздничное');
+    if(seasonal.length){
+      const o=document.createElement('option');o.value='holiday';o.textContent='Праздничные блюда';category.append(o);
+      const holiday=document.createElement('button');holiday.type='button';holiday.className='holiday-recipe-shortcut';
+      holiday.textContent='🎉 Праздничные блюда · '+seasonal.length+' · без уровня';
+      holiday.onclick=()=>{category.value='holiday';currentFilter='all';search.value='';renderRecipes();};
+      tools.append(holiday);
+    }
     tools.append(search,category,filters,count);
     container.append(tools,results);
     // Keep a real grid container. iOS Safari incorrectly collapses the
@@ -104,7 +112,7 @@ export function showFoodChoices(
         const ingredients=ingredientList(item.id).map(([ingredient])=>GROCERIES[ingredient].name).join(' ');
         const text=(item.recipe.name+' '+ingredients).toLocaleLowerCase('ru-RU').replaceAll('ё','е');
         const kind=isHomeDrink(item.id)?'drink':HOME_DESSERTS.includes(item.id)||['pannaCotta','cremeBrulee','chocolateFondant','birthdayCake','fruitSalad','christmasApples'].includes(item.id)?'dessert':'meal';
-        return (category.value==='all'||category.value===kind)&&(!query||text.includes(query))&&
+        return (category.value==='all'||category.value===kind||category.value==='holiday'&&COOKING_RECIPES[item.id].tier==='Праздничное')&&(!query||text.includes(query))&&
           (currentFilter==='all'||(currentFilter==='favorite'?favorites.has(item.id):currentFilter==='partner'?favoriteFood(state,role==='vlad'?'alina':'vlad','meal',item.id):currentFilter==='available'?item.availability.available:!item.availability.available));
       });
       count.textContent='По сложности ↑ · можно сейчас: '+recipes.filter(item=>item.availability.available).length+
@@ -128,7 +136,7 @@ export function showFoodChoices(
         name.textContent=recipe.emoji+' '+recipe.name+(favorites.has(id)?' ♥':'')+(favoriteFood(state,role==='vlad'?'alina':'vlad','meal',id)?' · ♡ партнёр':'');
         const summary=document.createElement('small');
         const difficulty=COOKING_RECIPES[id];
-        summary.textContent=cookingSeconds(id)+' \u0441 \u00b7 '+difficulty.tier+' · ур. '+difficulty.minLevel+' · '+
+        summary.textContent=cookingSeconds(id)+' \u0441 \u00b7 '+difficulty.tier+(difficulty.tier==='Праздничное'?' · без уровня':' · ур. '+difficulty.minLevel)+' · '+
           (availability.available?'✅ Можно приготовить':'Недоступно: '+availability.reason)+
           ' · '+recipe.servings+' порц.';
         cook.append(name,summary);

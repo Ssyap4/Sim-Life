@@ -267,7 +267,7 @@ function premiumDish(id:ResortPremiumDish){
  else{bit(g,0xded3c4,0,.042,0,.135,.08,.135,drum);bit(g,0x663723,0,.086,0,.121,.011,.121,drum);for(let i=0;i<6;i++){const a=i*Math.PI/3,x=Math.cos(a)*.118,z=Math.sin(a)*.118;bit(g,0xbf3c38,x,.032,z,.047,.05,.045,orb);bit(g,0x63894b,x,.06,z,.036,.009,.035,orb);bit(g,0xe8bf8d,x*.68,.049,z*.68,.009,.008,.13,softCube).rotation.y=Math.PI/2-a;}}
  batchRigidParts(g,true);return g;
 }
-function makeDish(id: ServedDish | 'default'): THREE.Group {
+function makeDish(id: ServedDish | 'default', celebration=false): THREE.Group {
   const original=id;
   if(id.startsWith('resortDish-'))return premiumDish(id.slice(11) as ResortPremiumDish);
   if(original==='cafeBruschetta'){const g=new THREE.Group();for(const x of [-.055,.055]){bit(g,palette.crust,x,.028,0,.084,.045,.139,softCube);bit(g,palette.bread,x,.055,0,.072,.012,.124,softCube);for(let i=0;i<5;i++){bit(g,palette.tomato,x+Math.sin(i*2.4)*.025,.072,-.046+i*.021,.028,.022,.023,softCube);bit(g,palette.leaf,x+.015,.084,-.040+i*.019,.015,.006,.020,orb);}}batchRigidParts(g,true);return g;}
@@ -396,6 +396,16 @@ function makeDish(id: ServedDish | 'default'): THREE.Group {
     for(let i=0;i<3;i++){bit(g,palette.pastry,0,.025+i*.028,0,.11,.025,.11,drum);bit(g,palette.cream,0,.043+i*.028,0,.113,.012,.113,drum);}
     for(let i=0;i<7;i++){const a=i*2*Math.PI/7;bit(g,palette.berry,Math.cos(a)*.075,.114,Math.sin(a)*.075,.025,.022,.025);}
     bit(g,palette.cream,0,.116,0,.027,.02,.027);
+    if(celebration){
+      for(const child of g.children){child.position.x*=1.24;child.position.z*=1.24;child.scale.x*=1.24;child.scale.z*=1.24;}
+      for(let i=0;i<5;i++){
+        const a=i*Math.PI*2/5,x=Math.cos(a)*.060,z=Math.sin(a)*.060;
+        bit(g,0xffeee0,x,.151,z,.006,.058,.006,drum);
+        bit(g,0xd66a8d,x,.147,z,.0065,.012,.0065,drum);
+        bit(g,0x76513a,x,.182,z,.0018,.008,.0018,drum);
+        bit(g,0xffc15c,x,.194,z,.005,.012,.005,orb);
+      }
+    }
   } else if(id==='christmasApples'){
     for(let i=0;i<3;i++){const a=i*2.094;bit(g,palette.apple,Math.cos(a)*.075,.046,Math.sin(a)*.075,.052,.055,.052);bit(g,palette.caramel,Math.cos(a)*.075,.098,Math.sin(a)*.075,.025,.01,.025);}
     for(let i=0;i<5;i++){const a=i*2.4;bit(g,palette.berry,Math.cos(a)*.11,.025,Math.sin(a)*.11,.012,.014,.012);}
@@ -456,10 +466,10 @@ function makeDish(id: ServedDish | 'default'): THREE.Group {
 
 /** Change a plate's contents only on task start, not every frame. Reuse all
  * geometry and material instances so separate dishes remain cheap on mobile. */
-export function selectIndoorDish(container: THREE.Group, id: ServedDish | undefined): void {
-  const key=id??'default';
+export function selectIndoorDish(container: THREE.Group, id: ServedDish | undefined, celebration=false): void {
+  const dish=id??'default',key=celebration&&id==='birthdayCake'?'birthdayCake:platter':dish;
   let prototype=prototypes.get(key);
-  if(!prototype){prototype=makeDish(key);prototypes.set(key,prototype);}
+  if(!prototype){prototype=makeDish(dish,celebration&&id==='birthdayCake');prototypes.set(key,prototype);}
   container.clear();
   container.add(prototype.clone());
 }

@@ -1,3 +1,4 @@
+import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import {GROVE_GOODS,MUSHROOMS,MUSHROOM_IDS,emptyGrove,grovePurchaseDenial,groveRecipeDenial,type GroveGood} from './shared/lakeGrove';
 import {SEA_ACTIONS,SEA_COTTAGE_PRICE,seaEntryPrice,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
 import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from './shared/gifts';
@@ -231,13 +232,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const control = element('span', 'world-stepper');
     const down = button('−', () => change(id, -1), count === 0 || pending !== null);
     down.setAttribute('aria-label', 'Убрать ' + product.name);
-    const giftFull=!!state&&product.kind==='gift'&&isGift(product.stockKey)&&giftCount(state,product.stockKey)+pendingGifts(state,product.stockKey)+count>=GIFT_LIMIT;
-    const up = button('+', () => change(id, 1), count >= 10 || pending !== null || giftFull);
+    const holidayFull=!!state&&product.kind==='holiday'&&isHolidayGood(product.stockKey)&&holidayOwned(state,product.stockKey)+pendingHoliday(state,product.stockKey)+(count+1)*product.quantity>HOLIDAY_GOODS[product.stockKey].limit;const giftFull=!!state&&product.kind==='gift'&&isGift(product.stockKey)&&giftCount(state,product.stockKey)+pendingGifts(state,product.stockKey)+count>=GIFT_LIMIT;
+    const up = button('+', () => change(id, 1), count >= 10 || pending !== null || giftFull||holidayFull);
     up.setAttribute('aria-label', 'Добавить ' + product.name);
     up.dataset.product = id;
     control.append(down, element('strong', '', String(count)), up);
     row.append(label, control);
-    if(giftFull)row.append(element('small','market-106-note','Достигнут лимит с учётом заказов и корзины.'));
+    if(giftFull||holidayFull)row.append(element('small','market-106-note','Достигнут лимит с учётом заказов и корзины.'));
     if(state&&t&&favorite){const heart=tasteButton(state,role,t.kind,t.item,favorite);heart.classList.add('world-taste-heart');row.append(heart);}
     return row;
   }
@@ -1110,7 +1111,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const results=element('div','market-106-results');
         const renderProducts=()=>{results.replaceChildren();const q=marketSearch.trim().toLocaleLowerCase('ru').replaceAll('ё','е');
           const shown=products.filter(p=>p.name.toLocaleLowerCase('ru').replaceAll('ё','е').includes(q)&&(marketFilter==='all'||(marketFilter==='favorites'?favoriteProduct(place,role,p):missing.has(p.stockKey)))).sort((a,b)=>Number(favoriteProduct(place,role,b))-Number(favoriteProduct(place,role,a))||Number(missing.has(b.stockKey))-Number(missing.has(a.stockKey)));
-          for(const p of shown)results.append(productRow(p.id));if(!shown.length)results.append(element('small','','Нет подходящих товаров.'));};
+                    if(station.id==='gifts'){
+            for(const [category,title] of [['gifts','🎁 Подарки'],['holidays','🎄 Праздники']]){
+              const group=shown.filter(p=>p.category===category);if(!group.length)continue;
+              results.append(element('strong','market-106-note',title));for(const p of group)results.append(productRow(p.id));
+            }
+          }else for(const p of shown)results.append(productRow(p.id));if(!shown.length)results.append(element('small','','Нет подходящих товаров.'));};
         search.oninput=()=>{marketSearch=search.value;renderProducts();};renderProducts();options.append(results);
         if(lines.length){const review=fold('market-basket','В корзине · '+units+' уп.');for(const line of lines)review.append(productRow(line.id));}
       }else{

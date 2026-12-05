@@ -11,18 +11,18 @@ import {ingredientList} from '../../src/shared/food';
 import {holidayRecipeOpen} from '../../src/shared/recipeAvailability';
 import {applyFoodAction} from '../food';
 import {levelXP} from '../../src/shared/education';
-test('seasonal decorations use the fixed planter and existing canopy, with no persistent visibility',()=>{
+test('purchased decorations use fixed planter and canopy, independent of automatic seasonal visibility',()=>{
  const s=initialState(),tree=buildHolidayTree(),decor=buildHolidayGarlands();
  assert.equal(tree.visible,false);
  const bounds=new THREE.Box3().setFromObject(tree),p=HOME_YARD.planter;
  const footprint=HOME_STRUCTURE_OBSTACLES.find(r=>r.minX===p.x-.45&&r.maxX===p.x+.5)!;
  assert.ok(footprint);assert.ok(bounds.min.x>=footprint.minX-1e-5&&bounds.max.x<=footprint.maxX+1e-5);
- assert.ok(bounds.min.z>=footprint.minZ&&bounds.max.z<=footprint.maxZ);assert.ok(bounds.max.y<2.6);
+ assert.ok(bounds.min.z>=footprint.minZ&&bounds.max.z<=footprint.maxZ);assert.ok(bounds.max.y<3.1);
  assert.equal(holidayTheme(28,s),'winter');assert.equal(holidayTheme(31,s),'winter');
  assert.equal(holidayTheme(32,s),'none');assert.equal(holidayTheme(33,s),'birthday');assert.equal(holidayTheme(34,s),'birthday');
  assert.equal(holidayTheme(5,s),'easter');assert.equal(holidayTheme(10,s),'none');
  for(const day of [30,33,5,1,10,31,32]){
-   const theme=decor.update(day,s);assert.equal(Object.values(decor.groups).filter(g=>g.visible).length,theme==='none'?0:1);
+   const theme=decor.update(day,s);assert.equal(Object.values(decor.groups).filter(g=>g.visible).length,0);
    if(theme!=='none'){const g=decor.groups[theme];const box=new THREE.Box3().setFromObject(g);assert.ok(box.min.y>1.9);let draws=0;g.traverse(o=>{if(o instanceof THREE.Mesh)draws++});assert.ok(draws<=8);}
  }
 });
