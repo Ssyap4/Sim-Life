@@ -1,4 +1,4 @@
-import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits} from '../src/shared/guestVisits125';
+import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady} from '../src/shared/guestVisits125';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
@@ -103,12 +103,38 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   const chosen=ownerPetPoint(next,'verdell',role,guestSeat(visit.slot,guestStation(visit)).position);
   if(!chosen||chosen.route.path.length>60)return {ok:false,reason:'Нет безопасного пути к маме'};
   const travel=Math.max(1,Math.ceil(routeLength(chosen.route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.verdell));
-  if(at+travel+8>=visit.endAt)return {ok:false,reason:'Мама скоро уходит'};
-  next.pets.verdell.routine={kind:'come',target:0,startedAt:at,until:at+travel+8,goal:chosen.point,route:chosen.route,guestCaller:'alinaMom'};
+  if(at+travel+16>=visit.endAt)return {ok:false,reason:'Мама скоро уходит'};
+  next.pets.verdell.routine={kind:'come',target:0,startedAt:at,until:at+travel+16,goal:chosen.point,route:chosen.route,guestCaller:'alinaMom'};
   visit.dogCalledAt=at;next.revision++;
   return {ok:true,state:next,message:'Мама зовёт Верделла: он идёт к ней'};
 }
 
+/** Treat only after the actual call route has reached its destination.
+ * The daily allowance is the same one used by both household players. */
+export function applyGuestDogTreat(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
+ const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
+ if(contact!=='alinaMom'||!v||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
+ if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
+ const denial=guestDogCareDenial(source,'alinaMom','treat',true);if(denial)return {ok:false,reason:denial};
+ if(!guestDogTreatReady(source,v))return {ok:false,reason:'Дождись, пока Верделл подойдёт к маме; одно угощение за визит'};
+ if(at+6>=v.endAt)return {ok:false,reason:'Мама скоро уходит'};
+ const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact==='alinaMom')!;
+ visit.dogTreat={startAt:at,until:at+4,status:'pending'};
+ const r=next.pets.verdell.routine!;r.until=Math.max(r.until,at+6);
+ next.revision++;
+ return {ok:true,state:next,message:'Мама угощает Верделла'};
+}
+export function advanceGuestDogTreat(s:GameState,now:number,occupied:ReadonlySet<PetId>){
+ const v=guestVisits(s).items.find(g=>g.contact==='alinaMom'),t=v?.dogTreat;
+ if(!v||!t||t.status!=='pending')return;
+ const p=s.pets.verdell,r=p.routine,seat=guestSeat(v.slot,guestStation(v)).position;
+ const valid=v.phase==='visiting'&&v.endAt>now&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&r?.kind==='come'&&r.guestCaller==='alinaMom'&&r.startedAt===v.dogCalledAt&&!!r.goal&&Math.hypot(p.position.x-r.goal.x,p.position.z-r.goal.z)<.10&&Math.hypot(p.position.x-seat.x,p.position.z-seat.z)<1.9&&p.energy>=15&&p.bladder>=18&&treatsRemaining(p,s.clock.day)>0;
+ if(!valid){t.status='cancelled';return;}
+ if(now<t.until)return;
+ p.treats={day:s.clock.day,used:(p.treats?.day===s.clock.day?p.treats.used:0)+1};
+ for(const k of ['satiety','happiness','bond'] as const)p[k]=clamp(p[k]+PET_TREAT_REWARD[k]);
+ t.status='done';
+}
 /** Both automatic and manual climbs must have a real floor launch, empty
  * furniture, clear arc and an obstacle-safe floor route. */
 function safeCatPerch(state:GameState,from:FloorPoint,nearest=false,first=0,blocked?:(site:CatPerch)=>boolean,prefer=false) {

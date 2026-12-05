@@ -201,11 +201,12 @@ export class NeighborPeople {
         const rig=entry.model;rig.root.visible=true;setFade(rig,1);
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
         const eating=pose.seated>.99&&guestEating(visit,gameMinute);
+        const treating=pose.seated>.99&&visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
         const calling=pose.seated>.99&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
-        this.animateRig(rig,eating?'sitEat':drinking?'sitSip':calling?'wave':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
         if(drinking&&visit.drink?.alcohol){rig.cup.visible=false;rig.guestGlass.visible=true;}
         entry.mounted.userData.guestSeated=pose.seated;
-        entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;entry.mounted.userData.guestCallingDog=calling;
+        entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;entry.mounted.userData.guestCallingDog=calling;entry.mounted.userData.guestDogTreat=treating;
         traffic.push({position:{x:pose.x,z:pose.z},clearance:.65,person:true,moving:pose.moving});
       }
     }
@@ -213,7 +214,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -350,6 +351,11 @@ export class NeighborPeople {
       lx=THREE.MathUtils.lerp(lx,-.27,blend);le=THREE.MathUtils.lerp(le,-1.08,blend);
       rx=THREE.MathUtils.lerp(rx,-.40-.26*bite,blend);re=THREE.MathUtils.lerp(re,-.80-.65*bite,blend);
       headX=THREE.MathUtils.lerp(headX,.09+.07*(1-bite),blend);
+    } else if(action==='sitDogTreat') {
+      const offer=.5+.5*Math.sin(t*.8);
+      rx=THREE.MathUtils.lerp(rx,-.36-.18*offer,blend);re=THREE.MathUtils.lerp(re,-.10-.12*(1-offer),blend);
+      rz=THREE.MathUtils.lerp(rz,-.24,blend);headX=THREE.MathUtils.lerp(headX,.25,blend);
+      rig.torso.rotation.x+=blend*.18;
     } else if(action==='sitChat') {
       const speaker=THREE.MathUtils.smoothstep(.5+.5*Math.sin(t*.51+index*2),.4,.67);
       const emphasis=speaker*Math.max(0,Math.sin(t*1.1+index));

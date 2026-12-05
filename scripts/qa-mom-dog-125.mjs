@@ -30,11 +30,18 @@ try{
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.visible&&v.seated>.99),undefined,{timeout:45000});
  await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();
  await p.locator('[data-guest-dog-call]').click();await wait(()=>files.load().pets.verdell.routine?.guestCaller==='alinaMom','guest call');
- const dog=files.load().pets.verdell.routine;assert.equal(dog.kind,'come');assert.ok(await p.locator('[data-guest-dog-call]').isDisabled());await shot('mom-dog-call-menu');
+ const dog=files.load().pets.verdell.routine;assert.equal(dog.kind,'come');await p.locator('[data-guest-dog-call]:disabled').waitFor({timeout:15000});await shot('mom-dog-call-menu');
  await p.locator('[data-phone-close]').click();await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-veranda-guests');
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.callingDog),undefined,{timeout:15000});await shot('mom-dog-call-wave');
- await advance(dog.until-2);
+ await advance(dog.until-10);
  const goal=dog.goal;await p.waitForFunction(g=>{const d=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.verdell;return d?.visible&&Math.hypot(d.position[0]-g.x,d.position[2]-g.z)<.20;},goal,{timeout:40000});
  await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-veranda');await p.waitForTimeout(600);await shot('mom-dog-arrived');
- assert.ok(Math.hypot(files.load().pets.verdell.position.x-goal.x,files.load().pets.verdell.position.z-goal.z)<.08);assert.deepEqual(errors,[]);console.log('MOM_DOG_REAL_CALL_OK');
+ assert.ok(Math.hypot(files.load().pets.verdell.position.x-goal.x,files.load().pets.verdell.position.z-goal.z)<.08);
+ const used=files.load().pets.verdell.treats?.used??0;
+ await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();
+ await p.locator('[data-guest-dog-treat]:enabled').click();await wait(()=>files.load().guestVisits.items[0].dogTreat?.status==='pending','treat pending');
+ await p.locator('[data-guest-dog-treat]:disabled').waitFor();await shot('mom-dog-treat-menu');await p.locator('[data-phone-close]').click();
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.treatingDog),undefined,{timeout:15000});await shot('mom-dog-treat-gesture');
+ await advance(files.load().guestVisits.items[0].dogTreat.until);await wait(()=>files.load().guestVisits.items[0].dogTreat?.status==='done','treat completed');
+ assert.equal(files.load().pets.verdell.treats.used,used+1);assert.deepEqual(errors,[]);console.log('MOM_DOG_REAL_CALL_AND_TREAT_OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

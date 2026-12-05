@@ -84,7 +84,7 @@ import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
 import { checkout } from './market';
 import { applyFurnishing,layoutBlock,routeHitsLayout,settleLayout } from './furnishing';
-import { applyGuestDogCall,applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
+import { advanceGuestDogTreat,applyGuestDogTreat,applyGuestDogCall,applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
 import { leisureDurationMs, planLeisureRoute, urgentHomeAction } from './home';
 import { autonomyCandidates, fullLeisureCandidates, urgentPhysicalNeed, AUTONOMY_MODES } from '../src/shared/autonomy';
 import { homeHabitCommands } from '../src/shared/personalityHabits';
@@ -555,7 +555,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(lessonOwner&&(!active.has(lessonOwner)||running.has(lessonOwner)||homeTasks.busy(lessonOwner)||sleepers.has(lessonOwner)||walkingHome.has(lessonOwner)||leisure.has(lessonOwner)))pausePetRoutine(next.state,'verdell',clockMinutes(next.state.clock));
     const availableOwners=new Set([...active.keys()].filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!next.state.activeShifts[role]&&!next.state.careers.residents[role].shift&&!activeCarRide(next.state,role)));
     runPetRoutines(next.state, gameMinutes, clockMinutes(next.state.clock), occupiedPets,Math.random,catReserved,diners,{cooks:homeTasks.cooks(),availableOwners,returns:petReturns(next.state.world.places,clockMinutes(next.state.clock)),departing:new Map([...walkingHome].flatMap(([role,walk])=>next.state.world.places[role]==='home'&&['home-gate','family-car','alina-car'].includes(walk.station??'')?[[role,walk.route.path.at(-1)??walk.route.from] as const]:[]))});
-    if(online().length)advancePetHealth(next.state,gameMinutes);
+    if(online().length){advanceGuestDogTreat(next.state,clockMinutes(next.state.clock),occupiedPets);advancePetHealth(next.state,gameMinutes);}
     applyLifeMoments(next.state,clockMinutes(state.clock),[...active.keys()].filter(role=>
       !sleepers.has(role)&&!running.has(role)&&!homeTasks.busy(role)&&
       !leisure.has(role)&&!walkingHome.has(role)&&!stationMenuOpen.has(role)&&
@@ -1575,9 +1575,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;
       }
-      if(message.type==='guest_dog_call'){
+      if(message.type==='guest_dog_call'||message.type==='guest_dog_treat'){
         const busy=isPaused||homeTasks.reserved('pet:verdell')||[...running.values()].some(t=>t.plan.resource==='pet:verdell'||t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell')||[...leisure.values()].some(t=>t.activity==='verdell');
-        const result=applyGuestDogCall(state,role,message.contact,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        const result=(message.type==='guest_dog_call'?applyGuestDogCall:applyGuestDogTreat)(state,role,message.contact,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'){

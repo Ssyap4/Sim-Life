@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
-import {applyGuestDogCall,runPetRoutines} from '../pets';
+import {applyGuestDogCall,applyGuestDogTreat,advanceGuestDogTreat,runPetRoutines} from '../pets';
+import {treatsRemaining,PET_TREAT_REWARD} from '../../src/shared/pets';
 import {guestDogCalling} from '../../src/shared/guestVisits125';
 import {petNavigationGeometry} from '../../src/game/PetNavigation';
 import {addReadyFood} from '../../src/shared/readyFood';
@@ -182,4 +183,23 @@ test('mum calls Verdell by a real obstacle-safe route, once per visit, without m
  const leaving=applyGuestVisit(s,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(leaving.ok);leaving.state.clock=clockAt(at+1);advanceGuestVisits(leaving.state,['alina']);assert.equal(leaving.state.pets.verdell.routine,undefined);
  const arrived=structuredClone(s);arrived.clock=clockAt(r.until-1);runPetRoutines(arrived,1,r.until-1,new Set(),()=>.5);assert.ok(Math.hypot(arrived.pets.verdell.position.x-r.goal!.x,arrived.pets.verdell.position.z-r.goal!.z)<.05);assert.equal(arrived.pets.verdell.routine?.guestCaller,'alinaMom');
  }
+});
+
+test('mum offers one treat only after real arrival; shared daily allowance is consumed once on completion',()=>{
+ let s=invite(atHome(),'alinaMom','alina');const v=guestVisits(s).items[0];s.clock=clockAt(v.arriveAt+2);advanceGuestVisits(s,['alina']);
+ Object.assign(s.pets.verdell,{satiety:65,energy:80,bladder:80,happiness:40,bond:30});
+ const r=applyGuestDogCall(s,'alina','alinaMom');assert.ok(r.ok);s=r.state;
+ assert.equal(applyGuestDogTreat(s,'alina','alinaMom').ok,false);
+ const route=s.pets.verdell.routine!;s.clock=clockAt(route.until-10);runPetRoutines(s,1,gameMinutes(s.clock),new Set(),()=>.5);
+ s.pets.verdell.treats={day:s.clock.day,used:2};
+ const before=structuredClone(s),t=applyGuestDogTreat(s,'alina','alinaMom');assert.ok(t.ok,t.ok?'':t.reason);s=t.state;
+ assert.equal(treatsRemaining(s.pets.verdell,s.clock.day),1);assert.deepEqual(s.characters,before.characters);assert.equal(s.money,before.money);
+ assert.equal(applyGuestDogTreat(s,'vlad','alinaMom').ok,false);
+ const due=guestVisits(s).items[0].dogTreat!.until;
+ const cancelled=structuredClone(s);delete cancelled.pets.verdell.routine;advanceGuestDogTreat(cancelled,due,new Set());assert.equal(guestVisits(cancelled).items[0].dogTreat!.status,'cancelled');assert.equal(treatsRemaining(cancelled.pets.verdell,cancelled.clock.day),1);
+ const full=structuredClone(s);full.pets.verdell.treats!.used=3;advanceGuestDogTreat(full,due,new Set());assert.equal(guestVisits(full).items[0].dogTreat!.status,'cancelled');
+ const tmp=mkdtempSync(join(tmpdir(),'mum-treat-125-'));try{const files=openServerFiles(tmp);files.save(s);assert.deepEqual(guestVisits(files.load()).items[0].dogTreat,guestVisits(s).items[0].dogTreat);}finally{rmSync(tmp,{recursive:true,force:true});}
+ advanceGuestDogTreat(s,due-1,new Set());assert.equal(guestVisits(s).items[0].dogTreat!.status,'pending');
+ advanceGuestDogTreat(s,due,new Set());assert.equal(guestVisits(s).items[0].dogTreat!.status,'done');assert.equal(treatsRemaining(s.pets.verdell,s.clock.day),0);assert.equal(s.pets.verdell.satiety,Math.min(100,before.pets.verdell.satiety+PET_TREAT_REWARD.satiety));
+ const after=structuredClone(s);advanceGuestDogTreat(s,due+1,new Set());assert.deepEqual(s,after);
 });
