@@ -173,6 +173,7 @@ export class NeighborPeople {
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
         const eating=pose.seated>.99&&guestEating(visit,gameMinute);
         this.animateRig(rig,eating?'sitEat':drinking?'sitSip':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        if(drinking&&visit.drink?.alcohol){rig.cup.visible=false;rig.guestGlass.visible=true;}
         entry.mounted.userData.guestSeated=pose.seated;
         entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;
         traffic.push({position:{x:pose.x,z:pose.z},clearance:.65,person:true,moving:pose.moving});
@@ -182,7 +183,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray(),seated:e.mounted.userData.guestSeated??0,drinking:e.mounted.userData.guestDrinking===true,cupVisible:e.model?.cup.visible===true,eating:e.mounted.userData.guestEating===true,plateVisible:e.model?.guestPlate.visible===true,hip:e.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray(),seated:e.mounted.userData.guestSeated??0,drinking:e.mounted.userData.guestDrinking===true,cupVisible:e.model?.cup.visible===true,glassVisible:e.model?.guestGlass.visible===true,eating:e.mounted.userData.guestEating===true,plateVisible:e.model?.guestPlate.visible===true,hip:e.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -450,6 +451,7 @@ export class NeighborPeople {
     rig.basket.visible=action==='harvest'&&blend>.12;
     rig.wateringCan.visible=action==='water'&&blend>.12;
     rig.wateringCan.rotation.z=-.25-.3*Math.sin(t*1.2);
+    rig.guestGlass.visible=false;
     rig.guestPlate.visible=rig.guestFork.visible=action==='sitEat'&&blend>.12;
     rig.cup.scale.setScalar(seatTop===NEIGHBOR_BENCH_TOP?1:1.25);
     rig.cup.visible=(action==='sip'||action==='sitSip'||action==='taste')&&blend>.12;

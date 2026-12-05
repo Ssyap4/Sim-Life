@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {addReadyFood} from '../../src/shared/readyFood';
-import {guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating} from '../../src/shared/guestVisits125';
+import {guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices} from '../../src/shared/guestVisits125';
 import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} from '../../src/shared/contactPhone125';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
@@ -122,4 +122,20 @@ test('coffee and meals respect shared stock, coffee machine and mutually exclusi
  assert.ok(applyGuestVisit(served.state,'vlad',coffee,true).ok);
  const expired=structuredClone(s);expired.readyFood.filter(b=>b.item==='toast').forEach(b=>b.expiresAt=gameMinutes(expired.clock));assert.equal(applyGuestVisit(expired,'vlad',meal,true).ok,false);
  const takeout=applyGuestVisit(s,'vlad',{...meal,kind:'takeout',item:'pizzaCheese'},true);assert.ok(takeout.ok);assert.equal(takeout.state.takeout.pizzaCheese,1);
+});
+
+test('guest extensions are bounded and hospitality respects authored preferences and existing pantry',()=>{
+ let s=invite(atHome(),'kuzya');s=invite(s,'yura');
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['vlad']);
+ const v=guestVisits(s).items[0],start=v.endAt,ext={type:'guest_extend',contact:'kuzya'};
+ for(let i=0;i<3;i++){const r=applyGuestVisit(s,'vlad',ext);assert.ok(r.ok);s=r.state;}
+ assert.equal(guestVisits(s).items[0].endAt,start+150);assert.equal(applyGuestVisit(s,'vlad',ext).ok,false);
+ assert.equal(guestVisits(s).items[1].endAt,guestVisits(s).items[1].arriveAt+90);
+ s.pantry.homeRedWine=2;
+ assert.ok(guestAlcoholChoices(s,'kuzya').some(d=>d.item==='homeRedWine'));assert.equal(guestAlcoholChoices(s,'yura').length,0);
+ const wine={type:'guest_alcohol',contact:'kuzya',item:'homeRedWine'};
+ assert.equal(applyGuestVisit(s,'vlad',wine).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...wine,contact:'yura'},true).ok,false);
+ const r=applyGuestVisit(s,'vlad',wine,true);assert.ok(r.ok);assert.equal(r.state.pantry.homeRedWine,1);assert.deepEqual(r.state.dailyAlcohol,s.dailyAlcohol);assert.deepEqual(r.state.characters,s.characters);assert.equal(r.state.money,s.money);assert.ok(validGuestVisits(r.state.guestVisits));assert.equal(applyGuestVisit(r.state,'vlad',wine,true).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...wine,item:'sobranieBlue'},true).ok,false);
 });

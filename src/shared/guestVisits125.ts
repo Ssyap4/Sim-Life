@@ -1,20 +1,26 @@
 import type {CharacterId,GameState} from './protocol';
-import {HOME_GUEST_LIMIT,isCloseContactId,type CloseContactId} from './closeContacts125';
-import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
+import {HOME_GUEST_LIMIT,isCloseContactId,contactProfile,type CloseContactId} from './closeContacts125';
+import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND,MINUTES_PER_DAY} from './life';
 import {HOME_FLOOR,HOME_PERGOLA_SEATS} from './home';
 import {HOME_GATE_INSIDE} from './district';
 import {isHomeDrink,RECIPES,TAKEOUT,GROCERIES,type RecipeId} from './food';
 import {BEAN_COFFEE,INSTANT_COFFEE,COFFEE_DRINKS,coffeeMachineTier,validCoffeeOrder,type CoffeeBlend,type CoffeeDrink} from './coffee';
 import {consumeReadyPortion,readyFoodName,type ReadyFoodKind} from './readyFood';
 import {addDirtyDish} from './dirtyDishes';
+import {HOME_ALCOHOL,isHomeAlcohol} from './homeConsumables';
 import {placeObstacles} from './locations';
 import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute,type FloorPoint} from '../game/navigation';
 
 export const GUEST_SPEED=1.6;
 export const GUEST_STAY_MINUTES=90;
-export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend;until:number;count:number;coffee?:true;style?:CoffeeDrink};meal?:{kind:ReadyFoodKind;item:string;until:number}};
+export const GUEST_MAX_STAY_MINUTES=240;
+export const GUEST_EXTENSION_MINUTES=60;
+export function guestExtendUntil(v:GuestVisit){return Math.min(v.endAt+GUEST_EXTENSION_MINUTES,v.arriveAt+GUEST_MAX_STAY_MINUTES,Math.floor(v.arriveAt/MINUTES_PER_DAY)*MINUTES_PER_DAY+23*60+30);}
+export function guestCanExtend(v:GuestVisit,at:number){return v.phase==='visiting'&&at<v.endAt&&guestExtendUntil(v)>v.endAt;}
+export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend|keyof typeof HOME_ALCOHOL;until:number;count:number;coffee?:true;style?:CoffeeDrink;alcohol?:true};meal?:{kind:ReadyFoodKind;item:string;until:number}};
 export type GuestVisits={version:1;items:GuestVisit[]};
-export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string};
+export type GuestVisitCommand={type:'guest_invite'|'guest_depart'|'guest_extend';contact:CloseContactId}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL};
+export function guestAlcoholChoices(s:GameState,id:CloseContactId){return contactProfile(id).activities.includes('drinks')?(Object.keys(HOME_ALCOHOL) as (keyof typeof HOME_ALCOHOL)[]).filter(item=>s.pantry[item]>0).map(item=>({item,label:GROCERIES[item].name,portions:s.pantry[item]})):[];}
 export const GUEST_DRINK_MINUTES=12;
 export const GUEST_DRINK_LIMIT=2;
 export const GUEST_MEAL_MINUTES=20;
@@ -88,10 +94,13 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
  });
 }
 export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
- if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_drink','guest_coffee','guest_meal'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
+ if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_extend','guest_drink','guest_coffee','guest_meal','guest_alcohol'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
- if(c.type==='guest_drink'||c.type==='guest_coffee'||c.type==='guest_meal'){
+ if(c.type==='guest_extend'){
+  if(!existing||source.world.places[role]!=='home'||!guestCanExtend(existing,at))return {ok:false as const,reason:'Сейчас продлить визит нельзя'};
+  existing.endAt=guestExtendUntil(existing);
+ }else if(c.type==='guest_drink'||c.type==='guest_coffee'||c.type==='guest_meal'||c.type==='guest_alcohol'){
   if(!existing||existing.phase!=='visiting'||at<existing.arriveAt+1||!confirmedGuestSeat||source.world.places[role]!=='home')return {ok:false as const,reason:'Сначала сядьте рядом с гостем в перголе'};
   if(guestDrinking(existing,at)||guestEating(existing,at))return {ok:false as const,reason:'Гость ещё не закончил угощение'};
   if(c.type==='guest_meal'){
@@ -105,7 +114,10 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
   if((existing.drink?.count??0)>=GUEST_DRINK_LIMIT)return {ok:false as const,reason:'Гостю уже достаточно напитков'};
   if(at+GUEST_DRINK_MINUTES>existing.endAt)return {ok:false as const,reason:'Гость скоро уходит'};
   const count=(existing.drink?.count??0)+1,until=at+GUEST_DRINK_MINUTES;
-  if(c.type==='guest_coffee'){
+  if(c.type==='guest_alcohol'){
+   if(!isHomeAlcohol(c.item)||!guestAlcoholChoices(s,id).some(d=>d.item===c.item))return {ok:false as const,reason:'Гость не выбирает этот напиток или он закончился'};
+   s.pantry[c.item]--;existing.drink={item:c.item,until,count,alcohol:true};
+  }else if(c.type==='guest_coffee'){
    if(!validCoffeeOrder(c.blend,c.drink)||!guestCoffeeChoices(s,role).some(d=>d.blend===c.blend&&d.drink===c.drink))return {ok:false as const,reason:'Нет подходящего кофе или кофемашины'};
    s.pantry[c.blend]--;existing.drink={item:c.blend,until,count,coffee:true,...(c.drink!==undefined?{style:c.drink as CoffeeDrink}:{})};
   }else{
@@ -141,7 +153,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
- if(v.drink!==undefined&&(!v.drink||!(v.drink.coffee===true?validCoffeeOrder(v.drink.item,v.drink.style):v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeDrink(v.drink.item))||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
+ if(v.drink!==undefined&&(!v.drink||!(v.drink.alcohol===true?v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeAlcohol(v.drink.item)&&contactProfile(v.contact).activities.includes('drinks'):v.drink.alcohol===undefined&&(v.drink.coffee===true?validCoffeeOrder(v.drink.item,v.drink.style):v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeDrink(v.drink.item)))||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
  if(v.meal!==undefined&&(!v.meal||!validMeal(v.meal.kind,v.meal.item)||!Number.isSafeInteger(v.meal.until)||v.meal.until<0))return false;
  if(v.rise!==undefined&&(v.rise!==true||v.phase!=='leaving'||!same(v.route.from,guestMeetingPoint(v.slot))))return false;
  const end=v.route.path.at(-1)??v.route.from;

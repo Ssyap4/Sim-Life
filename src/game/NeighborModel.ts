@@ -11,7 +11,7 @@ export interface NeighborRig {
   leftElbow:THREE.Bone; rightElbow:THREE.Bone;
   leftKnee:THREE.Bone; rightKnee:THREE.Bone;
   leftFoot:THREE.Bone; rightFoot:THREE.Bone;
-  phone:THREE.Mesh; wateringCan:THREE.Group; cup:THREE.Group; guestPlate:THREE.Group; guestFork:THREE.Group;
+  phone:THREE.Mesh; wateringCan:THREE.Group; cup:THREE.Group; guestGlass:THREE.Group; guestPlate:THREE.Group; guestFork:THREE.Group;
   book:THREE.Group; tongs:THREE.Group; trowel:THREE.Group; basket:THREE.Group;
   letter:THREE.Mesh; marketBag:THREE.Group; tote:THREE.Group;
   face:THREE.SkinnedMesh;
@@ -52,6 +52,9 @@ export function createNeighborModel(asset:GLTF,index:number):NeighborRig {
   cup.position.set(.02,-.075,.055);hands[1].add(cup);
   detail(cup,drum,0xe9d7b9,[.043,.062,.043],[0,.022,0]);
   detail(cup,orb,0xb99374,[.020,.021,.015],[.037,.025,0]);
+  const guestGlass=new THREE.Group();guestGlass.position.set(.02,-.075,.055);hands[1].add(guestGlass);guestGlass.visible=false;
+  detail(guestGlass,drum,0xd1d9d6,[.043,.096,.043],[0,.034,0]);
+  detail(guestGlass,drum,0xad7550,[.040,.054,.040],[0,.020,0]);
   const guestPlate=new THREE.Group();guestPlate.position.set(-.018,-.075,.045);hands[0].add(guestPlate);guestPlate.visible=false;
   detail(guestPlate,drum,0xe8e5df,[.115,.012,.115],[0,.015,0]);
   detail(guestPlate,orb,0xbd9861,[.078,.024,.067],[.01,.032,0]);
@@ -93,7 +96,7 @@ export function createNeighborModel(asset:GLTF,index:number):NeighborRig {
     if(mesh.material instanceof THREE.MeshStandardMaterial) materials.push(mesh.material);
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.76);
   }
-  return {root, face, materials,phone,letter,wateringCan,cup,guestPlate,guestFork,marketBag,tote,book,tongs,trowel,basket,
+  return {root, face, materials,phone,letter,wateringCan,cup,guestGlass,guestPlate,guestFork,marketBag,tote,book,tongs,trowel,basket,
     leftArm:joint('ArmL'),rightArm:joint('ArmR'),leftLeg:joint('ThighL'),rightLeg:joint('ThighR'),
     leftElbow:joint('ElbowL'),rightElbow:joint('ElbowR'),leftKnee:joint('KneeL'),rightKnee:joint('KneeR'),
     leftFoot:joint('AnkleL'),rightFoot:joint('AnkleR'),torso:joint('Chest'),head:joint('Head')};
