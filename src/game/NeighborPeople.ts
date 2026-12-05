@@ -11,7 +11,7 @@ import type { TrafficBody } from './ResidentFlow';
 import {guestVisualPose,guestDrinking,guestEating,type GuestVisit} from '../shared/guestVisits125';
 import type {CloseContactId} from '../shared/closeContacts125';
 // Temporary rig bases for route QA only, not the approved final appearances.
-const GUEST_RIGS:Record<CloseContactId,number>={kuzya:1,yura:3,vityok:5,vanya:9,alisa:0,alinaMom:2,ksyusha:4,sonya:6};
+export const GUEST_RIGS:Record<CloseContactId,number>={kuzya:1,yura:3,vityok:5,vanya:11,alisa:8,alinaMom:0,ksyusha:4,sonya:10};
 
 export function neighborAsset(index:number):string {
   const file=String(index+1).padStart(2,'0');

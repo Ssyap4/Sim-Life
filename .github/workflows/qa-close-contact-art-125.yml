@@ -1,0 +1,22 @@
+name: Close contact art 125
+on:
+  push:
+    branches: ['feat/resident-directory-125']
+    paths: ['art/characters/close_contacts125.py','art/characters/model.py','art/characters/neighbors.py','.github/workflows/qa-close-contact-art-125.yml']
+permissions:
+  contents: read
+jobs:
+  sculpt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends blender xvfb xauth
+      - run: xvfb-run -a blender --background --threads 2 --python-exit-code 1 --python art/characters/close_contacts125.py -- --output-dir /tmp/contact-art-125/models --preview-dir /tmp/contact-art-125/previews
+      - run: test "$(find /tmp/contact-art-125/models -name '*.glb' | wc -l)" -eq 8 && test "$(find /tmp/contact-art-125/previews -name '*.png' | wc -l)" -eq 16
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: close-contact-art-125
+          path: /tmp/contact-art-125
+          retention-days: 7

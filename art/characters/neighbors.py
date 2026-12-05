@@ -278,6 +278,10 @@ class Neighbor(Resident):
                 line=[((.039*side,n-.053,.070),.0033),((.055*side,s-.107,.120),.0032),
                       ((.038*side,s-.191,.126),.0024)]
                 clothes.cord(line,detail,solid('Chest'),sides=5)
+        elif mode in ('tee','sweatshirt','track','track-stripes'):
+            clothes.lathe([(n-.061,.084,.075,-.006),(n-.043,.082,.073,-.006)],(0,0,0),lambda t,a:blend(top,detail,.36),lambda _:solid('Chest'),rings=4,sides=24)
+            if mode.startswith('track'):
+                clothes.cord([((0,h+.035,.131),.004),((0,h+.213,.111),.004),((0,s-.124,.147),.004),((0,n-.052,.081),.004)],detail,solid('Chest'),sides=5)
         elif mode=='rollneck':
             clothes.lathe([(n-.086,.087,.079,0),(n-.018,.082,.073,0),(n+.020,.077,.065,0)],(0,0,0),cloth,lambda _:solid('Chest'),rings=7,sides=21)
         elif mode in ('dungarees','workwear'):
@@ -295,6 +299,10 @@ class Neighbor(Resident):
                 button_y=h+.14+k*.068
                 clothes.lathe([(-.008,.004,.004,0),(0,.010,.008,0),(.008,.004,.004,0)],
                     (.023,button_y,.129),lambda t,a:detail,lambda _:solid('Chest'),rings=4,sides=8)
+        modern=mode in ('tee','sweatshirt','track','track-stripes')
+        if modern:
+            self.sleeves(clothes,top,detail,long=mode!='tee',style='track' if mode=='track-stripes' else 'oversize' if mode=='sweatshirt' else None)
+            if mode=='tee': self.forearms(trim)
         for direction,suffix in ((-1,'L'),(1,'R')):
             x=direction*self.arm_x;a,f=self.arm,self.forearm
             upper,elbow='Arm'+suffix,'Elbow'+suffix
@@ -308,11 +316,12 @@ class Neighbor(Resident):
                 q=(.005+(.005 if mode=='bomber' else 0))*bell((t-.58)/.32)*sin(a*4+t*18)
                 return x+q*sin(a),y,z+q*cos(a)
             sleeve_color=blend(top,detail,.21) if mode in ('vest','dungarees') else top
-            clothes.lathe(sleeve,(x,s,0),lambda t,a:blend(sleeve_color,detail,.15*(1-t)+.12*max(0,-cos(a))),
-                sleeve_bind,rings=14,sides=15,warp=crease)
+            if not modern:
+                clothes.lathe(sleeve,(x,s,0),lambda t,a:blend(sleeve_color,detail,.15*(1-t)+.12*max(0,-cos(a))),
+                    sleeve_bind,rings=14,sides=15,warp=crease)
             self.hand(trim,x,s-a-f,direction,'Wrist'+suffix)
             self.trousers(clothes,clothes,pants,blend(pants,detail,.31),rgb('524c46' if d.woman else '5b554c'),
-                rgb('8f7868' if d.woman else '5d625e'),direction,suffix,hem+.045 if long else None)
+                rgb('8f7868' if d.woman else '5d625e'),direction,suffix,hem+.045 if long else None,style='track' if mode=='track-stripes' else None)
 
 
 def main():

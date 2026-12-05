@@ -186,7 +186,7 @@ class Resident:
                  ((x-side*.035,y-.048,.020),.008),((x-side*.034,y-.057,.021),.005)]
         body.cord(thumb,self.portrait.base,solid(wrist),sides=7)
 
-    def trousers(self, clothing, trim, pants, seam, sole, upper, side, suffix, covered_above=None):
+    def trousers(self, clothing, trim, pants, seam, sole, upper, side, suffix, covered_above=None, style=None):
         h,k = self.hip,self.leg
         x = side*.111
         thigh,knee,ankle = 'Thigh'+suffix,'Knee'+suffix,'Ankle'+suffix
@@ -200,7 +200,11 @@ class Resident:
         def denim(t,a):
             crease = bell(sin(a)*11)*max(0,cos(a))
             weld = bell((abs(sin(a))-.996)/.025)
-            return blend(pants,seam,.12*max(0,cos(a))+.23*crease+.06*weld)
+            base=blend(pants,seam,.12*max(0,cos(a))+.23*crease+.06*weld)
+            if style=='track':
+                stripe=max(bell((cos(a)-offset)/.065)*ramp(.82,.95,side*sin(a)) for offset in (-.28,0,.28))
+                return blend(base,rgb('e4e6e3'),stripe)
+            return base
         def bind(t):
             y = shape[0][0]+(shape[-1][0]-shape[0][0])*t
             return skin(knee,thigh,(y-h+k+.104)/.189) if y < h-.133 else skin(thigh,'Pelvis',(y-h+.115)/.156)
@@ -208,7 +212,7 @@ class Resident:
             shift = -side*.026*ramp(h-.125,h+.050,y)
             hem = .004*cos(a*5+y*64)*bell((y-.105)/.06)
             return xx+shift+sin(a)*hem,y,z+cos(a)*hem
-        clothing.lathe(shape,(x,0,0),denim,bind,rings=15,sides=18,warp=fall)
+        clothing.lathe(shape,(x,0,0),denim,bind,rings=15,sides=64 if style=='track' else 18,warp=fall)
         shoe = [(.006,.063,.129,.040),(.016,.070,.143,.044),(.038,.071,.142,.042),
                 (.057,.070,.131,.041),(.084,.065,.114,.030),(.119,.061,.073,.008),
                 (.139,.053,.062,-.005)]
