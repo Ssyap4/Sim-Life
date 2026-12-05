@@ -2,7 +2,7 @@ name: Close contacts 125 mobile QA
 on:
   push:
     branches: ['feat/resident-directory-125']
-    paths: ['src/**','server/**','scripts/qa-contact-phone-125.mjs','scripts/qa-guest-visits-125.mjs','.github/workflows/qa-contact-phone-125.yml']
+    paths: ['src/**','server/**','scripts/qa-contact-phone-125.mjs','scripts/qa-guest-visits-125.mjs','scripts/qa-mom-dog-125.mjs','.github/workflows/qa-contact-phone-125.yml']
 permissions:
   contents: read
 jobs:
@@ -21,6 +21,7 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-contact-phone-125.mjs
       - run: node --import tsx scripts/qa-guest-visits-125.mjs
+      - run: node --import tsx scripts/qa-mom-dog-125.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

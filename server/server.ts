@@ -84,7 +84,7 @@ import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
 import { checkout } from './market';
 import { applyFurnishing,layoutBlock,routeHitsLayout,settleLayout } from './furnishing';
-import { applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
+import { applyGuestDogCall,applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
 import { leisureDurationMs, planLeisureRoute, urgentHomeAction } from './home';
 import { autonomyCandidates, fullLeisureCandidates, urgentPhysicalNeed, AUTONOMY_MODES } from '../src/shared/autonomy';
 import { homeHabitCommands } from '../src/shared/personalityHabits';
@@ -1574,6 +1574,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const result=applyIncomingContact(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;
+      }
+      if(message.type==='guest_dog_call'){
+        const busy=isPaused||homeTasks.reserved('pet:verdell')||[...running.values()].some(t=>t.plan.resource==='pet:verdell'||t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell')||[...leisure.values()].some(t=>t.activity==='verdell');
+        const result=applyGuestDogCall(state,role,message.contact,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'){
         const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}

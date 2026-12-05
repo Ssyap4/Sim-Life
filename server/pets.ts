@@ -1,3 +1,5 @@
+import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits} from '../src/shared/guestVisits125';
+import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
 import {weatherAt} from '../src/shared/weather';
@@ -85,6 +87,28 @@ function ownerPetPoint(state:GameState,id:PetId,role:CharacterId,position?:Floor
   }
   return null;
 }
+/** The mother can call Verdell once per visit. Existing pet navigation, urgent
+ * needs and ordinary owner actions retain priority; no player is moved. */
+export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
+  const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
+  if(contact!=='alinaMom'||!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
+  if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
+  if(v.dogCalledAt!==undefined)return {ok:false,reason:'Мама уже звала Верделла в этот визит'};
+  if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Мама ещё не закончила угощение'};
+  const denial=guestDogCareDenial(source,'alinaMom','pet',true);if(denial)return {ok:false,reason:denial};
+  const dog=source.pets.verdell;
+  if(dog.satiety<40||dog.bladder<35||dog.energy<20||dog.routine?.kind==='bedTogether'||dog.routine?.kind==='sleep')return {ok:false,reason:'Верделлу сначала нужно поесть, отдохнуть или сходить в туалет'};
+  const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact==='alinaMom')!;
+  pausePetRoutine(next,'verdell',at);
+  const chosen=ownerPetPoint(next,'verdell',role,guestSeat(visit.slot,guestStation(visit)).position);
+  if(!chosen||chosen.route.path.length>60)return {ok:false,reason:'Нет безопасного пути к маме'};
+  const travel=Math.max(1,Math.ceil(routeLength(chosen.route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.verdell));
+  if(at+travel+8>=visit.endAt)return {ok:false,reason:'Мама скоро уходит'};
+  next.pets.verdell.routine={kind:'come',target:0,startedAt:at,until:at+travel+8,goal:chosen.point,route:chosen.route,guestCaller:'alinaMom'};
+  visit.dogCalledAt=at;next.revision++;
+  return {ok:true,state:next,message:'Мама зовёт Верделла: он идёт к ней'};
+}
+
 /** Both automatic and manual climbs must have a real floor launch, empty
  * furniture, clear arc and an obstacle-safe floor route. */
 function safeCatPerch(state:GameState,from:FloorPoint,nearest=false,first=0,blocked?:(site:CatPerch)=>boolean,prefer=false) {

@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
+import {applyGuestDogCall,runPetRoutines} from '../pets';
+import {guestDogCalling} from '../../src/shared/guestVisits125';
+import {petNavigationGeometry} from '../../src/game/PetNavigation';
 import {addReadyFood} from '../../src/shared/readyFood';
 import {guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices} from '../../src/shared/guestVisits125';
 import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} from '../../src/shared/contactPhone125';
@@ -157,5 +160,26 @@ test('guests relocate between reserved outdoor seats without resetting their vis
  assert.ok(validGuestVisits(s.guestVisits));assert.equal(guestVisits(s).items[1].station,undefined);
  const back=applyGuestVisit(s,'alina',{...c,station:'pergola'},true);assert.ok(back.ok,back.ok?'':back.reason);assert.equal(guestVisits(back.state).items[0].endAt,end);
  const bye=applyGuestVisit(s,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(bye.ok);assert.equal(guestVisits(bye.state).items[0].phase,'leaving');assert.ok(validGuestVisits(bye.state.guestVisits));assert.deepEqual(guestVisits(bye.state).items[0].route.path.at(-1),HOME_GATE_INSIDE);
+ }
+});
+
+test('mum calls Verdell by a real obstacle-safe route, once per visit, without moving or rewarding players',()=>{
+ for(const installed of [false,true]){
+ let s=invite(atHome(),'alinaMom','alina');if(s.garden){s.garden.installed=installed;if(installed)s.garden.equipment.kit=true;}
+ const v=guestVisits(s).items[0];s.clock=clockAt(v.arriveAt+2);advanceGuestVisits(s,['alina']);
+ Object.assign(s.pets.verdell,{satiety:80,energy:80,bladder:80});
+ const before=structuredClone(s),at=gameMinutes(s.clock);
+ assert.equal(applyGuestDogCall(s,'alina','alisa').ok,false);
+ assert.equal(applyGuestDogCall(s,'alina','alinaMom',true).ok,false);
+ const hungry=structuredClone(s);hungry.pets.verdell.satiety=10;assert.equal(applyGuestDogCall(hungry,'alina','alinaMom').ok,false);
+ const result=applyGuestDogCall(s,'alina','alinaMom');assert.ok(result.ok,result.ok?'':result.reason);
+ assert.deepEqual(s,before);s=result.state;const mom=guestVisits(s).items[0],r=s.pets.verdell.routine!;
+ assert.equal(r.guestCaller,'alinaMom');assert.equal(r.kind,'come');assert.equal(mom.dogCalledAt,at);assert.ok(guestDogCalling(s,mom));assert.deepEqual(s.characters,before.characters);assert.equal(s.money,before.money);
+ assert.ok(Math.hypot(r.goal!.x-guestSeat(mom.slot).position.x,r.goal!.z-guestSeat(mom.slot).position.z)<2);
+ const g=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,installed),HOME_FLOOR);let from=r.route.from;for(const to of r.route.path){assert.ok(segmentIsClear(from,to,g.obstacles,g.floor));from=to;}
+ assert.deepEqual(from,r.goal);assert.equal(applyGuestDogCall(s,'vlad','alinaMom').ok,false);assert.equal(applyGuestVisit(s,'alina',{type:'guest_move',contact:'alinaMom',station:'yardTable'},true).ok,false);
+ const tmp=mkdtempSync(join(tmpdir(),'mum-dog-125-'));try{const files=openServerFiles(tmp);files.save(s);assert.deepEqual(files.load().pets.verdell.routine,r);assert.equal(guestVisits(files.load()).items[0].dogCalledAt,at);}finally{rmSync(tmp,{recursive:true,force:true});}
+ const leaving=applyGuestVisit(s,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(leaving.ok);leaving.state.clock=clockAt(at+1);advanceGuestVisits(leaving.state,['alina']);assert.equal(leaving.state.pets.verdell.routine,undefined);
+ const arrived=structuredClone(s);arrived.clock=clockAt(r.until-1);runPetRoutines(arrived,1,r.until-1,new Set(),()=>.5);assert.ok(Math.hypot(arrived.pets.verdell.position.x-r.goal!.x,arrived.pets.verdell.position.z-r.goal!.z)<.05);assert.equal(arrived.pets.verdell.routine?.guestCaller,'alinaMom');
  }
 });

@@ -29,6 +29,8 @@ export interface PetRoutine {
   perch?: import('./CatPerches').CatPerch;
   /** Ground destination for a pet called to an owner or fetching a ball. */
   goal?: FloorPoint;
+  /** A real call from the visiting family member, not a player command. */
+  guestCaller?:'alinaMom';
   /** Real ball position and path distance before the dog picks it up. */
   fetchPoint?: FloorPoint;
   fetchPickupDistance?: number;
