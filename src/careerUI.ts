@@ -587,5 +587,5 @@ export function createCareerUI(root: HTMLElement, send: Submit, education: (mate
     root.replaceChildren(section);
     root.scrollTop = scroll;prior=signature;
   }
-  return { render, open(){prior='';confirmed='';offerFilter='available';careerExpanded.clear();historyCareer=undefined;page='projects';clientView=false;productView=false;salonView=false;studioView=false;studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
+  return { render, open(section?:'products'|'salon'|'studio'){prior='';confirmed='';offerFilter='available';careerExpanded.clear();historyCareer=undefined;page='projects';clientView=false;productView=section==='products';salonView=section==='salon';studioView=section==='studio';studioNameDraft=undefined;expandedMarket=undefined;salonPortfolioPage=0;salonPortfolioQuery='';} };
 }

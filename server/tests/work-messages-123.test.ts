@@ -1,3 +1,6 @@
+import {advanceSalonInbox,salonRequestList,salonRequestDecision} from '../../src/shared/salonInbox';
+import {collectReviews} from '../../src/shared/productMarket';
+import type {Product} from '../../src/shared/ownProducts';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState,type CharacterId,type ServerPacket} from '../../src/shared/protocol';
@@ -68,7 +71,7 @@ test('Save reload preserves message identity and reply, legacy state restores em
 test('All authored templates have distinctive text and three complete dialogue branches',()=>{
  const prompts=new Set<string>();let count=0;
  for(const entries of Object.values(WORK_MESSAGE_SCENARIOS))for(const [subject,prompt,replies,feedback] of entries){assert.ok(subject.length>5&&prompt.length>25&&!prompts.has(prompt));prompts.add(prompt);assert.equal(new Set(replies).size,3);assert.equal(new Set(feedback).size,3);count++;}
- assert.equal(count,54);
+ assert.equal(count,65);
 });
 function wait(ws:WebSocket,predicate:(p:ServerPacket)=>boolean){return new Promise<ServerPacket>((resolve,reject)=>{const timer=setTimeout(()=>{ws.off('message',on);reject(Error('Packet timeout'));},5000);function on(raw:WebSocket.RawData){const p=JSON.parse(raw.toString()) as ServerPacket;if(predicate(p)){clearTimeout(timer);ws.off('message',on);resolve(p);}}ws.on('message',on);});}
 test('Real authenticated sockets: partner cannot answer, owner reads and replies, both snapshots and disk reflect only one mutation',async()=>{
@@ -119,4 +122,42 @@ test('Skills and trust gate offers, with no unsolicited contact from unknown cli
  clientOutcome(s,'alina','care-first',600,95,5000,0,false,false);
  advanceWorkMessages(s,['alina']);assert.ok(workMailbox(s,'alina').items.every(m=>m.source!=='offer'));
  s.education.characters.alina.xp.practical=levelXP(2);s.clock=clockAt(4*1440+600);advanceWorkMessages(s,['alina']);assert.ok(workMailbox(s,'alina').items.some(m=>m.source==='offer'));
+});
+
+test('Salon SMS uses real generated inquiry, saves or declines exactly once without booking or payment; defer preserves request',()=>{
+ for(const choice of [0,1,2]){
+  const s=initialState();s.clock=clockAt(600);s.salon={...initialSalon(),owned:{day:1},completed:6,stock:12};
+  advanceSalonInbox(s);const request=salonRequestList(s)[0];assert.ok(request);advanceWorkMessages(s,['alina']);
+  const m=workMailbox(s,'alina').items[0];assert.equal(m.source,'inquiry');assert.equal(m.contact,request.id);assert.ok(m.detail?.includes(String(request.profile.budget)));assert.ok(validWorkMessages(s.workMessages));
+  assert.equal(applyWorkMessage(s,'vlad',{type:'work_message_reply',id:m.id,choice:0}).ok,false);
+  const r=applyWorkMessage(s,'alina',{type:'work_message_reply',id:m.id,choice});assert.ok(r.ok);
+  const t=r.state;assert.equal(t.money,s.money);assert.equal(t.salon?.booking,undefined);assert.deepEqual(t.salon?.queue,s.salon?.queue);
+  assert.equal(t.salon?.inbox?.accepted.includes(request.id),choice===0);assert.equal(salonRequestList(t).some(x=>x.id===request.id),choice===1);
+  assert.equal(t.flagship.alina.reputation,s.flagship.alina.reputation);assert.ok(validSalon(t.salon!));assert.ok(validWorkMessages(t.workMessages));
+  assert.equal(applyWorkMessage(t,'alina',{type:'work_message_reply',id:m.id,choice:0}).ok,false);
+  const external=structuredClone(s);assert.equal(salonRequestDecision(external,'alina',request.id,true),undefined);assert.ok(workMessageClosed(external,'alina',m));assert.equal(applyWorkMessage(external,'alina',{type:'work_message_reply',id:m.id,choice:0}).ok,false);
+  const expired=structuredClone(s);expired.clock=clockAt(5*1440+600);assert.ok(workMessageClosed(expired,'alina',m));
+ }
+});
+test('Actual product reviews generate mail from the existing author; reply changes reputation but not sales, rating or requests',()=>{
+ for(const choice of [0,1,2]){
+  const s=initialState();s.clock=clockAt(2*1440+600);const p:Product={feature:0,price:399,status:'live',quality:90,version:1,invested:5500,revenue:3990,sales:10,publishedAt:600,lastDay:2,lastUpdateAt:600,lastSales:5,promoUntil:0,promotedAt:0,review:'Хорошо'};
+  collectReviews('cozy-pets',p,2,5);s.flagship.vlad.products={'cozy-pets':p};assert.ok(validFlagship(s.flagship));
+  advanceWorkMessages(s,['vlad']);const m=workMailbox(s,'vlad').items[0],review=p.market!.reviews.at(-1)!;assert.equal(m.source,'review');assert.equal(m.contact,'cozy-pets');assert.equal(m.name,review.author);assert.ok(m.detail?.includes(review.text));assert.ok(validWorkMessages(s.workMessages));
+  const result=applyWorkMessage(s,'vlad',{type:'work_message_reply',id:m.id,choice});assert.ok(result.ok);const t=result.state;
+  assert.deepEqual(t.flagship.vlad.products,s.flagship.vlad.products);assert.equal(t.money,s.money);assert.equal(t.flagship.vlad.reputation,s.flagship.vlad.reputation+[1,0,-1][choice]);assert.ok(validWorkMessages(t.workMessages));
+  t.clock=clockAt(3*1440+600);advanceWorkMessages(t,['vlad']);assert.equal(workMailbox(t,'vlad').items.length,1);
+  const closed=structuredClone(s);closed.flagship.vlad.products!['cozy-pets']!.status='retired';assert.ok(workMessageClosed(closed,'vlad',m));assert.equal(applyWorkMessage(closed,'vlad',{type:'work_message_reply',id:m.id,choice:0}).ok,false);
+ }
+});
+test('Paid salon staff and assigned in-house specialist send contextual messages with no new cost or hidden task mutation',()=>{
+ const s=initialState();s.clock=clockAt(600);s.salon={...initialSalon(),owned:{day:1,studioDay:1},spent:850,team:{autoContacts:false,payroll:850,employees:{administrator:{hired:true,shiftDay:1,shifts:1,handled:0,handledDay:0,dailyHandled:0,assisted:0}}}};
+ advanceWorkMessages(s,['alina']);const m=workMailbox(s,'alina').items[0];assert.equal(m.source,'staff');assert.equal(m.name,'Мария');assert.ok(validWorkMessages(s.workMessages));
+ const r=applyWorkMessage(s,'alina',{type:'work_message_reply',id:m.id,choice:0});assert.ok(r.ok);assert.deepEqual(r.state.salon,s.salon);assert.equal(r.state.money,s.money);
+ const off=structuredClone(s);delete off.workMessages;off.clock=clockAt(1440+600);advanceWorkMessages(off,['alina']);assert.equal(workMailbox(off,'alina').items.length,0);
+ const v=initialState();v.clock=clockAt(600);v.flagship.vlad.studio={name:'Куборь Диджитал',foundedAt:0,completed:0,revenue:0,spent:54000,expandedAt:0,team:{frontend:true}};
+ v.flagship.vlad.project={id:1,contract:'own:pet-app',accepted:600,deadline:15000,scores:[],spent:550,studioHelp:{stage:0,specialist:'frontend',inHouse:true}};
+ advanceWorkMessages(v,['vlad']);const mail=workMailbox(v,'vlad').items[0];assert.equal(mail.source,'staff');assert.equal(mail.name,'Михаил');assert.ok(validWorkMessages(v.workMessages));
+ const done=applyWorkMessage(v,'vlad',{type:'work_message_reply',id:mail.id,choice:0});assert.ok(done.ok);assert.deepEqual(done.state.flagship.vlad,v.flagship.vlad);assert.equal(done.state.money,v.money);
+ const noAssignment=structuredClone(v);delete noAssignment.workMessages;delete noAssignment.flagship.vlad.project!.studioHelp;advanceWorkMessages(noAssignment,['vlad']);assert.equal(workMailbox(noAssignment,'vlad').items.length,0);
 });

@@ -634,3 +634,4 @@
 .work-thread-history[open]>*+*{margin-top:7px;}
 .work-offer-card strong{font-size:13px;}
 .work-offer-card button{width:100%;}
+.work-message-context{font-size:12px;line-height:1.45;color:#365543;background:#e6eee2;border:1px solid #d3e2d3;border-radius:9px;padding:8px;overflow-wrap:anywhere;}

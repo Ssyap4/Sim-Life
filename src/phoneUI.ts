@@ -80,7 +80,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   const info=root.querySelector<HTMLElement>('.phone-info')!;
   const album=createFamilyAlbumUI(info,c=>albumControl?.(c)??false,()=>photoCapture?.());
   const chat=createFamilyMessageUI(info,c=>messageControl?.(c)??false);
-  const workChat=createWorkMessageUI(info,c=>messageControl?.(c)??false,channel=>show(channel==='sms'?'workSms':'workMail'),()=>show('career'));
+  const workChat=createWorkMessageUI(info,c=>messageControl?.(c)??false,channel=>show(channel==='sms'?'workSms':'workMail'),section=>{show('career');if(section){career.open(section);refresh(true);}});
   const familyLifeUI=createFamilyLifeUI(info,c=>familyLifeControl?.(c)??false);
   const weekends=createWeekendsUI(info,c=>weekendControl?.(c)??false,id=>{const a=SOCIAL_BY_ID.get(id);if(a)social.suggest(a.group,id);},id=>{if(id==='spa'){show('spa');return;}if(id==='bowling'||id==='hockey'||id==='billiards'){if(weekendVenue?.())close();return;}close();weekendMap?.();});
   const billing = createBillingUI(info, sendService, sendBudget);
