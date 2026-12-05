@@ -46,7 +46,7 @@ try{
  await page.waitForFunction(([r,id])=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.workMessages?.[r].items.some(m=>m.id===id&&m.read)),[role,message.id]);
  await page.screenshot({path:join(out,'03-message.png')});
  const choice=role==='vlad'?0:2;
- const reply=panel.locator('[data-work-reply='+choice+']');await reply.scrollIntoViewIfNeeded();
+ const reply=panel.locator('[data-work-reply="'+choice+'"]');await reply.scrollIntoViewIfNeeded();
  await page.screenshot({path:join(out,'04-reply-options.png')});await reply.tap();
  await panel.locator('.work-mail-effect').waitFor({state:'visible'});
  assert.ok((await panel.locator('.work-mail-effect').innerText()).includes(role==='vlad'?'Доверие +3':'Доверие -4'));
