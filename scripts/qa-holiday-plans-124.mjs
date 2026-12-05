@@ -32,6 +32,9 @@ try{
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1',{waitUntil:'domcontentloaded'});
  await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+ const baseline=files.load();
+ // Initial fixture jumps over three billing periods. Boot settles those real overdue bills.
+ assert.equal(s.money-baseline.money,baseline.ledger.filter(e=>e.kind==='expense'&&e.category==='services').reduce((n,e)=>n+e.amount,0));
  const info=page.locator('.phone-info'),open=async()=>{await page.locator('#phone-btn').tap();await page.locator('[data-phone-folder=leisure]').tap();await page.locator('[data-phone-app=holidays]').tap();};
  const shot=async n=>page.screenshot({path:join(out,n+'.png')});
  await open();const card=info.locator('.holiday-plan-card');await card.waitFor();assert.equal(await card.locator('[data-done=true]').count(),1);assert.equal(await card.locator('.holiday-step').count(),5);
@@ -42,8 +45,8 @@ try{
  const wait=async(pred)=>{for(let i=0;i<600;i++){const p=packets.find(pred);if(p)return p;await new Promise(r=>setTimeout(r,50));}throw Error('Missing packet '+packets.slice(-8).map(p=>p.type));};
  const offer=await wait(p=>p.type==='social_pending'&&p.offer?.action==='cook');buddy.send(JSON.stringify({type:'social_reply',inviteId:offer.offer.id,choice:0}));
  await wait(p=>p.type==='task_ended'&&p.role===role&&p.outcome==='completed');
- const saved=files.load();assert.equal(saved.meals.birthdayCake,4);assert.ok(holidayProgressFor(saved,birthday).done.cook!==undefined);assert.equal(saved.money,100000);
+ const saved=files.load();assert.equal(saved.meals.birthdayCake,4);assert.ok(holidayProgressFor(saved,birthday).done.cook!==undefined);assert.equal(saved.money,baseline.money);assert.deepEqual(saved.ledger,baseline.ledger);
  await open();await info.locator('.holiday-plan-card [data-done=true]').nth(1).waitFor();await shot('04-cake-prepared');
  const eat=info.locator('.holiday-plan-card').getByRole('button',{name:/Позвать к столу.*Именинный торт/});await eat.scrollIntoViewIfNeeded();await shot('05-cake-ready');
- assert.equal(errors.length,0,errors.join('\n'));writeFileSync(join(out,'report.json'),JSON.stringify({role,viewport,birthday,progress:holidayProgressFor(saved,birthday),cakePortions:saved.meals.birthdayCake,errors},null,2));
+ assert.equal(errors.length,0,errors.join('\n'));writeFileSync(join(out,'report.json'),JSON.stringify({role,viewport,birthday,progress:holidayProgressFor(saved,birthday),cakePortions:saved.meals.birthdayCake,baselineMoney:baseline.money,finalMoney:saved.money,errors},null,2));
 }finally{await browser?.close();buddy?.terminate();await server?.close();rmSync(dir,{recursive:true,force:true});}
