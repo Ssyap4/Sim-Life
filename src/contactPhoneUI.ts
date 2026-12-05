@@ -29,7 +29,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const tabs=el('div','','contact-tabs');
    for(const [mode,label] of [['sms','СМС'],['call','Звонок']] as const){const b=button(label,()=>{channel=mode;key='';draw();});b.dataset.contactChannel=mode;b.setAttribute('aria-pressed',String(channel===mode));tabs.append(b);}
    const visit=guestVisits(s).items.find(v=>v.contact===id),guestCard=el('section','','contact-reply-card');
-   if(visit){guestCard.append(el('strong',({expected:'Гость собирается',walking:'Гость идёт к перголе',visiting:'Гость в саду',leaving:'Гость уходит'})[visit.phase]));if(visit.phase!=='leaving'){const leave=button(visit.phase==='expected'?'Отменить визит':'Проводить гостя',()=>send({type:'guest_depart',contact:id}));leave.dataset.guestDepart='';guestCard.append(leave);}}
+   if(visit){guestCard.append(el('strong',({expected:'Гость собирается',walking:'Гость идёт к перголе',visiting:'Гость отдыхает в перголе',leaving:'Гость уходит'})[visit.phase]));if(visit.phase!=='leaving'){const leave=button(visit.phase==='expected'?'Отменить визит':'Проводить гостя',()=>send({type:'guest_depart',contact:id}));leave.dataset.guestDepart='';guestCard.append(leave);}}
    else{const invite=button('Пригласить в гости',()=>send({type:'guest_invite',contact:id}));invite.dataset.guestInvite='';invite.disabled=s.world.places[role]!=='home'||s.clock.minute<540||s.clock.minute>=1260||guestVisits(s).items.length>=2;guestCard.append(invite);if(invite.disabled)guestCard.append(el('small','Дома, с 09:00 до 21:00 · не больше двух гостей','contact-subtitle'));}
    panel.append(header,guestCard,tabs);
    if(channel==='call')panel.append(el('small','Звонок · текстовый разговор','contact-subtitle'));

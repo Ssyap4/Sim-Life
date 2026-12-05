@@ -5,7 +5,7 @@ import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
 import {gameMinutes} from '../src/shared/life.ts';
-import {guestMeetingPoint} from '../src/shared/guestVisits125.ts';
+import {HOME_PERGOLA_SEATS} from '../src/shared/home.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
 import {openPhoneApp} from './qa-phone-navigation.mjs';
@@ -33,11 +33,11 @@ try{
  await advance(visits[0].startAt+3);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.loaded&&v.visible&&v.phase==='walking'),undefined,{timeout:45000});
  await view('yard-wide');await shot('guest-walking');
- await advance(Math.max(...visits.map(v=>v.arriveAt)));
- await p.waitForFunction(()=>{const v=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]');return v.length===2&&v.every(x=>x.visible&&x.phase==='visiting');},undefined,{timeout:45000});
+ await advance(Math.max(...visits.map(v=>v.arriveAt))+2);
+ await p.waitForFunction(()=>{const v=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]');return v.length===2&&v.every(x=>x.visible&&x.phase==='visiting'&&x.seated>=.99);},undefined,{timeout:45000});
  const actual=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestQA));
- for(const v of visits){const a=actual.find(x=>x.contact===v.contact),goal=guestMeetingPoint(v.slot);assert.ok(Math.hypot(a.position[0]-goal.x,a.position[2]-goal.z)<.2);}
- await view('home-pergola');await shot('two-guests-prototype');
+ for(const v of visits){const a=actual.find(x=>x.contact===v.contact),seat=HOME_PERGOLA_SEATS[v.slot],goal=seat.position;assert.ok(Math.hypot(a.position[0]-goal.x,a.position[2]-goal.z)<.03);assert.ok(Math.abs(a.hip[1]-(seat.seatTop+.113))<.035,JSON.stringify(a));}
+ await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('two-guests-seated');await view('home-pergola-top');await shot('two-guests-top');await p.setViewportSize({width:390,height:844});await view('home-pergola-mobile');await shot('two-guests-mobile');
  await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-guest-depart]').click();await p.getByText('Гость уходит',{exact:true}).waitFor();await shot('guest-departure');
  const leaving=files.load().guestVisits.items.find(v=>v.contact==='alinaMom');assert.equal(leaving.phase,'leaving');
  await p.locator('[data-phone-close]').click();await advance(leaving.arriveAt);

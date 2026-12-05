@@ -8,7 +8,7 @@ import { GAME_MINUTES_PER_REAL_SECOND } from '../shared/life';
 import type { NeighborAction } from '../shared/neighbors';
 import { createNeighborModel, paintNeighborExpression, type NeighborRig } from './NeighborModel';
 import type { TrafficBody } from './ResidentFlow';
-import {guestPose,type GuestVisit} from '../shared/guestVisits125';
+import {guestVisualPose,type GuestVisit} from '../shared/guestVisits125';
 import type {CloseContactId} from '../shared/closeContacts125';
 // Temporary rig bases for route QA only, not the approved final appearances.
 const GUEST_RIGS:Record<CloseContactId,number>={kuzya:1,yura:3,vityok:5,vanya:9,alisa:0,alinaMom:2,ksyusha:4,sonya:6};
@@ -162,7 +162,7 @@ export class NeighborPeople {
   updateGuests(gameMinute:number,visits:readonly GuestVisit[]):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     for(const visit of visits){
-      const pose=guestPose(visit,gameMinute);if(!pose)continue;
+      const pose=guestVisualPose(visit,gameMinute);if(!pose)continue;
       const i=GUEST_RIGS[visit.contact],entry=this.entries[i];
       this.group.visible=true;this.group.position.z=0;
       entry.mounted.visible=true;entry.mounted.position.set(pose.x,0,pose.z);entry.mounted.rotation.y=pose.yaw;
@@ -170,7 +170,8 @@ export class NeighborPeople {
       if(!entry.model)this.request(i,entry);
       else{
         const rig=entry.model;rig.root.visible=true;setFade(rig,1);
-        this.animateRig(rig,pose.moving?'walk':'look',pose.moving?0:.35,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0);
+        this.animateRig(rig,pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.65,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        entry.mounted.userData.guestSeated=pose.seated;
         traffic.push({position:{x:pose.x,z:pose.z},clearance:.65,person:true,moving:pose.moving});
       }
     }
@@ -178,7 +179,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray()};});
+    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray(),seated:e.mounted.userData.guestSeated??0,hip:e.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -200,7 +201,7 @@ export class NeighborPeople {
     model.root.removeFromParent();entry.model=null;
   }
 
-  private animateRig(rig:NeighborRig,action:NeighborAction,blend:number,t:number,index:number,walking:number,carrying=false,seated=0,lookYaw=0):void {
+  private animateRig(rig:NeighborRig,action:NeighborAction,blend:number,t:number,index:number,walking:number,carrying=false,seated=0,lookYaw=0,seatTop=NEIGHBOR_BENCH_TOP):void {
     // A smaller stride plus knee flex and ankle roll replaces the old rigid,
     // marching legs. Every angle is computed from the shared game clock.
     const profile=NEIGHBORS[index];
@@ -216,7 +217,7 @@ export class NeighborPeople {
     // The rig's hip dimensions differ across the cast. Sit on the wood slats
     // and solve the shin angle from the floor, then level the feet.
     const hipHeight=rig.leftLeg.position.y;
-    const seatedHip=NEIGHBOR_BENCH_TOP+.113;
+    const seatedHip=seatTop+.113;
     const thigh=Math.abs(rig.leftKnee.position.y);
     const shin=Math.abs(rig.leftFoot.position.y);
     const footHeight=hipHeight-thigh-shin;
@@ -224,7 +225,7 @@ export class NeighborPeople {
     const shinAngle=Math.acos(THREE.MathUtils.clamp((seatedHip-footHeight-thigh*Math.cos(hipAngle))/shin,0,1));
     const kneeAngle=shinAngle-hipAngle;
     rig.root.position.y=(seatedHip-hipHeight)*seated;
-    rig.root.position.z=.09*seated;
+    rig.root.position.z=(seatTop===NEIGHBOR_BENCH_TOP?.09:0)*seated;
     rig.leftLeg.rotation.x=leftHip+hipAngle*seated;
     rig.rightLeg.rotation.x=rightHip+hipAngle*seated;
     rig.leftKnee.rotation.x=leftBend+kneeAngle*seated;

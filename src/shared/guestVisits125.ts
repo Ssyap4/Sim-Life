@@ -8,7 +8,7 @@ import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute,type Floo
 
 export const GUEST_SPEED=1.6;
 export const GUEST_STAY_MINUTES=90;
-export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number};
+export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true};
 export type GuestVisits={version:1;items:GuestVisit[]};
 export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId};
 export const initialGuestVisits=():GuestVisits=>({version:1,items:[]});
@@ -26,9 +26,18 @@ function routeTo(s:GameState,from:FloorPoint,to:FloorPoint){
 }
 export function guestPose(v:GuestVisit,at:number){
  if(v.phase==='expected'||at<v.startAt)return null;
- const r=sampleWalk(v.route,Math.max(0,at-v.startAt)*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND),p=r.from,next=r.path[0];
+ const r=sampleWalk(v.route,Math.max(0,at-v.startAt-(v.rise?1:0))*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND),p=r.from,next=r.path[0];
  const moving=(v.phase==='walking'||v.phase==='leaving')&&!!next;
  return {x:p.x,z:p.z,yaw:moving?Math.atan2(next.x-p.x,next.z-p.z):v.slot===0?Math.PI/2:-Math.PI/2,moving};
+}
+/** Render-only seat transition. Navigation always uses the clear approach point. */
+export function guestVisualPose(v:GuestVisit,at:number){
+ const p=guestPose(v,at);if(!p)return null;
+ const seat=HOME_PERGOLA_SEATS[v.slot];
+ const blend=v.phase==='visiting'?Math.max(0,Math.min(1,at-v.arriveAt)):v.phase==='leaving'&&v.rise?Math.max(0,Math.min(1,1-(at-v.startAt))):0;
+ if(blend<=0)return {...p,seated:0,seatTop:seat.seatTop};
+ const t=blend*blend*(3-2*blend);
+ return {x:p.x+(seat.position.x-p.x)*t,z:p.z+(seat.position.z-p.z)*t,yaw:seat.yaw,moving:false,seated:t,seatTop:seat.seatTop};
 }
 function beginDeparture(s:GameState,v:GuestVisit,at:number):boolean{
  if(v.phase==='expected')return false;
@@ -41,7 +50,7 @@ function beginDeparture(s:GameState,v:GuestVisit,at:number):boolean{
  const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to));
  const route=segments.every(r=>r!==null)?{from:p,path:segments.flatMap(r=>r!.path)}:null;
  if(!route||!same(route.path.at(-1)??route.from,HOME_GATE_INSIDE))return false;
- v.route=route;v.phase='leaving';v.startAt=at;v.arriveAt=at+duration(route);v.endAt=v.arriveAt;
+ const rise=v.phase==='visiting';v.route=route;v.phase='leaving';v.startAt=at;v.rise=rise?true:undefined;v.arriveAt=at+duration(route)+(rise?1:0);v.endAt=v.arriveAt;
  return true;
 }
 export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
@@ -57,7 +66,7 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
   if(!pose||!pointIsClear(pose,obs,HOME_FLOOR))return false;
   // Do not continue through newly placed furniture.
   if(v.phase==='walking'||v.phase==='leaving'){
-   const rem=sampleWalk(v.route,Math.max(0,at-v.startAt)*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND);
+   const rem=sampleWalk(v.route,Math.max(0,at-v.startAt-(v.rise?1:0))*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND);
    let from=rem.from;
    for(const to of rem.path){if(!segmentIsClear(from,to,obs,HOME_FLOOR))return false;from=to;}
   }
@@ -96,6 +105,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
+ if(v.rise!==undefined&&(v.rise!==true||v.phase!=='leaving'||!same(v.route.from,guestMeetingPoint(v.slot))))return false;
  const end=v.route.path.at(-1)??v.route.from;
  if(!same(end,v.phase==='leaving'?HOME_GATE_INSIDE:guestMeetingPoint(v.slot)))return false;
  ids.add(v.contact);slots.add(v.slot);return true;
