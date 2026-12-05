@@ -16,7 +16,7 @@ test('authored incoming scenarios for all eight contacts and mom cooking',()=>{
  for(const id of CLOSE_CONTACT_IDS)for(const p of INCOMING_CONTACTS[id]){
  assert.ok(p.text.length>10);assert.equal(p.branches.length,3);assert.equal(new Set(p.branches.map(b=>b[0])).size,3);
  }
- assert.equal(Object.values(INCOMING_CONTACTS).flat().length,25);
+ assert.equal(Object.values(INCOMING_CONTACTS).flat().length,41);
  assert.ok(contactProfile('alinaMom').activities.includes('cookTogether'));
  assert.ok(INCOMING_CONTACTS.alinaMom.some(p=>p.text.includes('приготовим')));
 });

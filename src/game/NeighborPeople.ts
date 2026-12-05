@@ -260,10 +260,13 @@ export class NeighborPeople {
     const forward=target.clone().sub(parent.getWorldPosition(new THREE.Vector3()));forward.y=0;
     if(forward.lengthSq()<.001)forward.copy(ahead);else forward.normalize();
     // Hand -Y is the finger direction, +Z is the palm/tool-facing side.
-    const handDir=forward.clone();handDir.y=kind==='feed'?-.48:kind==='bath'?-.60:kind==='treat'?-.12:-.24;handDir.normalize();
-    const by=handDir.clone().negate(),bz=new THREE.Vector3(0,-1,0);bz.addScaledVector(by,-bz.dot(by)).normalize();
-    const bx=by.clone().cross(bz).normalize();
-    const handWorld=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx,by,bz));
+    const handFrame=(direction:THREE.Vector3,pitch:number)=>{const handDir=direction.clone();handDir.y=pitch;handDir.normalize();
+      const by=handDir.clone().negate(),bz=new THREE.Vector3(0,-1,0);bz.addScaledVector(by,-bz.dot(by)).normalize();
+      const bx=by.clone().cross(bz).normalize();return new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx,by,bz));};
+    const handWorld=handFrame(forward,kind==='feed'?-.48:kind==='bath'?-.60:kind==='treat'?-.12:-.24);
+    const left=rig.leftElbow.children.find(c=>c.name==='WristL');
+    const leftDirection=leftContact?.clone().sub(parent.getWorldPosition(new THREE.Vector3()));if(leftDirection)leftDirection.y=0;
+    const leftWorld=handFrame(leftDirection&&leftDirection.lengthSq()>.001?leftDirection.normalize():forward,-.60);
     const brushTip=new THREE.Vector3(.012,-.168,.0645);
     const palmTip=new THREE.Vector3(0,-.071,.024);
     const scoop=rig.guestFeedScoop;
@@ -279,18 +282,26 @@ export class NeighborPeople {
     const pelvis=new THREE.Vector3(0,hip,0);
     // Select a balanced, reachable pose. Feet remain on the floor, thighs
     // and torso stay connected, and elbows have a fixed outward bend plane.
-    const base=kind==='bath'?.20:kind==='feed'?1.26:1.17;
-    const idealLean=kind==='bath'?.57:kind==='feed'?.35:.28;
+    // Prefer a higher, balanced crouch; the previous deep squat is retained only as a reach fallback.
+    const base=kind==='bath'?.34:kind==='feed'?1.14:1.05;
+    const idealLean=kind==='bath'?.43:kind==='feed'?.35:.28;
+    const leftGoal=kind==='bath'&&left&&leftContact?leftContact.clone().add(new THREE.Vector3(0,.015,0)):undefined;
+    const leftWristTarget=leftGoal?.clone().sub(palmTip.clone().applyQuaternion(leftWorld));
+    const leftLocal=leftWristTarget?parent.worldToLocal(leftWristTarget.clone()):undefined;
+    const leftLength=rig.leftElbow.position.length()+(left?.position.length()??0);
     const length=rig.rightElbow.position.length()+rig.rightWrist.position.length();
     const targetLocal=parent.worldToLocal(wristTarget.clone());
     let best={bend:base,lean:idealLean,score:Infinity};
-    for(const bend of [base,base+.10,base+.20,base-.12,base-.24]){
+    for(const bend of [base,base+.10,base+.20,base+.30,base-.12,base-.24,kind==='bath'?.20:kind==='feed'?1.26:1.17]){
       if(bend<.08||bend>1.42)continue;
       const shinAngle=bend*.90,drop=thigh*(Math.cos(bend)-1)+shin*(Math.cos(shinAngle)-1),back=-thigh*Math.sin(bend)+shin*Math.sin(shinAngle);
       for(const lean of [idealLean,idealLean+.14,idealLean+.28,idealLean-.12,idealLean+.42]){
         if(lean<.05||lean>1.03)continue;
         const shoulder=rig.rightArm.position.clone().sub(pelvis).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pelvis).add(new THREE.Vector3(0,drop,back));
-        const gap=shoulder.distanceTo(targetLocal),score=Math.max(0,gap-length+.015)*40+Math.max(0,.22-gap)*8+Math.abs(bend-base)*.28+Math.abs(lean-idealLean)*1.6;
+        const gap=shoulder.distanceTo(targetLocal);
+        let score=Math.max(0,gap-length+.015)*80+Math.max(0,.22-gap)*8+Math.abs(bend-base)*1.25+Math.abs(lean-idealLean)*2.4;
+        if(leftLocal){const leftShoulder=rig.leftArm.position.clone().sub(pelvis).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pelvis).add(new THREE.Vector3(0,drop,back));
+          const leftGap=leftShoulder.distanceTo(leftLocal);score+=Math.max(0,leftGap-leftLength+.015)*80+Math.max(0,.22-leftGap)*8;}
         if(score<best.score)best={bend,lean,score};
       }
     }
@@ -302,8 +313,9 @@ export class NeighborPeople {
     for(const foot of [rig.leftFoot,rig.rightFoot])foot.rotation.set(-shinAngle,0,0);
     rig.torso.rotation.set(best.lean*weight,0,0);
     rig.torso.position.copy(pelvis).sub(pelvis.clone().applyQuaternion(rig.torso.quaternion));
-    rig.head.rotation.set((kind==='bath'?.13:.28)*weight,0,0);
-    rig.leftArm.rotation.set(-.32,0,-.10);rig.leftElbow.rotation.set(-.72,0,0);
+    rig.head.rotation.set((kind==='bath'?.10:kind==='feed'?.18:.20)*weight,0,0);
+    const idleRight=[rig.rightArm.quaternion.clone(),rig.rightElbow.quaternion.clone(),rig.rightWrist.quaternion.clone()];
+    const idleLeft=[rig.leftArm.quaternion.clone(),rig.leftElbow.quaternion.clone(),left?.quaternion.clone()];
     root.updateWorldMatrix(true,true);
     const solve=(arm:THREE.Bone,elbow:THREE.Bone,wrist:THREE.Object3D,goal:THREE.Vector3,world:THREE.Quaternion,side:number)=>{
       const local=arm.parent!.worldToLocal(goal.clone()).sub(arm.position),extent=local.length();
@@ -328,10 +340,18 @@ export class NeighborPeople {
       actual=scoop.localToWorld(scoopLocalTip.clone());
     }
     let error=actual.distanceTo(target);
-    if(kind==='bath'){
-      const left=rig.leftElbow.children.find(c=>c.name==='WristL');
-      if(left&&leftContact){const other=leftContact.clone().add(new THREE.Vector3(0,.015,0));solve(rig.leftArm,rig.leftElbow,left,other.clone().sub(palmTip.clone().applyQuaternion(handWorld)),handWorld,-1);error=Math.max(error,left.localToWorld(palmTip.clone()).distanceTo(other));}
+    if(kind==='bath'&&left&&leftGoal&&leftWristTarget){
+      solve(rig.leftArm,rig.leftElbow,left,leftWristTarget,leftWorld,-1);error=Math.max(error,left.localToWorld(palmTip.clone()).distanceTo(leftGoal));
+    }else if(left){
+      // Rest the free hand on the near thigh instead of leaving it hanging in the air.
+      const knee=rig.leftKnee.getWorldPosition(new THREE.Vector3());
+      const support=knee.add(new THREE.Vector3(0,.065,0)).addScaledVector(ahead,-.055);
+      const supportWorld=handFrame(ahead,-.38);
+      solve(rig.leftArm,rig.leftElbow,left,support.sub(palmTip.clone().applyQuaternion(supportWorld)),supportWorld,-1);
     }
+    // Blend the whole arm chain during descent and recovery, not just the legs.
+    if(weight<1){[rig.rightArm,rig.rightElbow,rig.rightWrist].forEach((b,i)=>b.quaternion.copy(idleRight[i].slerp(b.quaternion,weight)));
+      [rig.leftArm,rig.leftElbow,left].forEach((b,i)=>{const q=idleLeft[i];if(b&&q)b.quaternion.copy(q.slerp(b.quaternion,weight));});}
     return error;
   }
 

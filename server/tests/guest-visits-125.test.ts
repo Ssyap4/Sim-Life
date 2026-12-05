@@ -81,7 +81,7 @@ test('live talks require a real seated host and a present seated guest; separate
  const other=applyContactExchange(repeated.state,'vlad',{...c,topic:'welcome'},true);assert.ok(other.ok);assert.equal(contactHistory(other.state,'vlad','alinaMom').length,1);
  const away=structuredClone(r.state);away.world.places.alina='park';assert.equal(applyContactExchange(away,'alina',c,true).ok,false);
  const departed=applyGuestVisit(r.state,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(departed.ok);assert.equal(applyContactExchange(departed.state,'alina',c,true).ok,false);
- assert.equal(Object.values(VISIT_TOPICS).flat().length,24);
+ assert.equal(Object.values(VISIT_TOPICS).flat().length,40);
 });
 
 test('guest refreshments consume one real fresh portion, share the outdoor dishes and prevent duplicate servings',()=>{
