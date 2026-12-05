@@ -38,7 +38,7 @@ export function createWorkMessageUI(root:HTMLElement,send:(c:WorkMessageCommand)
     if(contract){const offer=el('div','','work-offer-card');offer.append(el('strong',contract.title),el('small',contract.client+' · '+contract.brief),el('small','Базовая оплата '+formatRub(contract.pay)+' · срок '+contract.days+' игр. дн.'));card.append(offer);}
    }
    if(current.reply!==undefined){
-    card.append(el('small','Ваш ответ'),el('p',spec[2][current.reply],'work-outgoing'),el('small','Ответ клиента'),el('p',spec[3][current.reply],'work-incoming'));
+    card.append(el('small','Ваш ответ'),el('p',spec[2][current.reply],'work-outgoing'),el('small',current.source==='staff'?'Ответ сотрудника':current.source==='review'?'Ответ покупателя':'Ответ клиента'),el('p',spec[3][current.reply],'work-incoming'));
     const signed=(n:number)=>n>0?'+'+n:String(n);
     const message=current.source==='inquiry'?['Контакт сохранён · запись не создана','Обращение оставлено в заявках','Обращение отклонено'][current.reply]:current.source==='review'?'Репутация '+signed(current.reputationDelta??0)+' · оценка отзыва не изменена':current.source==='staff'?'Ответ передан · оплата и задания не изменены':'Доверие '+signed(current.trustDelta??0)+' · Репутация '+signed(current.reputationDelta??0);
     const delta=el('div',message,'work-mail-effect');
