@@ -18,7 +18,7 @@ test('only eight approved close contacts; old background neighbours remain uncha
  assert.equal(HOME_GUEST_LIMIT,2);
  for(const id of CLOSE_CONTACT_IDS)for(const role of ['vlad','alina'] as const)assert.equal(contactRelation(id,role),id==='alinaMom'?'family':'friendship');
  assert.match(CLOSE_CONTACTS.vanya.look.clothes,/Олимпийка, джинсы, кеды/);
- assert.match(CLOSE_CONTACTS.alinaMom.look.hair,/Чёрное/);
+ assert.match(CLOSE_CONTACTS.alinaMom.look.hair,/Каре утверждённой модели/);
 });
 test('separate platonic bonds, strict save validation and no shared object references',()=>{
  const s=initialCloseContacts();assert.ok(validCloseContacts(s));

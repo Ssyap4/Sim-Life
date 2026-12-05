@@ -1,9 +1,11 @@
-"""Eight authored close contacts, separate from the fourteen district residents.
+"""Seven new close-contact models plus the owner's unchanged approved mother model.
 
 First-pass appearances; unprovided physical proportions are provisional.
 The reference photo is deliberately not stored or used as a texture.
 """
 import argparse
+import hashlib
+import shutil
 from pathlib import Path
 import sys
 import bpy
@@ -21,7 +23,7 @@ CONTACTS=(
  ('vityok',Design('Витёк',False,1.035,.98,.96,1.03,1.00,1.07,.99,1.02,'dfb69a','4c3b2d','undercut','track-stripes','30353e','30343d','dedfdb')),
  ('vanya',Design('Ваня',False,1.06,1.05,1.01,1.00,.98,.94,1.06,.96,'ddb092','3d312b','sidepart','track','4e6171','415674','b0b9c3')),
  ('alisa',Design('Алиса',True,1.00,.99,1.02,.95,1.06,.98,1.08,1.00,'e7c1aa','825437','waves','sweatshirt','b9a2c2','8fa9bd','e0d9ce')),
- ('alinaMom',Design('Мама Алины',True,.99,1.04,1.14,1.12,1.16,.96,1.07,.97,'e2b69c','201d20','bob','overshirt','783d63','43434c','a76f8e')),
+ ('alinaMom',None), # Preserve the approved model byte-for-byte; never resculpt.
  ('ksyusha',Design('Ксюша',True,1.035,.93,.91,.89,1.02,1.12,.96,1.03,'edc7ae','9b704d','straight','bomber','66829c','656c71','a9bdc9')),
  ('sonya',Design('Соня',True,.98,1.02,1.09,1.07,1.13,.91,1.05,1.05,'e4b89c','503d32','pony','rollneck','b89883','526479','d9c2ad')),
 )
@@ -68,6 +70,12 @@ def main():
     args.output_dir.mkdir(parents=True,exist_ok=True)
     args.preview_dir.mkdir(parents=True,exist_ok=True)
     for index,(id,design) in enumerate(CONTACTS):
+        if id=='alinaMom':
+            original=HERE.parent.parent/'src/assets/neighbors/neighbor-01.glb'
+            assert hashlib.sha256(original.read_bytes()).hexdigest()=='99d12cfba7d61d19a431b7b8f12807e9f19ee6fbfedeea6189b0009b6f68ad67'
+            shutil.copyfile(original,args.output_dir/(id+'.glb'))
+            print('CONTACT_ART_PRESERVED',id,flush=True)
+            continue
         assert not design.glasses
         bpy.ops.wm.read_factory_settings(use_empty=True)
         if bpy.context.scene.world is None:
