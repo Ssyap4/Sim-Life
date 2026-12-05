@@ -129,6 +129,10 @@ export const HOME_WALK_SPEED = 1.8;
 
 export function homeSeat(id: import('./homeLife').HomeSeat, role: import('./protocol').CharacterId, layout?: HomeLayout) {
   const first = role === 'vlad';
+  if(id==='pergola'){
+    const seat=HOME_PERGOLA_SEATS[first?2:3];
+    return {position:{...seat.position,y:first?-.37:-.32},yaw:seat.yaw,approach:seat.approach};
+  }
   const p = furniturePosition(id, layout);
   const seat = {
     sofa: [first ? -.50 : .50, first ? .057 : .106, -.27, Math.PI, first ? -.50 : .50, -1.01],

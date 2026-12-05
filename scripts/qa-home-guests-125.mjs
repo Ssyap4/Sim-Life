@@ -5,6 +5,8 @@ import {join,resolve} from 'node:path';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import WebSocket from 'ws';
+import * as THREE from 'three';
+import {homeSeat} from '../src/shared/home.ts';
 import {initialState} from '../src/shared/protocol.ts';
 import {checkout} from '../server/market.ts';
 import {applyFamilyLife} from '../src/shared/familyLife.ts';
@@ -40,9 +42,13 @@ try{
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await page.waitForTimeout(1100);
  const shot=async n=>{await page.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});console.log('CAPTURE',n);};
- const view=async name=>{await page.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await page.waitForTimeout(900);await shot(name);};
+ const cleanShot=async n=>{
+  const style=await page.addStyleTag({content:'#game-canvas ~ * { visibility:hidden !important; } #game-canvas { visibility:visible !important; }'});
+  try{await shot(n);}finally{await style.evaluate(e=>e.remove());}
+ };
+ const view=async name=>{await page.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await page.waitForTimeout(900);await cleanShot(name);};
  await shot('01-mobile-default');await page.setViewportSize({width:900,height:700});
- for(const name of ['perimeter-wide','home-dining','living','home-pergola','home-veranda'])await view(name);
+ for(const name of ['perimeter-wide','home-dining','living','home-pergola','home-pergola-seat','home-veranda'])await view(name);
  await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);await page.setViewportSize({width:390,height:844});
  send({type:'social_propose',action,item});
  await take('social_pending');
@@ -79,8 +85,8 @@ try{
  await page.mouse.up();assert.ok(!(await down.getAttribute('class')).includes('height-held'));
 }
  await page.waitForTimeout(11000);
- await shot('06-hookah-mobile');await page.setViewportSize({width:900,height:700});await view('home-veranda');await shot('07-hookah-day');
- await page.evaluate(()=>document.querySelector('#game-canvas').dataset.qaLightOverride='1320');await page.waitForTimeout(1300);await shot('08-hookah-night-garland');
+ await shot('06-hookah-mobile');await page.setViewportSize({width:900,height:700});await view('home-veranda');await cleanShot('07-hookah-day');
+ await page.evaluate(()=>document.querySelector('#game-canvas').dataset.qaLightOverride='1320');await page.waitForTimeout(1300);await cleanShot('08-hookah-night-garland');
  await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);await page.setViewportSize({width:390,height:844});
  assert.equal(await page.locator('[data-social-finish]').innerText(),'Встать');
  assert.ok(await page.locator('[data-social-finish]').isEnabled());
@@ -89,5 +95,30 @@ try{
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2&&!!document.querySelector('canvas')&&document.querySelector('canvas').width>250&&!document.querySelector('#graphics-recovery')));
  await page.locator('[data-social-finish]').click();
  await take('task_ended',p=>p.role==='vlad'&&p.taskId===start.taskId&&p.outcome==='completed');
+ const aStart=await take('task_started',p=>p.role==='alina'&&p.command?.action===action);
+ send({type:'social_finish',taskId:aStart.taskId});await take('task_ended',p=>p.role==='alina'&&p.taskId===aStart.taskId);
+ await page.setViewportSize({width:900,height:700});
+ await page.evaluate(()=>{const c=document.querySelector('#game-canvas');c.dataset.wallView='home-pergola-seat';c.dataset.qaLightOverride='750';});
+ await page.waitForTimeout(1000);
+ // Real click through the existing world raycast.
+ const pose=await page.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.cameraPose));
+ const cam=new THREE.PerspectiveCamera(pose.fov,pose.aspect,.1,pose.far);
+ cam.position.fromArray(pose.eye);cam.quaternion.fromArray(pose.quaternion);cam.updateMatrixWorld(true);
+ const seat=homeSeat('pergola','vlad').position;
+ const point=new THREE.Vector3(seat.x,.57,seat.z).project(cam);
+ const bounds=await page.locator('#game-canvas').boundingBox();
+ assert.ok(bounds&&Math.abs(point.x)<1&&Math.abs(point.y)<1);
+ const hidden=await page.addStyleTag({content:'#game-canvas ~ * { visibility:hidden !important; }'});
+ try{await page.mouse.click(bounds.x+(point.x+1)*bounds.width/2,bounds.y+(1-point.y)*bounds.height/2);}finally{await hidden.evaluate(e=>e.remove());}
+ const button=page.getByRole('button',{name:/Отдохнуть в перголе/}).first();await button.waitFor({state:'visible',timeout:15000});await shot('09-pergola-menu');await button.click();
+ const vRest=await take('task_started',p=>p.role==='vlad'&&p.command?.actionId==='pergolaRest');assert.equal(vRest.home.station,'pergola');
+ send({type:'act',actionId:'pergolaRest'});
+ const aRest=await take('task_started',p=>p.role==='alina'&&p.command?.actionId==='pergolaRest');assert.equal(aRest.home.station,'pergola');
+ await take('task_active',p=>p.taskId===vRest.taskId);await take('task_active',p=>p.taskId===aRest.taskId);
+ await page.waitForTimeout(1200);await cleanShot('10-pergola-seated');await view('home-pergola');await cleanShot('11-pergola-overview');
+ await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);
+ await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-social-finish]').click();await take('task_ended',p=>p.role==='vlad'&&p.taskId===vRest.taskId&&p.outcome==='completed');
+ send({type:'social_finish',taskId:aRest.taskId});await take('task_ended',p=>p.role==='alina'&&p.taskId===aRest.taskId&&p.outcome==='completed');
  assert.deepEqual(errors,[]);
-}finally{peer?.close();await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}catch(e){if(page)await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});throw e;}finally{peer?.close();await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

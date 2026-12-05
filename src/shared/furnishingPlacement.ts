@@ -54,8 +54,8 @@ const requiredTargets:FloorPoint[]=[
   ...Object.values(points),KITCHEN_WORK.tea.position,KITCHEN_WORK.coffee.position,
   ...STATIONS.home.filter(station=>station.action.kind!=='garden').map(station=>station.approach),
   ...(['vlad','alina'] as const).flatMap(role=>
-    ['sofa','table','officeChair','yardTable'].map(id=>
-      homeSeat(id as 'sofa'|'table'|'officeChair'|'yardTable',role).approach)),
+    ['sofa','table','officeChair','yardTable','pergola'].map(id=>
+      homeSeat(id as 'sofa'|'table'|'officeChair'|'yardTable'|'pergola',role).approach)),
   ...PET_IDS.flatMap(id=>[PETS[id].home,PETS[id].bowl,PETS[id].toilet]),
   // Stable room access targets only; random pet roaming destinations are
   // deliberately NOT permanent no-build zones.

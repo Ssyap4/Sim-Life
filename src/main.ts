@@ -2171,7 +2171,7 @@ function openActions(item: ItemId,section:'main'|'cook'|'drinks'|'chores'|'food'
 
   if(state&&active&&section==='main'){
     const back=()=>openActions(item);
-    if(['sofa','table','yardTable','officeChair'].includes(item))appendQuickTalk(otherPerson(active),back);
+    if(['sofa','table','yardTable','officeChair','pergola'].includes(item))appendQuickTalk(otherPerson(active),back);
     if(item==='sofa')appendObjectSocial('Вместе на диване',SOFA_TOGETHER,back);
     if(item==='tv')appendObjectSocial('Смотреть и играть вдвоём',SOFA_TOGETHER.filter(c=>['tv','film','youtube','consoleTogether','lesson'].includes(c.action)),back);
     if(item==='table')appendObjectSocial('Вместе за столом',TABLE_TOGETHER.filter(c=>!['teaTogether','coffeeTogether'].includes(c.action)),back);

@@ -83,6 +83,24 @@ test('built-in lounge is free and permits independent solo or shared unlimited r
  }finally{r.s.dispose();}
 });
 
+test('pergola has two independent routed seats, unlimited rest and safe individual exit',()=>{
+ const r=rig(true);try{
+  const cmd={type:'act' as const,actionId:'pergolaRest' as const};
+  const money=r.state().money;
+  for(const role of ['vlad','alina'] as const){
+   assert.ok(r.s.start([role],planTask(cmd)!,r.sockets[role]));
+   const p=[...r.packets].reverse().find(p=>p.type==='task_started'&&p.role===role);
+   assert.ok(p?.type==='task_started'&&p.home?.station==='pergola');
+   assert.deepEqual(p.home.route.path.at(-1),homeSeat('pergola',role).approach);
+  }
+  r.advance(600000);
+  assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  r.s.recheckAccess();assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  r.finish('alina');assert.ok(!r.s.busy('alina'));
+  assert.equal(r.state().money,money);
+ }finally{r.s.dispose();}
+});
 test('optional hookah grants bounded recreational rest, preserves energy and permits independent exit',()=>{
  const r=rig(true);try{
   const before=structuredClone(r.state().characters),money=r.state().money;

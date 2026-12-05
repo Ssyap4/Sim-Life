@@ -144,6 +144,8 @@ function grillAndTable() {
   }
   for(const dx of [-.98,.98])shape(guestBench,[.12,.19,.56],[dx,.64,.75],0x454947,softCube,true,'metal');
   for(const dx of [-.71,.71])shape(guestBench,[.102,.433,.18],[dx,.225,.80],C.walnut,softCube,true,'wood');
+  for(const mesh of [...guestBench.children])table.attach(mesh);
+  table.remove(guestBench);
   // No fabric runner or accessories in the serving area.
   // Floor hookah, inspired by a dark metal stem and smoked glass silhouette.
   const hookah=new THREE.Group();hookah.name='Lounge floor hookah';hookah.position.set(LOUNGE_HOOKAH_BASE.x,0,LOUNGE_HOOKAH_BASE.z);
@@ -311,10 +313,12 @@ export function buildHomePergola(){
       shape(seat,[1.02,.50,.17],[x,.76,.35],0x9aaca0,softCube,false,'fabric');
     }
     for(const x of [-1.11,1.11])shape(seat,[.15,.42,.83],[x,.54,.04],wood,softCube,false,'wood');
+    for(const mesh of [...seat.children])g.attach(mesh);
+    g.remove(seat);
   }
   shape(g,[.99,.065,.66],[0,.49,0],0xd4c0a3,softCube,false,'wood');
   for(const x of [-.36,.36])for(const z of [-.22,.22])shape(g,[.065,.45,.065],[x,.235,z],trim,cube,false,'metal');
-  g.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});batchRigidParts(g,true);return g;
+  batchRigidParts(g,true);g.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});return g;
 }
 
 export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
@@ -406,5 +410,11 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
     scene.add(effect);
   }
   scene.add(furniture.platter,furniture.hookah);
-  return {...furniture,night,landscape,gardenPlants};
+  // Click volumes cover only the two benches, not the roof or walkable deck.
+  const pergolaTouch=new THREE.Group();
+  for(const side of [-1,1]){
+    const target=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({transparent:true,opacity:.006,depthWrite:false}));
+    target.position.set(HOME_PERGOLA.x,.55,HOME_PERGOLA.z+side*1.08);target.scale.set(2.4,.95,.8);pergolaTouch.add(target);
+  }
+  return {...furniture,night,landscape,gardenPlants,pergolaTouch};
 }

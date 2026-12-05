@@ -138,7 +138,7 @@ export function usesHomeSession(command: TimedCommand): boolean {
   return lakeRest(command)||seaSoloRest(command)||snowSoloTub(command)||!!resortSoloRest(command)||command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
     command.type === 'eat' || command.type === 'eat_takeout' || command.type === 'act' &&
     (Object.hasOwn(BATH_ACTIONS, command.actionId) ||
-      ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo'].includes(command.actionId));
+      ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo','pergolaRest'].includes(command.actionId));
 }
 
 export function createHomeSessions(hooks: Hooks) {
@@ -414,7 +414,7 @@ export function createHomeSessions(hooks: Hooks) {
         consoleGame:command.type==='console_play'?command.game:undefined,
         consoleMatch:command.type==='console_play'&&CONSOLE_GAMES[command.game].mode==='versus'?newConsoleMatch(false,role):undefined};
     }
-    const station = command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)?'yardTable':command.type === 'act' && command.actionId === 'officeChairSit' ? 'officeChair'
+    const station = command.type==='act'&&command.actionId==='pergolaRest'?'pergola':command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)?'yardTable':command.type === 'act' && command.actionId === 'officeChairSit' ? 'officeChair'
       : command.type === 'act' && command.actionId.startsWith('table') ? 'table' : 'sofa';
     if(station==='officeChair'&&[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='officeChair')))return null;
     const route = walk(from, homeSeat(station, role).approach);
@@ -891,7 +891,7 @@ export function createHomeSessions(hooks: Hooks) {
       const id=home.furnitureId;
       const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah'].includes(command.action);
       const hookah=command?.type==='act'&&command.actionId==='yardHookahSolo'||command?.type==='together'&&command.action==='yardHookah';
-      const tableRest=command?.type==='act'&&['tableRest','sofaRest'].includes(command.actionId)||command?.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
+      const tableRest=command?.type==='act'&&['tableRest','sofaRest','pergolaRest'].includes(command.actionId)||command?.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
       const resort=command?.type==='together'?resortPairRest(command.action):command?resortSoloRest(command):undefined;
       const lake=!!command&&lakeRest(command);
       if(lake&&!lakeRestAccess(before,role,command!))return error(socket,'Костёр больше недоступен');
@@ -1169,7 +1169,7 @@ export function createHomeSessions(hooks: Hooks) {
         for(const participant of [...session.participants]){
           const id=participant.packet.home?.furnitureId;
           const fixed=command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command.type==='together'&&['yardRest','yardHookah'].includes(command.action);
-          const tableRest=command.type==='act'&&['tableRest','sofaRest'].includes(command.actionId)||command.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
+          const tableRest=command.type==='act'&&['tableRest','sofaRest','pergolaRest'].includes(command.actionId)||command.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
           const invalid=tableRest?!!taskAccessError(hooks.state(),command):!fixed&&(id===undefined||!hooks.state().furnishing.placed.some(i=>i.id===id&&(i.sku==='oasis-terrace'||i.sku==='oasis-pool')));
           if(hooks.state().world.places[participant.role]!=='home'||invalid)
             cancel(participant.role,'Место отдыха недоступно');

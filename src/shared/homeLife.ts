@@ -53,7 +53,7 @@ export type Entertainment =
   | { type: 'free_tv' }
   | { type: 'movie'; genre: Genre; food?:import('./food').MediaFood; selection?:import('./mediaCatalog').MediaSelection }
   | { type: 'read_book'; book: BookId; seat?: 'officeChair' };
-export const HOME_SEATS = ['sofa','officeChair','table','yardTable'] as const;
+export const HOME_SEATS = ['sofa','officeChair','table','yardTable','pergola'] as const;
 export type HomeSeat = (typeof HOME_SEATS)[number];
 export type HomePresentation = {
   route: WalkRoute;

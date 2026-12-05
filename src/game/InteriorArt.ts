@@ -109,7 +109,7 @@ function makeSofa(): THREE.Group {
   // Recessed front upholstery piping; no seat height or footprint change.
   for(const x of [-1.38,-.46,.46,1.38])part(sofa,[.84,.018,.022],[x,.685,-.487],0x41665a,'square');
   // Tailored arm-front inset and restrained welt seam; no changes to seats.
-  for(const x of [-1.15,1.15]){
+  for(const x of [-1.65,1.65]){
     part(sofa,[.27,.27,.012],[x,.63,-.523],0x63877a,'soft',false,'fabric');
     for(const edge of [-.119,.119])
       part(sofa,[.014,.23,.010],[x+edge,.63,-.533],0x41665a,'square');
@@ -412,6 +412,9 @@ function makeDiningTable(): THREE.Group {
       part(chair,[.07,.91,.07],[.28,.46,z],C.woodDark,'soft',false,'wood');
     }
     part(chair,[.08,.23,.57],[.28,.83,0],C.wood,'soft',true,'wood');
+    // Flatten transformed chair parts so matching materials batch with the original chairs.
+    for(const mesh of [...chair.children])table.attach(mesh);
+    table.remove(chair);
   }
   // Bare glass surface keeps the existing plate and food anchors unobstructed.
   return table;
