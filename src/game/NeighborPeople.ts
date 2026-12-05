@@ -186,7 +186,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],bathContact?:THREE.Vector3):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3}):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -198,23 +198,26 @@ export class NeighborPeople {
       entry.mounted.userData.guestContact=visit.contact;
       if(!entry.model)this.requestGuest(visit.contact,entry);
       else{
-        const rig=entry.model;rig.root.visible=true;setFade(rig,1);
+        const rig=entry.model;rig.root.visible=true;setFade(rig,1);rig.rightWrist.quaternion.identity();rig.leftElbow.children.find(c=>c.name==='WristL')?.quaternion.identity();
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
         const eating=pose.seated>.99&&guestEating(visit,gameMinute);
         const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
         const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
         const calling=!pose.moving&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
         this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?'sitChat':pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
-        const bathing=!!bathContact&&guestDogBathWashing(visit,gameMinute);
+        const bathing=!!contacts?.bath&&guestDogBathWashing(visit,gameMinute);
         const feeding=visit.dogFeed?.status==='pending'&&gameMinute>=visit.dogFeed.arriveAt&&gameMinute<visit.dogFeed.arriveAt+3;
         const careKind=treating?'treat':care;
         let handGap:number|undefined;
-        if(careKind&&visit.dogMeet&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,visit.dogMeet.dogPoint,careKind,gameMinute/GAME_MINUTES_PER_REAL_SECOND);
-        if(feeding&&visit.dogFeed&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,visit.dogFeed.bowl,'feed',gameMinute/GAME_MINUTES_PER_REAL_SECOND);
-        if(bathing&&bathContact&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,bathContact,'bath',gameMinute/GAME_MINUTES_PER_REAL_SECOND);
+        const activeTask=treating?visit.dogTreat:care?visit.dogCare?.[care]:feeding?{startAt:visit.dogFeed!.arriveAt,until:visit.dogFeed!.arriveAt+3}:bathing?{startAt:visit.dogBath!.washAt,until:visit.dogBath!.returnAt-2}:undefined;
+        const weight=activeTask?THREE.MathUtils.smoothstep(Math.min(gameMinute-activeTask.startAt,activeTask.until-gameMinute),0,.45):0;
+        const live=careKind==='treat'?contacts?.muzzle:contacts?.coat;
+        if(careKind&&live&&visit.dogMeet&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,live,careKind,gameMinute/GAME_MINUTES_PER_REAL_SECOND,weight);
+        if(feeding&&contacts?.bowl&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,contacts.bowl,'feed',gameMinute/GAME_MINUTES_PER_REAL_SECOND,weight);
+        if(bathing&&contacts?.bath&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,contacts.bath,'bath',gameMinute/GAME_MINUTES_PER_REAL_SECOND,weight,contacts.bathLeft);
         entry.mounted.userData.guestBathing=bathing;
         rig.guestBrush.visible=care==='brush'&&handGap!==undefined;rig.guestFeedScoop.visible=!!feeding&&handGap!==undefined;entry.mounted.userData.guestFeeding=!!feeding;
-        entry.mounted.userData.guestCare=care;entry.mounted.userData.guestHandGap=handGap;
+        entry.mounted.userData.guestCare=care;entry.mounted.userData.guestHandGap=handGap;entry.mounted.userData.careWeight=weight;
         if(drinking&&visit.drink?.alcohol){rig.cup.visible=false;rig.guestGlass.visible=true;}
         entry.mounted.userData.guestSeated=pose.seated;
         entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;entry.mounted.userData.guestCallingDog=calling;entry.mounted.userData.guestDogTreat=treating;
@@ -225,7 +228,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -247,32 +250,89 @@ export class NeighborPeople {
     model.root.removeFromParent();entry.model=null;
   }
 
-  private crouchForDog(rig:NeighborRig,point:{x:number;y?:number;z:number},kind:'treat'|'pet'|'brush'|'feed'|'bath',t:number){
-    const thigh=Math.abs(rig.leftKnee.position.y),shin=Math.abs(rig.leftFoot.position.y);
-    const bend=kind==='bath'?.42:kind==='feed'?1.02:.98;
-    rig.root.position.y=(thigh+shin)*(Math.cos(bend)-1);
-    for(const leg of [rig.leftLeg,rig.rightLeg])leg.rotation.x=-bend;
-    for(const knee of [rig.leftKnee,rig.rightKnee])knee.rotation.x=2*bend;
-    for(const foot of [rig.leftFoot,rig.rightFoot])foot.rotation.x=-bend;
-    rig.torso.rotation.x=kind==='bath'?.38:kind==='feed'?.53:.40;rig.head.rotation.x=.20;
-    rig.leftArm.rotation.x=-.25;rig.leftElbow.rotation.x=-.68;
-    const stroke=kind==='treat'?0:Math.sin(t*(kind==='brush'?2.1:1.55))*.09;
-    const target=new THREE.Vector3(point.x+(kind==='feed'?0:stroke),kind==='bath'?(point.y??.85)+.055:kind==='feed'?.42:kind==='treat'?.53:kind==='brush'?.55:.58,point.z-(kind==='feed'||kind==='bath'?0:kind==='treat'?.30:.12));
-    const wrist=rig.rightWrist;
-    rig.root.updateWorldMatrix(true,true);
-    for(let i=0;i<5;i++)for(const joint of [rig.rightElbow,rig.rightArm]){
-      const origin=joint.getWorldPosition(new THREE.Vector3());
-      const a=wrist.getWorldPosition(new THREE.Vector3()).sub(origin).normalize();
-      const b=target.clone().sub(origin).normalize();
-      if(a.lengthSq()<.5||b.lengthSq()<.5)continue;
-      const world=joint.getWorldQuaternion(new THREE.Quaternion());
-      const correction=new THREE.Quaternion().setFromUnitVectors(a,b);
-      const parent=joint.parent!.getWorldQuaternion(new THREE.Quaternion());
-      joint.quaternion.copy(parent.invert().multiply(correction.multiply(world)));
-      joint.updateWorldMatrix(false,true);
+  /** The approved resident skeleton has a floor-origin Chest bone. Rotate it
+   * around the pelvis instead, and solve the actual palm/tool tip, not wrist. */
+  private crouchForDog(rig:NeighborRig,point:THREE.Vector3,kind:'treat'|'pet'|'brush'|'feed'|'bath',t:number,weight=1,leftContact?:THREE.Vector3){
+    const target=point.clone(),root=rig.root,hip=rig.leftLeg.position.y;
+    const thigh=rig.leftKnee.position.length(),shin=rig.leftFoot.position.length();
+    const parent=root.parent!,yaw=parent.rotation.y;
+    const ahead=new THREE.Vector3(Math.sin(yaw),0,Math.cos(yaw));
+    const forward=target.clone().sub(parent.getWorldPosition(new THREE.Vector3()));forward.y=0;
+    if(forward.lengthSq()<.001)forward.copy(ahead);else forward.normalize();
+    // Hand -Y is the finger direction, +Z is the palm/tool-facing side.
+    const handDir=forward.clone();handDir.y=kind==='feed'?-.48:kind==='bath'?-.60:kind==='treat'?-.12:-.24;handDir.normalize();
+    const by=handDir.clone().negate(),bz=new THREE.Vector3(0,-1,0);bz.addScaledVector(by,-bz.dot(by)).normalize();
+    const bx=by.clone().cross(bz).normalize();
+    const handWorld=new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(bx,by,bz));
+    const brushTip=new THREE.Vector3(.012,-.168,.0645);
+    const palmTip=new THREE.Vector3(0,-.071,.024);
+    const scoop=rig.guestFeedScoop;
+    const scoopWorld=new THREE.Quaternion().setFromEuler(new THREE.Euler(.62+.16*Math.sin(t*2.4),yaw,0,'YXZ'));
+    const scoopLocalTip=new THREE.Vector3(0,.002,.058);
+    const scoopGrip=new THREE.Vector3(0,-.044,.07);
+    let offset=palmTip.clone().applyQuaternion(handWorld);
+    if(kind==='brush')offset=brushTip.clone().applyQuaternion(handWorld);
+    if(kind==='feed')offset=new THREE.Vector3(0,-.065,0).applyQuaternion(handWorld).add(scoopLocalTip.clone().sub(scoopGrip).applyQuaternion(scoopWorld));
+    if(kind==='treat')target.y+=.015;
+    else if(kind==='pet'||kind==='bath')target.y+=.015;
+    const wristTarget=target.clone().sub(offset);
+    const pelvis=new THREE.Vector3(0,hip,0);
+    // Select a balanced, reachable pose. Feet remain on the floor, thighs
+    // and torso stay connected, and elbows have a fixed outward bend plane.
+    const base=kind==='bath'?.20:kind==='feed'?1.26:1.17;
+    const idealLean=kind==='bath'?.57:kind==='feed'?.35:.28;
+    const length=rig.rightElbow.position.length()+rig.rightWrist.position.length();
+    const targetLocal=parent.worldToLocal(wristTarget.clone());
+    let best={bend:base,lean:idealLean,score:Infinity};
+    for(const bend of [base,base+.10,base+.20,base-.12,base-.24]){
+      if(bend<.08||bend>1.42)continue;
+      const shinAngle=bend*.90,drop=thigh*(Math.cos(bend)-1)+shin*(Math.cos(shinAngle)-1),back=-thigh*Math.sin(bend)+shin*Math.sin(shinAngle);
+      for(const lean of [idealLean,idealLean+.14,idealLean+.28,idealLean-.12,idealLean+.42]){
+        if(lean<.05||lean>1.03)continue;
+        const shoulder=rig.rightArm.position.clone().sub(pelvis).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pelvis).add(new THREE.Vector3(0,drop,back));
+        const gap=shoulder.distanceTo(targetLocal),score=Math.max(0,gap-length+.015)*40+Math.max(0,.22-gap)*8+Math.abs(bend-base)*.28+Math.abs(lean-idealLean)*1.6;
+        if(score<best.score)best={bend,lean,score};
+      }
     }
-    if(kind==='bath'){const left=rig.leftElbow.children.find(c=>c.name==='WristL');if(left){const other=target.clone().add(new THREE.Vector3(-.12,.025,-.09));for(let i=0;i<5;i++)for(const joint of [rig.leftElbow,rig.leftArm]){const origin=joint.getWorldPosition(new THREE.Vector3()),a=left.getWorldPosition(new THREE.Vector3()).sub(origin).normalize(),b=other.clone().sub(origin).normalize();if(a.lengthSq()<.5||b.lengthSq()<.5)continue;const world=joint.getWorldQuaternion(new THREE.Quaternion()),parent=joint.parent!.getWorldQuaternion(new THREE.Quaternion());joint.quaternion.copy(parent.invert().multiply(new THREE.Quaternion().setFromUnitVectors(a,b).multiply(world)));joint.updateWorldMatrix(false,true);}}}
-    return wrist.getWorldPosition(new THREE.Vector3()).distanceTo(target);
+    const bend=best.bend*weight,shinAngle=bend*.90;
+    root.position.y=thigh*(Math.cos(bend)-1)+shin*(Math.cos(shinAngle)-1);
+    root.position.z=-thigh*Math.sin(bend)+shin*Math.sin(shinAngle);
+    for(const leg of [rig.leftLeg,rig.rightLeg])leg.rotation.set(-bend,0,0);
+    for(const knee of [rig.leftKnee,rig.rightKnee])knee.rotation.set(bend+shinAngle,0,0);
+    for(const foot of [rig.leftFoot,rig.rightFoot])foot.rotation.set(-shinAngle,0,0);
+    rig.torso.rotation.set(best.lean*weight,0,0);
+    rig.torso.position.copy(pelvis).sub(pelvis.clone().applyQuaternion(rig.torso.quaternion));
+    rig.head.rotation.set((kind==='bath'?.13:.28)*weight,0,0);
+    rig.leftArm.rotation.set(-.32,0,-.10);rig.leftElbow.rotation.set(-.72,0,0);
+    root.updateWorldMatrix(true,true);
+    const solve=(arm:THREE.Bone,elbow:THREE.Bone,wrist:THREE.Object3D,goal:THREE.Vector3,world:THREE.Quaternion,side:number)=>{
+      const local=arm.parent!.worldToLocal(goal.clone()).sub(arm.position),extent=local.length();
+      const l1=elbow.position.length(),l2=wrist.position.length(),d=THREE.MathUtils.clamp(extent,Math.abs(l1-l2)+.003,l1+l2-.003);
+      const dir=local.normalize(),pole=new THREE.Vector3(side*.65,-1,-.28);
+      pole.addScaledVector(dir,-pole.dot(dir));if(pole.lengthSq()<.001)pole.set(side,0,0).addScaledVector(dir,-side*dir.x);pole.normalize();
+      const along=(l1*l1+d*d-l2*l2)/(2*d),lift=Math.sqrt(Math.max(0,l1*l1-along*along));
+      const upper=dir.clone().multiplyScalar(along).addScaledVector(pole,lift);
+      const y=upper.clone().normalize().negate(),z=dir.clone().multiplyScalar(d).sub(upper);z.addScaledVector(y,-z.dot(y)).normalize();
+      const x=y.clone().cross(z).normalize();
+      arm.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+      elbow.rotation.set(-(Math.PI-Math.acos(THREE.MathUtils.clamp((l1*l1+l2*l2-d*d)/(2*l1*l2),-1,1))),0,0);
+      arm.updateWorldMatrix(true,true);
+      wrist.quaternion.copy(elbow.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(world));
+      wrist.updateWorldMatrix(false,true);
+    };
+    solve(rig.rightArm,rig.rightElbow,rig.rightWrist,wristTarget,handWorld,1);
+    let actual=rig.rightWrist.localToWorld((kind==='brush'?brushTip:palmTip).clone());
+    if(kind==='feed'){
+      scoop.quaternion.copy(rig.rightWrist.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(scoopWorld));
+      scoop.position.copy(new THREE.Vector3(0,-.065,0)).sub(scoopGrip.clone().applyQuaternion(scoop.quaternion));
+      actual=scoop.localToWorld(scoopLocalTip.clone());
+    }
+    let error=actual.distanceTo(target);
+    if(kind==='bath'){
+      const left=rig.leftElbow.children.find(c=>c.name==='WristL');
+      if(left&&leftContact){const other=leftContact.clone().add(new THREE.Vector3(0,.015,0));solve(rig.leftArm,rig.leftElbow,left,other.clone().sub(palmTip.clone().applyQuaternion(handWorld)),handWorld,-1);error=Math.max(error,left.localToWorld(palmTip.clone()).distanceTo(other));}
+    }
+    return error;
   }
 
   private animateRig(rig:NeighborRig,action:NeighborAction,blend:number,t:number,index:number,walking:number,carrying=false,seated=0,lookYaw=0,seatTop=NEIGHBOR_BENCH_TOP):void {
@@ -309,8 +369,7 @@ export class NeighborPeople {
 
     // Small spinal counter-rotation and breathing prevent a rigid full-body
     // shuffle while keeping the avatar vertical and the feet near the ground.
-    rig.torso.position.y=Math.abs(leftStep)*.012*walking+
-      Math.sin(t*1.65+index*.7)*.004;
+    rig.torso.position.set(0,Math.abs(leftStep)*.012*walking+Math.sin(t*1.65+index*.7)*.004,0);
     rig.torso.rotation.x=-.014*walking+Math.sin(t*.9+index)*.008;
     rig.torso.rotation.z=sway*.015*walking+Math.sin(t*.55+index)*.006;
     rig.torso.rotation.y=Math.sin(phase)*.018*walking;

@@ -47,8 +47,8 @@ try{
  for(const action of ['pet','brush']){
   await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();
   await p.locator('[data-guest-dog-care='+action+']:enabled').click();await wait(()=>files.load().guestVisits.items[0].dogCare?.[action]?.status==='pending','care pending');
-  await p.locator('[data-guest-dog-care='+action+']:disabled').waitFor();await p.locator('[data-phone-close]').click();
-  await p.waitForFunction(a=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.dogCare===a&&v.handGap<.15&&(a!=='brush'||v.brushVisible)),action,{timeout:15000});
+  await p.locator('[data-guest-dog-care='+action+']:disabled').waitFor();await p.locator('[data-phone-close]').click();await advance(files.load().guestVisits.items[0].dogCare[action].startAt+1);
+  await p.waitForFunction(a=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.dogCare===a&&v.careWeight>.99&&v.handGap<.06&&(a!=='brush'||v.brushVisible)),action,{timeout:15000});
   await shot('mom-dog-'+action);await advance(files.load().guestVisits.items[0].dogCare[action].until);await wait(()=>files.load().guestVisits.items[0].dogCare[action].status==='done','care completed');
  }
  const end=files.load().guestVisits.items[0].dogMeet.endAt;await advance(end+1);
@@ -58,7 +58,7 @@ try{
  await p.locator('[data-guest-dog-feed]:enabled').click();await wait(()=>files.load().guestVisits.items[0].dogFeed?.status==='pending','feed pending');const feed=files.load().guestVisits.items[0].dogFeed;
  await p.locator('[data-guest-dog-feed]:disabled').waitFor();await shot('mom-dog-feed-menu');await p.locator('[data-phone-close]').click();
  await advance(feed.arriveAt+1);await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-dog-bowl');
- await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.feedingDog&&v.scoopVisible&&v.seated<.01),undefined,{timeout:15000});await shot('mom-dog-feed');
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.feedingDog&&v.scoopVisible&&v.careWeight>.99&&v.handGap<.06&&v.seated<.01),undefined,{timeout:15000});await shot('mom-dog-feed');
  await advance(feed.arriveAt+3);await wait(()=>files.load().guestVisits.items[0].dogFeed.status==='done','feed complete');assert.equal(files.load().petFood.verdell,foodBefore-1);assert.equal(files.load().petBowls.verdell,3);
  await advance(feed.endAt+1);await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.seated>.99),undefined,{timeout:20000});
  assert.deepEqual(errors,[]);console.log('MOM_DOG_REAL_CALL_CARE_AND_FEED_OK');

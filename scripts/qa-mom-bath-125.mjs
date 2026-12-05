@@ -33,8 +33,8 @@ try{
  await p.locator('[data-guest-dog-bath]:enabled').click();await wait(()=>files.load().guestVisits.items[0].dogBath?.status==='pending','bath pending');
  const b=files.load().guestVisits.items[0].dogBath;assert.equal(files.load().pets.verdell.routine?.kind,'bath');
  await p.locator('[data-guest-dog-bath]:disabled').waitFor({timeout:15000});await shot('mom-bath-menu');await p.locator('[data-phone-close]').click();
- await advance(b.washAt+1);await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='bath');
- await p.waitForFunction(()=>{const c=document.querySelector('#game-canvas'),d=JSON.parse(c.dataset.guestBathQA||'{}'),g=JSON.parse(c.dataset.guestQA||'[]').find(v=>v.contact==='alinaMom');return d.active&&d.phase==='wet'&&d.coat?.[1]>.6&&g?.bathingDog&&g.seated<.01;},undefined,{timeout:35000});await shot('mom-bath-wet');
+ await advance(b.washAt+1);await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-dog-bath');
+ await p.waitForFunction(()=>{const c=document.querySelector('#game-canvas'),d=JSON.parse(c.dataset.guestBathQA||'{}'),g=JSON.parse(c.dataset.guestQA||'[]').find(v=>v.contact==='alinaMom');return d.active&&d.phase==='wet'&&d.coat?.[1]>.6&&g?.bathingDog&&g.careWeight>.99&&g.handGap<.06&&g.seated<.01;},undefined,{timeout:35000});await shot('mom-bath-wet');
  await p.waitForFunction(()=>{const d=JSON.parse(document.querySelector('#game-canvas').dataset.guestBathQA||'{}');return d.active&&d.phase==='soap';},undefined,{timeout:25000});await shot('mom-bath-soap');
  assert.ok(files.load().pets.verdell.cleanliness<95);
  await advance(b.returnAt-2);await wait(()=>files.load().guestVisits.items[0].dogBath.status==='done','bath done');assert.ok(files.load().pets.verdell.cleanliness>=99);

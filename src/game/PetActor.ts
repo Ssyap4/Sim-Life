@@ -263,6 +263,27 @@ export class PetActor {
     return this.head.localToWorld(target.set(0,-.139,.365));
   }
 
+  private guestCoatSamples?:THREE.Vector3[];
+  /** Sample the sculpted coat itself, in body space. Cached once; no raycast
+   * against the scene each animation frame. Keep the wash on the near side. */
+  guestCoatContact(target:THREE.Vector3,stroke=0):THREE.Vector3{
+    if(this.id!=='verdell')return this.coatContact(target,stroke);
+    if(!this.guestCoatSamples){
+      this.body.updateWorldMatrix(true,true);
+      const ray=new THREE.Raycaster(),down=new THREE.Vector3(0,-1,0).transformDirection(this.body.matrixWorld);
+      const meshes=this.body.children.filter(o=>o instanceof THREE.Mesh);
+      this.guestCoatSamples=Array.from({length:17},(_,i)=>{
+        const local=new THREE.Vector3(-.12,1.3,-.24+i*.026);
+        ray.set(this.body.localToWorld(local.clone()),down);
+        const hit=ray.intersectObjects(meshes,false)[0];
+        return hit?this.body.worldToLocal(hit.point.clone()):new THREE.Vector3(local.x,.76,local.z);
+      });
+    }
+    const p=(THREE.MathUtils.clamp(stroke,-1,1)+1)*8,i=Math.floor(p);
+    target.copy(this.guestCoatSamples[i]).lerp(this.guestCoatSamples[Math.min(16,i+1)],p-i);
+    return this.body.localToWorld(target);
+  }
+
   coatContact(target: THREE.Vector3,stroke=0): THREE.Vector3 {
     const s=THREE.MathUtils.clamp(stroke,-1,1);
     // Stroke along the pet's back, not the resident's facing axis.
@@ -319,6 +340,7 @@ export class PetActor {
   }
 
   lookAtOwner(point:FloorPoint|undefined):void{this.ownerLook=point;}
+  faceGuestCare(yaw:number):void{if(this.id==='verdell'&&this.routine==='come'&&!this.route.length)this.facing=yaw;}
   endOwnerReaction(role:'vlad'|'alina'):void{
     if(this.reactionOwner!==role)return;
     this.reactionOwner=undefined;

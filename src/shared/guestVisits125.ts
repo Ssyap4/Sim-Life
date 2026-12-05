@@ -72,7 +72,7 @@ export function planGuestDogMeet(s:GameState,v:GuestVisit,at:number){
  const point=station==='pergola'?{x:slot===0?-3.05:3.05,z:-10.25}:{x:slot===0?-4.6:-.45,z:10.1};
  const route=routeTo(s,guestMeetingPoint(slot,station),point,true);
  if(!route)return null;
- return {route,dogPoint:{x:point.x,z:point.z+.94},startAt:at,arriveAt:at+1+duration(route)};
+ return {route,dogPoint:{x:point.x,z:point.z+.76},startAt:at,arriveAt:at+1+duration(route)};
 }
 export function guestDogMeetReturnDuration(m:Pick<GuestDogMeet,'route'>){return duration(m.route)+1;}
 export function guestDogFeedActive(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.dogFeed&&at>=v.dogFeed.startAt&&at<v.dogFeed.endAt;}
@@ -81,7 +81,7 @@ export function guestDogBathWashing(v:GuestVisit,at:number){const b=v.dogBath;re
 export function guestAwayFromSeat(v:GuestVisit,at:number){return guestDogMeetActive(v,at)||guestDogFeedActive(v,at)||guestDogBathActive(v,at);}
 export function guestDogBathReady(s:GameState,v:GuestVisit){const at=gameMinutes(s.clock),p=s.pets.verdell;return v.contact==='alinaMom'&&v.phase==='visiting'&&at>=v.arriveAt+1&&!v.dogBath&&!guestAwayFromSeat(v,at)&&!guestDrinking(v,at)&&!guestEating(v,at)&&!s.world.dogWalker&&(p.cleanliness??100)<95&&p.satiety>=20&&p.energy>=15&&p.bladder>=18&&!['eat','toilet','bath','sleep','bedTogether'].includes(p.routine?.kind??'')&&!p.routine?.training;}
 export function planGuestDogBath(s:GameState,v:GuestVisit,at:number,dogArrival:number):GuestDogBath|null{
- const route=routeTo(s,guestMeetingPoint(v.slot,guestStation(v)),DOG_BATH_OWNER);if(!route)return null;
+ const route=routeTo(s,guestMeetingPoint(v.slot,guestStation(v)),{x:DOG_BATH_OWNER.x+.10,z:DOG_BATH_SURFACE.z})??routeTo(s,guestMeetingPoint(v.slot,guestStation(v)),DOG_BATH_OWNER);if(!route)return null;
  const arriveAt=at+1+duration(route),washAt=Math.max(arriveAt,dogArrival),returnAt=washAt+GUEST_DOG_BATH_MINUTES+2,endAt=returnAt+duration(route)+1;
  return endAt<v.endAt?{route,startAt:at,arriveAt,washAt,returnAt,endAt,status:'pending'}:null;
 }
@@ -89,7 +89,10 @@ export function planGuestDogFeed(s:GameState,v:GuestVisit,at:number):GuestDogFee
  const station=feedingStation(s.furnishing,'verdell'),from=guestMeetingPoint(v.slot,guestStation(v)),obs=blocks(s);
  const point=station.item?feedingOwnerPoint(station,from,obs,HOME_FLOOR):petApproach(station.point,obs,HOME_FLOOR);
  if(!point)return null;
- const route=routeTo(s,from,point);if(!route)return null;
+ // A small bowl needs a closer pouring stance than a tall feeder cabinet.
+ const distance=Math.hypot(point.x-station.point.x,point.z-station.point.z),reach=Math.min(distance,station.model?.capacity ? .78 : .62);
+ const closer={x:station.point.x+(point.x-station.point.x)*reach/Math.max(distance,.001),z:station.point.z+(point.z-station.point.z)*reach/Math.max(distance,.001)};
+ const route=routeTo(s,from,closer)??routeTo(s,from,point);if(!route)return null;
  const arriveAt=at+1+duration(route),returnAt=arriveAt+5,endAt=returnAt+duration(route)+1;
  return endAt<v.endAt?{route,bowl:{...station.point},...(station.item?{stationId:station.item.id}:{}),startAt:at,arriveAt,returnAt,endAt,status:'pending'}:null;
 }
@@ -235,7 +238,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  if(v.meal!==undefined&&(!v.meal||!validMeal(v.meal.kind,v.meal.item)||!Number.isSafeInteger(v.meal.until)||v.meal.until<0))return false;
  if(v.dogCalledAt!==undefined&&(!Number.isSafeInteger(v.dogCalledAt)||v.dogCalledAt<0||v.contact!=='alinaMom'||v.phase==='expected'))return false;
  if(v.dogCare!==undefined){if(!v.dogCare||v.contact!=='alinaMom'||v.dogCalledAt===undefined||Object.keys(v.dogCare).some(k=>k!=='pet'&&k!=='brush'))return false;for(const a of ['pet','brush'] as const){const t=v.dogCare[a];if(t!==undefined&&(!t||!Number.isSafeInteger(t.startAt)||t.startAt<v.dogCalledAt||t.until!==t.startAt+GUEST_DOG_CARE_MINUTES[a]||!['pending','done','cancelled'].includes(t.status)||t.status==='pending'&&(v.phase!=='visiting'||!v.dogMeet||t.until>=v.dogMeet.returnAt)))return false;}if([v.dogTreat,v.dogCare.pet,v.dogCare.brush].filter(t=>t?.status==='pending').length>1)return false;}
- if(v.dogBath!==undefined){const b=v.dogBath;if(!b||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(b.status)||b.status==='pending'&&v.phase!=='visiting'||![b.startAt,b.arriveAt,b.washAt,b.returnAt,b.endAt].every(Number.isSafeInteger)||b.startAt<0||b.startAt>=b.arriveAt||b.arriveAt>b.washAt||b.returnAt!==b.washAt+GUEST_DOG_BATH_MINUTES+2||b.endAt<=b.returnAt||!b.route||!validPoint(b.route.from)||!Array.isArray(b.route.path)||!b.route.path.length||b.route.path.length>150||!b.route.path.every(validPoint)||!same(b.route.path.at(-1)!,DOG_BATH_OWNER)||b.status==='pending'&&(!same(b.route.from,guestMeetingPoint(v.slot,guestStation(v)))||b.endAt>v.endAt))return false;}
+ if(v.dogBath!==undefined){const b=v.dogBath;if(!b||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(b.status)||b.status==='pending'&&v.phase!=='visiting'||![b.startAt,b.arriveAt,b.washAt,b.returnAt,b.endAt].every(Number.isSafeInteger)||b.startAt<0||b.startAt>=b.arriveAt||b.arriveAt>b.washAt||b.returnAt!==b.washAt+GUEST_DOG_BATH_MINUTES+2||b.endAt<=b.returnAt||!b.route||!validPoint(b.route.from)||!Array.isArray(b.route.path)||!b.route.path.length||b.route.path.length>150||!b.route.path.every(validPoint)||(!same(b.route.path.at(-1)!,DOG_BATH_OWNER)&&!same(b.route.path.at(-1)!,{x:DOG_BATH_OWNER.x+.10,z:DOG_BATH_SURFACE.z}))||b.status==='pending'&&(!same(b.route.from,guestMeetingPoint(v.slot,guestStation(v)))||b.endAt>v.endAt))return false;}
  if(v.dogFeed!==undefined){const f=v.dogFeed;if(!f||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(f.status)||f.status==='pending'&&v.phase!=='visiting'||![f.startAt,f.arriveAt,f.returnAt,f.endAt].every(Number.isSafeInteger)||f.startAt<0||f.startAt>=f.arriveAt||f.returnAt!==f.arriveAt+5||f.endAt<=f.returnAt||!validPoint(f.bowl)||f.stationId!==undefined&&(!Number.isSafeInteger(f.stationId)||f.stationId<0)||!f.route||!validPoint(f.route.from)||!Array.isArray(f.route.path)||!f.route.path.length||f.route.path.length>150||!f.route.path.every(validPoint)||Math.hypot(f.bowl.x-f.route.path.at(-1)!.x,f.bowl.z-f.route.path.at(-1)!.z)>1.4||f.status==='pending'&&(!same(f.route.from,guestMeetingPoint(v.slot,guestStation(v)))||f.endAt>v.endAt))return false;}
  if(v.dogMeet!==undefined){const m=v.dogMeet;if(!m||v.contact!=='alinaMom'||v.phase!=='visiting'||v.dogCalledAt!==m.startAt||![m.startAt,m.arriveAt,m.returnAt,m.endAt].every(Number.isSafeInteger)||!(m.startAt<m.arriveAt&&m.arriveAt<m.returnAt&&m.returnAt<m.endAt&&m.endAt<=v.endAt)||!m.route||!validPoint(m.route.from)||!same(m.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!Array.isArray(m.route.path)||!m.route.path.length||m.route.path.length>150||!m.route.path.every(validPoint)||!validPoint(m.dogPoint)||Math.hypot(m.dogPoint.x-m.route.path.at(-1)!.x,m.dogPoint.z-m.route.path.at(-1)!.z)>1.02)return false;}
  if(v.dogTreat!==undefined&&(!v.dogTreat||v.contact!=='alinaMom'||v.dogCalledAt===undefined||!Number.isSafeInteger(v.dogTreat.startAt)||v.dogTreat.startAt<v.dogCalledAt||v.dogTreat.until!==v.dogTreat.startAt+4||!['pending','done','cancelled'].includes(v.dogTreat.status)||v.dogTreat.status==='pending'&&v.phase!=='visiting'))return false;
