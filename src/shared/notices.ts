@@ -1,5 +1,5 @@
 export type NoticeKind='info'|'success'|'warning'|'urgent';
-export type NoticeTarget='finance'|'health'|'pets'|'needs'|'events'|'holidays'|'delivery'|'autonomy'|'messages'|'skills'|'education'|'career'|'map';
+export type NoticeTarget='finance'|'health'|'pets'|'needs'|'events'|'holidays'|'delivery'|'autonomy'|'messages'|'workSms'|'workMail'|'skills'|'education'|'career'|'map';
 export type NoticeInput={message:string;title?:string;kind?:NoticeKind;target?:NoticeTarget;key?:string;important?:boolean};
 export type Notice=Required<Pick<NoticeInput,'message'|'title'|'kind'|'key'>>&{id:number;time:number;target?:NoticeTarget;important?:boolean};
 const priority=(n:Notice)=>n.kind==='urgent'?4:n.kind==='warning'?3:n.important?2:n.kind==='success'?1:0;

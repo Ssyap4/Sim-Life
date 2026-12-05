@@ -8,6 +8,7 @@ import {validBowlingHistory} from '../src/shared/manualBowling';
 import {validLibrary,emptyLibrary} from '../src/shared/mediaLibrary';
 import {validAlbum} from '../src/shared/familyAlbum';
 import {validFamilyMessages,emptyMessages} from '../src/shared/familyMessages';
+import {validWorkMessages,emptyWorkMessages} from '../src/shared/workMessages';
 import {validFoodTastes} from '../src/shared/foodTastes';
 import {validCollections} from '../src/shared/personalCollections';
 import {validDailyHistory} from '../src/shared/dailyRoutine';
@@ -150,6 +151,7 @@ const isValidState = (value: unknown): value is GameState => {
   if (state.mediaLibrary !== undefined && !validLibrary(state.mediaLibrary)) return false;
   if (state.familyAlbum !== undefined && !validAlbum(state.familyAlbum)) return false;
   if (state.familyMessages !== undefined && !validFamilyMessages(state.familyMessages)) return false;
+  if (state.workMessages !== undefined && !validWorkMessages(state.workMessages)) return false;
   if (state.foodTastes !== undefined && !validFoodTastes(state.foodTastes)) return false;
   if (state.personalCollections !== undefined && !validCollections(state.personalCollections)) return false;
   if (state.dailyHistory !== undefined && !validDailyHistory(state.dailyHistory)) return false;
@@ -627,6 +629,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         mediaLibrary: data.mediaLibrary ?? emptyLibrary(),
         familyAlbum: data.familyAlbum ?? [],
         familyMessages: data.familyMessages ?? emptyMessages(),
+        workMessages: data.workMessages ?? emptyWorkMessages(),
         foodTastes: data.foodTastes ?? {},
         dailyHistory: data.dailyHistory ?? {},
         coffeeDaily: data.coffeeDaily ?? newCoffeeDaily(),

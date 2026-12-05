@@ -1,6 +1,7 @@
 import {advanceExternalWork} from './workCare';
 import type {WorkBreakEvent} from '../src/shared/workContext';
 import {careBonuses} from '../src/shared/vanity';
+import {advanceWorkMessages} from '../src/shared/workMessages';
 import {advanceSalonInbox} from '../src/shared/salonInbox';
 import {advanceSalonStaff} from '../src/shared/salonStaff';
 import {
@@ -66,7 +67,7 @@ export function advanceLife(source: GameState, gameMinutes: number,
     }
   }
   if(online.length){advanceVacuum(state,gameMinutes);advanceCleaning(state,gameMinutes);advanceSpeakers(state);}
-  if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);}
+  if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);advanceWorkMessages(state,online);}
   protectNeeds(state);
   state.revision++;
   return state;

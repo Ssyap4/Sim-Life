@@ -75,6 +75,7 @@ import {
 import {openAlbum} from './familyAlbum';
 import {markMedia} from '../src/shared/mediaLibrary';
 import {applyFamilyMessage} from '../src/shared/familyMessages';
+import {applyWorkMessage} from '../src/shared/workMessages';
 import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
 import { checkout } from './market';
@@ -1559,6 +1560,15 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const result=markMedia(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
+        return;
+      }
+      if(message.type==='work_message_read'||message.type==='work_message_reply'){
+        const result=applyWorkMessage(state,role,message);
+        if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        if(result.state!==state){
+          try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить рабочую переписку'});return;}
+          state=result.state;all({type:'snapshot',state});
+        }
         return;
       }
       if(message.type==='family_message_send'||message.type==='family_message_read'){

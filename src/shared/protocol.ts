@@ -1,5 +1,6 @@
 import {emptyLibrary} from './mediaLibrary';
 import {emptyMessages} from './familyMessages';
+import {emptyWorkMessages} from './workMessages';
 import {initialFamilyLife} from './familyLife';
 import { initialRelationship, type Relationship, type SocialCommand, type SocialIntent, type SocialOffer, type SocialPhase } from './socialLife';
 import { INITIAL_AUTONOMY, type AutonomyMode, type AutonomySettings } from './autonomy';
@@ -124,6 +125,7 @@ export interface GameState {
   mediaLibrary?: import('./mediaLibrary').MediaLibrary;
   familyAlbum?: import('./familyAlbum').FamilyPhoto[];
   familyMessages?: import('./familyMessages').FamilyMessages;
+  workMessages?: import('./workMessages').WorkMessages;
   foodTastes?: import('./foodTastes').FoodTastes;
   personalCollections?: import('./personalCollections').PersonalCollections;
   dailyHistory?: import('./dailyRoutine').DailyHistory;
@@ -251,6 +253,7 @@ export type ClientPacket = import('./mealPlanning').MealPlanCommand | import('./
   | import('./mediaLibrary').MediaCommand
   | import('./familyAlbum').AlbumCommand
   | import('./familyMessages').MessageCommand
+  | import('./workMessages').WorkMessageCommand
   | { type: 'food_favorite'; kind:import('./foodTastes').TasteKind; item:string; enabled:boolean }
   | { type: 'computer_favorite'; game: ComputerGameId; enabled: boolean }
   | { type: 'buy'; item: import('./food').IngredientId }
@@ -339,7 +342,7 @@ export function initialState(): GameState {
     computerLibrary: initialComputerLibrary(), relationship: initialRelationship(), autonomy: { ...INITIAL_AUTONOMY }, dailyHistory: {}, personalCollections: {}, foodTastes: {},
     pets: structuredClone(INITIAL_PETS), petFood: { ...INITIAL_PET_FOOD }, petBowls: { ...INITIAL_PET_BOWLS },
     dartsHistory: [], jengaHistory: [], poolHistory: [], hockeyHistory: [], bowlingHistory: [],
-    mediaLibrary: emptyLibrary(), familyAlbum: [], familyMessages: emptyMessages(),
+    mediaLibrary: emptyLibrary(), familyAlbum: [], familyMessages: emptyMessages(), workMessages: emptyWorkMessages(),
     happiness: { vlad: initialHappiness(), alina: initialHappiness() },
     characters: {
       vlad: { hunger: 78, energy: 82, mood: 74, skill: 0, ...INITIAL_DAILY_NEEDS, ...spawn('home', 'vlad'), pose: 'idle' },

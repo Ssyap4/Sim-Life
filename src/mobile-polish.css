@@ -603,3 +603,22 @@
 .dance-board{position:relative;width:min(100%,360px,53dvh);aspect-ratio:4/3;margin:0 auto;border-radius:12px;overflow:hidden;box-shadow:0 3px 12px #17292338}.dance-board canvas{display:block;width:100%;height:100%;pointer-events:none}.dance-keys{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;touch-action:none;width:100%}.dance-keys button{min-width:0!important;min-height:58px!important;font-size:26px!important;text-align:center!important;touch-action:none;color:#172334!important}.dance-keys button[data-lane="0"]{background:#72c6e8}.dance-keys button[data-lane="1"]{background:#d586a9}.dance-keys button[data-lane="2"]{background:#a58ae6}.dance-keys button[data-lane="3"]{background:#f0c46d}.dance-keys button:active{transform:scale(.94);filter:brightness(1.15)}
 
 .glad-keys{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}.glad-keys button{min-width:0!important;min-height:54px!important;text-align:center!important;padding:8px 4px!important}.glad-keys button[data-move="bump"]{background:#ecc1aa}.glad-keys button[data-move="guard"]{background:#b4d7e8}.glad-keys button[data-move="balance"]{background:#c9ddbb}
+
+/* Stage 123: working inbox, touch-first, separate from family chat. */
+.work-mailbox{display:grid;gap:8px;min-width:0;align-content:start;padding:2px;overflow-wrap:anywhere;}
+.work-mailbox h3,.work-mailbox p{margin:0;line-height:1.4;}
+.work-mailbox small{font-size:12px;line-height:1.4;color:#536d60;}
+.work-mailbox button{box-sizing:border-box;min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere;line-height:1.35;}
+.work-mail-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;}
+.work-mail-tabs button[aria-pressed=true]{background:#d6e8da;border-color:#79a287;color:#244b35;}
+.work-mailbox .work-mail-row{display:grid;gap:4px;text-align:left;background:#fffdf8;padding:10px;border:1px solid #d5e0d1;border-radius:12px;width:100%;}
+.work-mail-row[data-unread=true]{border-left:4px solid #5b966d;background:#eef6eb;}
+.work-mail-row span{font-size:14px;font-weight:650;}
+.work-mail-detail{display:grid;gap:9px;min-width:0;padding:10px;background:#f4f7f1;border-radius:12px;}
+.work-mail-detail .work-incoming,.work-mail-detail .work-outgoing{font-size:14px;line-height:1.45;padding:10px;border:1px solid #d5e0d1;border-radius:12px;background:#fffdf8;white-space:normal;}
+.work-mail-detail .work-outgoing{background:#dcebdd;margin-left:12px;}
+.work-mailbox .work-reply{text-align:left;padding:10px;border:1px solid #b8cfbd;background:#fffdf8;border-radius:9px;}
+.work-mail-effect{font-size:13px;font-weight:700;padding:8px;border-radius:8px;background:#e6ebe2;color:#43594a;}
+.work-mail-effect[data-effect=positive]{color:#285c38;background:#dcebdc;}
+.work-mail-effect[data-effect=negative]{color:#963d42;background:#f5e1e2;}
+.work-mail-empty{padding:10px;color:#627969;}
