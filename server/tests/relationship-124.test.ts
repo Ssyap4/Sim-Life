@@ -1,3 +1,4 @@
+import {wishAtStart} from '../happiness';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
@@ -94,4 +95,18 @@ test('A complete simulated year differentiates attentive, neglected and busy cou
  const before=bondScore(bondFor(neglected));
  for(let d=37;d<=43;d++){neglected.clock={day:d,minute:600};for(const id of ['cuddle','sofaTalk','cook'])addRelationship(neglected,SOCIAL_BY_ID.get(id)!,0);advanceBond(neglected,neglected,480,['vlad','alina']);}
  assert.ok(bondScore(bondFor(neglected))>before+10);assert.ok(validBond(bondFor(neglected)));
+});
+test('Full autonomy prioritizes the weakest axis, avoids repeated credited topics and respects the selected mode',()=>{
+ for(const [axis,expected] of [['love','nearTalk:compliment'],['closeness','nearTalk:listen'],['harmony','nearTalk:shareLoad']] as const){
+  const s=initialState();s.clock={day:5,minute:800};s.relationship.bond=initialBond(5);s.relationship.bond.values[axis]=50;
+  s.autonomy={vlad:'full',alina:'full'};
+  for(const r of ['vlad','alina'] as const)Object.assign(s.characters[r],{hunger:95,energy:95,hygiene:95,bladder:95,mood:90,social:90,pose:'idle'});
+  const topics=familyAutoTopics(s,'vlad');assert.equal(topics[0],expected,axis);
+  const old=s.relationship.bond.values[axis];addRelationship(s,SOCIAL_BY_ID.get(expected)!,0);
+  assert.ok(bondFor(s).values[axis]>old);
+  s.relationship.recent=[];s.relationship.bond.values[axis]=50;
+  if(axis==='love'||axis==='closeness')assert.notEqual(familyAutoTopics(s,'vlad')[0],expected);
+  if(axis==='harmony'){const w=wishesFor(s,'vlad').find(w=>w.id==='together-time');assert.ok(w);assert.match(w.title,/Распределить домашние дела/);assert.equal(wishAtStart(s,'vlad',{type:'together',action:'shareLoad'})?.id,'together-time');}
+  s.autonomy.alina='needs';assert.deepEqual(familyAutoTopics(s,'vlad'),[]);
+ }
 });

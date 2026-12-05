@@ -35,7 +35,7 @@ export type WishCommand =
   | {type:'vanity_care';care:CareId}
   | {type:'fridge'}
   | {type:'study';material:string}
-  | {type:'together';action:'sofaTalk'|'yardRest'|'musicTogether'|'nearTalk:careLook'|'teaTogether'|'yardTea'|'cuddle'|'bedRest'}
+  | {type:'together';action:'sofaTalk'|'yardRest'|'musicTogether'|'nearTalk:careLook'|'teaTogether'|'yardTea'|'cuddle'|'bedRest'|'shareLoad'}
   | {type:'read_book';book:BookId}
   | {type:'local_activity';action:LocalActivity;station:string}
   | {type:'brew_coffee';blend:CoffeeBlend;drink?:CoffeeDrink;seat?:import('./food').DrinkSeat;furnitureId?:number}
@@ -266,13 +266,14 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
     ['yardTea','Чай на свежем воздухе','Посидеть вдвоём с чашкой чая во дворе.'],
     ['cuddle','Прижаться друг к другу','Хочется немного тепла и нежности.'],
     ['bedRest','Полежать рядом','Спокойно отдохнуть вместе, не засыпая.'],
+    ['shareLoad','Распределить домашние дела','Хочется обсудить заботы о доме и помочь друг другу.'],
   ] as const;
   const order=person.energy<60||state.characters[partner].energy<60?[6,2,5,0,3,1,4]:phaseNow==='morning'?[3,4,0,1,2,5,6]:phaseNow==='day'?[1,4,3,0,2,5,6]:[5,3,2,0,6,1,4];
   const shift=state.clock.day%3,ranked=[...order.slice(shift,3),...order.slice(0,shift),...order.slice(3)];
   const reconnect=bondNeedsAttention(state),axis=weakestBond(bondFor(state));
-  const preferred=reconnect?(axis==='love'?[5,0,3]:axis==='harmony'?[3,0,1]:[0,2,3]):[];
+  const preferred=reconnect?(axis==='love'?[5,0,3]:axis==='harmony'?[7,3,4,0,1]:[0,2,3]):[];
   const together=[...new Set([...preferred,...ranked])].map(i=>jointChoices[i]).find(c=>!socialRestriction(SOCIAL_BY_ID.get(c[0])!,state,role));
-  if(together)add('together-time','♡',together[1],reconnect?'Хочется снова почувствовать близость. '+together[2]:together[2],'Предложить',{type:'together',action:together[0]});
+  if(together)add('together-time','♡',together[1],reconnect?(axis==='harmony'?'Хочется снова почувствовать себя командой. ':axis==='love'?'Хочется больше нежности. ':'Хочется снова почувствовать близость. ')+together[2]:together[2],'Предложить',{type:'together',action:together[0]});
   const personalSkill=role==='vlad'?'technology':'practical';
   const profile=state.education.characters[role];
   const rank=skillRank(profile.xp[personalSkill]);

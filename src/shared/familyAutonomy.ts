@@ -1,7 +1,7 @@
 import type {GameState,CharacterId} from './protocol';
 import {gameMinutes} from './life';
 import {residentEmotion} from './emotions';
-import {bondNeedsAttention} from './relationshipBond';
+import {bondNeedsAttention,bondFor,weakestBond} from './relationshipBond';
 import {SOCIAL_BY_ID,contextAvailable,socialRestriction} from './socialLife';
 import {weatherAt} from './weather';
 
@@ -14,7 +14,7 @@ export function familyAutonomyReady(s:GameState):boolean{
  const now=gameMinutes(s.clock);
  return people.every(r=>{
   const p=s.characters[r];
-  return s.autonomy[r]==='full'&&s.world.places[r]==='home'&&p.pose!=='sleep'&&!s.activeShifts[r]&&!s.careers.residents[r].shift&&Math.min(p.hunger,p.energy,p.hygiene,p.bladder)>50;
+  return s.autonomy[r]==='full'&&s.world.places[r]==='home'&&p.pose!=='sleep'&&p.pose!=='work'&&!s.activeShifts[r]&&!s.careers.residents[r].shift&&Math.min(p.hunger,p.energy,p.hygiene,p.bladder)>50;
  })&&!s.relationship.recent.some(e=>now>=e.at&&now-e.at<150&&FAMILY_ACTIONS.includes(e.action));
 }
 const allowed=(s:GameState,from:CharacterId,id:string)=>{
@@ -28,7 +28,11 @@ export function familyAutoTopics(s:GameState,from:CharacterId):string[]{
  const rotate=(xs:readonly string[])=>{const n=(day+slot+(from==='alina'?3:0))%xs.length;return [...xs.slice(n),...xs.slice(0,n)];};
  const personal=from==='vlad'?['nearTalk:vladStudio','nearTalk:codeIdeas','nearTalk:fishingDream','nearTalk:techIdeas','nearTalk:travelDream']:['nearTalk:alinaStudio','nearTalk:hairIdeas','nearTalk:bookIdeas','nearTalk:recipeIdeas','nearTalk:travelDream'];
  const special=needsSupport?['nearTalk:listen','nearTalk:compliment','nearTalk:day',...rotate(support)]:[...greetings.slice(1),...((day+slot)%3!==0?rotate(personal):[]),...rotate(casual)];
- const list=[...new Set(['nearTalk:welcomeHome',...special])];
+ const bond=bondFor(s),axis=weakestBond(bond),now=gameMinutes(s.clock);
+ // Give the weakest axis a chance to recover, but do not prioritize already credited actions.
+ const repair=bondNeedsAttention(s)?(axis==='love'?['nearTalk:compliment','nearTalk:whatILove','nearTalk:love','nearTalk:ourTradition']:axis==='harmony'?['nearTalk:shareLoad']:['nearTalk:listen','nearTalk:listenWithoutAdvice','nearTalk:smallVictory']):[];
+ const fresh=repair.filter(id=>!Object.hasOwn(bond.seen,id)||now-bond.seen[id]>=1440);
+ const list=[...new Set(['nearTalk:welcomeHome',...fresh,...special])];
  const last=s.relationship.recent.at(-1)?.action;
  return list.filter(id=>allowed(s,from,id)).sort((a,b)=>Number(a===last)-Number(b===last));
 }
