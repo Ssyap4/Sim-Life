@@ -63,9 +63,46 @@ export const CONTACT_TOPICS:Record<CloseContactId,readonly Topic[]>={
  topic('money','Как у тебя с деньгами?','Иногда расходы наваливаются не вовремя.','Если понадобится помощь, спрошу, но никаких обязательств.','Надо внимательнее планировать траты.')
  ]};
 export type ContactChannel='sms'|'call';
-export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactChannel;topic:string;question:string;reply:string};
+export type ContactConversationChannel=ContactChannel|'visit';
+export const VISIT_TOPICS:Record<CloseContactId,readonly Topic[]>={
+ kuzya:[
+ topic('welcome','Рад видеть тебя!','Вот теперь можно нормально поговорить, не через телефон.','Уютно здесь у вас. Давай посидим без спешки.','Хорошо наконец встретиться вживую!'),
+ topic('games','Обсудим игры и технологии','Интересно, какие механики ещё можно придумать для кооператива.','Хочется поиграть во что-нибудь, где решения обоих действительно важны.','Люблю разбирать, почему у одних разработчиков получается, а у других нет.'),
+ topic('work','Расскажи о дронах','На тестах иногда всплывают неожиданные мелочи. Потом приходится возвращаться к сборке.','Хорошая проверка экономит кучу времени.','Технологии интереснее обсуждать на конкретных примерах.')],
+ yura:[
+ topic('welcome','Как добрался?','Нормально, выдалось немного свободного времени.','Хорошо, что получилось пересечься.','Дома дел хватает, приятно иногда сменить обстановку.'),
+ topic('family','Расскажи, как семья','С малышом каждый день новое приключение.','У нас теперь даже выходные приходится планировать.','Семейные вечера люблю, даже когда вокруг бардак.'),
+ topic('music','Обсудим музыку и игры','Надо будет сравнить любимые альбомы.','Как-нибудь устроим серию матчей, без отговорок.','Хороший бит и нормальный текст — вот что нужно.')],
+ vityok:[
+ topic('welcome','Здорово, Витёк!','О, наконец-то собрались!','Ну всё, теперь скучно не будет.','Вот это я понимаю, нормальные посиделки.'),
+ topic('jokes','Давай поугараем','У меня есть талант превращать любой план в приключение.','Главное не делать серьёзное лицо, когда всё идёт не по плану.','Ахаха, с вами можно весь вечер ржать.'),
+ topic('games','Обсудим кооп','Только не оставляйте меня одного на сложном уровне!','Давай потом выберем игру, чтобы вместе пройти.','Если проиграем, скажем, что проверяли физику игры.')],
+ vanya:[
+ topic('welcome','Здорово, Вань!','Отлично тут устроились, можно нормально поболтать.','Наконец-то выбрался в компанию!','Ну что, рассказывайте все новости.'),
+ topic('humor','Что смешного в последнее время?','Иногда обычная фраза в правильный момент смешнее любого мема.','Надо собраться компанией, у нас всегда находится повод поржать.','Люблю юмор, который понимают только свои.'),
+ topic('income','Обсудим заработок','Интересно, какие навыки можно превратить в хороший доход.','Надо смотреть не только на деньги, но и на перспективы.','Лучше расти постепенно, чем хвататься за десять дел сразу.')],
+ alisa:[
+ topic('welcome','Алис, как здорово, что пришла!','Ой, наконец-то можно спокойно обо всём поговорить!','Я так рада повидаться. Ну, что нового?','У вас так уютно, хочется посидеть подольше.'),
+ topic('gossip','Есть что обсудить?','Только рассказывай по порядку, а то я опять всё перепутаю!','Ой, теперь мне тоже интересно, продолжай!','Сначала одна история, потом мы вспомним ещё десять.'),
+ topic('support','Поговорим по душам','Я рядом, можешь рассказать всё, что хочется.','Давай просто посидим, не надо никуда спешить.','Если захочешь совета, скажи. А пока я слушаю.')],
+ alinaMom:[
+ topic('welcome','Как хорошо, что приехала!','Как вы тут? Уютно устроились. Где наш Верделл?','Рада вас видеть, давно хотелось спокойно посидеть вместе.','Ну рассказывайте, как дела, не устали?'),
+ topic('dog','Как там наш Куборь?','Соскучилась по нему. Хочу погладить и почесать нашего красавца.','Надо проверить, как он кушает и гуляет.','Какой же он у нас хороший. Главное не перекармливать.'),
+ topic('cook','Что бы нам приготовить вместе?','Давай выберем блюдо и посмотрим, какие продукты есть.','Можно приготовить что-нибудь для всех, вместе веселее.','Люблю готовить без спешки и заодно разговаривать.')],
+ ksyusha:[
+ topic('welcome','Ксюша, привет!','Привет! Давно не сидели вместе спокойно.','Как здорово, что удалось встретиться.','Ну что, рассказывайте, что у вас нового.'),
+ topic('career','Обсудим работу','Интересно, какие новые услуги хочется развивать.','Важно, чтобы от работы оставались силы ещё и на себя.','Расскажи о своих успехах, хочется порадоваться.'),
+ topic('leisure','Выберем занятие на вечер','Может потом фильм или кооп, что по настроению?','Можно выбраться куда-нибудь в другой день.','Главное хорошо провести время вместе.')],
+ sonya:[
+ topic('welcome','Соня, рада встрече!','Как хорошо, что собрались.','Давно хотелось просто спокойно поболтать.','Здесь так уютно, можно никуда не торопиться.'),
+ topic('support','Как настроение?','Хочется, чтобы у всех было хорошо. Рассказывай, я слушаю.','Иногда обычные посиделки отлично помогают отвлечься.','Можно просто поговорить по душам.'),
+ topic('leisure','Обсудим кино или кафе','Хочется чего-нибудь уютного и смешного.','Можно выбрать фильм и потом обсудить его.','Давай как-нибудь придумаем ещё одну встречу.')]
+};
+export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id];}
+
+export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string};
 export type ContactMailbox={nextId:number;items:Record<CharacterId,ContactExchange[]>};
-export type ContactCommand={type:'contact_exchange';contact:CloseContactId;channel:ContactChannel;topic:string};
+export type ContactCommand={type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string};
 export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
 export function contactMailbox(s:Pick<GameState,'contactMailbox'>){return s.contactMailbox??initialContactMailbox();}
@@ -78,35 +115,40 @@ export function validContactMailbox(v:unknown):v is ContactMailbox{
  return (['vlad','alina'] as const).every(role=>{
   let prev=0;const items=s.items[role];
   return Array.isArray(items)&&items.length<=CONTACT_HISTORY_LIMIT&&items.every(e=>{
-   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call'].includes(e.channel)||!CONTACT_TOPICS[e.contact].some(t=>t.id===e.topic)||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
+   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic)||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
    prev=e.id;ids.add(e.id);return true;
   });
  });
 }
-function replyFor(s:GameState,id:CloseContactId,t:Topic,index:number,role:CharacterId,channel:ContactChannel){
+function replyFor(s:GameState,id:CloseContactId,t:Topic,index:number,role:CharacterId,channel:ContactConversationChannel){
  let reply=t.replies[index%t.replies.length];
  if(id==='alinaMom'&&t.id==='dog'){
   const d=s.pets.verdell;
-  reply=d.satiety<35?'Ой, он проголодался? Проверь, пожалуйста, его миску.':(d.cleanliness??100)<50?'Как приеду, надо будет нашего Куборя искупать.':reply;
+  reply=d.satiety<35?'Ой, он проголодался? Проверь, пожалуйста, его миску.':(d.cleanliness??100)<50?(channel==='visit'?'Нашего Куборя надо будет искупать.':'Как приеду, надо будет нашего Куборя искупать.'):reply;
  }
  if(id==='alinaMom'&&role==='vlad'&&t.id==='day')reply='Как вы с Алиной? Как самочувствие? И как там Верделл?';
  // Calls are explicitly text conversations, not synthesized audio.
  return (channel==='call'?'Алло! ':'')+reply;
 }
-export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>){
- if(c.type!=='contact_exchange'||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
- const id=c.contact,channel=c.channel,t=CONTACT_TOPICS[id].find(x=>x.id===c.topic);
+export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
+ if(c.type!=='contact_exchange'||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
+ const id=c.contact,channel=c.channel,t=topicsForContact(id,channel).find(x=>x.id===c.topic);
+ const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt);
+ if(channel==='visit'&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала сядьте рядом с гостем в перголе'};
  if(!t)return {ok:false as const,reason:'Эта тема недоступна'};
  const m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=contactHistory(source,role,id);
  if(m.nextId>=Number.MAX_SAFE_INTEGER)return {ok:false as const,reason:'История заполнена'};
  const latest=history.at(-1);
  if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel)return {ok:true as const,state:source};
- const count=history.filter(e=>e.topic===t.id).length;
+ const count=history.filter(e=>e.topic===t.id&&e.channel===channel).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox(),contacts=s.closeContacts??=initialCloseContacts(),bond=contacts.bonds[id][role];
  mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:replyFor(s,id,t,count,role,channel)});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
  if(bond.lastContact===undefined||Math.floor(bond.lastContact/1440)<Math.floor(at/1440))bond.closeness=Math.min(100,bond.closeness+1);
  bond.lastContact=at;
+ if(channel==='visit'&&atVisit&&!history.some(e=>e.channel==='visit'&&e.at>=atVisit.arriveAt)){
+  const actor=s.characters[role];actor.social=Math.min(100,actor.social+4);actor.fun=Math.min(100,actor.fun+2);
+ }
  s.revision++;return {ok:true as const,state:s};
 }
 export function orderedContacts(role:CharacterId){return [...CLOSE_CONTACT_IDS].sort((a,b)=>Number(contactProfile(b).circle===role)-Number(contactProfile(a).circle===role));}

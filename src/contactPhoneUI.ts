@@ -1,12 +1,12 @@
 import {contactProfile,initialCloseContacts,type CloseContactId} from './shared/closeContacts125';
-import {CONTACT_TOPICS,contactHistory,orderedContacts,type ContactCommand,type ContactChannel} from './shared/contactPhone125';
+import {topicsForContact,contactHistory,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
 import {contactInbox,incomingContent,continuationContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
 import {clockAt,clockLabel} from './shared/life';
 import {guestVisits,type GuestVisitCommand} from './shared/guestVisits125';
 
-export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean){
- let selected:CloseContactId|undefined,channel:ContactChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='';
+export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:()=>void){
+ let selected:CloseContactId|undefined,channel:ContactConversationChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='';
  const panel=document.createElement('section');panel.className='close-contact-phone';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
  const button=(text:string,fn:()=>void,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
@@ -27,12 +27,16 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const id=selected,p=contactProfile(id),header=el('div','','contact-header');
    header.append(button('‹ Контакты',()=>{selected=undefined;key='';draw();}),el('strong',p.name),el('small','Близость '+bonds[id][role].closeness+'%'));
    const tabs=el('div','','contact-tabs');
-   for(const [mode,label] of [['sms','СМС'],['call','Звонок']] as const){const b=button(label,()=>{channel=mode;key='';draw();});b.dataset.contactChannel=mode;b.setAttribute('aria-pressed',String(channel===mode));tabs.append(b);}
+   const canVisit=guestVisits(s).items.some(v=>v.contact===id&&v.phase==='visiting');
+   const modes:readonly (readonly [ContactConversationChannel,string])[]=canVisit||channel==='visit'||contactHistory(s,role,id).some(e=>e.channel==='visit')?[['sms','СМС'],['call','Звонок'],['visit','Лично']]:[['sms','СМС'],['call','Звонок']];
+   tabs.style.gridTemplateColumns='repeat('+modes.length+',minmax(0,1fr))';
+   for(const [mode,label] of modes){const b=button(label,()=>{channel=mode;key='';draw();});b.dataset.contactChannel=mode;b.setAttribute('aria-pressed',String(channel===mode));tabs.append(b);}
    const visit=guestVisits(s).items.find(v=>v.contact===id),guestCard=el('section','','contact-reply-card');
    if(visit){guestCard.append(el('strong',({expected:'Гость собирается',walking:'Гость идёт к перголе',visiting:'Гость отдыхает в перголе',leaving:'Гость уходит'})[visit.phase]));if(visit.phase!=='leaving'){const leave=button(visit.phase==='expected'?'Отменить визит':'Проводить гостя',()=>send({type:'guest_depart',contact:id}));leave.dataset.guestDepart='';guestCard.append(leave);}}
    else{const invite=button('Пригласить в гости',()=>send({type:'guest_invite',contact:id}));invite.dataset.guestInvite='';invite.disabled=s.world.places[role]!=='home'||s.clock.minute<540||s.clock.minute>=1260||guestVisits(s).items.length>=2;guestCard.append(invite);if(invite.disabled)guestCard.append(el('small','Дома, с 09:00 до 21:00 · не больше двух гостей','contact-subtitle'));}
    panel.append(header,guestCard,tabs);
    if(channel==='call')panel.append(el('small','Звонок · текстовый разговор','contact-subtitle'));
+   if(channel==='visit'){panel.append(el('small','Личный разговор в перголе · сначала сядь рядом с гостем','contact-subtitle'));if(canVisit){const b=button('Сесть рядом в перголе',sitWithGuest);b.dataset.guestSit='';panel.append(b);}}
    const history=el('div','','contact-history');
    history.setAttribute('role','log');
    const entries=contactHistory(s,role,id).filter(e=>e.channel===channel).slice(-20);
@@ -55,10 +59,10 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    if(continued){const card=el('section','','contact-reply-card');card.append(el('strong','Продолжить разговор'));continuationContent(continued).forEach((b,i)=>{const option=button(b[0],()=>send({type:'contact_incoming_continue',id:continued.id,choice:i}));option.dataset.contactContinue=String(i);card.append(option);});panel.append(card);}
    panel.append(el('h4','О чём поговорим?'));
    const options=el('div','','contact-topics');
-   for(const t of CONTACT_TOPICS[id]){const b=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id}));b.dataset.contactTopic=t.id;options.append(b);}
+   for(const t of topicsForContact(id,channel)){const b=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id}));b.disabled=channel==='visit'&&!canVisit;b.dataset.contactTopic=t.id;options.append(b);}
    panel.append(options);history.scrollTop=history.scrollHeight;
   }
   if(panel.parentElement!==root)root.replaceChildren(panel);
  };
- return {reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox,s.guestVisits,s.world.places[r],s.clock.minute>=540&&s.clock.minute<1260]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
+ return {select(id:CloseContactId,mode:ContactConversationChannel){selected=id;channel=mode;key='';draw();},reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox,s.guestVisits,s.world.places[r],s.clock.minute>=540&&s.clock.minute<1260]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
 }

@@ -14,9 +14,10 @@ let server,browser,now=0;const errors=[];
 try{
  const s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>now,tickMs:350}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
  await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
  await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=alina]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
  const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
@@ -38,7 +39,15 @@ try{
  const actual=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestQA));
  for(const v of visits){const a=actual.find(x=>x.contact===v.contact),seat=HOME_PERGOLA_SEATS[v.slot],goal=seat.position;assert.ok(Math.hypot(a.position[0]-goal.x,a.position[2]-goal.z)<.03);assert.ok(Math.abs(a.hip[1]-(seat.seatTop+.113))<.035,JSON.stringify(a));}
  await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('two-guests-seated');await view('home-pergola-top');await shot('two-guests-top');await p.setViewportSize({width:390,height:844});await view('home-pergola-mobile');await shot('two-guests-mobile');
- await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-guest-depart]').click();await p.getByText('Гость уходит',{exact:true}).waitFor();await shot('guest-departure');
+ await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();
+ await p.locator('[data-contact-channel=visit]').click();
+ await p.locator('[data-contact-topic=cook]').click();await p.waitForTimeout(600);assert.equal(files.load().contactMailbox.items.alina.filter(e=>e.channel==='visit').length,0);
+ await dismiss();await p.locator('[data-guest-sit]').click();
+ await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='alina')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.alina?.pose==='sit',undefined,{timeout:85000});
+ await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('host-with-guests');await p.setViewportSize({width:390,height:844});
+ await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();await p.locator('[data-contact-topic=cook]').click();
+ await p.locator('.contact-bubble.theirs').waitFor();assert.match(await p.locator('.contact-bubble.theirs').last().textContent(),/блюдо/);assert.equal(files.load().contactMailbox.items.alina.filter(e=>e.channel==='visit').length,1);await shot('mom-in-person-cooking-talk');
+ await p.locator('[data-guest-depart]').click();await p.getByText('Гость уходит',{exact:true}).waitFor();await shot('guest-departure');
  const leaving=files.load().guestVisits.items.find(v=>v.contact==='alinaMom');assert.equal(leaving.phase,'leaving');
  await p.locator('[data-phone-close]').click();await advance(leaving.arriveAt);
  await p.waitForFunction(()=>!JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'),undefined,{timeout:20000});

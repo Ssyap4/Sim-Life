@@ -1580,7 +1580,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='contact_exchange'){
-        const result=applyContactExchange(state,role,message);
+        const result=applyContactExchange(state,role,message,!isPaused&&homeTasks.guestRest(role));
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}state=result.state;all({type:'snapshot',state});}
         return;

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
+import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} from '../../src/shared/contactPhone125';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
 import {HOME_GATE_INSIDE} from '../../src/shared/district';
@@ -56,4 +57,20 @@ test('visits persist without changing old save contents; blocked and forged coor
  const dup=structuredClone(loaded.guestVisits!);dup.items.push(structuredClone(v));assert.equal(validGuestVisits(dup),false);
  assert.ok(pointIsClear(guestMeetingPoint(v.slot),placeObstacles('home',loaded.furnishing),HOME_FLOOR));
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('live talks require a real seated host and a present seated guest; separate history and bounded reward',()=>{
+ const s=invite(atHome(),'alinaMom','alina'),v=guestVisits(s).items[0],c={type:'contact_exchange',contact:'alinaMom',channel:'visit',topic:'cook'};
+ assert.equal(applyContactExchange(s,'alina',c,true).ok,false);
+ s.clock=clockAt(v.arriveAt+2);advanceGuestVisits(s,['alina']);
+ assert.equal(applyContactExchange(s,'alina',c).ok,false);
+ const r=applyContactExchange(s,'alina',c,true);assert.ok(r.ok);
+ const h=contactHistory(r.state,'alina','alinaMom');assert.equal(h.length,1);assert.equal(h[0].channel,'visit');assert.match(h[0].reply,/блюдо/);
+ assert.equal(r.state.characters.alina.social,Math.min(100,s.characters.alina.social+4));assert.equal(r.state.characters.vlad.social,s.characters.vlad.social);
+ assert.equal(r.state.money,s.money);assert.deepEqual(r.state.pets,s.pets);assert.deepEqual(r.state.relationship,s.relationship);assert.ok(validContactMailbox(r.state.contactMailbox));
+ const repeated=applyContactExchange(r.state,'alina',{...c,topic:'welcome'},true);assert.ok(repeated.ok);assert.deepEqual(repeated.state.characters,r.state.characters);
+ const other=applyContactExchange(repeated.state,'vlad',{...c,topic:'welcome'},true);assert.ok(other.ok);assert.equal(contactHistory(other.state,'vlad','alinaMom').length,1);
+ const away=structuredClone(r.state);away.world.places.alina='park';assert.equal(applyContactExchange(away,'alina',c,true).ok,false);
+ const departed=applyGuestVisit(r.state,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(departed.ok);assert.equal(applyContactExchange(departed.state,'alina',c,true).ok,false);
+ assert.equal(Object.values(VISIT_TOPICS).flat().length,24);
 });
