@@ -6,7 +6,8 @@ import {advanceLife} from '../life';
 import {applyFlagship} from '../flagship';
 import {clientOutcome} from '../../src/shared/flagshipClients';
 import {validFlagship} from '../../src/shared/flagship';
-import {advanceWorkMessages,applyWorkMessage,workMailbox,unreadWorkMessages,validWorkMessages,workContent,workMessageClosed} from '../../src/shared/workMessages';
+import {levelXP} from '../../src/shared/education';
+import {advanceWorkMessages,applyWorkMessage,workMailbox,unreadWorkMessages,validWorkMessages,workContent,workMessageClosed,workRelatedOffers} from '../../src/shared/workMessages';
 import {WORK_MESSAGE_SCENARIOS} from '../../src/shared/workMessageContent';
 import {openServerFiles} from '../storage';
 import {startServer} from '../server';
@@ -67,7 +68,7 @@ test('Save reload preserves message identity and reply, legacy state restores em
 test('All authored templates have distinctive text and three complete dialogue branches',()=>{
  const prompts=new Set<string>();let count=0;
  for(const entries of Object.values(WORK_MESSAGE_SCENARIOS))for(const [subject,prompt,replies,feedback] of entries){assert.ok(subject.length>5&&prompt.length>25&&!prompts.has(prompt));prompts.add(prompt);assert.equal(new Set(replies).size,3);assert.equal(new Set(feedback).size,3);count++;}
- assert.equal(count,37);
+ assert.equal(count,54);
 });
 function wait(ws:WebSocket,predicate:(p:ServerPacket)=>boolean){return new Promise<ServerPacket>((resolve,reject)=>{const timer=setTimeout(()=>{ws.off('message',on);reject(Error('Packet timeout'));},5000);function on(raw:WebSocket.RawData){const p=JSON.parse(raw.toString()) as ServerPacket;if(predicate(p)){clearTimeout(timer);ws.off('message',on);resolve(p);}}ws.on('message',on);});}
 test('Real authenticated sockets: partner cannot answer, owner reads and replies, both snapshots and disk reflect only one mutation',async()=>{
@@ -80,4 +81,42 @@ test('Real authenticated sockets: partner cannot answer, owner reads and replies
  const rejected=wait(v,p=>p.type==='error');v.send(JSON.stringify({type:'work_message_reply',id:m.id,choice:0}));await rejected;
  const saved=openServerFiles(dir).load();assert.equal(saved.flagship.vlad.clients![m.contact].trust,53);assert.equal(saved.flagship.vlad.reputation,51);
  }finally{for(const socket of sockets)socket.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('One delayed continuation follows a real answer, repairs trust, remains in same channel, and cannot repeat',()=>{
+ for(const role of ['vlad','alina'] as const)for(const choice of [0,2]){
+  let s=incoming(role),root=workMailbox(s,role).items[0];
+  const reply=applyWorkMessage(s,role,{type:'work_message_reply',id:root.id,choice});assert.ok(reply.ok);s=reply.state;root=workMailbox(s,role).items[0];
+  assert.ok(root.answeredAt!==undefined);
+  s=advanceLife(s,120,[role]);assert.equal(workMailbox(s,role).items.length,1,'same day limit');
+  s.clock=clockAt(root.at+1440);advanceWorkMessages(s,[role]);
+  const child=workMailbox(s,role).items[1];assert.equal(child.parent,root.id);assert.equal(child.channel,root.channel);assert.equal(child.contact,root.contact);assert.equal(child.group.includes('Repair'),choice===2);assert.ok(validWorkMessages(s.workMessages));
+  const before=s.flagship[role].clients![root.contact].trust,rep=s.flagship[role].reputation;
+  const r=applyWorkMessage(s,role,{type:'work_message_reply',id:child.id,choice:0});assert.ok(r.ok);s=r.state;
+  assert.equal(s.flagship[role].clients![root.contact].trust,before+2);assert.equal(s.flagship[role].reputation,rep);
+  assert.equal(applyWorkMessage(s,role,{type:'work_message_reply',id:child.id,choice:0}).ok,false);
+  const dir=mkdtempSync(join(tmpdir(),'thread-123-'));try{const files=openServerFiles(dir);files.save(s);s=files.load();assert.ok(validWorkMessages(s.workMessages));assert.equal(workMailbox(s,role).items[1].parent,root.id);}finally{rmSync(dir,{recursive:true,force:true});}
+  s.clock=clockAt(root.at+2880);advanceWorkMessages(s,[role]);assert.equal(workMailbox(s,role).items.length,2,'no third round');
+  const corrupt=structuredClone(s.workMessages!);corrupt[role].items[1].parent=99;assert.equal(validWorkMessages(corrupt),false);
+ }
+});
+test('Eligible real referral arrives by mail, links to gated career offer, never accepts or charges by replying',()=>{
+ const s=initialState();s.clock=clockAt(1440+600);s.flagship.vlad.completed=1;
+ clientOutcome(s,'vlad','coffee-site',600,95,5000,0,false,false);
+ s.education.characters.vlad.xp.technology=levelXP(2);
+ advanceWorkMessages(s,['vlad']);const m=workMailbox(s,'vlad').items[0];assert.equal(m.source,'offer');assert.equal(m.offer,'ref-bakery');assert.equal(m.channel,'mail');assert.ok(validWorkMessages(s.workMessages));
+ const money=s.money,rep=s.flagship.vlad.reputation,trust=s.flagship.vlad.clients!['coffee-site'].trust;
+ const reply=applyWorkMessage(s,'vlad',{type:'work_message_reply',id:m.id,choice:0});assert.ok(reply.ok);
+ const t=reply.state;assert.equal(t.money,money);assert.equal(t.flagship.vlad.project,null);assert.equal(t.flagship.vlad.reputation,rep+1);assert.equal(t.flagship.vlad.clients!['coffee-site'].trust,Math.min(100,trust+3));
+ assert.deepEqual(workRelatedOffers(t,'vlad',workMailbox(t,'vlad').items[0]).map(c=>c.id),['ref-bakery']);
+ const accepted=applyFlagship(t,'vlad',{type:'flagship_accept',contract:'ref-bakery'});assert.ok(accepted.ok);assert.equal(accepted.state.flagship.vlad.project?.contract,'ref-bakery');
+ const bad=structuredClone(t);bad.education.characters.vlad.xp.technology=0;
+ assert.equal(workRelatedOffers(bad,'vlad',workMailbox(bad,'vlad').items[0]).length,0);
+ const forged=structuredClone(t.workMessages!);forged.vlad.items[0].offer='ref-friend';assert.equal(validWorkMessages(forged),false);
+});
+test('Skills and trust gate offers, with no unsolicited contact from unknown clients',()=>{
+ const s=initialState();s.clock=clockAt(3*1440+600);s.flagship.alina.completed=1;
+ clientOutcome(s,'alina','care-first',600,95,5000,0,false,false);
+ advanceWorkMessages(s,['alina']);assert.ok(workMailbox(s,'alina').items.every(m=>m.source!=='offer'));
+ s.education.characters.alina.xp.practical=levelXP(2);s.clock=clockAt(4*1440+600);advanceWorkMessages(s,['alina']);assert.ok(workMailbox(s,'alina').items.some(m=>m.source==='offer'));
 });

@@ -1,15 +1,17 @@
 import type {CharacterId,GameState} from './shared/protocol';
-import {workMailbox,unreadWorkMessages,workContent,workMessageClosed,type WorkChannel,type WorkMessageCommand} from './shared/workMessages';
+import {workMailbox,unreadWorkMessages,workContent,workMessageClosed,workRelatedOffers,type WorkChannel,type WorkMessageCommand} from './shared/workMessages';
 import {clockAt,clockLabel} from './shared/life';
+import {contractById} from './shared/flagship';
+import {formatRub} from './shared/economy';
 
-export function createWorkMessageUI(root:HTMLElement,send:(c:WorkMessageCommand)=>boolean,navigate:(channel:WorkChannel)=>void){
+export function createWorkMessageUI(root:HTMLElement,send:(c:WorkMessageCommand)=>boolean,navigate:(channel:WorkChannel)=>void,openCareer:()=>void){
  let selected:number|undefined,key='',pending:number|undefined,readPending:number|undefined,channel:WorkChannel='sms',role:CharacterId='vlad',state:GameState|undefined;
  let filter:'all'|'open'='all';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',cls='')=>{const x=document.createElement(tag);x.textContent=text;x.className=cls;return x;};
  const button=(text:string,action:()=>void,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=action;return b;};
  const draw=()=>{
   if(!state)return;const s=state,items=workMailbox(s,role).items.filter(m=>m.channel===channel);
-  const current=items.find(m=>m.id===selected),next=JSON.stringify([role,channel,selected,filter,unreadWorkMessages(s,role,'sms').length,unreadWorkMessages(s,role,'mail').length,items,items.map(m=>workMessageClosed(s,role,m)),pending]);
+  const current=items.find(m=>m.id===selected),offers=current?workRelatedOffers(s,role,current):[],next=JSON.stringify([role,channel,selected,filter,unreadWorkMessages(s,role,'sms').length,unreadWorkMessages(s,role,'mail').length,items,items.map(m=>workMessageClosed(s,role,m)),offers.map(c=>c.id),pending]);
   if(next===key&&root.querySelector('.work-mailbox'))return;
   key=next;const oldScroll=root.scrollTop,panel=el('section','','work-mailbox');
   const tabs=el('div','','work-mail-tabs');
@@ -18,7 +20,21 @@ export function createWorkMessageUI(root:HTMLElement,send:(c:WorkMessageCommand)
    const spec=workContent(current),closed=workMessageClosed(s,role,current);
    panel.append(button('← Входящие',()=>{selected=undefined;pending=undefined;key='';draw();root.scrollTop=0;},'work-mail-back'));
    const card=el('article','','work-mail-detail');
-   card.append(el('strong',current.name),el('small',current.topic+' · '+clockLabel(clockAt(current.at))),el('h3',spec[0]),el('p',spec[1],'work-incoming'));
+   card.append(el('strong',current.name),el('small',current.topic+' · '+clockLabel(clockAt(current.at))));
+   if(current.parent!==undefined){
+    const previous=items.find(m=>m.id===current.parent);
+    if(previous&&previous.reply!==undefined){
+     const history=el('details','','work-thread-history');
+     const prev=workContent(previous);
+     history.append(el('summary','Предыдущий разговор'),el('p',prev[1],'work-incoming'),el('p',prev[2][previous.reply],'work-outgoing'),el('p',prev[3][previous.reply],'work-incoming'));
+     card.append(history);
+    }
+   }
+   card.append(el('h3',spec[0]),el('p',spec[1],'work-incoming'));
+   if(current.offer){
+    const contract=contractById(current.offer);
+    if(contract){const offer=el('div','','work-offer-card');offer.append(el('strong',contract.title),el('small',contract.client+' · '+contract.brief),el('small','Базовая оплата '+formatRub(contract.pay)+' · срок '+contract.days+' игр. дн.'));card.append(offer);}
+   }
    if(current.reply!==undefined){
     card.append(el('small','Ваш ответ'),el('p',spec[2][current.reply],'work-outgoing'),el('small','Ответ клиента'),el('p',spec[3][current.reply],'work-incoming'));
     const signed=(n:number)=>n>0?'+'+n:String(n);
@@ -26,11 +42,18 @@ export function createWorkMessageUI(root:HTMLElement,send:(c:WorkMessageCommand)
     delta.dataset.effect=(current.trustDelta??0)>0?'positive':(current.trustDelta??0)<0?'negative':'neutral';card.append(delta);
    }else if(closed){card.append(el('small','Переписка завершена. Отвечать необязательно — штрафа за пропуск нет.'));}
    else{
-    card.append(el('small','Выбери ответ. От него зависят доверие и профессиональная репутация. Ответ необязателен.'));
+    card.append(el('small',current.parent===undefined?'Выбери ответ. От него зависят доверие и репутация. Можно пропустить.':'Продолжение разговора · влияет только на доверие. Можно пропустить.'));
     // Rotate display order without changing stable server-side choice IDs.
     const order=[0,1,2].map(i=>(i+current.id)%3);
     for(const choice of order){const b=button(spec[2][choice],()=>{if(pending!==undefined)return;if(send({type:'work_message_reply',id:current.id,choice})){pending=current.id;key='';draw();}},'work-reply');b.dataset.workReply=String(choice);b.disabled=pending!==undefined;card.append(b);}
    }
+   if(offers.length){
+    const offer=el('div','','work-offer-card');offer.append(el('strong','Доступные предложения'));
+    for(const c of offers)offer.append(el('small',c.title+' · '+formatRub(c.pay)));
+    offer.append(button('К заказам',openCareer),el('small','Ответ на сообщение не принимает заказ автоматически.'));card.append(offer);
+   }
+   const child=items.find(m=>m.parent===current.id);
+   if(child)card.append(button('Продолжение разговора →',()=>{selected=child.id;key='';draw();root.scrollTop=0;}));
    panel.append(card);
    if(!current.read&&readPending!==current.id&&send({type:'work_message_read',id:current.id}))readPending=current.id;
   }else{
@@ -44,7 +67,7 @@ export function createWorkMessageUI(root:HTMLElement,send:(c:WorkMessageCommand)
    for(const m of rows){
     const spec=workContent(m),b=button('',()=>{selected=m.id;key='';draw();root.scrollTop=0;},'work-mail-row');b.dataset.workMessage=String(m.id);b.dataset.unread=String(!m.read);
     const heading=el('strong',m.name),meta=el('small',clockLabel(clockAt(m.at))+' · '+(m.reply!==undefined?'Ответ отправлен':workMessageClosed(s,role,m)?'Завершено':!m.read?'Новое':'Ждёт ответа'));
-    b.append(heading,meta,el('span',spec[0]),el('small',spec[1].slice(0,85)+(spec[1].length>85?'…':'')));panel.append(b);
+    b.append(heading,meta,el('span',(m.parent!==undefined?'↳ ':m.offer?'✉ ':'')+spec[0]),el('small',spec[1].slice(0,85)+(spec[1].length>85?'…':'')));panel.append(b);
    }
   }
   root.replaceChildren(panel);root.scrollTop=oldScroll;

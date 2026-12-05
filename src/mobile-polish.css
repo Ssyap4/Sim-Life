@@ -622,3 +622,15 @@
 .work-mail-effect[data-effect=positive]{color:#285c38;background:#dcebdc;}
 .work-mail-effect[data-effect=negative]{color:#963d42;background:#f5e1e2;}
 .work-mail-empty{padding:10px;color:#627969;}
+
+/* Thread context and real offer preview. */
+#app .work-mailbox .work-mail-tabs button,#app .work-mailbox .work-mail-back{border-radius:10px;border:1px solid #c8d8ca;background:#f8faf5;color:#365543;font-weight:650;}
+#app .work-mailbox .work-mail-tabs button[aria-pressed=true]{background:#dcebdd;border-color:#80aa8a;color:#29553a;}
+#app .work-mailbox .work-mail-back{text-align:left;padding:7px 12px;}
+#app .work-mailbox .work-mail-detail{margin:0;padding:9px;gap:8px;}
+#app .work-mailbox .work-mail-detail h3{font-size:15px;}
+.work-thread-history,.work-offer-card{display:grid;gap:7px;min-width:0;padding:8px;border:1px solid #c6dacb;border-radius:10px;background:#edf3e9;}
+.work-thread-history summary{min-height:44px;display:flex;align-items:center;font-size:13px;font-weight:650;cursor:pointer;color:#365543;}
+.work-thread-history[open]>*+*{margin-top:7px;}
+.work-offer-card strong{font-size:13px;}
+.work-offer-card button{width:100%;}
