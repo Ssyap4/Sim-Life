@@ -9,7 +9,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        mode: [cabana, stones, aroma]
+        mode: [breakfast]
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

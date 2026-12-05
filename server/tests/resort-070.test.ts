@@ -256,3 +256,16 @@ test('all seven premium dishes buy and cook exactly two servings without duplica
   assert.equal(s.money,before-RESORT_GRILL[item].price);assert.equal(s.world.resort?.cooked?.[item],0);assert.ok(validWorld(s.world));assert.equal(localActivity(s,'vlad',`resortEat-${item}`,table.id).ok,false);
  }
 });
+
+test('floating breakfast uses the included morning entitlement, distinct trays and atomic pair surcharge',()=>{
+ let s=trip();s.clock.minute=490;const st=stationById('resort','resort-pool')!,terrace=stationById('resort','resort-terrace')!;
+ for(const role of ['vlad','alina'] as const)Object.assign(s.characters[role],approachFor(st,role),{energy:20,hunger:5});
+ const before=s.money,cmd={type:'together' as const,action:'resortFloatingBreakfastTogether'};
+ assert.equal(planTask({type:'local_activity',station:st.id,action:'resortFloatingBreakfast'})?.durationMs,90000);
+ assert.ok(cooperationDenial({...s,money:1899},'vlad',cmd));
+ assert.equal(localActivity({...s,money:949},'vlad','resortFloatingBreakfast',st.id).ok,false);
+ const homes=pairScenes(s,'vlad',cmd);assert.ok(homes);assert.notEqual(homes.vlad.furniturePose?.x,homes.alina.furniturePose?.x);
+ const result=completeTogether(s,'vlad',cmd,['vlad','alina'],0,homes);assert.ok(result.ok);s=result.state;assert.equal(s.money,before-1900);
+ for(const role of ['vlad','alina'] as const){assert.equal(s.characters[role].hunger,100);assert.equal(s.characters[role].energy,32);assert.equal(localActivity(s,role,'resortFloatingBreakfast',st.id).ok,false);Object.assign(s.characters[role],approachFor(terrace,role));assert.equal(localActivity(s,role,'resortBreakfast',terrace.id).ok,false);}
+ assert.ok(validWorld(s.world));assert.ok(isResortWaterAction('resortFloatingBreakfast'));
+});

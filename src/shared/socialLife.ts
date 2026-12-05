@@ -66,7 +66,7 @@ import { furnitureUseLocation,diningLocation,sofaFacesTv,hasHomeTvSeat } from '.
 import {CONSOLE_GAMES,consoleLibrary} from './consoleCatalog';
 import {consolePlayError} from './consoleAccess';
 import {petAway} from './grooming';
-import {RESORT_MEDIA,RESORT_PAIR_REST,resortPairRest,isResortCraft,resortSwimDenial,resortMedia,resortAccess,isResortMassage,RESORT_MASSAGES} from './resort';
+import {RESORT_MEDIA,RESORT_PAIR_REST,resortPairRest,isResortCraft,resortSwimDenial,resortMedia,resortAccess,isResortMassage,RESORT_MASSAGES,resortFloatingDenial,RESORT_FLOAT_BREAKFAST} from './resort';
 import {VENUE_GAMES,isVenueGame,venueDenial} from './venue';
 export type PairMotion = 'resortMedia' | 'venueManual' | 'venue' | 'gift'|'sofaMassage'|'console' | 'talk'|'listen'|'explain'|'laugh'|'shoulder'|'hug'|'closeHug'|'kiss'|'cheek'|'hands'|'hair'|
   'slowDance'|'dance'|'highFive'|'cuddle'|'sofaLean'|'sofaHands'|'sofaKiss'|'sofaHug'|'bedRest'|'breakfastReceive'|'breakfastServe'|'teaTogether'|'yardHookah'|'musicTogether'|'sitTalk'|'cook'|'prep'|'grill'|'eat'|'serve'|'wash'|'unpack'|'read'|'watch'|'pet'|'feed'|'stroll'|'chess'|'badminton'|'leisure';
@@ -423,7 +423,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
     const meal=snowActivity(d.action).meal,service=meal?snowMeal(state):undefined;
     return meal&&(!service?.served||service.meal!==meal||service.remaining.length!==2)?'Обе порции должны быть на столе':undefined;
   }
-  if(name==='resortRelax'){const d=resortPairRest(a.id);if(individual||!d||!resortAccess(state,from)||!resortAccess(state,to))return 'Нужны два гостя с действующей арендой';if(isResortMassage(d.action)&&state.money<RESORT_MASSAGES[d.action].price*2)return 'Недостаточно денег на парный массаж';if(isResortCraft(d.action))return resortSwimDenial(state,from,true)??resortSwimDenial(state,to,true);return undefined;}
+  if(name==='resortRelax'){const d=resortPairRest(a.id);if(individual||!d||!resortAccess(state,from)||!resortAccess(state,to))return 'Нужны два гостя с действующей арендой';if(d.action==='resortFloatingBreakfast')return resortFloatingDenial(state,from)??resortFloatingDenial(state,to)??(state.money<RESORT_FLOAT_BREAKFAST.price*2?'Недостаточно денег на два подноса':undefined);if(isResortMassage(d.action)&&state.money<RESORT_MASSAGES[d.action].price*2)return 'Недостаточно денег на парный массаж';if(isResortCraft(d.action))return resortSwimDenial(state,from,true)??resortSwimDenial(state,to,true);return undefined;}
   if(name==='resortMedia')return !individual&&resortMedia(a.id)?.paired&&resortAccess(state,from)&&resortAccess(state,to)?undefined:'Нужны два гостя с действующей арендой';
   if(name==='lakeTalk')return !individual&&lakeTalkStation(state,from)?undefined:'Оба игрока должны быть рядом с одним горящим костром';
   if(name==='venue')return isVenueGame(a.id)?venueDenial(state,a.id,individual):'Неизвестная игра';

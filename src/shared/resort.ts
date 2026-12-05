@@ -35,8 +35,9 @@ export function consumeResortPetPortion(v:Pick<ResortVisit,'pets'|'petSupplies'>
 }
 export const RESORT_TREE_GROUPS=[[[ -18,-11],[-18,-6],[-18,1],[-18,6],[-18,13],[-10,15],[-4,15],[8,15],[16,16],[21,10],[18,-9],[16,-14],[8,-14],[6.9,-15.8]],[[7.8,-11.2],[10,-13],[12,-12],[15,-11],[17,-6],[19,4],[-18,-14],[-17,14],[4,16],[11,16],[15,16],[21,14]]] as const;
 export const RESORT_PATH_LIGHTS=[[-13,5],[-5.25,4.35],[-2,11],[5,11],[9,12],[17,7],[6,-7]] as const;
-export const RESORT_WATER_ACTIONS=['resortPool','resortLake','resortJacuzzi','resortShower','resortBath','resortTub','resortSauna','resortSup','resortCatamaran'] as const;
-export function isResortWaterAction(a:unknown){return isResortMassage(a)||a==='resortCabana'||RESORT_WATER_ACTIONS.some(id=>id===a)||typeof a==='string'&&(a.startsWith('resortTubDrink-')||a.startsWith('resortJacuzziDrink-'))&&isResortAction(a);}
+export const RESORT_FLOAT_BREAKFAST={price:950,seconds:90,seatTop:.18,seatZ:4.65,trayZ:5.25,offset:.88,trayWidth:.78,trayDepth:.54} as const;
+export const RESORT_WATER_ACTIONS=['resortFloatingBreakfast','resortPool','resortLake','resortJacuzzi','resortShower','resortBath','resortTub','resortSauna','resortSup','resortCatamaran'] as const;
+export function isResortWaterAction(a:unknown){return isResortMassage(a)||resortRestBase(a)==='resortCabana'||RESORT_WATER_ACTIONS.some(id=>id===a)||typeof a==='string'&&(a.startsWith('resortTubDrink-')||a.startsWith('resortJacuzziDrink-'))&&isResortAction(a);}
 export const RESORT_FLOOR={minX:-20,maxX:22,minZ:-17,maxZ:19};
 // One source for visible water, shoreline, path clearance and activity anchors.
 export const RESORT_WATER={
@@ -49,6 +50,7 @@ const RESORT_BASE_ACTIONS={
  resortBreakfast:{name:'Позавтракать на веранде',facility:'terrace',seconds:40,meal:'breakfast'},
  resortLunch:{name:'Пообедать на веранде',facility:'terrace',seconds:45,meal:'lunch'},
  resortDinner:{name:'Поужинать на веранде',facility:'terrace',seconds:50,meal:'dinner'},
+ resortFloatingBreakfast:{name:'Плавающий завтрак · 950 ₽',facility:'pool',seconds:RESORT_FLOAT_BREAKFAST.seconds,meal:'breakfast'},
  resortPool:{name:'Поплавать в бассейне',facility:'pool',seconds:60},
  resortJacuzzi:{name:'Отдохнуть в джакузи',facility:'jacuzzi',seconds:60},
  resortSup:{name:'Покататься на САПе',facility:'lake',seconds:95},
@@ -88,6 +90,7 @@ export const RESORT_ACTIONS:Record<ResortAction,ResortActionDef>={...RESORT_BASE
 export const RESORT_MASSAGES={resortMassage:{price:2400,comfort:40,mood:25,energy:18},resortStones:{price:3200,comfort:50,mood:28,energy:22},resortAroma:{price:2900,comfort:42,mood:35,energy:20}} as const;
 export function isResortMassage(a:unknown):a is keyof typeof RESORT_MASSAGES{return typeof a==='string'&&Object.hasOwn(RESORT_MASSAGES,a);}
 export const RESORT_PAIR_REST={
+ resortFloatingBreakfastTogether:{action:'resortFloatingBreakfast',station:'resort-pool',name:'Плавающий завтрак вдвоём · 1 900 ₽',seconds:RESORT_FLOAT_BREAKFAST.seconds},
  resortCabanaTogether:{action:'resortCabana',station:'resort-cabana',name:'Отдыхать вдвоём под навесом',seconds:45},
  resortMassageTogether:{action:'resortMassage',station:'resort-massage',name:'Парный массаж · 4 800 ₽',seconds:150},
  resortStonesTogether:{action:'resortStones',station:'resort-massage',name:'Парный массаж горячими камнями · 6 400 ₽',seconds:180},
@@ -108,7 +111,7 @@ export const RESORT_MASSAGE_TABLE={offset:.91,top:.825,length:2.12,width:.90} as
 /** Visual origins are calibrated against the actual skinned meshes, not navigation roots. */
 export function resortLieAnchor(center:{x:number;z:number},role:CharacterId,action:string){const side=role==='vlad'?-1:1,adjust=role==='alina'?.020:0;if(isResortMassage(action))return {x:center.x+side*RESORT_MASSAGE_TABLE.offset,y:role==='alina'?1.035:1.06,z:center.z+.98,yaw:Math.PI};const cabana=action==='resortCabana';return {x:center.x+side*(cabana?RESORT_CABANA.offset:RESORT_LOUNGER_SEAT.offset),y:(cabana?.78:.68)+adjust,z:center.z+.99,yaw:0};}
 export const RESORT_SAUNA_SEAT={top:.67,z:-.70,footTop:.39,footZ:.57} as const;
-export function resortRelaxSeat(center:{x:number;z:number},role:CharacterId,action:string){const {x,z}=center,side=role==='vlad'?-1:1;return action==='resortLounger'||action==='resortCabana'||isResortMassage(action)?resortLieAnchor(center,role,action):action==='resortRest'?{x:x+side*.8,y:.02,z:z+1.12,yaw:Math.PI}:action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0}:{x:x+side*(action==='resortTub'?.56:.8),y:.02,z:z+(action==='resortSauna'?RESORT_SAUNA_SEAT.z:action==='resortTub'?-.43:-.7),yaw:0};}
+export function resortRelaxSeat(center:{x:number;z:number},role:CharacterId,action:string){const {x,z}=center,side=role==='vlad'?-1:1;return action==='resortFloatingBreakfast'?{x:RESORT_WATER.pool.x+side*RESORT_FLOAT_BREAKFAST.offset,y:RESORT_FLOAT_BREAKFAST.seatTop,z:RESORT_FLOAT_BREAKFAST.seatZ,yaw:0}:action==='resortLounger'||action==='resortCabana'||isResortMassage(action)?resortLieAnchor(center,role,action):action==='resortRest'?{x:x+side*.8,y:.02,z:z+1.12,yaw:Math.PI}:action==='resortDining'?{x:x+side*.65,y:.02,z:z+.86,yaw:Math.PI}:action==='resortSwing'?{x:x+side*.57,y:.15,z,yaw:0}:{x:x+side*(action==='resortTub'?.56:.8),y:.02,z:z+(action==='resortSauna'?RESORT_SAUNA_SEAT.z:action==='resortTub'?-.43:-.7),yaw:0};}
 export type ResortPairRest=keyof typeof RESORT_PAIR_REST;
 export function resortPairRest(id:unknown){return typeof id==='string'&&Object.hasOwn(RESORT_PAIR_REST,id)?RESORT_PAIR_REST[id as ResortPairRest]:undefined;}
 export type ResortFoodRefreshment='resortBreakfast'|'resortLunch'|'resortDinner'|GrillEatAction|IndoorEatAction|CabanaEatAction;
@@ -149,6 +152,7 @@ export function validResort(v:unknown):v is ResortVisit{
 export function resortAccess(s:GameState,r:CharacterId){const v=s.world.resort,n=gameMinutes(s.clock);return !!v&&v.guests.includes(r)&&s.world.places[r]==='resort'&&n>=v.from&&n<v.until;}
 export function resortService(s:GameState){const v=s.world.resort,n=gameMinutes(s.clock);if(!v||n<v.from||n>=v.until)return;const day=Math.floor(n/1440);for(const meal of Object.keys(RESORT_MEALS) as ResortMeal[]){const d=RESORT_MEALS[meal],start=Math.max(v.from,day*1440+d.start),end=Math.min(v.until,day*1440+d.end),delivery=start+6;if(n<start||n>=end||delivery>=end)continue;const key=day+':'+meal;return {meal,key,delivery,progress:Math.min(1,(n-start)/6),served:n>=delivery,remaining:v.guests.filter(r=>!v.eaten[r]?.includes(key))};}}
 export function resortMealKey(s:GameState,r:CharacterId,meal:ResortMeal){if(!resortAccess(s,r))return;const service=resortService(s);return service?.meal===meal&&service.served&&service.remaining.includes(r)?service.key:undefined;}
+export function resortFloatingDenial(s:GameState,role:CharacterId){return !resortMealKey(s,role,'breakfast')?'Завтрак сейчас недоступен или уже получен':s.money<RESORT_FLOAT_BREAKFAST.price?'Недостаточно денег на подачу в бассейн':undefined;}
 export function resortAlcoholCount(s:GameState,r:CharacterId){const b=s.world.resort?.bar?.[r],d=s.dailyAlcohol?.[r];return Math.max(b?.day===s.clock.day?b.alcohol:0,d?.day===s.clock.day?d.count:0);}
 export type ResortCommand={type:'resort_trip';pass:ResortPass;pets?:boolean;solo?:boolean}|{type:'resort_buy_meat';item:ResortGrill};
 export function resortSwimDenial(s:GameState,role:CharacterId,lake:boolean){if(lake&&weatherAt(s.clock).temp<12)return 'Для купания в озере слишком холодно';if(s.characters[role].energy<(lake?20:15))return 'Недостаточно сил для плавания';}
