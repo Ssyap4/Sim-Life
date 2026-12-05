@@ -4,6 +4,7 @@ import {storeWinterDecor} from '../src/shared/holidayDecor124';
 import type {WorkBreakEvent} from '../src/shared/workContext';
 import {careBonuses} from '../src/shared/vanity';
 import {advanceWorkMessages} from '../src/shared/workMessages';
+import {advanceContactInbox} from '../src/shared/contactInbox125';
 import {advanceSalonInbox} from '../src/shared/salonInbox';
 import {advanceSalonStaff} from '../src/shared/salonStaff';
 import {
@@ -69,7 +70,7 @@ export function advanceLife(source: GameState, gameMinutes: number,
     }
   }
   if(online.length){advanceVacuum(state,gameMinutes);advanceCleaning(state,gameMinutes);advanceSpeakers(state);}
-  if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);advanceWorkMessages(state,online);}
+  if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);advanceWorkMessages(state,online);advanceContactInbox(state,online);}
   advanceBond(state,source,gameMinutes,bondAvailable);
   storeWinterDecor(state,source.clock.day);
   protectNeeds(state);

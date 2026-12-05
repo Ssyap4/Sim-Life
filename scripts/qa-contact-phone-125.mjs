@@ -11,7 +11,7 @@ import {startServer} from '../server/server.ts';
 const dir=mkdtempSync(join(tmpdir(),'contacts125-')),out='/tmp/simourhome-125-contacts';mkdirSync(out,{recursive:true});
 let server,browser;const errors=[];
 try{
- const s=initialState();s.autonomy={vlad:'off',alina:'off'};s.money=100000;s.pets.verdell.satiety=20;
+ const s=initialState();s.autonomy={vlad:'off',alina:'off'};s.money=100000;s.pets.verdell.satiety=20;s.contactInbox.items.alina.push({id:1,at:480,contact:'alinaMom',channel:'call',scenario:2,status:'new'});s.contactInbox.nextId=2;s.contactInbox.lastAt.alina=480;
  const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
@@ -24,8 +24,8 @@ try{
  await v.close();
  const a=await login('alina',320,568);await open(a);assert.equal(await a.locator('[data-contact-id]').first().getAttribute('data-contact-id'),'alisa');await shot(a,'alina-contacts');
  await a.locator('[data-contact-id=alinaMom]').click();await a.locator('[data-contact-topic=dog]').click();await a.locator('.contact-bubble.theirs').waitFor();assert.match(await a.locator('.contact-bubble.theirs').textContent(),/проголодался/);await shot(a,'mom-verdell-sms');
- await a.locator('[data-contact-channel=call]').click();await a.locator('[data-contact-topic=support]').click();await a.locator('.contact-bubble.theirs').waitFor();await shot(a,'mom-call');
- assert.equal(contactHistory(files.load(),'alina','alinaMom').length,2);assert.equal(contactHistory(files.load(),'alina','kuzya').length,0);
+ await a.locator('[data-contact-channel=call]').click();await a.locator('[data-incoming-contact]').waitFor();await shot(a,'mom-incoming-call');await a.locator('[data-contact-reply="0"]').click();await a.locator('[data-incoming-contact]').waitFor({state:'hidden'});assert.match(await a.locator('.contact-bubble.theirs').last().textContent(),/Выберем блюдо/);await shot(a,'mom-incoming-reply');await a.locator('[data-contact-topic=support]').click();await a.locator('.contact-bubble.theirs').last().waitFor();await a.waitForFunction(()=>document.querySelectorAll('.contact-bubble.theirs').length===3);await shot(a,'mom-call');
+ assert.equal(contactHistory(files.load(),'alina','alinaMom').length,2);assert.equal(files.load().contactInbox.items.alina[0].status,'answered');assert.equal(contactHistory(files.load(),'alina','kuzya').length,0);
  await a.locator('[data-phone-back]').click();assert.equal(await a.locator('[data-contact-id]').count(),8);
  await a.locator('[data-contact-id=alinaMom]').click();await a.locator('.contact-bubble.theirs').waitFor();assert.match(await a.locator('.contact-bubble.theirs').textContent(),/проголодался/);
  assert.deepEqual(errors,[]);console.log('CONTACT_PHONE_REAL_CLIENTS_OK');

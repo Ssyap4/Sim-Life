@@ -1,23 +1,25 @@
 import {contactProfile,initialCloseContacts,type CloseContactId} from './shared/closeContacts125';
 import {CONTACT_TOPICS,contactHistory,orderedContacts,type ContactCommand,type ContactChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
+import {contactInbox,incomingContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
 import {clockAt,clockLabel} from './shared/life';
 
-export function createContactPhone(root:HTMLElement,send:(c:ContactCommand)=>boolean){
+export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand)=>boolean){
  let selected:CloseContactId|undefined,channel:ContactChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='';
  const panel=document.createElement('section');panel.className='close-contact-phone';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
  const button=(text:string,fn:()=>void,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
  const draw=()=>{
   if(!state)return;
-  const s=state,bonds=(s.closeContacts??initialCloseContacts()).bonds;
+  const s=state,bonds=(s.closeContacts??initialCloseContacts()).bonds,inbox=contactInbox(s).items[role],unread=unreadContacts(s,role);
   panel.replaceChildren();
   if(!selected){
    panel.append(el('h3','Контакты'),el('p','Близкие люди · личные сообщения и звонки','contact-subtitle'));
+   if(unread.length){const latest=unread.at(-1)!;const card=button('',()=>{selected=latest.contact;channel=latest.channel;key='';draw();},'contact-incoming-preview');card.append(el('strong',unread.length+' · '+(latest.status==='missed'?'Пропущенный звонок':latest.channel==='call'?'Входящий звонок':'Новое СМС')),el('span',contactProfile(latest.contact).name+' · '+incomingContent(latest).text));panel.append(card);}
    for(const id of orderedContacts(role)){
     const p=contactProfile(id),b=button('',()=>{selected=id;channel='sms';key='';draw();},'contact-list-item');
     b.dataset.contactId=id;
-    b.append(el('span',p.name[0],'contact-avatar'),el('strong',p.name),el('small',(p.kind==='family'?(role==='alina'?'Мама':'Тёща'):p.circle===role?'Близкий друг':'Друг семьи')+' · '+bonds[id][role].closeness+'%'));
+    const count=unread.filter(e=>e.contact===id).length;b.append(el('span',p.name[0],'contact-avatar'),el('strong',p.name+(count?' · '+count:'')),el('small',(p.kind==='family'?(role==='alina'?'Мама':'Тёща'):p.circle===role?'Близкий друг':'Друг семьи')+' · '+bonds[id][role].closeness+'%'));
     panel.append(b);
    }
   }else{
@@ -30,14 +32,26 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand)=>boo
    const history=el('div','','contact-history');
    history.setAttribute('role','log');
    const entries=contactHistory(s,role,id).filter(e=>e.channel===channel).slice(-20);
-   if(!entries.length)history.append(el('p',channel==='sms'?'Начни переписку с выбранной темы.':'Выбери тему разговора.','contact-subtitle'));
-   for(const e of entries){history.append(el('div',e.question,'contact-bubble mine'),el('div',e.reply,'contact-bubble theirs'),el('small',clockLabel(clockAt(e.at)),'contact-time'));}
-   panel.append(history,el('h4','О чём поговорим?'));
+   const received=inbox.filter(e=>e.contact===id&&e.channel===channel).slice(-12);
+   if(!entries.length&&!received.length)history.append(el('p',channel==='sms'?'Начни переписку с выбранной темы.':'Выбери тему разговора.','contact-subtitle'));
+   const timeline=[...entries.map(e=>({at:e.at,kind:'out' as const,e})),...received.map(e=>({at:e.at,kind:'in' as const,e}))].sort((a,b)=>a.at-b.at);
+   for(const item of timeline){const e=item.e;if(item.kind==='out'){const out=item.e;history.append(el('div',out.question,'contact-bubble mine'),el('div',out.reply,'contact-bubble theirs'),el('small',clockLabel(clockAt(out.at)),'contact-time'));continue;}
+    const incoming=item.e,prompt=incomingContent(incoming);history.append(el('div',prompt.text,'contact-bubble theirs'),el('small',clockLabel(clockAt(e.at))+(incoming.status==='missed'?' · Пропущен':incoming.status==='new'?' · Новое':''),'contact-time'));
+    if(incoming.status==='answered'&&incoming.choice!==undefined){const branch=prompt.branches[incoming.choice];history.append(el('div',branch[0],'contact-bubble mine'),el('div',branch[1],'contact-bubble theirs'));}
+    else if(incoming.status==='declined')history.append(el('small','Разговор завершён','contact-time'));
+   }
+   panel.append(history);
+   const pending=received.find(e=>e.status==='new'||e.status==='read'||e.status==='missed');
+   if(pending){const p=incomingContent(pending),card=el('section','','contact-reply-card');card.dataset.incomingContact=String(pending.id);card.append(el('strong',pending.status==='missed'?'Пропущенный звонок':channel==='call'?'Входящий разговор':'Ответить на сообщение'),el('p',p.text));
+    p.branches.forEach((b,i)=>{const option=button(b[0],()=>send({type:'contact_incoming_reply',id:pending.id,choice:i}));option.dataset.contactReply=String(i);card.append(option);});
+    const dismiss=button(channel==='call'?'Завершить разговор':'Оставить без ответа',()=>send({type:'contact_incoming_decline',id:pending.id}));dismiss.dataset.contactDecline='';card.append(dismiss);panel.append(card);
+   }
+   panel.append(el('h4','О чём поговорим?'));
    const options=el('div','','contact-topics');
    for(const t of CONTACT_TOPICS[id]){const b=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id}));b.dataset.contactTopic=t.id;options.append(b);}
    panel.append(options);history.scrollTop=history.scrollHeight;
   }
   if(panel.parentElement!==root)root.replaceChildren(panel);
  };
- return {reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
+ return {reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
 }

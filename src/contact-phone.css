@@ -15,3 +15,18 @@
 .contact-time{align-self:flex-start;}
 .contact-topics{display:grid;gap:6px;}
 .contact-topics button{min-height:42px;white-space:normal;text-align:left;font-size:13px;line-height:1.3;}
+
+#app .close-contact-phone button{border:1px solid #d2e0d4;border-radius:12px;background:#fff;color:#294936;padding:10px;font:inherit;line-height:1.35;box-shadow:none;}
+#app .close-contact-phone .contact-list-item{padding:9px 10px;background:#f8fbf7;border:1px solid #dce7da;}
+#app .close-contact-phone .contact-list-item strong{font-size:14px;}
+#app .close-contact-phone .contact-list-item small{font-size:11px;color:#53695a;}
+#app .close-contact-phone .contact-tabs button{font-weight:600;}
+#app .close-contact-phone .contact-tabs button[aria-pressed=true]{background:#356247;color:#fff;border-color:#356247;}
+#app .close-contact-phone .contact-topics button{font-size:13px;text-align:left;}
+#app .close-contact-phone .contact-incoming-preview{display:grid;text-align:left;gap:5px;background:#e4efdf;border-color:#b9d1b3;}
+.contact-incoming-preview span{font-size:12px;}
+.contact-reply-card{display:grid;gap:7px;background:#e6eee2;border:1px solid #c9dbc6;border-radius:13px;padding:10px;}
+.contact-reply-card p{font-size:13px;line-height:1.4;}
+#app .contact-reply-card button{text-align:left;font-size:13px;min-height:40px;}
+#app .contact-reply-card button[data-contact-decline]{background:transparent;color:#617265;}
+@media(max-width:350px){.contact-list-item{min-height:54px}.contact-history{max-height:160px}.close-contact-phone{gap:7px}}

@@ -4,6 +4,7 @@ import {emptyWorkMessages} from './workMessages';
 import {initialFamilyLife} from './familyLife';
 import {initialCloseContacts,type CloseContactState} from './closeContacts125';
 import {initialContactMailbox,type ContactMailbox} from './contactPhone125';
+import {initialContactInbox,type ContactInbox} from './contactInbox125';
 import { initialRelationship, type Relationship, type SocialCommand, type SocialIntent, type SocialOffer, type SocialPhase } from './socialLife';
 import { INITIAL_AUTONOMY, type AutonomyMode, type AutonomySettings } from './autonomy';
 import { initialEducation, type EducationCommand, type EducationState } from './education';
@@ -105,6 +106,7 @@ export interface GameState {
   familyLife?:import('./familyLife').FamilyLifeState;
   closeContacts?:CloseContactState;
   contactMailbox?:ContactMailbox;
+  contactInbox?:ContactInbox;
   shiftDays: Record<CharacterId, number>;
   activeShifts: Partial<Record<CharacterId, ShiftAssignment>>;
   pets: PetFamily;
@@ -261,6 +263,7 @@ export type ClientPacket = import('./mealPlanning').MealPlanCommand | import('./
   | import('./familyMessages').MessageCommand
   | import('./workMessages').WorkMessageCommand
   | import('./contactPhone125').ContactCommand
+  | import('./contactInbox125').IncomingContactCommand
   | { type: 'food_favorite'; kind:import('./foodTastes').TasteKind; item:string; enabled:boolean }
   | { type: 'computer_favorite'; game: ComputerGameId; enabled: boolean }
   | { type: 'buy'; item: import('./food').IngredientId }
@@ -344,7 +347,7 @@ export function initialState(): GameState {
     billing: initialServices(gameMinutes(INITIAL_CLOCK)),
     pantry: { ...EMPTY_PANTRY, eggs: 4, bread: 3 }, meals: { ...EMPTY_MEALS },
     takeout: { ...EMPTY_TAKEOUT }, readyFood: [], dirtyDishes: { ...EMPTY_DIRTY_DISHES },
-    ledger: [], mealPlan:{version:0,lines:[]}, weekends:{version:0}, familyLife:initialFamilyLife(), closeContacts:initialCloseContacts(), contactMailbox:initialContactMailbox(), savings: initialFamilyBudget(INITIAL_CLOCK), shiftDays: { vlad: 0, alina: 0 }, activeShifts: {},
+    ledger: [], mealPlan:{version:0,lines:[]}, weekends:{version:0}, familyLife:initialFamilyLife(), closeContacts:initialCloseContacts(), contactMailbox:initialContactMailbox(), contactInbox:initialContactInbox(), savings: initialFamilyBudget(INITIAL_CLOCK), shiftDays: { vlad: 0, alina: 0 }, activeShifts: {},
     readBooks: { vlad: [], alina: [] }, coffeeDaily: newCoffeeDaily(), education: initialEducation(), careers: initialCareers(), flagship: initialFlagship(),
     computerLibrary: initialComputerLibrary(), relationship: initialRelationship(), autonomy: { ...INITIAL_AUTONOMY }, dailyHistory: {}, personalCollections: {}, foodTastes: {},
     pets: structuredClone(INITIAL_PETS), petFood: { ...INITIAL_PET_FOOD }, petBowls: { ...INITIAL_PET_BOWLS },

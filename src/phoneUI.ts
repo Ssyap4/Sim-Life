@@ -5,6 +5,7 @@ import type {AlbumCommand} from './shared/familyAlbum';
 import {createFamilyMessageUI} from './familyMessageUI';
 import {createContactPhone} from './contactPhoneUI';
 import type {ContactCommand} from './shared/contactPhone125';
+import type {IncomingContactCommand} from './shared/contactInbox125';
 import {createWorkMessageUI} from './workMessageUI';
 import {unreadWorkMessages,type WorkMessageCommand} from './shared/workMessages';
 import {unreadMessages,type MessageCommand} from './shared/familyMessages';
@@ -68,7 +69,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   travelToCenter: () => boolean, sendCareer: (command: CareerCommand) => boolean, vote: (enabled: boolean) => boolean,
   social: {suggest:(group:SocialGroup,id?:string,item?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
   openFurnishing:()=>void, setAutonomy:(mode:AutonomyMode)=>boolean,
-  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand|CleaningCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand|WorkMessageCommand|ContactCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
+  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand|CleaningCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand|WorkMessageCommand|ContactCommand|IncomingContactCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
     <header class="phone-header">
       <button type="button" data-phone-back aria-label="Назад" hidden>‹</button>
@@ -636,6 +637,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     photoDraft(jpeg:string){const view=read();if(view){album.draft(jpeg,view.role);show('album');}},
     albumImage:(id:string,jpeg:string)=>album.receive(id,jpeg),
     albumError:(reason:string,id?:string)=>album.reject(reason,id),
+    contactsOpen:()=>app==='contacts'&&!root.hidden,
     messagingOpen:()=>app==='messages'&&!root.hidden,
     messageRejected:()=>{chat.reject();workChat.reject();},workMessagingOpen:()=>!root.hidden&&(app==='workSms'||app==='workMail'),
     refreshRelationship() { if(app==='relationship')refresh(); },

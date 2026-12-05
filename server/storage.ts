@@ -15,6 +15,7 @@ import {validDailyHistory} from '../src/shared/dailyRoutine';
 import {validFamilyLife,initialFamilyLife} from '../src/shared/familyLife';
 import {validCloseContacts,initialCloseContacts} from '../src/shared/closeContacts125';
 import {validContactMailbox,initialContactMailbox} from '../src/shared/contactPhone125';
+import {validContactInbox,initialContactInbox} from '../src/shared/contactInbox125';
 import {validMealPlan,initialMealPlan} from '../src/shared/mealPlanning';
 import {validWeekendState,initialWeekends} from "../src/shared/weekends";
 import {validSalon} from '../src/shared/salon';
@@ -126,6 +127,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.familyLife!==undefined&&!validFamilyLife(state.familyLife))return false;
   if(state.closeContacts!==undefined&&!validCloseContacts(state.closeContacts))return false;
   if(state.contactMailbox!==undefined&&!validContactMailbox(state.contactMailbox))return false;
+  if(state.contactInbox!==undefined&&!validContactInbox(state.contactInbox))return false;
   if(state.speakers!==undefined&&!validSpeakers(state.speakers))return false;
   if(state.vacuum!==undefined&&!validVacuum(state.vacuum))return false;
   if(state.vanity!==undefined&&!validVanity(state.vanity))return false;
@@ -617,6 +619,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         familyLife:data.familyLife??initialFamilyLife(),
         closeContacts:data.closeContacts??initialCloseContacts(),
         contactMailbox:data.contactMailbox??initialContactMailbox(),
+        contactInbox:data.contactInbox??initialContactInbox(),
         savings: restoreFamilyBudget(data.savings, { ...INITIAL_CLOCK,...data.clock }, data.ledger ?? []),
         shiftDays: Object.assign({ vlad: 0, alina: 0 }, data.shiftDays),
         activeShifts: { ...data.activeShifts },

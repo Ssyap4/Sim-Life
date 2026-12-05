@@ -77,6 +77,7 @@ import {openAlbum} from './familyAlbum';
 import {markMedia} from '../src/shared/mediaLibrary';
 import {applyFamilyMessage} from '../src/shared/familyMessages';
 import {applyContactExchange} from '../src/shared/contactPhone125';
+import {applyIncomingContact} from '../src/shared/contactInbox125';
 import {applyWorkMessage} from '../src/shared/workMessages';
 import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
@@ -1567,6 +1568,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
+      }
+      if(message.type==='contact_incoming_read'||message.type==='contact_incoming_reply'||message.type==='contact_incoming_decline'){
+        const result=applyIncomingContact(state,role,message);
+        if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;
       }
       if(message.type==='contact_exchange'){
         const result=applyContactExchange(state,role,message);

@@ -90,6 +90,8 @@ import './family-life.css';
 import './mobile-refinement-062.css';
 import './phone-launcher.css';
 import './contact-phone.css';
+import {unreadContacts,incomingContent} from './shared/contactInbox125';
+import {contactProfile} from './shared/closeContacts125';
 import './mobile-ui-readability.css';
 import './premium-entry-icons.css';
 import './needs-117.css';
@@ -1325,6 +1327,7 @@ const net = new LiveConnection({
     render(true);showToday(household);
     if(reconnecting){notifications.resolve('disconnect');notify('Связь восстановлена',{title:'Снова вместе',kind:'success',key:'reconnect'});}
     const unread=unreadMessages(household,role);if(unread.length)notify('Непрочитанных: '+unread.length,{title:'Семейная переписка',target:'messages',key:'family-message'});
+    const contactUnread=unreadContacts(household,role);if(contactUnread.length)notify('Новых сообщений и звонков: '+contactUnread.length,{title:'Близкие',target:'contacts',key:'contact-inbox'});
     for(const channel of ['sms','mail'] as const){const unread=unreadWorkMessages(household,role,channel);if(unread.length)notify('Непрочитанных: '+unread.length,{title:channel==='sms'?'Рабочие СМС':'Рабочая почта',target:channel==='sms'?'workSms':'workMail',key:'work-message:'+channel});}
   },
   onAlbumImage(id,jpeg){phone.albumImage(id,jpeg);},
@@ -1345,11 +1348,13 @@ const net = new LiveConnection({
       const healthMessages:string[]=[];
       if(state&&active){const before=humanHealth(state,active).illness,after=humanHealth(household,active).illness;if(!before&&after)healthMessages.push('Недомогание · открой «Добрый доктор»');else if(before&&!after)healthMessages.push('Ты выздоровел(а)!');for(const id of PET_IDS){const old=petHealth(state,id).illness,next=petHealth(household,id).illness;if(!old&&next)healthMessages.push(PETS[id].name+' плохо себя чувствует');else if(old&&!next)healthMessages.push(PETS[id].name+' выздоровел');}}
       const incoming=active?unreadMessages(household,active).filter(x=>x.id>=(state?.familyMessages?.nextId??1)):[];
+      const contactIncoming=active?unreadContacts(household,active).filter(e=>e.id>=(state?.contactInbox?.nextId??1)):[];
       const workIncoming=active?unreadWorkMessages(household,active).filter(m=>m.id>=(state?workMailbox(state,active!).nextId:1)):[];
       state = household;
       if(active&&household.world.places[active]!=='home')closeCatPlay();
       render();
       if(incoming.length&&!phone.messagingOpen()){const last=incoming.at(-1)!;notify(last.text.slice(0,100),{title:'Сообщение · '+names[last.from],target:'messages',key:'family-message:'+last.id});}
+      for(const e of contactIncoming)if(!phone.contactsOpen())notify(incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id});
       for(const m of workIncoming)if(!phone.workMessagingOpen())notify(workContent(m)[0],{title:m.name,target:m.channel==='sms'?'workSms':'workMail',key:'work-message:'+m.channel+':'+m.id});
       for(const notice of [...achievements,...purchases])notifications.push(notice);
       if(partnerRide)notifications.push(partnerRide);
