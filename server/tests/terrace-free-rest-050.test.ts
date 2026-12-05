@@ -247,3 +247,28 @@ test('routed resort rest validates the destination before starting from elsewher
   r.advance(120000);assert.ok(r.s.busy('vlad'));r.finish('vlad');assert.ok(!r.s.busy('vlad'));
  }finally{r.s.dispose();}
 });
+
+test('resort terrace breakfast, conversation, another serving and coffee retain the same seat',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.clock.minute=490;state.world.resort={pass:'night',from:480,until:1920,guests:['vlad','alina'],eaten:{},cooked:{pork:2}};state.world.carDriver='vlad';const st=stationById('resort','resort-terrace')!;
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role),{hunger:10,energy:40});assert.ok(r.s.start([role],planTask({type:'local_activity',action:'resortBreakfast',station:st.id})!,r.sockets[role]));}
+  r.advance(2000);assert.ok(r.packets.some(p=>p.type==='resort_rest_drink'&&p.drink==='resortBreakfast'&&p.remainingMs===40000));
+  r.invite('nearTalk:day');r.advance(41000);assert.equal(r.state().money,100000);assert.equal(r.state().characters.vlad.hunger,100);assert.equal(r.state().characters.alina.hunger,100);
+  assert.deepEqual(r.state().world.resort?.eaten,{vlad:['0:breakfast'],alina:['0:breakfast']});
+  const order=(role:'vlad'|'alina',drink:string)=>r.s.social(role,r.sockets[role],{type:'resort_rest_drink',taskId:r.started(role),drink});
+  order('vlad','resortEat-pork');order('alina','resortEat-pork');r.advance(40000);assert.equal(r.state().world.resort?.cooked?.pork,0);
+  order('vlad','coffee');order('vlad','coffee');order('alina','water');r.advance(45000);assert.equal(r.state().money,99680);assert.equal(r.state().characters.vlad.energy,52);
+  order('vlad','resortBreakfast');order('vlad','resortIndoorEat-pork');r.advance(600000);
+  assert.equal(r.state().money,99680);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
+ }finally{r.s.dispose();}
+});
+test('paired terrace and indoor dining accept drinks without moving or extra food charges',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{},cooked:{steak:1}};state.world.carDriver='vlad';
+  const st=stationById('resort','resort-terrace')!;for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role));}
+  r.invite('resortTerraceTogether');r.advance(2000);r.s.social('vlad',r.sockets.vlad,{type:'resort_rest_drink',taskId:r.started('vlad'),drink:'coffee'});r.advance(45000);assert.equal(r.state().money,99680);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));r.finish('vlad');r.finish('alina');
+  const dining=stationById('resort','resort-dining')!;Object.assign(r.state().characters.vlad,approachFor(dining,'vlad'));
+  assert.ok(r.s.start(['vlad'],planTask({type:'local_activity',action:'resortIndoorEat-steak',station:dining.id})!,r.sockets.vlad));r.advance(42000);assert.equal(r.state().world.resort?.cooked?.steak,0);assert.ok(r.s.busy('vlad'));
+  r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('vlad'));assert.equal(r.state().money,99680);
+ }finally{r.s.dispose();}
+});

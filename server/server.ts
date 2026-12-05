@@ -58,7 +58,7 @@ import {seatedTalkPoint} from '../src/shared/nearbyTalk';
 import {manualDogBedPlan,chooseDogBed,dogBedSleeping} from '../src/shared/dogBed';
 import {isTrainingAction} from '../src/shared/dogTraining';
 import { recordCarRide,isCarReturn,activeCarRide } from '../src/shared/carRide';
-import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService} from '../src/shared/resort';
+import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService,resortRestRefreshment} from '../src/shared/resort';
 import { applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
 import { openDevices } from './devices';
 import { createAdmission, ADMISSION_CODE } from './admission';
@@ -944,7 +944,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   }
   const beginTask = (role: CharacterId, socket: WebSocket, plan: TaskPlan, automatic = false): void => {
     if(spaPair&&!plan.spaPaired){if(!automatic)packet(socket,{type:'error',reason:'Сначала заверши совместную программу SPA'});return;}
-    if (usesHomeSession(plan.command)) {
+    if (usesHomeSession(plan.command)&&!(automatic&&plan.command.type==='local_activity'&&resortRestRefreshment(plan.command.action))) {
       homeTasks.start([role], plan, socket, automatic);
       return;
     }
