@@ -2,7 +2,7 @@ import type {CharacterId,GameState} from './protocol';
 import {PET_SPEED,treatsRemaining,petApproach} from './pets';
 import {feedingStation,feedingOwnerPoint} from './petFeeders';
 import {DOG_BATH_OWNER,DOG_BATH_SURFACE,DOG_BATH_SECONDS} from './dogBath';
-import {HOME_GUEST_LIMIT,isCloseContactId,contactProfile,type CloseContactId} from './closeContacts125';
+import {HOME_GUEST_LIMIT,isCloseContactId,contactProfile,initialCloseContacts,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND,MINUTES_PER_DAY} from './life';
 import {HOME_FLOOR,HOME_PERGOLA_SEATS,HOUSE,HOUSE_WING,homeGuestSeats} from './home';
 import {HOME_GATE_INSIDE} from './district';
@@ -30,9 +30,35 @@ export type GuestDogCareTask={startAt:number;until:number;status:'pending'|'done
 export type GuestDogFeed={route:WalkRoute;bowl:FloorPoint;stationId?:number;startAt:number;arriveAt:number;returnAt:number;endAt:number;status:'pending'|'done'|'cancelled'};
 export const GUEST_DOG_BATH_MINUTES=Math.ceil((DOG_BATH_SECONDS+4)*GAME_MINUTES_PER_REAL_SECOND);
 export type GuestDogBath={route:WalkRoute;startAt:number;arriveAt:number;washAt:number;returnAt:number;endAt:number;status:'pending'|'done'|'cancelled'};
-export type GuestVisit={dogBath?:GuestDogBath;dogFeed?:GuestDogFeed;dogCare?:Partial<Record<GuestDogCareKind,GuestDogCareTask>>;dogMeet?:GuestDogMeet;dogCalledAt?:number;dogTreat?:{startAt:number;until:number;status:'pending'|'done'|'cancelled'};station?:GuestStation;firstArrival?:number;moveFrom?:GuestStation;contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend|keyof typeof HOME_ALCOHOL;until:number;count:number;coffee?:true;style?:CoffeeDrink;alcohol?:true};meal?:{kind:ReadyFoodKind;item:string;until:number}};
+export type GuestVisit={dice?:GuestDice;dogBath?:GuestDogBath;dogFeed?:GuestDogFeed;dogCare?:Partial<Record<GuestDogCareKind,GuestDogCareTask>>;dogMeet?:GuestDogMeet;dogCalledAt?:number;dogTreat?:{startAt:number;until:number;status:'pending'|'done'|'cancelled'};station?:GuestStation;firstArrival?:number;moveFrom?:GuestStation;contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend|keyof typeof HOME_ALCOHOL;until:number;count:number;coffee?:true;style?:CoffeeDrink;alcohol?:true};meal?:{kind:ReadyFoodKind;item:string;until:number}};
+export type GuestDiceRound={player:number;guest:number;startAt:number;until:number};
+export type GuestDice={role:CharacterId;startedAt:number;expiresAt:number;status:'playing'|'done'|'cancelled';rounds:GuestDiceRound[];finishedAt?:number};
+export const GUEST_DICE_ROUNDS=3;
+export const GUEST_DICE_ROLL_MINUTES=3;
+export function guestLikesDice(id:CloseContactId){const a=contactProfile(id).activities;return a.includes('competition')||a.includes('coop');}
+export function guestDiceActive(v:GuestVisit,at:number){return v.phase==='visiting'&&v.dice?.status==='playing'&&at<v.dice.expiresAt;}
+export function guestDiceRolling(v:GuestVisit,at:number){const r=v.dice?.rounds.at(-1);return guestDiceActive(v,at)&&!!r&&at<r.until;}
+export function guestDiceScore(g:GuestDice,at=Infinity){const done=g.rounds.filter(r=>r.until<=at);return {player:done.filter(r=>r.player>r.guest).length,guest:done.filter(r=>r.guest>r.player).length};}
+export function guestDiceReady(s:GameState,v:GuestVisit){const at=gameMinutes(s.clock);return guestLikesDice(v.contact)&&v.phase==='visiting'&&at>=v.arriveAt+1&&at+12<v.endAt&&!v.dice&&!guestAwayFromSeat(v,at)&&!guestDrinking(v,at)&&!guestEating(v,at);}
+function diceValue(seed:number){let n=seed|0;n=Math.imul(n^(n>>>16),0x45d9f3b);n=Math.imul(n^(n>>>16),0x45d9f3b);return ((n^(n>>>16))>>>0)%6+1;}
+function finishGuestDice(s:GameState,v:GuestVisit,at:number,online:readonly CharacterId[]){
+ const g=v.dice;if(!g||g.status!=='playing')return;
+ if(v.phase!=='visiting'||!online.includes(g.role)||s.world.places[g.role]!=='home'||(s.characters[g.role].pose==='sleep'||s.characters[g.role].pose==='work')||at>=v.endAt){g.status='cancelled';g.finishedAt=at;return;}
+ if(g.rounds.length===GUEST_DICE_ROUNDS&&at>=g.rounds.at(-1)!.until){g.status='done';g.finishedAt=at;
+  const actor=s.characters[g.role];actor.fun=Math.min(100,actor.fun+8);actor.social=Math.min(100,actor.social+5);
+  const bond=(s.closeContacts??=initialCloseContacts()).bonds[v.contact][g.role];if(bond.lastContact===undefined||Math.floor(bond.lastContact/1440)<Math.floor(at/1440))bond.closeness=Math.min(100,bond.closeness+1);bond.lastContact=at;
+ }else if(at>=g.expiresAt){g.status='cancelled';g.finishedAt=at;}
+}
+function validGuestDice(v:GuestVisit){
+ const g=v.dice;if(g===undefined)return true;if(!g||typeof g!=='object')return false;
+ const integer=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
+ if(!guestLikesDice(v.contact)||!['vlad','alina'].includes(g.role)||!integer(g.startedAt)||g.expiresAt!==g.startedAt+24||!['playing','done','cancelled'].includes(g.status)||!Array.isArray(g.rounds)||g.rounds.length>GUEST_DICE_ROUNDS)return false;
+ let last=g.startedAt;
+ for(const r of g.rounds){if(!r||!integer(r.startAt)||r.startAt<last||r.until!==r.startAt+GUEST_DICE_ROLL_MINUTES||r.until>g.expiresAt||![r.player,r.guest].every(n=>Number.isInteger(n)&&n>=1&&n<=6))return false;last=r.until;}
+ return g.status==='playing'?v.phase==='visiting'&&g.finishedAt===undefined:integer(g.finishedAt)&&g.finishedAt>=g.startedAt&&(g.status!=='done'||g.rounds.length===GUEST_DICE_ROUNDS&&g.finishedAt>=last);
+}
 export type GuestVisits={version:1;items:GuestVisit[]};
-export type GuestVisitCommand={type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
+export type GuestVisitCommand={type:'guest_dice_start'|'guest_dice_cancel';contact:CloseContactId}|{type:'guest_dice_roll';contact:CloseContactId;round:number}|{type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
 export function guestAlcoholChoices(s:GameState,id:CloseContactId){return contactProfile(id).activities.includes('drinks')?(Object.keys(HOME_ALCOHOL) as (keyof typeof HOME_ALCOHOL)[]).filter(item=>s.pantry[item]>0).map(item=>({item,label:GROCERIES[item].name,portions:s.pantry[item]})):[];}
 export const GUEST_DRINK_MINUTES=12;
 export const GUEST_DRINK_LIMIT=2;
@@ -135,6 +161,7 @@ function beginDeparture(s:GameState,v:GuestVisit,at:number):boolean{
  const activeMeet=guestAwayFromSeat(v,at);
  const route=v.firstArrival!==undefined||activeMeet?routeTo(s,p,HOME_GATE_INSIDE,!guestDogFeedActive(v,at)&&!guestDogBathActive(v,at)):segments.every(r=>r!==null)?{from:p,path:segments.flatMap(r=>r!.path)}:null;
  if(!route||!same(route.path.at(-1)??route.from,HOME_GATE_INSIDE))return false;
+ if(v.dice?.status==='playing'){v.dice.status='cancelled';v.dice.finishedAt=at;}
  if(v.dogTreat?.status==='pending')v.dogTreat.status='cancelled';
  for(const a of ['pet','brush'] as const)if(v.dogCare?.[a]?.status==='pending')v.dogCare[a]!.status='cancelled';
  const rise=v.phase==='visiting'&&(!activeMeet||same(p,guestMeetingPoint(v.slot,guestStation(v))))||!!v.moveFrom&&at===v.startAt;delete v.dogMeet;if(v.dogFeed?.status==='pending')v.dogFeed.status='cancelled';if(v.dogBath?.status==='pending')v.dogBath.status='cancelled';if(v.moveFrom&&rise)v.station=v.moveFrom;delete v.moveFrom;v.route=route;v.phase='leaving';v.startAt=at;v.rise=rise?true:undefined;v.arriveAt=at+duration(route)+(rise?1:0);v.endAt=v.arriveAt;
@@ -150,6 +177,7 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
   if(v.phase==='expected')v.phase='walking';
   if(v.phase==='walking'&&at>=v.arriveAt){v.phase='visiting';delete v.moveFrom;delete v.rise;}
   if(v.phase==='leaving'&&at>=v.arriveAt)return false;
+  finishGuestDice(s,v,at,online);
   if(v.dogMeet&&at>=v.dogMeet.endAt)delete v.dogMeet;
   const pose=guestPose(v,at);
   if(!pose||!pointIsClear(pose,obs,HOME_FLOOR))return false;
@@ -166,13 +194,29 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
  cancelOrphanCall();
 }
 export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
- if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_extend','guest_drink','guest_coffee','guest_meal','guest_alcohol','guest_move'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
+ if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_extend','guest_drink','guest_coffee','guest_meal','guest_alcohol','guest_move','guest_dice_start','guest_dice_roll','guest_dice_cancel'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
- if(c.type==='guest_move'){
+ if(c.type==='guest_dice_start'||c.type==='guest_dice_roll'||c.type==='guest_dice_cancel'){
+  if(!existing||source.world.places[role]!=='home'||!confirmedGuestSeat)return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
+  const g=existing.dice;
+  if(c.type==='guest_dice_start'){
+   if(!guestDiceReady(s,existing))return {ok:false as const,reason:'Гость пока не готов к игре'};
+   if(visits.items.some(v=>guestDiceActive(v,at)&&guestStation(v)===guestStation(existing)))return {ok:false as const,reason:'На столе уже идёт игра'};
+   existing.dice={role,startedAt:Math.floor(at),expiresAt:Math.floor(at)+24,status:'playing',rounds:[]};
+  }else{
+   if(!g||g.role!==role||!guestDiceActive(existing,at))return {ok:false as const,reason:'Игра недоступна'};
+   if(c.type==='guest_dice_cancel'){g.status='cancelled';g.finishedAt=Math.floor(at);}
+   else{
+    if(c.round!==g.rounds.length||g.rounds.length>=GUEST_DICE_ROUNDS||guestDiceRolling(existing,at)||at+GUEST_DICE_ROLL_MINUTES>Math.min(g.expiresAt,existing.endAt))return {ok:false as const,reason:'Раунд ещё не готов'};
+    const startAt=Math.floor(at),seed=g.startedAt*97+startAt*31+g.rounds.length*101+id.charCodeAt(0)*13+(role==='vlad'?1:2);
+    g.rounds.push({player:diceValue(seed),guest:diceValue(seed^0x5f3759df),startAt,until:startAt+GUEST_DICE_ROLL_MINUTES});
+   }
+  }
+ }else if(c.type==='guest_move'){
   if(!existing||existing.phase!=='visiting'||at<existing.arriveAt+1||!confirmedGuestSeat||source.world.places[role]!=='home')return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
   if(c.station!=='pergola'&&c.station!=='yardTable'||c.station===guestStation(existing))return {ok:false as const,reason:'Выбери другое место'};
-  if(guestAwayFromSeat(existing,at)||guestDogCalling(s,existing))return {ok:false as const,reason:'Верделл уже идёт к маме'};
+  if(guestAwayFromSeat(existing,at)||guestDogCalling(s,existing)||guestDiceActive(existing,at))return {ok:false as const,reason:'Верделл уже идёт к маме'};
   if(guestEating(existing,at)||guestDrinking(existing,at))return {ok:false as const,reason:'Гость ещё не закончил угощение'};
   const from=guestStation(existing),route=routeTo(s,guestMeetingPoint(existing.slot,from),guestMeetingPoint(existing.slot,c.station),true);
   if(!route||at+duration(route)+2>=existing.endAt)return {ok:false as const,reason:'Нет свободного маршрута или гость скоро уходит'};
@@ -182,7 +226,7 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
   existing.endAt=guestExtendUntil(existing);
  }else if(c.type==='guest_drink'||c.type==='guest_coffee'||c.type==='guest_meal'||c.type==='guest_alcohol'){
   if(!existing||existing.phase!=='visiting'||at<existing.arriveAt+1||!confirmedGuestSeat||source.world.places[role]!=='home')return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
-  if(guestAwayFromSeat(existing,at)||existing.dogTreat?.status==='pending')return {ok:false as const,reason:'Мама угощает Верделла'};
+  if(guestAwayFromSeat(existing,at)||existing.dogTreat?.status==='pending'||guestDiceActive(existing,at))return {ok:false as const,reason:'Мама угощает Верделла'};
   if(guestDrinking(existing,at)||guestEating(existing,at))return {ok:false as const,reason:'Гость ещё не закончил угощение'};
   if(c.type==='guest_meal'){
    if(existing.meal)return {ok:false as const,reason:'Гость уже поел'};
@@ -234,6 +278,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
+ if(!validGuestDice(v))return false;
  if(v.drink!==undefined&&(!v.drink||!(v.drink.alcohol===true?v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeAlcohol(v.drink.item)&&contactProfile(v.contact).activities.includes('drinks'):v.drink.alcohol===undefined&&(v.drink.coffee===true?validCoffeeOrder(v.drink.item,v.drink.style):v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeDrink(v.drink.item)))||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
  if(v.meal!==undefined&&(!v.meal||!validMeal(v.meal.kind,v.meal.item)||!Number.isSafeInteger(v.meal.until)||v.meal.until<0))return false;
  if(v.dogCalledAt!==undefined&&(!Number.isSafeInteger(v.dogCalledAt)||v.dogCalledAt<0||v.contact!=='alinaMom'||v.phase==='expected'))return false;
