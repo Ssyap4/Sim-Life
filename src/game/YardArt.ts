@@ -304,7 +304,9 @@ export function buildHomePergola(){
   }
   for(const z of [-1.50,1.50])shape(g,[4.62,.18,.18],[0,2.62,z],wood,cube,false,'wood');
   for(const x of [-2.18,2.18])shape(g,[.18,.18,3.30],[x,2.62,0],wood,cube,false,'wood');
-  for(let i=0;i<13;i++)shape(g,[.105,.105,3.44],[-2.18+i*4.36/12,2.77,0],wood,cube,false,'wood');
+  const slats=new THREE.Group();slats.name='Pergola roof slats';g.add(slats);
+  for(let i=0;i<13;i++)shape(slats,[.105,.105,3.44],[-2.18+i*4.36/12,2.77,0],wood,cube,false,'wood');
+  batchRigidParts(slats,true);
   for(const side of [-1,1]){
     const seat=new THREE.Group();seat.name='Pergola two-seat sofa';seat.position.z=side*1.08;seat.rotation.y=side===1?0:Math.PI;g.add(seat);
     shape(seat,[2.10,.28,.82],[0,.28,.03],trim,softCube,false,'metal');
@@ -321,6 +323,15 @@ export function buildHomePergola(){
   batchRigidParts(g,true);g.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});return g;
 }
 
+/** Cut away only the overhead slats when the camera ray to the seating
+ * area actually crosses the roof. Keep the beams and posts visible. */
+export function pergolaRoofVisible(eye:{x:number;y:number;z:number},target:{x:number;y:number;z:number}):boolean{
+  const p=HOME_PERGOLA,roofY=2.77;
+  if(eye.y<=roofY+.08||target.y>=roofY||Math.abs(target.x-p.x)>p.width/2+.6||Math.abs(target.z-p.z)>p.depth/2+.6)return true;
+  const t=(roofY-target.y)/(eye.y-target.y);
+  const x=target.x+(eye.x-target.x)*t,z=target.z+(eye.z-target.z)*t;
+  return Math.abs(x-p.x)>p.width/2||Math.abs(z-p.z)>p.depth/2;
+}
 export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   const yard = new THREE.Group();
   const plot=HOME_FLOOR,w=plot.maxX-plot.minX+.5,d=plot.maxZ-plot.minZ+.9;
@@ -416,5 +427,5 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
     const target=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({transparent:true,opacity:.006,depthWrite:false}));
     target.position.set(HOME_PERGOLA.x,.55,HOME_PERGOLA.z+side*1.08);target.scale.set(2.4,.95,.8);pergolaTouch.add(target);
   }
-  return {...furniture,night,landscape,gardenPlants,pergolaTouch};
+  return {...furniture,night,landscape,gardenPlants,pergolaTouch,pergolaRoof:pergola.getObjectByName('Pergola roof slats')!};
 }

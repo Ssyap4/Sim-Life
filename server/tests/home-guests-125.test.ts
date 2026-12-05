@@ -7,7 +7,7 @@ import {placeObstacles} from '../../src/shared/locations';
 import {pointIsClear,findRoute} from '../../src/game/navigation';
 import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
 import {PET_ROAM,PET_IDS} from '../../src/shared/pets';
-import {buildYard} from '../../src/game/YardArt';
+import {buildYard,pergolaRoofVisible} from '../../src/game/YardArt';
 import {buildHolidayGarlands} from '../../src/game/HolidayArt';
 import {buildFurniture} from '../../src/game/InteriorArt';
 test('four independent furniture approaches and all pergola approaches are reachable with and without greenhouse',()=>{
@@ -32,6 +32,16 @@ test('four independent furniture approaches and all pergola approaches are reach
    for(const id of PET_IDS){const route=planPetRoute(s.pets[id].position,p,geo);assert.ok(route);assert.ok(Math.hypot(route.path.at(-1)!.x-p.x,route.path.at(-1)!.z-p.z)<.03);}
   }
  }
+});
+test('pergola roof slats cut away only for an obstructed close view',()=>{
+ const target={x:0,y:.8,z:-10.25};
+ assert.equal(pergolaRoofVisible({x:0,y:8,z:-10.25},target),false);
+ assert.equal(pergolaRoofVisible({x:4,y:2.1,z:-10.25},target),true);
+ assert.equal(pergolaRoofVisible({x:25,y:43,z:47},{x:3.25,y:.25,z:1.35}),true);
+ assert.equal(pergolaRoofVisible({x:0,y:5,z:-10.25},{x:2.39,y:.65,z:-2.22}),true);
+ const scene=new THREE.Scene(),yard=buildYard(scene);
+ assert.equal(yard.pergolaRoof.name,'Pergola roof slats');
+ assert.equal(yard.pergolaRoof.children.length,1);
 });
 test('new seat surfaces and holiday garland agree with actual art and no dynamic lights',()=>{
  const scene=new THREE.Scene(),yard=buildYard(scene),items=new Map<string,THREE.Group>();buildFurniture((id,group)=>{items.set(id,group);scene.add(group);});

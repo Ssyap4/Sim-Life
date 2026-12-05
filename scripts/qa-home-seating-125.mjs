@@ -48,7 +48,7 @@ try{
    await take('task_active',p=>p.taskId===v.taskId);await take('task_active',p=>p.taskId===a.taskId);
    await page.waitForTimeout(900);const before=await telemetry();results.push({id,expected,actual:before});console.log('SEATED',id,JSON.stringify(Object.fromEntries(roles.map(r=>[r,{pose:before[r].pose,body:before[r].body,root:before[r].root}]))));
    await page.setViewportSize({width:900,height:700});await view(cam);await shot(id+'-seated');
-   if(id==='pergola'){await view('home-pergola');await shot(id+'-wide');}
+   if(id==='pergola'){assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');await view('home-pergola');await shot(id+'-wide');await view('home-pergola-top');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'false');await shot(id+'-top');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');}
    await page.setViewportSize({width:390,height:844});await view(cam);await shot(id+'-mobile');
    await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);
    await command({type:'social_finish',taskId:v.taskId});await take('task_ended',p=>p.taskId===v.taskId&&p.outcome==='completed');
