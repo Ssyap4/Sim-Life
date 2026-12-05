@@ -35,11 +35,57 @@ const replies={
  repair:['Мне спокойнее, когда понимаю реальные ожидания.','Ценю, что вы не обещаете мгновенного чуда.'],
  care:['Мне нравится, что мы согласовали весь образ.','Спасибо, теперь цель ухода понятна.']
 } satisfies Record<Profile['goal'],string[]>;
+const visitStories={
+  "quality": [
+    "В прошлый раз в другом салоне мастер торопился, и я не успела объяснить, что именно мне не понравилось.",
+    "Подруга посоветовала вас, потому что вы внимательно обсуждаете пожелания. Хочу сначала всё понять.",
+    "Я часто фотографируюсь по работе, поэтому важно, чтобы внешний вид был аккуратным и при обычном освещении.",
+    "Недавно начала вести небольшие заметки о том, что мне нравится в моих волосах. Можно их обсудить?"
+  ],
+  "budget": [
+    "В этом месяце появились незапланированные расходы, поэтому хочу заранее договориться о сумме.",
+    "Подруга купила целый набор средств, а половина так и стоит на полке. Я не хочу повторять эту историю.",
+    "Сегодня выбираю между несколькими услугами и хочу понять, что действительно имеет смысл для меня.",
+    "Скоро семейный праздник, бюджет уже расписан. Если что-то стоит дополнительно, скажите до начала."
+  ],
+  "comfort": [
+    "Честно говоря, в новом салоне я всегда немного нервничаю. Мне легче, когда мастер объясняет следующий шаг.",
+    "У меня был неудачный опыт, когда за меня решили, каким должен быть результат. Хочется договориться вместе.",
+    "Сегодня хочется спокойно отдохнуть от рабочих звонков и не переживать из-за неожиданных решений.",
+    "Мне сложно объяснять свои пожелания профессиональными словами. Можно я покажу, что имею в виду, на фото?"
+  ],
+  "time": [
+    "После визита нужно забрать заказ, так что важно не задержаться сверх оговорённого времени.",
+    "Сегодня встречаюсь с подругой после салона. Давайте сразу договоримся, сколько займёт визит.",
+    "У меня рабочий созвон после записи, поэтому лишние этапы лучше обсудить заранее.",
+    "Наконец нашла свободное окно в расписании. Если потребуется больше времени, лучше запишусь отдельно."
+  ]
+} satisfies Record<Profile['priority'],string[]>;
+const specialReplies={
+  "quality": [
+    "Вот за такой внимательный подход я и пришла.",
+    "Мне нравится, что мы обсуждаем детали, а не просто выбираем название услуги."
+  ],
+  "budget": [
+    "Отлично, теперь я могу спокойно спланировать расходы.",
+    "Спасибо, что не поставили перед фактом с дополнительной оплатой."
+  ],
+  "comfort": [
+    "Теперь я понимаю, что будет дальше. Уже не так волнуюсь.",
+    "Спасибо, что дали мне возможность объяснить, чего хочется."
+  ],
+  "time": [
+    "Отлично, теперь смогу нормально спланировать оставшийся день.",
+    "Спасибо, что предупредили заранее и не добавляете неожиданных этапов."
+  ]
+} satisfies Record<Profile['priority'],string[]>;
+
 const pick=<T>(a:readonly T[],serial:number,salt:number)=>a[((Math.imul(serial,salt)>>>0)%a.length)];
 export const SALON_DIAGNOSTIC_LABELS={history:'История ухода',goal:'Пожелание',priority:'Приоритет'};
 export function generatedSalonDialogue(p:Profile,service?:SalonAction){
  const selected=service?.startsWith('salonSignature')?'Авторская программа: ': '';
  const past=pick(history[p.history],p.serial,17),goal=pick(goals[p.goal],p.serial,31),priority=pick(priorities[p.priority],p.serial,43);
+ const story=pick(visitStories[p.priority],p.serial,53);
  const complex=p.history==='mixed'||p.history==='lightened'||p.goal==='repair'||p.goal==='color';
  const make=(title:string,description:string,response:string,quality:number,trust:number,extra=0,discount=0,skill?:SalonChoice['skill']):SalonChoice=>({title,description,response,quality,trust,extra,discount,skill});
  const first=make(focus[p.goal],'Уточнить ожидаемый внешний вид. Без дополнительных затрат.',pick(replies[p.goal],p.serial,19),4,p.priority==='quality'?3:4);
@@ -51,5 +97,5 @@ export function generatedSalonDialogue(p:Profile,service?:SalonAction){
  }[p.priority];
  // Stable option order: persisted decision indices must retain their meaning.
  const ordinary=make('Следовать согласованной записи','Без дополнительных действий и затрат.','Договорились, остаёмся в рамках плана.',0,0);
- return {prompt:selected+'«'+past+'» «'+goal+'» «'+priority+'»',choices:[first,special,ordinary] as const,past,goal,priority};
+ return {prompt:selected+'«'+story+'» «'+past+'» «'+goal+'» «'+priority+'»',choices:[first,{...special,response:pick(specialReplies[p.priority],p.serial,59)},ordinary] as const,past,goal,priority};
 }

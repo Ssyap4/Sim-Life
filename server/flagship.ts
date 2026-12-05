@@ -7,7 +7,7 @@ import {devActionDenial,devEffects} from '../src/shared/devWorkspace';
 import {clientOutcome} from '../src/shared/flagshipClients';
 import {certificateName} from '../src/shared/education';
 import {missingProjectSkills,missingProjectCertificates,decisionSkillNeed} from '../src/shared/flagshipSkills';
-import {APPROACHES,availableContracts,contractById,validStageMark,pendingIncident,chosenIncident,type StageMark} from '../src/shared/flagship';
+import {APPROACHES,availableContracts,contractById,validStageMark,pendingIncident,chosenIncident,nextIncidentVariant,type StageMark} from '../src/shared/flagship';
 import type {CharacterId,GameState} from '../src/shared/protocol';
 import type {ShiftAssignment} from '../src/shared/jobs';
 import {addLedger,formatRub} from '../src/shared/economy';
@@ -47,7 +47,8 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
   if(requested?.owner===role){const missing=missingProjectSkills(source.education.characters[role],requested.id);if(missing.length)return deny('Не хватает навыков: '+missing.map(x=>x.label+' '+x.level+'/'+x.need).join(', '));const certificates=missingProjectCertificates(source.education.characters[role],requested.id);if(certificates.length)return deny('Требуется сертификат: '+certificates.map(certificateName).join(', '));}
   const c=availableContracts(source,role,now).find(c=>c.id===command.contract);
   if(!c||p.project)return deny('Заказ недоступен или уже есть активный проект');
-  next.project={id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};
+  const variant=nextIncidentVariant(p,c.id);
+  next.project={...(variant===undefined?{}:{incidentVariant:variant}),id:next.nextId++,contract:c.id,accepted:now,deadline:now+c.days*1440,scores:[],spent:0};
   s.revision++;return {ok:true as const,state:s,message:'Принят проект: '+c.title};
  }
  if(command.type==='flagship_hair'&&role==='alina'&&p.project&&command.id===p.project.id&&command.stage===p.project.scores.length){
@@ -77,7 +78,7 @@ export function applyFlagship(source:GameState,role:CharacterId,command:Record<s
   s.revision++;return {ok:true as const,state:s,message:choice.feedback};
  }
  if(command.type==='flagship_cancel'&&p.project&&command.id===p.project.id){
-  const a=next.project!;if(cancelProduct(s,a)){s.revision++;return {ok:true as const,state:s,message:'Разработка отменена. Расходы не возвращаются.'};}next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.decision===undefined?{}:{decision:a.decision})});
+  const a=next.project!;if(cancelProduct(s,a)){s.revision++;return {ok:true as const,state:s,message:'Разработка отменена. Расходы не возвращаются.'};}next.history.push({id:a.id,contract:a.contract,finished:now,quality:0,pay:0,spent:a.spent,cancelled:true,...(a.incidentVariant===undefined?{}:{incidentVariant:a.incidentVariant}),...(a.decision===undefined?{}:{decision:a.decision})});
   if(isDevStudioContract(a.contract)&&next.studio)next.studio.spent+=a.spent;
   clientOutcome(s,role,a.contract,now,0,0,a.spent,false,true);
   next.history=next.history.slice(-40);next.project=null;next.reputation=clamp(next.reputation-3);s.revision++;
@@ -109,7 +110,7 @@ export function settleProjectStage(s:GameState,role:CharacterId,shift:ShiftAssig
  const late=now>a.deadline, payment=Math.round(c.pay*(1+(decision?.payPercent??0)/100)*(.7+quality*.004)*(late ? .8 : 1));
  if(isDevStudioContract(c.id)&&p.studio){p.studio.completed++;p.studio.revenue+=payment;p.studio.spent+=a.spent;}
  p.completed++;p.reputation=clamp(p.reputation+(quality>=80&&!late?5:quality>=65?1:-3));
- p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.decision===undefined?{}:{decision:a.decision})});
+ p.history.push({id:a.id,contract:c.id,finished:now,quality,pay:payment,spent:a.spent,cancelled:false,...(a.incidentVariant===undefined?{}:{incidentVariant:a.incidentVariant}),...(a.decision===undefined?{}:{decision:a.decision})});
  const client=clientOutcome(s,role,a.contract,now,quality,payment,a.spent,late,false);
  if(role==='alina'){const record=recordHair(c,a,client.hair,quality,now);if(record)client.hair=record;}
  p.history=p.history.slice(-40);p.project=null;

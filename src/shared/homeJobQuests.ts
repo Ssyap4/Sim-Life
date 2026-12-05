@@ -1,3 +1,4 @@
+import {CAREER_QUESTS_123} from './careerQuests123';
 import type { HomeJobId, ShiftAssignment } from "./jobs";
 export interface HomeQuest { title:string; prompt:string; options:readonly string[]; answer:number; explanation:string; kind?:"single"|"binary"|"multi"|"sequence"; answers?:readonly number[] }
 export interface HomeQuestRun { nonce:string; index:number; at:number; until:number; order:number[]; result?:"correct"|"wrong"|"skipped" }
@@ -1539,6 +1540,7 @@ export const HOME_QUESTS:Record<HomeJobId,readonly HomeQuest[]> = {
     }
   ]
 };
+for (const [job,extra] of Object.entries(CAREER_QUESTS_123)) { const id=job as HomeJobId; HOME_QUESTS[id]=[...HOME_QUESTS[id],...extra]; }
 export function pendingHomeQuest(shift:ShiftAssignment|undefined,now:number){return shift?.quests?.find(q=>!q.result&&q.at<=now&&now<q.until);}
 export function homeQuestContent(shift:ShiftAssignment,run:HomeQuestRun):HomeQuest|undefined {return HOME_QUESTS[shift.job as HomeJobId]?.[run.index];}
 
