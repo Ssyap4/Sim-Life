@@ -12,7 +12,7 @@ import {openPhoneApp} from './qa-phone-navigation.mjs';
 const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'mum-dog-visual-125-'));mkdirSync(out,{recursive:true});
 let server,browser,now=0;const errors=[];
 try{
- let s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+ let s=initialState();s.clock.minute=600;s.money=100000;s.petFood.verdell=4;s.petBowls.verdell=0;s.autonomy={vlad:'off',alina:'off'};
  let r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);s=r.state;
  s.clock=clockAt(s.guestVisits.items[0].arriveAt+2);advanceGuestVisits(s,['alina']);
  r=applyGuestVisit(s,'alina',{type:'guest_extend',contact:'alinaMom'});assert.ok(r.ok);s=r.state;
@@ -53,5 +53,13 @@ try{
  }
  const end=files.load().guestVisits.items[0].dogMeet.endAt;await advance(end+1);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.seated>.99),undefined,{timeout:20000});
- assert.deepEqual(errors,[]);console.log('MOM_DOG_REAL_CALL_AND_CARE_OK');
+ const foodBefore=files.load().petFood.verdell;
+ await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();
+ await p.locator('[data-guest-dog-feed]:enabled').click();await wait(()=>files.load().guestVisits.items[0].dogFeed?.status==='pending','feed pending');const feed=files.load().guestVisits.items[0].dogFeed;
+ await p.locator('[data-guest-dog-feed]:disabled').waitFor();await shot('mom-dog-feed-menu');await p.locator('[data-phone-close]').click();
+ await advance(feed.arriveAt+1);await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-dog-bowl');
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.feedingDog&&v.scoopVisible&&v.seated<.01),undefined,{timeout:15000});await shot('mom-dog-feed');
+ await advance(feed.arriveAt+3);await wait(()=>files.load().guestVisits.items[0].dogFeed.status==='done','feed complete');assert.equal(files.load().petFood.verdell,foodBefore-1);assert.equal(files.load().petBowls.verdell,3);
+ await advance(feed.endAt+1);await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.seated>.99),undefined,{timeout:20000});
+ assert.deepEqual(errors,[]);console.log('MOM_DOG_REAL_CALL_CARE_AND_FEED_OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

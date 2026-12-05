@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {advanceLife} from '../life';
+import {applyGuestVisit,advanceGuestVisits} from '../../src/shared/guestVisits125';
+import {clockAt} from '../../src/shared/life';
 import {advanceContactInbox,applyIncomingContact,contactInbox,validContactInbox,INCOMING_CONTACTS,unreadContacts,initialContactInbox} from '../../src/shared/contactInbox125';
 import {contactProfile,CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -53,4 +55,10 @@ test('old saves gain empty inbox and new branches persist',()=>{
  loaded.clock.minute=600;advanceContactInbox(loaded,['vlad','alina']);assert.ok(validContactInbox(loaded.contactInbox));
  const r=applyIncomingContact(loaded,'alina',{type:'contact_incoming_reply',id:loaded.contactInbox!.items.alina[0].id,choice:1});assert.ok(r.ok);files.save(r.state);assert.deepEqual(files.load().contactInbox,r.state.contactInbox);
  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('a contact already visiting the household never initiates remote messages during that visit',()=>{
+ const s=initialState();s.clock.minute=600;const r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);
+ const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+1);advanceGuestVisits(r.state,['alina','vlad']);
+ advanceContactInbox(r.state,['alina','vlad']);assert.equal(contactInbox(r.state).items.alina.length,1);assert.equal(contactInbox(r.state).items.vlad.length,1);assert.ok([...contactInbox(r.state).items.alina,...contactInbox(r.state).items.vlad].every(e=>e.contact!=='alinaMom'));
 });

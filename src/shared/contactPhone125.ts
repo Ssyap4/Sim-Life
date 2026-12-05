@@ -133,7 +133,7 @@ function replyFor(s:GameState,id:CloseContactId,t:Topic,index:number,role:Charac
 export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
  if(c.type!=='contact_exchange'||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
  const id=c.contact,channel=c.channel,t=topicsForContact(id,channel).find(x=>x.id===c.topic);
- const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt));
+ const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt));
  if(channel==='visit'&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
  if(!t)return {ok:false as const,reason:'Эта тема недоступна'};
  const m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=contactHistory(source,role,id);

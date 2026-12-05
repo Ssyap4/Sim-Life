@@ -99,7 +99,8 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   const own=CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle===role),other=CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle!==role);
   const recent=new Set(today.map(e=>e.contact));
   const order=[...own,...other];
-  const ranked=order.filter(id=>!recent.has(id)).sort((a,b)=>{
+  const present=new Set(s.guestVisits?.items.filter(v=>v.phase!=='leaving').map(v=>v.contact)??[]);
+  const ranked=order.filter(id=>!recent.has(id)&&!present.has(id)).sort((a,b)=>{
    const score=(id:CloseContactId)=>{const p=contactProfile(id),last=list.filter(e=>e.contact===id).at(-1)?.at??-100000;return (at-last)/180+(p.circle===role?6:0)+(p.initiative==='veryHigh'?3:p.initiative==='high'?1:0)+((day+order.indexOf(id))%7)/10;};
    return score(b)-score(a);
   });

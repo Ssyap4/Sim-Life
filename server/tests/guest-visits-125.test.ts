@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
-import {applyGuestDogCall,applyGuestDogTreat,advanceGuestDogTreat,applyGuestDogCare,advanceGuestDogCare,runPetRoutines} from '../pets';
+import {applyGuestDogCall,applyGuestDogTreat,advanceGuestDogTreat,applyGuestDogCare,advanceGuestDogCare,applyGuestDogFeed,advanceGuestDogFeed,runPetRoutines} from '../pets';
+import {feedingStation} from '../../src/shared/petFeeders';
 import {treatsRemaining,PET_TREAT_REWARD} from '../../src/shared/pets';
 import {guestDogCalling} from '../../src/shared/guestVisits125';
 import {petNavigationGeometry} from '../../src/game/PetNavigation';
@@ -176,7 +177,7 @@ test('mum calls Verdell by a real obstacle-safe route, once per visit, without m
  const result=applyGuestDogCall(s,'alina','alinaMom');assert.ok(result.ok,result.ok?'':result.reason);
  assert.deepEqual(s,before);s=result.state;const mom=guestVisits(s).items[0],r=s.pets.verdell.routine!;
  assert.equal(r.guestCaller,'alinaMom');assert.equal(r.kind,'come');assert.equal(mom.dogCalledAt,at);assert.ok(guestDogCalling(s,mom));assert.deepEqual(s.characters,before.characters);assert.equal(s.money,before.money);
- assert.ok(mom.dogMeet);const meet=mom.dogMeet!;assert.deepEqual(r.goal,meet.dogPoint);assert.ok(Math.abs(Math.hypot(r.goal!.x-meet.route.path.at(-1)!.x,r.goal!.z-meet.route.path.at(-1)!.z)-.62)<.001);assert.equal(guestVisualPose(mom,meet.arriveAt)!.seated,0);assert.equal(guestVisualPose(mom,meet.endAt)!.seated,1);
+ assert.ok(mom.dogMeet);const meet=mom.dogMeet!;assert.deepEqual(r.goal,meet.dogPoint);assert.ok(Math.abs(Math.hypot(r.goal!.x-meet.route.path.at(-1)!.x,r.goal!.z-meet.route.path.at(-1)!.z)-.94)<.001);assert.equal(guestVisualPose(mom,meet.arriveAt)!.seated,0);assert.equal(guestVisualPose(mom,meet.endAt)!.seated,1);
  const g=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,installed),HOME_FLOOR);let from=r.route.from;for(const to of r.route.path){assert.ok(segmentIsClear(from,to,g.obstacles,g.floor));from=to;}
  assert.deepEqual(from,r.goal);assert.equal(applyGuestDogCall(s,'vlad','alinaMom').ok,false);assert.equal(applyGuestVisit(s,'alina',{type:'guest_move',contact:'alinaMom',station:'yardTable'},true).ok,false);
  const tmp=mkdtempSync(join(tmpdir(),'mum-dog-125-'));try{const files=openServerFiles(tmp);files.save(s);assert.deepEqual(files.load().pets.verdell.routine,r);assert.equal(guestVisits(files.load()).items[0].dogCalledAt,at);}finally{rmSync(tmp,{recursive:true,force:true});}
@@ -218,5 +219,27 @@ test('mum meets Verdell outside the furniture, pets and brushes him once, then r
  s.clock=clockAt(task.until);advanceGuestDogCare(s,task.until,new Set());assert.equal(task.status,'done');assert.equal(applyGuestDogCare(s,'vlad','alinaMom',a).ok,false);}
  assert.equal(s.pets.verdell.happiness,before.pets.verdell.happiness+16);assert.equal(s.pets.verdell.bond,before.pets.verdell.bond+17);assert.deepEqual(s.characters,before.characters);assert.equal(s.money,before.money);
  assert.ok(validGuestVisits(s.guestVisits));s.clock=clockAt(m.endAt);advanceGuestVisits(s,['alina']);assert.equal(guestVisits(s).items[0].dogMeet,undefined);assert.equal(guestVisualPose(guestVisits(s).items[0],m.endAt)!.seated,1);
+ }
+});
+
+test('mum fills the installed dog bowl after walking there, using the shared food stock exactly once',()=>{
+ for(const installed of [false,true]){
+ let s=invite(atHome(),'alinaMom','alina');if(s.garden){s.garden.installed=installed;if(installed)s.garden.equipment.kit=true;}
+ let v=guestVisits(s).items[0];s.clock=clockAt(v.arriveAt+2);advanceGuestVisits(s,['alina']);
+ s.petBowls.verdell=0;s.petFood.verdell=4;
+ if(installed)s.furnishing.placed.push({id:s.furnishing.nextId++,sku:'pet-feed-verdell-steel',finish:'sage',x:-2.9,z:3.34,rotation:1});
+ const bowl=feedingStation(s.furnishing,'verdell');
+ const before=structuredClone(s),r=applyGuestDogFeed(s,'alina','alinaMom');assert.ok(r.ok,r.ok?'':r.reason);s=r.state;v=guestVisits(s).items[0];const f=v.dogFeed!;assert.deepEqual(f.bowl,bowl.point);assert.equal(f.stationId,bowl.item?.id);
+ const folder=mkdtempSync(join(tmpdir(),'mum-feed-125-'));try{const files=openServerFiles(folder);files.save(s);assert.deepEqual(guestVisits(files.load()).items[0].dogFeed,f);}finally{rmSync(folder,{recursive:true,force:true});}
+ if(installed){const changed=structuredClone(s);changed.furnishing.placed=changed.furnishing.placed.filter(i=>i.id!==f.stationId);advanceGuestDogFeed(changed,f.arriveAt+3,new Set());assert.equal(guestVisits(changed).items[0].dogFeed!.status,'cancelled');assert.equal(changed.petFood.verdell,4);}
+ assert.deepEqual(s.petFood,before.petFood);assert.deepEqual(s.petBowls,before.petBowls);assert.deepEqual(s.characters,before.characters);assert.equal(applyGuestDogCall(s,'alina','alinaMom').ok,false);
+ assert.equal(guestVisualPose(v,f.arriveAt)!.seated,0);
+ const obs=placeObstacles('home',s.furnishing,undefined,installed);let from=f.route.from;for(const to of f.route.path){assert.ok(segmentIsClear(from,to,obs,HOME_FLOOR));from=to;}
+ advanceGuestDogFeed(s,f.arriveAt+2,new Set());assert.equal(s.petFood.verdell,4);
+ const collision=structuredClone(s);collision.petBowls.verdell=3;advanceGuestDogFeed(collision,f.arriveAt+3,new Set());assert.equal(guestVisits(collision).items[0].dogFeed!.status,'cancelled');assert.equal(collision.petFood.verdell,4);
+ const blocked=structuredClone(s);advanceGuestDogFeed(blocked,f.arriveAt+3,new Set(['verdell']));assert.equal(guestVisits(blocked).items[0].dogFeed!.status,'cancelled');
+ s.clock=clockAt(f.arriveAt+3);advanceGuestDogFeed(s,f.arriveAt+3,new Set());assert.equal(f.status,'done');assert.equal(s.petFood.verdell,3);assert.equal(s.petBowls.verdell,3);assert.equal(s.pets.verdell.satiety,before.pets.verdell.satiety);
+ advanceGuestDogFeed(s,f.arriveAt+4,new Set());assert.equal(s.petFood.verdell,3);assert.equal(applyGuestDogFeed(s,'vlad','alinaMom').ok,false);
+ assert.ok(validGuestVisits(s.guestVisits));s.clock=clockAt(f.endAt);advanceGuestVisits(s,['alina']);assert.equal(guestVisualPose(v,f.endAt)!.seated,1);
  }
 });

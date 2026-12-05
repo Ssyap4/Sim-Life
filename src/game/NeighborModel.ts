@@ -12,7 +12,7 @@ export interface NeighborRig {
   leftElbow:THREE.Bone; rightElbow:THREE.Bone;
   leftKnee:THREE.Bone; rightKnee:THREE.Bone;
   leftFoot:THREE.Bone; rightFoot:THREE.Bone;
-  phone:THREE.Mesh; wateringCan:THREE.Group; cup:THREE.Group; guestGlass:THREE.Group; guestPlate:THREE.Group; guestFork:THREE.Group;guestBrush:THREE.Group;rightWrist:THREE.Bone;
+  phone:THREE.Mesh; wateringCan:THREE.Group; cup:THREE.Group; guestGlass:THREE.Group; guestPlate:THREE.Group; guestFork:THREE.Group;guestBrush:THREE.Group;guestFeedScoop:THREE.Group;rightWrist:THREE.Bone;
   book:THREE.Group; tongs:THREE.Group; trowel:THREE.Group; basket:THREE.Group;
   letter:THREE.Mesh; marketBag:THREE.Group; tote:THREE.Group;
   face:THREE.SkinnedMesh;
@@ -68,6 +68,8 @@ export function createNeighborModel(asset:GLTF,index:number,contact?:CloseContac
   detail(guestFork,cube,0xb7bdc1,[.018,.027,.005],[0,-.078,0]);
   const guestBrush=new THREE.Group();guestBrush.position.set(.012,-.072,.035);hands[1].add(guestBrush);guestBrush.visible=false;
   if(contact==='alinaMom'){detail(guestBrush,softCube,0x96674b,[.036,.12,.026],[0,-.032,0]);detail(guestBrush,softCube,0x634737,[.068,.068,.025],[0,-.096,0]);for(const x of [-.022,0,.022])for(const y of [-.12,-.10,-.08])detail(guestBrush,cube,0xeee1cf,[.007,.007,.021],[x,y,.019]);}
+  const guestFeedScoop=new THREE.Group();guestFeedScoop.position.set(.012,-.074,.042);hands[1].add(guestFeedScoop);guestFeedScoop.visible=false;
+  if(contact==='alinaMom'){detail(guestFeedScoop,drum,0x729695,[.058,.09,.058],[0,-.045,0]);detail(guestFeedScoop,drum,0xa37a48,[.052,.008,.052],[0,-.004,0]);detail(guestFeedScoop,softCube,0x729695,[.022,.025,.095],[0,-.044,.07]);}
   const marketBag=new THREE.Group();
   marketBag.position.set(-.039,-.077,.029);hands[0].add(marketBag);
   detail(marketBag,softCube,0xc6a276,[.155,.191,.102],[0,-.094,0]);
@@ -102,7 +104,7 @@ export function createNeighborModel(asset:GLTF,index:number,contact?:CloseContac
     if(mesh.material instanceof THREE.MeshStandardMaterial) materials.push(mesh.material);
     mesh.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.76);
   }
-  return {root, face, materials,phone,letter,wateringCan,cup,guestGlass,guestPlate,guestFork,guestBrush,rightWrist:hands[1],marketBag,tote,book,tongs,trowel,basket,
+  return {root, face, materials,phone,letter,wateringCan,cup,guestGlass,guestPlate,guestFork,guestBrush,guestFeedScoop,rightWrist:hands[1],marketBag,tote,book,tongs,trowel,basket,
     leftArm:joint('ArmL'),rightArm:joint('ArmR'),leftLeg:joint('ThighL'),rightLeg:joint('ThighR'),
     leftElbow:joint('ElbowL'),rightElbow:joint('ElbowR'),leftKnee:joint('KneeL'),rightKnee:joint('KneeR'),
     leftFoot:joint('AnkleL'),rightFoot:joint('AnkleR'),torso:joint('Chest'),head:joint('Head')};

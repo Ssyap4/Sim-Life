@@ -1,4 +1,4 @@
-import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES} from '../src/shared/guestVisits125';
+import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed} from '../src/shared/guestVisits125';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
@@ -93,6 +93,7 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
   if(contact!=='alinaMom'||!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
   if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
+  if(guestAwayFromSeat(v,at))return {ok:false,reason:'Мама сейчас занята'};
   if(v.dogCalledAt!==undefined)return {ok:false,reason:'Мама уже звала Верделла в этот визит'};
   if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Мама ещё не закончила угощение'};
   const denial=guestDogCareDenial(source,'alinaMom','pet',true);if(denial)return {ok:false,reason:denial};
@@ -112,6 +113,33 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   next.pets.verdell.routine={kind:'come',target:0,startedAt:at,until:returnAt,goal:meet.dogPoint,route,guestCaller:'alinaMom'};
   visit.dogCalledAt=at;next.revision++;
   return {ok:true,state:next,message:'Мама зовёт Верделла: он идёт к ней'};
+}
+
+/** Fill the same shared bowl used by ordinary household care. */
+function refillPetBowl(s:GameState,id:PetId):boolean{
+ if(s.petBowls[id]>0)return false;
+ if(s.petFood[id]<=0)return dispenseFeeder(s,id,false);
+ const p=s.pets[id],food=nextPetFood(p);
+ if(food){p.foodQueue!.shift();p.bowlFood=food.id;}else delete p.bowlFood;
+ s.petFood[id]--;s.petBowls[id]=PET_BOWL_CAPACITY;return true;
+}
+export function applyGuestDogFeed(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
+ const v=guestVisits(source).items.find(g=>g.contact===contact),at=gameMinutes(source.clock);
+ if(contact!=='alinaMom'||!v||source.world.places[role]!=='home')return {ok:false,reason:'Мама должна быть дома'};
+ if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
+ if(!guestDogFeedReady(source,v))return {ok:false,reason:'Нужны свободная мама, пустая миска и запас корма'};
+ const f=planGuestDogFeed(source,v,at);if(!f)return {ok:false,reason:'Нет свободного пути к миске или мало времени до ухода'};
+ const next=structuredClone(source);guestVisits(next).items.find(g=>g.contact==='alinaMom')!.dogFeed=f;next.revision++;
+ return {ok:true,state:next,message:'Мама идёт насыпать Верделлу корм'};
+}
+export function advanceGuestDogFeed(s:GameState,now:number,occupied:ReadonlySet<PetId>){
+ const v=guestVisits(s).items.find(g=>g.contact==='alinaMom'),f=v?.dogFeed;
+ if(!v||!f||f.status!=='pending')return;
+ const station=feedingStation(s.furnishing,'verdell'),point=f.route.path.at(-1)!;
+ const valid=v.phase==='visiting'&&now<f.returnAt&&now<v.endAt&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&station.item?.id===f.stationId&&Math.hypot(station.point.x-f.bowl.x,station.point.z-f.bowl.z)<.03&&pointIsClear(point,placeObstacles('home',s.furnishing,undefined,s.garden?.installed),HOME_FLOOR)&&s.petBowls.verdell===0&&(s.petFood.verdell>0||!!s.pets.verdell.feederReserve?.length);
+ if(!valid){f.status='cancelled';return;}
+ if(now<f.arriveAt+3)return;
+ f.status=refillPetBowl(s,'verdell')?'done':'cancelled';
 }
 
 /** Treat only after the actual call route has reached its destination.
@@ -930,9 +958,7 @@ export function applyPetAction(
       if (next.petFood[id] <= 0)
         return { ok: false, reason: 'Корм для ' + spec.name + ' закончился — купи ещё одну пачку' };
       const food=nextPetFood(data);
-      if(food){data.foodQueue!.shift();data.bowlFood=food.id;}else delete data.bowlFood;
-      next.petFood[id]--;
-      next.petBowls[id] += PET_BOWL_CAPACITY;
+      if(!refillPetBowl(next,id))return {ok:false,reason:'Не удалось наполнить миску'};
       message = names[role] + ': насыпано ' + PET_BOWL_CAPACITY + ' порции в миску ' + spec.name +
         ' · осталось насыпаний в запасе: ' + next.petFood[id]+(food?' · '+food.name:'');
       break;
