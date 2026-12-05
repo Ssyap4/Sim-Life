@@ -156,7 +156,7 @@ function homeQuestCard(state:GameState,role:CharacterId,answer:HomeAnswer){
 }
 export function createCareerHUD(root: HTMLElement, send: Submit, open: () => void,
   home?:{answer:HomeAnswer;leave:()=>boolean}) {
-  let previous = '', leaveConfirm='';
+  let previous = '', leaveConfirm='',shownQuest='';
   return {
     render(state: GameState | null, role: CharacterId | null) {
       const person = state && role && state.careers.residents[role];
@@ -170,18 +170,22 @@ export function createCareerHUD(root: HTMLElement, send: Submit, open: () => voi
         const label=node('header');
         const shiftKey=role+':'+remote.startedAt;
         const leave=button(leaveConfirm===shiftKey?'Подтвердить':'Досрочно',()=>{if(leaveConfirm===shiftKey){if(home.leave())leaveConfirm='';}else{leaveConfirm=shiftKey;leave.textContent='Подтвердить';}});
-        label.append(node('strong','💻 '+JOBS[remote.job].name),leave);
+        const project=remote.flagship?contractById(state.flagship[role].project?.contract):undefined;
+        label.append(node('strong','💻 '+(project?.title??JOBS[remote.job].name)),leave);
         const fraction=Math.max(0,Math.min(1,(now-remote.startedAt)/(remote.endsAt-remote.startedAt)));
         const progress=node('progress');progress.max=1;progress.value=fraction;
         const details=node('small',now<remote.startedAt?'Идёт к компьютеру':stageForJob(remote.job,fraction)+' · '+Math.round(fraction*100)+'% · '+(remote.flagship?'Оплата при сдаче проекта':formatRub(shiftFullPay(remote))));
         const scroll=root.scrollTop;
         const counter=node('small','Задания: '+(remote.quests?.filter(q=>q.result==='correct').length??0)+' верно · '+(remote.quests?.filter(q=>q.result).length??0)+'/'+(remote.quests?.length??0)+' завершено');
         const practice=homeJobSkillXP(state.education.characters[role],remote,1);
-        root.replaceChildren(label,progress,details,counter);
-        if(practice)root.append(node('small','Практика · '+SKILLS[practice.skill][1]+' · до '+practice.percent.toFixed(1).replace('.',',')+'% при текущем результате'));
-        const quest=homeQuestCard(state,role,home.answer);
+        const quest=homeQuestCard(state,role,home.answer),nonce=quest?.dataset.homeQuest??'';
+        root.replaceChildren(label,progress);
+        // Keep the actionable question above routine metrics on small screens.
         if(quest)root.append(quest);
-        root.scrollTop=scroll;
+        root.append(details,counter);
+        if(practice)root.append(node('small','Практика · '+SKILLS[practice.skill][1]+' · до '+practice.percent.toFixed(1).replace('.',',')+'% при текущем результате'));
+        root.scrollTop=nonce!==shownQuest?0:scroll;
+        shownQuest=nonce;
         return;
       }
       if (!state || !role || !shift || !person) { previous = ''; leaveConfirm=''; root.replaceChildren(); return; }

@@ -32,6 +32,9 @@ try{
  const hud=page.locator('#career-hud'),card=hud.locator('.home-quest-card');
  await card.getByText(spec.prompt,{exact:true}).waitFor({timeout:15000});
  assert.ok(await hud.evaluate(e=>e.scrollWidth<=e.clientWidth+1),'HUD overflow');
+ const leave=hud.getByRole('button',{name:'Досрочно',exact:true});assert.ok(await leave.evaluate(e=>getComputedStyle(e).whiteSpace==='nowrap'&&e.getBoundingClientRect().height>=43));
+ assert.ok(await card.locator('button').evaluateAll(nodes=>nodes.every(e=>e.getBoundingClientRect().height>=43)));
+ assert.ok(await card.getByText(spec.prompt,{exact:true}).evaluate(e=>e.getBoundingClientRect().bottom<=e.closest('#career-hud').getBoundingClientRect().bottom),'question visible before scrolling');
  await page.screenshot({path:join(out,'01-context-hud.png')});
  const button=card.locator('[data-home-quest-choice="'+correctQuestChoice(spec,run)+'"]');await button.scrollIntoViewIfNeeded();
  await page.screenshot({path:join(out,'02-choice.png')});await button.tap();

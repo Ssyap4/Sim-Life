@@ -635,3 +635,12 @@
 .work-offer-card strong{font-size:13px;}
 .work-offer-card button{width:100%;}
 .work-message-context{font-size:12px;line-height:1.45;color:#365543;background:#e6eee2;border:1px solid #d3e2d3;border-radius:9px;padding:8px;overflow-wrap:anywhere;}
+/* Working miniquest: show the actual task before secondary progress details. */
+#app .career-hud header{min-width:0;}
+#app .career-hud header strong{min-width:0;overflow-wrap:normal;word-break:normal;}
+#app .career-hud header button{flex:0 0 auto;white-space:nowrap;overflow-wrap:normal;min-height:44px;padding-inline:9px;}
+#app .career-hud .home-quest-card{padding:7px;gap:5px;}
+#app .career-hud .home-quest-card .career-button{min-height:44px;}
+@media (max-width:540px){
+ #app .career-hud:has(.home-quest-card){max-height:min(50dvh,370px);}
+}
