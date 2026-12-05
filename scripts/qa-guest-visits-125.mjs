@@ -38,7 +38,7 @@ try{
  await advance(Math.max(...visits.map(v=>v.arriveAt))+2);
  await p.waitForFunction(()=>{const v=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]');return v.length===2&&v.every(x=>x.visible&&x.phase==='visiting'&&x.seated>=.99);},undefined,{timeout:45000});
  const actual=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestQA));
- for(const v of visits){const a=actual.find(x=>x.contact===v.contact),seat=HOME_PERGOLA_SEATS[v.slot],goal=seat.position;assert.ok(Math.hypot(a.position[0]-goal.x,a.position[2]-goal.z)<.03);assert.ok(Math.abs(a.hip[1]-(seat.seatTop+.113))<.035,JSON.stringify(a));}
+ for(const v of visits){const a=actual.find(x=>x.contact===v.contact);assert.equal(a.asset,v.contact==='alinaMom'?'approved-mom':'individual');const seat=HOME_PERGOLA_SEATS[v.slot],goal=seat.position;assert.ok(Math.hypot(a.position[0]-goal.x,a.position[2]-goal.z)<.03);assert.ok(Math.abs(a.hip[1]-(seat.seatTop+.113))<.035,JSON.stringify(a));}
  await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('two-guests-seated');await view('home-pergola-top');await shot('two-guests-top');await p.setViewportSize({width:390,height:844});await view('home-pergola-mobile');await shot('two-guests-mobile');
  await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();
  await p.locator('[data-contact-channel=visit]').click();

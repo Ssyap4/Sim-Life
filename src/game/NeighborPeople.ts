@@ -9,15 +9,19 @@ import type { NeighborAction } from '../shared/neighbors';
 import { createNeighborModel, paintNeighborExpression, type NeighborRig } from './NeighborModel';
 import type { TrafficBody } from './ResidentFlow';
 import {guestVisualPose,guestDrinking,guestEating,type GuestVisit} from '../shared/guestVisits125';
-import type {CloseContactId} from '../shared/closeContacts125';
+import {contactProfile,type CloseContactId} from '../shared/closeContacts125';
 // Keep the owner's approved coral-clothed, eyewear-free bob model unchanged.
 export const APPROVED_MOM_RIG=0;
-// Remaining seven are temporary rig bases for route QA only.
+// Motion profiles only; close contacts have independent model assets.
 export const GUEST_RIGS:Record<CloseContactId,number>={kuzya:1,yura:3,vityok:5,vanya:11,alisa:8,alinaMom:APPROVED_MOM_RIG,ksyusha:4,sonya:10};
 
 export function neighborAsset(index:number):string {
   const file=String(index+1).padStart(2,'0');
   return new URL(`../assets/neighbors/neighbor-${file}.glb`,import.meta.url).href;
+}
+
+export function guestAsset(id:CloseContactId):string {
+  return id==='alinaMom'?neighborAsset(APPROVED_MOM_RIG):new URL(`../assets/close-contacts/${id}.glb`,import.meta.url).href;
 }
 
 interface Entry {model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
@@ -42,6 +46,7 @@ export class NeighborPeople {
     const mounted=new THREE.Group();mounted.name=profile.name;
     return {mounted,model:null,loading:false,failed:false,stamp:-Infinity,seen:-Infinity};
   });
+  private readonly guestEntries=new Map<CloseContactId,Entry>();
   private doors:THREE.Group[]=[];
   private pending=0;
 
@@ -82,7 +87,7 @@ export class NeighborPeople {
   }
 
   update(gameMinute:number,camera?:THREE.Camera,excluded=-1,delivery?:CourierVisit):TrafficBody[] {
-    this.group.visible=true;
+    this.hideGuests();this.group.visible=true;
     this.group.position.z=this.offset;
     const seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     const traffic:TrafficBody[]=[];
@@ -120,7 +125,7 @@ export class NeighborPeople {
   /** Four background park walkers when players enter the separate park
    * interior. The SAME GLB rigs are moved between scenes, never duplicated. */
   updatePark(gameMinute:number,camera?:THREE.Camera,excluded=-1):TrafficBody[] {
-    this.group.visible=true;
+    this.hideGuests();this.group.visible=true;
     const seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     const traffic:TrafficBody[]=[];
     this.group.position.z=0;
@@ -148,7 +153,7 @@ export class NeighborPeople {
   }
 
   updateCourier(gameMinute:number,visit:CourierVisit|null):TrafficBody[]{
-    this.group.visible=visit?.place==='home';this.group.position.z=0;
+    this.hideGuests();this.group.visible=visit?.place==='home';this.group.position.z=0;
     for(const [i,entry] of this.entries.entries())entry.mounted.visible=visit?.place==='home'&&i===COURIER_INDEX;
     if(!visit||visit.place!=='home')return [];
     const entry=this.entries[COURIER_INDEX],seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
@@ -161,15 +166,37 @@ export class NeighborPeople {
     return [{position:{x:visit.x,z:visit.z},clearance:.68,person:true,moving:visit.walking}];
   }
 
+  private hideGuests(){for(const entry of this.guestEntries.values())entry.mounted.visible=false;}
+
+  private guestEntry(id:CloseContactId):Entry{
+    let entry=this.guestEntries.get(id);
+    if(!entry){const mounted=new THREE.Group();mounted.name=contactProfile(id).name;mounted.visible=false;entry={mounted,model:null,loading:false,failed:false,stamp:-Infinity,seen:-Infinity};this.guestEntries.set(id,entry);this.group.add(mounted);}
+    return entry;
+  }
+
+  mountGuest(id:CloseContactId,asset:GLTF):void{
+    const model=createNeighborModel(asset,GUEST_RIGS[id],id),entry=this.guestEntry(id);
+    if(entry.model)this.dispose(entry);
+    model.root.visible=false;entry.mounted.add(model.root);entry.model=model;
+  }
+
+  private requestGuest(id:CloseContactId,entry:Entry):void{
+    if(typeof window==='undefined'||this.pending>=2||entry.loading||entry.failed)return;
+    entry.loading=true;this.pending++;
+    void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
+  }
+
   updateGuests(gameMinute:number,visits:readonly GuestVisit[]):TrafficBody[]{
     const traffic:TrafficBody[]=[];
+    const active=new Set(visits.map(v=>v.contact));
+    for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
     for(const visit of visits){
       const pose=guestVisualPose(visit,gameMinute);if(!pose)continue;
-      const i=GUEST_RIGS[visit.contact],entry=this.entries[i];
+      const i=GUEST_RIGS[visit.contact],entry=this.guestEntry(visit.contact);
       this.group.visible=true;this.group.position.z=0;
       entry.mounted.visible=true;entry.mounted.position.set(pose.x,0,pose.z);entry.mounted.rotation.y=pose.yaw;
       entry.mounted.userData.guestContact=visit.contact;
-      if(!entry.model)this.request(i,entry);
+      if(!entry.model)this.requestGuest(visit.contact,entry);
       else{
         const rig=entry.model;rig.root.visible=true;setFade(rig,1);
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
@@ -185,7 +212,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray(),seated:e.mounted.userData.guestSeated??0,drinking:e.mounted.userData.guestDrinking===true,cupVisible:e.model?.cup.visible===true,glassVisible:e.model?.guestGlass.visible===true,eating:e.mounted.userData.guestEating===true,plateVisible:e.model?.guestPlate.visible===true,hip:e.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{

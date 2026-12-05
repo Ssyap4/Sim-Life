@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import type { GLTF } from 'three/addons/loaders/GLTFLoader.js';
 import { cube, drum, finish, orb, softCube } from './ArtKit';
 import { NEIGHBORS } from '../shared/neighbors';
+import {contactProfile,type CloseContactId} from '../shared/closeContacts125';
 
 export interface NeighborRig {
   root:THREE.Group;
@@ -26,9 +27,12 @@ function detail(parent:THREE.Object3D,geometry:THREE.BufferGeometry,color:number
   return mesh;
 }
 
-export function createNeighborModel(asset:GLTF,index:number):NeighborRig {
+export function createNeighborModel(asset:GLTF,index:number,contact?:CloseContactId):NeighborRig {
   const {scene}=asset;
-  if(scene.getObjectByName('Resident')?.userData.neighborIndex!==index)throw new Error('Neighbor GLB identity mismatch');
+  const identity=scene.getObjectByName('Resident')?.userData;
+  if(contact&&contact!=='alinaMom'){
+    if(identity?.closeContactId!==contact||identity.eyewear!==false)throw new Error('Close contact GLB identity mismatch');
+  }else if(identity?.neighborIndex!==index)throw new Error('Neighbor GLB identity mismatch');
   const joint=(name:string)=>{
     const found=scene.getObjectByName(name);
     if(!(found instanceof THREE.Bone))throw new Error('Missing neighbor bone '+name);
@@ -38,7 +42,7 @@ export function createNeighborModel(asset:GLTF,index:number):NeighborRig {
   const face=skins.find(mesh=>mesh.morphTargetDictionary?.CloseLids!==undefined);
   if(!face||!skins[0].skeleton||skins.some(mesh=>mesh.skeleton!==skins[0].skeleton))throw new Error('Invalid neighbor skin');
   const root=new THREE.Group();
-  root.name=NEIGHBORS[index].name;
+  root.name=contact?contactProfile(contact).name:NEIGHBORS[index].name;
   root.add(scene);
   const hands=[joint('WristL'),joint('WristR')] as const;
   const phone=detail(hands[1],cube,0x354446,[.058,.109,.013],[.017,-.067,.051]);

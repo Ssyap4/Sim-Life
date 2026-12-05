@@ -2,10 +2,14 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
-import {APPROVED_MOM_RIG,GUEST_RIGS} from '../../src/game/NeighborPeople';
+import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {initialState} from '../../src/shared/protocol';
+import {clockAt} from '../../src/shared/life';
+import {applyGuestVisit,advanceGuestVisits,guestSeat} from '../../src/shared/guestVisits125';
+import {APPROVED_MOM_RIG,GUEST_RIGS,NeighborPeople} from '../../src/game/NeighborPeople';
 import {CLOSE_CONTACT_IDS,CLOSE_CONTACTS} from '../../src/shared/closeContacts125';
 
-test('every temporary close contact uses a different eyewear-free source design, no hats',()=>{
+test('motion profiles stay distinct and approved mother remains eyewear-free',()=>{
  const source=readFileSync(new URL('../../art/characters/neighbors.py',import.meta.url),'utf8');
  const lines=source.split(/\r?\n/).filter(l=>l.trim().startsWith("Design('"));
  assert.equal(lines.length,14);
@@ -27,4 +31,25 @@ test('authored separate contact model source includes all approved IDs, tracksui
  assert.ok(source.includes('assert not design.glasses'));
  assert.ok(source.includes("rig['eyewear']=False"));
  assert.ok(source.includes("'track-stripes'"));
+});
+
+test('all eight actual GLBs have the expected identity, shared rig, stable seating and independent guest mounts',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ for(const id of CLOSE_CONTACT_IDS){
+  const original=id==='alinaMom',file=original?'../../src/assets/neighbors/neighbor-01.glb':'../../src/assets/close-contacts/'+id+'.glb';
+  const raw=readFileSync(new URL(file,import.meta.url));
+  assert.ok(raw.length<650000,id+' asset budget');
+  const asset=await loader.parseAsync(Uint8Array.from(raw).buffer,'');
+  const meta=asset.scene.getObjectByName('Resident')!.userData;
+  if(!original){assert.equal(meta.closeContactId,id);assert.equal(meta.eyewear,false);}
+  const s=initialState();s.clock.minute=600;const r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:id});assert.ok(r.ok);
+  const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+2);advanceGuestVisits(r.state,['alina']);
+  crowd.mountGuest(id,asset);
+  crowd.updateCourier(v.arriveAt+2,null);crowd.updateGuests(v.arriveAt+2,[v]);
+  const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);assert.equal(t.asset,original?'approved-mom':'individual');assert.equal(t.seated,1);
+  assert.ok(Math.abs(t.hip![1]-(guestSeat(v.slot).seatTop+.113))<.035,id+' hip height');
+  assert.equal(crowd.group.children.length,15);
+  crowd.update(v.arriveAt+2);assert.equal(crowd.guestTelemetry([v])[0].visible,false);
+  crowd.updateCourier(v.arriveAt+2,null);crowd.updateGuests(v.arriveAt+2,[]);assert.equal(crowd.group.children.length,14);
+ }
 });
