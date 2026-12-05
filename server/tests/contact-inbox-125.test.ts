@@ -39,6 +39,12 @@ test('incoming calls become missed, can be answered or dismissed once, no negati
  assert.equal(r.state.closeContacts!.bonds.alinaMom.alina.closeness,96);assert.equal(r.state.closeContacts!.bonds.alinaMom.vlad.closeness,75);
  assert.equal(r.state.money,s.money);assert.deepEqual(r.state.pantry,s.pantry);assert.deepEqual(r.state.pets,s.pets);assert.deepEqual(r.state.relationship,s.relationship);
  assert.equal(applyIncomingContact(r.state,'alina',{type:'contact_incoming_reply',id:1,choice:1}).ok,false);
+ assert.equal(applyIncomingContact(s,'alina',{type:'contact_incoming_continue',id:1,choice:0}).ok,false);
+ assert.equal(applyIncomingContact(r.state,'vlad',{type:'contact_incoming_continue',id:1,choice:0}).ok,false);
+ const continued=applyIncomingContact(r.state,'alina',{type:'contact_incoming_continue',id:1,choice:1});assert.ok(continued.ok);
+ assert.equal(continued.state.contactInbox!.items.alina[0].continuation,1);assert.ok(validContactInbox(continued.state.contactInbox));
+ assert.deepEqual(continued.state.closeContacts,r.state.closeContacts);assert.equal(continued.state.money,r.state.money);
+ assert.equal(applyIncomingContact(continued.state,'alina',{type:'contact_incoming_continue',id:1,choice:2}).ok,false);
  const d=applyIncomingContact(s,'alina',{type:'contact_incoming_decline',id:1});assert.ok(d.ok);assert.deepEqual(d.state.closeContacts,s.closeContacts);assert.ok(validContactInbox(d.state.contactInbox));
 });
 test('old saves gain empty inbox and new branches persist',()=>{

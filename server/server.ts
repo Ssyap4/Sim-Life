@@ -1569,7 +1569,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
       }
-      if(message.type==='contact_incoming_read'||message.type==='contact_incoming_reply'||message.type==='contact_incoming_decline'){
+      if(message.type==='contact_incoming_read'||message.type==='contact_incoming_reply'||message.type==='contact_incoming_decline'||message.type==='contact_incoming_continue'){
         const result=applyIncomingContact(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;

@@ -41,13 +41,37 @@ export const INCOMING_CONTACTS:Record<CloseContactId,readonly Prompt[]>={
  prompt('Хочется уютного вечера: кино, кофе, разговоры.', ['Давай как-нибудь','Отлично, выберем удобное время.'],['Лучше поиграть','Кооп тоже люблю, будет весело.'],['Пока не выйдет','Ничего страшного.']),
  prompt('Расходы иногда наваливаются разом. Можно будет спросить совета?', ['Конечно, рассказывай','Спасибо, пока попробую разобраться сама.'],['Лучше планировать расходы','Согласна, надо распределять траты заранее.'],['Не могу помочь','Понимаю, без обид.'])]
 };
-export type IncomingContact={id:number;at:number;contact:CloseContactId;channel:ContactChannel;scenario:number;status:'new'|'read'|'answered'|'declined'|'missed';choice?:number};
+// A second conversational turn is optional; a declined or deferred reply never
+// commits a visit, purchase, loan or other gameplay action.
+export const CONTACT_CONTINUATIONS:Record<CloseContactId,readonly [Branch,Branch,Branch]>={
+ kuzya:[['А что бы ты сделал по-другому?','Начал бы с небольшой проверки идеи, а потом улучшал по результатам.'],['Давай обсудим при встрече','Да, вживую такие разговоры интереснее.'],['На сегодня хватит','Окей, ещё поговорим.']],
+ yura:[['И что дальше?','Расскажу подробности, когда спокойно созвонимся.'],['Давай как-нибудь пересечёмся','Надо будет подобрать время между семейными делами.'],['Пока давай закончим','Давай, семье привет.']],
+ vityok:[['Ну ты даёшь!','Ахаха, ну а что, зато не скучно!'],['Договоримся отдельно','Ладно, напишу потом, без суеты.'],['На сегодня всё','Понял, не достаю.']],
+ vanya:[['Расскажи подробнее','Надо будет обсудить всё в компании, там точно найдётся над чем посмеяться.'],['Может, позже вместе выберемся?','Я за! Только сначала согласуем время.'],['Потом продолжим','Давай, на связи.']],
+ alisa:[['Есть ещё что рассказать','Ой, давай! Я слушаю, не торопись.'],['Обсудим за кофе','Вот это будет нормальный разговор, без спешки.'],['Пойду отдыхать','Отдыхай, потом поболтаем.']],
+ alinaMom:[['А как у тебя самой дела?','Всё хорошо, не волнуйтесь. Лучше расскажите, как у вас всё.'],['Увидимся и поговорим','Буду рада повидаться. И Верделла обязательно поглажу.'],['Созвонимся позже','Хорошо, берегите себя.']],
+ ksyusha:[['А ты что думаешь?','Давай обсудим разные варианты, интересно узнать и твоё мнение.'],['Поговорим при встрече','С удовольствием, потом выберем удобное время.'],['На сегодня хватит','Окей, ещё спишемся.']],
+ sonya:[['Хочется ещё поговорить','Я рядом, можешь спокойно всё рассказать.'],['Обсудим за чашкой кофе','Будет уютно, договоримся отдельно.'],['Продолжим позже','Конечно, не спеши.']]
+};
+const SCENARIO_CONTINUATIONS:Partial<Record<CloseContactId,Record<number,readonly [Branch,Branch,Branch]>>>={
+ kuzya:{0:[['Какие механики тебе нравятся?','Когда один игрок прикрывает второго, а задачи действительно зависят от обоих.'],['Подберём игру с кампанией','Да, главное чтобы прогресс сохранялся для обоих.'],['Ещё обсудим','Окей, при встрече.']],1:[['Как проверяете результат?','Стараемся менять по одному параметру, иначе непонятно, что сработало.'],['Обсудим идеи для разработки','Давай, интересно сравнить наши подходы.'],['Удачи с работой','Спасибо, и вам удачи!']]},
+ yura:{1:[['Какой формат реванша?','Лучше серия матчей, а не один случайный результат.'],['Устроим турнир компанией','Надо будет подобрать день, когда все свободны.'],['Ещё сыграем','Обязательно, без спешки.']],2:[['А что насчёт подачи?','Хорошая подача может вытянуть даже простой текст.'],['Послушаем музыку при встрече','Да, можно сравнить любимые треки.'],['Потом обсудим','Договорились.']]},
+ vityok:{1:[['Только сначала спросим Алину','Да конечно, без согласия не останусь.'],['Ночёвку решим на месте','Окей, заранее уточним, если засидимся.'],['На сегодня хватит','Понял, не напрягаю.']],2:[['Надо найти стабильный заработок','Да, пора разобраться, куда устроиться.'],['Деньги обсудим отдельно','Конечно, без разрешения ничего не решаем.'],['Удачи','Спасибо, буду стараться.']]},
+ vanya:{2:[['Как выбрать направление?','Я бы сначала посмотрел, что умею и за что готовы платить.'],['Обсудим развитие бизнеса','Давай, интересны разные идеи.'],['Потом поговорим','Окей, не горит.']]},
+ alisa:{2:[['Хочется просто поговорить','Я тебя слушаю. Не буду давать советы, пока сама не попросишь.'],['Посидим вместе за кофе','Договоримся на удобное время, поболтаем без спешки.'],['Спасибо за поддержку','Всегда пожалуйста!']]},
+ alinaMom:{1:[['Как приедешь, расчешешь его?','Конечно, если наш Куборь будет свободен и не устанет.'],['Проверим, есть ли корм и вкусняшки','Хорошо, только не перекармливайте его.'],['Передадим ему привет','Погладьте от меня нашего красавца.']],2:[['Выберем блюдо вместе','Да, посмотрим, какие продукты есть, и решим, что готовить.'],['Увидимся и поговорим','Буду рада повидаться. И Верделла обязательно поглажу.'],['Созвонимся позже','Хорошо, берегите себя.']],3:[['Обсудим, что готовили участники','Интересно, какие идеи можно потом повторить дома.'],['Посмотрим выпуск при встрече','Давай, выберем вместе, когда увидимся.'],['Потом обсудим','Хорошо, не отвлекаю.']]},
+ ksyusha:{0:[['Обсудим развитие салона','Интересно, какие услуги хочется развивать дальше.'],['Поговорим об организации работы','Да, чтобы оставалось время ещё и на себя.'],['Пока сменим тему','Давай!']]},
+ sonya:{2:[['Как ты справляешься с расходами?','Стараюсь сначала разобраться с обязательными платежами.'],['Обсудим отдельно','Хорошо, никаких обязательств.'],['На сегодня всё','Поняла, ещё поговорим.']]}
+};
+export function continuationContent(e:IncomingContact){return SCENARIO_CONTINUATIONS[e.contact]?.[e.scenario]??CONTACT_CONTINUATIONS[e.contact];}
+
+export type IncomingContact={id:number;at:number;contact:CloseContactId;channel:ContactChannel;scenario:number;status:'new'|'read'|'answered'|'declined'|'missed';choice?:number;continuation?:number};
 export type ContactInbox={nextId:number;items:Record<CharacterId,IncomingContact[]>;lastAt:Partial<Record<CharacterId,number>>};
 export function initialContactInbox():ContactInbox{return {nextId:1,items:{vlad:[],alina:[]},lastAt:{}};}
 export function contactInbox(s:Pick<GameState,'contactInbox'>){return s.contactInbox??initialContactInbox();}
 export function unreadContacts(s:GameState,role:CharacterId){return contactInbox(s).items[role].filter(e=>e.status==='new'||e.status==='missed');}
 export function incomingContent(e:IncomingContact){return INCOMING_CONTACTS[e.contact][e.scenario];}
-export type IncomingContactCommand={type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply';id:number;choice:number};
+export type IncomingContactCommand={type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactInbox;
@@ -55,6 +79,7 @@ export function validContactInbox(v:unknown):v is ContactInbox{
  const ids=new Set<number>();
  return (['vlad','alina'] as const).every(role=>{let prev=0;return Array.isArray(s.items[role])&&s.items[role].length<=80&&s.items[role].every(e=>{
  if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call'].includes(e.channel)||!Number.isInteger(e.scenario)||!INCOMING_CONTACTS[e.contact][e.scenario]||!['new','read','answered','declined','missed'].includes(e.status)||(e.status==='missed'&&e.channel!=='call')||(e.status==='answered'?!(Number.isInteger(e.choice)&&e.choice!>=0&&e.choice!<3):e.choice!==undefined))return false;
+ if(e.continuation!==undefined&&(e.status!=='answered'||e.choice===2||!Number.isInteger(e.continuation)||e.continuation<0||e.continuation>2))return false;
  prev=e.id;ids.add(e.id);return true;
  });});
 }
@@ -85,9 +110,13 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){
- if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
+ if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply','contact_incoming_continue'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
  const old=contactInbox(source).items[role].find(e=>e.id===c.id);
  if(!old)return {ok:false as const,reason:'Разговор недоступен'};
+ if(c.type==='contact_incoming_continue'){
+  if(old.status!=='answered'||old.choice===2||old.continuation!==undefined||typeof c.choice!=='number'||!Number.isInteger(c.choice)||c.choice<0||c.choice>2)return {ok:false as const,reason:'Продолжение недоступно'};
+  const s=structuredClone(source);s.contactInbox!.items[role].find(e=>e.id===old.id)!.continuation=c.choice;s.revision++;return {ok:true as const,state:s};
+ }
  if(old.status==='answered'||old.status==='declined')return {ok:false as const,reason:'Разговор завершён'};
  if(c.type==='contact_incoming_read'&&old.status==='read')return {ok:true as const,state:source};
  if(c.type==='contact_incoming_reply'&&!(typeof c.choice==='number'&&Number.isInteger(c.choice)&&c.choice>=0&&c.choice<3))return {ok:false as const,reason:'Выбери ответ'};
