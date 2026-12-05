@@ -69,12 +69,31 @@ try{
    await page.waitForTimeout(900);const before=await telemetry();results.push({id,expected,actual:before});console.log('SEATED',id,JSON.stringify(Object.fromEntries(roles.map(r=>[r,{pose:before[r].pose,body:before[r].body,root:before[r].root}]))));
    await page.setViewportSize({width:900,height:700});await view(cam);await shot(id+'-seated');
    if(id==='pergola'){await view('home-rear-garden');await shot('rear-garden');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');await view('home-pergola');await shot(id+'-wide');await view('home-pergola-top');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'false');await shot(id+'-top');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');}
-   await page.setViewportSize({width:390,height:844});await view(cam);await shot(id+'-mobile');
+   await page.setViewportSize({width:390,height:844});await view(id==='pergola'?'home-pergola-mobile':cam);await shot(id+'-mobile');
    await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);
    await command({type:'social_finish',taskId:v.taskId});await take('task_ended',p=>p.taskId===v.taskId&&p.outcome==='completed');
    send({type:'social_finish',taskId:a.taskId});await take('task_ended',p=>p.taskId===a.taskId&&p.outcome==='completed');
    await page.waitForTimeout(500);
  }
- assert.deepEqual(errors,[]);console.log('REAL_SEATS_OK');
+ // A separate real shared walk: verify the rendered approach and the onward
+ // animation before allowing the timed activity to complete.
+ await command({type:'social_propose',action:'gardenWalk'});
+ const invitation=await take('social_pending',p=>p.offer?.action==='gardenWalk');
+ send({type:'social_reply',inviteId:invitation.offer.id,choice:0});
+ const walkV=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='gardenWalk');
+ const walkA=await take('task_started',p=>p.role==='alina'&&p.command?.action==='gardenWalk');
+ assert.equal(walkV.arrivalGroup,walkA.arrivalGroup);
+ await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>q?.[r]?.pairStage?.arrived===true);},undefined,{timeout:85000,polling:150});
+ send({type:'pair_arrival',taskId:walkA.taskId,group:walkA.arrivalGroup});
+ await take('task_active',p=>p.taskId===walkV.taskId);await take('task_active',p=>p.taskId===walkA.taskId);
+ await page.setViewportSize({width:900,height:700});await view('home-garden-walk');
+ await page.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>q?.[r]?.pairStage?.playing===true&&q[r].root[2]<1&&q[r].root[2]>-8&&Math.abs(q[r].root[0]-19.1)<1);},undefined,{timeout:30000,polling:150});
+ await shot('garden-walk-in-motion');const midway=await telemetry();console.log('GARDEN_MIDWAY',JSON.stringify(Object.fromEntries(roles.map(r=>[r,midway[r].root]))));
+ await view('home-garden-end');
+ const endpoints={vlad:walkV.home.pair.stroll.at(-1),alina:walkA.home.pair.stroll.at(-1)};
+ await page.waitForFunction(endpoints=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>{const p=q?.[r],s=endpoints[r];return p&&Math.hypot(p.root[0]-s.x,p.root[2]-s.z)<.22;});},endpoints,{timeout:40000,polling:150});
+ await shot('garden-walk-finish');results.push({id:'gardenWalk',midway,expected:endpoints,actual:await telemetry()});
+ await take('task_ended',p=>p.taskId===walkV.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===walkA.taskId&&p.outcome==='completed');
+ assert.deepEqual(errors,[]);console.log('REAL_SEATS_AND_WALK_OK');
 }catch(e){console.error(e);if(page){console.error('LAST_VISUAL',await page.locator('#game-canvas').evaluate(e=>e.dataset.yardQA).catch(()=>null));await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});}throw e;}
 finally{writeFileSync(join(out,'seating-report.json'),JSON.stringify({results,errors},null,2));peer?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
