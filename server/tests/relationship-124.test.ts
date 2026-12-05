@@ -1,3 +1,7 @@
+import {creditFamilyCare,bondWarm,bondTense} from '../../src/shared/relationshipBond';
+import {contextualEvents} from '../../src/shared/familyLife';
+import {applyFoodAction} from '../food';
+import {socialText} from '../../src/shared/socialLife';
 import {wishAtStart} from '../happiness';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -109,4 +113,35 @@ test('Full autonomy prioritizes the weakest axis, avoids repeated credited topic
   if(axis==='harmony'){const w=wishesFor(s,'vlad').find(w=>w.id==='together-time');assert.ok(w);assert.match(w.title,/Распределить домашние дела/);assert.equal(wishAtStart(s,'vlad',{type:'together',action:'shareLoad'})?.id,'together-time');}
   s.autonomy.alina='needs';assert.deepEqual(familyAutoTopics(s,'vlad'),[]);
  }
+});
+test('Solo family care credits actual food and chores, is attributed to the actor, and shares bounded daily gains',()=>{
+ const s=initialState();s.pantry.eggs=2;s.pantry.milk=1;s.relationship.bond=initialBond(1);
+ const cmd={type:'cook' as const,recipe:'omelette' as const};
+ const r=applyFoodAction(s,'vlad',cmd,()=>.99);assert.ok(r.ok);
+ const next=r.state;creditFamilyCare(next,s,'vlad',cmd);assert.equal(bondFor(next).values.harmony,82);
+ assert.match(bondFor(next).history.at(-1)!.label,/Влад/);
+ creditFamilyCare(next,s,'vlad',cmd);assert.equal(bondFor(next).values.harmony,82);
+ const before=structuredClone(next);before.dirtyDishes.table=2;
+ creditFamilyCare(next,before,'alina',{type:'act',actionId:'kitchenDishes'});assert.equal(bondFor(next).values.harmony,83);
+ assert.match(bondFor(next).history.at(-1)!.label,/Алина/);
+ const filled=structuredClone(next);filled.petBowls.verdell=0;next.petBowls.verdell=2;
+ creditFamilyCare(next,filled,'vlad',{type:'pet_action',pet:'verdell',action:'feed'});assert.equal(bondFor(next).values.harmony,84);
+ const bags=structuredClone(next);bags.world.tableBags=2;next.world.tableBags=0;
+ creditFamilyCare(next,bags,'vlad',{type:'local_activity',action:'unpack',station:'kitchen'});assert.equal(bondFor(next).values.harmony,85);
+ creditFamilyCare(next,next,'alina',cmd);assert.equal(bondFor(next).values.harmony,85);
+ addRelationship(next,SOCIAL_BY_ID.get('cook')!,0);assert.equal(bondFor(next).values.harmony,86);assert.ok(validBond(bondFor(next)));
+});
+test('Tension is a voluntary contextual situation; completion repairs real axes, warm mood requires physical proximity and availability',()=>{
+ const s=initialState();s.clock={day:3,minute:800};s.relationship.bond=initialBond(3);s.relationship.bond.values={love:50,closeness:45,harmony:50};s.dirtyDishes.table=3;
+ assert.ok(bondTense(s));assert.ok(contextualEvents(s,['vlad','alina']).includes('householdTension'));assert.ok(contextualEvents(s,['vlad','alina']).includes('makePeace'));assert.ok(!contextualEvents(s,['vlad']).includes('makePeace'));
+ for(const action of ['bondHousework124','bondRepair124']){
+  const cmd={type:'together' as const,action};const routes=pairScenes(s,'vlad',cmd);assert.ok(routes);
+  const r=completeTogether(s,'vlad',cmd,['vlad','alina'],0,routes);assert.ok(r.ok);assert.ok(bondScore(bondFor(r.state))>bondScore(bondFor(s)));assert.equal(r.state.money,s.money);
+ }
+ s.relationship.bond.values={love:90,closeness:90,harmony:90};assert.ok(bondWarm(s));assert.ok(contextualEvents(s,['vlad','alina']).includes('warmTogether'));assert.match(socialText(SOCIAL_BY_ID.get('nearTalk:goodMorning')!,s,'vlad'),/любимый/);
+ s.characters.vlad.x=0;s.characters.alina.x=1;s.characters.vlad.z=s.characters.alina.z=0;
+ s.characters.vlad.mood=s.characters.alina.mood=70;
+ const near=structuredClone(s);advanceBond(near,s,120,['vlad','alina']);assert.equal(near.characters.vlad.mood,71);
+ const offline=structuredClone(s);advanceBond(offline,s,120,['vlad']);assert.equal(offline.characters.vlad.mood,70);
+ s.characters.alina.x=8;const far=structuredClone(s);advanceBond(far,s,120,['vlad','alina']);assert.equal(far.characters.vlad.mood,70);
 });

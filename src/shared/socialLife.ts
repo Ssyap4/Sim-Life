@@ -16,7 +16,7 @@ import { MATERIALS } from './educationCatalog';
 import { skillRank } from './education';
 import { recipeAvailability,holidayRecipeOpen } from './recipeAvailability';
 import {occasionsAhead} from './familyLife';
-import {bondFor,bondNeedsAttention} from './relationshipBond';
+import {bondFor,bondNeedsAttention,bondWarm,bondTense} from './relationshipBond';
 import { PETS, PET_IDS } from './pets';
 import { gameMinutes } from './life';
 import { serviceAvailable } from './services';
@@ -71,7 +71,7 @@ import {RESORT_MEDIA,RESORT_PAIR_REST,resortPairRest,isResortCraft,resortSwimDen
 import {VENUE_GAMES,isVenueGame,venueDenial} from './venue';
 export type PairMotion = 'holidayDecorate'|'holidayCelebrate'|'resortMedia' | 'venueManual' | 'venue' | 'gift'|'sofaMassage'|'console' | 'talk'|'listen'|'explain'|'laugh'|'shoulder'|'hug'|'closeHug'|'kiss'|'cheek'|'hands'|'hair'|
   'slowDance'|'dance'|'highFive'|'cuddle'|'sofaLean'|'sofaHands'|'sofaKiss'|'sofaHug'|'bedRest'|'breakfastReceive'|'breakfastServe'|'teaTogether'|'yardHookah'|'musicTogether'|'sitTalk'|'cook'|'prep'|'grill'|'eat'|'serve'|'wash'|'unpack'|'read'|'watch'|'pet'|'feed'|'stroll'|'chess'|'badminton'|'leisure';
-type Context = 'holidayStock'|'holidayPlan'|'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
+type Context = 'bondTense'|'bondWarm'|'holidayStock'|'holidayPlan'|'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
 export type ObjectActivity = 'lakeGather' | 'seaActivity' | 'snowActivity' | 'resortRelax' | 'resortMedia' | 'venue' | 'console' | 'cook'|'grill'|'eat'|'takeout'|'bring'|'serve'|'dishes'|'unpack'|'tv'|'film'|'youtube'|'lesson'|'read'|
   'petPlay'|'petFeed'|'petPet'|'petBrush'|'walk'|'parkRest'|'parkBadminton'|'parkSwing'|'parkTalk'|'lakeTalk'|'leisure'|'picnic'|'cafeMeal'|'cafeTalk'|'sofa'|'table'|'bedRest'|'teaTogether'|'yardTea'|'yardRest'|'yardCoffee'|'yardHookah'|'breakfastCare'|'breakfastBed';
 export type SocialActivity = {
@@ -90,6 +90,9 @@ const holidayActivities:SocialActivity[]=Object.entries(HOLIDAY_ACTIONS).map(([i
  replies:['Давай вместе!','С удовольствием!'],seconds:a.kind==='decor'?18:a.id==='poppers'?12:20,resource:'holiday-decor',memorable:true,
 }));
 const objects: readonly SocialActivity[] = [
+ {id:'bondHousework124',title:'Спокойно обсудить бытовые разногласия',group:'home',motion:'sitTalk',object:'sofa',context:'bondTense',seconds:28,memorable:true,lines:['У нас накопилось столько дел, что иногда сложно найти время друг для друга. Давай договоримся, как разделить заботы.','Мне хочется, чтобы дома мы были командой, а не двумя людьми со списками дел.'],replies:['Давай распределим дела с учётом наших сил.','Сначала решим, что действительно нужно сегодня.','Хочу, чтобы у нас обоих оставалось время для отдыха.']},
+ {id:'bondRepair124',title:'Помириться и начать с хорошего',group:'care',motion:'sitTalk',object:'sofa',context:'bondTense',seconds:30,memorable:true,lines:['Мне не нравится, что мы стали отдаляться. Хочется услышать тебя и понять, что мы можем изменить.','Давай попробуем оставить раздражение позади и просто поговорим о том, что нам важно.'],replies:['Спасибо, что предложил(а) поговорить.','Давай выслушаем друг друга без спешки.','Хочу вернуть наши уютные вечера.']},
+ {id:'bondWarm124',title:'Поблагодарить за нашу совместную жизнь',group:'romance',motion:'sitTalk',object:'sofa',context:'bondWarm',seconds:24,memorable:true,lines:['Мне так хорошо возвращаться к тебе домой. Спасибо за наши обычные дни.','Я замечаю, сколько тепла и заботы в наших маленьких привычках.'],replies:['Мне тоже очень дорог наш дом.','Давай сохраним это тепло.','Хочу ещё много таких дней вместе.']},
   {id:'holidayGreeting124',title:'Сказать праздничное пожелание',group:'romance',lines:['Хочу ещё раз сказать, как радостно проживать этот день вместе.','Пусть этот праздник останется в наших воспоминаниях.'],replies:['Спасибо, мне тоже очень приятно.','Давай запомним сегодняшний день.'],motion:'closeHug',seconds:14,context:'holidayPlan',memorable:true},
   {id:'holidayYear124',title:'Загадать желания на Новый год',group:'talk',lines:['Что мы хотим успеть в новом году? Давай загадаем по желанию.','Вспомним, чем гордимся в этом году, и помечтаем о следующем.'],replies:['Хочу больше путешествий и времени вдвоём.','Хочу, чтобы наши планы понемногу сбывались.'],motion:'sitTalk',seconds:30,object:'sofa',context:'holidayPlan',memorable:true},
   {id:'holidayBirthday124',title:'Пожелать счастья имениннику',group:'care',lines:['Каким ты хочешь запомнить свой новый год жизни?','Пусть сегодня будет время для всего, что ты любишь.'],replies:['Спасибо! Хочу больше хороших моментов вместе.','Мне нравится, что мы празднуем вдвоём.'],motion:'sitTalk',seconds:25,object:'sofa',context:'holidayPlan',memorable:true},
@@ -285,6 +288,8 @@ export function contextAvailable(a:SocialActivity,state:GameState,from:Character
   const topic=a.id.split(':').at(-1);
   if(['vladStudio','codeIdeas','fishingDream','techIdeas'].includes(topic??'')&&from!=='vlad'||['alinaStudio','hairIdeas','bookIdeas','recipeIdeas'].includes(topic??'')&&from!=='alina')return false;
   switch(a.context){
+    case 'bondTense':return bondTense(state);
+    case 'bondWarm':return bondWarm(state);
     case 'holidayStock':{const action=holidayAction(a.id);return !!action&&!holidayActionDenial(state,from,action);}
     case 'holidayPlan':{
       const today=occasionsAhead(state,0);
@@ -319,6 +324,8 @@ export function contextAvailable(a:SocialActivity,state:GameState,from:Character
 }
 export function socialText(a:SocialActivity,state:GameState,from:CharacterId){
   const partner=otherPerson(from);
+  if(bondWarm(state)&&a.id==='nearTalk:welcomeHome')return 'Как хорошо, что ты дома! Я рад(а) снова видеть тебя. Давай немного побудем вместе.';
+  if(bondWarm(state)&&a.id==='nearTalk:goodMorning')return 'Доброе утро, любимый человек! Пусть сегодня у нас будет ещё один хороший день.';
   if(bondNeedsAttention(state)){
     if(a.id==='sofaTalk'||a.id==='nearTalk:listenWithoutAdvice')return 'Кажется, мы стали меньше говорить друг с другом. Давай побудем рядом и спокойно выслушаем друг друга?';
     if(a.id==='nearTalk:shareLoad')return 'Хочется, чтобы домашние дела не мешали нам чувствовать себя командой. Обсудим, как помочь друг другу?';

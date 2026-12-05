@@ -1,4 +1,4 @@
-import {BOND_AXES,BOND_LABELS,bondFor,bondScore,bondLabel,weakestBond} from './shared/relationshipBond';
+import {BOND_AXES,BOND_LABELS,bondFor,bondScore,bondLabel,weakestBond,bondWarm} from './shared/relationshipBond';
 import type {GameState} from './shared/protocol';
 import {clockAt,clockLabel} from './shared/life';
 const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text='',className='')=>{const n=document.createElement(tag);n.textContent=text;if(className)n.className=className;return n;};
@@ -13,8 +13,9 @@ export function relationshipBondCard(s:GameState,expanded=false){
  }
  const hint=b.values[weakest]>=75?'Сохраняйте разнообразие: разговоры, нежность, совместный отдых и помощь по дому.':weakest==='love'?'Не хватает романтики. Можно провести время вдвоём, обняться или устроить свидание.':weakest==='closeness'?'Не хватает душевного общения. Найдите время выслушать друг друга.':'Не хватает совместного быта. Приготовьте ужин, помогите друг другу или позаботьтесь о питомцах.';
  card.append(el('p',hint,'bond-hint'));
+ if(bondWarm(s))card.append(el('p','♥ Тепло рядом · в свободное время близость партнёра постепенно улучшает настроение.','bond-hint'));
  const details=el('details','','bond-history');details.open=expanded;details.append(el('summary','Последние изменения'));
- if(!b.history.length)details.append(el('p','Пока изменений нет. Шкалы начнут меняться после совместных занятий.'));
+ if(!b.history.length)details.append(el('p','Пока изменений нет. Шкалы меняются после совместных занятий и полезных дел для семьи.'));
  for(const h of b.history.slice(-6).reverse()){
   const row=el('div','','bond-history-item');row.append(el('strong',h.label),el('small',clockLabel(clockAt(h.at))));
   const delta=el('div','','bond-deltas');

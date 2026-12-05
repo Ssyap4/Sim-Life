@@ -1,4 +1,4 @@
-import type {GameState,CharacterId} from './protocol';
+import type {GameState,CharacterId,TimedCommand} from './protocol';
 import type {SocialActivity} from './socialLife';
 import {gameMinutes} from './life';
 export const BOND_AXES=['love','closeness','harmony'] as const;
@@ -27,18 +27,21 @@ function record(s:GameState,b:BondState,label:string,delta:Partial<BondValues>){
  b.history=b.history.slice(-24);
 }
 const GROUP_GAIN:Record<SocialActivity['group'],Partial<BondValues>>={romance:{love:3,closeness:1},care:{closeness:3,love:1},talk:{closeness:2},home:{harmony:3,closeness:1},fun:{closeness:2,love:1}};
-const household=new Set(['cook','dishes','unpack','serve','eat','takeout','grill','breakfastCare','breakfastBed','bring','petFeed','shareLoad','nearTalk:shareLoad','moneyReview','ourSavings','goalPriorities']);
+const household=new Set(['cook','dishes','unpack','serve','eat','takeout','grill','breakfastCare','breakfastBed','bring','petFeed','shareLoad','nearTalk:shareLoad','moneyReview','ourSavings','goalPriorities','bondHousework124']);
 const greetings=new Set(['nearTalk:goodMorning','nearTalk:goodNight','nearTalk:welcomeHome','eveningPlan']);
 /** Called on completed two-person interactions, never on proposals, cancellation or single-player completion. */
 export function creditBond(s:GameState,a:SocialActivity){
+ const gain=household.has(a.id)?{harmony:3,closeness:1,...(['breakfastCare','breakfastBed','bring'].includes(a.id)?{love:1}:{})}:GROUP_GAIN[a.group];
+ awardBond(s,a.id,a.title,gain);
+}
+function awardBond(s:GameState,id:string,label:string,gain:Partial<BondValues>){
  const b=mutable(s),now=gameMinutes(s.clock);
  if(b.day!==s.clock.day){b.day=s.clock.day;b.earned=zero();}
- if(greetings.has(a.id))return;
+ if(greetings.has(id))return;
  for(const [id,at] of Object.entries(b.seen))if(now-at>=1440)delete b.seen[id];
- if(Object.hasOwn(b.seen,a.id))return;
+ if(Object.hasOwn(b.seen,id))return;
  if(Object.keys(b.seen).length>=256)return;
- b.seen[a.id]=now;
- const gain=household.has(a.id)?{harmony:3,closeness:1,...(['breakfastCare','breakfastBed','bring'].includes(a.id)?{love:1}:{})}:GROUP_GAIN[a.group];
+ b.seen[id]=now;
  const delta:Partial<BondValues>={};
  for(const k of BOND_AXES){
   const n=gain[k]??0;if(!n)continue;
@@ -46,7 +49,28 @@ export function creditBond(s:GameState,a:SocialActivity){
   if(amount){b.values[k]+=amount;b.earned[k]+=amount;delta[k]=amount;}
   b.neglect[k]=Math.max(0,b.neglect[k]-n*180);
  }
- record(s,b,a.title,delta);
+ record(s,b,label,delta);
+}
+/** Real solo household contributions. One credit per category/person per rolling game day.
+ * No rewards for fake progress, personal meals or repeatedly moving the same plate. */
+export function creditFamilyCare(s:GameState,before:GameState,role:CharacterId,command:TimedCommand){
+ if(before.world.places[role]!=='home')return;
+ let category='',label='',gain:Partial<BondValues>={harmony:1};
+ if(command.type==='cook'&&s.meals[command.recipe]-before.meals[command.recipe]>=2){
+  category='cook';label='Приготовлена еда для семьи';gain={harmony:2};
+ }else if(command.type==='act'&&command.actionId==='kitchenDishes'&&Object.values(s.dirtyDishes).reduce((a,b)=>a+b,0)<Object.values(before.dirtyDishes).reduce((a,b)=>a+b,0)){
+  category='dishes';label='Вымыта посуда';
+ }else if(command.type==='local_activity'&&command.action==='unpack'&&s.world.tableBags<before.world.tableBags){
+  category='unpack';label='Разобраны покупки';
+ }else if(command.type==='pet_action'&&command.action==='feed'&&s.petBowls[command.pet]>before.petBowls[command.pet]){
+  category='feed';label='Наполнена миска питомца';
+ }
+ if(category)awardBond(s,'care:'+role+':'+category,(role==='vlad'?'Влад':'Алина')+' · '+label,gain);
+}
+export const bondWarm=(s:GameState)=>bondScore(bondFor(s))>=85&&BOND_AXES.every(k=>bondFor(s).values[k]>=75);
+export const bondTense=(s:GameState)=>BOND_AXES.some(k=>bondFor(s).values[k]<55);
+export function bondNear(s:GameState){
+ return s.world.places.vlad===s.world.places.alina&&Math.hypot(s.characters.vlad.x-s.characters.alina.x,s.characters.vlad.z-s.characters.alina.z)<=2.5;
 }
 export function bothFree(s:GameState,online:readonly CharacterId[]){
  return (['vlad','alina'] as const).every(r=>online.includes(r)&&s.characters[r].pose!=='sleep'&&s.characters[r].pose!=='work'&&!s.activeShifts[r]&&!s.careers.residents[r].shift)&&s.world.places.vlad===s.world.places.alina;
@@ -65,6 +89,7 @@ export function advanceBond(s:GameState,before:GameState,minutes:number,online:r
  }
  record(s,b,'Давно не уделяли времени друг другу',delta);
  // Very gentle ongoing mood effect, only while both are available.
- if(bondScore(b)<40)for(const r of ['vlad','alina'] as const)s.characters[r].mood=Math.max(0,s.characters[r].mood-minutes/600);
+  if(bondScore(b)<40)for(const r of ['vlad','alina'] as const)s.characters[r].mood=Math.max(0,s.characters[r].mood-minutes/600);
+ else if(bondWarm(s)&&bondNear(before))for(const r of ['vlad','alina'] as const)s.characters[r].mood=Math.min(100,s.characters[r].mood+minutes/120);
 }
 export const bondNeedsAttention=(s:GameState)=>BOND_AXES.some(k=>bondFor(s).values[k]<65);

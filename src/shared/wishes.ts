@@ -18,7 +18,7 @@ import { residentEmotion,wishEmotionPriority,PERSONALITIES,activeEmotions } from
 import { RECIPES,TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { COOKING_ORDER } from './cookingProgression';
 import { SOCIAL_BY_ID, socialRestriction } from './socialLife';
-import {bondNeedsAttention,bondFor,weakestBond} from './relationshipBond';
+import {bondNeedsAttention,bondFor,weakestBond,bondWarm} from './relationshipBond';
 import { SKILLS, skillRank } from './education';
 import { careerStudyRecommendation } from './educationCatalog';
 import { gameMinutes, clockAt, dayPhase, NEED_INFO, type VitalNeed } from './life';
@@ -271,7 +271,7 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   const order=person.energy<60||state.characters[partner].energy<60?[6,2,5,0,3,1,4]:phaseNow==='morning'?[3,4,0,1,2,5,6]:phaseNow==='day'?[1,4,3,0,2,5,6]:[5,3,2,0,6,1,4];
   const shift=state.clock.day%3,ranked=[...order.slice(shift,3),...order.slice(0,shift),...order.slice(3)];
   const reconnect=bondNeedsAttention(state),axis=weakestBond(bondFor(state));
-  const preferred=reconnect?(axis==='love'?[5,0,3]:axis==='harmony'?[7,3,4,0,1]:[0,2,3]):[];
+  const preferred=reconnect?(axis==='love'?[5,0,3]:axis==='harmony'?[7,3,4,0,1]:[0,2,3]):bondWarm(state)?[5,6,0]:[];
   const together=[...new Set([...preferred,...ranked])].map(i=>jointChoices[i]).find(c=>!socialRestriction(SOCIAL_BY_ID.get(c[0])!,state,role));
   if(together)add('together-time','♡',together[1],reconnect?(axis==='harmony'?'Хочется снова почувствовать себя командой. ':axis==='love'?'Хочется больше нежности. ':'Хочется снова почувствовать близость. ')+together[2]:together[2],'Предложить',{type:'together',action:together[0]});
   const personalSkill=role==='vlad'?'technology':'practical';

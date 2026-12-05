@@ -1,7 +1,7 @@
 import {FAMILY_MEMORY_LIMIT} from './familyJournal';
 import {validHolidayDecor,isDecor,setHolidayDecor,HOLIDAY_GOODS,type DecorId,type HolidayDecor} from './holidayDecor124';
 import {FAMILY_EVENTS_124,FAMILY_EVENT_ACTIONS,isFamilyEvent124,type FamilyEvent124} from './familyEvents124';
-import {bondFor,bothFree} from './relationshipBond';
+import {bondFor,bothFree,bondWarm,bondTense} from './relationshipBond';
 import {SOCIAL_BY_ID,socialRestriction,activityItems,needsItem} from './socialLife';
 import type {CharacterId,GameState,TimedCommand} from './protocol';
 import {gameDate,gameMinutes,calendarSlot,GAME_DAYS_PER_YEAR} from './life';
@@ -201,6 +201,9 @@ export function contextualEvents(s:GameState,eligible:readonly CharacterId[]):Li
    const initiators=id==='supportVlad'?['alina'] as const:id==='supportAlina'?['vlad'] as const:['vlad','alina'] as const;
    if(FAMILY_EVENT_ACTIONS[id].some(action=>{const a=SOCIAL_BY_ID.get(action);return !!a&&initiators.some(r=>!socialRestriction(a,s,r)&&(!needsItem(a)||activityItems(a,s,r).length>0));}))out.push(id);
   };
+  suggest('householdTension',home&&b.values.harmony<55&&(s.world.tableBags>0||Object.values(s.dirtyDishes).some(n=>n>0)));
+  suggest('makePeace',home&&bondTense(s)&&!recent(['bondRepair124','sorryForMood'],1440));
+  suggest('warmTogether',home&&bondWarm(s)&&!recent(['bondWarm124'],2880));
   suggest('reconnectLove',b.values.love<65);
   suggest('reconnectTalk',b.values.closeness<65);
   suggest('reconnectHome',home&&b.values.harmony<65);
@@ -255,7 +258,7 @@ export function offerLifeEvent(s:GameState,previousMinute:number,eligible:readon
  const fallback:LifeEvent[]=['parcel'];
  if(s.money>=250&&giftCount(s,'giftFlowers')+pendingGifts(s,'giftFlowers')<GIFT_LIMIT)fallback.push('flowers');
  if(s.ledger.some(e=>e.kind==='expense'&&e.category==='groceries'&&e.day>=day-2&&e.day<=day&&e.amount>=350))fallback.push('refund');
-  const urgent=context.filter(id=>id==='reconnectLove'||id==='reconnectTalk'||id==='reconnectHome'||id==='supportVlad'||id==='supportAlina');
+  const urgent=context.filter(id=>id==='householdTension'||id==='makePeace'||id==='reconnectLove'||id==='reconnectTalk'||id==='reconnectHome'||id==='supportVlad'||id==='supportAlina');
  const candidates=urgent.length?urgent:context.length?context:fallback.filter(allowed);
  if(!candidates.length)return false;
  const index=Math.max(0,Math.min(candidates.length-1,Math.floor(random()*candidates.length)));

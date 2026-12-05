@@ -17,7 +17,7 @@ const s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.cloc
 for(const r of ['vlad','alina'])Object.assign(s.characters[r],{hunger:95,energy:95,hygiene:95,bladder:95,mood:90,social:90,pose:'idle'});
 s.relationship.bond=initialBond(3);s.relationship.bond.values=role==='vlad'?{love:50,closeness:80,harmony:70}:{love:86,closeness:70,harmony:52};
 addRelationship(s,SOCIAL_BY_ID.get('cuddle'),0);
-s.familyLife.event={id:role==='vlad'?'reconnectLove':'reconnectHome',day:3,status:'open'};
+s.familyLife.event={id:role==='vlad'?'reconnectLove':'householdTension',day:3,status:'open'};
 const e=s.familyLife.event,files=openServerFiles(dir);files.save(s);
 const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true});let browser;
 try{
@@ -34,7 +34,7 @@ try{
  await page.locator('#thought-trigger').tap();
  const want=role==='alina'?'Распределить домашние дела':'Прижаться друг к другу';
  const wish=page.locator('[data-wish-list]').getByText(want,{exact:true});await wish.waitFor();await wish.tap();
- assert.equal(await page.locator('[data-wish-title]').textContent(),want);
+ assert.equal(await page.locator('[data-wish-title]').textContent(),'♡ '+want);
  await shot('00-relationship-wish');await page.locator('[data-thought-close]').tap();
  await open('family','relationship');
  const card=info.locator('.bond-card');await card.waitFor();
@@ -46,7 +46,7 @@ try{
  await page.locator('[data-phone-close]').tap();await open('leisure','events');
  await info.getByText(LIFE_EVENTS[e.id].title,{exact:true}).waitFor();await fit();await shot('03-event');
  await info.getByRole('button',{name:LIFE_EVENTS[e.id].accept,exact:true}).tap();
- const action=role==='vlad'?'cuddle':'moneyReview';
+ const action=role==='vlad'?'cuddle':'bondHousework124';
  const title=SOCIAL_BY_ID.get(action).title;
  const choice=info.getByRole('button',{name:title,exact:true});await choice.waitFor();await choice.scrollIntoViewIfNeeded();await shot('04-event-options');
  assert.equal(files.load().familyLife.event.status,'accepted');assert.equal(files.load().money,100000);

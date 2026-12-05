@@ -46,6 +46,7 @@ import {creditWeekendTogether,creditWeekend} from '../src/shared/weekends';
 import {creditHobby,creditCelebration,creditLifeEvent,creditHolidayPlan} from '../src/shared/familyLife';
 import {recordCompletedActivity} from '../src/shared/emotions';
 import { wishAtStart, fulfillWish } from './happiness';
+import {creditFamilyCare} from '../src/shared/relationshipBond';
 import type { Wish } from '../src/shared/wishes';
 import { gains } from './needs';
 import { familyMoments, momentReward, type FamilyMoment } from '../src/shared/familyMoments';
@@ -478,6 +479,7 @@ export function createHomeSessions(hooks: Hooks) {
         if(earned>0)result.message+=' · 🍲 Кулинария +'+earned+' XP';
       }
       if(!session.study&&!packet.automatic){result.message+=creditHolidayPlan(result.state,role,session.plan.command);result.message+=creditHobby(result.state,role,session.plan.command);result.message+=creditLifeEvent(result.state,role,session.plan.command);}
+      if(!session.study&&session.participants.length===1)creditFamilyCare(result.state,next,role,session.plan.command);
       recordCompletedActivity(result.state,role,session.plan.command);
       recordDailyCompletion(result.state,role,session.plan.command);
       result.message+=fulfillWish(result.state,role,wish,next);

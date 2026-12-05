@@ -1,3 +1,4 @@
+import {creditFamilyCare} from '../src/shared/relationshipBond';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {feederModel} from '../src/shared/petFeeders';
 import {skillRank} from '../src/shared/education';
@@ -1094,6 +1095,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
       if(!automatic){result.message+=creditHolidayPlan(result.state,role,plan.command);result.message+=creditHobby(result.state,role,plan.command);result.message+=creditLifeEvent(result.state,role,plan.command);}
       if(plan.coached&&plan.command.type==='local_activity'){const station=stationById('fitness',plan.command.station);recordFitnessReport(state,result.state,role,plan.command.action,station?.action.kind==='fitness'?station.action.facility:undefined);}
+      creditFamilyCare(result.state,state,role,plan.command);
       recordCompletedActivity(result.state,role,plan.command);
       recordDailyCompletion(result.state,role,plan.command);
       result.message+=fulfillWish(result.state,role,wish,state);

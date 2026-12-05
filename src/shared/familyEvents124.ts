@@ -1,5 +1,8 @@
 // Optional family goals, grounded in existing real activities; no new charges.
 export const FAMILY_EVENTS_124 = {
+ householdTension:{title:'Когда домашние дела накопились',description:'Бытовая гармония снизилась, а дома ещё есть дела. Спокойно обсудите, как распределить заботы. Никаких обязательных ссор.',accept:'Обсудить вместе',decline:'Не сейчас'},
+ makePeace:{title:'Хочется снова быть ближе',description:'Отношения стали напряжёнными. Можно выслушать друг друга, обсудить переживания и постепенно восстановить близость.',accept:'Найти время для разговора',decline:'Не сейчас'},
+ warmTogether:{title:'Ценить обычные дни',description:'У вас крепкие отношения. Проведите ещё один приятный момент вместе или скажите друг другу спасибо.',accept:'Побыть вдвоём',decline:'Не сейчас'},
  reconnectLove:{"title":"Соскучились друг по другу","description":"Романтической близости стало меньше. Не обязательно тратиться: можно обняться, взяться за руки или потанцевать.","accept":"Побыть вдвоём","decline":"Не сейчас"},
  reconnectTalk:{"title":"Давно не разговаривали по душам","description":"Хочется услышать друг друга, не обсуждая только работу и задачи. Выберите спокойный разговор.","accept":"Поговорить","decline":"Не сейчас"},
  reconnectHome:{"title":"Пора стать командой","description":"Бытовая гармония снизилась. Выберите дело, которое сможете выполнить вместе, или обсудите распределение забот.","accept":"Помочь друг другу","decline":"Не сейчас"},
@@ -43,6 +46,9 @@ export const FAMILY_EVENTS_124 = {
 } as const;
 export type FamilyEvent124=keyof typeof FAMILY_EVENTS_124;
 export const FAMILY_EVENT_ACTIONS:Record<FamilyEvent124,readonly string[]> = {
+ householdTension:['bondHousework124','shareLoad','nearTalk:shareLoad','dishes','unpack'],
+ makePeace:['bondRepair124','sorryForMood','listenWithoutAdvice','sofaTalk','comfortHug'],
+ warmTogether:['bondWarm124','cuddle','slowDance','sofaTalk'],
  reconnectLove:["cuddle","softHug","sofaHands","slowDance","sofaHug"],
  reconnectTalk:["sofaTalk","listen","nearTalk:listen","listenWithoutAdvice","nearTalk:listenWithoutAdvice","eveningHeartTalk"],
  reconnectHome:["cook","dishes","unpack","shareLoad","nearTalk:shareLoad","moneyReview"],
