@@ -11,12 +11,12 @@ import {startServer} from '../server/server.ts';
 const role=process.argv[2]==='alina'?'alina':'vlad';
 const out='/tmp/simourhome-decor-124-'+role;mkdirSync(out,{recursive:true});
 const dir=mkdtempSync(join(tmpdir(),'sim124-decor-'));
-let browser,server;
+let browser,server,lifeNow=0;
 try{
- let s=initialState();s.clock={day:30,minute:1100};s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+ let s=initialState();s.clock={day:36,minute:1430};s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  const purchase=checkout(s,role,Object.keys(HOLIDAY_GOODS).map(id=>({id:'holiday:'+id,quantity:1})),true);assert.ok(purchase.ok);s=purchase.state;
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>lifeNow,tickMs:200}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const viewport=role==='alina'?{width:320,height:568}:{width:390,height:844},page=await browser.newPage({viewport,isMobile:true,hasTouch:true,deviceScaleFactor:1});
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
@@ -36,7 +36,12 @@ try{
  await open();await set('largeTree');await close();await kind('largeTree');await view('tree');await shot('04-large');
  await view('veranda');await shot('05-veranda');await view('house');await shot('06-house');
  assert.equal(await canvas.getAttribute('data-holiday-veranda'),'true');assert.equal(await canvas.getAttribute('data-holiday-house'),'true');
- await open();await set('largeTree',false);await set('houseLights',false);await set('verandaLights',false);await close();await kind('');await view('tree');await shot('07-stored');
- const saved=files.load();assert.equal(saved.money,baseline.money);assert.deepEqual(saved.ledger,baseline.ledger);assert.deepEqual(holidayDecor(saved).stock,holidayDecor(s).stock);assert.deepEqual(holidayDecor(saved).installed,{});assert.deepEqual(errors,[]);
+ // Server clock crosses the winter-to-spring boundary while the real client is connected.
+ lifeNow+=24000;
+ await kind('');
+ await page.waitForFunction(()=>document.querySelector('canvas[data-holiday-tree]')?.dataset.holidayVeranda==='false'&&document.querySelector('canvas[data-holiday-tree]')?.dataset.holidayHouse==='false');
+ await view('tree');await shot('07-auto-stored');
+ await open();const row=info.locator('[data-decor-id=largeTree]');await row.getByText('В запасе',{exact:true}).waitFor();await row.scrollIntoViewIfNeeded();await shot('08-storage-inventory');await close();
+ const saved=files.load();assert.equal(saved.money,baseline.money);assert.deepEqual(saved.ledger,baseline.ledger);assert.equal(saved.clock.day,37);assert.deepEqual(holidayDecor(saved).stock,holidayDecor(s).stock);assert.deepEqual(holidayDecor(saved).installed,{});assert.deepEqual(errors,[]);
  writeFileSync(join(out,'report.json'),JSON.stringify({role,viewport,stock:holidayDecor(saved).stock,installed:holidayDecor(saved).installed,balance:saved.money,errors},null,2));
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

@@ -66,3 +66,15 @@ test('Persistence validates bounds and preserves real relationship history, low 
  const broken=structuredClone(s.relationship);broken.bond!.values.love=101;assert.equal(validRelationship(broken),false);
  assert.ok(validRelationship({memories:[],recent:[]}));
 });
+
+test('Busy session time never counts as neglect; reconnect and repeated calendar steps do not invent losses',()=>{
+ const s=initialState();s.relationship.bond=initialBond(1);
+ s.relationship.bond.neglect={love:959,closeness:959,harmony:959};
+ const busy=advanceLife(s,1,['vlad','alina'],[],['vlad']);
+ assert.deepEqual(bondFor(busy),bondFor(s));
+ const atComputer=structuredClone(s);atComputer.characters.alina.pose='work';
+ const working=advanceLife(atComputer,1,['vlad','alina']);assert.deepEqual(bondFor(working),bondFor(s));
+ const available=advanceLife(busy,1,['vlad','alina'],[],['vlad','alina']);
+ assert.deepEqual(bondFor(available).values,{love:79,closeness:79,harmony:79});
+ const solo=advanceLife(available,1440,['vlad']);assert.deepEqual(bondFor(solo),bondFor(available));
+});

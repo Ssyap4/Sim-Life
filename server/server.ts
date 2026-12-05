@@ -504,7 +504,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
     }
     const workEvents:WorkBreakEvent[]=[];
-    const advanced=advanceLife(state, gameMinutes, online(),workEvents);
+    const bondAvailable=online().filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
+    const advanced=advanceLife(state, gameMinutes, online(),workEvents,bondAvailable);
+    const winterStored=Object.keys(state.familyLife?.decor?.installed??{}).length-Object.keys(advanced.familyLife?.decor?.installed??{}).length;
     const gardenChange=advanceGarden(advanced.garden,clockMinutes(state.clock),clockMinutes(advanced.clock));
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
     expireHomeQuests(advanced);
@@ -579,6 +581,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     all({ type: 'snapshot', state });
     for(const role of seaNotices)all({type:'world_event',role,message:'Морской бриз · до конца аренды домика час'});
     const gardenNotices=[];
+    if(winterStored>0)gardenNotices.push('Весна наступила! Ёлка и зимние гирлянды убраны на хранение. Все покупки сохранены.');
     if(gardenChange.ripe)gardenNotices.push('Теплица · созрело грядок: '+gardenChange.ripe);
     if(gardenChange.dry)gardenNotices.push('Теплицу пора полить');
     if(gardenNotices.length)all({type:'billing_event',messages:gardenNotices});

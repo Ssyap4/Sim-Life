@@ -1,3 +1,4 @@
+import {advanceLife} from '../life';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -42,4 +43,23 @@ test('Holiday food is available at cooking level zero only on its dates, with re
   const r=applyFoodAction(s,'vlad',{type:'cook',recipe:id},()=>.99);assert.ok(r.ok,r.ok?'':r.reason);
   for(const [key] of ingredientList(id))assert.equal(r.state.pantry[key],0);
  }
+});
+
+test('First spring tick stores only installed winter items, preserves all stock and finances, and does not repeat',()=>{
+ let s=initialState();s.clock={day:36,minute:1439};s.money=100000;
+ const purchase=checkout(s,'vlad',Object.keys(HOLIDAY_GOODS).map(id=>({id:'holiday:'+id,quantity:1})),true);assert.ok(purchase.ok);s=purchase.state;
+ for(const id of ['largeTree','ornaments','treeLights','houseLights','verandaLights','decorations']){
+  const r=applyFamilyLife(s,'vlad',{type:'holiday_decor',id,install:true});assert.ok(r.ok);s=r.state;
+ }
+ const next=advanceLife(s,1,['vlad']);
+ assert.deepEqual(next.clock,{day:37,minute:0});
+ assert.deepEqual(holidayDecor(next).installed,{decorations:true});
+ assert.deepEqual(holidayDecor(next).stock,holidayDecor(s).stock);
+ assert.equal(next.money,s.money);assert.deepEqual(next.ledger,s.ledger);
+ assert.equal(installedTree(s),'largeTree');assert.ok(validFamilyLife(next.familyLife));
+ const tree=buildHolidayTree(),garlands=buildHolidayGarlands();updateHolidayTree(tree,next);garlands.update(37,next);
+ assert.equal(tree.visible,false);assert.equal(garlands.groups.house.visible,false);assert.equal(garlands.groups.winter.visible,false);
+ const again=advanceLife(next,1,['vlad','alina']);assert.deepEqual(holidayDecor(again),holidayDecor(next));
+ const r=applyFamilyLife(again,'vlad',{type:'holiday_decor',id:'largeTree',install:true});assert.ok(r.ok);
+ const manual=advanceLife(r.state,1,['vlad']);assert.equal(installedTree(manual),'largeTree');
 });

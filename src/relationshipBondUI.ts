@@ -21,6 +21,6 @@ export function relationshipBondCard(s:GameState,expanded=false){
   for(const k of BOND_AXES){const n=h.delta[k];if(n){const t=el('span',BOND_LABELS[k]+' '+(n>0?'+':'')+n);t.dataset.sign=n>0?'plus':'minus';delta.append(t);}}
   row.append(delta);details.append(row);
  }
- details.append(el('small','Работа, сон и отсутствие второго игрока не ухудшают отношения. Повтор одного действия не даёт бесконечного роста.'));
+ details.append(el('small','Учитывается только свободное время обоих игроков в одной локации. Работа, сон, занятия и отсутствие партнёра не ухудшают отношения. За каждую шкалу — до +6 в сутки; повтор занятия засчитывается не чаще раза в игровые сутки.'));
  card.append(details);return card;
 }

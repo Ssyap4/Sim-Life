@@ -1,5 +1,6 @@
 import {advanceExternalWork} from './workCare';
 import {advanceBond} from '../src/shared/relationshipBond';
+import {storeWinterDecor} from '../src/shared/holidayDecor124';
 import type {WorkBreakEvent} from '../src/shared/workContext';
 import {careBonuses} from '../src/shared/vanity';
 import {advanceWorkMessages} from '../src/shared/workMessages';
@@ -26,7 +27,7 @@ const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(n * 1_000_000)
 
 /** A pure, deterministic clock step suitable for server tests and offline-safe persistence. */
 export function advanceLife(source: GameState, gameMinutes: number,
-  online: readonly CharacterId[], workEvents:WorkBreakEvent[]=[]): GameState {
+  online: readonly CharacterId[], workEvents:WorkBreakEvent[]=[], bondAvailable:readonly CharacterId[]=online): GameState {
   if (!Number.isSafeInteger(gameMinutes) || gameMinutes <= 0 || gameMinutes > 60 * 24) {
     throw new Error('Invalid life clock step');
   }
@@ -69,7 +70,8 @@ export function advanceLife(source: GameState, gameMinutes: number,
   }
   if(online.length){advanceVacuum(state,gameMinutes);advanceCleaning(state,gameMinutes);advanceSpeakers(state);}
   if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);advanceWorkMessages(state,online);}
-  advanceBond(state,source,gameMinutes,online);
+  advanceBond(state,source,gameMinutes,bondAvailable);
+  storeWinterDecor(state,source.clock.day);
   protectNeeds(state);
   state.revision++;
   return state;

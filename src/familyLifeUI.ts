@@ -18,7 +18,7 @@ export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>
   const scroll=info.scrollTop,nodes:HTMLElement[]=[];
   if(view==='holidays'){
    nodes.push(card('🎉 Семейные праздники','Праздники по семейному календарю. Отметьте их совместным занятием: праздничные возможности доступны все игровые сутки, в которые попадает дата.'));
-   const decor=card('🎄 Украшения дома','Купите товары в отделе «Подарки и праздники» или через доставку. Установка в готовые места, хранение бесплатно.');
+   const decor=card('🎄 Украшения дома','Купите товары в отделе «Подарки и праздники» или через доставку. Установка в готовые места, хранение бесплатно. С наступлением весны ёлка, игрушки и зимние гирлянды автоматически убираются; обычные праздничные украшения можно оставить.');
    decor.classList.add('holiday-decor-card');
    for(const id of DECOR_IDS){
     const row=make('div');row.className='holiday-step';row.dataset.decorId=id;const installed=!!holidayDecor(s).installed[id],owned=holidayOwned(s,id);

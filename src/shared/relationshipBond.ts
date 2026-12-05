@@ -49,7 +49,7 @@ export function creditBond(s:GameState,a:SocialActivity){
  record(s,b,a.title,delta);
 }
 export function bothFree(s:GameState,online:readonly CharacterId[]){
- return (['vlad','alina'] as const).every(r=>online.includes(r)&&s.characters[r].pose!=='sleep'&&!s.activeShifts[r]&&!s.careers.residents[r].shift)&&s.world.places.vlad===s.world.places.alina;
+ return (['vlad','alina'] as const).every(r=>online.includes(r)&&s.characters[r].pose!=='sleep'&&s.characters[r].pose!=='work'&&!s.activeShifts[r]&&!s.careers.residents[r].shift)&&s.world.places.vlad===s.world.places.alina;
 }
 /** Only mutually available game time counts. No calendar/offline catch-up, no penalty for refusal. */
 export function advanceBond(s:GameState,before:GameState,minutes:number,online:readonly CharacterId[]){

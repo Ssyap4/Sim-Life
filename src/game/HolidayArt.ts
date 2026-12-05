@@ -34,7 +34,7 @@ export function buildHolidayTree(){
   part(base,drum,id==='whiteTree'?0xb6b8bf:0x694e37,0,.065,0,.31,.13,.31);
   const height=cfg.height,tiers=cfg.tiers;
   for(let i=0;i<tiers;i++){
-   const t=i/(tiers-1),radius=cfg.radius*(1-.82*t),low=.30+t*(height-.66),h=Math.min(.48,height-low);
+   const t=i/(tiers-1),radius=cfg.radius*(1-.82*(id==='largeTree'?Math.pow(t,1.55):t)),low=.30+t*(height-.66),h=Math.min(.48,height-low);
    part(base,cone,cfg.colors[i%3],0,low+h/2,0,radius,h,radius);
    // Broken branch silhouette. All lower branches remain within the protected planter.
    for(let j=0;j<8;j++){

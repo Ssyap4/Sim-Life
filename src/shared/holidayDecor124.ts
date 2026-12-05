@@ -1,4 +1,5 @@
 import type {GameState,CharacterId} from './protocol';
+import {gameDate} from './life';
 export const HOLIDAY_GOODS={
  tree:{name:'Классическая ёлка · 1,9 м',emoji:'🎄',price:3490,quantity:1,limit:1},
  whiteTree:{name:'Белая ёлка · 2,1 м',emoji:'🤍',price:4790,quantity:1,limit:1},
@@ -29,6 +30,16 @@ export function validHolidayDecor(v:unknown):v is HolidayDecor{
  const d=v as HolidayDecor;
  if(!d.stock||typeof d.stock!=='object'||Array.isArray(d.stock)||!d.installed||typeof d.installed!=='object'||Array.isArray(d.installed))return false;
  return Object.entries(d.stock).every(([id,n])=>isHolidayGood(id)&&Number.isSafeInteger(n)&&n>=0&&n<=HOLIDAY_GOODS[id].limit)&&Object.entries(d.installed).every(([id,on])=>isDecor(id)&&on===true&&(d.stock[id]??0)>0)&&TREE_IDS.filter(id=>d.installed[id]).length<=1&&(!d.installed.ornaments&&!d.installed.treeLights||TREE_IDS.some(id=>d.installed[id]));
+}
+/** A season transition changes placement, not ownership. Year-round party decor stays independent. */
+export function storeWinterDecor(s:GameState,previousDay:number):number{
+ if(gameDate(previousDay).season!=='Зима'||gameDate(s.clock.day).season==='Зима')return 0;
+ const d=s.familyLife?.decor;if(!d)return 0;
+ let count=0;
+ for(const id of [...TREE_IDS,'ornaments','treeLights','houseLights','verandaLights'] as const){
+  if(d.installed[id]){delete d.installed[id];count++;}
+ }
+ return count;
 }
 export function decorDenial(s:GameState,role:CharacterId,id:DecorId,install:boolean){
  if(s.world.places[role]!=='home')return 'Сначала вернись домой';
