@@ -1,4 +1,7 @@
 import {FAMILY_MEMORY_LIMIT} from './familyJournal';
+import {FAMILY_EVENTS_124,FAMILY_EVENT_ACTIONS,isFamilyEvent124,type FamilyEvent124} from './familyEvents124';
+import {bondFor,bothFree} from './relationshipBond';
+import {SOCIAL_BY_ID,socialRestriction,activityItems,needsItem} from './socialLife';
 import type {CharacterId,GameState,TimedCommand} from './protocol';
 import {gameDate,gameMinutes,calendarSlot,GAME_DAYS_PER_YEAR} from './life';
 import {addLedger} from './economy';
@@ -30,6 +33,7 @@ export type Hobby=keyof typeof HOBBIES;
 export const HOBBY_LEVELS=[3,8,15] as const;
 type HobbyProgress={sessions:number;unique:string[];lastDay:number};
 export const LIFE_EVENTS={
+ ...FAMILY_EVENTS_124,
  refund:{title:'Возврат переплаты',description:'Магазин обнаружил небольшую переплату по старому чеку. Можно получить возврат или отказаться.',accept:'Получить 350 ₽',decline:'Отказаться'},
  flowers:{title:'Цветочный сюрприз',description:'В магазине осталось несколько свежих букетов по сниженной цене. Можно взять букет для дома за 250 ₽.',accept:'Взять букет · 250 ₽',decline:'Пропустить'},
  invitation:{title:'Свободный вечер',description:'Давно не было спокойного вечера вдвоём. Выберите совместный фильм, разговор на диване или объятия.',accept:'Устроить вечер',decline:'Не сегодня'},
@@ -44,7 +48,7 @@ export const LIFE_EVENTS={
 export type LifeEvent=keyof typeof LIFE_EVENTS;
 type EventOffer={id:LifeEvent;day:number;status:'open'|'accepted'|'declined'|'completed'};
 const goalEvents=new Set<LifeEvent>(['invitation','rainyEvening','dogAttention','catAttention','budgetDinner','modelingDay']);
-export const isGoalEvent=(id:LifeEvent)=>goalEvents.has(id);
+export const isGoalEvent=(id:LifeEvent)=>goalEvents.has(id)||isFamilyEvent124(id);
 export function eventStatus(e:EventOffer,day:number){return e.day<day&&(e.status==='open'||e.status==='accepted'&&isGoalEvent(e.id))?'Истекло':e.status==='open'?'Новое':e.status==='completed'?'Выполнено':e.status==='declined'?'Пропущено':isGoalEvent(e.id)?'В процессе':'Принято';}
 export interface FamilyLifeState{
  dates:Partial<Record<PersonalOccasion,{month:number;day:number}>>;
@@ -146,6 +150,33 @@ export function contextualEvents(s:GameState,eligible:readonly CharacterId[]):Li
  if(atHome&&(s.money<5000||s.savings.spent.takeout>=s.savings.limits.takeout&&s.savings.limits.takeout>0))out.push('budgetDinner');
  if(s.ledger.some(e=>e.kind==='income'&&e.category==='work'&&e.amount>=2000&&e.day>=s.clock.day-2&&e.day<=s.clock.day&&e.actor!=='family'&&eligible.includes(e.actor)&&e.label!==LIFE_EVENTS.workBonus.title))out.push('workBonus');
  if(atHome&&s.furnishing.placed.some(p=>p.sku==='hobby-workbench'))out.push('modelingDay');
+ if(bothFree(s,eligible)){
+  const b=bondFor(s),home=s.world.places.vlad==='home',park=s.world.places.vlad==='park',cafe=s.world.places.vlad==='cafe';
+  const recent=(ids:readonly string[],span=2880)=>s.relationship.memories.some(m=>ids.includes(m.action)&&now-m.at<span)||s.relationship.recent.some(m=>ids.includes(m.action)&&now-m.at<span);
+  const suggest=(id:FamilyEvent124,condition:boolean)=>{
+   if(!condition)return;
+   const initiators=id==='supportVlad'?['alina'] as const:id==='supportAlina'?['vlad'] as const:['vlad','alina'] as const;
+   if(FAMILY_EVENT_ACTIONS[id].some(action=>{const a=SOCIAL_BY_ID.get(action);return !!a&&initiators.some(r=>!socialRestriction(a,s,r)&&(!needsItem(a)||activityItems(a,s,r).length>0));}))out.push(id);
+  };
+  suggest('reconnectLove',b.values.love<65);
+  suggest('reconnectTalk',b.values.closeness<65);
+  suggest('reconnectHome',home&&b.values.harmony<65);
+  suggest('supportVlad',home&&Math.min(s.characters.vlad.energy,s.characters.vlad.mood)<45);
+  suggest('supportAlina',home&&Math.min(s.characters.alina.energy,s.characters.alina.mood)<45);
+  suggest('celebrateWork',home&&s.ledger.some(e=>e.kind==='income'&&e.category==='work'&&e.amount>=2000&&e.day>=s.clock.day-2&&e.day<=s.clock.day&&e.actor!=='family'));
+  suggest('sharedBreakfast',home&&s.clock.minute<720&&Math.min(s.characters.vlad.hunger,s.characters.alina.hunger)<80);
+  suggest('freshAirTogether',(home||park)&&!['rain','storm','snow'].includes(w.kind)&&!recent(['walk','yardRest','parkRest']));
+  suggest('petFamilyTime',home&&Math.min(s.pets.verdell.happiness,s.pets.simba.happiness)<75);
+  suggest('quietReading',home&&s.clock.day%3===0&&!recent(['read']));
+  suggest('homeTeam',home&&(s.world.tableBags>0||Object.values(s.dirtyDishes).some(n=>n>0)));
+  suggest('danceEvening',home&&Math.min(s.characters.vlad.mood,s.characters.alina.mood)>=65&&!recent(['slowDance','dance']));
+  suggest('movieNight',home&&!recent(['film','youtube','tv']));
+  suggest('coffeeTogetherEvent',home&&Math.min(s.characters.vlad.energy,s.characters.alina.energy)<80&&!recent(['coffeeTogether','yardCoffee','teaTogether','yardTea'],1440));
+  suggest('familyPlans',home&&s.savings.balance>=500&&!recent(['moneyReview','ourSavings']));
+  suggest('rememberTogether',s.relationship.memories.length>=3&&!recent(['memory','nearTalk:favoriteDay','nearTalk:ourTradition']));
+  suggest('sharedCooking',home&&!recent(['cook','grill'],1440));
+  suggest('littleDate',(home||cafe)&&b.values.love>=50&&!recent(['cuddle','slowDance','cafeMeal'],2880));
+ }
  return out;
 }
 export function offerLifeEvent(s:GameState,previousMinute:number,eligible:readonly CharacterId[],random=Math.random):boolean{
@@ -159,7 +190,8 @@ export function offerLifeEvent(s:GameState,previousMinute:number,eligible:readon
  const fallback:LifeEvent[]=['parcel'];
  if(s.money>=250&&giftCount(s,'giftFlowers')+pendingGifts(s,'giftFlowers')<GIFT_LIMIT)fallback.push('flowers');
  if(s.ledger.some(e=>e.kind==='expense'&&e.category==='groceries'&&e.day>=day-2&&e.day<=day&&e.amount>=350))fallback.push('refund');
- const candidates=context.length?context:fallback.filter(allowed);
+  const urgent=context.filter(id=>id==='reconnectLove'||id==='reconnectTalk'||id==='reconnectHome'||id==='supportVlad'||id==='supportAlina');
+ const candidates=urgent.length?urgent:context.length?context:fallback.filter(allowed);
  if(!candidates.length)return false;
  const index=Math.max(0,Math.min(candidates.length-1,Math.floor(random()*candidates.length)));
  if(f.event)f.eventHistory=recent.slice(-12);
@@ -172,12 +204,13 @@ export function creditLifeEvent(s:GameState,role:CharacterId,command:TimedComman
  const e=currentLifeEvent(s);if(!e||e.status!=='accepted'||!isGoalEvent(e.id))return '';
  const joint=shared&&command.type==='together'&&['film','sofaTalk','cuddle','sofaHug','musicTogether','slowDance'].includes(command.action)&&s.world.places.vlad==='home'&&s.world.places.alina==='home';
  const pet=command.type==='pet_action'&&['play','pet','brush'].includes(command.action);
- const done=e.id==='invitation'||e.id==='rainyEvening'?joint:e.id==='dogAttention'?pet&&command.pet==='verdell':e.id==='catAttention'?pet&&command.pet==='simba':e.id==='budgetDinner'?command.type==='cook':e.id==='modelingDay'?command.type==='furniture_use'&&Object.hasOwn(HOBBY_RESULTS,command.action):false;
+ const themed=isFamilyEvent124(e.id)&&shared&&command.type==='together'&&FAMILY_EVENT_ACTIONS[e.id].includes(command.action)&&s.world.places.vlad===s.world.places.alina&&(e.id!=='supportVlad'||role==='alina')&&(e.id!=='supportAlina'||role==='vlad');
+ const done=themed|| (e.id==='invitation'||e.id==='rainyEvening'?joint:e.id==='dogAttention'?pet&&command.pet==='verdell':e.id==='catAttention'?pet&&command.pet==='simba':e.id==='budgetDinner'?command.type==='cook':e.id==='modelingDay'?command.type==='furniture_use'&&Object.hasOwn(HOBBY_RESULTS,command.action):false);
  if(!done)return '';
  e.status='completed';
- const people=joint?(['vlad','alina'] as const):[role];
+ const people=joint||themed?(['vlad','alina'] as const):[role];
  for(const r of people)s.characters[r].mood=Math.min(100,s.characters[r].mood+8);
- if(joint)memories(s,'lifeEvent:'+e.id,LIFE_EVENTS[e.id].title,'Устроили уютный вечер вдвоём.');
+ if(joint||themed)memories(s,'lifeEvent:'+e.id,LIFE_EVENTS[e.id].title,themed&&command.type==='together'?'Вместе: '+(SOCIAL_BY_ID.get(command.action)?.title??'семейное занятие'):'Устроили уютный вечер вдвоём.');
  return ' · Событие выполнено: '+LIFE_EVENTS[e.id].title;
 }
 export type FamilyLifeCommand={type:'family_date';id:PersonalOccasion;month:number;day:number}|{type:'family_event';day:number;id:LifeEvent;accept:boolean};

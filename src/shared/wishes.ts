@@ -18,6 +18,7 @@ import { residentEmotion,wishEmotionPriority,PERSONALITIES,activeEmotions } from
 import { RECIPES,TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { COOKING_ORDER } from './cookingProgression';
 import { SOCIAL_BY_ID, socialRestriction } from './socialLife';
+import {bondNeedsAttention,bondFor,weakestBond} from './relationshipBond';
 import { SKILLS, skillRank } from './education';
 import { careerStudyRecommendation } from './educationCatalog';
 import { gameMinutes, clockAt, dayPhase, NEED_INFO, type VitalNeed } from './life';
@@ -268,8 +269,10 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   ] as const;
   const order=person.energy<60||state.characters[partner].energy<60?[6,2,5,0,3,1,4]:phaseNow==='morning'?[3,4,0,1,2,5,6]:phaseNow==='day'?[1,4,3,0,2,5,6]:[5,3,2,0,6,1,4];
   const shift=state.clock.day%3,ranked=[...order.slice(shift,3),...order.slice(0,shift),...order.slice(3)];
-  const together=ranked.map(i=>jointChoices[i]).find(c=>!socialRestriction(SOCIAL_BY_ID.get(c[0])!,state,role));
-  if(together)add('together-time','♡',together[1],together[2],'Предложить',{type:'together',action:together[0]});
+  const reconnect=bondNeedsAttention(state),axis=weakestBond(bondFor(state));
+  const preferred=reconnect?(axis==='love'?[5,0,3]:axis==='harmony'?[3,0,1]:[0,2,3]):[];
+  const together=[...new Set([...preferred,...ranked])].map(i=>jointChoices[i]).find(c=>!socialRestriction(SOCIAL_BY_ID.get(c[0])!,state,role));
+  if(together)add('together-time','♡',together[1],reconnect?'Хочется снова почувствовать близость. '+together[2]:together[2],'Предложить',{type:'together',action:together[0]});
   const personalSkill=role==='vlad'?'technology':'practical';
   const profile=state.education.characters[role];
   const rank=skillRank(profile.xp[personalSkill]);
@@ -339,7 +342,7 @@ export function wishesFor(state:GameState,role:CharacterId):Wish[]{
   };
   const phase=dayPhase(state.clock),cycle=state.clock.day+(role==='alina'?1:0);
   const phasePriority=(id:string)=>id.startsWith('goal-')?12:phase==='morning'&&['tea-break','vanity-style','vanity-skin'].includes(id)?4:phase==='day'&&(id.startsWith('learn-')||id.startsWith('cook-')||id==='cozy-home')?3:(phase==='evening'||phase==='night')&&['game-break','reading','tea-break','together-time','music-evening','favorite-music'].includes(id)?3:0;
-  const priority=(id:string)=>wishEmotionPriority(id,role,emotion)+contextPriority(id)+phasePriority(id)+(id.startsWith('pet-feed-')?9:0)+(id==='bath-relax'?4:0)+(id.startsWith('morning-')?4:0)+(id==='fresh-air'&&person.comfort<75?3:0)+(id==='client-practice'&&person.energy>=65?2:0)+(id==='together-time'&&person.social<75?3:0);
+  const priority=(id:string)=>wishEmotionPriority(id,role,emotion)+contextPriority(id)+phasePriority(id)+(id.startsWith('pet-feed-')?9:0)+(id==='bath-relax'?4:0)+(id.startsWith('morning-')?4:0)+(id==='fresh-air'&&person.comfort<75?3:0)+(id==='client-practice'&&person.energy>=65?2:0)+(id==='together-time'?(reconnect?12:person.social<75?3:0):0);
   const ordered=plans.map((_,i)=>plans[(cycle+i)%plans.length]).sort((a,b)=>priority(b.id)-priority(a.id));
   for(const plan of ordered){
     if(wishes.length>=3)break;

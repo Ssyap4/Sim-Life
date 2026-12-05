@@ -492,7 +492,8 @@ export function createHomeSessions(hooks: Hooks) {
       creditWeekendTogether(next,action);
       const celebrated=creditCelebration(next,action);
       const evening=advanceSharedEvening(next,action,undefined);
-      for(const result of results)result.message+=evening+(celebrated.length?' · 🎉 '+celebrated.join(', '):'');
+            const event=session.participants.some(p=>p.packet.automatic)?'':creditLifeEvent(next,session.participants[0].role,{type:'together',action},true);
+      for(const result of results)result.message+=event+evening+(celebrated.length?' · 🎉 '+celebrated.join(', '):'');
     }
     try { hooks.save(next); }
     catch { end(session, 'failed', 'Не удалось сохранить результат'); return; }
@@ -538,7 +539,7 @@ export function createHomeSessions(hooks: Hooks) {
       creditWeekendTogether(result.state,command.action,command.item);
       const celebrated=creditCelebration(result.state,command.action);if(celebrated.length)result.message+=' · 🎉 '+celebrated.join(', ');
       for(const role of roles)result.message+=creditHobby(result.state,role,command);
-      if(roles.length===2)result.message+=creditLifeEvent(result.state,from,command,true);
+      result.message+=creditLifeEvent(result.state,from,command,true);
     }
     for(const {role,wish} of session.participants){recordCompletedActivity(result.state,role,command);result.message+=fulfillWish(result.state,role,wish,before);}
     try{hooks.save(result.state);}

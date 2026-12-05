@@ -16,6 +16,7 @@ import { MATERIALS } from './educationCatalog';
 import { skillRank } from './education';
 import { recipeAvailability,holidayRecipeOpen } from './recipeAvailability';
 import {occasionsAhead} from './familyLife';
+import {bondFor,bondNeedsAttention} from './relationshipBond';
 import { PETS, PET_IDS } from './pets';
 import { gameMinutes } from './life';
 import { serviceAvailable } from './services';
@@ -239,6 +240,7 @@ export type SocialPhase = 'accepted'|'declined'|'expired'|'cancelled'|'interrupt
 export interface SocialMemory { at:number; action:string; title:string; description:string; group:SocialGroup }
 export type GreetingId='nearTalk:goodMorning'|'nearTalk:goodNight'|'nearTalk:welcomeHome';
 export interface Relationship {
+  bond?:import('./relationshipBond').BondState;
   greetings?:Partial<Record<GreetingId,number>>;
   lastGiftAt?:Partial<Record<CharacterId,number>>;
   lastMassageAt?:Partial<Record<CharacterId,number>>;
@@ -298,6 +300,10 @@ export function contextAvailable(a:SocialActivity,state:GameState,from:Character
 }
 export function socialText(a:SocialActivity,state:GameState,from:CharacterId){
   const partner=otherPerson(from);
+  if(bondNeedsAttention(state)){
+    if(a.id==='sofaTalk'||a.id==='nearTalk:listenWithoutAdvice')return 'Кажется, мы стали меньше говорить друг с другом. Давай побудем рядом и спокойно выслушаем друг друга?';
+    if(a.id==='nearTalk:shareLoad')return 'Хочется, чтобы домашние дела не мешали нам чувствовать себя командой. Обсудим, как помочь друг другу?';
+  }
   if(a.id==='holidayWish'){
     const today=occasionsAhead(state,0).filter(o=>!o.celebrated);
     if(today.some(o=>o.id===(partner==='vlad'?'vladBirthday':'alinaBirthday')))return 'С днём рождения, '+(partner==='vlad'?'Влад':'Алина')+'! Желаю тебе счастья, здоровья и побольше уютных дней вместе.';
@@ -404,6 +410,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if ((individual?[from]:[from,to]).some(role=>state.activeShifts[role]||state.careers.residents[role].shift||state.characters[role].pose==='sleep'))
     return 'Оба игрока должны быть свободны от работы и сна';
   if(a.id==='holidayWish'&&individual)return 'Нужно согласие второго игрока';
+  if(!individual&&['kiss','sofaKiss'].includes(a.id)&&bondFor(state).values.love<20)return 'Сначала восстановите близость: поговорите, поддержите друг друга или проведите время вместе';
   if (!contextAvailable(a,state,from)) return 'Этот разговор пока не подходит к ситуации';
   if(a.id==='sofaMassage'){const last=state.relationship.lastMassageAt?.[to];if(individual||last!==undefined&&gameMinutes(state.clock)-last<240)return 'Партнёру пока достаточно массажа';}
   const gift=familyGift(a.id);

@@ -1,0 +1,43 @@
+// Optional family goals, grounded in existing real activities; no new charges.
+export const FAMILY_EVENTS_124 = {
+ reconnectLove:{"title":"Соскучились друг по другу","description":"Романтической близости стало меньше. Не обязательно тратиться: можно обняться, взяться за руки или потанцевать.","accept":"Побыть вдвоём","decline":"Не сейчас"},
+ reconnectTalk:{"title":"Давно не разговаривали по душам","description":"Хочется услышать друг друга, не обсуждая только работу и задачи. Выберите спокойный разговор.","accept":"Поговорить","decline":"Не сейчас"},
+ reconnectHome:{"title":"Пора стать командой","description":"Бытовая гармония снизилась. Выберите дело, которое сможете выполнить вместе, или обсудите распределение забот.","accept":"Помочь друг другу","decline":"Не сейчас"},
+ supportVlad:{"title":"Владу нужен отдых","description":"Влад устал или расстроен. Алина может выслушать его, обнять для поддержки или сделать массаж плеч.","accept":"Поддержать Влада","decline":"Не сейчас"},
+ supportAlina:{"title":"Алине нужен отдых","description":"Алина устала или расстроена. Влад может выслушать её, обнять для поддержки или сделать массаж плеч.","accept":"Поддержать Алину","decline":"Не сейчас"},
+ celebrateWork:{"title":"Маленькая профессиональная победа","description":"Недавно поступила оплата за работу. Порадуйтесь успеху вместе, не обязательно что-то покупать.","accept":"Отметить успех","decline":"Не сейчас"},
+ sharedBreakfast:{"title":"Утро без спешки","description":"Вы оба свободны дома. Можно приготовить завтрак друг для друга или вместе поесть готовое блюдо.","accept":"Позавтракать вместе","decline":"Не сейчас"},
+ freshAirTogether:{"title":"Прогулка без планов","description":"Погода позволяет побыть на свежем воздухе. Прогуляйтесь вместе или отдохните во дворе.","accept":"Пойти гулять","decline":"Не сейчас"},
+ petFamilyTime:{"title":"Время для хвостатых","description":"Питомцам хочется компании. Поиграйте с Верделлом или Симбой вдвоём, либо спокойно погладьте их.","accept":"Провести время с питомцами","decline":"Не сейчас"},
+ quietReading:{"title":"Тихий час с книгами","description":"Не хочется никуда спешить. Почитайте рядом и поделитесь впечатлениями.","accept":"Почитать рядом","decline":"Не сейчас"},
+ homeTeam:{"title":"Разделить домашние дела","description":"Дома накопились тарелки или покупки. Вместе справляться приятнее.","accept":"Заняться домом","decline":"Не сейчас"},
+ danceEvening:{"title":"Танец просто так","description":"Есть свободное время и хорошее настроение. Можно включить музыку и потанцевать вдвоём.","accept":"Потанцевать","decline":"Не сейчас"},
+ movieNight:{"title":"Домашний кинозал","description":"Давно не устраивали совместный просмотр. Выберите фильм, ролик или обычный телеканал.","accept":"Посмотреть вместе","decline":"Не сейчас"},
+ coffeeTogetherEvent:{"title":"Две чашки для двоих","description":"Хочется сделать паузу с любимым напитком. Приготовьте кофе или чай и побудьте вместе.","accept":"Устроить кофе-паузу","decline":"Не сейчас"},
+ familyPlans:{"title":"Что у нас дальше?","description":"В семейной копилке есть деньги. Можно спокойно обсудить планы, цели и приоритеты, не совершая покупки.","accept":"Обсудить планы","decline":"Не сейчас"},
+ rememberTogether:{"title":"Любимые воспоминания","description":"В дневнике уже есть совместные моменты. Вспомните один из них или поговорите о любимом дне.","accept":"Вспомнить вместе","decline":"Не сейчас"},
+ sharedCooking:{"title":"Приготовим что-нибудь вкусное","description":"Дома есть возможность приготовить блюдо. Выберите рецепт, который хочется попробовать вдвоём.","accept":"Готовить вместе","decline":"Не сейчас"},
+ littleDate:{"title":"Свидание без повода","description":"Оба свободны, можно устроить небольшой романтический момент дома или в кафе.","accept":"Устроить свидание","decline":"Не сейчас"},
+} as const;
+export type FamilyEvent124=keyof typeof FAMILY_EVENTS_124;
+export const FAMILY_EVENT_ACTIONS:Record<FamilyEvent124,readonly string[]> = {
+ reconnectLove:["cuddle","softHug","sofaHands","slowDance","sofaHug"],
+ reconnectTalk:["sofaTalk","listen","nearTalk:listen","listenWithoutAdvice","nearTalk:listenWithoutAdvice","eveningHeartTalk"],
+ reconnectHome:["cook","dishes","unpack","shareLoad","nearTalk:shareLoad","moneyReview"],
+ supportVlad:["sofaTalk","listen","nearTalk:listen","comfortHug","sofaMassage"],
+ supportAlina:["sofaTalk","listen","nearTalk:listen","comfortHug","sofaMassage"],
+ celebrateWork:["smallVictory","nearTalk:smallVictory","proud","highFive","teaTogether"],
+ sharedBreakfast:["breakfastCare","breakfastBed","eat","takeout"],
+ freshAirTogether:["walk","yardRest","parkRest"],
+ petFamilyTime:["petPlay","petPet","petBrush"],
+ quietReading:["read"],
+ homeTeam:["dishes","unpack"],
+ danceEvening:["slowDance","dance"],
+ movieNight:["film","youtube","tv"],
+ coffeeTogetherEvent:["coffeeTogether","yardCoffee","teaTogether","yardTea"],
+ familyPlans:["moneyReview","ourSavings","goalPriorities"],
+ rememberTogether:["memory","favoriteDay","nearTalk:favoriteDay","ourTradition","nearTalk:ourTradition"],
+ sharedCooking:["cook","grill"],
+ littleDate:["slowDance","cuddle","cafeMeal","cafeDreams","cafeCompliment"],
+};
+export const isFamilyEvent124=(id:string):id is FamilyEvent124=>Object.hasOwn(FAMILY_EVENTS_124,id);

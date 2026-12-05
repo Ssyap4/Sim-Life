@@ -1,3 +1,4 @@
+import {relationshipBondCard} from './relationshipBondUI';
 import {JOURNAL_FILTERS,JOURNAL_PAGE_SIZE,journalEntries,journalSummary,familyTraditions,familyHighlights,type JournalFilter} from './shared/familyJournal';
 import { familyMoments, type FamilyMomentId } from './shared/familyMoments';
 import {
@@ -78,7 +79,7 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
       tab.setAttribute('aria-current',!query&&group===id?'true':'false');
       tabs.append(tab);
     }
-    const list=SOCIAL_ACTIVITIES.filter(a=>(query||a.group===group)&&a.object!=='resortMedia'&&a.object!=='unpack'&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
+    const list=SOCIAL_ACTIVITIES.filter(a=>(query||a.group===group)&&a.object!=='resortMedia'&&(a.object!=='unpack'||a.id===expanded)&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
       (!a.context||contextAvailable(a,state,role))&&(!isGift(a.id)||giftCount(state,a.id)>0||a.id===expanded)&&(!query||a.title.toLocaleLowerCase('ru').includes(query)))
       .sort((a,b)=>Number(!!denial(a))-Number(!!denial(b))||contextOrder(a,state,role)-contextOrder(b,state,role));
     // Opening a card must never change its position in the list. A direct
@@ -207,7 +208,7 @@ export function renderRelationship(root:HTMLElement,state:GameState,role:Charact
   cover.append(node('small','ДОМ, КОТОРЫЙ МЫ ДЕЛИМ'),node('h2','Влад и Алина'),
     node('p',p.lastTogether!==undefined&&now-p.lastTogether<=1440?'Сегодня уже нашли время друг для друга.':'Вместе можно прожить даже самый обычный день.'));
   cover.append(button('Семейный дневник ↓',()=>pane.querySelector('.family-journal')?.scrollIntoView({block:'start'})));
-  pane.append(cover);
+  pane.append(cover,relationshipBondCard(state,root.querySelector<HTMLDetailsElement>('.bond-history')?.open??false));
   const evening=p.evening;
   const story=node('article','','relationship-event');
   story.append(node('strong','💛 Наш домашний вечер'));

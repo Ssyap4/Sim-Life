@@ -1,13 +1,15 @@
 import {OCCASIONS,PERSONAL_OCCASIONS,HOBBIES,HOBBY_LEVELS,HOBBY_RESULTS,LIFE_EVENTS,occasionsAhead,familyLife,currentLifeEvent,isGoalEvent,eventStatus,type FamilyLifeCommand,type Hobby} from './shared/familyLife';
 import type {GameState,CharacterId} from './shared/protocol';
 import {displayDate} from './shared/life';
+import {FAMILY_EVENT_ACTIONS,isFamilyEvent124} from './shared/familyEvents124';
+import {SOCIAL_BY_ID,socialRestriction,activityItems,needsItem} from './shared/socialLife';
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
-export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>boolean){
+export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>boolean,suggest?:(action:string)=>void){
  let key='';
  function card(title:string,description:string){const a=make('article');a.append(make('strong',title),make('p',description));return a;}
  function button(label:string,action:()=>void){const b=make('button',label);b.type='button';b.onclick=action;return b;}
  function render(s:GameState,role:CharacterId,view:'holidays'|'hobbies'|'events'){
-  const f=familyLife(s),e=currentLifeEvent(s),signature=JSON.stringify([view,role,s.clock.day,view==='holidays'?[f.dates,f.celebrated]:view==='hobbies'?f.hobbies[role]:[e,s.money,f.eventHistory,f.event]]);
+  const f=familyLife(s),e=currentLifeEvent(s),signature=JSON.stringify([view,role,s.clock.day,view==='holidays'?[f.dates,f.celebrated]:view==='hobbies'?f.hobbies[role]:[e,s.money,f.eventHistory,f.event,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.relationship.bond?.values,s.pantry,s.readyFood,s.dirtyDishes]]);
   if(signature===key)return;key=signature;
   const scroll=info.scrollTop,nodes:HTMLElement[]=[];
   if(view==='holidays'){
@@ -47,7 +49,17 @@ export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>
     const v=LIFE_EVENTS[e.id],c=card(v.title,v.description);
     if(e.status==='open')c.append(button(v.accept,()=>send({type:'family_event',day:e.day,id:e.id,accept:true})),button(v.decline,()=>send({type:'family_event',day:e.day,id:e.id,accept:false})));
     else {const status=make('small',eventStatus(e,s.clock.day));status.className='family-event-status';status.dataset.status=e.status;c.append(status);}
-    if(e.status==='accepted'&&isGoalEvent(e.id))c.append(make('p','Выполните указанное занятие до конца игровых суток. За завершение: +8 настроения.'));
+        if(e.status==='accepted'&&isGoalEvent(e.id)){
+     c.append(make('p','Выполните занятие до конца игровых суток. За завершение: +8 настроения.'));
+     if(isFamilyEvent124(e.id)){
+      const permitted=e.id==='supportVlad'?role==='alina':e.id==='supportAlina'?role==='vlad':true;
+      const available=FAMILY_EVENT_ACTIONS[e.id].map(id=>SOCIAL_BY_ID.get(id)).filter(a=>a&&!a.id.startsWith('nearTalk:')&&permitted&&!socialRestriction(a,s,role)&&(!needsItem(a)||activityItems(a,s,role).length>0));
+      if(!permitted)c.append(make('small','Предложить поддержку должен второй игрок.'));
+      else if(!available.length)c.append(make('small','Сначала освободитесь от дел или подготовьте нужные предметы.'));
+      else if(suggest)for(const a of available)if(a)c.append(button(a.title,()=>suggest(a.id)));
+      c.append(make('small','Приглашение требует согласия партнёра. Покупки не совершаются автоматически.'));
+     }
+    }
     nodes.push(c);
    }
    const past=[...(f.eventHistory??[]),...(f.event&&f.event.day<s.clock.day?[f.event]:[])].slice(-6).reverse();

@@ -1,6 +1,7 @@
 import type {GameState,CharacterId} from './protocol';
 import {gameMinutes} from './life';
 import {residentEmotion} from './emotions';
+import {bondNeedsAttention} from './relationshipBond';
 import {SOCIAL_BY_ID,contextAvailable,socialRestriction} from './socialLife';
 import {weatherAt} from './weather';
 
@@ -22,7 +23,7 @@ const allowed=(s:GameState,from:CharacterId,id:string)=>{
 export function familyAutoTopics(s:GameState,from:CharacterId):string[]{
  if(!familyAutonomyReady(s))return [];
  const other=from==='vlad'?'alina':'vlad',emotion=residentEmotion(s,other).id;
- const needsSupport=emotion==='sad'||emotion==='tense'||emotion==='lonely';
+ const needsSupport=emotion==='sad'||emotion==='tense'||emotion==='lonely'||bondNeedsAttention(s);
  const day=s.clock.day,slot=Math.floor(s.clock.minute/180);
  const rotate=(xs:readonly string[])=>{const n=(day+slot+(from==='alina'?3:0))%xs.length;return [...xs.slice(n),...xs.slice(0,n)];};
  const personal=from==='vlad'?['nearTalk:vladStudio','nearTalk:codeIdeas','nearTalk:fishingDream','nearTalk:techIdeas','nearTalk:travelDream']:['nearTalk:alinaStudio','nearTalk:hairIdeas','nearTalk:bookIdeas','nearTalk:recipeIdeas','nearTalk:travelDream'];
