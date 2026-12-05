@@ -4214,6 +4214,9 @@ export class World {
       const visit=courierVisit(this.household.world,this.neighborMinute);
       if(this.place==='home'){
         this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
+        const guests=this.household.guestVisits?.items??[];
+        this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,guests));
+        if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(guests));
         this.cleaner.update(this.household.cleaning,this.visualSeconds,this.neighborMinute-gameMinutes(this.household.clock));
         if(this.cleaner.root.visible)this.neighborBodies.push({position:{x:this.cleaner.root.position.x,z:this.cleaner.root.position.z},clearance:.62,person:true,moving:this.household.cleaning?.phase==='walking'||this.household.cleaning?.phase==='leaving'});
       }

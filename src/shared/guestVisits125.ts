@@ -1,0 +1,103 @@
+import type {CharacterId,GameState} from './protocol';
+import {HOME_GUEST_LIMIT,isCloseContactId,type CloseContactId} from './closeContacts125';
+import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
+import {HOME_FLOOR,HOME_PERGOLA_SEATS} from './home';
+import {HOME_GATE_INSIDE} from './district';
+import {placeObstacles} from './locations';
+import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute,type FloorPoint} from '../game/navigation';
+
+export const GUEST_SPEED=1.6;
+export const GUEST_STAY_MINUTES=90;
+export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number};
+export type GuestVisits={version:1;items:GuestVisit[]};
+export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId};
+export const initialGuestVisits=():GuestVisits=>({version:1,items:[]});
+export const guestVisits=(s:Pick<GameState,'guestVisits'>)=>s.guestVisits??initialGuestVisits();
+const length=(r:WalkRoute)=>r.path.reduce((d,p,i)=>d+Math.hypot(p.x-(r.path[i-1]??r.from).x,p.z-(r.path[i-1]??r.from).z),0);
+const duration=(r:WalkRoute)=>Math.max(1,Math.ceil(length(r)*GAME_MINUTES_PER_REAL_SECOND/GUEST_SPEED));
+const blocks=(s:GameState)=>placeObstacles('home',s.furnishing,undefined,!!s.garden?.installed);
+export const guestMeetingPoint=(slot:0|1)=>HOME_PERGOLA_SEATS[slot].approach;
+const same=(a:FloorPoint,b:FloorPoint)=>Math.hypot(a.x-b.x,a.z-b.z)<.03;
+function routeTo(s:GameState,from:FloorPoint,to:FloorPoint){
+ const obs=blocks(s);
+ if(!pointIsClear(from,obs,HOME_FLOOR)||!pointIsClear(to,obs,HOME_FLOOR))return null;
+ const r=planWalk(from,to,obs,HOME_FLOOR);
+ return r&&same(r.from,from)&&same(r.path.at(-1)??r.from,to)?r:null;
+}
+export function guestPose(v:GuestVisit,at:number){
+ if(v.phase==='expected'||at<v.startAt)return null;
+ const r=sampleWalk(v.route,Math.max(0,at-v.startAt)*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND),p=r.from,next=r.path[0];
+ const moving=(v.phase==='walking'||v.phase==='leaving')&&!!next;
+ return {x:p.x,z:p.z,yaw:moving?Math.atan2(next.x-p.x,next.z-p.z):v.slot===0?Math.PI/2:-Math.PI/2,moving};
+}
+function beginDeparture(s:GameState,v:GuestVisit,at:number):boolean{
+ if(v.phase==='expected')return false;
+ if(v.phase==='leaving')return true;
+ const p=guestPose(v,at);if(!p)return false;
+ const elapsed=Math.max(0,at-v.startAt)*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND;
+ const distance=Math.min(length(v.route),elapsed),remaining=sampleWalk(v.route,distance).path;
+ const passed=v.route.path.slice(0,v.route.path.length-remaining.length);
+ const stops=[p,...passed.reverse(),v.route.from].filter((q,i,a)=>i===0||!same(q,a[i-1]));
+ const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to));
+ const route=segments.every(r=>r!==null)?{from:p,path:segments.flatMap(r=>r!.path)}:null;
+ if(!route||!same(route.path.at(-1)??route.from,HOME_GATE_INSIDE))return false;
+ v.route=route;v.phase='leaving';v.startAt=at;v.arriveAt=at+duration(route);v.endAt=v.arriveAt;
+ return true;
+}
+export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
+ if(!s.guestVisits?.items.length)return;
+ const at=gameMinutes(s.clock),hasHost=online.some(r=>s.world.places[r]==='home');
+ const obs=blocks(s);
+ s.guestVisits.items=s.guestVisits.items.filter(v=>{
+  if(v.phase==='expected'&&at<v.startAt)return hasHost;
+  if(v.phase==='expected')v.phase='walking';
+  if(v.phase==='walking'&&at>=v.arriveAt)v.phase='visiting';
+  if(v.phase==='leaving'&&at>=v.arriveAt)return false;
+  const pose=guestPose(v,at);
+  if(!pose||!pointIsClear(pose,obs,HOME_FLOOR))return false;
+  // Do not continue through newly placed furniture.
+  if(v.phase==='walking'||v.phase==='leaving'){
+   const rem=sampleWalk(v.route,Math.max(0,at-v.startAt)*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND);
+   let from=rem.from;
+   for(const to of rem.path){if(!segmentIsClear(from,to,obs,HOME_FLOOR))return false;from=to;}
+  }
+  if(v.phase!=='leaving'&&(!hasHost||at>=v.endAt))return beginDeparture(s,v,at);
+  return true;
+ });
+}
+export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>){
+ if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
+ const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
+ const existing=visits.items.find(v=>v.contact===id);
+ if(c.type==='guest_depart'){
+  if(!existing)return {ok:false as const,reason:'Гостя нет'};
+  if(!beginDeparture(s,existing,at))visits.items=visits.items.filter(v=>v!==existing);
+ }else{
+  if(source.world.places[role]!=='home')return {ok:false as const,reason:'Приглашать гостей можно из дома'};
+  if(source.characters[role].pose==='sleep'||source.characters[role].pose==='work')return {ok:false as const,reason:'Сначала закончи текущие дела'};
+  if(source.clock.minute<9*60||source.clock.minute>=21*60)return {ok:false as const,reason:'Для обычного визита выбери время с 09:00 до 21:00'};
+  if(existing)return {ok:false as const,reason:'Гость уже приглашён'};
+  if(visits.items.length>=HOME_GUEST_LIMIT)return {ok:false as const,reason:'Дома не больше двух гостей одновременно'};
+  const slot=visits.items.some(v=>v.slot===0)?1:0;
+  const stops=[HOME_GATE_INSIDE,{x:19.1,z:8.25},{x:19.1,z:-10.25},guestMeetingPoint(slot)];
+  const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to));
+  const route=segments.every(r=>r!==null)?{from:HOME_GATE_INSIDE,path:segments.flatMap(r=>r!.path)}:null;
+  if(!route)return {ok:false as const,reason:'Нет свободного маршрута к перголе'};
+  const startAt=Math.max(at+8,...visits.items.filter(v=>v.phase==='expected'||v.phase==='walking').map(v=>v.startAt+4)),arriveAt=startAt+duration(route);
+  visits.items.push({contact:id,host:role,slot,phase:'expected',route,startAt,arriveAt,endAt:arriveAt+GUEST_STAY_MINUTES});
+ }
+ s.revision++;return {ok:true as const,state:s};
+}
+const validPoint=(p:unknown):p is FloorPoint=>!!p&&typeof p==='object'&&typeof (p as FloorPoint).x==='number'&&typeof (p as FloorPoint).z==='number'&&Number.isFinite((p as FloorPoint).x)&&Number.isFinite((p as FloorPoint).z)&&pointIsClear(p as FloorPoint,[],HOME_FLOOR);
+export function validGuestVisits(value:unknown):value is GuestVisits{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ const s=value as GuestVisits;
+ if(s.version!==1||!Array.isArray(s.items)||s.items.length>HOME_GUEST_LIMIT)return false;
+ const ids=new Set<string>(),slots=new Set<number>();
+ return s.items.every(v=>{
+ if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
+ const end=v.route.path.at(-1)??v.route.from;
+ if(!same(end,v.phase==='leaving'?HOME_GATE_INSIDE:guestMeetingPoint(v.slot)))return false;
+ ids.add(v.contact);slots.add(v.slot);return true;
+ });
+}

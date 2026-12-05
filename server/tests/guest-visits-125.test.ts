@@ -1,0 +1,58 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState} from '../../src/shared/protocol';
+import {clockAt,gameMinutes} from '../../src/shared/life';
+import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
+import {HOME_GATE_INSIDE} from '../../src/shared/district';
+import {HOME_FLOOR,HOUSE} from '../../src/shared/home';
+import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
+import {placeObstacles} from '../../src/shared/locations';
+import {openServerFiles} from '../storage';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+
+function atHome(){const s=initialState();s.clock.minute=600;return s;}
+function invite(s:ReturnType<typeof initialState>,contact:string,role:'vlad'|'alina'='vlad'){const r=applyGuestVisit(s,role,{type:'guest_invite',contact});assert.ok(r.ok,r.ok?'':r.reason);return r.state;}
+test('two actual distinct guest approaches, exterior routes, and shared capacity with and without greenhouse',()=>{
+ for(const installed of [false,true]){
+ let s=atHome();if(s.garden)s.garden.installed=installed;
+ s=invite(s,'alinaMom','alina');s=invite(s,'kuzya');
+ const items=guestVisits(s).items;assert.equal(items.length,2);assert.notEqual(items[0].slot,items[1].slot);assert.ok(items[1].startAt>=items[0].startAt+4);
+ const obs=placeObstacles('home',s.furnishing,undefined,installed);
+ for(const v of items){
+ assert.deepEqual(v.route.from,HOME_GATE_INSIDE);assert.deepEqual(v.route.path.at(-1),guestMeetingPoint(v.slot));assert.equal(guestPose(v,v.startAt-1),null);
+ assert.ok(v.route.path.some(p=>p.x===19.1&&p.z===-10.25));
+ let prev=v.route.from;
+ for(const p of v.route.path){assert.ok(segmentIsClear(prev,p,obs,HOME_FLOOR));const mid={x:(p.x+prev.x)/2,z:(p.z+prev.z)/2};assert.ok(!(mid.x>HOUSE.minX&&mid.x<HOUSE.maxX&&mid.z>HOUSE.minZ&&mid.z<HOUSE.maxZ),'Guest route crosses private home');prev=p;}
+ }
+ assert.ok(validGuestVisits(s.guestVisits));assert.equal(applyGuestVisit(s,'alina',{type:'guest_invite',contact:'sonya'}).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{type:'guest_invite',contact:'kuzya'}).ok,false);
+ }
+});
+test('state clock progresses from invitation to walk, visit and real return route',()=>{
+ const s=invite(atHome(),'alinaMom','alina'),v=guestVisits(s).items[0],before=structuredClone(s);
+ s.clock=clockAt(v.startAt);advanceGuestVisits(s,['alina']);assert.equal(v.phase,'walking');assert.ok(guestPose(v,v.startAt)?.moving);
+ s.clock=clockAt(v.arriveAt);advanceGuestVisits(s,['alina']);assert.equal(v.phase,'visiting');const p=guestPose(v,v.arriveAt)!;assert.equal(p.moving,false);assert.equal(p.x,guestMeetingPoint(v.slot).x);assert.equal(p.z,guestMeetingPoint(v.slot).z);
+ s.clock=clockAt(v.endAt);advanceGuestVisits(s,['alina']);assert.equal(v.phase,'leaving');assert.deepEqual(v.route.path.at(-1),HOME_GATE_INSIDE);assert.ok(validGuestVisits(s.guestVisits));
+ s.clock=clockAt(v.arriveAt);advanceGuestVisits(s,['alina']);assert.equal(guestVisits(s).items.length,0);
+ assert.equal(s.money,before.money);assert.deepEqual(s.pets,before.pets);assert.deepEqual(s.relationship,before.relationship);
+});
+test('cancel expected guest, send home midway, disallow unknown/late/remote invitations',()=>{
+ const base=atHome(),s=invite(base,'vityok');
+ const cancelled=applyGuestVisit(s,'alina',{type:'guest_depart',contact:'vityok'});assert.ok(cancelled.ok);assert.equal(guestVisits(cancelled.state).items.length,0);
+ const v=guestVisits(s).items[0];s.clock=clockAt(v.startAt+3);advanceGuestVisits(s,['vlad']);assert.equal(v.phase,'walking');
+ const p=guestPose(v,gameMinutes(s.clock))!;
+ const leave=applyGuestVisit(s,'vlad',{type:'guest_depart',contact:'vityok'});assert.ok(leave.ok);const ret=guestVisits(leave.state).items[0];assert.equal(ret.phase,'leaving');assert.ok(Math.hypot(ret.route.from.x-p.x,ret.route.from.z-p.z)<.03);assert.deepEqual(ret.route.path.at(-1),HOME_GATE_INSIDE);
+ assert.equal(applyGuestVisit(base,'alina',{type:'guest_invite',contact:'random'}).ok,false);
+ base.clock.minute=1300;assert.equal(applyGuestVisit(base,'vlad',{type:'guest_invite',contact:'alisa'}).ok,false);
+ base.clock.minute=600;base.world.places.vlad='park';assert.equal(applyGuestVisit(base,'vlad',{type:'guest_invite',contact:'alisa'}).ok,false);
+});
+test('visits persist without changing old save contents; blocked and forged coordinates are rejected',()=>{
+ const dir=mkdtempSync(join(tmpdir(),'guest-visits-125-'));try{
+ const files=openServerFiles(dir),s=atHome();delete s.guestVisits;files.save(s);let loaded=files.load();assert.deepEqual(loaded.guestVisits,initialGuestVisits());loaded=invite(loaded,'sonya','alina');files.save(loaded);assert.deepEqual(files.load().guestVisits,loaded.guestVisits);
+ const v=guestVisits(loaded).items[0],bad=structuredClone(loaded.guestVisits!);bad.items[0].route.path.push({x:99,z:99});assert.equal(validGuestVisits(bad),false);
+ const dup=structuredClone(loaded.guestVisits!);dup.items.push(structuredClone(v));assert.equal(validGuestVisits(dup),false);
+ assert.ok(pointIsClear(guestMeetingPoint(v.slot),placeObstacles('home',loaded.furnishing),HOME_FLOOR));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});

@@ -8,6 +8,10 @@ import { GAME_MINUTES_PER_REAL_SECOND } from '../shared/life';
 import type { NeighborAction } from '../shared/neighbors';
 import { createNeighborModel, paintNeighborExpression, type NeighborRig } from './NeighborModel';
 import type { TrafficBody } from './ResidentFlow';
+import {guestPose,type GuestVisit} from '../shared/guestVisits125';
+import type {CloseContactId} from '../shared/closeContacts125';
+// Temporary rig bases for route QA only, not the approved final appearances.
+const GUEST_RIGS:Record<CloseContactId,number>={kuzya:1,yura:3,vityok:5,vanya:9,alisa:0,alinaMom:2,ksyusha:4,sonya:6};
 
 export function neighborAsset(index:number):string {
   const file=String(index+1).padStart(2,'0');
@@ -153,6 +157,28 @@ export class NeighborPeople {
       this.animateRig(rig,visit.walking?'walk':'look',visit.waiting?.5:0,seconds,COURIER_INDEX,visit.walking?1:0,visit.carrying);
     }
     return [{position:{x:visit.x,z:visit.z},clearance:.68,person:true,moving:visit.walking}];
+  }
+
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[]):TrafficBody[]{
+    const traffic:TrafficBody[]=[];
+    for(const visit of visits){
+      const pose=guestPose(visit,gameMinute);if(!pose)continue;
+      const i=GUEST_RIGS[visit.contact],entry=this.entries[i];
+      this.group.visible=true;this.group.position.z=0;
+      entry.mounted.visible=true;entry.mounted.position.set(pose.x,0,pose.z);entry.mounted.rotation.y=pose.yaw;
+      entry.mounted.userData.guestContact=visit.contact;
+      if(!entry.model)this.request(i,entry);
+      else{
+        const rig=entry.model;rig.root.visible=true;setFade(rig,1);
+        this.animateRig(rig,pose.moving?'walk':'look',pose.moving?0:.35,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0);
+        traffic.push({position:{x:pose.x,z:pose.z},clearance:.65,person:true,moving:pose.moving});
+      }
+    }
+    return traffic;
+  }
+
+  guestTelemetry(visits:readonly GuestVisit[]){
+    return visits.map(v=>{const e=this.entries[GUEST_RIGS[v.contact]];return {contact:v.contact,phase:v.phase,loaded:!!e.model,visible:!!e.model&&e.mounted.visible&&this.group.visible,position:e.mounted.position.toArray()};});
   }
 
   courierMeshes():THREE.Object3D[]{

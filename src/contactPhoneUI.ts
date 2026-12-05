@@ -3,8 +3,9 @@ import {CONTACT_TOPICS,contactHistory,orderedContacts,type ContactCommand,type C
 import type {CharacterId,GameState} from './shared/protocol';
 import {contactInbox,incomingContent,continuationContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
 import {clockAt,clockLabel} from './shared/life';
+import {guestVisits,type GuestVisitCommand} from './shared/guestVisits125';
 
-export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand)=>boolean){
+export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean){
  let selected:CloseContactId|undefined,channel:ContactChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='';
  const panel=document.createElement('section');panel.className='close-contact-phone';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
@@ -27,7 +28,10 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    header.append(button('‹ Контакты',()=>{selected=undefined;key='';draw();}),el('strong',p.name),el('small','Близость '+bonds[id][role].closeness+'%'));
    const tabs=el('div','','contact-tabs');
    for(const [mode,label] of [['sms','СМС'],['call','Звонок']] as const){const b=button(label,()=>{channel=mode;key='';draw();});b.dataset.contactChannel=mode;b.setAttribute('aria-pressed',String(channel===mode));tabs.append(b);}
-   panel.append(header,tabs);
+   const visit=guestVisits(s).items.find(v=>v.contact===id),guestCard=el('section','','contact-reply-card');
+   if(visit){guestCard.append(el('strong',({expected:'Гость собирается',walking:'Гость идёт к перголе',visiting:'Гость в саду',leaving:'Гость уходит'})[visit.phase]));if(visit.phase!=='leaving'){const leave=button(visit.phase==='expected'?'Отменить визит':'Проводить гостя',()=>send({type:'guest_depart',contact:id}));leave.dataset.guestDepart='';guestCard.append(leave);}}
+   else{const invite=button('Пригласить в гости',()=>send({type:'guest_invite',contact:id}));invite.dataset.guestInvite='';invite.disabled=s.world.places[role]!=='home'||s.clock.minute<540||s.clock.minute>=1260||guestVisits(s).items.length>=2;guestCard.append(invite);if(invite.disabled)guestCard.append(el('small','Дома, с 09:00 до 21:00 · не больше двух гостей','contact-subtitle'));}
+   panel.append(header,guestCard,tabs);
    if(channel==='call')panel.append(el('small','Звонок · текстовый разговор','contact-subtitle'));
    const history=el('div','','contact-history');
    history.setAttribute('role','log');
@@ -56,5 +60,5 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
   }
   if(panel.parentElement!==root)root.replaceChildren(panel);
  };
- return {reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
+ return {reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox,s.guestVisits,s.world.places[r],s.clock.minute>=540&&s.clock.minute<1260]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
 }

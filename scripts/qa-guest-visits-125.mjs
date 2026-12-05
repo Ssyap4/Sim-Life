@@ -1,0 +1,46 @@
+import {chromium} from 'playwright';
+import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {initialState} from '../src/shared/protocol.ts';
+import {gameMinutes} from '../src/shared/life.ts';
+import {guestMeetingPoint} from '../src/shared/guestVisits125.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+import {openPhoneApp} from './qa-phone-navigation.mjs';
+const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'guest-visual-125-'));mkdirSync(out,{recursive:true});
+let server,browser,now=0;const errors=[];
+try{
+ const s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+ const files=openServerFiles(dir);files.save(s);
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>now,tickMs:350}});
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+ const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
+ await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
+ await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=alina]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
+ const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
+ const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;const delta=Math.min(8,target-before);now+=delta*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
+ const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
+ const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
+ const view=async name=>{await p.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await p.waitForTimeout(500);};
+ await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');
+ await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-guest-invite]').click();await p.locator('[data-guest-depart]').waitFor();await shot('mom-guest-invite');
+ await p.locator('[data-phone-back]').click();await p.locator('[data-contact-id=alisa]').click();await p.locator('[data-guest-invite]').click();await p.locator('[data-guest-depart]').waitFor();
+ await p.locator('[data-phone-back]').click();await p.locator('[data-contact-id=sonya]').click();assert.ok(await p.locator('[data-guest-invite]').isDisabled());await shot('guest-capacity');
+ const visits=files.load().guestVisits.items;assert.equal(visits.length,2);
+ await p.locator('[data-phone-close]').click();
+ await advance(visits[0].startAt+3);
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.loaded&&v.visible&&v.phase==='walking'),undefined,{timeout:45000});
+ await view('yard-wide');await shot('guest-walking');
+ await advance(Math.max(...visits.map(v=>v.arriveAt)));
+ await p.waitForFunction(()=>{const v=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]');return v.length===2&&v.every(x=>x.visible&&x.phase==='visiting');},undefined,{timeout:45000});
+ const actual=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestQA));
+ for(const v of visits){const a=actual.find(x=>x.contact===v.contact),goal=guestMeetingPoint(v.slot);assert.ok(Math.hypot(a.position[0]-goal.x,a.position[2]-goal.z)<.2);}
+ await view('home-pergola');await shot('two-guests-prototype');
+ await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-guest-depart]').click();await p.getByText('Гость уходит',{exact:true}).waitFor();await shot('guest-departure');
+ const leaving=files.load().guestVisits.items.find(v=>v.contact==='alinaMom');assert.equal(leaving.phase,'leaving');
+ await p.locator('[data-phone-close]').click();await advance(leaving.arriveAt);
+ await p.waitForFunction(()=>!JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'),undefined,{timeout:20000});
+ assert.equal(files.load().guestVisits.items.length,1);assert.deepEqual(errors,[]);console.log('GUEST_VISITS_REAL_ROUTE_OK');
+}finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
