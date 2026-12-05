@@ -9,6 +9,10 @@ jobs:
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [contact-phone, guest-visits, mom-dog, mom-bath]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -19,14 +23,11 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: node --import tsx scripts/qa-contact-phone-125.mjs
-      - run: node --import tsx scripts/qa-guest-visits-125.mjs
-      - run: node --import tsx scripts/qa-mom-dog-125.mjs
-      - run: node --import tsx scripts/qa-mom-bath-125.mjs
+      - run: node --import tsx scripts/qa-${{ matrix.suite }}-125.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: contacts-125-mobile
+          name: contacts-125-${{ matrix.suite }}-mobile
           path: /tmp/simourhome-125-contacts
           if-no-files-found: warn
           retention-days: 7
