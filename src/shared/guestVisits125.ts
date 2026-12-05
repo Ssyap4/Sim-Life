@@ -3,14 +3,21 @@ import {HOME_GUEST_LIMIT,isCloseContactId,type CloseContactId} from './closeCont
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {HOME_FLOOR,HOME_PERGOLA_SEATS} from './home';
 import {HOME_GATE_INSIDE} from './district';
+import {isHomeDrink,RECIPES,type RecipeId} from './food';
+import {consumeReadyPortion} from './readyFood';
+import {addDirtyDish} from './dirtyDishes';
 import {placeObstacles} from './locations';
 import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute,type FloorPoint} from '../game/navigation';
 
 export const GUEST_SPEED=1.6;
 export const GUEST_STAY_MINUTES=90;
-export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true};
+export type GuestVisit={contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId;until:number;count:number}};
 export type GuestVisits={version:1;items:GuestVisit[]};
-export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId};
+export type GuestVisitCommand={type:'guest_invite'|'guest_depart';contact:CloseContactId}|{type:'guest_drink';contact:CloseContactId;item:RecipeId};
+export const GUEST_DRINK_MINUTES=12;
+export const GUEST_DRINK_LIMIT=2;
+export function guestDrinkChoices(s:GameState){const items=new Map<RecipeId,number>();for(const b of s.readyFood)if(b.kind==='meal'&&b.storage==='table'&&b.expiresAt>gameMinutes(s.clock)&&isHomeDrink(b.item)){const id=b.item as RecipeId;items.set(id,(items.get(id)??0)+b.portions);}return [...items].map(([item,portions])=>({item,portions,label:RECIPES[item].name}));}
+export function guestDrinking(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.drink&&at<v.drink.until;}
 export const initialGuestVisits=():GuestVisits=>({version:1,items:[]});
 export const guestVisits=(s:Pick<GameState,'guestVisits'>)=>s.guestVisits??initialGuestVisits();
 const length=(r:WalkRoute)=>r.path.reduce((d,p,i)=>d+Math.hypot(p.x-(r.path[i-1]??r.from).x,p.z-(r.path[i-1]??r.from).z),0);
@@ -74,11 +81,21 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
   return true;
  });
 }
-export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>){
- if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
+export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
+ if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_drink'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
- if(c.type==='guest_depart'){
+ if(c.type==='guest_drink'){
+  if(!existing||existing.phase!=='visiting'||at<existing.arriveAt+1||!confirmedGuestSeat||source.world.places[role]!=='home')return {ok:false as const,reason:'Сначала сядьте рядом с гостем в перголе'};
+  if(typeof c.item!=='string'||!isHomeDrink(c.item))return {ok:false as const,reason:'Выбери готовый домашний напиток'};
+  if(guestDrinking(existing,at))return {ok:false as const,reason:'Гость ещё не допил напиток'};
+  if((existing.drink?.count??0)>=GUEST_DRINK_LIMIT)return {ok:false as const,reason:'Гостю уже достаточно напитков'};
+  if(at+GUEST_DRINK_MINUTES>existing.endAt)return {ok:false as const,reason:'Гость скоро уходит'};
+  if(!guestDrinkChoices(s).some(d=>d.item===c.item)||!consumeReadyPortion(s,'meal',c.item,'table'))return {ok:false as const,reason:'Нет свежей готовой порции на столе'};
+  existing.drink={item:c.item as RecipeId,until:at+GUEST_DRINK_MINUTES,count:(existing.drink?.count??0)+1};
+  // Used cups are collected with existing outdoor dishes; no new inventory bucket.
+  addDirtyDish(s.dirtyDishes,'yardTable');
+ }else if(c.type==='guest_depart'){
   if(!existing)return {ok:false as const,reason:'Гостя нет'};
   if(!beginDeparture(s,existing,at))visits.items=visits.items.filter(v=>v!==existing);
  }else{
@@ -105,6 +122,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
+ if(v.drink!==undefined&&(!v.drink||!isHomeDrink(v.drink.item)||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
  if(v.rise!==undefined&&(v.rise!==true||v.phase!=='leaving'||!same(v.route.from,guestMeetingPoint(v.slot))))return false;
  const end=v.route.path.at(-1)??v.route.from;
  if(!same(end,v.phase==='leaving'?HOME_GATE_INSIDE:guestMeetingPoint(v.slot)))return false;

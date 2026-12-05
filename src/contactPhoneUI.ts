@@ -2,8 +2,8 @@ import {contactProfile,initialCloseContacts,type CloseContactId} from './shared/
 import {topicsForContact,contactHistory,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
 import {contactInbox,incomingContent,continuationContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
-import {clockAt,clockLabel} from './shared/life';
-import {guestVisits,type GuestVisitCommand} from './shared/guestVisits125';
+import {clockAt,clockLabel,gameMinutes} from './shared/life';
+import {guestVisits,guestDrinkChoices,guestDrinking,GUEST_DRINK_LIMIT,type GuestVisitCommand} from './shared/guestVisits125';
 
 export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:()=>void){
  let selected:CloseContactId|undefined,channel:ContactConversationChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='';
@@ -36,7 +36,12 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    else{const invite=button('Пригласить в гости',()=>send({type:'guest_invite',contact:id}));invite.dataset.guestInvite='';invite.disabled=s.world.places[role]!=='home'||s.clock.minute<540||s.clock.minute>=1260||guestVisits(s).items.length>=2;guestCard.append(invite);if(invite.disabled)guestCard.append(el('small','Дома, с 09:00 до 21:00 · не больше двух гостей','contact-subtitle'));}
    panel.append(header,guestCard,tabs);
    if(channel==='call')panel.append(el('small','Звонок · текстовый разговор','contact-subtitle'));
-   if(channel==='visit'){panel.append(el('small','Личный разговор в перголе · сначала сядь рядом с гостем','contact-subtitle'));if(canVisit){const b=button('Сесть рядом в перголе',sitWithGuest);b.dataset.guestSit='';panel.append(b);}}
+   if(channel==='visit'){panel.append(el('small','Личный разговор в перголе · сначала сядь рядом с гостем','contact-subtitle'));if(canVisit){const b=button('Сесть рядом в перголе',sitWithGuest);b.dataset.guestSit='';panel.append(b);
+    if(visit){const drinks=el('section','','contact-reply-card');drinks.append(el('strong','Угостить напитком'));
+     if(guestDrinking(visit,gameMinutes(s.clock)))drinks.append(el('small','Гость сейчас пьёт напиток','contact-subtitle'));
+     else if((visit.drink?.count??0)>=GUEST_DRINK_LIMIT)drinks.append(el('small','На этот визит достаточно напитков','contact-subtitle'));
+     else{const choices=guestDrinkChoices(s);if(!choices.length)drinks.append(el('small','Сначала приготовь чай или другой напиток на кухне','contact-subtitle'));for(const d of choices){const b=button(d.label+' · '+d.portions+' порц.',()=>send({type:'guest_drink',contact:id,item:d.item}));b.dataset.guestDrink=d.item;drinks.append(b);}}panel.append(drinks);
+    }}}
    const history=el('div','','contact-history');
    history.setAttribute('role','log');
    const entries=contactHistory(s,role,id).filter(e=>e.channel===channel).slice(-20);
@@ -64,5 +69,5 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
   }
   if(panel.parentElement!==root)root.replaceChildren(panel);
  };
- return {select(id:CloseContactId,mode:ContactConversationChannel){selected=id;channel=mode;key='';draw();},reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox,s.guestVisits,s.world.places[r],s.clock.minute>=540&&s.clock.minute<1260]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
+ return {select(id:CloseContactId,mode:ContactConversationChannel){selected=id;channel=mode;key='';draw();},reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,s.closeContacts,s.contactMailbox,s.contactInbox,s.guestVisits,guestDrinkChoices(s),s.guestVisits?.items.map(v=>guestDrinking(v,gameMinutes(s.clock))),s.world.places[r],s.clock.minute>=540&&s.clock.minute<1260]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};
 }

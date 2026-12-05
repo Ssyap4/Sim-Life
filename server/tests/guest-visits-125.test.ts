@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
+import {addReadyFood} from '../../src/shared/readyFood';
+import {guestDrinkChoices,guestDrinking} from '../../src/shared/guestVisits125';
 import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} from '../../src/shared/contactPhone125';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
@@ -73,4 +75,29 @@ test('live talks require a real seated host and a present seated guest; separate
  const away=structuredClone(r.state);away.world.places.alina='park';assert.equal(applyContactExchange(away,'alina',c,true).ok,false);
  const departed=applyGuestVisit(r.state,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(departed.ok);assert.equal(applyContactExchange(departed.state,'alina',c,true).ok,false);
  assert.equal(Object.values(VISIT_TOPICS).flat().length,24);
+});
+
+test('guest refreshments consume one real fresh portion, share the outdoor dishes and prevent duplicate servings',()=>{
+ let s=invite(atHome(),'alinaMom','alina');s=invite(s,'alisa','alina');
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['alina']);
+ s.meals.blackTeaCup=3;addReadyFood(s,'meal','blackTeaCup',3,'table');
+ const c={type:'guest_drink',contact:'alinaMom',item:'blackTeaCup'};
+ assert.equal(guestDrinkChoices(s)[0].portions,3);
+ assert.equal(applyGuestVisit(s,'alina',c).ok,false);
+ assert.equal(applyGuestVisit(s,'alina',{...c,item:'toast'},true).ok,false);
+ const r=applyGuestVisit(s,'alina',c,true);assert.ok(r.ok);
+ assert.equal(r.state.meals.blackTeaCup,2);assert.equal(r.state.readyFood.find(b=>b.item==='blackTeaCup')!.portions,2);
+ assert.equal(r.state.dirtyDishes.yardTable,s.dirtyDishes.yardTable+1);
+ assert.equal(r.state.money,s.money);assert.deepEqual(r.state.characters,s.characters);assert.deepEqual(r.state.pantry,s.pantry);
+ const v=guestVisits(r.state).items[0];assert.ok(guestDrinking(v,gameMinutes(r.state.clock)));assert.ok(validGuestVisits(r.state.guestVisits));
+ assert.equal(applyGuestVisit(r.state,'vlad',c,true).ok,false);
+ const other=applyGuestVisit(r.state,'alina',{...c,contact:'alisa'},true);assert.ok(other.ok);assert.equal(other.state.meals.blackTeaCup,1);
+ other.state.clock=clockAt(v.drink!.until);advanceGuestVisits(other.state,['alina']);
+ const second=applyGuestVisit(other.state,'alina',c,true);assert.ok(second.ok);assert.equal(second.state.meals.blackTeaCup,0);
+ assert.equal(guestDrinkChoices(second.state).length,0);
+ second.state.clock=clockAt(guestVisits(second.state).items[0].drink!.until);advanceGuestVisits(second.state,['alina']);
+ assert.equal(applyGuestVisit(second.state,'alina',c,true).ok,false);
+ const expired=structuredClone(s);expired.readyFood.filter(b=>b.item==='blackTeaCup').forEach(b=>b.expiresAt=gameMinutes(expired.clock));assert.equal(applyGuestVisit(expired,'alina',c,true).ok,false);
+ const fridge=structuredClone(s);fridge.readyFood.filter(b=>b.item==='blackTeaCup').forEach(b=>b.storage='fridge');assert.equal(applyGuestVisit(fridge,'alina',c,true).ok,false);
+ const leaving=applyGuestVisit(r.state,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(leaving.ok);assert.equal(guestDrinking(guestVisits(leaving.state).items[0],gameMinutes(leaving.state.clock)),false);assert.equal(leaving.state.meals.blackTeaCup,2);
 });

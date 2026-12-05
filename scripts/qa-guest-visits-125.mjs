@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
 import {gameMinutes} from '../src/shared/life.ts';
+import {addReadyFood} from '../src/shared/readyFood.ts';
 import {HOME_PERGOLA_SEATS} from '../src/shared/home.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
@@ -12,7 +13,7 @@ import {openPhoneApp} from './qa-phone-navigation.mjs';
 const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'guest-visual-125-'));mkdirSync(out,{recursive:true});
 let server,browser,now=0;const errors=[];
 try{
- const s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+ const s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.meals.blackTeaCup=2;addReadyFood(s,'meal','blackTeaCup',2,'table');
  const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
@@ -47,6 +48,9 @@ try{
  await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('host-with-guests');await p.setViewportSize({width:390,height:844});
  await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();await p.locator('[data-contact-topic=cook]').click();
  await p.locator('.contact-bubble.theirs').waitFor();assert.match(await p.locator('.contact-bubble.theirs').last().textContent(),/блюдо/);assert.equal(files.load().contactMailbox.items.alina.filter(e=>e.channel==='visit').length,1);await shot('mom-in-person-cooking-talk');
+ const stockBefore=files.load().meals.blackTeaCup;await p.locator('[data-guest-drink=blackTeaCup]').click();await p.getByText('Гость сейчас пьёт напиток',{exact:true}).waitFor();assert.equal(files.load().meals.blackTeaCup,stockBefore-1);await shot('guest-drink-menu');
+ await p.locator('[data-phone-close]').click();await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.drinking&&v.cupVisible),undefined,{timeout:15000});await view('home-pergola-mobile');await shot('guest-drinking');
+ await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();
  await p.locator('[data-guest-depart]').click();await p.getByText('Гость уходит',{exact:true}).waitFor();await shot('guest-departure');
  const leaving=files.load().guestVisits.items.find(v=>v.contact==='alinaMom');assert.equal(leaving.phase,'leaving');
  await p.locator('[data-phone-close]').click();await advance(leaving.arriveAt);
