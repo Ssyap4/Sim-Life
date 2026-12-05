@@ -230,7 +230,7 @@ export class NeighborPeople {
   }
 
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,asset:v.contact==='alinaMom'?'approved-mom':'individual',callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,pelvisDrop:e?.model?-e.model.root.position.y:undefined,elbowFlex:e?.model?[Math.abs(e.model.leftElbow.rotation.x),Math.abs(e.model.rightElbow.rotation.x)]:undefined,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -287,8 +287,9 @@ export class NeighborPeople {
     const waist=hip-.061;
     const pivot=new THREE.Vector3(0,waist,0);
     const legLength=thigh+shin;
-    const base=pose.crouch*legLength/.767;
-    const idealLean=pose.lean;
+    // Same player animation, with less compression for the mother's proportions.
+    const base=(kind==='pet'?pose.crouch-.12:pose.crouch)*legLength/.767;
+    const idealLean=kind==='pet'?Math.min(.70,pose.lean):pose.lean;
     const leftGoal=kind==='bath'&&left&&leftContact?leftContact.clone().add(new THREE.Vector3(0,.015,0)):undefined;
     const leftWristTarget=leftGoal?.clone().sub(palmTip.clone().applyQuaternion(leftWorld));
     const leftLocal=leftWristTarget?parent.worldToLocal(leftWristTarget.clone()):undefined;
@@ -304,8 +305,8 @@ export class NeighborPeople {
         if(lean<0||lean>.90)continue;
         const shoulderAt=(p:THREE.Vector3)=>p.clone().sub(pivot).applyAxisAngle(new THREE.Vector3(1,0,0),lean).add(pivot).add(new THREE.Vector3(0,-drop,-drop*.08));
         const gap=shoulderAt(rig.rightArm.position).distanceTo(targetLocal);
-        let score=Math.max(0,gap-length+.003)*120+Math.max(0,.12-gap)*8+Math.abs(drop-base)*9+Math.abs(lean-idealLean)*3;
-        if(leftLocal){const leftGap=shoulderAt(rig.leftArm.position).distanceTo(leftLocal);score+=Math.max(0,leftGap-leftLength+.003)*120+Math.max(0,.12-leftGap)*8;}
+        let score=Math.max(0,gap-length+.003)*120+Math.max(0,(kind==='bath'?length*.85:.12)-gap)*(kind==='bath'?24:8)+Math.abs(drop-base)*9+Math.abs(lean-idealLean)*3;
+        if(leftLocal){const leftGap=shoulderAt(rig.leftArm.position).distanceTo(leftLocal);score+=Math.max(0,leftGap-leftLength+.003)*120+Math.max(0,leftLength*.85-leftGap)*24;}
         if(score<best.score)best={drop,lean,score};
       }
     }

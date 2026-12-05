@@ -82,7 +82,7 @@ test('approved mother rig crouches and reaches the dog point for each care anima
   if(kind==='treat')v.dogTreat={startAt:start,until:start+4,status:'pending'};
   else v.dogCare={[kind]:{startAt:start,until:start+7,status:'pending'}};
   dog.root.rotation.y=kind==='treat'?Math.PI:-Math.PI/2;dog.faceGuestCare(dog.root.rotation.y);
-  for(let i=0;i<8;i++){crowd.updateCourier(start+i*.3,null);dog.update(.1);crowd.updateGuests(start+i*.3,[v],{coat:dog.guestCoatContact(new THREE.Vector3(),Math.sin(i*.4)),muzzle:dog.muzzleContact(new THREE.Vector3())});const t=crowd.guestTelemetry([v])[0];assert.equal(t.seated,0);if(t.careWeight>.99){assert.ok(Number.isFinite(t.handGap)&&t.handGap!<.035,kind+' surface gap '+t.handGap);assert.ok(Math.abs(t.lean!)<.75);for(const h of t.footHeights!)assert.ok(Math.abs(h-.079)<.018,'planted feet '+h);}assert.equal(t.brushVisible,kind==='brush');}
+  for(let i=0;i<8;i++){crowd.updateCourier(start+i*.3,null);dog.update(.1);crowd.updateGuests(start+i*.3,[v],{coat:dog.guestCoatContact(new THREE.Vector3(),Math.sin(i*.4)),muzzle:dog.muzzleContact(new THREE.Vector3())});const t=crowd.guestTelemetry([v])[0];assert.equal(t.seated,0);if(t.careWeight>.99){if(kind==='pet')assert.ok(t.pelvisDrop!<.53,'avoid compressed deep squat');assert.ok(Number.isFinite(t.handGap)&&t.handGap!<.035,kind+' surface gap '+t.handGap);assert.ok(Math.abs(t.lean!)<.75);for(const h of t.footHeights!)assert.ok(Math.abs(h-.079)<.018,'planted feet '+h);}assert.equal(t.brushVisible,kind==='brush');}
  }
 });
 
@@ -102,5 +102,5 @@ test('actual scoop lip and both wash palms reach real bowl and lifted dog coat',
  const bath=planGuestDogBath(r.state,v,at,at+1)!;assert.ok(bath);v.dogBath=bath;
  const dog=new PetActor('verdell');dog.root.position.set(DOG_BATH_APPROACH.x,0,DOG_BATH_APPROACH.z);dog.followRoute([],'bath');dog.setBath(true);
  for(let i=0;i<120;i++)dog.update(1/60);
- for(let i=0;i<12;i++){dog.update(.1);const t=bath.washAt+1+i*.25;crowd.updateCourier(t,null);crowd.updateGuests(t,[v],{bath:dog.guestCoatContact(new THREE.Vector3(),.4+.35*Math.sin(i*.4)),bathLeft:dog.guestCoatContact(new THREE.Vector3(),-.4+.35*Math.sin(i*.4))});const p=crowd.guestTelemetry([v])[0];assert.ok(p.bathingDog);assert.ok(p.handGap!<.035,'bath palm gap '+p.handGap);}
+ for(let i=0;i<12;i++){dog.update(.1);const t=bath.washAt+1+i*.25;crowd.updateCourier(t,null);crowd.updateGuests(t,[v],{bath:dog.guestCoatContact(new THREE.Vector3(),.4+.35*Math.sin(i*.4)),bathLeft:dog.guestCoatContact(new THREE.Vector3(),-.4+.35*Math.sin(i*.4))});const p=crowd.guestTelemetry([v])[0];assert.ok(p.bathingDog);assert.ok(p.elbowFlex!.every(a=>a<1.30),'avoid folded elbows during wash');assert.ok(p.handGap!<.035,'bath palm gap '+p.handGap);}
 });
