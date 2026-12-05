@@ -40,7 +40,7 @@ try{
      send({type:'social_reply',inviteId:pending.offer.id,choice:0});
      v=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='pergolaTogether');
      a=await take('task_started',p=>p.role==='alina'&&p.command?.action==='pergolaTogether');
-     assert.equal(v.home.pair.seat,'pergola');assert.equal(a.home.pair.seat,'pergola');
+     assert.equal(v.home.pair.seat,'pergola');assert.equal(a.home.pair.seat,'pergola');assert.equal(v.arrivalGroup,a.arrivalGroup);
    }else{
      const cmd={type:'act',actionId:action};await command(cmd);
      v=await take('task_started',p=>p.role==='vlad'&&p.command?.actionId===action);
@@ -48,14 +48,24 @@ try{
    }
    assert.equal(v.home.station,id);assert.equal(a.home.station,id);assert.ok(v.arrivalGroup&&a.arrivalGroup);
    const expected=Object.fromEntries(roles.map(r=>[r,homeSeat(id,r)]));
+   // A gated pair starts its seated animation only after both clients confirm
+   // arrival. Confirm the peer from observed route completion, never before it.
+   if(id==='pergola'){
+     await page.waitForFunction(expected=>{
+       const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;
+       return ['vlad','alina'].every(r=>{const p=q?.[r],s=expected[r];return p?.pairStage?.arrived===true&&Math.hypot(p.root[0]-s.approach.x,p.root[2]-s.approach.z)<.12;});
+     },expected,{timeout:42000,polling:150});
+     send({type:'pair_arrival',taskId:a.taskId,group:a.arrivalGroup});
+     await take('task_active',p=>p.taskId===v.taskId);await take('task_active',p=>p.taskId===a.taskId);
+   }
    await page.waitForFunction(({id,expected})=>{
     const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;
     return ['vlad','alina'].every(r=>{const p=q?.[r],s=expected[r];return p?.station===id&&p.pose==='sit'&&Math.hypot(p.body[0]-s.position.x,p.body[2]-s.position.z)<.18&&Math.hypot(p.root[0]-s.approach.x,p.root[2]-s.approach.z)<.12;});
    },{id,expected},{timeout:120000,polling:250});
-   // The real Vlad client acknowledged its own arrival. The peer may only
-   // confirm after its 3D model is observed seated on the same live scene.
-   send({type:'pair_arrival',taskId:a.taskId,group:a.arrivalGroup});
-   await take('task_active',p=>p.taskId===v.taskId);await take('task_active',p=>p.taskId===a.taskId);
+   if(id!=='pergola'){
+     send({type:'pair_arrival',taskId:a.taskId,group:a.arrivalGroup});
+     await take('task_active',p=>p.taskId===v.taskId);await take('task_active',p=>p.taskId===a.taskId);
+   }
    await page.waitForTimeout(900);const before=await telemetry();results.push({id,expected,actual:before});console.log('SEATED',id,JSON.stringify(Object.fromEntries(roles.map(r=>[r,{pose:before[r].pose,body:before[r].body,root:before[r].root}]))));
    await page.setViewportSize({width:900,height:700});await view(cam);await shot(id+'-seated');
    if(id==='pergola'){await view('home-rear-garden');await shot('rear-garden');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');await view('home-pergola');await shot(id+'-wide');await view('home-pergola-top');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'false');await shot(id+'-top');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');}
