@@ -3,6 +3,8 @@ import {diagnostics} from './core/diagnostics';
 import {createFamilyAlbumUI} from './familyAlbumUI';
 import type {AlbumCommand} from './shared/familyAlbum';
 import {createFamilyMessageUI} from './familyMessageUI';
+import {createContactPhone} from './contactPhoneUI';
+import type {ContactCommand} from './shared/contactPhone125';
 import {createWorkMessageUI} from './workMessageUI';
 import {unreadWorkMessages,type WorkMessageCommand} from './shared/workMessages';
 import {unreadMessages,type MessageCommand} from './shared/familyMessages';
@@ -66,7 +68,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   travelToCenter: () => boolean, sendCareer: (command: CareerCommand) => boolean, vote: (enabled: boolean) => boolean,
   social: {suggest:(group:SocialGroup,id?:string,item?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
   openFurnishing:()=>void, setAutonomy:(mode:AutonomyMode)=>boolean,
-  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand|CleaningCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand|WorkMessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
+  thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand|CleaningCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand|WorkMessageCommand|ContactCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
     <header class="phone-header">
       <button type="button" data-phone-back aria-label="Назад" hidden>‹</button>
@@ -80,6 +82,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   const info=root.querySelector<HTMLElement>('.phone-info')!;
   const album=createFamilyAlbumUI(info,c=>albumControl?.(c)??false,()=>photoCapture?.());
   const chat=createFamilyMessageUI(info,c=>messageControl?.(c)??false);
+  const contactPhone=createContactPhone(info,c=>messageControl?.(c)??false);
   const workChat=createWorkMessageUI(info,c=>messageControl?.(c)??false,channel=>show(channel==='sms'?'workSms':'workMail'),section=>{show('career');if(section){career.open(section);refresh(true);}});
   const familyLifeUI=createFamilyLifeUI(info,c=>familyLifeControl?.(c)??false,(id,item)=>{if(id==='gift-picker'){social.suggest('romance',id);return;}const a=SOCIAL_BY_ID.get(id);if(a)social.suggest(a.group,id,item);});
   const weekends=createWeekendsUI(info,c=>weekendControl?.(c)??false,id=>{const a=SOCIAL_BY_ID.get(id);if(a)social.suggest(a.group,id);},id=>{if(id==='spa'){show('spa');return;}if(id==='bowling'||id==='hockey'||id==='billiards'){if(weekendVenue?.())close();return;}close();weekendMap?.();});
@@ -168,6 +171,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       }
       refreshClock(view.clock);return;
     }
+    if(app==='contacts')contactPhone.render(state,role);
     if(app==='messages')chat.render(state,role,online);if(app==='workSms'||app==='workMail')workChat.render(state,role,app==='workSms'?'sms':'mail');
     if(app==='album')album.render(state,role);
     if(app==='weekends')weekends.render(state,role,online);
@@ -580,14 +584,14 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     const view=read();
     if (!view) return;
     cancelWellnessPurchase();confirmCleaning=false;cleaningPending=false;wellnessTab='visit';spaTab='visit';healthTab='me';clearRefresh();closeApps();
-    audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;root.dataset.app=next??'';gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();workChat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
+    audioUnsubscribe?.();audioUnsubscribe=undefined;app=next;root.dataset.app=next??'';gameSettingsKey='';confirmReset=false;confirmCheats=false;profileKey='';chat.reset();contactPhone.reset();workChat.reset();album.reset();info.classList.toggle('family-chat-phone',next==='messages');if(next==='profiles'){profileRole=view.role;profileCollection=false;}weekends.reset();familyLifeUI.reset();info.classList.toggle('family-life-phone',next==='holidays'||next==='hobbies'||next==='events');info.classList.toggle('weekend-phone',next==='weekends');spaKey='';barberKey='';speakerKey='';fitnessKey='';healthKey='';consoleKey='';info.classList.toggle('fitness-phone',next==='fitness'||next==='health'||next==='consoles'||next==='spa');
     if (next === 'education') education.open(educationView, room, materialId,skillId);
     if (next === 'career') career.open();
     root.hidden=false;
     back.hidden=!next&&!launcher.hasContext();
     if(!next)launcher.resume();
     grid.hidden=Boolean(next);
-    info.hidden=next!=='rewards'&&next!=='gameSettings'&&next!=='album'&&next!=='messages'&&next!=='workSms'&&next!=='workMail'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
+    info.hidden=next!=='rewards'&&next!=='gameSettings'&&next!=='album'&&next!=='messages'&&next!=='contacts'&&next!=='workSms'&&next!=='workMail'&&next!=='holidays'&&next!=='hobbies'&&next!=='events'&&next!=='weekends'&&next!=='spa'&&next!=='barber'&&next!=='consoles'&&next!=='health'&&next!=='fitness'&&next!=='speakers'&&next!=='home'&&next!=='audio'&&next!=='feed'&&next!=='relationship'&&next!=='autonomy'&&next!=='profiles'&&next!=='education'&&next!=='career'&&next!=='calendar'&&next!=='family'&&next!=='pets'&&(!next||!billingApps.has(next));
     billing.reset();
     info.scrollTop=0;
     if(next==='audio'){
@@ -610,7 +614,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
 
   function close() { cancelWellnessPurchase();clearRefresh();audioUnsubscribe?.();audioUnsubscribe=undefined;root.hidden=true; app=null;delete root.dataset.app;closeApps(); }
   const launcher=createPhoneLauncher(grid,id=>show(id),()=>{back.hidden=!launcher.hasContext();refresh(true);});
-  function goBack(){if(app!==null){show(null);return;}if(launcher.back()){back.hidden=!launcher.hasContext();refresh(true);}else close();}
+  function goBack(){if(app==='contacts'&&contactPhone.back())return;if(app!==null){show(null);return;}if(launcher.back()){back.hidden=!launcher.hasContext();refresh(true);}else close();}
   back.addEventListener('click',goBack);
   closeButton.addEventListener('click',close);
   root.addEventListener('click',event=>{if(event.target===root) close();});

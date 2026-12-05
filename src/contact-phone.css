@@ -1,0 +1,17 @@
+.close-contact-phone{display:flex;flex-direction:column;gap:8px;min-width:0;padding:4px;}
+.close-contact-phone h3,.close-contact-phone h4,.close-contact-phone p{margin:0;}
+.close-contact-phone .contact-subtitle,.contact-time{font-size:12px;color:#51665a;}
+.close-contact-phone .contact-list-item{display:grid;grid-template-columns:42px minmax(0,1fr);grid-template-rows:auto auto;text-align:left;gap:2px 9px;padding:10px;align-items:center;min-height:60px;}
+.contact-avatar{grid-row:span 2;display:grid;place-items:center;width:40px;height:40px;background:#dce8df;border-radius:50%;font-weight:700;color:#315d45;font-size:19px;}
+.contact-list-item small{font-size:11px;font-weight:400;}
+.contact-header{display:flex;flex-wrap:wrap;align-items:center;gap:6px;justify-content:space-between;}
+.contact-header button{min-height:38px;}
+.contact-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;}
+.contact-tabs button[aria-pressed=true]{background:#356247;color:#fff;}
+.contact-history{max-height:240px;min-height:80px;overflow:auto;display:flex;flex-direction:column;gap:7px;padding:7px;border-radius:10px;background:#edf2eb;}
+.contact-bubble{border-radius:11px;padding:9px;font-size:13px;line-height:1.45;max-width:90%;overflow-wrap:anywhere;color:#283e31;}
+.contact-bubble.mine{align-self:flex-end;background:#d2e7d6;}
+.contact-bubble.theirs{align-self:flex-start;background:#fff;}
+.contact-time{align-self:flex-start;}
+.contact-topics{display:grid;gap:6px;}
+.contact-topics button{min-height:42px;white-space:normal;text-align:left;font-size:13px;line-height:1.3;}

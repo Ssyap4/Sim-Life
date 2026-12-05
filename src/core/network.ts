@@ -186,7 +186,7 @@ export class LiveConnection {
     return this.sendAuthenticated({type:'play_game',game,device,...(furnitureId===undefined?{}:{furnitureId})});
   }
   album(command:import('../shared/familyAlbum').AlbumCommand):boolean{return this.sendAuthenticated(command);}
-  familyMessage(command:import('../shared/familyMessages').MessageCommand|import('../shared/workMessages').WorkMessageCommand):boolean{return this.sendAuthenticated(command);}
+  familyMessage(command:import('../shared/familyMessages').MessageCommand|import('../shared/workMessages').WorkMessageCommand|import('../shared/contactPhone125').ContactCommand):boolean{return this.sendAuthenticated(command);}
   favoriteFood(kind:import('../shared/foodTastes').TasteKind,item:string,enabled:boolean):boolean {return this.sendAuthenticated({type:'food_favorite',kind,item,enabled});}
   favoriteGame(game: import('../shared/computerGames').ComputerGameId,enabled:boolean):boolean {
     return this.sendAuthenticated({type:'computer_favorite',game,enabled});
