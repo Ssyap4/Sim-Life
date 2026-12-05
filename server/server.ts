@@ -1575,12 +1575,12 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;
       }
-      if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'){
-        const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+      if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'){
+        const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='contact_exchange'){
-        const result=applyContactExchange(state,role,message,!isPaused&&homeTasks.guestRest(role));
+        const result=applyContactExchange(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'));
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}state=result.state;all({type:'snapshot',state});}
         return;

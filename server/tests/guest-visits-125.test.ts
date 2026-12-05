@@ -5,9 +5,9 @@ import {addReadyFood} from '../../src/shared/readyFood';
 import {guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices} from '../../src/shared/guestVisits125';
 import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} from '../../src/shared/contactPhone125';
 import {clockAt,gameMinutes} from '../../src/shared/life';
-import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
+import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestSeat,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
 import {HOME_GATE_INSIDE} from '../../src/shared/district';
-import {HOME_FLOOR,HOUSE,HOME_PERGOLA_SEATS} from '../../src/shared/home';
+import {HOME_FLOOR,HOUSE,HOME_PERGOLA_SEATS,isOutdoorHomePoint} from '../../src/shared/home';
 import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {placeObstacles} from '../../src/shared/locations';
 import {openServerFiles} from '../storage';
@@ -138,4 +138,24 @@ test('guest extensions are bounded and hospitality respects authored preferences
  assert.equal(applyGuestVisit(s,'vlad',{...wine,contact:'yura'},true).ok,false);
  const r=applyGuestVisit(s,'vlad',wine,true);assert.ok(r.ok);assert.equal(r.state.pantry.homeRedWine,1);assert.deepEqual(r.state.dailyAlcohol,s.dailyAlcohol);assert.deepEqual(r.state.characters,s.characters);assert.equal(r.state.money,s.money);assert.ok(validGuestVisits(r.state.guestVisits));assert.equal(applyGuestVisit(r.state,'vlad',wine,true).ok,false);
  assert.equal(applyGuestVisit(s,'vlad',{...wine,item:'sobranieBlue'},true).ok,false);
+});
+
+test('guests relocate between reserved outdoor seats without resetting their visit or using private rooms',()=>{
+ for(const installed of [false,true]){
+ let s=atHome();if(s.garden)s.garden.installed=installed;s=invite(s,'alinaMom','alina');s=invite(s,'kuzya');
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['alina']);
+ const initial=structuredClone(guestVisits(s).items[0]),end=initial.endAt,c={type:'guest_move',contact:'alinaMom',station:'yardTable'};
+ assert.equal(applyGuestVisit(s,'alina',c).ok,false);
+ const r=applyGuestVisit(s,'alina',c,true);assert.ok(r.ok,r.ok?'':r.reason);s=r.state;
+ let v=guestVisits(s).items[0];assert.equal(v.phase,'walking');assert.equal(v.firstArrival,initial.arriveAt);assert.equal(v.endAt,end);
+ assert.equal(guestVisualPose(v,v.startAt)!.seated,1);assert.equal(guestVisualPose(v,v.startAt+1)!.seated,0);
+ assert.ok(validGuestVisits(s.guestVisits));assert.equal(applyContactExchange(s,'alina',{type:'contact_exchange',contact:'alinaMom',channel:'visit',topic:'cook'},true).ok,false);
+ const obs=placeObstacles('home',s.furnishing,undefined,installed);let prev=v.route.from;
+ for(const p of v.route.path){assert.ok(segmentIsClear(prev,p,obs,HOME_FLOOR));for(let i=0;i<=10;i++)assert.ok(isOutdoorHomePoint({x:prev.x+(p.x-prev.x)*i/10,z:prev.z+(p.z-prev.z)*i/10}));prev=p;}
+ s.clock=clockAt(v.arriveAt+1);advanceGuestVisits(s,['alina']);v=guestVisits(s).items[0];assert.equal(v.phase,'visiting');assert.equal(guestVisualPose(v,gameMinutes(s.clock))!.seatTop,.521);
+ assert.deepEqual(guestVisualPose(v,gameMinutes(s.clock))!.x,guestSeat(v.slot,'yardTable').position.x);
+ assert.ok(validGuestVisits(s.guestVisits));assert.equal(guestVisits(s).items[1].station,undefined);
+ const back=applyGuestVisit(s,'alina',{...c,station:'pergola'},true);assert.ok(back.ok,back.ok?'':back.reason);assert.equal(guestVisits(back.state).items[0].endAt,end);
+ const bye=applyGuestVisit(s,'alina',{type:'guest_depart',contact:'alinaMom'});assert.ok(bye.ok);assert.equal(guestVisits(bye.state).items[0].phase,'leaving');assert.ok(validGuestVisits(bye.state.guestVisits));assert.deepEqual(guestVisits(bye.state).items[0].route.path.at(-1),HOME_GATE_INSIDE);
+ }
 });

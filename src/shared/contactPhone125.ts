@@ -134,7 +134,7 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  if(c.type!=='contact_exchange'||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
  const id=c.contact,channel=c.channel,t=topicsForContact(id,channel).find(x=>x.id===c.topic);
  const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt);
- if(channel==='visit'&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала сядьте рядом с гостем в перголе'};
+ if(channel==='visit'&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
  if(!t)return {ok:false as const,reason:'Эта тема недоступна'};
  const m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=contactHistory(source,role,id);
  if(m.nextId>=Number.MAX_SAFE_INTEGER)return {ok:false as const,reason:'История заполнена'};
@@ -146,7 +146,7 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
  if(bond.lastContact===undefined||Math.floor(bond.lastContact/1440)<Math.floor(at/1440))bond.closeness=Math.min(100,bond.closeness+1);
  bond.lastContact=at;
- if(channel==='visit'&&atVisit&&!history.some(e=>e.channel==='visit'&&e.at>=atVisit.arriveAt)){
+ if(channel==='visit'&&atVisit&&!history.some(e=>e.channel==='visit'&&e.at>=(atVisit.firstArrival??atVisit.arriveAt))){
   const actor=s.characters[role];actor.social=Math.min(100,actor.social+4);actor.fun=Math.min(100,actor.fun+2);
  }
  s.revision++;return {ok:true as const,state:s};
