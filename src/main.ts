@@ -1166,7 +1166,7 @@ const phone = createPhone(document.querySelector<HTMLElement>('#phone-overlay')!
   household => marketUI.open(household),(household,role) => jobsUI.open(household,role),
   () => {marketUI.close();jobsUI.close();},command=>net.service(command),command=>net.budget(command),command=>net.education(command),
   () => locationUI.go('education'),command=>net.career(command),enabled=>net.setShiftSpeed(enabled),{
-    suggest(group,id){ if(!active)return;phone.close();openSocialActions(otherPerson(active),group,id); },
+    suggest(group,id,item){ if(!active)return;phone.close();openSocialActions(otherPerson(active),group,id,item); },
     moment(id){
       if(!active||!state)return;
       const story=familyMoments(state,active).find(candidate=>candidate.id===id);
@@ -1700,7 +1700,7 @@ function appendQuickTalk(target:CharacterId,returnTo?:()=>void){
     showNearbyTalkMenu(actionsEl,state,me,command=>net.social(command));
   };actionsEl.append(b);
 }
-function openSocialActions(target:CharacterId,group:SocialGroup='talk',action?:string):void{
+function openSocialActions(target:CharacterId,group:SocialGroup='talk',action?:string,item?:string):void{
   if(!active||!state||!net.isReady()){notify('Сначала войди в дом');return;}
   if(target===active)return;
   locationUI.close();
@@ -1722,7 +1722,7 @@ function openSocialActions(target:CharacterId,group:SocialGroup='talk',action?:s
     actionsEl.append(join);
   }
   const heading=document.createElement('p');heading.className='social-list-info';heading.textContent='Совместные занятия · после согласия партнёра';actionsEl.append(heading);
-  showSocialMenu(actionsEl,state,active,online.includes(target),busy,command=>net.social(command),group,action);
+  showSocialMenu(actionsEl,state,active,online.includes(target),busy,command=>net.social(command),group,action,item);
 }
 
 let catDragMode=false,catPlayTimer:number|undefined;

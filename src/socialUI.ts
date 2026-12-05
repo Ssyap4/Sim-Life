@@ -40,7 +40,7 @@ const contextOrder=(a:SocialActivity,state:GameState,role:CharacterId)=>{
 };
 
 export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId,online:boolean,busy:string|undefined,
-  send:SocialSend,preferred:SocialGroup='talk',activity?:string){
+  send:SocialSend,preferred:SocialGroup='talk',activity?:string,preferredItem?:string){
   let group=preferred,expanded=activity==='gift-picker'?undefined:activity,more=false,query='',giftsOpen=activity==='gift-picker';
   const panel=node('section','','social-menu');
   const search=node('input','','social-search');search.type='search';search.placeholder='Найти совместное действие';search.setAttribute('aria-label','Поиск совместных действий');
@@ -79,7 +79,7 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
       tab.setAttribute('aria-current',!query&&group===id?'true':'false');
       tabs.append(tab);
     }
-    const list=SOCIAL_ACTIVITIES.filter(a=>(query||a.group===group)&&a.object!=='resortMedia'&&(a.object!=='unpack'||a.id===expanded)&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
+    const list=SOCIAL_ACTIVITIES.filter(a=>(query||a.group===group)&&(a.object!=='resortMedia'||a.id===expanded)&&(a.object!=='unpack'||a.id===expanded)&&!a.id.startsWith('nearTalk:')&&!a.id.startsWith('parkTalk:')&&!a.id.startsWith('picnicTalk:')&&
       (!a.context||contextAvailable(a,state,role))&&(!isGift(a.id)||giftCount(state,a.id)>0||a.id===expanded)&&(!query||a.title.toLocaleLowerCase('ru').includes(query)))
       .sort((a,b)=>Number(!!denial(a))-Number(!!denial(b))||contextOrder(a,state,role)-contextOrder(b,state,role));
     // Opening a card must never change its position in the list. A direct
@@ -109,6 +109,8 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
             const selected=planned&&eveningDishId(planned);
             if(selected&&['cook','eat','takeout'].includes(a.id)&&
               Array.from(picker.options).some(option=>option.value===selected))picker.value=selected;
+            if(a.id===activity&&preferredItem&&Array.from(picker.options).some(option=>option.value===preferredItem))picker.value=preferredItem;
+            picker.onchange=()=>{if(a.id===activity)preferredItem=picker.value;};
             card.append(picker);
           }
           const offer=button('Пригласить партнёра',()=>{

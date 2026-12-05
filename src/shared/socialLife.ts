@@ -71,7 +71,7 @@ import {RESORT_MEDIA,RESORT_PAIR_REST,resortPairRest,isResortCraft,resortSwimDen
 import {VENUE_GAMES,isVenueGame,venueDenial} from './venue';
 export type PairMotion = 'resortMedia' | 'venueManual' | 'venue' | 'gift'|'sofaMassage'|'console' | 'talk'|'listen'|'explain'|'laugh'|'shoulder'|'hug'|'closeHug'|'kiss'|'cheek'|'hands'|'hair'|
   'slowDance'|'dance'|'highFive'|'cuddle'|'sofaLean'|'sofaHands'|'sofaKiss'|'sofaHug'|'bedRest'|'breakfastReceive'|'breakfastServe'|'teaTogether'|'yardHookah'|'musicTogether'|'sitTalk'|'cook'|'prep'|'grill'|'eat'|'serve'|'wash'|'unpack'|'read'|'watch'|'pet'|'feed'|'stroll'|'chess'|'badminton'|'leisure';
-type Context = 'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
+type Context = 'holidayPlan'|'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
 export type ObjectActivity = 'lakeGather' | 'seaActivity' | 'snowActivity' | 'resortRelax' | 'resortMedia' | 'venue' | 'console' | 'cook'|'grill'|'eat'|'takeout'|'bring'|'serve'|'dishes'|'unpack'|'tv'|'film'|'youtube'|'lesson'|'read'|
   'petPlay'|'petFeed'|'petPet'|'petBrush'|'walk'|'parkRest'|'parkBadminton'|'parkSwing'|'parkTalk'|'lakeTalk'|'leisure'|'picnic'|'cafeMeal'|'cafeTalk'|'sofa'|'table'|'bedRest'|'teaTogether'|'yardTea'|'yardRest'|'yardCoffee'|'yardHookah'|'breakfastCare'|'breakfastBed';
 export type SocialActivity = {
@@ -83,6 +83,10 @@ import {FAMILY_GIFTS,familyGift,isGift,giftCount} from './gifts';
 export {familyGift} from './gifts';
 const giftActivities:SocialActivity[]=Object.entries(FAMILY_GIFTS).map(([id,g])=>({id,title:g.emoji+' Вручить: '+g.label,group:'romance',lines:['Это тебе. Хотелось порадовать тебя сегодня.'],replies:['Спасибо, очень приятно!','Какой приятный сюрприз!'],motion:'gift',seconds:20,memorable:true}));
 const objects: readonly SocialActivity[] = [
+  {id:'holidayGreeting124',title:'Сказать праздничное пожелание',group:'romance',lines:['Хочу ещё раз сказать, как радостно проживать этот день вместе.','Пусть этот праздник останется в наших воспоминаниях.'],replies:['Спасибо, мне тоже очень приятно.','Давай запомним сегодняшний день.'],motion:'closeHug',seconds:14,context:'holidayPlan',memorable:true},
+  {id:'holidayYear124',title:'Загадать желания на Новый год',group:'talk',lines:['Что мы хотим успеть в новом году? Давай загадаем по желанию.','Вспомним, чем гордимся в этом году, и помечтаем о следующем.'],replies:['Хочу больше путешествий и времени вдвоём.','Хочу, чтобы наши планы понемногу сбывались.'],motion:'sitTalk',seconds:30,object:'sofa',context:'holidayPlan',memorable:true},
+  {id:'holidayBirthday124',title:'Пожелать счастья имениннику',group:'care',lines:['Каким ты хочешь запомнить свой новый год жизни?','Пусть сегодня будет время для всего, что ты любишь.'],replies:['Спасибо! Хочу больше хороших моментов вместе.','Мне нравится, что мы празднуем вдвоём.'],motion:'sitTalk',seconds:25,object:'sofa',context:'holidayPlan',memorable:true},
+  {id:'holidayPromise124',title:'Вспомнить начало отношений',group:'romance',lines:['Помнишь, с чего всё начиналось? Давай вспомним самое хорошее.','Какая маленькая традиция могла бы стать только нашей?'],replies:['Хочу сохранить наши уютные вечера.','Давай чаще устраивать свидания.'],motion:'sitTalk',seconds:30,object:'sofa',context:'holidayPlan',memorable:true},
   {id:'holidayWish',title:'Поздравить с праздником',group:'romance',lines:['С праздником! Хочу, чтобы этот день запомнился нам обоим.','Давай пожелаем друг другу чего-нибудь хорошего.'],replies:['И тебя с праздником! Пусть будет ещё много таких дней.','Спасибо! Очень люблю такие моменты вдвоём.'],motion:'closeHug',seconds:14,context:'holiday'}, 
   {id:'sofaMassage',title:'Сделать массаж плеч',group:'care',lines:['Давай посидим рядом, я немного разомну тебе плечи.'],replies:['Да, хочется расслабиться.','Спасибо, мне это сейчас нужно.'],motion:'sofaMassage',seconds:40,object:'sofa',memorable:true},
   {id:'breakfastBed',title:'Принести завтрак в постель',group:'care',lines:['Оставайся в кровати, я приготовлю и принесу тебе завтрак.'],replies:['Как приятно, спасибо!','С удовольствием!'],motion:'breakfastReceive',seconds:32,object:'breakfastBed',resource:'kitchen',memorable:true},
@@ -274,6 +278,13 @@ export function contextAvailable(a:SocialActivity,state:GameState,from:Character
   const topic=a.id.split(':').at(-1);
   if(['vladStudio','codeIdeas','fishingDream','techIdeas'].includes(topic??'')&&from!=='vlad'||['alinaStudio','hairIdeas','bookIdeas','recipeIdeas'].includes(topic??'')&&from!=='alina')return false;
   switch(a.context){
+    case 'holidayPlan':{
+      const today=occasionsAhead(state,0);
+      if(a.id==='holidayYear124')return today.some(o=>o.id==='newYear');
+      if(a.id==='holidayBirthday124')return today.some(o=>o.id==='vladBirthday'||o.id==='alinaBirthday');
+      if(a.id==='holidayPromise124')return today.some(o=>o.id==='anniversary'||o.id==='valentines');
+      return today.length>0;
+    }
     case 'holiday':return state.world.places[from]==='home'&&state.world.places[partner]==='home'&&occasionsAhead(state,0).some(o=>!o.celebrated);
     case 'vanity':return careTopicAvailable(state,from,a.id);
     case 'returnGreeting':{const shift=recentCareer(state,partner,['Смена завершена','Досрочный уход'],150);return state.world.places[from]==='home'&&state.world.places[partner]==='home'&&!!shift&&greetingAt(state,'nearTalk:welcomeHome')<shift.at;}
@@ -409,7 +420,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if (!individual&&place!==state.world.places[to]) return 'Сначала встретьтесь в одной локации';
   if ((individual?[from]:[from,to]).some(role=>state.activeShifts[role]||state.careers.residents[role].shift||state.characters[role].pose==='sleep'))
     return 'Оба игрока должны быть свободны от работы и сна';
-  if(a.id==='holidayWish'&&individual)return 'Нужно согласие второго игрока';
+  if((a.id==='holidayWish'||a.context==='holidayPlan')&&individual)return 'Нужно согласие второго игрока';
   if(!individual&&['kiss','sofaKiss'].includes(a.id)&&bondFor(state).values.love<20)return 'Сначала восстановите близость: поговорите, поддержите друг друга или проведите время вместе';
   if (!contextAvailable(a,state,from)) return 'Этот разговор пока не подходит к ситуации';
   if(a.id==='sofaMassage'){const last=state.relationship.lastMassageAt?.[to];if(individual||last!==undefined&&gameMinutes(state.clock)-last<240)return 'Партнёру пока достаточно массажа';}

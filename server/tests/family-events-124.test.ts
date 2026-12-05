@@ -6,8 +6,8 @@ import {FAMILY_EVENT_ACTIONS,FAMILY_EVENTS_124} from '../../src/shared/familyEve
 import {LIFE_EVENTS,contextualEvents,offerLifeEvent,creditLifeEvent,applyFamilyLife,validFamilyLife,isGoalEvent} from '../../src/shared/familyLife';
 import {SOCIAL_BY_ID,socialRestriction,socialText} from '../../src/shared/socialLife';
 import {completeTogether,pairScenes} from '../society';
-test('All 18 additional family event goals have actual catalog actions',()=>{
- assert.equal(Object.keys(FAMILY_EVENTS_124).length,18);assert.equal(Object.keys(LIFE_EVENTS).length,28);
+test('All 40 additional family event goals have actual catalog actions',()=>{
+ assert.equal(Object.keys(FAMILY_EVENTS_124).length,40);assert.equal(Object.keys(LIFE_EVENTS).length,50);
  for(const [id,actions] of Object.entries(FAMILY_EVENT_ACTIONS)){assert.ok(actions.length);for(const action of actions)assert.ok(SOCIAL_BY_ID.has(action),id+':'+action);assert.ok(isGoalEvent(id as keyof typeof FAMILY_EVENTS_124));}
 });
 test('Low bond creates real reconnect opportunity for two available players, never an offline penalty or charge',()=>{

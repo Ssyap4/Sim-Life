@@ -64,7 +64,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   sendService: (command: ServiceCommand) => boolean, sendBudget: (command: BudgetCommand) => boolean,
   sendEducation: (command: EducationCommand) => boolean,
   travelToCenter: () => boolean, sendCareer: (command: CareerCommand) => boolean, vote: (enabled: boolean) => boolean,
-  social: {suggest:(group:SocialGroup,id?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
+  social: {suggest:(group:SocialGroup,id?:string,item?:string)=>void; moment:(id:FamilyMomentId)=>void; offer:()=>void; pending:()=>boolean; current:()=>string|undefined},
   openFurnishing:()=>void, setAutonomy:(mode:AutonomyMode)=>boolean,
   thoughts:ReturnType<typeof createThoughtUI>,openFeed?:()=>boolean,cleanRoom?:(room:DustRoomId)=>boolean,vacuumControl?:(command:VacuumCommand|CleaningCommand)=>boolean,speakerControl?:(command:SpeakerCommand)=>boolean,fitnessControl?:(command:FitnessCommand)=>boolean,healthControl?:(command:HealthCommand)=>boolean,consoleControl?:(command:ConsoleCommand)=>boolean,barberControl?:(command:BarberCommand)=>boolean,spaControl?:(command:SpaCommand)=>boolean,weekendControl?:(command:WeekendCommand)=>boolean,weekendMap?:()=>void,weekendVenue?:()=>boolean,familyLifeControl?:(command:FamilyLifeCommand)=>boolean,foodFavorite?:TasteSubmit,messageControl?:(command:MessageCommand|WorkMessageCommand)=>boolean,albumControl?:(command:AlbumCommand)=>boolean,photoCapture?:()=>void,openMedia?:()=>void,openRenovation?:()=>void,gameSettings?:()=>{resetAvailable:boolean;reset?:import('./shared/gameSettings').ResetVote},gameSettingsSend?:(command:import('./shared/gameSettings').GameSettingsCommand)=>boolean,wellnessTravel?:(destination:'car'|'home')=>boolean) {
   root.innerHTML = `<section class="phone-case" role="dialog" aria-modal="true" aria-label="Игровой телефон">
@@ -81,7 +81,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   const album=createFamilyAlbumUI(info,c=>albumControl?.(c)??false,()=>photoCapture?.());
   const chat=createFamilyMessageUI(info,c=>messageControl?.(c)??false);
   const workChat=createWorkMessageUI(info,c=>messageControl?.(c)??false,channel=>show(channel==='sms'?'workSms':'workMail'),section=>{show('career');if(section){career.open(section);refresh(true);}});
-  const familyLifeUI=createFamilyLifeUI(info,c=>familyLifeControl?.(c)??false,id=>{const a=SOCIAL_BY_ID.get(id);if(a)social.suggest(a.group,id);});
+  const familyLifeUI=createFamilyLifeUI(info,c=>familyLifeControl?.(c)??false,(id,item)=>{if(id==='gift-picker'){social.suggest('romance',id);return;}const a=SOCIAL_BY_ID.get(id);if(a)social.suggest(a.group,id,item);});
   const weekends=createWeekendsUI(info,c=>weekendControl?.(c)??false,id=>{const a=SOCIAL_BY_ID.get(id);if(a)social.suggest(a.group,id);},id=>{if(id==='spa'){show('spa');return;}if(id==='bowling'||id==='hockey'||id==='billiards'){if(weekendVenue?.())close();return;}close();weekendMap?.();});
   const billing = createBillingUI(info, sendService, sendBudget);
   const education = createEducationUI(info, sendEducation, () => close(), travelToCenter);

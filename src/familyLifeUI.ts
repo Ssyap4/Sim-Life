@@ -1,15 +1,18 @@
 import {OCCASIONS,PERSONAL_OCCASIONS,HOBBIES,HOBBY_LEVELS,HOBBY_RESULTS,LIFE_EVENTS,occasionsAhead,familyLife,currentLifeEvent,isGoalEvent,eventStatus,type FamilyLifeCommand,type Hobby} from './shared/familyLife';
 import type {GameState,CharacterId} from './shared/protocol';
 import {displayDate} from './shared/life';
+import {HOLIDAY_PLANS} from './shared/holidayPlans124';
+import {holidayProgressFor} from './shared/familyLife';
+import {isGift,giftCount,FAMILY_GIFTS} from './shared/gifts';
 import {FAMILY_EVENT_ACTIONS,isFamilyEvent124} from './shared/familyEvents124';
 import {SOCIAL_BY_ID,socialRestriction,activityItems,needsItem} from './shared/socialLife';
 const make=<K extends keyof HTMLElementTagNameMap>(tag:K,text='')=>{const el=document.createElement(tag);el.textContent=text;return el;};
-export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>boolean,suggest?:(action:string)=>void){
+export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>boolean,suggest?:(action:string,item?:string)=>void){
  let key='';
  function card(title:string,description:string){const a=make('article');a.append(make('strong',title),make('p',description));return a;}
  function button(label:string,action:()=>void){const b=make('button',label);b.type='button';b.onclick=action;return b;}
  function render(s:GameState,role:CharacterId,view:'holidays'|'hobbies'|'events'){
-  const f=familyLife(s),e=currentLifeEvent(s),signature=JSON.stringify([view,role,s.clock.day,view==='holidays'?[f.dates,f.celebrated]:view==='hobbies'?f.hobbies[role]:[e,s.money,f.eventHistory,f.event,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.relationship.bond?.values,s.pantry,s.readyFood,s.dirtyDishes]]);
+  const f=familyLife(s),e=currentLifeEvent(s),signature=JSON.stringify([view,role,s.clock.day,view==='holidays'?[f.dates,f.celebrated,f.holidayProgress,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.pantry,s.readyFood,s.gifts]:view==='hobbies'?f.hobbies[role]:[e,s.money,f.eventHistory,f.event,s.world.places,s.activeShifts,s.characters.vlad.pose,s.characters.alina.pose,s.relationship.bond?.values,s.pantry,s.readyFood,s.dirtyDishes]]);
   if(signature===key)return;key=signature;
   const scroll=info.scrollTop,nodes:HTMLElement[]=[];
   if(view==='holidays'){
@@ -18,7 +21,31 @@ export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>
     const c=card(OCCASIONS[o.id].title,o.date+'.'+String(o.month).padStart(2,'0')+' · '+(o.inDays===0?o.celebrated?'Уже отметили':'Можно праздновать!':'Через '+o.inDays+' игр. дн.'));
     if(o.id==='easter')c.append(make('small','В этот день на кухне: блинчики с ягодами и сливками, с мёдом и яблоками.'));
     if(o.id==='vladBirthday'||o.id==='alinaBirthday')c.append(make('small','На кухне: именинный торт. Подарки можно заказать в доставке и вручить дома.'));
-    if(o.inDays===0&&!o.celebrated)c.append(make('small','Вместе → Нежность → Поздравить с праздником.'));
+    if(o.inDays===0){
+     const steps=HOLIDAY_PLANS[o.id],p=holidayProgressFor(s,o.id),count=steps.filter(step=>p.done[step.id]!==undefined).length;
+     c.classList.add('holiday-plan-card');
+     c.append(make('strong','Праздничный план · '+count+'/'+steps.length));
+     const bar=make('progress');bar.max=steps.length;bar.value=count;bar.setAttribute('aria-label','Праздничный план');c.append(bar);
+     const birthday=o.id==='vladBirthday'?'vlad':o.id==='alinaBirthday'?'alina':undefined;
+     for(const step of steps){
+      const row=make('div');row.className='holiday-step';const done=p.done[step.id]!==undefined;row.dataset.done=String(done);
+      row.append(make('strong',(done?'✓ ':'○ ')+step.title),make('small',step.description));
+      if(!done&&suggest){
+       const ownBirthday=birthday===role;
+       const ids=step.id==='gift'?Object.keys(FAMILY_GIFTS).filter(id=>isGift(id)&&giftCount(s,id)>0):step.actions;
+       const actions=ids.map(id=>SOCIAL_BY_ID.get(id)).filter(a=>a&&(!ownBirthday||!['gift','greeting'].includes(step.id))&&!socialRestriction(a,s,role)&&(!needsItem(a)||activityItems(a,s,role).some(i=>!step.recipes||step.recipes.some(r=>r===i.id))));
+       if(ownBirthday&&['gift','greeting'].includes(step.id))row.append(make('small','Этот шаг может выполнить партнёр.'));
+       else if(step.id==='gift'&&actions.length)row.append(button('Выбрать купленный подарок',()=>suggest('gift-picker')));
+              else for(const a of actions.slice(0,2))if(a){
+        if(step.recipes){for(const item of activityItems(a,s,role).filter(i=>step.recipes!.some(r=>r===i.id)))row.append(button(a.title+' · '+item.label,()=>suggest(a.id,item.id)));}
+        else row.append(button(a.title,()=>suggest(a.id)));
+       }
+       if(!actions.length&&!ownBirthday)row.append(make('small',step.id==='gift'?'Пока нет доступного подарка. Можно приобрести его в магазине или доставке.':'Подготовьте продукты или освободитесь от дел. Можно выполнить позже.'));
+      }
+      c.append(row);
+     }
+     c.append(make('small',p.finishedAt!==undefined?'Праздничный план завершён! Воспоминание сохранено.':'Все шаги добровольные. Незавершённый план не штрафуется.'));
+    }
     if(o.id==='christmas')c.append(make('small','В этот день на кухне: рождественские яблоки с мёдом и ягодами.'));
     nodes.push(c);
    }

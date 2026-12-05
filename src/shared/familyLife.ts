@@ -7,6 +7,7 @@ import {gameDate,gameMinutes,calendarSlot,GAME_DAYS_PER_YEAR} from './life';
 import {addLedger} from './economy';
 import {weatherAt} from './weather';
 import {giftCount,pendingGifts,GIFT_LIMIT,isGift} from './gifts';
+import {HOLIDAY_PLANS,type HolidayProgressMap,type HolidayStepId} from './holidayPlans124';
 
 export const OCCASIONS={
  newYear:{title:'Новый год',month:12,day:31,slot:3},
@@ -57,6 +58,7 @@ export interface FamilyLifeState{
  event?:EventOffer;
  eventHistory?:EventOffer[];
  displayWorks?:Record<string,keyof typeof HOBBY_RESULTS>;
+ holidayProgress?:HolidayProgressMap;
 }
 const defaultDates=()=>({vladBirthday:{month:1,day:25},alinaBirthday:{month:2,day:4}});
 export const initialFamilyLife=():FamilyLifeState=>({dates:defaultDates(),celebrated:{},hobbies:{vlad:{},alina:{}}});
@@ -74,6 +76,12 @@ export function validFamilyLife(v:unknown):v is FamilyLifeState{
  if(!Object.entries(v.celebrated).every(([k,d])=>member(k,OCCASIONS)&&int(d,1,10000000)))return false;
  if(Object.keys(v.hobbies).length!==2||!['vlad','alina'].every(role=>{const h=v.hobbies as Record<string,unknown>;return object(h[role])&&Object.entries(h[role]).every(([k,p])=>member(k,HOBBIES)&&object(p)&&int(p.sessions,1,1000000)&&int(p.lastDay,1,10000000)&&Array.isArray(p.unique)&&p.unique.length<=40&&p.unique.every(x=>typeof x==='string'&&x.length<=80)&&new Set(p.unique).size===p.unique.length);}))return false;
  if(v.displayWorks!==undefined&&(!object(v.displayWorks)||Object.keys(v.displayWorks).length>10000||!Object.entries(v.displayWorks).every(([k,x])=>/^[1-9][0-9]{0,5}$/.test(k)&&member(x,HOBBY_RESULTS))))return false;
+ if(v.holidayProgress!==undefined&&(!object(v.holidayProgress)||!Object.entries(v.holidayProgress).every(([k,p])=>{
+  if(!member(k,OCCASIONS)||!object(p)||!int(p.day,1,10000000)||!object(p.done))return false;
+  const steps=HOLIDAY_PLANS[k as Occasion],day=Number(p.day),start=(day-1)*1440,end=start+1440;
+  if(!Object.entries(p.done).every(([id,at])=>steps.some(x=>x.id===id)&&int(at,start,end-1)))return false;
+  return p.finishedAt===undefined?Object.keys(p.done).length<steps.length:Object.keys(p.done).length===steps.length&&int(p.finishedAt,start,end-1)&&Number(p.finishedAt)===Math.max(...Object.values(p.done).map(Number));
+ })))return false;
  const validEvent=(e:unknown)=>object(e)&&member(e.id,LIFE_EVENTS)&&int(e.day,1,10000000)&&['open','accepted','declined','completed'].includes(String(e.status));
  return (v.event===undefined||validEvent(v.event))&&(v.eventHistory===undefined||Array.isArray(v.eventHistory)&&v.eventHistory.length<=12&&v.eventHistory.every(validEvent));
 }
@@ -105,6 +113,38 @@ export function creditCelebration(s:GameState,action:string):string[]{
    for(const role of ['vlad','alina'] as const)s.characters[role].mood=Math.min(100,s.characters[role].mood+8);
  }
  return today.map(o=>OCCASIONS[o.id].title);
+}
+export function holidayProgressFor(s:GameState,id:Occasion,day=s.clock.day){
+ const saved=s.familyLife?.holidayProgress?.[id];
+ return saved?.day===day?saved:{day,done:{} as Partial<Record<HolidayStepId,number>>};
+}
+/** Progress comes only from completed real actions; a plan never charges or fabricates stock. */
+export function creditHolidayPlan(s:GameState,role:CharacterId,command:TimedCommand,shared=false):string{
+ const at=gameMinutes(s.clock);
+ const action=command.type==='together'?command.action:command.type==='cook'?'cook':'';
+ if(!action||!shared&&command.type!=='cook')return '';
+ const item=command.type==='together'?command.item:command.type==='cook'?command.recipe:undefined;
+ const changes:string[]=[];
+ for(const o of occasionsAhead(s,0)){
+  const steps=HOLIDAY_PLANS[o.id],p=holidayProgressFor(s,o.id);
+  if(p.finishedAt!==undefined)continue;
+  const birthday=o.id==='vladBirthday'?'vlad':o.id==='alinaBirthday'?'alina':undefined;
+  const matching=steps.filter(step=>p.done[step.id]===undefined&&(
+   step.id==='gift'?shared&&isGift(action)&&(!birthday||birthday!==role):
+   step.actions.includes(action)&&(!step.recipes||step.recipes.some(r=>r===item))&&
+   (step.id==='cook'||shared)&& (step.id!=='greeting'||!birthday||birthday!==role)
+  ));
+  if(!matching.length)continue;
+  const f=mutable(s);(f.holidayProgress??={})[o.id]=p;
+  for(const step of matching){p.done[step.id]=at;changes.push(step.title);}
+  if(steps.every(step=>p.done[step.id]!==undefined)){
+   p.finishedAt=at;
+   memories(s,'holidayPlan:'+o.id,OCCASIONS[o.id].title+' · праздничный день','Вместе завершили праздничные планы: '+steps.map(x=>x.title).join(', ').slice(0,185)+'.');
+   for(const r of ['vlad','alina'] as const)s.characters[r].mood=Math.min(100,s.characters[r].mood+8);
+   changes.push('Праздничный план завершён');
+  }
+ }
+ return changes.length?' · 🎉 '+changes.join(' · '):'';
 }
 export function hobbyFor(command:TimedCommand,s?:GameState):{id:Hobby;item:string}|undefined{
  if(command.type==='read_book')return {id:'reading',item:command.book};
@@ -151,7 +191,7 @@ export function contextualEvents(s:GameState,eligible:readonly CharacterId[]):Li
  if(s.ledger.some(e=>e.kind==='income'&&e.category==='work'&&e.amount>=2000&&e.day>=s.clock.day-2&&e.day<=s.clock.day&&e.actor!=='family'&&eligible.includes(e.actor)&&e.label!==LIFE_EVENTS.workBonus.title))out.push('workBonus');
  if(atHome&&s.furnishing.placed.some(p=>p.sku==='hobby-workbench'))out.push('modelingDay');
  if(bothFree(s,eligible)){
-  const b=bondFor(s),home=s.world.places.vlad==='home',park=s.world.places.vlad==='park',cafe=s.world.places.vlad==='cafe';
+  const place=s.world.places.vlad,b=bondFor(s),home=s.world.places.vlad==='home',park=s.world.places.vlad==='park',cafe=s.world.places.vlad==='cafe';
   const recent=(ids:readonly string[],span=2880)=>s.relationship.memories.some(m=>ids.includes(m.action)&&now-m.at<span)||s.relationship.recent.some(m=>ids.includes(m.action)&&now-m.at<span);
   const suggest=(id:FamilyEvent124,condition:boolean)=>{
    if(!condition)return;
@@ -176,14 +216,36 @@ export function contextualEvents(s:GameState,eligible:readonly CharacterId[]):Li
   suggest('rememberTogether',s.relationship.memories.length>=3&&!recent(['memory','nearTalk:favoriteDay','nearTalk:ourTradition']));
   suggest('sharedCooking',home&&!recent(['cook','grill'],1440));
   suggest('littleDate',(home||cafe)&&b.values.love>=50&&!recent(['cuddle','slowDance','cafeMeal'],2880));
+  suggest('sunnyPicnic',park&&!recent(['picnic']));
+  suggest('parkChallenge',park&&!recent(['parkBadminton']));
+  suggest('parkQuiet',park&&!recent(['parkSwing','parkRest']));
+  suggest('cafeDate',cafe&&!recent(['cafeMeal','cafeTalk']));
+  suggest('cafeFuture',cafe&&!recent(['cafePlans','cafeDreams']));
+  suggest('lakeHarvest',place==='lake'&&!recent(['lakeGatherTogether']));
+  suggest('seaSunsetEvent',place==='sea-breeze'&&!recent(['seaTogetherSunset','seaTogetherHug']));
+  suggest('seaPlayEvent',place==='sea-breeze'&&!recent(['seaTogetherSplash','seaTogetherVolley','seaTogetherCastle']));
+  suggest('seaAdventureEvent',place==='sea-breeze'&&s.money>=6000&&!recent(['seaTogetherSurf','seaTogetherDive','seaTogetherYacht']));
+  suggest('seaQuietEvent',place==='sea-breeze'&&!recent(['seaTogetherSun','seaTogetherTerrace']));
+  suggest('snowWarmEvent',place==='snow-valley'&&!recent(['snowTogetherFire','snowTogetherTub']));
+  suggest('snowPlayEvent',place==='snow-valley'&&!recent(['snowTogetherBuild','snowTogetherBalls','snowTogetherTube']));
+  suggest('snowViewsEvent',place==='snow-valley'&&!recent(['snowTogetherView','snowTogetherWalk']));
+  suggest('azureRestEvent',place==='resort'&&!recent(['resortTerraceTogether','resortCabanaTogether','resortLoungerTogether']));
+  suggest('azureSpaEvent',place==='resort'&&!recent(['resortMassageTogether','resortJacuzziTogether']));
+  suggest('azureWaterEvent',place==='resort'&&!recent(['resortSupTogether','resortCatamaranTogether']));
+  suggest('gamesTogetherEvent',home&&!recent(['consoleTogether']));
+  suggest('venueDuelEvent',place==='venue'&&!recent(['venueDarts','venueHockey','venueBilliards','venueBowling','venueDance']));
+  suggest('gratitudeEvent',home&&recent(['cook','dishes','unpack'],1440)&&!recent(['afterMealThanks']));
+  suggest('smallGiftEvent',home&&!recent(['giftFlowers','giftSweets','giftCard','giftBear','giftRoses','giftDesserts']));
+  suggest('dreamHomeEvent',home&&b.values.harmony>=70&&!recent(['homeDream','nearTalk:homeDream']));
+  suggest('newLearningEvent',home&&!recent(['lesson','read','studyHelp']));
  }
  return out;
 }
 export function offerLifeEvent(s:GameState,previousMinute:number,eligible:readonly CharacterId[],random=Math.random):boolean{
- if(!eligible.length||s.clock.day<3)return false;
- const day=s.clock.day,at=(day-1)*1440+600,now=gameMinutes(s.clock);
+ if(!eligible.length||s.clock.day<3)return false;if(s.clock.day%7!==3&&s.clock.day%7!==6&&!bothFree(s,eligible))return false;
+ const day=s.clock.day,now=gameMinutes(s.clock),at=[600,900,1140].map(m=>(day-1)*1440+m).find(t=>previousMinute<t&&now>=t&&now-t<=30)??-1;
  // One shared opportunity every 3 or 4 days, never retroactive after reconnect.
- if(day%7!==3&&day%7!==6||previousMinute>=at||now<at||now-at>30||s.familyLife?.event?.day===day)return false;
+ if((day%7!==3&&day%7!==6&&s.world.places.vlad==='home')||at<0||previousMinute>=at||now<at||now-at>30||s.familyLife?.event?.day===day)return false;
  const f=mutable(s),recent=[...(f.eventHistory??[]),...(f.event?[f.event]:[])];
  const allowed=(id:LifeEvent)=>!recent.some(e=>e.id===id&&day-e.day< (id==='workBonus'?10:7));
  const context=contextualEvents(s,eligible).filter(allowed);

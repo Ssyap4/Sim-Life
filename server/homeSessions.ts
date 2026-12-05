@@ -43,7 +43,7 @@ import { electronicsModel } from "../src/shared/electronics";
 import { entertainmentReward, evaluateTask, planTask, type TaskPlan } from './tasks';
 import {advanceSharedEvening} from './society';
 import {creditWeekendTogether,creditWeekend} from '../src/shared/weekends';
-import {creditHobby,creditCelebration,creditLifeEvent} from '../src/shared/familyLife';
+import {creditHobby,creditCelebration,creditLifeEvent,creditHolidayPlan} from '../src/shared/familyLife';
 import {recordCompletedActivity} from '../src/shared/emotions';
 import { wishAtStart, fulfillWish } from './happiness';
 import type { Wish } from '../src/shared/wishes';
@@ -477,7 +477,7 @@ export function createHomeSessions(hooks: Hooks) {
           next.education.characters[role].xp.cooking;
         if(earned>0)result.message+=' · 🍲 Кулинария +'+earned+' XP';
       }
-      if(!session.study&&!packet.automatic){result.message+=creditHobby(result.state,role,session.plan.command);result.message+=creditLifeEvent(result.state,role,session.plan.command);}
+      if(!session.study&&!packet.automatic){result.message+=creditHolidayPlan(result.state,role,session.plan.command);result.message+=creditHobby(result.state,role,session.plan.command);result.message+=creditLifeEvent(result.state,role,session.plan.command);}
       recordCompletedActivity(result.state,role,session.plan.command);
       recordDailyCompletion(result.state,role,session.plan.command);
       result.message+=fulfillWish(result.state,role,wish,next);
@@ -492,7 +492,7 @@ export function createHomeSessions(hooks: Hooks) {
       creditWeekendTogether(next,action);
       const celebrated=creditCelebration(next,action);
       const evening=advanceSharedEvening(next,action,undefined);
-            const event=session.participants.some(p=>p.packet.automatic)?'':creditLifeEvent(next,session.participants[0].role,{type:'together',action},true);
+            const event=session.participants.some(p=>p.packet.automatic)?'':creditLifeEvent(next,session.participants[0].role,{type:'together',action},true)+creditHolidayPlan(next,session.participants[0].role,{type:'together',action},true);
       for(const result of results)result.message+=event+evening+(celebrated.length?' · 🎉 '+celebrated.join(', '):'');
     }
     try { hooks.save(next); }
@@ -537,7 +537,7 @@ export function createHomeSessions(hooks: Hooks) {
     }
     if(!session.participants[0]?.packet.automatic&&(roles.length===2||session.finishedTogether)){
       creditWeekendTogether(result.state,command.action,command.item);
-      const celebrated=creditCelebration(result.state,command.action);if(celebrated.length)result.message+=' · 🎉 '+celebrated.join(', ');
+      result.message+=creditHolidayPlan(result.state,from,command,true);const celebrated=creditCelebration(result.state,command.action);if(celebrated.length)result.message+=' · 🎉 '+celebrated.join(', ');
       for(const role of roles)result.message+=creditHobby(result.state,role,command);
       result.message+=creditLifeEvent(result.state,from,command,true);
     }
@@ -916,7 +916,14 @@ export function createHomeSessions(hooks: Hooks) {
         if((resortSoloRest(restCommand)||winter||coast||lake)&&!s.cooperation)message+=fulfillWish(next,role,member.wish,before);
         if(remember&&hookah)creditWeekend(next,'hookah');
         if(remember&&action==='poolFloat')creditWeekend(next,'pool');
-        if(remember&&!hookah)addRelationship(next,SOCIAL_BY_ID.get((resort||winter||coast)&&command?.type==='together'?command.action:fixed?'yardRest':'leisureTogether')!,s.cooperation!.choice);
+                if(remember&&!hookah){
+          const actionId=(resort||winter||coast)&&command?.type==='together'?command.action:fixed?'yardRest':'leisureTogether';
+          addRelationship(next,SOCIAL_BY_ID.get(actionId)!,s.cooperation!.choice);
+          if(!s.participants.some(p=>p.packet.automatic)){
+            message+=creditLifeEvent(next,s.cooperation!.from,{type:'together',action:actionId},true);
+            message+=creditHolidayPlan(next,s.cooperation!.from,{type:'together',action:actionId},true);
+          }
+        }
       }
       try{hooks.save(next);}catch{return error(socket,'Не удалось сохранить отдых');}
       if(remember)s.finishedTogether=true;

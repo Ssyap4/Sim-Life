@@ -672,3 +672,12 @@
 #app .bond-deltas [data-sign=plus]{color:#376b50;}
 #app .bond-deltas [data-sign=minus]{color:#a34848;}
 #app .bond-history small{font-size:11px;line-height:1.4;}
+
+#app .bond-history summary::after{content:'▾';margin-left:auto;color:#86516a;font-size:16px;}
+#app .bond-history[open] summary::after{content:'▴';}
+#app .holiday-plan-card{display:grid;gap:8px;}
+#app .holiday-step{display:grid;gap:5px;border-top:1px solid #d2dcd3;padding:9px 0;min-width:0;}
+#app .holiday-step strong{font-size:13px;}
+#app .holiday-step small{line-height:1.4;overflow-wrap:anywhere;}
+#app .holiday-step[data-done=true] strong{color:#377452;}
+#app .holiday-step button{min-height:44px;}

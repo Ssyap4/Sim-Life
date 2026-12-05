@@ -41,7 +41,7 @@ import { applyServiceCommand, settleFamilyServices } from './services';
 import {createPetReturnTracker} from './petExploration';
 import {applyMealPlan} from '../src/shared/mealPlanning';
 import {applyWeekend} from '../src/shared/weekends';
-import {applyFamilyLife,offerLifeEvent,creditHobby,creditLifeEvent,occasionsAhead,OCCASIONS,LIFE_EVENTS} from '../src/shared/familyLife';
+import {applyFamilyLife,offerLifeEvent,creditHobby,creditLifeEvent,creditHolidayPlan,occasionsAhead,OCCASIONS,LIFE_EVENTS} from '../src/shared/familyLife';
 import { applyBudgetCommand } from './familyBudget';
 import { changeComputerFavorite } from './computers';
 import { applyEducation, awardActivity } from './education';
@@ -1089,7 +1089,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           state.education.characters[role].xp.cooking;
         if(earned>0)result.message+=' · 🍲 Кулинария +'+earned+' XP';
       }
-      if(!automatic){result.message+=creditHobby(result.state,role,plan.command);result.message+=creditLifeEvent(result.state,role,plan.command);}
+      if(!automatic){result.message+=creditHolidayPlan(result.state,role,plan.command);result.message+=creditHobby(result.state,role,plan.command);result.message+=creditLifeEvent(result.state,role,plan.command);}
       if(plan.coached&&plan.command.type==='local_activity'){const station=stationById('fitness',plan.command.station);recordFitnessReport(state,result.state,role,plan.command.action,station?.action.kind==='fitness'?station.action.facility:undefined);}
       recordCompletedActivity(result.state,role,plan.command);
       recordDailyCompletion(result.state,role,plan.command);
