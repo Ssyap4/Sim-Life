@@ -1840,6 +1840,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         return;
       }
       if(message.type==='family_date'||message.type==='family_event'||message.type==='holiday_decor'){
+        if(message.type==='holiday_decor'&&(isPaused||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||activeCarRide(state,role)||homeTasks.reserved('holiday-decor'))){packet(socket,{type:'error',reason:'Сначала заверши текущее действие'});return;}
         const result=applyFamilyLife(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить событие'});return;}

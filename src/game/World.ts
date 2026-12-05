@@ -1644,7 +1644,7 @@ export class World {
     const pair=this.pairStages.get(role);
     if(pair) {
       pair.active=true;
-      if(home?.pair?.motion==='gift')pair.giftClock={elapsed:Math.max(0,elapsedMs/1000),last:performance.now()};
+      if(home?.pair&&['gift','holidayCelebrate','holidayDecorate'].includes(home.pair.motion))pair.giftClock={elapsed:Math.max(0,elapsedMs/1000),last:performance.now()};
       if(home?.pair?.motion==='resortMedia'&&this.remote)this.remote.root.userData.resortMedia={id:home.pair.item,roles:['vlad','alina'],started:this.visualSeconds-elapsedMs/1000,match:home.consoleMatch};
       if(home?.pair?.motion==='venue'&&isVenueGame(home.pair.item)&&home.consoleMatch&&this.remote)this.remote.root.userData.venuePlay={game:home.pair.item,match:home.consoleMatch,started:this.visualSeconds-elapsedMs/1000};
       else if(home?.consoleGame)this.homeEffects.console(role,home.consoleGame,this.visualSeconds-elapsedMs/1000,home.consoleMatch);
@@ -1705,7 +1705,7 @@ export class World {
     const stage=this.pairStages.get(role), home=this.homeTasks.get(role), pair=home?.pair;
     if(!stage?.active||!stage.arrived||stage.playing||!pair)return;
     const other=role==='vlad'?'alina':'vlad', opposite=this.pairStages.get(other);
-    if((isSeaAction(pair.item)||isSnowAction(pair.item)||isResortCraft(pair.item)||isContact(pair.motion)||pair.motion==='console'||pair.motion==='resortMedia'||(pair.motion==='venue'||pair.motion==='venueManual')||pair.motion==='badminton'||pair.item==='pingPong')&&opposite&&(!opposite.active||!opposite.arrived))return;
+    if((isSeaAction(pair.item)||isSnowAction(pair.item)||isResortCraft(pair.item)||isContact(pair.motion)||pair.motion==='holidayDecorate'||pair.motion==='holidayCelebrate'||pair.motion==='console'||pair.motion==='resortMedia'||(pair.motion==='venue'||pair.motion==='venueManual')||pair.motion==='badminton'||pair.item==='pingPong')&&opposite&&(!opposite.active||!opposite.arrived))return;
     stage.playing=true;
     const actor=this.actors[role], partner=this.actors[other];
     const focus=pair.target?new THREE.Vector3(pair.target.x,0,pair.target.z):undefined;
@@ -1856,6 +1856,7 @@ export class World {
       }
       case 'highFive':
         actor.playGesture('highFive',actor.root.position.clone().lerp(partner.root.position,.5).setY(1.59));break;
+      case 'holidayDecorate':case 'holidayCelebrate':actor.playHolidayProp(stage.action,leads);actor.syncGiftElapsed(stage.giftClock?advanceActiveVisualClock(stage.giftClock,performance.now(),this.paused):0);break;
       case 'gift':actor.playGift(stage.action,leads,actor.root.position.clone().lerp(partner.root.position,.5).setY(1.06));actor.syncGiftElapsed(stage.giftClock?advanceActiveVisualClock(stage.giftClock,performance.now(),this.paused):0);break;
       case 'sofaMassage':actor.playPartnerGesture('sofaMassage',leads,undefined,partner);break;
       case 'hands':case 'slowDance':
@@ -4846,6 +4847,11 @@ export class World {
       if(v==='tree'){this.controls.target.set(-4.9,1.15,8.05);this.camera.position.set(.9,5.7,13.3);this.camera.lookAt(this.controls.target);}
             if(v==='veranda'){this.controls.target.set(-3.38,1.9,6.72);this.camera.position.set(1.0,4.0,10.7);this.camera.lookAt(this.controls.target);}
       if(v==='house'){this.controls.target.set(-2.6,1.8,4.8);this.camera.position.set(2.0,4.2,-1.7);this.camera.lookAt(this.controls.target);}
+      if(v==='action'){
+        const target=this.actors.vlad.root.position.clone().lerp(this.actors.alina.root.position,.5);target.y=1.05;
+        this.controls.target.copy(target);this.camera.position.copy(target).add(new THREE.Vector3(2.4,1.8,3.8));this.camera.lookAt(target);
+      }
+      this.canvas.dataset.holidayAction=JSON.stringify({vlad:this.actors.vlad.holidayPropQA(),alina:this.actors.alina.holidayPropQA()});
       this.canvas.dataset.holidayTree=String(this.festiveTree.visible);
       this.canvas.dataset.holidayTreeKind=this.festiveTree.children.find(g=>g.visible)?.name??'';
       this.canvas.dataset.holidayVeranda=String(this.festiveGarlands.groups.winter.visible);

@@ -26,7 +26,7 @@ try{
  const baseline=files.load(),shot=async name=>page.screenshot({path:join(out,name+'.png')});
  const open=async()=>{await page.locator('#phone-btn').tap();await page.locator('[data-phone-folder=leisure]').tap();await page.locator('[data-phone-app=holidays]').tap();const fold=info.locator('.holiday-decor-fold');await fold.waitFor();if(!(await fold.evaluate(e=>e.open)))await fold.locator('summary').tap();};
  const close=async()=>{await page.locator('[data-phone-close]').tap();};
- const set=async(id,on=true)=>{const row=info.locator('[data-decor-id='+id+']');await row.locator('button').tap();await row.getByText(on?'Установлено':'В запасе',{exact:true}).waitFor();};
+ const set=async(id,on=true)=>{const row=info.locator('[data-decor-id='+id+']');await row.locator('button').first().tap();await row.getByText(on?'Установлено':'В запасе',{exact:true}).waitFor();};
  const view=async(name)=>{await canvas.evaluate((e,v)=>e.dataset.holidayView=v,name);await page.waitForTimeout(500);};
  const kind=async(id)=>page.waitForFunction(v=>document.querySelector('canvas[data-holiday-tree]')?.dataset.holidayTreeKind===v,id);
  assert.equal(await canvas.getAttribute('data-holiday-tree'),'false');

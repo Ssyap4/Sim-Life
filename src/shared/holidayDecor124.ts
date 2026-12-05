@@ -56,3 +56,23 @@ export function setHolidayDecor(s:GameState,role:CharacterId,id:DecorId,install:
  else {delete d.installed[id];if(isTree(id)){delete d.installed.ornaments;delete d.installed.treeLights;}}
  s.familyLife!.decor=d;
 }
+
+export type HolidayAction={kind:'decor';id:DecorId;install:boolean}|{kind:'celebrate';id:'poppers'|'sparklers'};
+export const holidayActionId=(id:DecorId,install:boolean)=>'holiday:'+id+':'+(install?'install':'store');
+export const HOLIDAY_ACTIONS:Readonly<Record<string,HolidayAction>>=Object.fromEntries([
+ ...DECOR_IDS.flatMap(id=>[true,false].map(install=>[holidayActionId(id,install),{kind:'decor',id,install}])),
+ ['holiday:poppers',{kind:'celebrate',id:'poppers'}],
+ ['holiday:sparklers',{kind:'celebrate',id:'sparklers'}],
+] as [string,HolidayAction][]);
+export const holidayAction=(id:string)=>Object.hasOwn(HOLIDAY_ACTIONS,id)?HOLIDAY_ACTIONS[id]:undefined;
+export function holidayActionDenial(s:GameState,from:CharacterId,action:HolidayAction,individual=false){
+ if(individual)return 'Нужно участие обоих игроков';
+ if((['vlad','alina'] as const).some(r=>s.world.places[r]!=='home'||s.characters[r].pose==='sleep'||s.activeShifts[r]||s.careers.residents[r].shift))return 'Оба должны быть свободны и дома';
+ if(action.kind==='decor')return decorDenial(s,from,action.id,action.install);
+ if(holidayOwned(s,action.id)<2)return 'Нужно две штуки из праздничного запаса';
+}
+export function completeHolidayAction(s:GameState,from:CharacterId,action:HolidayAction):string|undefined{
+ const error=holidayActionDenial(s,from,action);if(error)return error;
+ if(action.kind==='decor')return setHolidayDecor(s,from,action.id,action.install);
+ const d=holidayDecor(s);d.stock[action.id]=holidayOwned(s,action.id)-2;s.familyLife!.decor=d;
+}

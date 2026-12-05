@@ -1,3 +1,4 @@
+import {holidayAction,completeHolidayAction} from '../src/shared/holidayDecor124';
 import {seaPair,seaAction,seaStation,SEA_PLACE} from '../src/shared/seaBreeze';
 import {applySeaActivity,seaSeed} from './seaBreeze';
 import {snowPair,snowActivity,snowStation,snowLane} from '../src/shared/snowValley';
@@ -149,6 +150,19 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const a=SOCIAL_BY_ID.get(command.action)!;
   const place=state.world.places[from],obstacles=placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floor=floorFor(place);
   const to=otherPerson(from),p=command.item;
+  const holiday=holidayAction(a.id);
+  if(holiday){
+    if(place!=='home')return null;
+    const target=holiday.kind==='celebrate'?{x:.48,z:9.6}:holiday.id==='houseLights'?{x:-2.6,z:4.7}:holiday.id==='verandaLights'||holiday.id==='decorations'?{x:-3.38,z:8.17}:{x:-5.73,z:8.15};
+    const origins=state.characters,spots=twoSpots(state,place,origins,1.15,target);
+    if(!spots)return null;
+    const homes={} as Record<CharacterId,HomePresentation>;
+    for(const role of ['vlad','alina'] as const){
+      const route=planWalk(origins[role],spots[role],obstacles,floor);if(!route)return null;
+      homes[role]={route,station:'studyPractice',pair:{motion:a.motion,place,from,target:holiday.kind==='celebrate'?{x:spots[role].x,z:spots[role].z+1}:target,item:a.id}};
+    }
+    return homes;
+  }
   const kind=socialFurnitureKind(a),chosen=command.furnitureId;
   if(chosen!==undefined&&socialFurnitureDenial(a,state,chosen))return null;
   if(a.object==='lakeGather'){const station=stationById('lake','lake-grove');if(!station||place!=='lake')return null;const homes={} as Record<CharacterId,HomePresentation>;for(const role of ['vlad','alina'] as const){const route=planWalk(state.characters[role],approachFor(station,role),obstacles,floor);if(!route)return null;homes[role]={route,station:'furniture',pair:{motion:'sitTalk',place,from,item:'lakeGatherMushrooms',target:station.center}};}return homes;}
@@ -665,6 +679,8 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
     case 'walk':for(const role of roles) change(state,role,{energy:-1,fun:4});break;
   }
   if(rejected&&!rejected.ok) return rejected;
+  const holiday=holidayAction(a.id);
+  if(holiday){if(roles.length!==2||!remember)return fail('Нужно совместное завершение');const error=completeHolidayAction(state,from,holiday);if(error)return fail(error);for(const role of roles)change(state,role,holiday.kind==='celebrate'?{fun:10,mood:6}:{comfort:3,mood:3});}
   const gift=familyGift(a.id);
   if(gift){if(roles.length!==2||!remember)return fail('Подарок требует завершения совместного действия');if(!isGift(a.id)||giftCount(state,a.id)<1)return fail('Подарок ещё не получен');(state.gifts??={})[a.id]=giftCount(state,a.id)-1;(state.relationship.lastGiftAt??={})[from]=gameMinutes(state.clock);change(state,to,{mood:20,social:15});change(state,from,{mood:8});message=gift.label+' · подарок вручён';}
   if(roles.length===2&&['kiss','cheek','hug','closeHug','sofaKiss','sofaHug','cuddle'].includes(a.motion))healthContact(state);

@@ -69,9 +69,9 @@ import {consolePlayError} from './consoleAccess';
 import {petAway} from './grooming';
 import {RESORT_MEDIA,RESORT_PAIR_REST,resortPairRest,isResortCraft,resortSwimDenial,resortMedia,resortAccess,isResortMassage,RESORT_MASSAGES,resortFloatingDenial,RESORT_FLOAT_BREAKFAST} from './resort';
 import {VENUE_GAMES,isVenueGame,venueDenial} from './venue';
-export type PairMotion = 'resortMedia' | 'venueManual' | 'venue' | 'gift'|'sofaMassage'|'console' | 'talk'|'listen'|'explain'|'laugh'|'shoulder'|'hug'|'closeHug'|'kiss'|'cheek'|'hands'|'hair'|
+export type PairMotion = 'holidayDecorate'|'holidayCelebrate'|'resortMedia' | 'venueManual' | 'venue' | 'gift'|'sofaMassage'|'console' | 'talk'|'listen'|'explain'|'laugh'|'shoulder'|'hug'|'closeHug'|'kiss'|'cheek'|'hands'|'hair'|
   'slowDance'|'dance'|'highFive'|'cuddle'|'sofaLean'|'sofaHands'|'sofaKiss'|'sofaHug'|'bedRest'|'breakfastReceive'|'breakfastServe'|'teaTogether'|'yardHookah'|'musicTogether'|'sitTalk'|'cook'|'prep'|'grill'|'eat'|'serve'|'wash'|'unpack'|'read'|'watch'|'pet'|'feed'|'stroll'|'chess'|'badminton'|'leisure';
-type Context = 'holidayPlan'|'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
+type Context = 'holidayStock'|'holidayPlan'|'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
 export type ObjectActivity = 'lakeGather' | 'seaActivity' | 'snowActivity' | 'resortRelax' | 'resortMedia' | 'venue' | 'console' | 'cook'|'grill'|'eat'|'takeout'|'bring'|'serve'|'dishes'|'unpack'|'tv'|'film'|'youtube'|'lesson'|'read'|
   'petPlay'|'petFeed'|'petPet'|'petBrush'|'walk'|'parkRest'|'parkBadminton'|'parkSwing'|'parkTalk'|'lakeTalk'|'leisure'|'picnic'|'cafeMeal'|'cafeTalk'|'sofa'|'table'|'bedRest'|'teaTogether'|'yardTea'|'yardRest'|'yardCoffee'|'yardHookah'|'breakfastCare'|'breakfastBed';
 export type SocialActivity = {
@@ -82,6 +82,13 @@ export const BREAKFAST_RECIPES:readonly RecipeId[]=['omelette','toast','porridge
 import {FAMILY_GIFTS,familyGift,isGift,giftCount} from './gifts';
 export {familyGift} from './gifts';
 const giftActivities:SocialActivity[]=Object.entries(FAMILY_GIFTS).map(([id,g])=>({id,title:g.emoji+' Вручить: '+g.label,group:'romance',lines:['Это тебе. Хотелось порадовать тебя сегодня.'],replies:['Спасибо, очень приятно!','Какой приятный сюрприз!'],motion:'gift',seconds:20,memorable:true}));
+import {HOLIDAY_ACTIONS,HOLIDAY_GOODS,holidayAction,holidayActionDenial} from './holidayDecor124';
+const holidayActivities:SocialActivity[]=Object.entries(HOLIDAY_ACTIONS).map(([id,a])=>({
+ id,title:a.kind==='decor'?(a.install?'Установить вместе: ':'Убрать вместе: ')+HOLIDAY_GOODS[a.id].name:a.id==='poppers'?'Запустить хлопушки вдвоём':'Зажечь бенгальские огни вдвоём',
+ group:a.kind==='decor'?'home':'fun',motion:a.kind==='decor'?'holidayDecorate':'holidayCelebrate',context:'holidayStock',
+ lines:[a.kind==='decor'?'Давай займёмся украшениями вместе.':'Выйдем во двор и устроим маленький праздник?'],
+ replies:['Давай вместе!','С удовольствием!'],seconds:a.kind==='decor'?18:a.id==='poppers'?12:20,resource:'holiday-decor',memorable:true,
+}));
 const objects: readonly SocialActivity[] = [
   {id:'holidayGreeting124',title:'Сказать праздничное пожелание',group:'romance',lines:['Хочу ещё раз сказать, как радостно проживать этот день вместе.','Пусть этот праздник останется в наших воспоминаниях.'],replies:['Спасибо, мне тоже очень приятно.','Давай запомним сегодняшний день.'],motion:'closeHug',seconds:14,context:'holidayPlan',memorable:true},
   {id:'holidayYear124',title:'Загадать желания на Новый год',group:'talk',lines:['Что мы хотим успеть в новом году? Давай загадаем по желанию.','Вспомним, чем гордимся в этом году, и помечтаем о следующем.'],replies:['Хочу больше путешествий и времени вдвоём.','Хочу, чтобы наши планы понемногу сбывались.'],motion:'sitTalk',seconds:30,object:'sofa',context:'holidayPlan',memorable:true},
@@ -228,7 +235,7 @@ const seaActivities:SocialActivity[]=Object.entries(SEA_PAIRS).map(([id,[action,
     object:'seaActivity',resource:seaResource(action)??undefined,memorable:true};
 });
 const groveTogether:SocialActivity={id:'lakeGatherTogether',title:'Собирать грибы вместе',group:'fun',lines:['Пойдём в грибную рощу? Возьмём обе корзинки.'],replies:['Давай!','С удовольствием!'],motion:'sitTalk',seconds:180,object:'lakeGather',memorable:true};
-export const SOCIAL_ACTIVITIES = [groveTogether,...seaActivities,...snowActivities,...resortRelaxActivities,...resortActivities,...venueActivities,...giftActivities,...exchanges,...objects,...PARK_TALK_TOPICS,...LAKE_TALK_TOPICS,...PICNIC_TALK_TOPICS,...NEARBY_TALK_TOPICS];
+export const SOCIAL_ACTIVITIES = [groveTogether,...seaActivities,...snowActivities,...resortRelaxActivities,...resortActivities,...venueActivities,...giftActivities,...holidayActivities,...exchanges,...objects,...PARK_TALK_TOPICS,...LAKE_TALK_TOPICS,...PICNIC_TALK_TOPICS,...NEARBY_TALK_TOPICS];
 export const SOCIAL_BY_ID = new Map(SOCIAL_ACTIVITIES.map(a=>[a.id,a]));
 export const CAFE_TALK_TOPICS=objects.filter(a=>a.object==='cafeTalk');
 export const SOCIAL_TTL_MS = 30_000;
@@ -278,6 +285,7 @@ export function contextAvailable(a:SocialActivity,state:GameState,from:Character
   const topic=a.id.split(':').at(-1);
   if(['vladStudio','codeIdeas','fishingDream','techIdeas'].includes(topic??'')&&from!=='vlad'||['alinaStudio','hairIdeas','bookIdeas','recipeIdeas'].includes(topic??'')&&from!=='alina')return false;
   switch(a.context){
+    case 'holidayStock':{const action=holidayAction(a.id);return !!action&&!holidayActionDenial(state,from,action);}
     case 'holidayPlan':{
       const today=occasionsAhead(state,0);
       if(a.id==='holidayYear124')return today.some(o=>o.id==='newYear');
@@ -420,6 +428,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   if (!individual&&place!==state.world.places[to]) return 'Сначала встретьтесь в одной локации';
   if ((individual?[from]:[from,to]).some(role=>state.activeShifts[role]||state.careers.residents[role].shift||state.characters[role].pose==='sleep'))
     return 'Оба игрока должны быть свободны от работы и сна';
+  const holiday=holidayAction(a.id);if(holiday)return holidayActionDenial(state,from,holiday,individual);
   if((a.id==='holidayWish'||a.context==='holidayPlan')&&individual)return 'Нужно согласие второго игрока';
   if(!individual&&['kiss','sofaKiss'].includes(a.id)&&bondFor(state).values.love<20)return 'Сначала восстановите близость: поговорите, поддержите друг друга или проведите время вместе';
   if (!contextAvailable(a,state,from)) return 'Этот разговор пока не подходит к ситуации';

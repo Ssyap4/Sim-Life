@@ -415,7 +415,7 @@ export class Actor {
   private readonly careDirection=new THREE.Vector3();
   drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.drinkware?this.glassSip:this.cupSip,rimGap:this.drinkware?this.glassGap:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
   careQA(){return {gift:this.vanityProp?.name.startsWith('Gift ')?{id:this.vanityProp.name.slice(5),visible:this.vanityProp.visible,elapsed:this.partnerGesture?.time??0}:null,id:this.vanityKind??null,phase:this.vanityKind?careFrame(this.vanityKind,this.activityTime).phase:null,elapsed:this.activityTime,prop:this.vanityProp?.visible??false,children:this.vanityProp?.visible?this.vanityProp.children.filter(c=>c.visible).map(c=>c.name):[],error:this.careContactError,blend:this.vanityKind?careFrame(this.vanityKind,this.activityTime).blend:0};}
-  syncGiftElapsed(seconds:number){if(this.partnerGesture?.motion==='gift'&&Number.isFinite(seconds))this.partnerGesture.time=Math.max(0,seconds);}
+  syncGiftElapsed(seconds:number){if(this.partnerGesture&&['gift','holidayCelebrate','holidayDecorate'].includes(this.partnerGesture.motion)&&Number.isFinite(seconds))this.partnerGesture.time=Math.max(0,seconds);}
   syncSanitaryElapsed(seconds:number){if((this.activity==='washHands'||this.activity==='wash'||this.activity==='teeth')&&Number.isFinite(seconds))this.activityTime=Math.max(this.activityTime,seconds,0);}
   syncCareElapsed(seconds:number){if(this.vanityKind&&Number.isFinite(seconds))this.activityTime=Math.max(0,seconds);}
   bathBombSample(point:THREE.Vector3):number|null{
@@ -470,6 +470,32 @@ export class Actor {
       part(.16,.085,.13,0,-.055,0,color);part(.025,.089,.136,0,-.055,0,0xe8c37c);part(.164,.089,.025,0,-.055,0,0xe8c37c);
     }
     g.visible=leads;g.position.set(0,-.045,.025);this.rig.wrists[this.id==='vlad'?1:0].add(g);this.vanityProp=g;
+  }
+  holidayPropQA(){const g=this.vanityProp;return g?.name.startsWith('Holiday ')?{id:g.name.slice(8),elapsed:this.partnerGesture?.time??0,particles:g.children.filter(c=>c.name==='holiday-particle'&&c.visible).length}:null;}
+  playHolidayProp(id:string,leads:boolean){
+    this.clearVanity();
+    const celebrate=id==='holiday:poppers'||id==='holiday:sparklers',spark=id==='holiday:sparklers';
+    this.playPartnerGesture(celebrate?'holidayCelebrate':'holidayDecorate',leads);
+    const g=new THREE.Group();g.name='Holiday '+id;
+    const add=(geo:THREE.BufferGeometry,color:number,x:number,y:number,z:number)=>{
+      const mesh=new THREE.Mesh(geo,finish(color,'metal'));mesh.position.set(x,y,z);g.add(mesh);return mesh;
+    };
+    if(celebrate){
+      add(new THREE.CylinderGeometry(spark?.004:.025,spark?.004:.022,spark?.25:.14,8),spark?0x777777:0xbb4664,0,.065,.025);
+      if(!spark)for(let i=0;i<3;i++)add(new THREE.CylinderGeometry(.026,.026,.008,8),0xeac16d,0,.02+i*.045,.025);
+      for(let i=0;i<12;i++){
+        const p=add(new THREE.BoxGeometry(spark?.008:.022,spark?.008:.012,spark?.008:.006),spark?(i%2?0xffd685:0xfff6d4):[0xe16e8a,0xe6b953,0x77ae9f,0x93a4dc][i%4],0,0,0);
+        p.name='holiday-particle';p.visible=false;
+      }
+    }else{
+      const wire=id.includes('Lights');
+      if(wire){
+        for(let i=0;i<5;i++){const a=i*Math.PI*2/5;add(new THREE.SphereGeometry(.025,8,6),[0xe6c274,0xda687d,0x85ae96][i%3],Math.cos(a)*.045,Math.sin(a)*.045,.025);}
+      }else if(id.includes('ornaments'))add(new THREE.SphereGeometry(.047,12,8),0xc94b66,0,-.015,.035);
+      else if(id.includes('decorations'))add(new THREE.BoxGeometry(.11,.065,.013),0xe1b875,0,0,.035);
+      else {add(new THREE.ConeGeometry(.055,.20,9),id.includes('whiteTree')?0xf0f0ed:0x32684a,0,.045,.02);add(new THREE.CylinderGeometry(.009,.009,.08,6),0x926b46,0,-.055,.02);}
+    }
+    g.position.set(0,-.025,.04);this.rig.wrists[1].add(g);this.vanityProp=g;
   }
   private clearVanity(){this.salonStep=undefined;this.salonContactError=null;if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
   playConsole(game:ConsoleGameId){this.playDomesticActivity('consolePlay');const sku=CONSOLE_GAMES[game].console;this.gamepads??={};let pad=this.gamepads[sku];if(!pad){pad=buildGamepad(sku);this.figure.add(pad);this.gamepads[sku]=pad;}for(const p of Object.values(this.gamepads))p.visible=p===pad;this.activePad=pad;this.activeConsoleGame=game;}
@@ -1859,6 +1885,23 @@ export class Actor {
           expression+=.13*rise-.08*contact;
           leftY+=.07*contact; rightY+=.11*contact;
           break;
+        case 'holidayDecorate':case 'holidayCelebrate':{
+          const celebrate=pair.motion==='holidayCelebrate',id=this.vanityProp?.name??'',spark=id.endsWith('sparklers');
+          const duration=celebrate?(spark?20:12):18;
+          const weight=rise*(1-THREE.MathUtils.smoothstep(sec,duration-1.6,duration-.2));
+          rightY+=.65*weight;rightZ+=.36*weight;leftY+=.22*weight;
+          if(!celebrate){rightY+=.23*Math.sin(sec*2.7)*weight;lean+=.055*Math.sin(sec*1.35)*weight;}
+          else {rightZ+=.12*Math.sin(sec*2.1)*weight;expression+=.42*weight;}
+          if(this.vanityProp&&celebrate){
+            const particles=this.vanityProp.children.filter(c=>c.name==='holiday-particle');
+            for(let i=0;i<particles.length;i++){
+              const p=particles[i],age=spark?(sec*2.4+i*.137)%1:sec-2.1-i*.035,a=i*2.399;
+              p.visible=sec>1.3&&age>=0&&age<(spark?1:1.75);
+              if(p.visible){const radius=spark?.035+age*.16:age*.30;p.position.set(Math.cos(a)*radius,.19+(spark?age*.15:.68*age-.38*age*age),.025+Math.sin(a)*radius);p.rotation.set(age*4+i,age*3,a);}
+            }
+          }
+          break;
+        }
         case 'gift':
           partnerReach=contact;rightY+=.15*contact;leftY+=.15*contact;expression+=.30*rise;
           if(this.vanityProp)this.vanityProp.visible=pair.leads?sec<10:sec>=10;break;

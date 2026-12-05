@@ -78,3 +78,20 @@ test('Busy session time never counts as neglect; reconnect and repeated calendar
  assert.deepEqual(bondFor(available).values,{love:79,closeness:79,harmony:79});
  const solo=advanceLife(available,1440,['vlad']);assert.deepEqual(bondFor(solo),bondFor(available));
 });
+test('A complete simulated year differentiates attentive, neglected and busy couples; recovery stays possible',()=>{
+ const attentive=initialState(),neglected=initialState(),busy=initialState();
+ for(const s of [attentive,neglected,busy])s.relationship.bond=initialBond(1);
+ for(let day=1;day<=36;day++){
+  for(const s of [attentive,neglected,busy])s.clock={day,minute:600};
+  if(day%3===0)for(const id of ['cuddle','sofaTalk','cook','nearTalk:shareLoad'])addRelationship(attentive,SOCIAL_BY_ID.get(id)!,0);
+  advanceBond(attentive,attentive,480,['vlad','alina']);
+  advanceBond(neglected,neglected,480,['vlad','alina']);
+  advanceBond(busy,busy,480,['vlad']);
+ }
+ assert.ok(bondScore(bondFor(attentive))>=90);
+ assert.equal(bondScore(bondFor(neglected)),62);
+ assert.equal(bondScore(bondFor(busy)),80);
+ const before=bondScore(bondFor(neglected));
+ for(let d=37;d<=43;d++){neglected.clock={day:d,minute:600};for(const id of ['cuddle','sofaTalk','cook'])addRelationship(neglected,SOCIAL_BY_ID.get(id)!,0);advanceBond(neglected,neglected,480,['vlad','alina']);}
+ assert.ok(bondScore(bondFor(neglected))>before+10);assert.ok(validBond(bondFor(neglected)));
+});

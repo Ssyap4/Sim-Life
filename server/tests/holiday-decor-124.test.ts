@@ -1,3 +1,5 @@
+import {pairScenes,completeTogether,cooperationDenial} from '../society';
+import {HOLIDAY_ACTIONS,holidayActionId} from '../../src/shared/holidayDecor124';
 import {advanceLife} from '../life';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -62,4 +64,30 @@ test('First spring tick stores only installed winter items, preserves all stock 
  const again=advanceLife(next,1,['vlad','alina']);assert.deepEqual(holidayDecor(again),holidayDecor(next));
  const r=applyFamilyLife(again,'vlad',{type:'holiday_decor',id:'largeTree',install:true});assert.ok(r.ok);
  const manual=advanceLife(r.state,1,['vlad']);assert.equal(installedTree(manual),'largeTree');
+});
+test('Holiday pair actions use distinct real routes and consume two items only on successful shared completion',()=>{
+ let s=initialState();s.money=100000;
+ const purchase=checkout(s,'vlad',Object.keys(HOLIDAY_GOODS).map(id=>({id:'holiday:'+id,quantity:1})),true);assert.ok(purchase.ok);s=purchase.state;
+ const baseline=s.money;
+ for(const id of Object.keys(HOLIDAY_ACTIONS)){
+  const routes=pairScenes(s,'vlad',{type:'together',action:id});assert.ok(routes,id);
+  const a=routes.vlad.route.path.at(-1)??routes.vlad.route.from,b=routes.alina.route.path.at(-1)??routes.alina.route.from;
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>1,id);
+ }
+ const pair=(action:string,remember=true,roles:('vlad'|'alina')[]=['vlad','alina'])=>{
+  const cmd={type:'together' as const,action},scenes=pairScenes(s,'vlad',cmd);assert.ok(scenes);
+  return completeTogether(s,'vlad',cmd,roles,0,scenes,remember);
+ };
+ assert.equal(pair('holiday:poppers',false).ok,false);
+ assert.equal(pair('holiday:sparklers',true,['vlad']).ok,false);
+ assert.equal(holidayOwned(s,'poppers'),4);assert.equal(holidayOwned(s,'sparklers'),6);
+ for(const id of [holidayActionId('tree',true),holidayActionId('ornaments',true),holidayActionId('verandaLights',true),'holiday:poppers','holiday:sparklers']){
+  const r=pair(id);assert.ok(r.ok,r.ok?'':r.reason);s=r.state;assert.equal(s.money,baseline);
+ }
+ assert.equal(installedTree(s),'tree');assert.equal(holidayDecor(s).installed.ornaments,true);assert.equal(holidayDecor(s).installed.verandaLights,true);
+ assert.equal(holidayOwned(s,'poppers'),2);assert.equal(holidayOwned(s,'sparklers'),4);
+ const next=pair('holiday:poppers');assert.ok(next.ok);s=next.state;
+ assert.equal(holidayOwned(s,'poppers'),0);assert.ok(cooperationDenial(s,'vlad',{type:'together',action:'holiday:poppers'}));assert.equal(pair('holiday:poppers').ok,false);
+ const removed=pair(holidayActionId('tree',false));assert.ok(removed.ok);assert.equal(installedTree(removed.state),undefined);assert.equal(holidayOwned(removed.state,'tree'),1);
+ assert.ok(validFamilyLife(removed.state.familyLife));assert.equal(removed.state.money,baseline);
 });

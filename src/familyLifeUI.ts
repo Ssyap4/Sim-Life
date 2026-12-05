@@ -1,7 +1,7 @@
 import {OCCASIONS,PERSONAL_OCCASIONS,HOBBIES,HOBBY_LEVELS,HOBBY_RESULTS,LIFE_EVENTS,occasionsAhead,familyLife,currentLifeEvent,isGoalEvent,eventStatus,type FamilyLifeCommand,type Hobby} from './shared/familyLife';
 import type {GameState,CharacterId} from './shared/protocol';
 import {displayDate} from './shared/life';
-import {DECOR_IDS,HOLIDAY_GOODS,holidayDecor,holidayOwned,installedTree,isTree,decorDenial} from './shared/holidayDecor124';
+import {DECOR_IDS,HOLIDAY_GOODS,holidayDecor,holidayOwned,installedTree,isTree,decorDenial,holidayActionId} from './shared/holidayDecor124';
 import {HOLIDAY_PLANS} from './shared/holidayPlans124';
 import {holidayProgressFor} from './shared/familyLife';
 import {isGift,giftCount,FAMILY_GIFTS} from './shared/gifts';
@@ -26,11 +26,18 @@ export function createFamilyLifeUI(info:HTMLElement,send:(c:FamilyLifeCommand)=>
     row.append(make('small',installed?'Установлено':owned?'В запасе':'Не куплено · '+HOLIDAY_GOODS[id].price+' ₽'));
     if(owned){
       const b=button(installed?'Убрать на хранение':isTree(id)&&installedTree(s)?'Заменить ёлку':'Установить',()=>send({type:'holiday_decor',id,install:!installed}));
-      const why=decorDenial(s,role,id,!installed);b.disabled=!!why;row.append(b);if(why)row.append(make('small',why));
+            const why=decorDenial(s,role,id,!installed);b.disabled=!!why;row.append(b);if(why)row.append(make('small',why));
+      const action=holidayActionId(id,!installed),activity=SOCIAL_BY_ID.get(action);
+      if(suggest&&activity){const together=button(installed?'Убрать вдвоём':'Украсить вдвоём',()=>suggest(action));together.disabled=!!socialRestriction(activity,s,role);row.append(together);}
     }
     decor.append(row);
    }
-   for(const id of ['poppers','sparklers'] as const)decor.append(make('small',HOLIDAY_GOODS[id].name+' · запас: '+holidayOwned(s,id)));
+   for(const id of ['poppers','sparklers'] as const){
+    const row=make('div');row.className='holiday-step';row.dataset.decorId=id;row.append(make('strong',HOLIDAY_GOODS[id].emoji+' '+HOLIDAY_GOODS[id].name),make('small','В запасе: '+holidayOwned(s,id)+' · расход 2 шт. за совместный запуск'));
+    const action='holiday:'+id,a=SOCIAL_BY_ID.get(action)!;
+    if(suggest){const b=button(a.title,()=>suggest(action)),why=socialRestriction(a,s,role);b.disabled=!!why;row.append(b);if(why)row.append(make('small',why));}
+    decor.append(row);
+   }
    const fold=make('details');fold.className='holiday-decor-fold';fold.append(make('summary','🎄 Украшения дома и праздничный инвентарь'),decor);fold.open=info.querySelector<HTMLDetailsElement>('.holiday-decor-fold')?.open??false;nodes.push(fold);
    for(const o of occasionsAhead(s)){
     const c=card(OCCASIONS[o.id].title,o.date+'.'+String(o.month).padStart(2,'0')+' · '+(o.inDays===0?o.celebrated?'Уже отметили':'Можно праздновать!':'Через '+o.inDays+' игр. дн.'));
