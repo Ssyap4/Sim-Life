@@ -1,4 +1,4 @@
-import {RESORT_MASSAGE_TABLE} from '../shared/resort';
+import {RESORT_MASSAGE_TABLE,isResortMassage} from '../shared/resort';
 import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {releaseSalonAsset} from './SalonNPC';
@@ -26,7 +26,7 @@ export function buildSpaStaff(parent:THREE.Group,venue:'spa'|'resort'='spa'){
   });
   parent.add(root);staff.set(id,{root,model,bones,face,last:-Infinity,contact:0});
  };
- const update=(seconds:number,targets:Targets={})=>{
+ const update=(seconds:number,targets:Targets={},kinds:Targets={})=>{
   for(const id of ids){
    const wanted=id==='reception'?venue==='spa':!!targets[id],m=staff.get(id);
    if(!m){if(wanted&&!pending.has(id)&&!failed.has(id)&&typeof document!=='undefined'){pending.add(id);void new GLTFLoader().loadAsync(assets[id]).then(g=>mount(id,g)).catch(e=>{failed.add(id);console.warn('SPA staff asset',e);}).finally(()=>pending.delete(id));}continue;}
@@ -36,7 +36,7 @@ export function buildSpaStaff(parent:THREE.Group,venue:'spa'|'resort'='spa'){
     const side=venue==='resort'?(id==='vlad'?-1:1):station.id.endsWith('-v')?-1:1;m.root.position.set(station.center.x+side*(venue==='resort'?RESORT_MASSAGE_TABLE.offset+.65:.65),0,station.center.z-.18);m.root.rotation.y=side<0?Math.PI/2:-Math.PI/2;
    }
    if(seconds-m.last<.075&&seconds>=m.last)continue;m.last=seconds;
-   const t=seconds+(id==='alina'?1.3:0);
+   const t=seconds+(id==='alina'?1.3:0),kind=id==='reception'?undefined:kinds[id],stone=kind==='resortStones',aroma=kind==='resortAroma';
    const rot=(n:string,x:number,z=0,y=0)=>m.bones.get(n)?.rotation.set(x,y,z);
    rot('Head',id==='reception'?.035*Math.sin(t*.8):.24+.05*Math.sin(t*2));rot('Chest',id==='reception'?0:.12);
    rot('ArmL',-.12,.10);rot('ArmR',-.12,-.10);rot('ElbowL',-.16);rot('ElbowR',-.16);
@@ -46,8 +46,9 @@ export function buildSpaStaff(parent:THREE.Group,venue:'spa'|'resort'='spa'){
     for(const [i,suffix] of ['L','R'].entries()){
      const arm=m.bones.get('Arm'+suffix),elbow=m.bones.get('Elbow'+suffix),wrist=m.bones.get('Wrist'+suffix);
      if(!arm||!elbow||!wrist){max=Infinity;continue;}
-     const target=m.root.localToWorld(new THREE.Vector3((i?1:-1)*.14,.99+.035*Math.sin(t*2.7+i*Math.PI),.54));
+     const phase=t*(stone?.82:aroma?1.15:2.7)+i*Math.PI;const along=(i?1:-1)*.14+(stone?.16*Math.sin(phase):aroma?.11*Math.sin(phase):.025*Math.sin(t*.7));const target=m.root.localToWorld(new THREE.Vector3(along,.99+(stone?.009:aroma?.016:.035)*Math.sin(phase),.54+(aroma?.06*Math.cos(phase):stone?.025*Math.cos(phase):0)));
      max=Math.max(max,solveCafeArm(arm,elbow,wrist,target));
+     if(venue==='resort'){let prop=wrist.getObjectByName('resort-heated-stone');if(!prop){const mesh=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),new THREE.MeshStandardMaterial({color:0x404b4b,roughness:.48}));mesh.name='resort-heated-stone';mesh.scale.set(.045,.018,.036);mesh.position.set(0,-.035,.035);wrist.add(mesh);prop=mesh;}prop.visible=stone&&isResortMassage(kind);}
     }m.contact=max;
    }
    if(m.face?.morphTargetInfluences&&m.face.morphTargetDictionary){const p=t%4.6;m.face.morphTargetInfluences[m.face.morphTargetDictionary.CloseLids]=p<.18?Math.sin(p/.18*Math.PI):0;}

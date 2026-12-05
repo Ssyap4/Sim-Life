@@ -165,7 +165,7 @@ interface TaskView {
   agilityFeedback?:Partial<Record<CharacterId,number>>;
   freeRest?:boolean;
   resortDrinkMenu?:boolean;
-  resortTable?:'resortRest'|'resortDining';
+  resortTable?:'resortRest'|'resortDining'|'resortCabana';
   lakeFireRest?:boolean;
   lakeFireStation?:string;
   drinkUntil?:number;
@@ -1466,9 +1466,9 @@ const net = new LiveConnection({
   onTaskStarted(role, taskId, label, durationMs, command, automatic, home, effects, arrivalGroup) {
     const snowId=command.type==='local_activity'?command.action:home?.pair?.item;
     tasks.set(role, { taskId, label, durationMs, automatic, effects, arrivalGroup,snowAction:isSnowAction(snowId)?snowId:undefined,seaAction:isSeaAction(snowId)?snowId:undefined,seaLeader:home?.pair?.from??role, since: home||arrivalGroup!==undefined ? null : taskNow(),
-      resortTable:resortRestBase(snowId)==='resortRest'?'resortRest':resortRestBase(snowId)==='resortDining'?'resortDining':undefined,
+      resortTable:resortRestBase(snowId)==='resortRest'?'resortRest':resortRestBase(snowId)==='resortDining'?'resortDining':resortRestBase(snowId)==='resortCabana'?'resortCabana':undefined,
       lakeFireRest: lakeCampRest(snowId),lakeFireStation:command.type==='local_activity'&&lakeCampRest(snowId)?command.station:undefined,
-      resortDrinkMenu: lakeCampRest(snowId)||seaTerraceRestAction(snowId)||['resortTub','resortJacuzzi','resortRest','resortDining'].includes(resortRestBase(snowId)??''),
+      resortDrinkMenu: lakeCampRest(snowId)||seaTerraceRestAction(snowId)||['resortTub','resortJacuzzi','resortRest','resortDining','resortCabana'].includes(resortRestBase(snowId)??''),
       fitnessSauna:command.type==='local_activity'&&command.action==='fitnessSauna',agility:command.type==='local_activity'&&isDogAgility(command.action)?command.action:undefined,lakeSwim:command.type==='local_activity'&&command.action==='lakeSwim',resortWater:command.type==='local_activity'&&isResortWaterAction(command.action)||command.type==='together'&&isResortWaterAction(home?.pair?.item),soloLounge:command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId),pool:['poolFloat','poolSwim'].includes(command.type==='furniture_use'?command.action:home?.pair?.item??''),freeRest:!automatic&&isFreeLeisureRest(command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item),paired: command.type==='together'?command:undefined, salonStation:command.type==='local_activity'&&command.action.startsWith('salon')?command.station:undefined,spaStation:command.type==='local_activity'&&command.action.startsWith('spa')?command.station:undefined, isCooking:command.type==='cook',namedMedia:command.type==='movie'&&!!command.selection, question: home?.question, material: command.type === 'study' ? MATERIAL_BY_ID.get(command.material) : undefined });
     if(role===active&&command.type==='together'){actionsEl.hidden=true;phone.close();}
     if (role === active && command.type === 'study') phone.close();
@@ -1507,7 +1507,7 @@ const net = new LiveConnection({
     drawTaskPanel();
   },
   onEducationNotice(message) { if (!computer.educationMessage(message) && !phone.educationMessage(message)) notify(message); },
-  onRestDrink(role,taskId,drink,remainingMs){const task=tasks.get(role);if(task?.taskId!==taskId||!task.resortDrinkMenu)return;task.drinkUntil=taskNow()+remainingMs;const d=seaTerraceRestAction(task.seaAction)?SEA_TERRACE_DRINKS[drink as ResortDrink]:RESORT_DRINKS[drink as ResortDrink];if(task.lakeFireRest&&world.place==='lake'){if(Object.hasOwn(LAKE_MEALS,drink))world.playCampRefreshment(role,drink as LakeMeal,remainingMs>0);}else if(task.resortTable&&world.place==='resort'&&isResortAction(drink)){world.playResortTableRefreshment(role,drink,remainingMs>0);}else if(d&&(world.place==='resort'||world.place===SEA_PLACE)){if(remainingMs>0)world.actors[role].playRestDrink(d.color,drink==='coffee'||drink==='tea',drink as ResortDrink);else world.actors[role].finishRestDrink();}updateTaskProgress();},
+  onRestDrink(role,taskId,drink,remainingMs){const task=tasks.get(role);if(task?.taskId!==taskId||!task.resortDrinkMenu)return;task.drinkUntil=taskNow()+remainingMs;const d=seaTerraceRestAction(task.seaAction)?SEA_TERRACE_DRINKS[drink as ResortDrink]:RESORT_DRINKS[drink as ResortDrink];if(task.lakeFireRest&&world.place==='lake'){if(Object.hasOwn(LAKE_MEALS,drink))world.playCampRefreshment(role,drink as LakeMeal,remainingMs>0);}else if(task.resortTable==='resortCabana'&&world.place==='resort'){world.playCabanaRefreshment(role,drink,remainingMs>0);}else if(task.resortTable&&world.place==='resort'&&isResortAction(drink)){world.playResortTableRefreshment(role,drink,remainingMs>0);}else if(d&&(world.place==='resort'||world.place===SEA_PLACE)){if(remainingMs>0)world.actors[role].playRestDrink(d.color,drink==='coffee'||drink==='tea',drink as ResortDrink);else world.actors[role].finishRestDrink();}updateTaskProgress();},
   onNeedGain(role,label,effects) { feedback.show(role,label,effects); },
   onTvFoodDone(role,taskId){if(tasks.get(role)?.taskId===taskId)world.finishSofaFood(role);},
   onAgilityFeedback(taskId,role,quality){const task=[...tasks.values()].find(t=>t.taskId===taskId);if(task){(task.agilityFeedback??={})[role]=quality??0;if(quality!==undefined)world.releaseAgility(role);updateTaskProgress();}},

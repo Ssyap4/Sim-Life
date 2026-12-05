@@ -1,4 +1,4 @@
-import {isResortMassage,resortLieAnchor,isResortPremiumDish} from '../shared/resort';
+import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resortRestOrder} from '../shared/resort';
 import type {ResortAction} from '../shared/resort';
 import {groveFrame} from '../shared/lakeGrove';
 import {seaPetStop} from '../shared/seaLife';
@@ -1731,7 +1731,7 @@ export class World {
     if(pair.place==='resort'&&isResortCraft(pair.item)){this.startResortCraft(role,pair.item,true);return;}
     if(pair.place==='resort'&&pair.motion==='sitTalk'&&home.furniturePose){
       const p=home.furniturePose;
-      if(pair.item==='resortLounger'||pair.item==='resortCabana'||isResortMassage(pair.item)){actor.setFurniturePose('idle',new THREE.Vector3(p.x,p.y,p.z),p.yaw);actor.snapFurnitureOffset();actor.playDomesticActivity(isResortMassage(pair.item)?'spaMassage':'spaRecline');return;}
+      if(pair.item==='resortLounger'||pair.item==='resortCabana'||isResortMassage(pair.item)){actor.setFurniturePose('idle',new THREE.Vector3(p.x,p.y,p.z),p.yaw);actor.snapFurnitureOffset();actor.playDomesticActivity(isResortMassage(pair.item)?'spaMassage':'spaRecline');if(isResortMassage(pair.item)&&this.remote)(this.remote.root.userData.resortMassageKinds??={})[role]=pair.item;return;}
       const seat=pair.item==='resortTub'?.50:pair.item==='resortSauna'?RESORT_SAUNA_SEAT.top:pair.item==='resortJacuzzi'?.45:pair.item==='resortSwing'?.58:pair.item==='resortDining'||pair.item==='resortRest'?.51:.45;
       actor.setSpaSeat(p.x,p.z,seat,p.yaw);
       if(this.remote&&(pair.item==='resortTub'||pair.item==='resortSauna'))(this.remote.root.userData.resortWellness??={})[role]=pair.item;
@@ -2141,7 +2141,7 @@ export class World {
           else if(command.action==='resortSwing'){actor.setSpaSeat(x+offset*.72,z,.58,0);const pivot=this.remote?.stations.get(station.id)?.getObjectByName('resort-swing-pivot');if(pivot)actor.markParkSwing(pivot.getWorldPosition(new THREE.Vector3()),.58);}
           else if(command.action==='resortDining'){actor.setSpaSeat(x+offset*.8125,z+.86,.51,Math.PI);}
           else if(command.action==='resortBath'){actor.setSpaSeat(x-.44,z,.31,Math.PI/2);actor.playDomesticActivity('bath');}
-          else if(isResortMassage(command.action)){const start=()=>{const p=resortLieAnchor(station.center,role,command.action);actor.setFurniturePose('idle',new THREE.Vector3(p.x,p.y,p.z),p.yaw);actor.snapFurnitureOffset();actor.playDomesticActivity('spaMassage');};if(arrivalGroup===undefined)start();else this.pendingConsumables.set(role,{arrived:true,active:false,start});}
+          else if(isResortMassage(command.action)){const start=()=>{const p=resortLieAnchor(station.center,role,command.action);actor.setFurniturePose('idle',new THREE.Vector3(p.x,p.y,p.z),p.yaw);actor.snapFurnitureOffset();actor.playDomesticActivity('spaMassage');if(this.remote)(this.remote.root.userData.resortMassageKinds??={})[role]=command.action;};if(arrivalGroup===undefined)start();else this.pendingConsumables.set(role,{arrived:true,active:false,start});}
           else if(command.action==='resortSleep'){actor.setFurniturePose('sleep',new THREE.Vector3(x+offset,.70,z+.2),Math.PI);}
           else if(command.action==='resortShower'){actor.setFurniturePose('idle',new THREE.Vector3(x,.13,z),Math.PI);actor.playDomesticActivity('shower');if(this.remote)(this.remote.root.userData.resortShowers??={})[role]=true;}else if(command.action==='resortToilet'){actor.setSpaSeat(x,z+.125,.585,0);actor.playDomesticActivity('toilet');}else if(command.action==='resortWash'||command.action==='resortTeeth'){const p=new THREE.Vector3(x,1.06,z);actor.faceTowards(p);actor.playDomesticActivity(command.action==='resortTeeth'?'teeth':'washHands',p);}
           else {const d=RESORT_ACTIONS[command.action];if(d.facility==='pets'){actor.faceTowards(new THREE.Vector3(x,0,z));actor.playDomesticActivity('reach',new THREE.Vector3(x,.26,z));if(this.remote){this.remote.root.userData.resortPetAction=command.action;this.remote.root.userData.resortPetOwner=role;}}else if(d.media){const media=resortMedia(d.media)!;actor.setFurniturePose('sit',new THREE.Vector3(x+(role==='vlad'?-.72:.72),-.14,z+1.12),Math.PI);if(media.game)actor.playConsole(media.game);else actor.watch(0);if(this.remote)this.remote.root.userData.resortMedia={id:d.media,roles:[role],started:this.visualSeconds};}
@@ -3203,6 +3203,14 @@ export class World {
     return false;
   }
 
+  playCabanaRefreshment(role:CharacterId,item:import('../shared/lake').RestRefreshment,active:boolean){
+    const actor=this.actors[role],station=stationById('resort','resort-cabana')!,p=resortLieAnchor(station.center,role,'resortCabana');
+    if(!active){actor.finishRestDrink();actor.setFurniturePose('idle',new THREE.Vector3(p.x,p.y,p.z),p.yaw);actor.snapFurnitureOffset();actor.playDomesticActivity('spaRecline');return;}
+    const action=resortRestOrder('resortCabana',item);if(!action)return;const d=RESORT_ACTIONS[action];
+    actor.finishActivity();actor.setSpaSeat(p.x,station.center.z+RESORT_CABANA.length/2-.16,RESORT_CABANA.top,0);actor.snapFurnitureOffset();
+    if(d.eat){const dish=RESORT_GRILL[d.eat].dish;actor.playCampMeal(isResortPremiumDish(d.eat)?`resortDish-${d.eat}`:dish,dish);}
+    else if(d.drink){const drink=RESORT_DRINKS[d.drink];actor.playRestDrink(drink.color,d.drink==='coffee'||d.drink==='tea',d.drink);}
+  }
   playResortTableRefreshment(role:CharacterId,action:ResortAction,active:boolean){const actor=this.actors[role],d=RESORT_ACTIONS[action];if(!active){actor.finishRestDrink();this.meals.get(role)!.visible=false;if(this.remote?.root.userData.resortDining)delete this.remote.root.userData.resortDining[role];return;}const station=stationById('resort',d.facility==='dining'?'resort-dining':'resort-terrace')!,x=station.center.x,z=station.center.z,offset=(role==='vlad'?-1:1)*(d.facility==='dining'?.65:.8),dish=d.meal?RESORT_MEAL_DISHES[d.meal][0]:d.eat?RESORT_GRILL[d.eat].dish:undefined;if(!dish)return;if(d.meal&&this.remote)(this.remote.root.userData.resortDining??={})[role]=true;const plate=this.showMeal(role,x+offset,d.facility==='dining'?.82:.872,z+.27,d.eat&&isResortPremiumDish(d.eat)?`resortDish-${d.eat}`:dish);actor.playResortTableMeal(plate,dish);}
   playCampRefreshment(role:CharacterId,meal:LakeMeal,active:boolean){const actor=this.actors[role];if(!active){actor.finishRestDrink();this.meals.get(role)!.visible=false;return;}if(meal==='coffee'){actor.playCampCoffee();return;}const dish=meal==='mushroomSoup'||meal==='chanterelleCream'||meal==='mushroomMix'?meal:meal==='sausages'||meal==='skewers'?'campSkewers':meal==='marshmallow'?'campMarshmallow':meal==='fish'||meal==='foil'?'lakeFish':meal==='potato'?'campPotato':'lakeSoup';this.meals.get(role)!.visible=false;actor.playCampMeal(dish,(meal==='mushroomSoup'||meal==='soup'?'chickenSoup':'salmonLemon') as RecipeId);}
   private showMeal(role: CharacterId, x: number, y: number, z: number,

@@ -272,3 +272,16 @@ test('paired terrace and indoor dining accept drinks without moving or extra foo
   r.state().clock.day=2;r.s.recheckAccess();assert.ok(!r.s.busy('vlad'));assert.equal(r.state().money,99680);
  }finally{r.s.dispose();}
 });
+
+test('cabana pair shares food, drink orders, nearby conversation and independent exit',()=>{
+ const r=rig(true);try{
+  const state=r.state();state.money=100000;state.world.resort={pass:'night',from:0,until:1440,guests:['vlad','alina'],eaten:{},cooked:{salmon:2}};state.world.carDriver='vlad';const st=stationById('resort','resort-cabana')!;
+  for(const role of ['vlad','alina'] as const){state.world.places[role]='resort';Object.assign(state.characters[role],approachFor(st,role),{hunger:5});}
+  r.invite('resortCabanaTogether');r.advance(2000);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  const order=(role:'vlad'|'alina',drink:string)=>r.s.social(role,r.sockets[role],{type:'resort_rest_drink',taskId:r.started(role),drink});
+  order('vlad','resortCabanaEat-salmon');order('alina','resortCabanaEat-salmon');r.invite('nearTalk:day');r.advance(41000);
+  assert.equal(r.state().world.resort?.cooked?.salmon,0);assert.equal(r.state().characters.vlad.hunger,100);assert.equal(r.state().characters.alina.hunger,100);
+  order('vlad','coffee');order('vlad','coffee');order('alina','water');r.advance(45000);assert.equal(r.state().money,99680);
+  r.advance(600000);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
+ }finally{r.s.dispose();}
+});
