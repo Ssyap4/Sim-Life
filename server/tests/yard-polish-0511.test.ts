@@ -13,8 +13,8 @@ test('both solo lounge actions route through authoritative furniture presentatio
  for(const role of ['vlad','alina'] as const){const s=initialState(),obs=placeObstacles('home',s.furnishing);assert.ok(findRoute(s.characters[role],homeSeat('yardTable',role).approach,obs,HOME_FLOOR));assert.ok(findRoute(homeSeat('yardTable',role).approach,CAR_APPROACH,obs,HOME_FLOOR));}
 });
 test('lawn covers every side of house and excludes deck, driveway, interior and paths',()=>{
- for(const [x,z] of [[-12,-9],[19,-9],[3.5,-10],[-12,9],[19,10],[-10,15],[19,15]])assert.ok(lawnAt(x,z),x+','+z);
- for(const [x,z] of [[0,0],[12,-5],[0,-10.25],[-3.38,9.3],[-3.38,6.77],[HOME_YARD.parking.x,HOME_YARD.parking.z],[HOME_YARD.miniParking.x,HOME_YARD.miniParking.z],[18,10],[.48,12],[8,8.25]])assert.ok(!lawnAt(x,z),x+','+z);
+ for(const [x,z] of [[-12,-9],[20.4,-9],[3.5,-12.1],[-12,9],[19,10],[-10,15],[19,15]])assert.ok(lawnAt(x,z),x+','+z);
+ for(const [x,z] of [[0,0],[12,-5],[19,-9],[3.5,-10],[0,-10.25],[-3.38,9.3],[-3.38,6.77],[HOME_YARD.parking.x,HOME_YARD.parking.z],[HOME_YARD.miniParking.x,HOME_YARD.miniParking.z],[18,10],[.48,12],[8,8.25]])assert.ok(!lawnAt(x,z),x+','+z);
  const scene=new THREE.Scene(),yard=buildYard(scene,true);scene.updateMatrixWorld(true);
  const bounds=new THREE.Box3().setFromObject(yard.landscape.turfMesh);assert.ok(Math.abs(bounds.min.x-YARD_SURFACE.minX)<.001);assert.ok(Math.abs(bounds.max.z-YARD_SURFACE.maxZ)<.001);
  const sectors=yard.landscape.sectors;assert.ok(sectors.length>=12&&sectors.length<=42);

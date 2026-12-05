@@ -73,7 +73,7 @@ export type PairMotion = 'holidayDecorate'|'holidayCelebrate'|'resortMedia' | 'v
   'slowDance'|'dance'|'highFive'|'cuddle'|'sofaLean'|'sofaHands'|'sofaKiss'|'sofaHug'|'bedRest'|'breakfastReceive'|'breakfastServe'|'teaTogether'|'yardHookah'|'musicTogether'|'sitTalk'|'cook'|'prep'|'grill'|'eat'|'serve'|'wash'|'unpack'|'read'|'watch'|'pet'|'feed'|'stroll'|'chess'|'badminton'|'leisure';
 type Context = 'bondTense'|'bondWarm'|'holidayStock'|'holidayPlan'|'holiday'|'vanity'|'shift'|'promotion'|'achievement'|'memory'|'film'|'tired'|'lowBudget'|'hungryPet'|'readyFood'|'lowPantry'|'savings'|'overBudget'|'billDue'|'eveningUnwind'|'morningGreeting'|'nightGreeting'|'returnGreeting';
 export type ObjectActivity = 'lakeGather' | 'seaActivity' | 'snowActivity' | 'resortRelax' | 'resortMedia' | 'venue' | 'console' | 'cook'|'grill'|'eat'|'takeout'|'bring'|'serve'|'dishes'|'unpack'|'tv'|'film'|'youtube'|'lesson'|'read'|
-  'petPlay'|'petFeed'|'petPet'|'petBrush'|'walk'|'parkRest'|'parkBadminton'|'parkSwing'|'parkTalk'|'lakeTalk'|'leisure'|'picnic'|'cafeMeal'|'cafeTalk'|'sofa'|'table'|'bedRest'|'teaTogether'|'yardTea'|'yardRest'|'yardCoffee'|'yardHookah'|'breakfastCare'|'breakfastBed';
+  'petPlay'|'petFeed'|'petPet'|'petBrush'|'walk'|'parkRest'|'parkBadminton'|'parkSwing'|'parkTalk'|'lakeTalk'|'leisure'|'picnic'|'cafeMeal'|'cafeTalk'|'sofa'|'table'|'bedRest'|'teaTogether'|'yardTea'|'yardRest'|'pergolaTogether'|'yardCoffee'|'yardHookah'|'breakfastCare'|'breakfastBed';
 export type SocialActivity = {
   id:string; title:string; group:SocialGroup; lines:readonly string[]; replies:readonly string[]; motion:PairMotion;
   seconds:number; context?:Context; object?:ObjectActivity; resource?:string; independent?:boolean; memorable?:boolean;
@@ -173,6 +173,7 @@ const objects: readonly SocialActivity[] = [
   {id:'coffeeTogether',title:'Выпить кофе вместе за столом',group:'home',lines:['Приготовим кофе и посидим за столом?'],replies:['Давай.','С удовольствием.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardCoffee',title:'Выпить кофе вместе на веранде',group:'home',lines:['Давай выпьем кофе за столиком на свежем воздухе и поболтаем?'],replies:['Давай, с удовольствием.','Отличная идея.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardHookah',title:'Посидеть с кальяном вдвоём',group:'fun',lines:['Посидим вместе на террасе?'],replies:['Давай.','Хорошо.'],motion:'yardHookah',seconds:45,object:'yardHookah'},
+  {id:'pergolaTogether',title:'Отдохнуть вдвоём в перголе',group:'fun',lines:['Пойдём в наш тихий уголок сада?','Давай немного посидим вместе на свежем воздухе.'],replies:['Давай, с удовольствием.','Хочется немного тишины.'],motion:'sitTalk',seconds:45,object:'pergolaTogether'},
   {id:'yardRest',title:'Посидеть вместе во дворе',group:'fun',lines:['Давай немного отдохнём за столиком во дворе.'],replies:['Давай.','Хочется немного тишины.'],motion:'sitTalk',seconds:35,object:'yardRest'},
   {id:'musicTogether',title:'Послушать музыку вместе',group:'fun',lines:['Включим музыку и посидим рядом?'],replies:['Да, хочется расслабиться.','Давай послушаем.'],motion:'musicTogether',seconds:60,object:'sofa'},
   {id:'cuddle',title:'Прижаться на диване',group:'romance',lines:['Хочешь сесть рядом и немного прижаться друг к другу?'],replies:['Хочу. Побудем так немного.','Да, мне нравится, когда мы рядом.'],motion:'cuddle',seconds:15,object:'sofa',memorable:true},
@@ -443,6 +444,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   const gift=familyGift(a.id);
   if(gift){const last=state.relationship.lastGiftAt?.[from];if(individual||place!=='home')return 'Подарок можно вручить вдвоём дома';if(last!==undefined&&gameMinutes(state.clock)-last<1440)return 'Следующий подарок можно вручить через игровые сутки';if(!isGift(a.id)||giftCount(state,a.id)<1)return 'Сначала купи подарок в супермаркете или закажи его через телефон → Доставка → Подарки';}
   const name=a.object;
+  if(name==='pergolaTogether'&&(individual||place!=='home'))return 'Для отдыха в перголе нужно согласие второго игрока дома';
   if(name==='lakeGather')return !individual&&[from,to].every(r=>lakeAccess(state,r)&&state.world.lake?.[r]?.basket)?undefined:'Обоим нужны действующие билеты и корзинки';
   if(name==='seaActivity'){
     const pair=seaPair(a.id);

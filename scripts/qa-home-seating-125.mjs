@@ -16,7 +16,7 @@ try{
  const s=initialState();s.clock={day:60,minute:750};s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  for(const role of roles)Object.assign(s.characters[role],{energy:90,bladder:90,hunger:90});
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:1.5,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,requirePairArrival:true,taskTimeScale:1.5,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');peer.on('message',raw=>packets.push(JSON.parse(raw.toString())));await once(peer,'open');
  const send=x=>peer.send(JSON.stringify(x));
  const take=async(type,predicate=()=>true)=>{for(let i=0;i<1200;i++){const index=packets.findIndex(p=>p.type===type&&predicate(p));if(index>=0)return packets.splice(index,1)[0];await new Promise(r=>setTimeout(r,50));}throw Error('Missing '+type+' '+JSON.stringify(packets.slice(-15).map(p=>({type:p.type,role:p.role,reason:p.reason,message:p.message,taskId:p.taskId}))));};
@@ -33,9 +33,19 @@ try{
  const shot=async n=>{const style=await page.addStyleTag({content:'#game-canvas ~ * {visibility:hidden!important}'});try{await page.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:92});}finally{await style.evaluate(e=>e.remove());}};
  const view=async name=>{await page.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await page.waitForTimeout(600);};
  for(const [id,action,cam] of [['table','tableRest','home-dining'],['sofa','sofaRest','living'],['pergola','pergolaRest','home-pergola-seat']]){
-   const cmd={type:'act',actionId:action};await command(cmd);
-   const v=await take('task_started',p=>p.role==='vlad'&&p.command?.actionId===action);
-   send(cmd);const a=await take('task_started',p=>p.role==='alina'&&p.command?.actionId===action);
+   let v,a;
+   if(id==='pergola'){
+     await command({type:'social_propose',action:'pergolaTogether'});
+     const pending=await take('social_pending',p=>p.offer?.action==='pergolaTogether');
+     send({type:'social_reply',inviteId:pending.offer.id,choice:0});
+     v=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='pergolaTogether');
+     a=await take('task_started',p=>p.role==='alina'&&p.command?.action==='pergolaTogether');
+     assert.equal(v.home.pair.seat,'pergola');assert.equal(a.home.pair.seat,'pergola');
+   }else{
+     const cmd={type:'act',actionId:action};await command(cmd);
+     v=await take('task_started',p=>p.role==='vlad'&&p.command?.actionId===action);
+     send(cmd);a=await take('task_started',p=>p.role==='alina'&&p.command?.actionId===action);
+   }
    assert.equal(v.home.station,id);assert.equal(a.home.station,id);assert.ok(v.arrivalGroup&&a.arrivalGroup);
    const expected=Object.fromEntries(roles.map(r=>[r,homeSeat(id,r)]));
    await page.waitForFunction(({id,expected})=>{
@@ -48,7 +58,7 @@ try{
    await take('task_active',p=>p.taskId===v.taskId);await take('task_active',p=>p.taskId===a.taskId);
    await page.waitForTimeout(900);const before=await telemetry();results.push({id,expected,actual:before});console.log('SEATED',id,JSON.stringify(Object.fromEntries(roles.map(r=>[r,{pose:before[r].pose,body:before[r].body,root:before[r].root}]))));
    await page.setViewportSize({width:900,height:700});await view(cam);await shot(id+'-seated');
-   if(id==='pergola'){assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');await view('home-pergola');await shot(id+'-wide');await view('home-pergola-top');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'false');await shot(id+'-top');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');}
+   if(id==='pergola'){await view('home-rear-garden');await shot('rear-garden');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');await view('home-pergola');await shot(id+'-wide');await view('home-pergola-top');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'false');await shot(id+'-top');await view('home-pergola-seat');assert.equal(await page.locator('#game-canvas').getAttribute('data-pergola-roof'),'true');}
    await page.setViewportSize({width:390,height:844});await view(cam);await shot(id+'-mobile');
    await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);
    await command({type:'social_finish',taskId:v.taskId});await take('task_ended',p=>p.taskId===v.taskId&&p.outcome==='completed');

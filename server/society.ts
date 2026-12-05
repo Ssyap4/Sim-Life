@@ -324,6 +324,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   };
   const origins=state.characters;
   const seated:HomeSeat|undefined=
+    a.object==='pergolaTogether'?'pergola':
     ['tv','film','youtube','lesson','sofa','console'].includes(a.object??'')?'sofa':
     a.object==='eat'||a.object==='bring'?isGrillRecipe(p as RecipeId)?'yardTable':'table':
     (a.id==='coffeeTogether'||['takeout','read','table','teaTogether'].includes(a.object??''))?'table':['yardTea','yardRest','yardCoffee','yardHookah'].includes(a.object??'')?'yardTable':undefined;
@@ -672,6 +673,7 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
       break;
     }
     case 'yardHookah':break;
+    case 'pergolaTogether':
     case 'yardRest':for(const role of roles)change(state,role,{comfort:9,fun:4});break;
     case 'sofa':if(a.id==='musicTogether')for(const role of roles)change(state,role,{fun:14,comfort:6});
       if(a.id==='sofaMassage'){if(roles.length!==2||!remember)return fail('Нужно совместное завершение массажа');change(state,to,{comfort:20,energy:8,mood:12});change(state,from,{mood:5});(state.relationship.lastMassageAt??={})[to]=gameMinutes(state.clock);}

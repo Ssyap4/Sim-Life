@@ -16,7 +16,7 @@ export const LEISURE = {
   swingRest:{sku:'leisure-swing',label:'Отдохнуть на садовых качелях',seconds:24,seated:true,paired:true,skill:null,fun:24,mood:15,comfort:24,energy:5},
 } as const;
 // The seconds value is a reward reference, never a seating deadline.
-export function isFreeLeisureRest(action:unknown):boolean{return !!resortRestBase(action)||lakeCampRest(action)||action==='seaCoffee'||action==='seaTea'||action==='seaTerraceRest'||action==='snowHotTub'||action==='resortLounger'||action==='resortTub'||action==='resortJacuzzi'||action==='resortDining'||action==='resortSwing'||action==='sofaRest'||action==='tableRest'||action==='terraceRest'||action==='poolFloat'||action==='yardRest'||action==='yardLounge'||action==='pergolaRest'||action==='yardHookah'||action==='yardHookahSolo';}
+export function isFreeLeisureRest(action:unknown):boolean{return !!resortRestBase(action)||lakeCampRest(action)||action==='seaCoffee'||action==='seaTea'||action==='seaTerraceRest'||action==='snowHotTub'||action==='resortLounger'||action==='resortTub'||action==='resortJacuzzi'||action==='resortDining'||action==='resortSwing'||action==='sofaRest'||action==='tableRest'||action==='terraceRest'||action==='poolFloat'||action==='yardRest'||action==='yardLounge'||action==='pergolaRest'||action==='pergolaTogether'||action==='yardHookah'||action==='yardHookahSolo';}
 export const FREE_REST_SECONDS=45;
 export const FREE_REST_REWARDS={
  lakeFireRest:{energy:8,comfort:18,mood:20,fun:25},
@@ -41,7 +41,7 @@ export const FREE_REST_REWARDS={
  poolFloat:{energy:6,fun:22,comfort:30,mood:16},
 } as const;
 export function freeRestReward(action:unknown):import('./homeLife').NeedEffects{
- const key=action==='yardRest'?'yardLounge':action==='yardHookah'?'yardHookahSolo':action;
+ const key=action==='pergolaTogether'?'pergolaRest':action==='yardRest'?'yardLounge':action==='yardHookah'?'yardHookahSolo':action;
  return typeof key==='string'&&Object.hasOwn(FREE_REST_REWARDS,key)?FREE_REST_REWARDS[key as keyof typeof FREE_REST_REWARDS]:{};
 }
 export type LeisureAction=keyof typeof LEISURE;

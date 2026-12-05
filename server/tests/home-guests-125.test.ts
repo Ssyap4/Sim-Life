@@ -1,13 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {HOME_FLOOR, HOME_PERGOLA, HOME_PERGOLA_SEATS, HOME_VERANDA, homeSeat, homeGuestSeats, isOutdoorHomePoint} from '../../src/shared/home';
+import {HOME_FLOOR, HOME_GARDEN_PATHS, HOME_REAR_BEDS, HOME_PERGOLA, HOME_PERGOLA_SEATS, HOME_VERANDA, homeSeat, homeGuestSeats, isOutdoorHomePoint} from '../../src/shared/home';
 import {initialState} from '../../src/shared/protocol';
 import {checkFurniturePlacement} from '../../src/shared/furnishingPlacement';
 import {placeObstacles} from '../../src/shared/locations';
 import {pointIsClear,findRoute} from '../../src/game/navigation';
 import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
 import {PET_ROAM,PET_IDS} from '../../src/shared/pets';
+import {lawnAt,pavingCells} from '../../src/game/YardLandscape';
 import {buildYard,pergolaRoofVisible} from '../../src/game/YardArt';
 import {buildHolidayGarlands} from '../../src/game/HolidayArt';
 import {buildFurniture} from '../../src/game/InteriorArt';
@@ -33,6 +34,22 @@ test('four independent furniture approaches and all pergola approaches are reach
    for(const id of PET_IDS){const route=planPetRoute(s.pets[id].position,p,geo);assert.ok(route);assert.ok(Math.hypot(route.path.at(-1)!.x-p.x,route.path.at(-1)!.z-p.z)<.03);}
   }
  }
+});
+test('rear garden paths join the pergola and leave the perimeter and flowers clear',()=>{
+ const s=initialState();
+ for(const greenhouse of [false,true]){
+  const obs=placeObstacles('home',s.furnishing,undefined,greenhouse);
+  for(const p of [{x:19.1,z:8.25},{x:19.1,z:-3.5},{x:19.1,z:-10.25},{x:11,z:-10.25},{x:3.15,z:-10.25},{x:-9.5,z:-10.25}]){
+    assert.equal(lawnAt(p.x,p.z),false,JSON.stringify(p));
+    assert.ok(pointIsClear(p,obs,HOME_FLOOR),JSON.stringify(p));
+    assert.ok(findRoute(s.characters.vlad,p,obs,HOME_FLOOR));
+    assert.ok(findRoute(s.characters.alina,p,obs,HOME_FLOOR));
+  }
+  for(const bed of HOME_REAR_BEDS)assert.equal(pointIsClear(bed,obs,HOME_FLOOR),false);
+ }
+ for(const p of HOME_GARDEN_PATHS)assert.ok(pavingCells().some(c=>c.minX<=(p.minX+p.maxX)/2&&c.maxX>=(p.minX+p.maxX)/2&&c.minZ<=(p.minZ+p.maxZ)/2&&c.maxZ>=(p.minZ+p.maxZ)/2));
+ const scene=new THREE.Scene();buildYard(scene);const beds=scene.getObjectByName('Rear garden flower borders');assert.ok(beds);
+ let meshes=0;beds.traverse(o=>{if(o instanceof THREE.Mesh)meshes++;assert.equal(o.castShadow,false);assert.ok(!(o instanceof THREE.Light));});assert.ok(meshes<=4);
 });
 test('pergola roof slats cut away only for an obstructed close view',()=>{
  const target={x:0,y:.8,z:-10.25};

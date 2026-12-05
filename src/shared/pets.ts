@@ -139,6 +139,7 @@ export const PET_ROAM = [
   {x:-4.5,z:7.65},{x:-4.5,z:8.05},{x:-2.65,z:9.55},{x:-.65,z:7.05},{x:-.65,z:8.5},
   // New rear garden destinations, appended to preserve saved target IDs.
   {x:-3.15,z:-10.25},{x:3.15,z:-10.25},
+  {x:11,z:-10.25},{x:-9.5,z:-10.25},{x:19.1,z:-3.5},
 ] as const;
 
 export function petApproach(position: FloorPoint, obstacles: readonly FloorRect[], floor: FloorRect) {

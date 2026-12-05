@@ -554,7 +554,7 @@ export function createHomeSessions(hooks: Hooks) {
   }
 
   function restAction(command:TimedCommand,home?:HomePresentation){
-    return command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah'].includes(command.action)?command.action:home?.pair?.item;
+    return command.type==='local_activity'?command.action:command.type==='act'?command.actionId:command.type==='furniture_use'?command.action:command.type==='together'&&['yardRest','yardHookah','pergolaTogether'].includes(command.action)?command.action:home?.pair?.item;
   }
   function restStrength(session:Session){return Math.min(1,Math.max(0,(now()-session.activeAt!)/session.duration));}
   function accrueRest(state:GameState,session:Session,member:Participant,strength:number){
@@ -889,7 +889,7 @@ export function createHomeSessions(hooks: Hooks) {
     if(s?.freeRest&&member&&s.activeAt!==null){
       const before=hooks.state(),home=member.packet.home!;
       const id=home.furnitureId;
-      const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah'].includes(command.action);
+      const fixed=command?.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command?.type==='together'&&['yardRest','yardHookah','pergolaTogether'].includes(command.action);
       const hookah=command?.type==='act'&&command.actionId==='yardHookahSolo'||command?.type==='together'&&command.action==='yardHookah';
       const tableRest=command?.type==='act'&&['tableRest','sofaRest','pergolaRest'].includes(command.actionId)||command?.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
       const resort=command?.type==='together'?resortPairRest(command.action):command?resortSoloRest(command):undefined;
@@ -906,7 +906,7 @@ export function createHomeSessions(hooks: Hooks) {
       const strength=restStrength(s);
       const action=command?.type==='furniture_use'?command.action:home.pair?.item;
       if(!lake&&!coast&&!winter&&!resort&&!fixed&&!tableRest&&action!=='terraceRest'&&action!=='poolFloat')return error(socket,'Место отдыха недоступно');
-      const restCommand:TimedCommand=lake?command!:coast?{type:'local_activity',station:'sea-terrace',action:'seaTerraceRest'}:winter?{type:'local_activity',station:'snow-tub',action:'snowHotTub'}:resort?{type:'local_activity',station:resort.station,action:resort.action}:tableRest?command!:fixed?{type:'act',actionId:hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
+      const restCommand:TimedCommand=lake?command!:coast?{type:'local_activity',station:'sea-terrace',action:'seaTerraceRest'}:winter?{type:'local_activity',station:'snow-tub',action:'snowHotTub'}:resort?{type:'local_activity',station:resort.station,action:resort.action}:tableRest?command!:fixed?{type:'act',actionId:command?.type==='together'&&command.action==='pergolaTogether'?'pergolaRest':hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
       const next=structuredClone(before);
       accrueRest(next,s,member,strength);
       next.revision++;
@@ -919,7 +919,7 @@ export function createHomeSessions(hooks: Hooks) {
         if(remember&&hookah)creditWeekend(next,'hookah');
         if(remember&&action==='poolFloat')creditWeekend(next,'pool');
                 if(remember&&!hookah){
-          const actionId=(resort||winter||coast)&&command?.type==='together'?command.action:fixed?'yardRest':'leisureTogether';
+          const actionId=(resort||winter||coast)&&command?.type==='together'?command.action:fixed?(command?.type==='together'&&command.action==='pergolaTogether'?'pergolaTogether':'yardRest'):'leisureTogether';
           addRelationship(next,SOCIAL_BY_ID.get(actionId)!,s.cooperation!.choice);
           if(!s.participants.some(p=>p.packet.automatic)){
             message+=creditLifeEvent(next,s.cooperation!.from,{type:'together',action:actionId},true);
@@ -1168,7 +1168,7 @@ export function createHomeSessions(hooks: Hooks) {
       if(session.freeRest&&session.activeAt!==null){
         for(const participant of [...session.participants]){
           const id=participant.packet.home?.furnitureId;
-          const fixed=command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command.type==='together'&&['yardRest','yardHookah'].includes(command.action);
+          const fixed=command.type==='act'&&['yardLounge','yardHookahSolo'].includes(command.actionId)||command.type==='together'&&['yardRest','yardHookah','pergolaTogether'].includes(command.action);
           const tableRest=command.type==='act'&&['tableRest','sofaRest','pergolaRest'].includes(command.actionId)||command.type==='furniture_use'&&['tableRest','sofaRest'].includes(command.action);
           const invalid=tableRest?!!taskAccessError(hooks.state(),command):!fixed&&(id===undefined||!hooks.state().furnishing.placed.some(i=>i.id===id&&(i.sku==='oasis-terrace'||i.sku==='oasis-pool')));
           if(hooks.state().world.places[participant.role]!=='home'||invalid)

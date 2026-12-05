@@ -159,6 +159,13 @@ export function homeGuestSeats(id:'table'|'sofa'|'yardTable',layout?:HomeLayout)
 export const DINING_TOP = .86;
 // Rear reserve lawn: outside the buildable front yard, greenhouse and parking.
 export const HOME_PERGOLA={x:0,z:-10.25,width:4.8,depth:3.5} as const;
+// Garden walk uses the free eastern strip, outside car bays and greenhouse.
+export const HOME_GARDEN_PATHS:readonly FloorRect[]=[
+ {minX:18.35,maxX:19.85,minZ:-11,maxZ:9.03},
+ {minX:2.4,maxX:19.85,minZ:-11,maxZ:-9.5},
+ {minX:-10.8,maxX:-2.4,minZ:-11,maxZ:-9.5},
+];
+export const HOME_REAR_BEDS=[{x:-4.7,z:-8.65,width:2.2,depth:.82},{x:4.7,z:-8.65,width:2.2,depth:.82},{x:9.2,z:-8.65,width:2.2,depth:.82}] as const;
 export const HOME_PERGOLA_SEATS=[-1,1].flatMap(side=>[-1,1].map(column=>({
   position:{x:HOME_PERGOLA.x+column*.56,z:HOME_PERGOLA.z+side*1.08},
   seatTop:.53,yaw:side===1?Math.PI:0,
@@ -240,6 +247,7 @@ export const HOME_PERGOLA_OBSTACLES=[
 ];
 export const HOME_STRUCTURE_OBSTACLES = [
   ...HOME_PERGOLA_OBSTACLES,
+  ...HOME_REAR_BEDS.map(p=>homeFootprint(p,-p.width/2-.26,p.width/2+.26,-p.depth/2-.26,p.depth/2+.26)),
   ...HOME_WALLS.map(wall => ({
     minX: wall.minX - ACTOR_CLEARANCE, maxX: wall.maxX + ACTOR_CLEARANCE,
     minZ: wall.minZ - ACTOR_CLEARANCE, maxZ: wall.maxZ + ACTOR_CLEARANCE,
@@ -284,4 +292,4 @@ export type BathFixture = keyof typeof BATH_FIXTURES;
 export type HomeLeisure = 'tv' | 'computer' | 'verdell' | 'simba' | 'chat' | 'stroll';
 /** The server selects the furniture; the client must not guess from proximity. */
 export type HomeLeisureRoute = import('../game/navigation').WalkRoute & {furnitureId?:number};
-export const HOME_STROLL_STOPS = [{x:-2.8,z:9.0},{x:2.65,z:8.0},{x:4.65,z:9.35},{x:6.85,z:8.10},{x:3.15,z:-10.25},{x:-3.15,z:-10.25}] as const;
+export const HOME_STROLL_STOPS = [{x:-2.8,z:9.0},{x:2.65,z:8.0},{x:4.65,z:9.35},{x:6.85,z:8.10},{x:3.15,z:-10.25},{x:-3.15,z:-10.25},{x:19.1,z:-3.5},{x:11,z:-10.25},{x:-9.5,z:-10.25}] as const;

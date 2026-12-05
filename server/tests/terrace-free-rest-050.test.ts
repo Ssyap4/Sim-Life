@@ -101,6 +101,26 @@ test('pergola has two independent routed seats, unlimited rest and safe individu
   assert.equal(r.state().money,money);
  }finally{r.s.dispose();}
 });
+test('paired pergola reserves distinct seats, permits seated conversation and independent exit',()=>{
+ const r=rig(true);try{
+  const money=r.state().money;
+  r.invite('pergolaTogether');
+  for(const role of ['vlad','alina'] as const){
+    const p=[...r.packets].reverse().find(p=>p.type==='task_started'&&p.role===role);
+    assert.ok(p?.type==='task_started'&&p.home?.station==='pergola'&&p.home.pair?.seat==='pergola');
+    assert.deepEqual(p.home.route.path.at(-1),homeSeat('pergola',role).approach);
+  }
+  r.advance(600000);
+  assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  r.invite('nearTalk:day');r.advance(45000);
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));
+  r.s.recheckAccess();assert.ok(r.s.busy('alina'));
+  r.finish('alina');assert.ok(!r.s.busy('alina'));
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='pergolaTogether'));
+  assert.equal(r.state().money,money);
+ }finally{r.s.dispose();}
+});
 test('optional hookah grants bounded recreational rest, preserves energy and permits independent exit',()=>{
  const r=rig(true);try{
   const before=structuredClone(r.state().characters),money=r.state().money;

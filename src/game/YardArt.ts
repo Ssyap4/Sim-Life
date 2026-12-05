@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {freezeLocalTransforms} from './StaticTransforms';
 import { GRILL_RECIPES, type RecipeId } from '../shared/food';
-import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, HOME_VERANDA, HOME_PERGOLA, furniturePosition } from '../shared/home';
+import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, HOME_VERANDA, HOME_PERGOLA, HOME_REAR_BEDS, furniturePosition } from '../shared/home';
 import { batchRigidParts, colors as C, cube, drum, finish, orb, paintedMap, plane, softCube, type XYZ } from './ArtKit';
 
 import {seasonalMaterial} from './SeasonalPalette';
@@ -401,6 +401,20 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   const shrubs=new PlantBatch();
   for(const [x,z,i] of [[-5.65,7.85,0],[-5.82,5.58,1]]){growShrub(shrubs,x,0,z,.42,.34,.38,i,622+i);growFlowers(shrubs,x,0,z,.38,.36,i,5,999+i);}
   shrubs.attach(yard,'Barbecue garden accents');
+  // Low planted borders: one static planter group and one seasonal plant batch.
+  const rearBeds=new THREE.Group();rearBeds.name='Rear garden flower borders';yard.add(rearBeds);
+  const rearPlants=new PlantBatch();
+  for(const [i,p] of HOME_REAR_BEDS.entries()){
+    shape(rearBeds,[p.width,.20,p.depth],[p.x,.10,p.z],0x9d8b72,softCube,false,'ceramic');
+    shape(rearBeds,[p.width-.12,.035,p.depth-.12],[p.x,.213,p.z],0x66503c,cube,false,'wood');
+    for(let j=0;j<4;j++){
+      const x=p.x-.81+j*.54;
+      growShrub(rearPlants,x,.23,p.z,.47,.30,.48,(i+j)%3,1931+i*31+j);
+      growFlowers(rearPlants,x,.24,p.z,.43,.45,(i+j)%4,5,2261+i*31+j);
+    }
+  }
+  batchRigidParts(rearBeds,true);rearPlants.attach(rearBeds,'Rear garden seasonal flowers');
+  rearBeds.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
   const gardenPlants=garden(yard);
   fence(yard);
   gardenLampFixtures(yard);
