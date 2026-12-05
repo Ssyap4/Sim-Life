@@ -9,7 +9,7 @@ import { furnitureUseLocation } from './furnitureUse';
 import { FURNITURE_BY_ID, furnitureFootprint,
   type PlacedFurniture } from './furniture';
 import { HOME_FLOOR, HOME_YARD, HOUSE, HOUSE_WING, HOME_DOORS, HOUSE_ENTRY,
-  HOME_WALLS, HOME_FURNITURE, HOME_DECOR, HOME_STRUCTURE_OBSTACLES, KITCHEN_WORK, homeSeat } from './home';
+  HOME_WALLS, HOME_FURNITURE, HOME_DECOR, HOME_STRUCTURE_OBSTACLES, KITCHEN_WORK, homeSeat, homeGuestSeats, HOME_PERGOLA_SEATS } from './home';
 import { STATIONS, placeObstacles, spawn } from './locations';
 import { points, type GameState } from './protocol';
 import { PETS, PET_IDS } from './pets';
@@ -65,13 +65,14 @@ const requiredTargets:FloorPoint[]=[
 type ReachRoute={point:FloorPoint;route:FloorPoint[]};
 const routeCache=new Map<string,readonly ReachRoute[]>();
 function preservedRoutes(others:readonly PlacedFurniture[],state:GameState){
-  const key=JSON.stringify([state.furnishing.soldFixtures??[],others]);
+  const key=JSON.stringify([state.furnishing.soldFixtures??[],!!state.garden?.installed,others]);
   const cached=routeCache.get(key);
   if(cached)return cached;
   const baseline=walkObstacles(state,[]);
   const obstacles=walkObstacles(state,others);
   const found:ReachRoute[]=[];
-  for(const p of requiredTargets){
+  const guestTargets=(['sofa','table','yardTable'] as const).filter(id=>!state.furnishing.soldFixtures?.includes(id as import('./furniture').StaticFurnitureId)).flatMap(id=>homeGuestSeats(id).map(seat=>seat.approach));
+  for(const p of [...requiredTargets,...guestTargets,...HOME_PERGOLA_SEATS.map(seat=>seat.approach)]){
     if(!pointIsClear(p,baseline,HOME_FLOOR))continue;
     const route=findRoute(center,p,obstacles,HOME_FLOOR);
     if(route)found.push({point:p,route});

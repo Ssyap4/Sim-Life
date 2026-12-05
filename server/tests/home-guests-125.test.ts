@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import {HOME_FLOOR, HOME_PERGOLA, HOME_PERGOLA_SEATS, HOME_VERANDA, homeSeat, homeGuestSeats, isOutdoorHomePoint} from '../../src/shared/home';
 import {initialState} from '../../src/shared/protocol';
+import {checkFurniturePlacement} from '../../src/shared/furnishingPlacement';
 import {placeObstacles} from '../../src/shared/locations';
 import {pointIsClear,findRoute} from '../../src/game/navigation';
 import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
@@ -57,4 +58,16 @@ test('new seat surfaces and holiday garland agree with actual art and no dynamic
  const bounds=new THREE.Box3().setFromObject(garlands.groups.winter);assert.ok(Math.abs((bounds.min.z+bounds.max.z)/2-(HOME_VERANDA.front-.025))<.06);
  assert.ok(new THREE.Box3().setFromObject(pergola).containsPoint(new THREE.Vector3(HOME_PERGOLA.x,.2,HOME_PERGOLA.z)));
  let lights=0;pergola.traverse(o=>{if(o instanceof THREE.Light)lights++;});assert.equal(lights,0);
+});
+
+test('new guest approaches are protected by placement rules without reserving sold furniture',()=>{
+ const s=initialState();
+ for(const [fixture,index] of [['sofa',1],['table',0]] as const){
+  const guest=homeGuestSeats(fixture)[index];
+  const candidate={id:1,sku:'chair-mellow',finish:'oak' as const,...guest.approach,rotation:0 as const};
+  const active=structuredClone(s);
+  assert.equal(checkFurniturePlacement(active,candidate).valid,false);
+  active.furnishing.soldFixtures=[fixture];
+  assert.equal(checkFurniturePlacement(active,candidate).valid,true);
+ }
 });
