@@ -1,7 +1,8 @@
+import {buildSpaStaff} from './SpaStaff';
 import * as THREE from 'three';
 import {cube,softCube,drum,orb,batchRigidParts,finish,type XYZ} from './ArtKit';
 import {PlantBatch,growTree,growShrub,growFlowers} from './LandscapePlants';
-import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_PEDAL,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
+import {RESORT_MEAL_DISHES,RESORT_PET_ANCHORS,RESORT_PEDAL,RESORT_WATER,RESORT_WELLNESS,RESORT_GRILL,RESORT_TREE_GROUPS,RESORT_PATH_LIGHTS,RESORT_LOUNGER_SEAT,RESORT_CABANA,RESORT_MASSAGE_TABLE,resortMedia,type ResortGrill,type ResortMeal,resortService} from '../shared/resort';
 import {paintGround} from './LandscapeGround';
 import {painted} from './LocationArt';
 import {drawConsoleFrame} from './ConsoleFrames';
@@ -18,7 +19,7 @@ function kit(){return (p:THREE.Object3D,size:XYZ,pos:XYZ,color:number,geo:THREE.
 const lakeRadius=(a:number)=>1+.065*Math.sin(a*3+.4)+.04*Math.sin(a*5-.7)+.035*Math.cos(a*2);
 function lakeShape(geometry:THREE.BufferGeometry,flat:boolean){const p=geometry.getAttribute('position');for(let i=0;i<p.count;i++){const x=p.getX(i),z=flat?-p.getY(i):p.getZ(i),k=lakeRadius(Math.atan2(z,x));p.setX(i,x*k);if(flat)p.setY(i,-z*k);else p.setZ(i,z*k);}p.needsUpdate=true;geometry.computeVertexNormals();return geometry;}
 export function buildResort(root:THREE.Group,r:Resources){
- const g=new THREE.Group(),b=kit();g.name='Azure Shore resort landscape';root.add(g);
+ const staff=buildSpaStaff(root,'resort');const g=new THREE.Group(),b=kit();g.name='Azure Shore resort landscape';root.add(g);
  b(g,[42,.25,36],[1,-.17,1],0x819d68);const groundMap=painted(r,1024,1024,ctx=>paintGround(ctx,{x:1,z:1,w:42,d:36},[{x:12,z:1,w:16,d:14,ink:[189,178,132],opacity:.60},{x:-18,z:0,w:4,d:30,ink:[58,104,61],opacity:.45},{x:0,z:13,w:30,d:6,ink:[114,145,72],opacity:.35}],8701,'lawn'));const groundMat=new THREE.MeshStandardMaterial({map:groundMap,color:groundMap?0xffffff:0x819d68,roughness:1});r.materials.push(groundMat);const lawn=new THREE.Mesh(new THREE.PlaneGeometry(42,36),groundMat);lawn.rotation.x=-Math.PI/2;lawn.position.set(1,-.018,1);lawn.receiveShadow=true;root.add(lawn);b(g,[6,.07,12],[-14,-.01,10],stone);b(g,[14,.08,2],[-7,.01,12],stone);b(g,[2,.07,11],[3,.01,10],stone);
  // Cottage with open camera-facing side, panoramic glass, stone plinth and timber accents.
  b(g,[16,.18,12],[-8,.02,-8],stone);
@@ -161,8 +162,8 @@ export function buildResort(root:THREE.Group,r:Resources){
  const steamMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{tint:{value:new THREE.Color(0xf8f5e9)}},vertexShader:'varying vec3 n; varying vec3 v; void main(){vec4 p=modelViewMatrix*instanceMatrix*vec4(position,1.);n=normalize(normalMatrix*mat3(instanceMatrix)*normal);v=normalize(-p.xyz);gl_Position=projectionMatrix*p;}',fragmentShader:'uniform vec3 tint; varying vec3 n; varying vec3 v; void main(){float a=pow(max(0.,dot(normalize(n),normalize(v))),1.8)*.23;gl_FragColor=vec4(tint,a);}'});r.materials.push(steamMat);
  const steamGeo=new THREE.SphereGeometry(1,8,5),steamDummy=new THREE.Object3D();
  const steamGroups=(['sauna','tub'] as const).map(kind=>{const mesh=new THREE.InstancedMesh(steamGeo,steamMat,22);mesh.name='Wellness steam '+kind;mesh.visible=false;mesh.frustumCulled=false;root.add(mesh);return {kind,mesh};});
- let night=0,lastProgress=-1,from=0,lastKey='';return {animate:(t:number)=>{water.forEach(m=>updateWater(m,t,night));animateCrafts(t);for(const role of ['vlad','alina'] as const){const whisk=root.getObjectByName('resort-whisk-'+role);if(whisk)whisk.visible=root.userData.resortWellness?.[role]!=='resortSauna';}const tub=root.getObjectByName("resort-tub-water") as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(tub)updateWater(tub.material,t,night);const bath=root.getObjectByName('resort-indoor-bath-water') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(bath)updateWater(bath.material,t,0);for(const {kind,mesh} of steamGroups){const active=Object.values(root.userData.resortWellness??{}).includes(kind==="sauna"?"resortSauna":"resortTub");mesh.visible=active;if(!active)continue;const c=RESORT_WELLNESS[kind];for(let i=0;i<22;i++){const p=(t*.24+i*.137)%1,a=i*2.39996;steamDummy.position.set(c.x+Math.cos(a)*(.25+p*.65),.9+p*1.6,c.z+Math.sin(a)*(.25+p*.65));steamDummy.scale.set(.12+p*.36,.08+p*.23,.12+p*.36);steamDummy.updateMatrix();mesh.setMatrixAt(i,steamDummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}const users=root.userData.resortWaterUsers as {x:number;z:number;y:number}[]|undefined;for(const [i,mesh] of ripples.children.entries()){const u=users?.[Math.floor(i/4)],p=(t*.69+i*.25)%1;mesh.visible=!!u;if(u){mesh.position.set(u.x,u.y+.008,u.z);mesh.scale.setScalar(.24+p*.73);rippleMats[i].opacity=.30*(1-p);}}const shower=Object.keys(root.userData.resortShowers??{}).length>0;for(const [i,m] of showerDrops.children.entries()){m.visible=shower;m.position.set(3.65+((i%5)-2)*.08,1.94-((t*2.7+i*.117)%1)*1.75,-12.5+(Math.floor(i/5)-2)*.07);}const active=!!root.userData.resortJacuzzi;for(const [i,mesh] of jets.children.entries()){const p=(t*1.1+i*.061)%1,a=i*Math.PI/8;mesh.visible=active;mesh.position.set(-8+Math.cos(a)*(.75+p*.24),RESORT_WATER.jacuzzi.surface+.006+p*.08,6+Math.sin(a)*(.75+p*.24));}const play=root.userData.resortMedia as {id:string;started:number;match?:ConsoleMatch}|undefined,media=resortMedia(play?.id),elapsed=play?Math.max(0,t-play.started):0,frame=media?Math.floor(elapsed*12):-1;if(ctx&&tex&&frame!==lastFrame){lastFrame=frame;if(media?.game)drawConsoleFrame(ctx,media.game,elapsed,play?.match);else if(media?.selection)drawNamedMedia(ctx,media.selection,elapsed);else{ctx.fillStyle='#192b32';ctx.fillRect(0,0,256,144);ctx.fillStyle='#c8e3dc';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('ЛАЗУРНЫЙ БЕРЕГ',128,61);ctx.font='12px sans-serif';ctx.fillText('NETFLIX  ·  NINTENDO',128,90);}tex.needsUpdate=true;}const service=root.userData.resortService as ReturnType<typeof resortService>;const key=service?.key??'';if(key!==lastKey){lastProgress=-1;lastKey=key;}if(service&&service.progress!==lastProgress){lastProgress=service.progress;from=t;}waiter.visible=!!service&&!service.served; if(waiter.visible&&service){const p=Math.min(.99,service.progress+Math.max(0,t-from)/12);const x=-14+5.25*p,z=3.25-1.9*p;waiter.position.set(x,.04+Math.abs(Math.sin(t*7))*.035,z);waiter.rotation.y=Math.PI/2+.35;const arms=waiter.userData.motion.arms as THREE.Group[];for(const arm of arms)arm.rotation.x=-.19;}
- for(const [id,group] of plates){group.visible=!!service?.served&&service.remaining.some(role=>id===service.meal+role);if(group.visible){const role=id.endsWith('vlad')?'vlad':'alina';group.children[0].visible=!root.userData.resortDining?.[role];}}const grilling=Object.values(root.userData.resortGrill??{});for(const [id,group] of skewers)group.visible=grilling.includes(id);},setNight:(n:boolean)=>{night=n?1:0;poolMat.opacity=n?.92:0;}};
+ let night=0,lastProgress=-1,from=0,lastKey='';return {animate:(t:number)=>{staff.update(t,root.userData.resortMassages??{});root.userData.resortStaffQA=staff.snapshot();for(const role of ['vlad','alina'] as const){const fallback=root.getObjectByName('resort-massage-fallback-'+role);if(fallback){fallback.visible=!!root.userData.resortMassages?.[role]&&!staff.ready(role);if(fallback.visible){const motion=fallback.userData.motion;motion.head.rotation.x=.22;motion.arms.forEach((arm:THREE.Group,i:number)=>{arm.rotation.x=-.3+.10*Math.sin(t*2.7+i*Math.PI);});}}}water.forEach(m=>updateWater(m,t,night));animateCrafts(t);for(const role of ['vlad','alina'] as const){const whisk=root.getObjectByName('resort-whisk-'+role);if(whisk)whisk.visible=root.userData.resortWellness?.[role]!=='resortSauna';}const tub=root.getObjectByName("resort-tub-water") as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(tub)updateWater(tub.material,t,night);const bath=root.getObjectByName('resort-indoor-bath-water') as THREE.Mesh<THREE.BufferGeometry,THREE.ShaderMaterial>|undefined;if(bath)updateWater(bath.material,t,0);for(const {kind,mesh} of steamGroups){const active=Object.values(root.userData.resortWellness??{}).includes(kind==="sauna"?"resortSauna":"resortTub");mesh.visible=active;if(!active)continue;const c=RESORT_WELLNESS[kind];for(let i=0;i<22;i++){const p=(t*.24+i*.137)%1,a=i*2.39996;steamDummy.position.set(c.x+Math.cos(a)*(.25+p*.65),.9+p*1.6,c.z+Math.sin(a)*(.25+p*.65));steamDummy.scale.set(.12+p*.36,.08+p*.23,.12+p*.36);steamDummy.updateMatrix();mesh.setMatrixAt(i,steamDummy.matrix);}mesh.instanceMatrix.needsUpdate=true;}const users=root.userData.resortWaterUsers as {x:number;z:number;y:number}[]|undefined;for(const [i,mesh] of ripples.children.entries()){const u=users?.[Math.floor(i/4)],p=(t*.69+i*.25)%1;mesh.visible=!!u;if(u){mesh.position.set(u.x,u.y+.008,u.z);mesh.scale.setScalar(.24+p*.73);rippleMats[i].opacity=.30*(1-p);}}const shower=Object.keys(root.userData.resortShowers??{}).length>0;for(const [i,m] of showerDrops.children.entries()){m.visible=shower;m.position.set(3.65+((i%5)-2)*.08,1.94-((t*2.7+i*.117)%1)*1.75,-12.5+(Math.floor(i/5)-2)*.07);}const active=!!root.userData.resortJacuzzi;for(const [i,mesh] of jets.children.entries()){const p=(t*1.1+i*.061)%1,a=i*Math.PI/8;mesh.visible=active;mesh.position.set(-8+Math.cos(a)*(.75+p*.24),RESORT_WATER.jacuzzi.surface+.006+p*.08,6+Math.sin(a)*(.75+p*.24));}const play=root.userData.resortMedia as {id:string;started:number;match?:ConsoleMatch}|undefined,media=resortMedia(play?.id),elapsed=play?Math.max(0,t-play.started):0,frame=media?Math.floor(elapsed*12):-1;if(ctx&&tex&&frame!==lastFrame){lastFrame=frame;if(media?.game)drawConsoleFrame(ctx,media.game,elapsed,play?.match);else if(media?.selection)drawNamedMedia(ctx,media.selection,elapsed);else{ctx.fillStyle='#192b32';ctx.fillRect(0,0,256,144);ctx.fillStyle='#c8e3dc';ctx.font='bold 18px sans-serif';ctx.textAlign='center';ctx.fillText('ЛАЗУРНЫЙ БЕРЕГ',128,61);ctx.font='12px sans-serif';ctx.fillText('NETFLIX  ·  NINTENDO',128,90);}tex.needsUpdate=true;}const service=root.userData.resortService as ReturnType<typeof resortService>;const key=service?.key??'';if(key!==lastKey){lastProgress=-1;lastKey=key;}if(service&&service.progress!==lastProgress){lastProgress=service.progress;from=t;}waiter.visible=!!service&&!service.served; if(waiter.visible&&service){const p=Math.min(.99,service.progress+Math.max(0,t-from)/12);const x=-14+5.25*p,z=3.25-1.9*p;waiter.position.set(x,.04+Math.abs(Math.sin(t*7))*.035,z);waiter.rotation.y=Math.PI/2+.35;const arms=waiter.userData.motion.arms as THREE.Group[];for(const arm of arms)arm.rotation.x=-.19;}
+ for(const [id,group] of plates){group.visible=!!service?.served&&service.remaining.some(role=>id===service.meal+role);if(group.visible){const role=id.endsWith('vlad')?'vlad':'alina';group.children[0].visible=!root.userData.resortDining?.[role];}}const grilling=Object.values(root.userData.resortGrill??{});for(const [id,group] of skewers)group.visible=grilling.includes(id);},setNight:(n:boolean)=>{night=n?1:0;poolMat.opacity=n?.92:0;},dispose:staff.dispose};
 }
 export function resortStation(s:Station,r:Resources){
  const g=new THREE.Group(),b=kit();g.position.set(s.center.x,0,s.center.z);g.name=s.name;
@@ -171,11 +172,40 @@ export function resortStation(s:Station,r:Resources){
   // Keep the existing three models at their original world coordinates.
   // World.trackStation registers these meshes with the shared lounger activity.
   for(const x of [-1.3,1.3,3.9]){
-   b(g,[.82,.20,1.85],[x,.24,0],oak,softCube);
-   b(g,[.78,.16,1.75],[x,.42,0],cream,softCube);
-   b(g,[.78,.10,.46],[x,.53,-.66],sage,softCube);
+   b(g,[RESORT_LOUNGER_SEAT.width,.20,RESORT_LOUNGER_SEAT.length],[x,.24,0],oak,softCube);
+   const mattress=b(g,[.88,.16,2.16],[x,.42,0],cream,softCube);mattress.name='resort-lounger-mattress';
+   b(g,[.76,.018,.32],[x,.509,-.86],sage,softCube);
    for(let i=0;i<5;i++)b(g,[.74,.013,.012],[x,.505,-.35+i*.24],0xd4c9b8,softCube);
    for(const dx of [-.30,.30])b(g,[.08,.22,.08],[x+dx,.14,.65],ink);
+  }
+ }
+ if(f==='cabana'||f==='massage'){
+  const cabana=f==='cabana',w=cabana?3.0:4.7,d=cabana?2.65:3.65,h=2.65;
+  b(g,[w,.12,d],[0,.01,0],0xc8b79c,softCube);
+  for(const x of [-w*.47,w*.47])for(const z of [-d*.46,d*.46])b(g,[.12,h,.12],[x,h/2,z],oak);
+  for(const z of [-d*.46,d*.46])b(g,[w,.14,.13],[0,h-.05,z],oak);
+  for(let i=0;i<11;i++){const x=-w*.46+i*w*.092;b(g,[.10,.10,d],[x,h+.03,0],oak);}
+  // Open front and restrained fabric canopy keep both guests visible to the camera.
+  b(g,[w-.15,.035,d*.62],[0,h-.12,-d*.13],cream,softCube,'fabric');
+  for(const x of [-w*.46,w*.46])for(let i=0;i<5;i++)b(g,[.045,2.18,.16],[x,1.46,-d*.40+i*.15],0xe9e1d4,softCube,'fabric');
+  if(cabana){
+   b(g,[2.48,.28,2.30],[0,.26,0],oak,softCube);
+   const mattress=b(g,[RESORT_CABANA.width,.20,RESORT_CABANA.length],[0,.50,0],cream,softCube,'fabric');mattress.name='resort-cabana-mattress';
+   for(const x of [-.59,.59])b(g,[1.02,.022,.32],[x,.611,-.88],0xa6c0b9,softCube,'fabric');
+   b(g,[.022,.008,2.1],[0,.604,0],0xc7b8a2);
+   for(const x of [-1.22,1.22])b(g,[.16,.19,2.23],[x,.49,0],oak,softCube);
+   for(const x of [-1.40,1.40]){b(g,[.38,.50,.42],[x,.31,.89],oak,softCube);b(g,[.40,.07,.45],[x,.59,.89],stone,softCube);}
+  }else{
+   for(const side of [-1,1]){const x=side*RESORT_MASSAGE_TABLE.offset;
+    for(const dx of [-.33,.33])for(const z of [-.78,.78])b(g,[.09,.66,.09],[x+dx,.33,z],oak);
+    b(g,[.90,.13,2.12],[x,.66,0],oak,softCube);
+    const mattress=b(g,[.83,.13,2.04],[x,.76,0],cream,softCube,'fabric');mattress.name='resort-massage-mattress-'+(side<0?'vlad':'alina');
+    b(g,[.70,.045,.29],[x,.84,-.848],0xe9f1e8,softCube,'fabric');
+    const fallback=marketCashier(r,{title:'Массажист',color:0x52847c,shirt:0xf5ebda,animated:true});fallback.name='resort-massage-fallback-'+(side<0?'vlad':'alina');fallback.position.set(x+side*.65,0,-.18);fallback.rotation.y=side<0?Math.PI/2:-Math.PI/2;fallback.visible=false;g.add(fallback);
+   }
+   b(g,[.44,.68,.58],[0,.34,-1.27],oak,softCube);b(g,[.52,.07,.64],[0,.72,-1.27],stone,softCube);
+   for(let i=0;i<5;i++)b(g,[.085,.14,.085],[-.18+i*.085,.83,-1.27],i%2?0xa9b8a3:0x927d55,drum,'ceramic');
+   for(let i=0;i<5;i++)b(g,[.085,.045,.065],[-.18+i*.085,.78,-1.08],0x414948,orb);
   }
  }
  if(f==='bar'){b(g,[4.3,.14,3.8],[0,.06,0],stone);// Rear canopy only: the open serving side preserves the isometric view of guests and the adjacent dog relief area.

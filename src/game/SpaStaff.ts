@@ -1,3 +1,4 @@
+import {RESORT_MASSAGE_TABLE} from '../shared/resort';
 import * as THREE from 'three';
 import {GLTFLoader,type GLTF} from 'three/addons/loaders/GLTFLoader.js';
 import {releaseSalonAsset} from './SalonNPC';
@@ -8,7 +9,7 @@ type Targets=Partial<Record<'vlad'|'alina',string>>;
 const ids=['reception','vlad','alina'] as const;
 const assets={reception:new URL('../assets/neighbors/neighbor-09.glb',import.meta.url).href,vlad:new URL('../assets/neighbors/neighbor-10.glb',import.meta.url).href,alina:new URL('../assets/neighbors/neighbor-13.glb',import.meta.url).href};
 type Staff={root:THREE.Group;model:THREE.Group;bones:Map<string,THREE.Bone>;face?:THREE.SkinnedMesh;last:number;contact:number};
-export function buildSpaStaff(parent:THREE.Group){
+export function buildSpaStaff(parent:THREE.Group,venue:'spa'|'resort'='spa'){
  const staff=new Map<StaffId,Staff>(),pending=new Set<StaffId>(),failed=new Set<StaffId>();let disposed=false;
  const mount=(id:StaffId,g:GLTF)=>{
   if(disposed||staff.has(id)){releaseSalonAsset(g.scene);return;}
@@ -27,12 +28,12 @@ export function buildSpaStaff(parent:THREE.Group){
  };
  const update=(seconds:number,targets:Targets={})=>{
   for(const id of ids){
-   const wanted=id==='reception'||!!targets[id],m=staff.get(id);
+   const wanted=id==='reception'?venue==='spa':!!targets[id],m=staff.get(id);
    if(!m){if(wanted&&!pending.has(id)&&!failed.has(id)&&typeof document!=='undefined'){pending.add(id);void new GLTFLoader().loadAsync(assets[id]).then(g=>mount(id,g)).catch(e=>{failed.add(id);console.warn('SPA staff asset',e);}).finally(()=>pending.delete(id));}continue;}
    m.root.visible=wanted;if(!wanted)continue;
    if(id==='reception'){m.root.position.set(-4,0,1.7);m.root.rotation.y=0;}
-   else{const station=stationById('spa',targets[id]!);if(station?.action.kind!=='spa'||station.action.facility!=='spaMassage'){m.root.visible=false;continue;}
-    const side=station.id.endsWith('-v')?-1:1;m.root.position.set(station.center.x+side*.65,0,station.center.z-.18);m.root.rotation.y=side<0?Math.PI/2:-Math.PI/2;
+   else{const station=stationById(venue,targets[id]!);if(!station||(venue==='spa'?(station.action.kind!=='spa'||station.action.facility!=='spaMassage'):(station.action.kind!=='resort'||station.action.facility!=='massage'))){m.root.visible=false;continue;}
+    const side=venue==='resort'?(id==='vlad'?-1:1):station.id.endsWith('-v')?-1:1;m.root.position.set(station.center.x+side*(venue==='resort'?RESORT_MASSAGE_TABLE.offset+.65:.65),0,station.center.z-.18);m.root.rotation.y=side<0?Math.PI/2:-Math.PI/2;
    }
    if(seconds-m.last<.075&&seconds>=m.last)continue;m.last=seconds;
    const t=seconds+(id==='alina'?1.3:0);

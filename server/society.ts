@@ -3,7 +3,7 @@ import {applySeaActivity,seaSeed} from './seaBreeze';
 import {snowPair,snowActivity,snowStation,snowLane} from '../src/shared/snowValley';
 import {snowReward} from './snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
-import {resortMedia,resortAccess,resortPairRest,isResortCraft,resortCraftFrame,resortRelaxSeat} from '../src/shared/resort';
+import {resortMedia,resortAccess,resortPairRest,isResortCraft,resortCraftFrame,resortRelaxSeat,isResortMassage} from '../src/shared/resort';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
 import {FAMILY_MEMORY_LIMIT} from '../src/shared/familyJournal';
 import {lakeTalkStation} from '../src/shared/socialLife';
@@ -520,7 +520,7 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
       if(game)message=CONSOLE_GAMES[game].name+' · '+(CONSOLE_GAMES[game].mode==='coop'?'Совместный уровень пройден!':'Победитель: '+consoleMatchWinner(homes.vlad.consoleMatch??newConsoleMatch(true,from)));
       break;
     }
-    case 'resortRelax':{if(!resortPairRest(a.id)||roles.some(role=>!resortAccess(source,role)))return fail('Аренда завершена');for(const role of roles)change(state,role,isResortCraft(resortPairRest(a.id)?.action)?{social:25,fun:35,mood:20,energy:-12}:{social:25,comfort:15,mood:12});break;}
+    case 'resortRelax':{const d=resortPairRest(a.id);if(!d||roles.some(role=>!resortAccess(source,role)))return fail('Аренда завершена');if(isResortMassage(d.action)){if(roles.length!==2)return fail('Нужны оба гостя');const result=each({type:'local_activity',station:d.station,action:d.action});if(result)return result;break;}for(const role of roles)change(state,role,isResortCraft(resortPairRest(a.id)?.action)?{social:25,fun:35,mood:20,energy:-12}:{social:25,comfort:15,mood:12});break;}
     case 'resortMedia':{if(roles.length!==2||!resortMedia(a.id)?.paired)return fail('Нужны оба гостя');for(const role of roles)change(state,role,{fun:65,mood:20,comfort:15,social:35});break;}
     case 'venue':{
       if(!isVenueGame(a.id)||roles.length!==2||!remember)return fail('Нужны оба участника');

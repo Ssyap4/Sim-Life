@@ -58,7 +58,7 @@ import {seatedTalkPoint} from '../src/shared/nearbyTalk';
 import {manualDogBedPlan,chooseDogBed,dogBedSleeping} from '../src/shared/dogBed';
 import {isTrainingAction} from '../src/shared/dogTraining';
 import { recordCarRide,isCarReturn,activeCarRide } from '../src/shared/carRide';
-import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService,resortRestRefreshment} from '../src/shared/resort';
+import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService,resortRestRefreshment,isResortMassage} from '../src/shared/resort';
 import { applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
 import { openDevices } from './devices';
 import { createAdmission, ADMISSION_CODE } from './admission';
@@ -1053,7 +1053,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
     const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
     const gymArrivalMs=gymRoute?1000*pathLengthForTalk(gymRoute)/HOME_WALK_SPEED*scale:0;
-    const arrivalGate=plan.command.type==='local_activity'&&plan.command.action==='lakeGatherMushrooms'||!!plan.spaPaired||!!gymRoute||!!snowRoute||!!seaRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=plan.command.type==='local_activity'&&(plan.command.action==='lakeGatherMushrooms'||isResortMassage(plan.command.action))||!!plan.spaPaired||!!gymRoute||!!snowRoute||!!seaRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok&&!gymRoute)state=fitnessRoute.state;
     const id = ++nextTaskId;

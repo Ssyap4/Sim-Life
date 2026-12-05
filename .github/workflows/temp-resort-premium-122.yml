@@ -1,0 +1,31 @@
+name: Resort 122 visual
+on:
+  push:
+    branches: [fix/resort-audit-122]
+permissions:
+  contents: read
+jobs:
+  visual:
+    strategy:
+      fail-fast: false
+      matrix:
+        mode: [terrace, cabana, massage]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: npm run build
+      - run: node --import tsx scripts/qa-resort-premium-122.mjs ${{ matrix.mode }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: resort-122-${{ matrix.mode }}
+          path: /tmp/simourhome-resort-122-${{ matrix.mode }}
+          retention-days: 7

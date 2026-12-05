@@ -259,6 +259,8 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('resort-sauna','Баня',RESORT_WELLNESS.sauna.x,RESORT_WELLNESS.sauna.z,4.2,3.8,{kind:'resort',facility:'sauna'}),
     site('resort-tub','Банный чан',RESORT_WELLNESS.tub.x,RESORT_WELLNESS.tub.z,4.4,4.4,{kind:'resort',facility:'tub'}),
     site('resort-loungers','Шезлонги у бассейна',RESORT_WELLNESS.lounger.x,RESORT_WELLNESS.lounger.z,3.42,1.85,{kind:'resort',facility:'lounger'},{blocks:false}),
+    site('resort-cabana','Приватный лаунж у бассейна',RESORT_WELLNESS.cabana.x,RESORT_WELLNESS.cabana.z,3.0,2.65,{kind:'resort',facility:'cabana'}),
+    site('resort-massage','SPA-павильон',RESORT_WELLNESS.massage.x,RESORT_WELLNESS.massage.z,4.7,3.65,{kind:'resort',facility:'massage'}),
     site('resort-swing','Садовые качели',RESORT_WELLNESS.swing.x,RESORT_WELLNESS.swing.z,2.6,1.8,{kind:'resort',facility:'swing'}),
     door('resort-exit','Выезд','district',-14,16.5,true),
   ],
@@ -465,6 +467,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
     return {x,z:z+side*(station.depth/2+.63)};
   }
   if(station.id==='grooming-care')return {x:1.75,z:station.approach.z+.20};
+  if(station.id==='resort-massage'||station.id==='resort-cabana')return {x:station.center.x+(role==='vlad'?-.91:.91),z:station.approach.z};
   if(station.id==='resort-loungers')return {x:station.center.x+(role==='vlad'?-1.3:1.3),z:station.approach.z};
   if(station.action.kind==='sea-breeze')return {x:station.approach.x+(role==='vlad'?-.54:.54),z:station.approach.z};
   if(station.action.kind==='snow-valley')return {x:station.approach.x+(role==='vlad'?-.43:.43),z:station.approach.z};
@@ -506,7 +509,7 @@ export function placeObstacles(place: PlaceId, furnishing?: import('./furniture'
     {minX:-9.45,maxX:-7.55,minZ:-8.23,maxZ:-7.12},
     {minX:-6.94,maxX:-3.70,minZ:-10.73,maxZ:-9.69},
   );
-  if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.7},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.82,1.85],[1,11.65,.82,1.85],[3.6,11.65,.82,1.85]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
+  if(place==='resort')obstacles.push({minX:0,maxX:5.25,minZ:-14.2,maxZ:-13.65},{minX:4.85,maxX:5.3,minZ:-14,maxZ:-7.7},{minX:2.28,maxX:2.65,minZ:-14,maxZ:-11.7},{minX:-16.25,maxX:-15.65,minZ:-14.2,maxZ:-1.7},{minX:-16.2,maxX:.2,minZ:-14.3,maxZ:-13.65},{minX:-.3,maxX:.2,minZ:-14.2,maxZ:-6.8},{minX:-10.3,maxX:-9.7,minZ:-14,maxZ:-9.25},{minX:-4.3,maxX:-3.7,minZ:-14,maxZ:-10.8},{minX:-15.95,maxX:-12.05,minZ:-2.34,maxZ:-1.78},{minX:-7.95,maxX:-4.05,minZ:-2.34,maxZ:-1.78},...([[-15,-12.1,.68,.65],[-11,-12.1,.68,.65],[-13,-13.6,2.8,.68],[-7,-12.9,2.4,.78],[-9.35,-12.65,.50,.50],[-2.2,-6.5,1.6,.86],[-.85,-13.28,.72,.70],[-1.6,11.65,.90,2.16],[1,11.65,.90,2.16],[3.6,11.65,.90,2.16]] as const).map(([x,z,w,d])=>({minX:x-w/2-.20,maxX:x+w/2+.20,minZ:z-d/2-.20,maxZ:z+d/2+.20})));
   if(place==='lake')obstacles.push({minX:4.61,maxX:9.5,minZ:-13.7,maxZ:-4.05},{minX:4.61,maxX:9.5,minZ:-1.95,maxZ:13.7});
   if (place === 'park') obstacles.push({ minX: -1.8, maxX: 1.6, minZ: -3.32, maxZ: -0.58 },...PARK_TREES.map(([x,z])=>({minX:x-.37,maxX:x+.37,minZ:z-.37,maxZ:z+.37})),...agilityObstacles(agilityPass));
   if (place === 'cafe') obstacles.push({ minX: -2.57, maxX: 2.57, minZ: -4.62, maxZ: -3.7 },{minX:-2.54,maxX:-.16,minZ:-4.25,maxZ:-2.77},{minX:9.02,maxX:9.62,minZ:3.18,maxZ:4.32});

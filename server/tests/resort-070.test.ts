@@ -227,3 +227,22 @@ test('every visible resort lounger is raycast-selectable through its actual stat
  }
  assert.ok(planTask({type:'local_activity',station:station.id,action:'resortLounger'}));
 });
+
+test('resort SPA has three paid individual services and atomic paired service',()=>{
+ let s=trip();const st=stationById('resort','resort-massage')!;
+ for(const role of ['vlad','alina'] as const)Object.assign(s.characters[role],approachFor(st,role),{comfort:10,energy:40,mood:20});
+ for(const [action,price,seconds] of [['resortMassage',2400,150],['resortStones',3200,180],['resortAroma',2900,210]] as const){
+  assert.equal(planTask({type:'local_activity',station:st.id,action})?.durationMs,seconds*1000);
+  const r=localActivity(s,'vlad',action,st.id);assert.ok(r.ok);assert.equal(r.state.money,s.money-price);
+  assert.equal(localActivity({...s,money:price-1},'vlad',action,st.id).ok,false);
+ }
+ const cmd={type:'together' as const,action:'resortStonesTogether'},homes=pairScenes(s,'vlad',cmd);assert.ok(homes);
+ assert.notEqual(homes.vlad.furniturePose?.x,homes.alina.furniturePose?.x);
+ const result=completeTogether(s,'vlad',cmd,['vlad','alina'],0,homes);assert.ok(result.ok);assert.equal(result.state.money,s.money-6400);
+ assert.ok(cooperationDenial({...s,money:6399},'vlad',cmd));assert.ok(validWorld(result.state.world));
+});
+test('cabana pair uses distinct resting positions and stays included in rental',()=>{
+ const s=trip(),cmd={type:'together' as const,action:'resortCabanaTogether'},homes=pairScenes(s,'vlad',cmd);assert.ok(homes);
+ assert.notEqual(homes.vlad.furniturePose?.x,homes.alina.furniturePose?.x);assert.equal(homes.vlad.furniturePose?.z,homes.alina.furniturePose?.z);
+ assert.ok(planTask({type:'local_activity',station:'resort-cabana',action:'resortCabana'}));
+});

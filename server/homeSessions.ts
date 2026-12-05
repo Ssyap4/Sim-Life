@@ -3,7 +3,7 @@ import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {snowReward,snowTransaction} from './snowValley';
 import {seaPair,seaGuest,seaCottage,seaAction,seaTerraceDrinkAction,seaKitchenRest,SEA_KITCHEN_SEATED_SECONDS,SEA_PLACE,SEA_SITES} from '../src/shared/seaBreeze';
 import {snowAccess,snowPair,snowActivity,snowScore,newSnowTubeRun,snowTubeRaceSummary} from '../src/shared/snowValley';
-import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat,RESORT_DRINKS,RESORT_ACTIONS,resortRestBase,resortRestRefreshment,resortRestOrder,type ResortDrink,type ResortAction} from '../src/shared/resort';
+import {resortAccess,resortPairRest,RESORT_PAIR_REST,resortRelaxSeat,RESORT_DRINKS,RESORT_ACTIONS,resortRestBase,resortRestRefreshment,resortRestOrder,isResortMassage,type ResortDrink,type ResortAction} from '../src/shared/resort';
 import {dishPickupPoint} from '../src/shared/diningSurface';
 import {workCoffeeRoute,otherResident} from '../src/shared/workCoffee';
 import {recordDailyCompletion} from '../src/shared/dailyRoutine';
@@ -722,7 +722,7 @@ export function createHomeSessions(hooks: Hooks) {
     if(freeRest)for(const p of participants){p.packet.durationMs=restDuration;p.packet.effects=freeRestReward(restAction(command,p.packet.home));}
     const snow=command.type==='together'&&!!snowPair(command.action)||snowSoloTub(command);
     const sea=seaSoloRest(command)||command.type==='together'&&!!seaPair(command.action);
-    const gate=sea||snow||lakeRest(command)||command.type==='together'&&command.action==='lakeGatherTogether'||(participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true);
+    const gate=sea||snow||lakeRest(command)||command.type==='together'&&isResortMassage(resortPairRest(command.action)?.action)||command.type==='together'&&command.action==='lakeGatherTogether'||(participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true);
     if(gate)for(const p of participants)p.packet.arrivalGroup=participants.length===1?-p.packet.taskId:participants[0].packet.taskId;
     const activate=()=>{
         if(session.activeAt!==null||participants.some(p=>sessions.get(p.role)!==session||hooks.socket(p.role)!==p.socket||p.socket.readyState!==WebSocket.OPEN))return;
@@ -1151,7 +1151,7 @@ export function createHomeSessions(hooks: Hooks) {
         for(const participant of [...session.participants])if(!snowAccess(hooks.state(),participant.role))cancel(participant.role,'Аренда завершена');
         continue;
       }
-      if(resortSoloRest(command)||session.freeRest&&command.type==='together'&&resortPairRest(command.action)){
+      if(resortSoloRest(command)||command.type==='together'&&(session.freeRest&&resortPairRest(command.action)||isResortMassage(resortPairRest(command.action)?.action))){
         for(const participant of [...session.participants])if(!resortAccess(hooks.state(),participant.role))cancel(participant.role,'Аренда завершена');
         continue;
       }

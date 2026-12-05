@@ -25,6 +25,7 @@ export const FREE_REST_REWARDS={
  seaCoffee:{energy:17,comfort:16},
  seaTea:{comfort:19,mood:11},
  snowHotTub:{comfort:35,mood:15},
+ resortCabana:{energy:15,comfort:30,mood:18,fun:8},
  resortLounger:{energy:15,comfort:25,mood:10,fun:5},
  resortTub:{comfort:30,mood:16,fun:12},
  resortJacuzzi:{comfort:30,mood:16,fun:12},
