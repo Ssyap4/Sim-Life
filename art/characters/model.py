@@ -202,7 +202,7 @@ class Resident:
             weld = bell((abs(sin(a))-.996)/.025)
             base=blend(pants,seam,.12*max(0,cos(a))+.23*crease+.06*weld)
             if style=='track':
-                stripe=max(bell((cos(a)-offset)/.065)*ramp(.82,.95,side*sin(a)) for offset in (-.28,0,.28))
+                stripe=max(bell((cos(a)-offset)/.095)*ramp(.73,.88,side*sin(a)) for offset in (-.34,0,.34))
                 return blend(base,rgb('e4e6e3'),stripe)
             return base
         def bind(t):

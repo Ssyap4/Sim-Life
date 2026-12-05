@@ -18,14 +18,14 @@ from compact import compact
 
 # Stable IDs match the authored contact directory. Eyewear is never generated.
 CONTACTS=(
- ('kuzya',Design('Кузя',False,1.04,1.02,1.04,1.00,1.01,1.05,1.00,.98,'dfb393','46382c','swept','hoodie','4e626c','465066','adb8be')),
- ('yura',Design('Юра',False,1.02,1.07,1.06,1.10,1.02,.98,.98,1.03,'e0b294','382e29','buzz','tee','374c56','41434a','b9bdbb')),
- ('vityok',Design('Витёк',False,1.035,.98,.96,1.03,1.00,1.07,.99,1.02,'dfb69a','4c3b2d','undercut','track-stripes','30353e','30343d','dedfdb')),
- ('vanya',Design('Ваня',False,1.06,1.05,1.01,1.00,.98,.94,1.06,.96,'ddb092','3d312b','sidepart','track','4e6171','415674','b0b9c3')),
- ('alisa',Design('Алиса',True,1.00,.99,1.02,.95,1.06,.98,1.08,1.00,'e7c1aa','825437','waves','sweatshirt','b9a2c2','8fa9bd','e0d9ce')),
+ ('kuzya',Design('Кузя',False,1.025,.97,.94,.87,1.02,1.15,.94,1.04,'e1b699','61452e','curls','hoodie','667650','465066','c1c7b1')),
+ ('yura',Design('Юра',False,1.00,1.17,1.22,1.28,1.13,.91,1.10,.96,'cf9e80','74543d','buzz','tee','c4bcb0','41434a','dedbd4',False,.48)),
+ ('vityok',Design('Витёк',False,1.015,1.02,1.00,1.15,.90,1.20,.88,.92,'d4aa8e','292426','contact-fade','track-stripes','292c34','30343d','f2f1e9',False,.68)),
+ ('vanya',Design('Ваня',False,1.085,1.04,.91,.80,.92,.87,1.12,1.10,'e5bfa6','42332b','contact-shortpart','track','70454a','415674','c3b8b2')),
+ ('alisa',Design('Алиса',True,1.00,1.00,1.12,1.12,1.24,.88,1.15,.98,'e5bca4','623027','waves','sweatshirt','b9a2c2','8fa9bd','e0d9ce')),
  ('alinaMom',None), # Preserve the approved model byte-for-byte; never resculpt.
- ('ksyusha',Design('Ксюша',True,1.035,.93,.91,.89,1.02,1.12,.96,1.03,'edc7ae','9b704d','straight','bomber','66829c','656c71','a9bdc9')),
- ('sonya',Design('Соня',True,.98,1.02,1.09,1.07,1.13,.91,1.05,1.05,'e4b89c','503d32','pony','rollneck','b89883','526479','d9c2ad')),
+ ('ksyusha',Design('Ксюша',True,1.045,.90,.87,.79,.91,1.16,.90,1.08,'efcbb4','c2a371','straight','bomber','66829c','656c71','a9bdc9')),
+ ('sonya',Design('Соня',True,.965,1.03,1.18,1.20,1.10,1.01,1.05,.94,'d9ab91','302724','bun','rollneck','b89883','526479','d9c2ad')),
 )
 
 def export_contact(path):
@@ -74,6 +74,13 @@ def main():
             original=HERE.parent.parent/'src/assets/neighbors/neighbor-01.glb'
             assert hashlib.sha256(original.read_bytes()).hexdigest()=='99d12cfba7d61d19a431b7b8f12807e9f19ee6fbfedeea6189b0009b6f68ad67'
             shutil.copyfile(original,args.output_dir/(id+'.glb'))
+            # Import for preview only; the approved GLB is never re-exported.
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            if bpy.context.scene.world is None:
+                bpy.context.scene.world=bpy.data.worlds.new('Studio')
+            bpy.ops.import_scene.gltf(filepath=str(original.resolve()))
+            preview((args.preview_dir/(id+'-full.png')).resolve(),(0,0,.94),(2.1,-6,2.4),2.32)
+            preview((args.preview_dir/(id+'-face.png')).resolve(),(0,0,1.70),(0,-5,1.85),.62)
             print('CONTACT_ART_PRESERVED',id,flush=True)
             continue
         assert not design.glasses
@@ -90,7 +97,7 @@ def main():
         bpy.context.view_layer.objects.active=rig
         export_contact((args.output_dir/(id+'.glb')).resolve())
         height=model.portrait.height
-        preview((args.preview_dir/(id+'-full.png')).resolve(),(0,0,height*.55),(2.1,-6,2.4),height*1.35)
+        preview((args.preview_dir/(id+'-full.png')).resolve(),(0,0,height*.55),((5.5 if id=='vityok' else 2.1),-6,2.4),height*1.35)
         preview((args.preview_dir/(id+'-face.png')).resolve(),(0,0,height),(0,-5,height+.15),.62)
         print('CONTACT_ART_OK',id,flush=True)
 

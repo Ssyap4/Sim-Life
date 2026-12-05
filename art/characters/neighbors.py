@@ -124,8 +124,8 @@ class IndividualPortrait(Portrait):
         mesh=Mesh('Styled hair','Neighbor hair',.69)
         rings=[]
         styles=('bob','waves','straight','braid','ringlets')
-        height={'buzz':.009,'grey':.017,'undercut':.032,'swept':.053,'curls':.043,'sidepart':.053}.get(mode,.026)
-        part={'bob':-.44,'pony':.22,'waves':.05,'sidepart':.69,'undercut':-.73}.get(mode,.19)
+        height={'buzz':.009,'grey':.017,'undercut':.032,'swept':.053,'curls':.043,'sidepart':.053,'contact-fade':.047,'contact-shortpart':.018}.get(mode,.026)
+        part={'bob':-.44,'pony':.22,'waves':.05,'sidepart':.69,'undercut':-.73,'contact-fade':-.85,'contact-shortpart':1.12}.get(mode,.19)
         for t in steps(16):
             ring=[]
             for u in steps(44):
@@ -139,8 +139,24 @@ class IndividualPortrait(Portrait):
                 ridge=(.5+.5*cos(a*14+t*13+2.1*sin(a+part-t*2)))**3
                 bulk=.004+(.011+.006*ridge)*sin(t*pi)**.54
                 quiff=height*sin(t*pi)*(front*.62+.38)*(1+(.33*sin(a+part)))
-                ring.append(((sin(a)*(rx+bulk)+.017*sin(part)*front*sin(pi*t),self.height+y+quiff+.017*t,
-                            z0+cos(a)*(rz+bulk)+quiff*.31),blend(dark,light,.27+.43*ridge+.12*t),HEAD,(u,t)))
+                if self.index>=14 and mode=='buzz':
+                    bulk=.002+(.002+.001*ridge)*sin(t*pi)
+                    quiff*=.20
+                if mode=='contact-fade':
+                    bulk*=.30+.70*ramp(.15,.55,t)
+                    quiff*=.38+.62*front
+                if mode=='contact-shortpart':
+                    bulk*=.62
+                    quiff*=.55+.45*max(0,sin(a+part))
+                pigment=blend(dark,light,.27+.43*ridge+.12*t)
+                lift=.017*t
+                if self.index>=14 and mode=='buzz':
+                    lift=.003*t
+                    pigment=blend(base,self.base,.34+.14*(1-t))
+                if mode=='contact-fade':
+                    pigment=blend(pigment,self.base,.58*(1-ramp(.0,.45,t))*(1-front*.65))
+                ring.append(((sin(a)*(rx+bulk)+.017*sin(part)*front*sin(pi*t),self.height+y+quiff+lift,
+                            z0+cos(a)*(rz+bulk)+quiff*.31),pigment,HEAD,(u,t)))
             rings.append(ring)
         mesh.grid(rings)
         mesh.faces.append(tuple(range(len(mesh.points)-len(rings[-1]),len(mesh.points))))
@@ -156,6 +172,7 @@ class IndividualPortrait(Portrait):
             mesh.cord(path,blend(base,light,.28+.14*sin(a*2)),skin('Hair','Head',.69),sides=7,thickness=.69)
         if mode in ('bob','waves','straight','ringlets'):
             length={'bob':.279,'waves':.503,'straight':.46,'ringlets':.332}[mode]
+            if self.index>=14: length*=1.22 if mode=='straight' else .88 if mode=='waves' else 1
             wav={'bob':.007,'waves':.030,'straight':.008,'ringlets':.038}[mode]
             for n in range(23 if mode=='ringlets' else 17):
                 a=.87+n*(2*pi-1.78)/(22 if mode=='ringlets' else 16)

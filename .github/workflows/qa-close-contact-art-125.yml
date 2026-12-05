@@ -13,7 +13,7 @@ jobs:
       - uses: actions/checkout@v4
       - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends blender xvfb xauth python3-numpy
       - run: xvfb-run -a blender --background --threads 2 --python-exit-code 1 --python art/characters/close_contacts125.py -- --output-dir /tmp/contact-art-125/models --preview-dir /tmp/contact-art-125/previews
-      - run: test "$(find /tmp/contact-art-125/models -name '*.glb' | wc -l)" -eq 8 && test "$(find /tmp/contact-art-125/previews -name '*.png' | wc -l)" -eq 14
+      - run: test "$(find /tmp/contact-art-125/models -name '*.glb' | wc -l)" -eq 8 && test "$(find /tmp/contact-art-125/previews -name '*.png' | wc -l)" -eq 16
       - uses: actions/upload-artifact@v4
         if: always()
         with:
