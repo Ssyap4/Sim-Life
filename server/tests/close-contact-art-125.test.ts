@@ -1,3 +1,6 @@
+import {badmintonPlayer} from '../../src/shared/badminton';
+import {startOutingBadminton} from '../../src/shared/guestOutings125';
+import {approachFor,stationById} from '../../src/shared/locations';
 import {applyGuestOuting,advanceGuestOuting,outingVisualPose} from '../../src/shared/guestOutings125';
 import type {GuestVisit} from '../../src/shared/guestVisits125';
 import test from 'node:test';
@@ -117,5 +120,21 @@ test('park bench feet remain grounded for every approved contact model',async()=
   const v:GuestVisit={contact:id,host:o.role,slot:0,phase:'visiting',route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt};
   for(let i=0;i<5;i++){crowd.updateCourier(at+i*.1,null);crowd.updateGuests(at+i*.1,[v],undefined,()=>outingVisualPose(o,at+i*.1));const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);assert.equal(t.seated,1);assert.ok(Math.abs(t.hip![1]-.673)<.025,id+' bench contact');for(const h of t.footHeights!)assert.ok(Math.abs(h-.079)<.025,id+' ankle '+h);}
   crowd.updateGuests(at+2,[]);
+ }
+});
+
+test('guest badminton racket stays in reach across the seven friend rigs and disappears after a match',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
+  const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));
+  crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
+  const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:id,place:'park'});assert.ok(r.ok);
+  const a=r.state,o=a.guestVisits!.outing!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);a.world.places.alina='park';Object.assign(a.characters.alina,approachFor(stationById('park',o.station)!,'alina'),{pose:'sit'});
+  const m=applyGuestOuting(a,'alina',{type:'guest_outing_move',contact:id,station:'park-badminton'});assert.ok(m.ok);
+  const b=m.state,v=m.state.guestVisits!.outing!;b.clock=clockAt(v.arriveAt+2);advanceGuestOuting(b,['alina']);Object.assign(b.characters.alina,approachFor(stationById('park',v.station)!,'alina'),{pose:'idle'});
+  assert.ok(startOutingBadminton(b,'alina',1));const match=v.badminton!;
+  const g:GuestVisit={contact:id,host:'alina',slot:0,phase:'visiting',route:v.route,startAt:v.startAt,arriveAt:v.arriveAt,endAt:v.endAt};
+  for(let t=0;t<45;t+=.25){const at=match.startedAt+t*.5,f=badmintonPlayer('vlad',t,match.winner);crowd.updateCourier(at,null);crowd.updateGuests(at,[g],undefined,()=>outingVisualPose(v,at),undefined,undefined,f);const p=crowd.guestTelemetry([g])[0];assert.ok(p.racket&&p.visible);assert.ok(p.racketGap!<.035,id+' wrist gap '+p.racketGap);}
+  delete v.badminton;crowd.updateGuests(match.until,[g],undefined,()=>outingVisualPose(v,match.until));assert.equal(crowd.guestTelemetry([g])[0].racket,false);crowd.updateGuests(match.until,[]);
  }
 });

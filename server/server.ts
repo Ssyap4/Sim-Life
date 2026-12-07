@@ -1,4 +1,4 @@
-import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady} from '../src/shared/guestOutings125';
+import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady,startOutingBadminton,finishOutingBadminton,guestOuting} from '../src/shared/guestOutings125';
 import {creditFamilyCare} from '../src/shared/relationshipBond';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {feederModel} from '../src/shared/petFeeders';
@@ -925,6 +925,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     pauseTimers.clear(task.timer);
     if(task.spaTimer)pauseTimers.clear(task.spaTimer);
     running.delete(role);
+    if(guestOuting(state)?.badminton?.taskId===task.id){finishOutingBadminton(state,role,task.id,false);state.revision++;all({type:'snapshot',state});}
     if(task.waitingArrival&&task.gardenWalk){
       const {route,started}=task.gardenWalk;
       Object.assign(state.characters[role],sampleWalk(route,(pauseTimers.now()-started)/1000*HOME_WALK_SPEED).from,{pose:'idle'});
@@ -953,6 +954,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     return [...running.values()].some(t=>t.plan.command.type==='sleep_approach'?site.key===(t.plan.command.bed==='starter'?'starter:bed':'placed:'+t.plan.command.bed):t.plan.command.type==='act'&&['bedSleep','bedNap','bedMake','bedStretch'].includes(t.plan.command.actionId)&&site.key==='starter:bed');
   }
   const beginTask = (role: CharacterId, socket: WebSocket, plan: TaskPlan, automatic = false): void => {
+    if(plan.command.type==='local_activity'&&outingSeatReserved(state,role,state.world.places[role],plan.command.station)){if(!automatic)packet(socket,{type:'error',reason:'Место занято другом'});return;}
     if(spaPair&&!plan.spaPaired){if(!automatic)packet(socket,{type:'error',reason:'Сначала заверши совместную программу SPA'});return;}
     if (usesHomeSession(plan.command)&&!(automatic&&plan.command.type==='local_activity'&&resortRestRefreshment(plan.command.action))) {
       homeTasks.start([role], plan, socket, automatic);
@@ -1005,6 +1007,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const snowApproach=snowCommand&&applyWorld(state,role,{type:'approach',place:'snow-valley',station:snowCommand.station},active.has(otherRole(role)));
     if(snowApproach&&!snowApproach.ok){packet(socket,{type:'error',reason:snowApproach.reason});return;}
     const snowTarget=snowApproach?.ok?snowApproach.state.characters[role]:undefined;
+    const outing=guestOuting(state);if(plan.command.type==='local_activity'&&plan.command.action==='badminton'&&outing?.role===role&&outing.place==='park'&&outing.station==='park-badminton'&&!outingJoinReady(state,role,'park-badminton','badminton')){if(!automatic)packet(socket,{type:'error',reason:'Друг ещё не готов или времени на матч недостаточно'});return;}
     const outingApproach=plan.command.type==='local_activity'&&outingJoinReady(state,role,plan.command.station,plan.command.action)?applyWorld(state,role,{type:'approach',place:'park',station:plan.command.station},active.has(otherRole(role))):undefined;
     if(outingApproach&&!outingApproach.ok){if(!automatic)packet(socket,{type:'error',reason:outingApproach.reason});return;}
     const validation = seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,true):snowCommand&&isSnowAction(snowCommand.action)?
@@ -1064,6 +1067,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const snowArrivalMs=snowRoute?1000*pathLengthForTalk(snowRoute)/HOME_WALK_SPEED:0;
     const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
     const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
+    const guestBadminton=outingApproach?.ok&&plan.command.type==='local_activity'&&plan.command.action==='badminton';
     const outingRoute=outingApproach?.ok?{from:{x:position.x,z:position.z},path:outingApproach.path??[]}:undefined;
     const outingTarget=outingApproach?.ok?outingApproach.state.characters[role]:undefined;
     const outingArrivalMs=outingRoute?1000*pathLengthForTalk(outingRoute)/HOME_WALK_SPEED*scale:0;
@@ -1087,7 +1091,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const support=current.agility?{cue:current.agility.cue,helper:current.agility.helper&&state.world.places[current.agility.helper]==='park'?current.agility.helper:undefined}:undefined;
       const bedRoutine=state.pets.verdell.routine;
       const result = salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity?{ok:false as const,reason:'Запись клиентки изменилась — начни этап заново'}:seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,false,seaRun):snowCommand&&isSnowAction(snowCommand.action)?snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget):assisted&&(!bedRoutine?.dogBed?.assisted||bedRoutine.dogBed.awaitingPlacement)?{ok:false as const,reason:'Верделл не оказался на кровати'}:evaluateTask(state, role, plan.command,false,support);
+      if(guestBadminton&&guestOuting(state)?.badminton?.taskId!==id){all({type:'task_ended',role,taskId:id,outcome:'cancelled',message:'Встреча завершена'});return;}
       if (!result.ok) {
+        if(guestBadminton){finishOutingBadminton(state,role,id,false);state.revision++;all({type:'snapshot',state});}
         const skipSauna=plan.coached&&plan.command.type==='local_activity'&&plan.command.action==='fitnessSauna';
         if((plan.fitnessProgram&&!skipSauna)||plan.spaProgram)clearQueue(role);
         if(skipSauna)setTimeout(()=>startNextQueued(role),0);
@@ -1109,6 +1115,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       recordCompletedActivity(result.state,role,plan.command);
       recordDailyCompletion(result.state,role,plan.command);
       result.message+=fulfillWish(result.state,role,wish,state);
+      if(guestBadminton){const outcome=finishOutingBadminton(result.state,role,id,true);if(outcome)result.message+=' · '+outcome;}
       if(tubeRun)result.message+=' · '+snowTubeResult(role,tubeRun);
       if(snowMatch)result.message+=' · Победитель: '+consoleMatchWinner(snowMatch);
       if(current.snow?.hits.size)result.message+=' · Точность '+current.snow.hits.size+'/3';
@@ -1155,6 +1162,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         Object.assign(state.characters[role],{x:gatedTarget.x,z:gatedTarget.z,pose:'idle'});
       }
+      if(guestBadminton){if(!startOutingBadminton(state,role,id)){stopTask(role,'Друг уже не готов к игре');return;}state.revision++;try{files.save(state);}catch{stopTask(role,'Не удалось сохранить матч');return;}all({type:'snapshot',state});}
       pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.sea)task.sea.started=pauseTimers.now();if(task.snow)task.snow.started=pauseTimers.now();if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
     // a known station and a conservative route arrival estimate, never the old spawn.
