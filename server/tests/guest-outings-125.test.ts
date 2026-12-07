@@ -104,3 +104,14 @@ test('arena meeting preserves travel restrictions and validates consent, price a
  finishOutingHockey(b,'alina',1,false);assert.equal(b.money,100000);assert.equal(o.venueMatch,undefined);
  const end=applyGuestOuting(b,'alina',{type:'guest_outing_end',contact:'alisa'});assert.ok(end.ok);assert.ok(validGuestVisits(end.state.guestVisits));
 });
+
+test('arena billiards transfer reserves both tables, keeps deadline and requires correct payment consent',()=>{
+ const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
+ const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'venue'});assert.ok(r.ok);const a=r.state,o=a.guestVisits!.outing!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);
+ const command={type:'guest_outing_move',contact:'alisa',station:'venue-billiards'};
+ assert.equal(applyGuestOuting(a,'vlad',command).ok,false);
+ const m=applyGuestOuting(a,'alina',command);assert.ok(m.ok,m.ok?'':m.reason);const b=m.state,v=b.guestVisits!.outing!;assert.equal(v.endAt,o.endAt);assert.ok(validGuestVisits(b.guestVisits));assert.ok(outingSeatReserved(b,'vlad','venue','venue-hockey'));assert.ok(outingSeatReserved(b,'vlad','venue','venue-billiards'));assert.equal(b.money,100000);
+ b.clock=clockAt(v.arriveAt+2);advanceGuestOuting(b,['alina']);assert.equal(outingSeatReserved(b,'vlad','venue','venue-hockey'),false);Object.assign(b.characters.alina,approachFor(stationById('venue',v.station)!,'alina'),{pose:'idle'});
+ assert.equal(planTask({type:'local_activity',action:'guestVenueBilliards',station:'venue-billiards',confirmedPrice:650}),null);assert.equal(planTask({type:'local_activity',action:'guestVenueHockey',station:'venue-billiards',confirmedPrice:850}),null);
+ assert.ok(planTask({type:'local_activity',action:'guestVenueBilliards',station:'venue-billiards',confirmedPrice:850}));assert.ok(startOutingHockey(b,'alina',1));assert.ok(validGuestVisits(b.guestVisits));assert.equal(applyGuestOuting(b,'alina',{...command,station:'venue-hockey'}).ok,false);finishOutingHockey(b,'alina',1,false);assert.equal(b.money,100000);
+});

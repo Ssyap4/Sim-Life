@@ -153,3 +153,16 @@ test('arena hockey paddle remains reachable for invited friends',async()=>{
   crowd.updateGuests(match.until,[]);
  }
 });
+
+test('arena billiards cue reaches hand on all seven friend rigs and clears between turns',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
+  const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
+  const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
+  const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:id,place:'venue'});assert.ok(r.ok,r.ok?'':r.reason);
+  let a=r.state;const old=a.guestVisits!.outing!;a.clock=clockAt(old.arriveAt+2);advanceGuestOuting(a,['alina']);const moved=applyGuestOuting(a,'alina',{type:'guest_outing_move',contact:id,station:'venue-billiards'});assert.ok(moved.ok);a=moved.state;const o=a.guestVisits!.outing!,station=stationById('venue',o.station)!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);Object.assign(a.characters.alina,approachFor(station,'alina'),{pose:'idle'});assert.ok(startOutingHockey(a,'alina',1));const match=o.venueMatch!;
+  const g:GuestVisit={contact:id,host:'alina',slot:0,phase:'visiting',route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt};
+  for(let t=0;t<10;t+=.25){const at=match.startedAt+t*.5,f=venueHandFrame('venueBilliards','vlad',t,match.match);crowd.updateCourier(at,null);crowd.updateGuests(at,[g],undefined,()=>outingVisualPose(o,at),undefined,undefined,undefined,undefined,{goal:new THREE.Vector3(station.center.x+f.x,f.y,station.center.z+f.z),center:new THREE.Vector3(station.center.x,.94,station.center.z),reach:f.reach});const p=crowd.guestTelemetry([g])[0];assert.ok(p.visible);assert.equal(p.cue,f.reach);if(f.reach)assert.ok(p.cueGap!<.035,id+' cue gap '+p.cueGap);}
+  crowd.updateGuests(match.until,[]);
+ }
+});

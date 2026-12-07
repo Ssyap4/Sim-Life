@@ -1,3 +1,4 @@
+import {outingVenueGame,outingVenueAction} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
 import {isCloseContactId} from '../src/shared/closeContacts125';
 import {guestConsoleReady,guestKitchenCanCook,guestHookahReady} from '../src/shared/guestVisits125';
@@ -162,7 +163,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     }
     if (!own(localLabels, command.action)) return null;
     const action = command.action as LocalActivity;
-    if(action==='guestVenueHockey'){const d=VENUE_GAMES.venueHockey;if(command.station!=='venue-hockey'||command.confirmedPrice!==d.price)return null;return {command:{type:'local_activity',station:command.station,action,confirmedPrice:d.price},label:localLabels[action],durationMs:d.seconds*1000,resource:'venue:venueHockey'};}
+    if(action==='guestVenueHockey'||action==='guestVenueBilliards'){const g=outingVenueGame(command.station);if(!g||action!==outingVenueAction(command.station))return null;const d=VENUE_GAMES[g];if(command.confirmedPrice!==d.price)return null;return {command:{type:'local_activity',station:command.station,action,confirmedPrice:d.price},label:localLabels[action],durationMs:d.seconds*1000,resource:'venue:'+g};}
     if(isSnowAction(action)){const d=snowActivity(action);if(command.station!==snowStation(d.facility))return null;return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:snowResource(action)};}
     if(isResortAction(action)){const d=RESORT_ACTIONS[action],s=stationById('resort',command.station);if(s?.action.kind!=='resort'||s.action.facility!==d.facility||d.media&&!resortMedia(d.media)?.solo)return null;return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:isResortCraft(action)?'resort-craft':d.facility==='pets'?'resort-pets':d.media?'resort-tv':d.cook?'resort-grill':d.facility==='bath'||d.facility==='indoorBath'||d.facility==='shower'||d.facility==='toilet'?s.id:null};}
     if(isLakeLeisureAction(action)){const station=stationById('lake',command.station);if(station?.action.kind!=='lake'||station.action.facility!==LAKE_LEISURE[action].facility)return null;return {command:{type:'local_activity',station:command.station,action},label:LAKE_LEISURE[action].name,durationMs:LAKE_LEISURE[action].seconds*1000,resource:action.startsWith('lakeDog')?'pet:verdell':null};}

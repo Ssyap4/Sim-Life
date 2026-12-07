@@ -249,7 +249,7 @@ export class Actor {
   private partnerGesture: { motion:PairMotion; leads:boolean; target?:THREE.Vector3; partner?:Actor; time:number }|null=null;
   private activity: 'cook' | 'eat' | Exclude<PetAction, 'buyFood'> | DomesticMotion | null = null;
   private activityTime = 0;
-  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch};
+  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean};
   private venueProp?:THREE.Group;
   private fishing?:FishingProp;
   private resortPaddle?:THREE.Group;
@@ -364,7 +364,7 @@ export class Actor {
     props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
   }
   private clearVenueProp(){this.campServing?.removeFromParent();this.campServing=undefined;this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
-  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch){this.venueFrame={game,center,t,match};}
+  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false){this.venueFrame={game,center,t,match,guest};if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;
@@ -1736,7 +1736,7 @@ export class Actor {
           rightY=-.48+.38*swing;rightZ=.15+.42*swing;leftY=-.42;leftZ=.18;lean=.10+.24*swing;crouch=.045*swing;break;
         }
         case 'venueHockey':{
-          const beat=Math.sin(a*3.3+(this.id==='alina'?Math.PI:0));lean=.22;rightY=-.38;rightZ=.42+.10*beat;leftY=-.43;leftZ=.29;gaze=.30;break;
+          const beat=Math.sin(a*3.3+(this.id==='alina'?Math.PI:0));lean=this.venueFrame?.guest?.54:.22;rightY=-.38;rightZ=.42+.10*beat;leftY=-.43;leftZ=.29;gaze=.30;break;
         }
         case 'venueCards':case 'venueJenga':{
           const cycle=(a+(this.id==='alina'?4.5:0))%9,p=cycle%4.5,reach=cycle<4.5?Math.sin(Math.PI*Math.min(1,p/2.2)):0;
@@ -2453,7 +2453,7 @@ export class Actor {
     } else if(this.venueFrame&&this.activity&&['venueCue','venueHockey','venueCards','venueJenga','venueBowl'].includes(this.activity)){
       const f=this.venueFrame,frame=venueHandFrame(f.game,this.id,f.t,f.match);
       const target=new THREE.Vector3(f.center.x+frame.x,frame.y,f.center.z+frame.z);
-      if(frame.reach){this.reach(1,target,alpha);this.aimHand(1,this.handDirection.set(0,-.22,1).applyAxisAngle(up,this.root.rotation.y),alpha);}
+      if(frame.reach){const k=f.guest?1:alpha;this.reach(1,target,k);this.aimHand(1,this.handDirection.set(0,-.22,1).applyAxisAngle(up,this.root.rotation.y),k);}
       if(this.venueProp&&(this.activity==='venueCards'||this.activity==='venueBowl'))this.venueProp.visible=frame.reach;
       if(this.activity==='venueCue'&&this.venueProp){this.venueProp.visible=frame.reach;const toward=new THREE.Vector3(f.center.x,.94,f.center.z).sub(target).normalize();this.rig.wrists[1].getWorldQuaternion(this.parentRotation).invert();this.venueProp.quaternion.setFromUnitVectors(forwardAxis,toward.applyQuaternion(this.parentRotation));}
     } else if (typing) {
