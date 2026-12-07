@@ -26,7 +26,11 @@ try{
  async function navigate(path,ready){await send('Page.navigate',{url:'http://127.0.0.1:19196/'+path});await sleep(350);for(let i=0;i<100;i++){if(await ev(ready))return;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}throw Error('Ready timeout '+path)}
  async function capture(name){const shot=await send('Page.captureScreenshot',{format:'jpeg',quality:78});writeFileSync(join(out,name+'.jpg'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);}
  await navigate('qa-world-126.html',"typeof window.drawRide==='function'");
- if(process.argv.includes('--district')){
+ if(process.argv.includes('--atmosphere')){
+ console.log('ROAD CALLS',await ev("window.drawRide('lake','home',undefined,720,.58)"));await capture('forest-day');
+ console.log('ROAD CALLS',await ev("window.drawRide('sea-breeze','home',undefined,1120,.50)"));await capture('coast-evening');
+ console.log('ROAD CALLS',await ev("window.drawRide('market','home','mini',1260,.58)"));await capture('mini-night');
+ }else if(process.argv.includes('--district')){
  console.log('ROAD CALLS',await ev("window.drawRide('market','home',undefined,720,.58)"));await capture('district-road');
  console.log('FACADE CALLS',await ev("window.drawFacade('clothing',.65)"));await capture('boutique-facade');
  console.log('FACADE CALLS',await ev("window.drawFacade('electronics',-.55)"));await capture('electronics-facade');

@@ -5,7 +5,7 @@ import {DISTRICT_SITES} from '../../src/shared/district';
 import assert from 'node:assert/strict';
 import {rideLandscape,rideDuration} from '../../src/shared/carRide';
 import {weatherAt} from '../../src/shared/weather';
-import {CarRideScene} from '../../src/game/CarRideScene';
+import {CarRideScene,rideCameraPose} from '../../src/game/CarRideScene';
 import {initialState} from '../../src/shared/protocol';
 import {currentWardrobePieces,defaultWardrobe,validWardrobe} from '../../src/shared/previewWardrobe';
 
@@ -27,6 +27,8 @@ test('cached road scene clears destination scenery between successive trips',()=
   assert.equal(coast.visible,to==='sea-breeze');
   scene.scene.traverse(o=>{
    if(o.name==='ride-winter-caps')assert.equal(o.visible,to==='snow-valley');
+   if(o.name==='ride-forest-detail')assert.equal(o.visible,to==='lake');
+   if(o.name==='ride-coast-detail')assert.equal(o.visible,to==='sea-breeze');
    if(o.name==='ride-coast-rail')assert.equal(o.visible,to==='sea-breeze');
    if(o.name==='roadside-house')assert.equal(o.visible,to==='market');
    if(o.name==='roadside-forest')assert.equal(o.visible,to==='snow-valley'||to==='lake');
@@ -69,4 +71,48 @@ test('district side facades remain attached to existing shells and preserve park
    assert.ok(Number.isFinite(bounds.min.x)&&Number.isFinite(bounds.max.z));
   }
  }
+});
+
+test('camera easing is deterministic, smooth at ends, and respects reduced motion',()=>{
+ for(const a of [.35,.46,.8,1.8])for(const mini of [false,true]){
+  const start=rideCameraPose(0,a,false,mini),end=rideCameraPose(1,a,false,mini);
+  assert.ok(Math.abs(rideCameraPose(.001,a,false,mini).angle-start.angle)<.00001);
+  assert.ok(Math.abs(rideCameraPose(.999,a,false,mini).angle-end.angle)<.00001);
+  let last=start.angle;
+  for(let n=0;n<=100;n++){
+   const p=n/100,pose=rideCameraPose(p,a,false,mini);
+   assert.ok(pose.angle<=last+1e-10);last=pose.angle;
+   assert.deepEqual(rideCameraPose(p,a,true,mini),rideCameraPose(0,a,true,mini));
+  }
+ }
+});
+test('both cars remain inside portrait camera framing throughout the orbit',()=>{
+ const scene=new CarRideScene();
+ for(const vehicle of [undefined,'mini'] as const)for(const aspect of [.35,.46,.75]){
+  const ride={from:'home',to:'market',startedAt:1000,endsAt:7000,vehicle} as const;
+  for(let n=0;n<=20;n++){
+   scene.frame(ride,{day:10,minute:720},aspect,1000+n*300);
+   scene.scene.updateMatrixWorld(true);scene.camera.updateMatrixWorld(true);
+   const car=scene.scene.children.find(o=>o.visible&&o.children.some(c=>c.name==='travel-wheel'))!;
+   assert.ok(car);
+   const bounds=new THREE.Box3().setFromObject(car);
+   for(const x of [bounds.min.x,bounds.max.x])for(const y of [bounds.min.y,bounds.max.y])for(const z of [bounds.min.z,bounds.max.z]){
+    const q=new THREE.Vector3(x,y,z).project(scene.camera);
+    assert.ok(Math.abs(q.x)<.99&&Math.abs(q.y)<.99,'Car outside frame '+vehicle+' '+aspect+' '+n+' '+q.toArray());
+   }
+  }
+ }
+});
+
+test('night lights and atmosphere reset to clear daylight on a cached scene',()=>{
+ const scene=new CarRideScene(),day=Array.from({length:1000},(_,i)=>i+1).find(day=>weatherAt({day,minute:720}).kind==='clear')!;
+ assert.ok(day);
+ const miniLamps:THREE.Object3D[]=[];scene.scene.traverse(o=>{if(o.name.startsWith('ride-mini-'))miniLamps.push(o);});
+ assert.equal(miniLamps.length,4);
+ scene.frame({from:'home',to:'market',startedAt:0,endsAt:6000,vehicle:'mini'},{day,minute:1260},.46,2000);
+ assert.ok(miniLamps.every(o=>o.visible));
+ scene.frame({from:'market',to:'home',startedAt:10000,endsAt:16000,vehicle:'mini'},{day,minute:720},.46,12000);
+ assert.ok(miniLamps.every(o=>!o.visible));
+ assert.equal(scene.scene.getObjectByName('ride-sunset')?.visible,false);
+ assert.equal(scene.scene.children.filter(o=>o instanceof THREE.SpotLight).length,2);
 });

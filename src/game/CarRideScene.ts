@@ -7,6 +7,15 @@ import type {GameClock} from '../shared/life';
 import type {CarRide} from '../shared/carRide';
 import {rideProgress,rideLandscape} from '../shared/carRide';
 
+/** Deterministic cinematic easing: independent of render FPS and network arrival. */
+export function rideCameraPose(progress:number,aspect:number,reduced=false,mini=false){
+  const p=THREE.MathUtils.clamp(progress,0,1),a=Math.max(.35,aspect);
+  const smooth=p*p*p*(p*(p*6-15)+10);
+  const angle=reduced?-.42:-.42-2.05*smooth;
+  const distance=Math.max(9.8,6.65/(2*Math.tan(53*Math.PI/360)*a))*(mini?.90:1);
+  return {angle,distance,height:reduced?4.8:4.8+.52*Math.sin(Math.PI*p)**2,aspect:a,targetY:mini?.89:1.05};
+}
+
 /** Single cached lightweight scene, rendered by the game's existing WebGL renderer. */
 export class CarRideScene {
   readonly scene=new THREE.Scene();
@@ -14,6 +23,12 @@ export class CarRideScene {
   private readonly car=buildFamilyCar(true);
   private readonly mini=buildMiniCooper(true);
   private readonly headlamps:THREE.SpotLight[]=[];
+  private readonly miniLights:THREE.Mesh[]=[];
+  private readonly forestDetails:THREE.Group[]=[];
+  private readonly coastDetails:THREE.Group[]=[];
+  private readonly sunsetDisc:THREE.Mesh;
+  private readonly skyDome:THREE.Mesh;
+  private readonly skyMaterial:THREE.ShaderMaterial;
   private readonly ground=new THREE.MeshStandardMaterial({color:0x829c64});
   private readonly road=new THREE.MeshStandardMaterial({color:0x525b62});
   private readonly verge=new THREE.MeshStandardMaterial({color:0xb8aa8e});
@@ -42,6 +57,18 @@ export class CarRideScene {
   constructor(){
     const scene=this.scene;
     scene.add(this.ambient,this.sun);this.sun.position.set(-12,20,-8);
+    // Shared 32x32 radial falloff for all decorative lamp pools: 4 KB,
+    // no actual additional lights or per-frame texture writes.
+    const falloff=new Uint8Array(32*32*4);
+    for(let y=0;y<32;y++)for(let x=0;x<32;x++){
+      const i=(y*32+x)*4,r=Math.hypot((x-15.5)/15.5,(y-15.5)/15.5);
+      falloff[i]=falloff[i+1]=falloff[i+2]=255;
+      falloff[i+3]=Math.round(255*Math.max(0,1-r*r)**2);
+    }
+    const glowTexture=new THREE.DataTexture(falloff,32,32,THREE.RGBAFormat);
+    glowTexture.magFilter=glowTexture.minFilter=THREE.LinearFilter;glowTexture.needsUpdate=true;
+    this.roadGlow.map=glowTexture;
+
     const box=new THREE.BoxGeometry(1,1,1),cone=new THREE.ConeGeometry(1,1,7),sphere=new THREE.IcosahedronGeometry(1,1);
     const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.9});
     const white=mat(0xece6d6),bark=mat(0x736047),pine=mat(0x365a42),wall=mat(0xe6cfb0),roof=mat(0x805a50),metal=mat(0x677780),windowMat=this.warmWindow;
@@ -51,6 +78,18 @@ export class CarRideScene {
     const gableGeometry=new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-2.35,0),new THREE.Vector2(2.35,0),new THREE.Vector2(0,1.30)]),{depth:5.4,bevelEnabled:false});
     gableGeometry.translate(0,0,-2.7);
     const snowBand=new THREE.CylinderGeometry(.575,.945,.37,7,1,true);
+    const birch=mat(0xc9c6b8),birchMark=mat(0x736d62),fern=mat(0x68825d),sandGrass=mat(0x9b9b66);
+    // One static gradient sky, no postprocessing, textures or extra lights.
+    this.skyMaterial=new THREE.ShaderMaterial({
+      uniforms:{top:{value:new THREE.Color(0x8ac6e8)},horizon:{value:new THREE.Color(0xd5e7ee)}},
+      vertexShader:'varying vec3 vDir; void main(){vDir=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0);}',
+      fragmentShader:'varying vec3 vDir; uniform vec3 top; uniform vec3 horizon; void main(){float h=smoothstep(0.0,0.65,normalize(vDir).y);gl_FragColor=vec4(mix(horizon,top,h),1.0);\n#include <colorspace_fragment>\n}',
+      side:THREE.BackSide,depthWrite:false,depthTest:false
+    });
+    this.skyDome=new THREE.Mesh(new THREE.SphereGeometry(105,16,8),this.skyMaterial);
+    this.skyDome.name='ride-sky';this.skyDome.renderOrder=-100;this.skyDome.frustumCulled=false;scene.add(this.skyDome);
+    this.sunsetDisc=new THREE.Mesh(new THREE.SphereGeometry(2.4,12,8),new THREE.MeshBasicMaterial({color:0xffe6b2,fog:false}));
+    this.sunsetDisc.name='ride-sunset';this.sunsetDisc.position.set(65,13,4);this.sunsetDisc.visible=false;scene.add(this.sunsetDisc);
     const mesh=(parent:THREE.Object3D,g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{
       const v=new THREE.Mesh(g,m);v.position.set(x,y,z);v.scale.set(w,h,d);parent.add(v);return v;
     };
@@ -82,6 +121,29 @@ export class CarRideScene {
       for(const z of [-10,-5,0,5,10])mesh(rail,box,metal,4.99,.32,z,.11,.64,.12);
       batchRigidParts(rail);
       for(const z of [-8,0,8])mesh(segment,box,white,0,.015,z,.13,.025,3.8);
+      const detail=new THREE.Group();detail.name='ride-road-detail';segment.add(detail);
+      const forestDetail=new THREE.Group();forestDetail.name='ride-forest-detail';forestDetail.visible=false;segment.add(forestDetail);this.forestDetails.push(forestDetail);
+      const coastDetail=new THREE.Group();coastDetail.name='ride-coast-detail';coastDetail.visible=false;segment.add(coastDetail);this.coastDetails.push(coastDetail);
+      // Subtle shoulder gravel and reflectors, batched by material.
+      for(const side of [-1,1]){
+        for(let j=0;j<5;j++)mesh(detail,box,stone,side*(3.92+(j%3)*.10),.004,-9+j*4.4,.22,.014,.47+(j%2)*.27);
+        if(i%2===0)mesh(detail,box,trim,side*3.79,.019,-5,.085,.025,.18);
+      }
+      // Birch grove silhouettes and fern patches alternate with existing pine clusters.
+      if(i%3!==1){
+        const bx=8.5+(i%3)*1.25,bz=-8+(i%2)*2,h=4.5+(i%3)*.45;
+        mesh(forestDetail,box,birch,bx,h*.43,bz,.18,h*.86,.18);
+        for(let k=0;k<4;k++)mesh(forestDetail,box,birchMark,bx-.094,.65+k*.78,bz,.016,.085+(k%2)*.055,.16);
+        mesh(forestDetail,sphere,this.foliage,bx,h-.5,bz,1.35,1.35,1.12);
+        mesh(forestDetail,sphere,this.foliage,bx+.65,h-.8,bz+.25,.82,.96,.80);
+      }
+      for(let j=0;j<3;j++){
+        const x=5.8+(j%2)*.8,z=-6+j*5;
+        mesh(forestDetail,sphere,fern,x,.27,z,.55,.30,.48);
+        mesh(coastDetail,cone,sandGrass,11.4+(j%2)*1.5,.20,z,.24,.40,.22);
+      }
+      if(i%3===0)mesh(coastDetail,sphere,stone,13.7,.26,7,.90,.48,.65);
+      batchRigidParts(detail);batchRigidParts(forestDetail);batchRigidParts(coastDetail);
       for(const side of [-1,1]){
         const x=side*(side===1?7.6+(i%3)*1.6:23.5+(i%3)*1.6),z=(side===1?4:-4);
         mesh(segment,box,bark,x,1.15,z,.26,2.3,.26);
@@ -202,6 +264,8 @@ export class CarRideScene {
     for(const side of [-1,1]){
       this.lights.push(mesh(this.car,box,lightMat,side*.69,1.025,2.40,.29,.12,.025));
       this.lights.push(mesh(this.car,box,rearMat,side*.865,1.07,-2.405,.11,.21,.025));
+      const miniFront=mesh(this.mini,sphere,lightMat,side*.56,.88,1.85,.150,.178,.035);miniFront.name='ride-mini-front-light';this.miniLights.push(miniFront);
+      const miniRear=mesh(this.mini,sphere,rearMat,side*.66,.82,-1.908,.088,.145,.024);miniRear.name='ride-mini-rear-light';this.miniLights.push(miniRear);
       const light=new THREE.SpotLight(0xffe6bc,40,22,.38,.72,1.5);light.position.set(1.7+side*.69,1.02,2.45);light.target.position.set(1.7+side*.45,.0,13);light.castShadow=false;scene.add(light,light.target);this.headlamps.push(light);
     }
     const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(this.drops,3));
@@ -228,23 +292,29 @@ export class CarRideScene {
       this.coast.visible=landscape==='coast';
       this.winterCaps.forEach(c=>c.visible=this.snowy);
       this.coastalRails.forEach(c=>c.visible=landscape==='coast');
+      this.forestDetails.forEach(c=>c.visible=landscape==='forest');
+      this.coastDetails.forEach(c=>c.visible=landscape==='coast');
       this.easternHills.visible=landscape!=='coast';
       this.coastalWater.color.setHex(night?0x28485f:evening?0x6f9ca7:0x438fa9);
       const cloudy=['overcast','rain','storm','fog','snow'].includes(w.kind);
-      const sky=night?0x182b48:evening?0xc7a3a0:cloudy?0xa9bbc5:0xb3d9eb;
-      this.scene.background=new THREE.Color(sky);this.scene.fog=new THREE.Fog(sky,w.kind==='fog'?9:24,w.kind==='fog'?41:110);
+      const horizon=night?0x344961:evening?0xe5b998:cloudy?0xb7c7cf:0xd5e7ee;
+      this.scene.background=new THREE.Color(horizon);this.scene.fog=new THREE.Fog(horizon,w.kind==='fog'?9:24,w.kind==='fog'?41:110);
+      this.skyMaterial.uniforms.top.value.setHex(night?0x10213c:evening?0x7994bf:cloudy?0x869ba9:0x8ac6e8);
+      this.skyMaterial.uniforms.horizon.value.setHex(horizon);
+      this.sunsetDisc.visible=evening&&!cloudy;
       this.ambient.intensity=night?1.28:cloudy?1.8:2.2;
-      this.sun.intensity=night?.7:cloudy?.65:2.3;
-      this.sun.color.setHex(night?0xa9c8ff:0xffe6c6);
+      this.sun.color.setHex(night?0xa9c8ff:evening?0xffc798:0xffe6c6);
+      this.sun.intensity=night?.7:cloudy?.65:evening?1.65:2.3;
       this.ground.color.setHex(this.snowy?0xdbe4e6:landscape==='coast'?0xb5b78a:w.season==='autumn'?0x999064:0x829c64);
       this.foliage.color.setHex(this.snowy?0x748879:w.season==='autumn'?0xb78a48:0x567b46);
       this.grass.color.setHex(this.snowy?0xcbd6d4:landscape==='coast'?0x9da774:w.season==='autumn'?0xa99a64:0x729351);
       this.hill.color.setHex(this.snowy?0xc8d4d8:w.season==='autumn'?0x99926f:0x708e70);
       this.warmWindow.emissiveIntensity=night?.48:evening?.2:0;
-      this.roadGlow.opacity=night?.13:evening?.06:0;
+      this.roadGlow.opacity=night?.29:evening?.12:0;
       this.road.color.setHex(w.kind==='rain'||w.kind==='storm'?0x3c474f:0x525b62);
       this.lamp.color.setHex(night||evening?0xffd697:0xbfc6c4);
       this.lights.forEach(l=>l.visible=night||evening||cloudy);
+      this.miniLights.forEach(l=>l.visible=night||evening||cloudy);
       this.headlamps.forEach(l=>l.visible=night||evening||w.kind==='fog'||w.kind==='rain'||w.kind==='storm');
       for(const s of this.segments)for(const child of s.children){
         if(child.name==='roadside-house')child.visible=!rural&&landscape!=='coast';
@@ -257,13 +327,10 @@ export class CarRideScene {
     for(let i=0;i<this.segments.length;i++)this.segments[i].position.z=((i*24-t*14+72)%216+216)%216-72;
     const model=mini?this.mini:this.car;model.position.y=.025+Math.sin(t*9)*.012;
     for(const child of model.children)if(child.name==='travel-wheel')child.rotation.x=t*14/(mini?.31:.43);
-    const reduced=this.reducedMotion?.matches??false;
-    const angle=reduced?-.42:-.42-2.05*(.5-.5*Math.cos(p*Math.PI));
-    const nextAspect=Math.max(.35,aspect);if(this.camera.aspect!==nextAspect){this.camera.aspect=nextAspect;this.camera.updateProjectionMatrix();}
-    // Horizontal FOV is much narrower in portrait; fit the entire SUV at every orbit angle.
-    const distance=Math.max(9.8,6.65/(2*Math.tan(53*Math.PI/360)*Math.max(.35,aspect)));
-    this.camera.position.set(1.7+Math.sin(angle)*distance,4.8+Math.sin(p*Math.PI)*.6,-Math.cos(angle)*distance);
-    this.camera.lookAt(1.7,1.05,.10);
+    const shot=rideCameraPose(p,aspect,this.reducedMotion?.matches??false,mini);
+    if(this.camera.aspect!==shot.aspect){this.camera.aspect=shot.aspect;this.camera.updateProjectionMatrix();}
+    this.camera.position.set(1.7+Math.sin(shot.angle)*shot.distance,shot.height,-Math.cos(shot.angle)*shot.distance);
+    this.camera.lookAt(1.7,shot.targetY,.10);
     if(this.precipitation.visible){
       for(let i=0;i<150;i++){this.drops[3*i]=((i*73%137)/137-.5)*17;
         this.drops[3*i+1]=((i*.713-t*(this.weather==='snow'?.8:5))%7+7)%7;
