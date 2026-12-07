@@ -179,3 +179,19 @@ test('arena extra games use actual seated and standing friend rigs',async()=>{
   crowd.updateGuests(match.until,[]);
  }
 });
+
+test('guest eviction releases owned racket geometries and permits mounting the same friend again',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/close-contacts/alisa.glb',import.meta.url));
+ for(let pass=0;pass<2;pass++){
+  crowd.mountGuest('alisa',await loader.parseAsync(Uint8Array.from(raw).buffer,''));
+  const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'park'});assert.ok(r.ok);
+  const a=r.state,o=a.guestVisits!.outing!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);a.world.places.alina='park';Object.assign(a.characters.alina,approachFor(stationById('park',o.station)!,'alina'),{pose:'sit'});
+  const m=applyGuestOuting(a,'alina',{type:'guest_outing_move',contact:'alisa',station:'park-badminton'});assert.ok(m.ok);const b=m.state,v=b.guestVisits!.outing!;b.clock=clockAt(v.arriveAt+2);advanceGuestOuting(b,['alina']);Object.assign(b.characters.alina,approachFor(stationById('park',v.station)!,'alina'),{pose:'idle'});assert.ok(startOutingBadminton(b,'alina',1));
+  const g:GuestVisit={contact:'alisa',host:'alina',slot:0,phase:'visiting',route:v.route,startAt:v.startAt,arriveAt:v.arriveAt,endAt:v.endAt};
+  const at=v.badminton!.startedAt+1;crowd.updateCourier(at,null);crowd.updateGuests(at,[g],undefined,()=>outingVisualPose(v,at),undefined,undefined,badmintonPlayer('vlad',2,v.badminton!.winner));
+  const mounted=crowd.group.children.find(c=>c.name==='Алиса');assert.ok(mounted);
+  const wrist=mounted.getObjectByName('WristR');assert.ok(wrist);const racket=wrist.children.find(c=>c instanceof THREE.Group&&Math.abs(c.position.y+.049)<.001);assert.ok(racket);
+  const owned=new Set<THREE.BufferGeometry>();racket.traverse(o=>{if(o instanceof THREE.Mesh)owned.add(o.geometry);});assert.ok(owned.size>0);let disposed=0;for(const geo of owned)geo.addEventListener('dispose',()=>disposed++);
+  crowd.updateGuests(at+1,[]);assert.equal(disposed,owned.size);assert.equal(mounted.parent,null);
+ }
+});

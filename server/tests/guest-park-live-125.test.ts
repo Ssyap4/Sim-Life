@@ -227,3 +227,30 @@ test('venue-ufc real server match charges once',async()=>{
   assert.equal(files.load().guestVisits!.outing!.venueMatch,undefined);assert.equal(files.load().money,99000);
  }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+test('ending a live arena visit cancels its task immediately without a charge',async()=>{
+ const dir=mkdtempSync(join(tmpdir(),'guest-park-live-')),files=openServerFiles(dir);
+ let s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+ s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'venue'});assert.ok(r.ok);s=r.state;
+ s.clock=clockAt(s.guestVisits!.outing!.arriveAt+2);advanceGuestOuting(s,['alina']);
+ const bench={...s.characters.alina};
+ files.save(s);
+ const target=approachFor(stationById('venue','venue-hockey')!,'alina');assert.ok(Math.hypot(target.x-bench.x,target.z-bench.z)>.64);
+ const server=await startServer({port:0,dataDir:dir,taskTimeScale:.03,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:100},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync'),q:ServerPacket[]=[];ws.on('message',m=>q.push(JSON.parse(m.toString())));
+ const send=(v:object)=>ws.send(JSON.stringify(v));
+ async function take<T extends ServerPacket['type']>(type:T,cond:(p:Extract<ServerPacket,{type:T}>)=>boolean=()=>true){
+  const end=Date.now()+10000;while(Date.now()<end){const i=q.findIndex(p=>p.type===type&&cond(p as Extract<ServerPacket,{type:T}>));if(i>=0)return q.splice(i,1)[0] as Extract<ServerPacket,{type:T}>;
+   const err=q.find(p=>p.type==='error');if(err)throw Error(JSON.stringify(err));await new Promise(r=>setTimeout(r,20));}
+  throw Error('Missing '+type+' '+JSON.stringify(q.slice(-6).map(p=>p.type==='snapshot'?{type:p.type}:p)));
+ }
+ try{
+  await once(ws,'open');send({type:'auth',role:'alina',code:files.access.alina});await take('ready');
+  send({type:'local_activity',action:'guestVenueHockey',station:'venue-hockey',confirmedPrice:650});const task=await take('task_started',p=>p.role==='alina');
+  assert.equal(task.arrivalGroup,-task.taskId);assert.ok(Math.hypot(files.load().characters.alina.x-target.x,files.load().characters.alina.z-target.z)>.64);
+  send({type:'pair_arrival',taskId:task.taskId,group:-task.taskId});await take('task_active',p=>p.taskId===task.taskId);
+  assert.equal(files.load().money,100000);send({type:'guest_outing_end',contact:'alisa'});const completed=await take('task_ended',p=>p.taskId===task.taskId);assert.equal(completed.outcome,'cancelled',completed.message);
+  await take('snapshot',p=>p.state.guestVisits?.outing?.phase==='leaving');
+  assert.equal(files.load().guestVisits!.outing!.venueMatch,undefined);assert.equal(files.load().money,100000);
+ }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});

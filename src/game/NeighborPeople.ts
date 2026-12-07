@@ -286,6 +286,12 @@ export class NeighborPeople {
 
   private dispose(entry:Entry):void {
     const model=entry.model;
+    // Only dispose per-guest allocations; ArtKit geometry and cached finishes are shared.
+    if(entry.racket){entry.racket.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});entry.racket.removeFromParent();entry.racket=undefined;}
+    if(entry.hookah){const {handle,hose,smoke}=entry.hookah;handle.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});hose.geometry.dispose();hose.material.dispose();smoke.traverse(o=>{if(o instanceof THREE.Sprite)o.material.dispose();});handle.removeFromParent();hose.removeFromParent();smoke.removeFromParent();entry.hookah=undefined;}
+    if(entry.dice){entry.dice.root.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();});entry.dice.root.removeFromParent();entry.dice=undefined;}
+    if(entry.prep){entry.prep.root.removeFromParent();entry.prep.spoon.removeFromParent();entry.prep=undefined;}
+    entry.cue?.removeFromParent();entry.cue=undefined;entry.venueHeld?.removeFromParent();entry.venueHeld=undefined;
     if(!model)return;
     const skins=model.root.getObjectsByProperty('isSkinnedMesh',true) as THREE.SkinnedMesh[];
     skins[0]?.skeleton.dispose();
@@ -433,7 +439,7 @@ export class NeighborPeople {
     rod(.017,.155,0,gripMat);rod(.019,.012,-.079,frameMat);rod(.0065,.255,.205,frameMat);
     const frame=new THREE.Mesh(new THREE.TorusGeometry(.103,.009,8,32),frameMat);frame.rotation.x=Math.PI/2;frame.scale.y=1.30;frame.position.z=.455;root.add(frame);
     for(let i=-5;i<=5;i++){const f=i/6;const a=new THREE.Mesh(new THREE.BoxGeometry(.0018,.0018,.25*Math.sqrt(1-f*f)),stringMat);a.position.set(f*.096,0,.455);root.add(a);const b=new THREE.Mesh(new THREE.BoxGeometry(.192*Math.sqrt(1-f*f),.0018,.0018),stringMat);b.position.set(0,0,.455+f*.125);root.add(b);}
-    batchRigidParts(root);root.position.set(0,-.049,.021);return root;
+    const originals=root.children.filter((o):o is THREE.Mesh=>o instanceof THREE.Mesh);batchRigidParts(root);for(const mesh of originals)if(mesh.parent!==root)mesh.geometry.dispose();root.position.set(0,-.049,.021);return root;
   }
   private poseGuestRacket(rig:NeighborRig,f:ReturnType<typeof badmintonPlayer>){
     rig.root.updateWorldMatrix(true,true);

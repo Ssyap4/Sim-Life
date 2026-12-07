@@ -46,7 +46,7 @@ try{
  try{await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_active'&&e.role==='alina'),count,{timeout:60000});}catch(e){console.log('JENGA_DIAGNOSTICS',JSON.stringify(await p.evaluate(n=>window.__qaPackets.slice(n).filter(e=>['task_started','task_ended','error','task_queue'].includes(e.type)),count)));await shot('arena-jenga-failed');throw e;}
  const match=files.load().guestVisits.outing.venueMatch;assert.ok(match);assert.equal(match.match.redLabel,'ALISA');assert.equal(files.load().money,balance);
  await p.setViewportSize({width:900,height:700});await view('guest-outing');
- await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.arena==='venueJenga'&&v.arenaReach&&v.arenaGap<.035),undefined,{timeout:30000});await sceneShot('arena-jenga-playing');
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.arena==='venueJenga'&&v.arenaReach&&v.arenaGap<.035),undefined,{timeout:30000});await sceneShot('arena-jenga-playing');await view('guest-outing-side');await sceneShot('arena-jenga-side');await view('guest-outing');
  await advance(match.startedAt+3);await sceneShot('arena-jenga-player-turn');await advance(match.startedAt+5);await sceneShot('arena-jenga-next-turn');
  await p.waitForFunction(id=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.taskId===id&&e.outcome==='completed'),match.taskId,{timeout:150000});
  await wait(()=>!files.load().guestVisits.outing.venueMatch,'match finished');assert.equal(files.load().money,balance-450);

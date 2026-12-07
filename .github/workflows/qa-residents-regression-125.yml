@@ -1,0 +1,21 @@
+name: Residents 125 final regression
+on:
+  push:
+    branches: ['feat/resident-directory-125']
+    paths: ['.github/workflows/qa-residents-regression-125.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
