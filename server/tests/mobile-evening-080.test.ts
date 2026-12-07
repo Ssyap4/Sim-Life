@@ -7,6 +7,7 @@ import {buildCottageLights} from '../../src/game/CottageLights';
 import {buildYard} from '../../src/game/YardArt';
 import {buildFurniture} from '../../src/game/InteriorArt';
 import {cube} from '../../src/game/ArtKit';
+import {HOME_VERANDA} from '../../src/shared/home';
 import {decorateHome} from '../../src/game/HomeStyling';
 import {visibleRayTarget} from '../../src/game/VisibleRayTargets';
 
@@ -72,7 +73,7 @@ test('four warm strips are one non-clickable mesh with exactly the original tria
  assert.equal(strips.length,1);const mesh=strips[0];assert.equal(mesh.geometry.index?.count,4*cube.index!.count);
  assert.equal((mesh.material as THREE.MeshBasicMaterial).color.getHex(),0xffdfac);
  const expected:number[][]=[];
- for(const [x,z,sx,sz] of [[-3.38,5.29,4.50,.028],[-3.38,8.15,4.50,.028],[-5.65,6.72,.028,2.86],[-1.11,6.72,.028,2.86]]){
+ for(const [x,z,sx,sz] of [[-3.38,HOME_VERANDA.back+.02,4.50,.028],[-3.38,HOME_VERANDA.front-.02,4.50,.028],[-5.65,HOME_VERANDA.z,.028,HOME_VERANDA.depth-.09],[-1.11,HOME_VERANDA.z,.028,HOME_VERANDA.depth-.09]]){
   const m=new THREE.Matrix4().compose(new THREE.Vector3(x,2.40,z),new THREE.Quaternion(),new THREE.Vector3(sx,.022,sz));
   const attr=cube.getAttribute('position');for(let i=0;i<attr.count;i++)expected.push(new THREE.Vector3().fromBufferAttribute(attr,i).applyMatrix4(m).toArray());
  }

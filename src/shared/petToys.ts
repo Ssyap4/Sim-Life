@@ -6,10 +6,10 @@ export type CatDirection=typeof CAT_DIRECTIONS[number];
 export type CatPlayCommand={type:'cat_play';toy:string}&({direction:CatDirection}|{point:{x:number;z:number}});
 export interface ToyProduct {manual?:ManualCatToy;id:string;pet:PetId;kind:ShopToyKind;name:string;price:number;description:string;x:number;z:number;joy:number}
 export const PET_TOYS:readonly ToyProduct[]=[
- {id:'dog-bone',pet:'verdell',kind:'bone',name:'Пищащая косточка',price:490,description:'Берёт в пасть, сжимает и грызёт.',x:-2.70,z:8.65,joy:9},
+ {id:'dog-bone',pet:'verdell',kind:'bone',name:'Пищащая косточка',price:490,description:'Берёт в пасть, сжимает и грызёт.',x:-2.70,z:9.40,joy:9},
  {id:'dog-ring',pet:'verdell',kind:'ring',name:'Резиновое кольцо',price:790,description:'Подхватывает, трясёт головой и роняет.',x:.48,z:4.43,joy:10},
  {id:'dog-puzzle',pet:'verdell',kind:'puzzle',name:'Игрушка-головоломка',price:1590,description:'Нюхает и открывает ячейки лапой.',x:7.65,z:-3.72,joy:13},
- {id:'cat-mouse',pet:'simba',kind:'mouse',name:'Мышка с хвостиком',price:290,description:'Крадётся, прыгает и ловит лапами.',x:-.25,z:1.32,joy:9},
+ {id:'cat-mouse',pet:'simba',kind:'mouse',name:'Мышка с хвостиком',price:290,description:'Крадётся, прыгает и ловит лапами.',x:0,z:1.32,joy:9},
  {id:'cat-spring',pet:'simba',kind:'spring',name:'Пружинка',price:190,description:'Бьёт лапкой, пружинка отскакивает.',x:-2.90,z:3.80,joy:8},
  {id:'cat-feather',pet:'simba',kind:'feather',name:'Перья на пружинке',price:690,description:'Следит за перьями, поднимает лапы и ловит их.',x:-6.26,z:-3.71,joy:12},
  {id:'cat-wand',pet:'simba',kind:'feather',manual:'wand',name:'Удочка с перьями',price:590,description:'Хозяин перемещает перья, Симба подкрадывается и ловит.',x:0,z:0,joy:12},

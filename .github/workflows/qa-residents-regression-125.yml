@@ -1,4 +1,5 @@
 name: Residents 125 final regression
+# Repeat acceptance after expanded-home navigation and contact UI corrections.
 on:
   push:
     branches: ['feat/resident-directory-125']

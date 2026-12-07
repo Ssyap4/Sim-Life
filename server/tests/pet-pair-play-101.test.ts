@@ -103,7 +103,7 @@ test('second round can be interrupted without rewarding either pet or changing t
  assert.equal(cat.happiness,60);assert.equal(s.pets.verdell.happiness,60);
 });
 test('optional quiet rest uses a real clear position and restores only a little energy on completion',()=>{
- const s=initialState(),p=s.pets.simba,point={x:-.25,z:1.32};
+ const s=initialState(),p=s.pets.simba,point={x:.20,z:1.32};
  Object.assign(p,{position:point,satiety:95,energy:70,bladder:95,happiness:55,bond:65,routine:{kind:'wander',target:2,startedAt:590,until:600,route:{from:point,path:[]},goal:point}});
  runPetRoutines(s,0,600,new Set(['verdell']),()=>.01,undefined,new Map(),{availableOwners:new Set()});
  assert.equal(p.routine?.event,'quietRest');assert.deepEqual(p.routine?.goal,point);

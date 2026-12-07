@@ -467,6 +467,16 @@ export class PetActor {
       !traffic.blockers.some(b=>b!==traffic.otherPet&&Math.hypot(b.x-this.root.position.x,b.z-this.root.position.z)<1.8)){
       const target=this.route[0],p=this.root.position,b=traffic.otherPet;
       if((target.x-p.x)*(b.x-p.x)+(target.z-p.z)*(b.z-p.z)<=0){waiting=false;this.stuckFor=0;this.lastProgressGap=Infinity;}
+      else if(this.rerouteCooldown<=0){
+        // A sideways obsolete corner can point back at the follower although
+        // the next clear path leads forward. Replan without dropping collision
+        // checks, and release only the pet whose fresh first step goes away.
+        this.rerouteCooldown=1.2;
+        const goal=this.route[this.route.length-1],fresh=this.failedCompanionRoute.attempt(p,goal,traffic),next=fresh?.path[0];
+        if(next&&(next.x-p.x)*(b.x-p.x)+(next.z-p.z)*(b.z-p.z)<=0){
+          this.route=fresh!.path.map(q=>new THREE.Vector3(q.x,0,q.z));waiting=false;this.stuckFor=0;this.lastProgressGap=Infinity;
+        }
+      }
     }
     if (!waiting){this.yieldingTo = null;this.failedCompanionRoute.reset();}
     // Two pets sometimes mutually wait when both had to stop for a human.

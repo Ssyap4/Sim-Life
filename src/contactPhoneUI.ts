@@ -23,10 +23,13 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
  const panel=document.createElement('section');panel.className='close-contact-phone';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
  const button=(text:string,fn:()=>void,cls='')=>{const b=el('button',text,cls);b.type='button';b.onclick=fn;return b;};
+ let renderedPage='';
+ const detailsKey=(d:Element)=>d.querySelector('summary')?.textContent??'';
  const draw=()=>{
   if(!state)return;
   const s=state,bonds=(s.closeContacts??initialCloseContacts()).bonds,inbox=contactInbox(s).items[role],unread=unreadContacts(s,role);
-  panel.replaceChildren();
+  const page=role+'|'+(selected??'')+'|'+channel,samePage=page===renderedPage,opened=new Set(samePage?Array.from(panel.querySelectorAll('details[open]')).map(detailsKey):[]);
+  renderedPage=page;panel.replaceChildren();
   if(!selected){
    panel.append(el('h3','Контакты'),el('p','Близкие люди · личные сообщения и звонки','contact-subtitle'));
    if(unread.length){const latest=unread.at(-1)!;const card=button('',()=>{selected=latest.contact;channel=latest.channel;key='';draw();},'contact-incoming-preview');card.append(el('strong',unread.length+' · '+(latest.status==='missed'?'Пропущенный звонок':latest.channel==='call'?'Входящий звонок':'Новое СМС')),el('span',contactProfile(latest.contact).name+' · '+incomingContent(latest).text));panel.append(card);}
@@ -119,6 +122,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    for(const t of topicsForContact(id,channel)){const b=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id}));b.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));b.dataset.contactTopic=t.id;options.append(b);}
    panel.append(options);history.scrollTop=history.scrollHeight;
   }
+  for(const d of panel.querySelectorAll('details'))if(opened.has(detailsKey(d)))d.open=true;
   if(panel.parentElement!==root)root.replaceChildren(panel);
  };
  return {select(id:CloseContactId,mode:ContactConversationChannel){selected=id;channel=mode;key='';draw();},reset(){selected=undefined;channel='sms';key='';},back(){if(!selected)return false;selected=undefined;key='';draw();return true;},render(s:GameState,r:CharacterId){if(role!==r){role=r;loanConfirm=undefined;outingConfirm=undefined;venueConfirm=undefined;selected=undefined;channel='sms';key='';}state=s;const next=JSON.stringify([r,selected?guestConsoleChoices(s,selected):[],s.closeContacts,selected&&contactLoan(s,selected)?.status==='offered'?s.money:undefined,s.contactMailbox,s.contactInbox,s.guestVisits,guestDrinkChoices(s),guestCoffeeChoices(s,r),guestMealChoices(s),selected?guestAlcoholChoices(s,selected):[],s.guestVisits?.items.map(v=>[guestHookahReady(s,r,v.contact),v.contact==='alinaMom'?guestKitchenRecipes(s,r):[],guestKitchenReady(s,v),guestLivingRoomReady(s,v),guestOvernightReady(s,v),guestDiceReady(s,v),guestDiceActive(v,gameMinutes(s.clock)),guestDiceRolling(v,gameMinutes(s.clock)),guestDrinking(v,gameMinutes(s.clock)),guestEating(v,gameMinutes(s.clock)),guestAwayFromSeat(v,gameMinutes(s.clock)),guestDogBathReady(s,v),guestDogFeedReady(s,v),guestDogCalling(s,v),guestDogAtMom(s,v),guestDogTreatReady(s,v),guestDogCareReady(s,v,'pet'),guestDogCareReady(s,v,'brush')]),s.world.places[r],selected?outingHostSeated(s,r,selected):false,outingHockeyReady(s,r),s.guestVisits?.outing?.place==='venue'?[s.money,...OUTING_VENUE_STATIONS.map(i=>outingMoveReady(s,r,i))]:undefined,['park-swing','park-bench','park-pond-seat','park-badminton'].map(i=>outingMoveReady(s,r,i)),s.guestVisits?.outing?.place==='cafe'?[s.money,s.guestVisits.outing.order?gameMinutes(s.clock)>=s.guestVisits.outing.order.readyAt:false,s.guestVisits.outing.order?gameMinutes(s.clock)>=s.guestVisits.outing.order.until:false, (Object.keys(CAFE_MENU) as CafeItem[]).map(i=>outingOrderReady(s,r,i))]:null,s.clock.minute<1200,s.clock.minute>=540&&s.clock.minute<1260]);if(key!==next||panel.parentElement!==root){key=next;draw();}}};

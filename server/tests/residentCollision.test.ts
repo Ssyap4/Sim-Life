@@ -4,7 +4,7 @@ import { Vector3 } from 'three';
 import { Actor } from '../../src/game/Actor';
 import { pointIsClear, type FloorRect } from '../../src/game/navigation';
 import { residentStep, RESIDENT_CLEARANCE } from '../../src/game/residentCollision';
-import { furnitureBounds, homeSeat } from '../../src/shared/home';
+import { furnitureBounds, homeSeat, HOME_PLACEMENTS } from '../../src/shared/home';
 import { initialState, points } from '../../src/shared/protocol';
 import { applyWorld } from '../locations';
 
@@ -49,7 +49,7 @@ test('Co-op approaches to the same store checkout keep two valid positions', () 
 
 test('Furniture positions translate the collision box and seat together', () => {
   const original = furnitureBounds('yardTable');
-  const layout = { yardTable: { x: -1.68, z: 7.43 } };
+  const layout = { yardTable: { x: HOME_PLACEMENTS.yardTable.x+1, z: HOME_PLACEMENTS.yardTable.z+1 } };
   const translated = furnitureBounds('yardTable', layout);
   assert.ok(Math.abs(translated.minX - original.minX - 1) < 1e-9);
   assert.ok(Math.abs(translated.maxZ - original.maxZ - 1) < 1e-9);

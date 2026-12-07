@@ -50,7 +50,7 @@ test('one-person bed and unrelated furniture cannot receive a pair invitation',(
 });
 
 test('ready drink availability explains missing chairs without rejecting normal standing meals',()=>{
- const s=seed();s.furnishing.placed=[item(1,'table-haven',2.39,-2.22)];s.meals.blackTeaCup=1;addReadyFood(s,'meal','blackTeaCup',1,'table');
+ const s=seed();s.furnishing.soldFixtures=['table'];s.furnishing.placed=[item(1,'table-haven',2.39,-2.22)];s.meals.blackTeaCup=1;addReadyFood(s,'meal','blackTeaCup',1,'table');
  assert.ok(readyDrinkSeatDenial(s,'vlad','table',1));
  assert.equal(evaluateTask(s,'vlad',{type:'eat',recipe:'blackTeaCup',drinkSeat:'table',furnitureId:1}).ok,false);
  s.furnishing.placed.push(item(2,'chair-mellow',2.39,-.91,2));
@@ -60,7 +60,7 @@ test('ready drink availability explains missing chairs without rejecting normal 
 });
 
 test('purchased furniture media and messaging use the same subscription checks as starter furniture',()=>{
- const s=seed();s.furnishing.placed=[item(1,'table-haven',2.39,-2.22),item(2,'chair-mellow',2.39,-.91,2),item(3,'sofa-luna',-2.36,2.02,2)];s.billing.services.mobile.paidUntil=0;
+ const s=seed();s.furnishing.soldFixtures=['table','sofa'];s.furnishing.placed=[item(1,'table-haven',2.39,-2.22),item(2,'chair-mellow',2.39,-.91,2),item(3,'sofa-luna',-2.36,2.02,2)];s.billing.services.mobile.paidUntil=0;
  const talk={type:'furniture_use' as const,furnitureId:1,action:'tableTalk' as const};
  assert.equal(taskAccessError(s,talk),SERVICE_MESSAGES.mobile);assert.deepEqual(evaluateTask(s,'vlad',talk),{ok:false,reason:SERVICE_MESSAGES.mobile});
  const movie={type:'furniture_use' as const,furnitureId:3,action:'movie' as const,genre:'comedy' as const};assert.equal(taskAccessError(s,movie),SERVICE_MESSAGES.netflix);assert.equal(evaluateTask(s,'vlad',movie).ok,false);

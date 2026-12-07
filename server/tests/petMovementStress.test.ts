@@ -29,8 +29,11 @@ function simulate(s: Scenario, fps: number) {
   cat.root.position.set(s.fromCat.x, 0, s.fromCat.z);
   dog.followRoute(dogRoute.path.map(p => new Vector3(p.x, 0, p.z)), 'wander');
   cat.followRoute(catRoute.path.map(p => new Vector3(p.x, 0, p.z)), 'wander');
+  const travelSeconds=(route:NonNullable<ReturnType<typeof planPetRoute>>,speed:number)=>{let length=0,p=route.from;for(const q of route.path){length+=petGap(p,q);p=q;}return length/speed;};
+  const freeTravel=Math.max(travelSeconds(dogRoute,PET_SPEED.verdell),travelSeconds(catRoute,PET_SPEED.simba));
+  const deadline=Math.max(32,freeTravel+10+(s.unblockAfter??0));
   let minGap = Infinity, maxStep = 0, waitingSeconds = 0, arrivedAt = 0;
-  for (let frame = 0; frame < fps * 65; frame++) {
+  for (let frame = 0; frame < fps * Math.ceil(deadline+1); frame++) {
     const beforeDog = dog.root.position.clone();
     const beforeCat = cat.root.position.clone();
     const people = s.blockedAt && frame < fps * (s.unblockAfter ?? 65) ? [s.blockedAt] : [];
@@ -49,7 +52,7 @@ function simulate(s: Scenario, fps: number) {
     const step = Math.max(dog.root.position.distanceTo(beforeDog),
       cat.root.position.distanceTo(beforeCat));
     maxStep = Math.max(maxStep, step);
-    if (people.length && frame > fps * 3 && step < .0001) waitingSeconds += 1 / fps;
+    if (people.length && frame > fps * 3 && Math.min(dog.root.position.distanceTo(beforeDog),cat.root.position.distanceTo(beforeCat)) < .0001) waitingSeconds += 1 / fps;
     const done = petGap(a, s.toDog) < .045 && petGap(b, s.toCat) < .045;
     if (done) { arrivedAt = frame / fps; break; }
   }
@@ -57,7 +60,7 @@ function simulate(s: Scenario, fps: number) {
     s.name + ': pets may not intersect, observed distance=' + minGap);
   assert.ok(maxStep < Math.max(PET_SPEED.verdell, PET_SPEED.simba) / fps + .014,
     s.name + ': avoid large abrupt teleportation of pet positions');
-  assert.ok(arrivedAt > 0 && arrivedAt < 32,
+  assert.ok(arrivedAt > 0 && arrivedAt < deadline,
     s.name + ': both should reach their target after a temporary blockage, dog=' +
     JSON.stringify(dog.root.position) + ', cat=' + JSON.stringify(cat.root.position));
   if (s.blockedAt) {
@@ -74,7 +77,8 @@ test('Continuous segment testing rejects tiny furniture corners between sampled 
   assert.equal(segmentIsClear({ x: 0, z: 0 }, { x: -.1, z: .1 }, [obstacle], floor), true);
 });
 
-const lawn = [...PET_ROAM.slice(-4)];
+const lawn = [...PET_ROAM.slice(11,15)];
+const rearGarden=[...PET_ROAM.slice(-5)];
 for (const fps of [20, 60]) {
   test('Paired pet journeys stay clear at ' + fps + ' FPS across lawn and meal routes', () => {
     const scenarios: Scenario[] = [];
@@ -89,6 +93,7 @@ for (const fps of [20, 60]) {
         fromCat: PETS.simba.home, toCat: lawn[(index + 2) % lawn.length],
       });
     }
+    for(let i=0;i<rearGarden.length;i++)scenarios.push({name:'rear-garden-'+i,fromDog:PETS.verdell.home,toDog:rearGarden[i],fromCat:PETS.simba.home,toCat:rearGarden[(i+2)%rearGarden.length]});
     scenarios.push({
       name: 'both-meals', fromDog: PETS.verdell.home, fromCat: PETS.simba.home,
       toDog: petDestination('verdell', { kind: 'eat', target: 0 }),
