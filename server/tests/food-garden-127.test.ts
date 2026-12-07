@@ -13,8 +13,9 @@ import {applyFoodAction} from '../food';
 import {finishGardenWork} from '../garden';
 import {grantCart} from '../market';
 import {selectIndoorDish} from '../../src/game/MealArt';
+import {tableShelfMinutes,readyFoodShelfDays} from '../../src/shared/readyFood';
 import {mealUtensil} from '../../src/game/CookingChoreography';
-const dishes=['greekSalad','syrniki','vinaigrette','chickenCutlets','borscht','beefPlov','stuffedPeppers','cabbageRolls'] as const satisfies readonly RecipeId[];
+const dishes=['greekSalad','syrniki','vinaigrette','chickenCutlets','borscht','beefPlov','stuffedPeppers','cabbageRolls','caprese','zucchiniFritters','ratatouille','focaccia','moussaka','chickenKiev','tiramisu','duckBerry'] as const satisfies readonly RecipeId[];
 test('new dishes enforce personal cooking level and consume exactly the recipe ingredients',()=>{
  for(const id of dishes)for(const role of ['vlad','alina'] as const){
   const s=initialState(),level=COOKING_RECIPES[id].minLevel;
@@ -37,7 +38,7 @@ test('new dishes enforce personal cooking level and consume exactly the recipe i
  }
 });
 test('new produce can be bought or grown and harvested into the same pantry',()=>{
- for(const crop of ['beet','cabbage','bellPepper'] as const){
+ for(const crop of ['beet','cabbage','bellPepper','zucchini','eggplant','basil'] as const){
   let s=initialState();const product=marketProduct('grocery:'+crop)!;
   assert.equal(product.category,'vegetables');
   const bought=grantCart(s,[{id:product.id,quantity:1}]);assert.ok(bought.ok);assert.equal(bought.state.pantry[crop],GROCERIES[crop].quantity);
@@ -48,10 +49,10 @@ test('new produce can be bought or grown and harvested into the same pantry',()=
   advanceGarden(s.garden,0,growthMinutes(crop));
   assert.equal(s.garden!.beds[0].plant?.remaining,CROPS[crop].yield);
   const picked=finishGardenWork(s,'alina',{action:'harvest',bed:0,version:s.garden!.beds[0].version,type:'garden_work'});assert.ok(picked.ok);
-  assert.equal(picked.state.pantry[crop],CROPS[crop].yield);assert.ok(validGarden(picked.state.garden));
+  assert.equal(picked.state.pantry[crop],CROPS[crop].yield);assert.ok(validGarden(picked.state.garden!));
  }
 });
-test('all eight dishes render finite distinct geometry and borscht uses a spoon',()=>{
+test('all new dishes render finite distinct geometry and borscht uses a spoon',()=>{
  const signatures=new Set<string>();
  for(const id of dishes){
   const group=new THREE.Group();selectIndoorDish(group,id);
@@ -60,4 +61,13 @@ test('all eight dishes render finite distinct geometry and borscht uses a spoon'
   signatures.add(JSON.stringify([counts,box.min.toArray(),box.max.toArray()]));
  }
  assert.equal(signatures.size,dishes.length);assert.equal(mealUtensil('borscht'),'spoon');
+});
+
+test('new salads have shorter freshness windows and refrigerated tiramisu keeps two days',()=>{
+ for(const id of ['greekSalad','vinaigrette','caprese']){
+  assert.equal(tableShelfMinutes(id),360);
+  assert.equal(readyFoodShelfDays('meal',id,'fridge'),2);
+ }
+ assert.equal(readyFoodShelfDays('meal','tiramisu','fridge'),2);
+ assert.equal(readyFoodShelfDays('meal','beefPlov','fridge'),3);
 });

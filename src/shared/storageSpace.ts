@@ -92,6 +92,13 @@ export const GROCERY_DETAILS: Record<IngredientId,{area:StorageArea;description:
   olives:{"area":"cupboard","description":"Маслины для салатов."},
   cottageCheese:{"area":"fridge","description":"Творог для домашних сырников."},
   cumin:{"area":"cupboard","description":"Ароматная зира для плова."},
+  zucchini:{"area":"fridge","description":"Кабачки для оладий и рататуя."},
+  eggplant:{"area":"fridge","description":"Баклажаны для рататуя и мусаки."},
+  basil:{"area":"fridge","description":"Свежий базилик для салатов и соусов."},
+  mozzarella:{"area":"fridge","description":"Мягкая моцарелла для капрезе."},
+  yeast:{"area":"cupboard","description":"Дрожжи для домашнего теста."},
+  mascarpone:{"area":"fridge","description":"Сливочный сыр для тирамису."},
+  savoiardi:{"area":"cupboard","description":"Бисквитное печенье для тирамису."},
 };
 export const TAKEOUT_DESCRIPTIONS: Record<TakeoutId,string> = {
   milkChocolate:"Молочный шоколад · готовый перекус, не требует приготовления.",
@@ -173,6 +180,14 @@ export const RECIPE_DESCRIPTIONS: Record<RecipeId,string> = {
   beefPlov:"Обжарь мясо с луком и морковью, протуши с зирой, затем доведи рис с чесноком под крышкой.",
   stuffedPeppers:"Очисти перцы, наполни фаршем с рисом, потуши в томатно-сметанном соусе.",
   cabbageRolls:"Размягчи капустные листья, заверни начинку из фарша и риса, потуши в томатном соусе.",
+  caprese:"Нарежь томаты и моцареллу, выложи слоями с базиликом и маслом.",
+  zucchiniFritters:"Натри кабачки, отожми сок, смешай с яйцом и мукой, обжарь небольшие оладьи.",
+  ratatouille:"Приготовь томатный соус, нарежь овощи тонкими кружками, выложи слоями и запеки.",
+  focaccia:"Замеси дрожжевое тесто, дай подняться, сделай углубления, добавь масло и розмарин, выпеки.",
+  moussaka:"Обжарь баклажаны, приготовь мясной соус и бешамель, собери слои и запеки.",
+  chickenKiev:"Заверни охлаждённое масло с зеленью в куриное филе, запанируй, обжарь и доведи до готовности.",
+  tiramisu:"Взбей сливки с маскарпоне, пропитай савоярди кофе, собери слои, охлади и посыпь какао.",
+  duckBerry:"Обжарь утиную грудку, приготовь ягодный соус, картофельное пюре и аккуратно сервируй.",
 };
 export const HOME_OBJECT_DETAILS = {
   vanity:'Укладка, макияж, уход за кожей и парфюм.',

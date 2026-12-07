@@ -287,6 +287,39 @@ function makeDish(id: ServedDish | 'default', celebration=false): THREE.Group {
     if(id==='marshmallowCocoa')for(let i=0;i<3;i++)bit(g,0xffeee0,(i-1)*.027,h+.009,.012,.021,.018,.021,softCube);
     if(id==='mintLemonade'){bit(g,palette.leaf,.025,h+.009,0,.033,.007,.018);for(let i=0;i<3;i++)bit(g,0xf5f8ee,(i-1)*.023,h+.009,-.018,.021,.012,.022,softCube);}
     if(id==='lemonHoneyTea')bit(g,palette.lemon,.02,h+.008,.018,.042,.008,.042,drum);
+  }else if(id==='caprese'){
+    for(let i=0;i<5;i++){const a=i*1.257,x=Math.cos(a)*.075,z=Math.sin(a)*.075;
+      bit(g,palette.tomato,x,.024,z,.092,.019,.092,drum);
+      bit(g,0xf5ebd5,x+.016,.041,z-.012,.079,.019,.079,drum);
+      bit(g,0x467c40,x+.013,.056,z+.015,.055,.008,.032,orb).rotation.y=a;
+    }
+  }else if(id==='zucchiniFritters'){
+    for(let i=0;i<3;i++){const a=i*2.094,x=Math.cos(a)*.062,z=Math.sin(a)*.062;bit(g,0xb7a05a,x,.026,z,.100,.039,.096,drum);
+      for(let j=0;j<5;j++)bit(g,j%2?0x69934b:0xc89952,x+.027*Math.sin(j*2.4),.049,z+.028*Math.cos(j*2.4),.018,.006,.014,softCube);
+    }
+    bit(g,palette.cream,.10,.03,.067,.060,.038,.053,orb);
+  }else if(id==='ratatouille'){
+    bit(g,palette.tomato,0,.020,0,.155,.023,.139,orb);
+    for(let i=0;i<24;i++){const a=i*Math.PI/12,r=.080;const piece=bit(g,[0x70435f,0x7d9c4b,0xd9563e][i%3],Math.cos(a)*r,.042,Math.sin(a)*r,.066,.016,.066,drum);piece.rotation.z=.35*Math.cos(a);piece.rotation.x=.35*Math.sin(a);}
+    for(let i=0;i<5;i++){const a=i*2.4;bit(g,palette.leaf,Math.cos(a)*.052,.052,Math.sin(a)*.052,.031,.007,.015,orb);}
+  }else if(id==='focaccia'){
+    bit(g,palette.crust,0,.030,0,.172,.051,.129,softCube);bit(g,0xe3b66b,0,.059,0,.162,.015,.119,softCube);
+    for(let i=0;i<12;i++){const x=-.059+(i%4)*.039,z=-.037+Math.floor(i/4)*.037;bit(g,0xb38246,x,.068,z,.020,.006,.018,orb);bit(g,0x536d44,x+.004,.073,z+.006,.021,.005,.006,softCube).rotation.y=i*.72;}
+  }else if(id==='moussaka'){
+    for(let i=0;i<5;i++)bit(g,[0x6a405d,palette.meat,0x795061,palette.tomato,palette.cream][i],0,.021+i*.017,0,.155,.018,.112,softCube);
+    for(let i=0;i<9;i++)bit(g,i%2?0xc99c62:palette.cheese,-.058+(i%3)*.058,.096,-.038+Math.floor(i/3)*.038,.033,.007,.028,orb);
+  }else if(id==='chickenKiev'){
+    for(const z of [-.045,.049]){bit(g,0xb78444,0,.045,z,.159,.079,.080,orb);for(let i=0;i<7;i++)bit(g,i%2?0xd4a15a:0x9d703d,-.06+i*.018,.082,z+.017*Math.sin(i),.019,.009,.017,orb);}
+    bit(g,0xe1c972,.073,.043,-.045,.026,.042,.034,orb);bit(g,palette.leaf,.079,.049,-.045,.009,.012,.016,orb);
+  }else if(id==='tiramisu'){
+    for(let i=0;i<4;i++)bit(g,i%2?palette.cream:0xc29b69,0,.018+i*.022,0,.145,.024,.110,softCube);
+    bit(g,0x785038,0,.098,0,.142,.008,.106,softCube);
+    for(let i=0;i<12;i++)bit(g,0x5d392a,-.06+(i%4)*.038,.103,-.041+Math.floor(i/4)*.04,.016,.004,.014,orb);
+  }else if(id==='duckBerry'){
+    for(let i=0;i<5;i++){const x=-.08+i*.026;bit(g,0x915c4c,x,.042,-.030,.049,.043,.088,softCube).rotation.y=-.31;bit(g,0x6a4030,x,.065,-.03,.047,.009,.079,softCube).rotation.y=-.31;}
+    bit(g,0x852b4c,-.025,.018,.043,.14,.015,.061,orb);
+    for(let i=0;i<4;i++)bit(g,0xefe1b9,.085+.014*Math.sin(i*2.4),.027+i*.01,.055,.066-i*.009,.029,.063-i*.009,orb);
+    for(let i=0;i<3;i++)bit(g,0x9c3c62,-.09+i*.018,.035,.071,.019,.019,.019,orb);
   }else if(id==='greekSalad'||id==='vinaigrette'){
     const colors=id==='greekSalad'?[palette.tomato,0x719b56,0xe3ab39,0xf5edda,0x34362f]:[0x972d4b,0xbe946a,0xe8a04a,0x71894d,0x79404e];
     for(let i=0;i<20;i++){const a=i*2.399,r=.025+(i%5)*.021;bit(g,colors[i%5],Math.cos(a)*r,.028+(i%3)*.016,Math.sin(a)*r,.043,.027,.039,i%5===4&&id==='greekSalad'?orb:softCube).rotation.y=a;}

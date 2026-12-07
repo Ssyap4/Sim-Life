@@ -120,6 +120,7 @@ const colors = {
   herbs:[0x467c40,0x659849,0x89ae54], rosemary:[0x456750,0x66866b,0x8a9e77],
   mint:[0x377e59,0x57a271,0x83b179],
   beet:[0x537448,0x748f52,0x91ab62], cabbage:[0x57814b,0x84a85f,0xa9c77b], bellPepper:[0x39734b,0x558d4c,0x83a45d],
+  zucchini:[0x47774a,0x67984a,0x87a65a], eggplant:[0x47704d,0x64865b,0x83a06f], basil:[0x387848,0x5b974b,0x8ab065],
 };
 const stageScale=[0,0,.25,.63,.88,1];
 function plantStem(crop:CropId,stage:number,seed:number,i:number){
@@ -211,6 +212,11 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
         }
       }
       if(crop==='cucumber')s.add(bulb,0xf0cd67,x-.12,top,z,.047,.034,.042);
+    }
+    if((crop==='zucchini'||crop==='eggplant')&&stage>=4){
+      const a=i*2.39,fx=x+Math.sin(a)*.12,fz=z+Math.cos(a)*.12,fy=crop==='zucchini'?.55:top-.13;
+      s.add(bulb,stage===4?0x8fa856:crop==='zucchini'?0x628743:0x503455,fx,fy,fz,.062,crop==='zucchini'?.074:.12,crop==='zucchini'?.15:.064,0,a,.13);
+      s.add(leaf,0x527c43,fx,fy+.065,fz,.050,.04,.05,0,a);
     }
     if(crop==='beet'&&stage>=4)s.add(bulb,0x9b3851,x,.515,z,.066*size,.04,.067*size);
     if(crop==='bellPepper'&&stage>=4)for(let k=0;k<3;k++){
@@ -503,7 +509,7 @@ export function buildGardenProp(kind:'plant'|'water'|'harvest'|'fertilize'|'remo
         s.add(bulb,0xa9c77b,x,y,z,.055,.046,.055);for(let j=0;j<3;j++)s.add(leaf,0x84a85f,x,y+.015,z,.055,.055,.045,0,j*2.1,.4);
       }else if(crop==='bellPepper'){
         for(let j=0;j<3;j++)s.add(bulb,i%2?0xd44938:0xe9b33f,x+Math.cos(j*2.1)*.018,y,z+Math.sin(j*2.1)*.018,.034,.052,.034);s.add(tube,0x51814f,x,y+.042,z,.009,.020,.009);
-      }else if(crop==='mint'||crop==='herbs'||crop==='rosemary'){
+      }else if(crop==='mint'||crop==='herbs'||crop==='rosemary'||crop==='basil'){
         for(let j=0;j<4;j++)s.add(leaf,j%2?0x5c9460:color,x,y+.009*j,z,.073,.12,.064,0,j*1.85,.3);
       }else{
         s.add(bulb,color,x,y,z,crop==='potato'?.052:.041,.039,crop==='cucumber'?.082:.045,0,i*.73);

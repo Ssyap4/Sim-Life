@@ -90,6 +90,13 @@ export const GROCERIES = {
   olives:{"name":"Маслины без косточек · 300 г","emoji":"🫒","price":220,"quantity":6,"unit":"порц.","category":"pantry"},
   cottageCheese:{"name":"Творог 5% · 400 г","emoji":"🥛","price":220,"quantity":4,"unit":"порц.","category":"dairy"},
   cumin:{"name":"Зира · 20 г","emoji":"🌿","price":90,"quantity":10,"unit":"порц.","category":"pantry"},
+  zucchini:{"name":"Кабачки · 1 кг","emoji":"🥒","price":180,"quantity":4,"unit":"шт.","category":"vegetables"},
+  eggplant:{"name":"Баклажаны · 1 кг","emoji":"🍆","price":240,"quantity":4,"unit":"шт.","category":"vegetables"},
+  basil:{"name":"Базилик · пучок","emoji":"🌿","price":120,"quantity":4,"unit":"порц.","category":"vegetables"},
+  mozzarella:{"name":"Моцарелла · 250 г","emoji":"🧀","price":280,"quantity":4,"unit":"порц.","category":"dairy"},
+  yeast:{"name":"Сухие дрожжи · 3 пакетика","emoji":"🌾","price":75,"quantity":6,"unit":"порц.","category":"pantry"},
+  mascarpone:{"name":"Маскарпоне · 250 г","emoji":"🧀","price":390,"quantity":3,"unit":"порц.","category":"dairy"},
+  savoiardi:{"name":"Савоярди · 200 г","emoji":"🍪","price":250,"quantity":4,"unit":"порц.","category":"sweets"},
 } as const;
 export type IngredientId = keyof typeof GROCERIES;
 export type Pantry = Record<IngredientId, number>;
@@ -161,6 +168,14 @@ export const RECIPES = {
   beefPlov:{"name":"Плов с говядиной","emoji":"🍛","ingredients":{"beef":2,"rice":3,"carrot":3,"onion":2,"garlic":2,"oil":2,"cumin":1},"servings":4,"hunger":90,"mood":11},
   stuffedPeppers:{"name":"Фаршированные перцы","emoji":"🫑","ingredients":{"bellPepper":4,"mince":2,"rice":1,"onion":1,"carrot":1,"tomato":2,"sourCream":1,"oil":1},"servings":4,"hunger":80,"mood":10},
   cabbageRolls:{"name":"Домашние голубцы","emoji":"🥬","ingredients":{"cabbage":3,"mince":2,"rice":1,"onion":1,"carrot":1,"tomato":2,"sourCream":1,"oil":1},"servings":4,"hunger":85,"mood":12},
+  caprese:{"name":"Салат капрезе","emoji":"🥗","ingredients":{"tomato":2,"mozzarella":2,"basil":1,"oil":1},"servings":2,"hunger":60,"mood":8},
+  zucchiniFritters:{"name":"Кабачковые оладьи со сметаной","emoji":"🥞","ingredients":{"zucchini":2,"eggs":1,"flour":1,"oil":1,"sourCream":1,"garlic":1},"servings":3,"hunger":65,"mood":8},
+  ratatouille:{"name":"Овощной рататуй","emoji":"🍆","ingredients":{"zucchini":2,"eggplant":2,"tomato":2,"bellPepper":1,"onion":1,"garlic":1,"oil":1,"basil":1},"servings":3,"hunger":75,"mood":11},
+  focaccia:{"name":"Фокачча с розмарином","emoji":"🍞","ingredients":{"flour":3,"yeast":1,"oil":2,"rosemary":1},"servings":4,"hunger":55,"mood":9},
+  moussaka:{"name":"Мусака с баклажанами и фаршем","emoji":"🥘","ingredients":{"eggplant":3,"mince":2,"tomato":2,"onion":1,"milk":1,"flour":1,"butter":1,"cheese":1,"oil":1},"servings":4,"hunger":90,"mood":12},
+  chickenKiev:{"name":"Котлеты по-киевски","emoji":"🍗","ingredients":{"chicken":2,"butter":2,"herbs":1,"garlic":1,"bread":2,"eggs":1,"flour":1,"oil":2},"servings":2,"hunger":95,"mood":12},
+  tiramisu:{"name":"Тирамису без сырых яиц","emoji":"🍰","ingredients":{"mascarpone":2,"savoiardi":2,"cream":2,"coffeeNescafeGold":2,"cocoa":1,"sugar":1},"servings":4,"hunger":40,"mood":15},
+  duckBerry:{"name":"Утиная грудка с ягодным соусом и пюре","emoji":"🍽️","ingredients":{"duck":2,"berries":2,"honey":1,"butter":2,"potato":3,"milk":1,"peppercorn":1},"servings":2,"hunger":100,"mood":13},
 } as const;
 export type RecipeId = keyof typeof RECIPES;
 export type CookedMeals = Record<RecipeId, number>;

@@ -1,0 +1,15 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Greenhouse 127 QA</title></head><body style="margin:0;background:#dce7d4"><script type="module">
+import * as THREE from 'three';
+import {buildGardenArt} from './src/game/GardenArt.ts';
+import {initialGarden,CROPS,GREENHOUSE,GARDEN_BEDS,growthMinutes} from './src/shared/garden.ts';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(840,840);document.body.appendChild(renderer.domElement);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdce7d4);
+const state=initialGarden();Object.assign(state,{installed:true,equipment:{kit:true,drip:true},drip:true});
+const crops=['beet','cabbage','bellPepper','zucchini','eggplant','basil','tomato','cucumber'];
+for(const [i,crop] of crops.entries())state.beds[i].plant={crop,grown:growthMinutes(crop),remaining:CROPS[crop].yield};
+const art=buildGardenArt(scene,()=>{});art.sync(state,0);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(24,24),new THREE.MeshStandardMaterial({color:0x9cad85}));ground.rotation.x=-Math.PI/2;ground.position.set(GREENHOUSE.x,-.012,GREENHOUSE.z);scene.add(ground);
+scene.add(new THREE.HemisphereLight(0xfffaf0,0x84957d,2.1));const sun=new THREE.DirectionalLight(0xfff0cc,2.4);sun.position.set(-5,12,4);scene.add(sun);
+const camera=new THREE.OrthographicCamera(-6,6,6,-6,.1,80);camera.position.set(GREENHOUSE.x+5,12,GREENHOUSE.z+5);camera.lookAt(GREENHOUSE.x,.45,GREENHOUSE.z);art.cutaway(camera.position);renderer.render(scene,camera);
+document.body.dataset.qaReady='true';document.body.dataset.calls=String(renderer.info.render.calls);
+</script></body></html>

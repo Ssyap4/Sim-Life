@@ -41,6 +41,9 @@ export const CROPS = {
   beet:{"name":"Свёкла","seed":"Семена свёклы","days":3,"yield":8,"price":45,"color":"#9b3851"},
   cabbage:{"name":"Капуста","seed":"Семена капусты","days":4,"yield":8,"price":55,"color":"#91b966"},
   bellPepper:{"name":"Сладкий перец","seed":"Семена сладкого перца","days":3,"yield":8,"price":110,"color":"#dca044"},
+  zucchini:{"name":"Кабачки","seed":"Семена кабачков","days":3,"yield":6,"price":75,"color":"#729b51"},
+  eggplant:{"name":"Баклажаны","seed":"Семена баклажанов","days":4,"yield":6,"price":95,"color":"#66456f"},
+  basil:{"name":"Базилик","seed":"Семена базилика","days":2,"yield":6,"price":50,"color":"#52834b"},
 } as const satisfies Partial<Record<IngredientId, { name: string; seed: string; days: number; yield: number; price: number; color: string }>>;
 export type CropId = keyof typeof CROPS;
 export const CROP_IDS = Object.keys(CROPS) as CropId[];

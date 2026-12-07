@@ -34,7 +34,7 @@ function ok<T extends {ok:boolean}>(result:T):Extract<T,{ok:true}> {
   return result as Extract<T,{ok:true}>;
 }
 
-test('All nine crops have original pantry IDs, existing recipes and plausible seed costs', ()=>{
+test('All greenhouse crops have pantry IDs, existing recipes and plausible seed costs', ()=>{
   for(const id of CROP_IDS){
     assert.ok(Object.values(RECIPES).some(recipe=>Object.hasOwn(recipe.ingredients,id)),id);
     assert.ok(CROPS[id].price < GROCERIES[id].price/GROCERIES[id].quantity*CROPS[id].yield,id);

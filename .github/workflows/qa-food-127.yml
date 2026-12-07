@@ -6,6 +6,9 @@ on:
       - 'src/shared/food.ts'
       - 'src/game/MealArt.ts'
       - 'qa-food-127.html'
+      - 'qa-garden-127.html'
+      - 'src/game/GardenArt.ts'
+      - 'src/shared/garden.ts'
       - 'scripts/qa-food-127.mjs'
       - '.github/workflows/qa-food-127.yml'
   workflow_dispatch:
