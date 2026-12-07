@@ -1,3 +1,5 @@
+import {isCloseContactId} from '../src/shared/closeContacts125';
+import {guestConsoleReady} from '../src/shared/guestVisits125';
 import {isSeaAction, seaAction, seaPrice, seaResource, seaStation} from '../src/shared/seaBreeze';
 import {isSnowAction,snowActivity,snowStation,snowResource} from '../src/shared/snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
@@ -93,7 +95,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
   }
   if(command.type==='home_consumable'&&isHomeConsumable(command.item)&&typeof command.seated==='boolean'&&(command.seat===undefined||isConsumableSeat(command.seat)))return {command:{type:'home_consumable',item:command.item,seated:command.seated,seat:command.seat},label:(isCigarette(command.item)?'🚬 ':'🥃 ')+GROCERIES[command.item].name,durationMs:isCigarette(command.item)?32000:25000,resource:null};
   if(command.type==='vanity_care'&&isCare(command.care)&&homeCare(command.care)){const care=command.care;return {command:{type:'vanity_care',care},label:CARE[care].label,durationMs:CARE[care].seconds*1000,resource:careStation(care)};}
-  if(command.type==='console_play'&&isConsoleGame(command.game)){const game=command.game,g=CONSOLE_GAMES[game];if(g.mode==='coop')return null;return {command:{type:'console_play',game},label:'🎮 '+g.name,durationMs:g.seconds*1000,resource:'tv'};}
+  if(command.type==='console_play'&&isConsoleGame(command.game)){const game=command.game,g=CONSOLE_GAMES[game];const guest=command.guest;if(guest!==undefined&&(!isCloseContactId(guest)||g.mode==='solo')||g.mode==='coop'&&guest===undefined)return null;return {command:{type:'console_play',game,...(guest!==undefined?{guest}: {})},label:'🎮 '+g.name,durationMs:g.seconds*1000,resource:'tv'};}
   if(command.type==='furniture_use'){
     if(!Number.isSafeInteger(command.furnitureId)||typeof command.action!=='string'||
       !Object.hasOwn(FURNITURE_ACTIONS,command.action))return null;
@@ -368,7 +370,8 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
   if (command.type === 'pet_action' && command.pet === 'verdell' && state.world.dogWalker)
     return { ok: false, reason: 'Верделл сейчас в парке' };
   if(command.type==='console_play'){
-    if(CONSOLE_GAMES[command.game].mode==='coop'&&!together)return {ok:false,reason:'Эта игра требует двух игроков'};
+    if(command.guest!==undefined&&!guestConsoleReady(state,role,command.guest,command.game))return {ok:false,reason:'Гость не готов играть на приставке'};
+    if(CONSOLE_GAMES[command.game].mode==='coop'&&!together&&!command.guest)return {ok:false,reason:'Эта игра требует двух игроков'};
     const next=structuredClone(state),needs=next.characters[role];for(const [key,amount] of Object.entries(entertainmentReward(command,together,electronicsModel(state,role,'tv').bonus,electronicsModel(state,role,'tv').comfort)))needs[key as keyof NeedEffects]=Math.min(100,needs[key as keyof NeedEffects]+amount);next.revision++;return {ok:true,state:next,message:CONSOLE_GAMES[command.game].name+' · сеанс завершён'};
   }
   if (command.type === 'youtube' || command.type === 'movie' || command.type === 'read_book' || command.type === 'free_tv') {

@@ -1,4 +1,4 @@
-import {guestSofaReserved,syncGuestMedia,completeGuestMedia,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
+import {guestSofaReserved,syncGuestMedia,completeGuestMedia,guestConsoleReady,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
 import {lakeAccess,lakeCampFor,LAKE_FIRE_SEAT_OFFSET,lakeCampRest,lakeSeatedMeal,LAKE_MEALS,type LakeMeal,type RestRefreshment} from '../src/shared/lake';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {snowReward,snowTransaction} from './snowValley';
@@ -121,7 +121,7 @@ function sampled(home: HomePresentation, elapsed: number) {
   return {route:remaining, pickup:Math.max(0,home.pickup-route.path.length+remaining.path.length),
     pickupMs:home.pickupMs-pause};
 }
-import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner} from '../src/shared/consoleCatalog';
+import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner,GUEST_CONSOLE_LABELS} from '../src/shared/consoleCatalog';
 const isEntertainment = (c: TimedCommand) => c.type === 'movie' || c.type === 'youtube' || c.type === 'read_book' || c.type === 'free_tv' || c.type==='console_play';
 
 function resortSoloRest(command:TimedCommand){return command.type==='local_activity'&&isFreeLeisureRest(command.action)?Object.values(RESORT_PAIR_REST).find(d=>d.action===resortRestBase(command.action)&&d.station===command.station):undefined;}
@@ -486,6 +486,7 @@ export function createHomeSessions(hooks: Hooks) {
       result.message+=fulfillWish(result.state,role,wish,next);
       next = result.state;
       completeGuestMedia(next,role,packet.taskId);
+      if(session.plan.command.type==='console_play'&&session.plan.command.guest&&CONSOLE_GAMES[session.plan.command.game].mode==='coop')result.message+=' · Совместный уровень пройден!';
       if(session.plan.command.type==='console_play'&&packet.home?.consoleMatch)result.message+=' · Победитель: '+consoleMatchWinner(packet.home.consoleMatch);
       results.push(result);
     }
@@ -606,6 +607,7 @@ export function createHomeSessions(hooks: Hooks) {
   }
   function start(roles: CharacterId[], plan: TaskPlan, initiator: WebSocket, automatic = false, cooperation?:Cooperation) {
     const command = plan.command;
+    if(command.type==='console_play'&&command.guest&&(automatic||roles.length!==1||!guestConsoleReady(hooks.state(),roles[0],command.guest,command.game))){if(!automatic)error(initiator,'Гость ещё не готов к игре');return;}
     const food=(command.type==='movie'||command.type==='youtube')?command.food:undefined;
     if(food&&foodCount(hooks.state(),food)<roles.length){if(!automatic)error(initiator,'Недостаточно свежих порций');return;}
     const sharedMedia=roles.length===2&&(command.type==='movie'||command.type==='youtube');
@@ -667,6 +669,7 @@ export function createHomeSessions(hooks: Hooks) {
       const reason = material && studyDenial(hooks.state(), role, material, hooks.gameTime());
       if (reason) { error(initiator, reason); return; }
       let home = pair?.[role]??(mediaPair?{...mediaPair[role],pair:undefined}:presentation(role, command));
+      if(home&&command.type==='console_play'&&command.guest&&home.consoleMatch)home.consoleMatch.blueLabel=GUEST_CONSOLE_LABELS[command.guest];
       if(home&&food&&mediaFoodKind(food)==='meal'){const state=hooks.state(),from=state.characters[role],obstacles=placeObstacles('home',state.furnishing,undefined,state.garden?.installed),pickup=planWalk(from,dishPickupPoint(state,role),obstacles,HOME_WORLD_FLOOR);const onward=pickup&&planWalk(pickup.path.at(-1)??pickup.from,home.route.path.at(-1)??home.route.from,obstacles,HOME_WORLD_FLOOR);home=pickup&&onward?{...home,route:{from:pickup.from,path:[...pickup.path,...onward.path]},pickup:pickup.path.length,pickupMs:650}:null;}
       if (!home) {
         const meal=command.type==='eat_takeout'||command.type==='eat'&&!command.drinkSeat&&!isGrillRecipe(command.recipe);
@@ -740,6 +743,7 @@ export function createHomeSessions(hooks: Hooks) {
         if((sea||snow)&&now()-session.started<travel-40){
           clearTimer(session.timer);session.timer=schedule(activate,Math.ceil(travel-(now()-session.started)));return;
         }
+        if(command.type==='console_play'&&command.guest&&!guestConsoleReady(hooks.state(),roles[0],command.guest,command.game)){end(session,'cancelled','Гость уже не может играть');return;}
         clearTimer(session.timer);
         session.activeAt = now();
         for (const {role,packet} of participants) {
@@ -806,7 +810,7 @@ export function createHomeSessions(hooks: Hooks) {
     }
   }
   function checkpoint(state: GameState, progress?: Session) {
-    const media:GuestMedia[]=[];for(const session of new Set(sessions.values())){if(session.activeAt===null)continue;const c=session.plan.command;const kind=c.type==='movie'?'film':c.type==='free_tv'?'tv':c.type==='youtube'?'youtube':c.type==='console_play'?'console':undefined;if(!kind)continue;for(const p of session.participants)if(!p.packet.automatic&&p.packet.home?.station==='sofa'&&state.world.places[p.role]==='home')media.push({role:p.role,taskId:p.packet.taskId,kind});}syncGuestMedia(state,media);
+    const media:GuestMedia[]=[];for(const session of new Set(sessions.values())){if(session.activeAt===null)continue;const c=session.plan.command;const kind=c.type==='movie'?'film':c.type==='free_tv'?'tv':c.type==='youtube'?'youtube':c.type==='console_play'?'console':undefined;if(!kind)continue;if(c.type==='console_play'&&c.guest&&!guestConsoleReady(state,session.participants[0].role,c.guest,c.game)){end(session,'cancelled','Гость завершил игру');continue;}for(const p of session.participants)if(!p.packet.automatic&&p.packet.home?.station==='sofa'&&state.world.places[p.role]==='home')media.push({role:p.role,taskId:p.packet.taskId,kind,...(c.type==='console_play'&&c.guest?{guest:c.guest,game:c.game}:{})});}syncGuestMedia(state,media);
     for (const session of progress ? [progress] : new Set(sessions.values())) {
       const command=session.plan.command;
       if(session.activeAt!==null&&command.type==='movie'&&command.selection){const elapsed=Math.max(0,(now()-session.activeAt)/hooks.timeScale/1000);for(const p of session.participants)saveBookmark(state,p.role,command.selection,(session.mediaOffset??0)+elapsed);}

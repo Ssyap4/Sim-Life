@@ -48,7 +48,7 @@ export type NeedEffects = Partial<Record<NeedKey, number>>;
 
 export type Entertainment =
   | {type:'vanity_care';care:import('./vanity').CareId}
-  | {type:'console_play';game:import('./consoleCatalog').ConsoleGameId}
+  | {type:'console_play';game:import('./consoleCatalog').ConsoleGameId;guest?:import('./closeContacts125').CloseContactId}
   | { type: 'youtube'; food?:import('./food').MediaFood }
   | { type: 'free_tv' }
   | { type: 'movie'; genre: Genre; food?:import('./food').MediaFood; selection?:import('./mediaCatalog').MediaSelection }

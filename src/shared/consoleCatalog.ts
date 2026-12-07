@@ -30,5 +30,6 @@ export const validConsoleLibrary=(v:unknown):v is ConsoleGameId[]=>Array.isArray
 export const consoleGames=(sku:ConsoleSku)=>(Object.keys(CONSOLE_GAMES) as ConsoleGameId[]).filter(id=>CONSOLE_GAMES[id].console===sku);
 export type ConsoleMatch={seed:number;winner:'red'|'blue';redLabel:string;blueLabel:string};
 export function newConsoleMatch(paired:boolean,role:'vlad'|'alina',random= Math.random):ConsoleMatch{return {seed:Math.floor(random()*1000000),winner:random()<.5?'red':'blue',redLabel:paired||role==='vlad'?'VLAD':'ALINA',blueLabel:paired?'ALINA':'CPU'};}
-export function consoleMatchWinner(m:ConsoleMatch){const label=m.winner==='red'?m.redLabel:m.blueLabel;return label==='VLAD'?'Влад':label==='ALINA'?'Алина':'Компьютер';}
+export const GUEST_CONSOLE_LABELS={kuzya:'KUZYA',yura:'YURA',vityok:'VITYOK',vanya:'VANYA',alisa:'ALISA',alinaMom:'MOM',ksyusha:'KSYUSHA',sonya:'SONYA'} as const;
+export function consoleMatchWinner(m:ConsoleMatch){const label=m.winner==='red'?m.redLabel:m.blueLabel;return label==='VLAD'?'Влад':label==='ALINA'?'Алина':({KUZYA:'Кузя',YURA:'Юра',VITYOK:'Витёк',VANYA:'Ваня',ALISA:'Алиса',MOM:'Мама',KSYUSHA:'Ксюша',SONYA:'Соня'} as Record<string,string>)[label]??'Компьютер';}
 export type ConsoleCommand={type:'console_buy';sku:ConsoleSku}|{type:'console_game_buy';game:ConsoleGameId};

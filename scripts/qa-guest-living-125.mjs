@@ -1,3 +1,5 @@
+import {applyFurnishing} from '../server/furnishing.ts';
+import {HOME_PLACEMENTS} from '../src/shared/home.ts';
 import {applyServiceCommand} from '../server/services.ts';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
@@ -15,7 +17,7 @@ const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'guest-li
 let server,browser,now=0;const errors=[];
 try{
  let s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.meals.blackTeaCup=2;addReadyFood(s,'meal','blackTeaCup',2,'table');s.meals.toast=2;addReadyFood(s,'meal','toast',2,'table');s.pantry.coffeeNescafeGold=2;s.pantry.homeRedWine=2;
- const paid=applyServiceCommand(s,'alina',{type:'service_connect',service:'netflix'});assert.ok(paid.ok);s=paid.state;const cat=s.pets.simba;cat.energy=30;cat.routine={kind:'sleep',target:0,startedAt:600,until:900,route:{from:{...cat.position},path:[]}};const files=openServerFiles(dir);files.save(s);
+ const paid=applyServiceCommand(s,'alina',{type:'service_connect',service:'netflix'});assert.ok(paid.ok);s=paid.state;const cid=s.furnishing.nextId++;s.furnishing.stored.push({id:cid,sku:'console-ps5',finish:'ivory'});const installed=applyFurnishing(s,'alina',{type:'furniture_place',id:cid,x:HOME_PLACEMENTS.tv.x-.60,z:HOME_PLACEMENTS.tv.z+.04,rotation:0},0);assert.ok(installed.ok);s=installed.state;s.consoleLibrary=['ufc6','itTakesTwo'];const cat=s.pets.simba;cat.energy=30;cat.routine={kind:'sleep',target:0,startedAt:600,until:900,route:{from:{...cat.position},path:[]}};const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
@@ -37,7 +39,8 @@ try{
  await contact();await p.locator('[data-guest-move=sofa]:enabled').click();await wait(()=>files.load().guestVisits.items[0].station==='sofa','living transfer');await shot('guest-living-transfer');await p.locator('[data-phone-close]').click();
  await advance(files.load().guestVisits.items[0].arriveAt+2);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.seated>.99&&v.position[2]>1&&v.position[2]<3),undefined,{timeout:30000});
- await view('living');await shot('guest-living-seat');
+ await p.setViewportSize({width:900,height:700});await view('living');await shot('guest-living-seat');
+ const rest=await p.evaluate(()=>window.__qaPackets.findLast(e=>e.type==='task_active'&&e.role==='alina').taskId);await p.evaluate(taskId=>window.__qaSocket.send(JSON.stringify({type:'cancel_task',taskId})),rest);await p.waitForFunction(id=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.taskId===id),rest,{timeout:15000});
  const count=await p.evaluate(()=>window.__qaPackets.length);
  await p.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'movie',genre:'comedy'})));
  await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_active'&&e.role==='alina'),count,{timeout:85000});
@@ -47,5 +50,13 @@ try{
  const task=await p.evaluate(n=>window.__qaPackets.slice(n).find(e=>e.type==='task_active'&&e.role==='alina').taskId,count);
  await p.evaluate(taskId=>window.__qaSocket.send(JSON.stringify({type:'cancel_task',taskId})),task);
  await advance(gameMinutes(files.load().clock)+2);await wait(()=>!files.load().guestVisits.items[0].media,'guest stops watching');
- assert.deepEqual(errors,[]);console.log('GUEST_LIVING_REAL_MEDIA_OK');
+ await p.waitForFunction(id=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.taskId===id),task,{timeout:15000});
+ await p.setViewportSize({width:390,height:844});await contact();await p.locator('[data-guest-console=ufc6]').locator('..').locator('summary').click();await shot('guest-console-choice');const count2=await p.evaluate(()=>window.__qaPackets.length);
+ await p.locator('[data-guest-console=ufc6]:enabled').click();await p.locator('[data-phone-close]').click();
+ await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_active'&&e.role==='alina'),count2,{timeout:85000});await advance(gameMinutes(files.load().clock)+2);
+ await wait(()=>files.load().guestVisits.items[0].media?.guest==='alisa','actual guest console session');
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.playing&&v.padGap<.035),undefined,{timeout:30000});
+ const started=await p.evaluate(n=>window.__qaPackets.slice(n).find(e=>e.type==='task_started'&&e.role==='alina'),count2);assert.equal(started.home.consoleMatch.blueLabel,'ALISA');await p.setViewportSize({width:900,height:700});await view('living');await shot('guest-console-playing');
+ await p.evaluate(taskId=>window.__qaSocket.send(JSON.stringify({type:'cancel_task',taskId})),started.taskId);await advance(gameMinutes(files.load().clock)+2);await wait(()=>!files.load().guestVisits.items[0].media,'guest releases controller');
+ assert.deepEqual(errors,[]);console.log('GUEST_LIVING_REAL_MEDIA_AND_CONSOLE_OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
