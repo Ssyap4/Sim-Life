@@ -1,4 +1,4 @@
-import {guestSofaReserved} from '../src/shared/guestVisits125';
+import {guestSofaReserved,syncGuestMedia,completeGuestMedia,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
 import {lakeAccess,lakeCampFor,LAKE_FIRE_SEAT_OFFSET,lakeCampRest,lakeSeatedMeal,LAKE_MEALS,type LakeMeal,type RestRefreshment} from '../src/shared/lake';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {snowReward,snowTransaction} from './snowValley';
@@ -485,6 +485,7 @@ export function createHomeSessions(hooks: Hooks) {
       recordDailyCompletion(result.state,role,session.plan.command);
       result.message+=fulfillWish(result.state,role,wish,next);
       next = result.state;
+      completeGuestMedia(next,role,packet.taskId);
       if(session.plan.command.type==='console_play'&&packet.home?.consoleMatch)result.message+=' · Победитель: '+consoleMatchWinner(packet.home.consoleMatch);
       results.push(result);
     }
@@ -805,6 +806,7 @@ export function createHomeSessions(hooks: Hooks) {
     }
   }
   function checkpoint(state: GameState, progress?: Session) {
+    const media:GuestMedia[]=[];for(const session of new Set(sessions.values())){if(session.activeAt===null)continue;const c=session.plan.command;const kind=c.type==='movie'?'film':c.type==='free_tv'?'tv':c.type==='youtube'?'youtube':c.type==='console_play'?'console':undefined;if(!kind)continue;for(const p of session.participants)if(!p.packet.automatic&&p.packet.home?.station==='sofa'&&state.world.places[p.role]==='home')media.push({role:p.role,taskId:p.packet.taskId,kind});}syncGuestMedia(state,media);
     for (const session of progress ? [progress] : new Set(sessions.values())) {
       const command=session.plan.command;
       if(session.activeAt!==null&&command.type==='movie'&&command.selection){const elapsed=Math.max(0,(now()-session.activeAt)/hooks.timeScale/1000);for(const p of session.participants)saveBookmark(state,p.role,command.selection,(session.mediaOffset??0)+elapsed);}
@@ -1226,7 +1228,7 @@ export function createHomeSessions(hooks: Hooks) {
     const route=session.participants.find(p=>p.role===role)?.packet.home?.route;
     return route?[[role,route.path.at(-1)??route.from] as const]:[];
   }));
-  return { guestSofaBusy:()=>[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='sofa'||p.packet.home?.pair?.seat==='sofa')),guestRest:(role:CharacterId,station:'pergola'|'yardTable'='pergola')=>{const s=sessions.get(role);const h=s?.participants.find(p=>p.role===role)?.packet.home;return !!s&&s.freeRest&&s.activeAt!==null&&hooks.state().world.places[role]==='home'&&(h?.station===station||h?.pair?.seat===station);},cooks,confirmArrival,seaInput,snowInput,snowDrink,soloCompanionTask,autoConversation,autoFamilyLeisure,stopAutoConversation,conversationActive:()=>!!conversation, diners:()=>new Map([...sessions.entries()].filter(([role,session])=>session.activeAt!==null&&(session.plan.command.type==='eat'&&!isHomeDrink(session.plan.command.recipe)||session.plan.command.type==='eat_takeout'||session.plan.command.type==='together'&&['eat','takeout','bring'].includes(session.plan.command.action)||((session.plan.command.type==='movie'||session.plan.command.type==='youtube')&&!!session.participants.find(p=>p.role===role)?.packet.home?.food&&!isHomeDrink(session.participants.find(p=>p.role===role)?.packet.home?.food)))).map(([role,session])=>{const route=session.participants.find(p=>p.role===role)!.packet.home!.route;return [role,route.path.at(-1)??route.from] as const;})),interruptLayout,busy, reserved, blocksCat:(site:CatPerch)=>[...sessions.values()].some(session=>session.participants.some(p=>p.packet.home&&catHomeSeatOverlap(site,p.role,p.packet.home))), start, cancel, replay, invitation, social, bowlingRoll, hockeyInput, poolInput, tableInput, recheckAccess, answer, checkpoint,
+  return { guestSofaBusy:()=>[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.station==='sofa'||p.packet.home?.pair?.seat==='sofa')),guestRest:(role:CharacterId,station:GuestStation='pergola')=>{const s=sessions.get(role);const h=s?.participants.find(p=>p.role===role)?.packet.home;return !!s&&s.freeRest&&s.activeAt!==null&&hooks.state().world.places[role]==='home'&&(h?.station===station||h?.pair?.seat===station);},cooks,confirmArrival,seaInput,snowInput,snowDrink,soloCompanionTask,autoConversation,autoFamilyLeisure,stopAutoConversation,conversationActive:()=>!!conversation, diners:()=>new Map([...sessions.entries()].filter(([role,session])=>session.activeAt!==null&&(session.plan.command.type==='eat'&&!isHomeDrink(session.plan.command.recipe)||session.plan.command.type==='eat_takeout'||session.plan.command.type==='together'&&['eat','takeout','bring'].includes(session.plan.command.action)||((session.plan.command.type==='movie'||session.plan.command.type==='youtube')&&!!session.participants.find(p=>p.role===role)?.packet.home?.food&&!isHomeDrink(session.participants.find(p=>p.role===role)?.packet.home?.food)))).map(([role,session])=>{const route=session.participants.find(p=>p.role===role)!.packet.home!.route;return [role,route.path.at(-1)??route.from] as const;})),interruptLayout,busy, reserved, blocksCat:(site:CatPerch)=>[...sessions.values()].some(session=>session.participants.some(p=>p.packet.home&&catHomeSeatOverlap(site,p.role,p.packet.home))), start, cancel, replay, invitation, social, bowlingRoll, hockeyInput, poolInput, tableInput, recheckAccess, answer, checkpoint,
     furnitureBusy:(id:number)=>[...sessions.values()].some(s=>s.participants.some(p=>p.packet.home?.furnitureId===id||p.packet.home?.chairId===id)),
     automatic: (role: CharacterId) => sessions.get(role)?.participants[0]?.packet.automatic === true,
     closeInvite,

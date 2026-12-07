@@ -93,6 +93,7 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
   if(contact!=='alinaMom'||!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
   if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
+  if(guestStation(v)==='sofa')return {ok:false,reason:'Сначала перейдите с мамой на веранду или в перголу'};
   if(guestAwayFromSeat(v,at))return {ok:false,reason:'Мама сейчас занята'};
   if(v.dogCalledAt!==undefined)return {ok:false,reason:'Мама уже звала Верделла в этот визит'};
   if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Мама ещё не закончила угощение'};

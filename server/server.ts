@@ -78,7 +78,7 @@ import {markMedia} from '../src/shared/mediaLibrary';
 import {applyFamilyMessage} from '../src/shared/familyMessages';
 import {applyContactExchange} from '../src/shared/contactPhone125';
 import {applyIncomingContact} from '../src/shared/contactInbox125';
-import {applyGuestVisit,guestSofaReserved} from '../src/shared/guestVisits125';
+import {applyGuestVisit,guestSofaReserved,guestLivingRoomOccupied} from '../src/shared/guestVisits125';
 import {applyWorkMessage} from '../src/shared/workMessages';
 import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
@@ -944,7 +944,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     all({ type: 'task_ended', role, taskId: task.id, outcome: 'cancelled', message: reason });
   };
   function catReserved(site:CatPerch):boolean {
-    if(homeTasks.blocksCat(site)||site.key==='starter:sofa'&&guestSofaReserved(state))return true;
+    if(homeTasks.blocksCat(site)||site.key==='starter:sofa'&&(guestSofaReserved(state)||guestLivingRoomOccupied(state)))return true;
     for(const [role,routine] of leisure)if(routine.activity==='tv'){
       if(site.key==='starter:sofa'&&catSeatOverlap(site,site.key,homeSeat('sofa',role).position))return true;
       if(site.key.startsWith('placed:')&&Math.hypot((routine.route.path.at(-1)??routine.route.from).x-site.approach.x,(routine.route.path.at(-1)??routine.route.from).z-site.approach.z)<1.6)return true;
@@ -1957,7 +1957,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           ?state.furnishing.placed.find(item=>item.id===message.id):feedingInstall&&typeof message.expected==='number'?state.furnishing.placed.find(item=>item.id===message.expected):undefined;
         const fixture=message.type==='furniture_sell_static'&&typeof message.fixture==='string'?message.fixture:undefined;
         const spatial=!!moved||!!fixture||message.type==='furniture_place'||feedingInstall;
-        if(spatial&&guestSofaReserved(state)){packet(socket,{type:'error',reason:'Сначала проводите ночующего гостя — проход к дивану должен оставаться свободным'});return;}
+        if(spatial&&(guestSofaReserved(state)||guestLivingRoomOccupied(state))){packet(socket,{type:'error',reason:'Сначала проводите гостя из гостиной — проход к дивану должен оставаться свободным'});return;}
         const adding=message.type==='furniture_place'?state.furnishing.stored.find(p=>p.id===message.id):undefined;
         const deskEdit=fixture==='desk'||[moved,adding].some(p=>p&&FURNITURE_BY_ID.get(p.sku)?.shape==='desk');
         if(deskEdit&&(Object.values(state.activeShifts).some(s=>s?.homeDevice)||Object.values(state.careers.residents).some(r=>r.shift?.mode==='remote')||homeTasks.reserved('career-laptop')||homeTasks.reserved('desk')||[...running.values()].some(t=>['career-laptop','desk'].includes(t.plan.resource??'')))){packet(socket,{type:'error',reason:'Нельзя переставлять рабочий стол во время заказа'});return;}
