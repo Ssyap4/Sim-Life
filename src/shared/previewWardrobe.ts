@@ -20,6 +20,10 @@ export const PREVIEW_LOOKS = {
   ['silkBerry','Ягодный атласный топ · короткие шорты'],
   ['silkMidnight','Тёмно-синий атласный комплект · светлые тапочки'],
   ['datePearl','Жемчужный приталенный топ · бордовые брюки · кеды'],
+  ["lavenderCity","Лавандовое худи · графитовые широкие брюки"],
+  ["sageLounge","Шалфейная кофта на молнии · мягкие брюки"],
+  ["roseSport","Пыльно-розовое худи на молнии · тёмные джинсы"],
+  ["creamEvening","Кремовый приталенный топ · кофейные брюки"],
  ],
  vlad:[
   ['signature','Исходный комплект'],
@@ -40,6 +44,10 @@ export const PREVIEW_LOOKS = {
   ['teeBlack','Чёрная футболка · светлые брюки · массивные кроссовки'],
   ['robeNavy','Тёмно-синий домашний халат · тапочки'],
   ['robeGrey','Серый домашний халат с поясом · мягкие тапочки'],
+  ["urbanGraphite","Графитовое худи · тёмные карго"],
+  ["sandCasual","Песочное поло · серые брюки"],
+  ["sportBurgundy","Бордовая олимпийка · графитовые джоггеры"],
+  ["oceanHoodie","Морское синее худи · широкие джинсы"],
  ],
 } as const;
 
@@ -55,16 +63,16 @@ export const WARDROBE_GROUP_LABELS:Record<WardrobeGroup,string> = {
 };
 const LOOK_GROUPS:Record<CharacterId,Record<Exclude<WardrobeGroup,'all'>,readonly string[]>> = {
  alina:{
-  everyday:['summer','denim','city','street','wide','highrise'],
-  sport:['sportshort'],
-  home:['home','cozy','lounge','pajamaRose','pajamaMint','pajamaCream','silkBerry','silkMidnight'],
-  smart:['pink','datePearl'],
+  everyday:["lavenderCity",'summer','denim','city','street','wide','highrise'],
+  sport:["roseSport",'sportshort'],
+  home:["sageLounge",'home','cozy','lounge','pajamaRose','pajamaMint','pajamaCream','silkBerry','silkMidnight'],
+  smart:["creamEvening",'pink','datePearl'],
  },
  vlad:{
-  everyday:['denim','city','street','cargo','graphic','teeRetro','teeBlack'],
-  sport:['track','athletic','trackNavy','trackForest'],
+  everyday:["urbanGraphite","oceanHoodie",'denim','city','street','cargo','graphic','teeRetro','teeBlack'],
+  sport:["sportBurgundy",'track','athletic','trackNavy','trackForest'],
   home:['home','cozy','robeNavy','robeGrey'],
-  smart:['polo','weekend'],
+  smart:["sandCasual",'polo','weekend'],
  },
 };
 export function wardrobeGroupForLook(role:CharacterId,look:string):WardrobeGroup{
@@ -75,7 +83,7 @@ export function wardrobeGroupForLook(role:CharacterId,look:string):WardrobeGroup
 export function isPreviewLook(role:CharacterId,look:string):boolean{
  return PREVIEW_LOOKS[role].some(([id])=>id===look);
 }
-export const LONG_SLEEVE_LOOKS = ['cozy','street','sportshort','lounge','track','athletic','trackNavy','trackForest','robeNavy','robeGrey'] as const;
+export const LONG_SLEEVE_LOOKS = ["lavenderCity","sageLounge","roseSport","urbanGraphite","sportBurgundy","oceanHoodie",'cozy','street','sportshort','lounge','track','athletic','trackNavy','trackForest','robeNavy','robeGrey'] as const;
 export function previewLongSleeves(look:string):boolean{
  return LONG_SLEEVE_LOOKS.some(id=>id===look);
 }
@@ -147,6 +155,7 @@ export function currentWardrobePieces(s:Pick<import('./protocol').GameState,'wor
 }
 const LOWER_LABELS:Record<CharacterId,Record<string,string>>={
  alina:{
+  lavenderCity:"Широкие брюки",sageLounge:"Мягкие брюки",roseSport:"Тёмные джинсы",creamEvening:"Кофейные брюки",
   home:'Домашние шорты',summer:'Джинсовые шорты',pink:'Светлые короткие шорты',
   sportshort:'Спортивные шорты',denim:'Голубые джинсы',city:'Бежевые брюки',
   cozy:'Домашние штаны',street:'Джинсы',wide:'Широкие брюки',highrise:'Светлые джинсы',
@@ -155,6 +164,7 @@ const LOWER_LABELS:Record<CharacterId,Record<string,string>>={
   datePearl:'Бордовые брюки',
  },
  vlad:{
+  urbanGraphite:"Тёмные карго",sandCasual:"Серые брюки",sportBurgundy:"Графитовые джоггеры",oceanHoodie:"Широкие джинсы",
   home:'Длинные шорты',denim:'Широкие тёмные джинсы',city:'Бежевые брюки',
   cozy:'Спортивные штаны',street:'Тёмные джинсы',track:'Спортивные штаны',
   polo:'Светлые брюки',cargo:'Брюки карго',graphic:'Джинсы',athletic:'Джоггеры',
@@ -180,7 +190,7 @@ export function wardrobePieceLabel(role:CharacterId,look:string,slot:WardrobeSlo
 export function defaultWardrobe():OwnedWardrobe {
  return {vlad:{owned:['signature'],worn:'signature'},alina:{owned:['signature'],worn:'signature'}};
 }
-export const outfitPrice=(look:string):number=>({signature:0,home:1290,summer:2490,pink:1890,sportshort:3290,denim:2990,city:2790,cozy:3290,street:3890,wide:3590,highrise:3190,lounge:4290,track:4990,polo:3290,cargo:3690,graphic:2990,athletic:4490,weekend:2690,pajamaRose:1890,pajamaMint:1990,pajamaCream:1590,silkBerry:2790,silkMidnight:2990,datePearl:3490,trackNavy:4490,trackForest:4590,teeRetro:2990,teeBlack:3190,robeNavy:3290,robeGrey:3490} as Record<string,number>)[look]??0;
+export const outfitPrice=(look:string):number=>({signature:0,lavenderCity:3890,sageLounge:3290,roseSport:3690,creamEvening:3590,urbanGraphite:3990,sandCasual:3290,sportBurgundy:4590,oceanHoodie:3790,home:1290,summer:2490,pink:1890,sportshort:3290,denim:2990,city:2790,cozy:3290,street:3890,wide:3590,highrise:3190,lounge:4290,track:4990,polo:3290,cargo:3690,graphic:2990,athletic:4490,weekend:2690,pajamaRose:1890,pajamaMint:1990,pajamaCream:1590,silkBerry:2790,silkMidnight:2990,datePearl:3490,trackNavy:4490,trackForest:4590,teeRetro:2990,teeBlack:3190,robeNavy:3290,robeGrey:3490} as Record<string,number>)[look]??0;
 
 export function validWardrobe(value:unknown):value is OwnedWardrobe{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;

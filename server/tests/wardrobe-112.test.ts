@@ -28,7 +28,7 @@ function send(state:any,role:'vlad'|'alina',command:Record<string,unknown>){
 test('every existing look is classified and exposes independent upper, lower and footwear items',()=>{
  for(const role of ['vlad','alina'] as const){
   const looks=PREVIEW_LOOKS[role].filter(([id])=>id!=='signature');
-  assert.equal(looks.length,17);
+  assert.equal(looks.length,21);
   for(const [look] of looks){
    assert.notEqual(wardrobeGroupForLook(role,look),'all');
    const pieces=wardrobePiecesForLook(role,look);

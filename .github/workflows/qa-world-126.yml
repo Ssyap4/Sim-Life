@@ -1,4 +1,4 @@
-name: Stage 126 road scene visual QA
+name: Stage 126 world and wardrobe visual QA
 on:
   push:
     branches: [feat/wardrobe-world-126]
@@ -8,6 +8,10 @@ on:
       - 'src/shared/carRide.ts'
       - 'qa-world-126.html'
       - 'scripts/qa-world-126.mjs'
+      - 'src/game/DistrictArt.ts'
+      - 'src/shared/previewWardrobe.ts'
+      - 'src/assets/characters/remake/**'
+      - 'scripts/qa-wardrobe-126.mjs'
   workflow_dispatch:
 permissions:
   contents: read
@@ -30,5 +34,25 @@ jobs:
         with:
           name: world-126-road-frames
           path: /tmp/simourhome-world-126
+          if-no-files-found: warn
+          retention-days: 7
+  wardrobe-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node scripts/qa-wardrobe-126.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wardrobe-126-frames
+          path: /tmp/simourhome-wardrobe-126
           if-no-files-found: warn
           retention-days: 7

@@ -77,11 +77,24 @@ function landscaping(root:THREE.Group,resources:LocationResources) {
   part(root,[3.1,.045,5.1],[25.65,.017,-5.50],0x8b9291,cube,'ceramic');
   for(const x of [24.27,27.03])part(root,[.065,.012,4.65],[x,.047,-5.50],0xe8e0c9,cube,'ceramic');
   part(root,[2.80,.012,.065],[25.65,.047,-7.80],0xe8e0c9,cube,'ceramic');
+  // Paint-only parking details: no collision volumes or navigation changes.
+  for(const z of [-3.45,-7.55]){
+    for(const x of [24.57,26.73])part(root,[.54,.008,.075],[x,.049,z],0xe8e0c9,cube,'ceramic');
+  }
+  for(const z of [-6.55,-4.45])for(const x of [24.40,26.90])
+    part(root,[.20,.008,.52],[x,.049,z],0xc6ceca,cube,'ceramic');
+  // Subtle inlaid approach strips give every shop a readable entrance.
+  // They sit on the existing porch paving, not on walkable obstacles.
   path(23.1,-3.4,1.0,6.9);
   path(DISTRICT_PLAZA.x,DISTRICT_PLAZA.z,DISTRICT_PLAZA.w,DISTRICT_PLAZA.d,true);
   for(const site of DISTRICT_SITES) {
     const porch=sitePoint(site,0,site.d/2+.86);
     path(porch.x,porch.z,Math.abs(site.turn)%2?2.4:2.2,Math.abs(site.turn)%2?2.2:2.46);
+    for(const side of [-1,1]){
+      const marker=sitePoint(site,side*.88,site.d/2+.92);
+      part(root,[.38,.006,.10],[marker.x,.041,marker.z],0xc3b89e,cube,'ceramic').rotation.y=districtYaw(site);
+    }
+
   }
   const trailMaterial = new THREE.MeshStandardMaterial({
     map:stone,color:stone?0xffffff:0xd4bb93,vertexColors:true,roughness:1,
@@ -142,10 +155,18 @@ function fixtures(root:THREE.Group,resources:LocationResources, bulb:THREE.MeshS
     }
   }
   const cursor = new THREE.Vector3();
-  for(const [x,z] of [[-16.19,1.7],[-2.38,-11.08],[12.24,6.21]]){
+  const signsAt=[
+    {x:-16.19,z:1.7,labels:['Кафе','Продукты']},
+    {x:-2.38,z:-11.08,labels:['Домой','Парк']},
+    {x:12.24,z:6.21,labels:['Одежда','Импульс']},
+  ];
+  for(const {x,z,labels} of signsAt){
     round(root,.055,1.72,[x,.85,z],C.walnut);
-    const signs=[['ПЛОЩАДЬ',-.18,1.60],['ПАРК',.21,1.33]] as const;
-    for(const [name,dx,y] of signs)lettering(root,resources,cursor.set(x+dx,y,z+.07).toArray(),.96,.21,name,['#56726b','#fff1d5']);
+    for(const [i,name] of labels.entries()){
+      const dx=i?.21:-.18,y=i?1.33:1.60;
+      trim(root,[1.02,.25,.075],[x+dx,y,z],0x526c60);
+      lettering(root,resources,cursor.set(x+dx,y,z+.046).toArray(),.96,.21,name,['#56726b','#fff1d5']);
+    }
   }
   // Low perimeter posts articulate the entrance gaps without closing routes.
   for(const side of [-1,1])for(const z of [-23,-18,-13,-8,-3,2,7,12])
