@@ -1,3 +1,5 @@
+import {CAFE_MENU,type CafeItem} from '../shared/locations';
+import {selectIndoorDish} from './MealArt';
 import {LoungeHose} from './LoungeHose';
 import {LoungeSmoke,hookahPhase} from './LoungeSmoke';
 import {KITCHEN_WORK,LOUNGE_HOOKAH,HOME_PLACEMENTS} from '../shared/home';
@@ -196,7 +198,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number}):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -209,12 +211,14 @@ export class NeighborPeople {
       if(!entry.model)this.requestGuest(visit.contact,entry);
       else{
         const rig=entry.model;rig.root.visible=true;rig.root.rotation.z=0;rig.root.position.x=0;setFade(rig,1);rig.rightWrist.quaternion.identity();rig.leftElbow.children.find(c=>c.name==='WristL')?.quaternion.identity();
-        const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
-        const eating=pose.seated>.99&&guestEating(visit,gameMinute);
+        const cafeItem=pose.seated>.99&&cafeOrder?.contact===visit.contact&&gameMinute>=cafeOrder.readyAt&&gameMinute<cafeOrder.until?cafeOrder.item:undefined;
+        const drinking=pose.seated>.99&&(guestDrinking(visit,gameMinute)||!!cafeItem&&CAFE_MENU[cafeItem].group==='drinks');
+        const eating=pose.seated>.99&&(guestEating(visit,gameMinute)||!!cafeItem&&CAFE_MENU[cafeItem].group!=='drinks');
         const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
         const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
         const calling=!pose.moving&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
         this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?(visit.media?'sitRest':'sitChat'):pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        if(eating&&cafeItem){let dish=rig.guestPlate.getObjectByName('cafeGuestDish') as THREE.Group|undefined;if(!dish){dish=new THREE.Group();dish.name='cafeGuestDish';dish.position.y=.035;rig.guestPlate.add(dish);}for(const child of rig.guestPlate.children)child.visible=child===dish||child===rig.guestPlate.children[0];if(dish.userData.item!==cafeItem){selectIndoorDish(dish,cafeItem);dish.scale.setScalar(.52);dish.userData.item=cafeItem;}}else for(const child of rig.guestPlate.children)child.visible=child.name!=='cafeGuestDish';
         const watching=pose.seated>.99&&!!visit.media&&guestStation(visit)==='sofa';if(watching){rig.head.rotation.y=0;rig.head.rotation.x=-.06;rig.torso.rotation.x=-.035;paintNeighborExpression(rig.face,0,.24+.14*Math.sin(gameMinute*.13+i));}entry.mounted.userData.guestWatching=watching;
         const playing=watching&&visit.media?.guest===visit.contact&&!!visit.media.game&&!drinking&&!eating;
         if(entry.pads)for(const p of Object.values(entry.pads))p.visible=false;

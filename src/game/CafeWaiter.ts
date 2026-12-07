@@ -5,7 +5,9 @@ import {ceramicPlate,selectIndoorDish} from './MealArt';
 import {floorFor,placeObstacles,stationById,isCafeWine,type CafeOrder} from '../shared/locations';
 import {findRoute,nearestClearPoint} from './navigation';
 
-type Guest='vlad'|'alina';
+export type CafeServiceGuest='vlad'|'alina'|'guest-vlad'|'guest-alina';
+type Guest=CafeServiceGuest;
+const guestIds=['vlad','alina','guest-vlad','guest-alina'] as const;
 type Orders=Partial<Record<Guest,CafeOrder>>;
 type Point={x:number;z:number};
 type Job={role:Guest;order:CafeOrder;key:string};
@@ -17,7 +19,7 @@ const base=nearestClearPoint({x:0,z:-2.95},blocks,room)!;
 function destination(table:string,role:Guest){
  const s=stationById('cafe',table);
  if(s?.action.kind!=='dine')return null;
- return nearestClearPoint({x:s.center.x+(role==='vlad'?-1.25:1.25),z:s.center.z-.18},blocks,room);
+ return nearestClearPoint({x:s.center.x+(role==='vlad'||role==='guest-vlad'?-1.25:1.25),z:s.center.z-.18},blocks,room);
 }
 export function cafeWaiterRoute(table:string,role:Guest='vlad'){
  const target=destination(table,role);
@@ -68,7 +70,7 @@ export function buildCafeWaiter(parent:THREE.Group){
   const dt=last===undefined?0:Math.max(0,Math.min(.10,seconds-last));last=seconds;
   const active=(Object.entries(orders) as [Guest,CafeOrder][]).filter(([,o])=>o.table&&!o.pickedUp).map(([role,order])=>({role,order,key:keyOf(role,order)}));
   if(initialized){
-   for(const role of ['vlad','alina'] as const){
+   for(const role of guestIds){
     const before=previousOrders[role],after=orders[role],table=guests[role];
     if(table&&previousGuests[role]!==table&&!after)cues.push({role,table,kind:'greeting',key:'hello:'+role+':'+table});
     if(after?.table&&table===after.table&&(!before||keyOf(role,before)!==keyOf(role,after))){
@@ -76,7 +78,7 @@ export function buildCafeWaiter(parent:THREE.Group){
     }
     if(before?.table&&(!after||keyOf(role,before)!==keyOf(role,after))&&served.has(keyOf(role,before)))cues.push({role,table:before.table,kind:'clearing',key:'clear:'+keyOf(role,before)});
    }
-  }else for(const role of ['vlad','alina'] as const){const table=guests[role];if(table&&!orders[role])cues.push({role,table,kind:'greeting',key:'hello:'+role+':'+table});}
+  }else for(const role of guestIds){const table=guests[role];if(table&&!orders[role])cues.push({role,table,kind:'greeting',key:'hello:'+role+':'+table});}
   initialized=true;previousOrders={...orders};previousGuests={...guests};
   for(let i=cues.length-1;i>=0;i--)if(cues[i].kind!=='clearing'&&(guests[cues[i].role]!==cues[i].table||cues[i].kind==='takingOrder'&&(!orders[cues[i].role]||orders[cues[i].role]!.readyAt<=minute)))cues.splice(i,1);
   for(const k of served)if(!active.some(j=>j.key===k))served.delete(k);

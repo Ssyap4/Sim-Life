@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {clockAt,gameMinutes} from '../../src/shared/life';
-import {approachFor,stationById} from '../../src/shared/locations';
-import {applyGuestOuting,advanceGuestOuting,outingVisualPose,outingHostSeated,outingSeat,outingSeatReserved,validGuestOuting,type OutingPlace} from '../../src/shared/guestOutings125';
+import {approachFor,stationById,CAFE_MENU} from '../../src/shared/locations';
+import {applyGuestOuting,advanceGuestOuting,outingVisualPose,outingHostSeated,outingSeat,outingSeatReserved,outingOrderEating,validGuestOuting,type OutingPlace} from '../../src/shared/guestOutings125';
 import {applyGuestVisit,validGuestVisits} from '../../src/shared/guestVisits125';
 import {applyContactExchange,topicsForContact} from '../../src/shared/contactPhone125';
 
@@ -36,4 +36,20 @@ test('unattended meeting expires, leaving location after meeting triggers real r
  const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place});assert.ok(r.ok);const a=r.state,o=a.guestVisits!.outing!;
  a.clock=clockAt(o.endAt);advanceGuestOuting(a,['alina']);assert.equal(o.phase,'leaving');assert.ok(validGuestOuting(o));a.clock=clockAt(o.arriveAt);advanceGuestOuting(a,['alina']);assert.equal(a.guestVisits!.outing,undefined);
  }
+});
+
+test('guest cafe order requires exact price confirmation, occupied host seat and sufficient funds',()=>{
+ const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'cafe'});assert.ok(r.ok);
+ const a=r.state,o=a.guestVisits!.outing!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);
+ const price=CAFE_MENU.cafeSalmon.price,c={type:'guest_outing_order',contact:'alisa',item:'cafeSalmon',confirmedPrice:price};
+ assert.equal(applyGuestOuting(a,'alina',c).ok,false);
+ a.world.places.alina='cafe';Object.assign(a.characters.alina,approachFor(stationById('cafe',o.station)!,'alina'),{pose:'sit'});
+ a.money=price-1;assert.equal(applyGuestOuting(a,'alina',c).ok,false);
+ a.money=100000;assert.equal(applyGuestOuting(a,'alina',{...c,confirmedPrice:1}).ok,false);assert.equal(applyGuestOuting(a,'vlad',c).ok,false);
+ const paid=applyGuestOuting(a,'alina',c);assert.ok(paid.ok);const b=paid.state,v=b.guestVisits!.outing!,d=v.order!;
+ assert.equal(b.money,a.money-price);assert.equal(b.ledger.at(-1)?.amount,price);assert.deepEqual(b.world.cafe,a.world.cafe);assert.ok(validGuestVisits(b.guestVisits));assert.equal(applyGuestOuting(b,'alina',c).ok,false);
+ assert.equal(outingOrderEating(v,d.readyAt-1),false);assert.equal(outingOrderEating(v,d.readyAt),true);assert.equal(outingOrderEating(v,d.until),false);
+ const malformed=structuredClone(b.guestVisits!);malformed.outing!.order!.readyAt++;assert.equal(validGuestVisits(malformed),false);
+ b.clock=clockAt(d.until);const second=applyGuestOuting(b,'alina',c);assert.ok(second.ok);assert.equal(second.state.money,b.money-price);
+ const end=applyGuestOuting(second.state,'alina',{type:'guest_outing_end',contact:'alisa'});assert.ok(end.ok);assert.equal(end.state.guestVisits!.outing!.order,undefined);
 });

@@ -1,3 +1,4 @@
+import type {CafeServiceGuest} from './CafeWaiter';
 import {guestOuting,outingVisualPose} from '../shared/guestOutings125';
 import type {GuestVisit} from '../shared/guestVisits125';
 import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resortRestOrder,RESORT_FLOAT_BREAKFAST,RESORT_WATER} from '../shared/resort';
@@ -4232,7 +4233,7 @@ export class World {
         if(this.cleaner.root.visible)this.neighborBodies.push({position:{x:this.cleaner.root.position.x,z:this.cleaner.root.position.z},clearance:.62,person:true,moving:this.household.cleaning?.phase==='walking'||this.household.cleaning?.phase==='leaving'});
       }
       else if(this.place==='district')this.neighborBodies=this.neighbors.update(this.neighborMinute,this.camera,visit?COURIER_INDEX:-1,visit??undefined);
-      else if(this.place==='park'||this.place==='cafe'){const o=guestOuting(this.household);this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,null);const visits:GuestVisit[]=o&&o.place===this.place?[{contact:o.contact,host:o.role,slot:0,phase:o.phase==='meeting'?'visiting':o.phase,route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt}]:[];this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,visits,undefined,()=>o?outingVisualPose(o,this.neighborMinute):null));if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(visits));}
+      else if(this.place==='park'||this.place==='cafe'){const o=guestOuting(this.household);this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,null);const visits:GuestVisit[]=o&&o.place===this.place?[{contact:o.contact,host:o.role,slot:0,phase:o.phase==='meeting'?'visiting':o.phase,route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt}]:[];this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,visits,undefined,()=>o?outingVisualPose(o,this.neighborMinute):null,o?.order&&o.place==='cafe'&&this.place==='cafe'&&(!this.remote?.root.userData.cafeTableReady||this.remote.root.userData.cafeTableReady(o.role==='alina'?'guest-vlad':'guest-alina',{...o.order,table:o.station,pickedUp:false},Math.floor(this.neighborMinute)))?{contact:o.contact,...o.order}:undefined));if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(visits));}
     }
     for (const id of ['vlad', 'alina'] as const) {
       const actor = this.actors[id];
@@ -5066,7 +5067,7 @@ export class World {
     const salon=this.remote?.root.userData.salonAction;if(salon?.clock){salon.elapsed=advanceActiveVisualClock(salon.clock,now,this.paused);this.actors[salon.role as CharacterId].syncSalonElapsed(salon.elapsed);}
     if(this.place==='cafe'&&this.remote&&this.household){
       this.remote.root.userData.cafeClaimed=(['vlad','alina'] as const).filter(r=>this.actors[r].audioMotion().activity==='eat');
-      const guests:Partial<Record<CharacterId,string>>={},blocked=new Set<string>();const outing=guestOuting(this.household);if(outing?.place==='cafe')blocked.add(outing.station);
+      const guests:Partial<Record<CafeServiceGuest,string>>={},blocked=new Set<string>();const outing=guestOuting(this.household);const orders:Partial<Record<CafeServiceGuest,import('../shared/locations').CafeOrder>>={...this.household.world.cafe};if(outing?.place==='cafe'){blocked.add(outing.station);const side=outing.role==='alina'?'guest-vlad':'guest-alina';if(outing.phase==='meeting'){guests[side]=outing.station;const order=outing.order;if(order&&this.neighborMinute<order.until)orders[side]={item:order.item,table:outing.station,orderedAt:order.orderedAt,readyAt:order.readyAt,pickedUp:false};}}this.remote.root.userData.cafeOrders=orders;
       for(const r of ['vlad','alina'] as const){if(this.household.world.places[r]!=='cafe')continue;const seat=cafeSeatAt(this.household,r),order=this.household.world.cafe[r],actor=this.actors[r],goal=actor.walkingDestination();if(seat)guests[r]=seat.id;if(order?.table)blocked.add(order.table);for(const station of STATIONS.cafe){if(station.action.kind!=='dine')continue;const near=(p:{x:number;z:number})=>Math.hypot(p.x-station.center.x,p.z-station.center.z)<1.9;if(near(actor.root.position)||goal&&near(goal)||seat?.id===station.id)blocked.add(station.id);}}
       this.remote.root.userData.cafeGuests=guests;this.remote.root.userData.cafeBlockedTables=[...blocked];
     }
