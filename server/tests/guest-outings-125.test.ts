@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {approachFor,stationById,CAFE_MENU} from '../../src/shared/locations';
-import {applyGuestOuting,advanceGuestOuting,outingVisualPose,outingHostSeated,outingSeat,outingSeatReserved,outingOrderEating,validGuestOuting,type OutingPlace} from '../../src/shared/guestOutings125';
+import {applyGuestOuting,advanceGuestOuting,outingVisualPose,outingHostSeated,outingSeat,outingSeatReserved,outingMoveReady,outingOrderEating,validGuestOuting,type OutingPlace} from '../../src/shared/guestOutings125';
 import {applyGuestVisit,validGuestVisits} from '../../src/shared/guestVisits125';
 import {applyContactExchange,topicsForContact} from '../../src/shared/contactPhone125';
 
@@ -52,4 +52,23 @@ test('guest cafe order requires exact price confirmation, occupied host seat and
  const malformed=structuredClone(b.guestVisits!);malformed.outing!.order!.readyAt++;assert.equal(validGuestVisits(malformed),false);
  b.clock=clockAt(d.until);const second=applyGuestOuting(b,'alina',c);assert.ok(second.ok);assert.equal(second.state.money,b.money-price);
  const end=applyGuestOuting(second.state,'alina',{type:'guest_outing_end',contact:'alisa'});assert.ok(end.ok);assert.equal(end.state.guestVisits!.outing!.order,undefined);
+});
+
+test('park swing transfer reserves both seats, uses real route, preserves visit deadline and returns to bench',()=>{
+ const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'park'});assert.ok(r.ok);
+ const a=r.state,o=a.guestVisits!.outing!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);
+ const command={type:'guest_outing_move',contact:'alisa',station:'park-swing'};
+ assert.equal(applyGuestOuting(a,'alina',command).ok,false);
+ a.world.places.alina='park';Object.assign(a.characters.alina,approachFor(stationById('park',o.station)!,'alina'),{pose:'sit'});
+ assert.ok(outingMoveReady(a,'alina','park-swing'));assert.equal(applyGuestOuting(a,'vlad',command).ok,false);
+ const moved=applyGuestOuting(a,'alina',command);assert.ok(moved.ok,moved.ok?'':moved.reason);
+ const b=moved.state,v=b.guestVisits!.outing!,at=gameMinutes(b.clock);
+ assert.ok(validGuestVisits(b.guestVisits));assert.equal(v.endAt,o.endAt);assert.equal(v.transferFrom,o.station);
+ assert.ok(outingSeatReserved(b,'vlad','park',o.station));assert.ok(outingSeatReserved(b,'vlad','park','park-swing'));
+ assert.equal(outingVisualPose(v,at)!.seated,1);assert.equal(outingVisualPose(v,at+.5)!.seated,.5);
+ b.clock=clockAt(v.arriveAt+1);advanceGuestOuting(b,['alina']);assert.equal(v.phase,'meeting');assert.equal(v.rise,undefined);assert.equal(outingVisualPose(v,gameMinutes(b.clock))!.seatTop,.6075);
+ assert.equal(outingSeatReserved(b,'vlad','park',o.station),false);
+ Object.assign(b.characters.alina,approachFor(stationById('park','park-swing')!,'alina'),{pose:'sit'});assert.ok(outingHostSeated(b,'alina','alisa'));
+ const back=applyGuestOuting(b,'alina',{...command,station:'park-bench'});assert.ok(back.ok);assert.ok(validGuestVisits(back.state.guestVisits));assert.equal(back.state.guestVisits!.outing!.endAt,o.endAt);
+ const end=applyGuestOuting(back.state,'alina',{type:'guest_outing_end',contact:'alisa'});assert.ok(end.ok);assert.ok(validGuestVisits(end.state.guestVisits));
 });
