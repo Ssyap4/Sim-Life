@@ -13,7 +13,8 @@ import {currentWardrobePieces,outfitPrice,contextualLook} from '../src/shared/pr
 import type {World} from '../src/game/World';
 let state=initialState();state.money=100000;
 const panel=document.querySelector<HTMLElement>('#location-panel')!,map=document.querySelector<HTMLElement>('#map-panel')!;
-const world={closeStorage(){},previewSalonResult(){},fittingCamera(){}} as unknown as World;
+let preview:string|undefined;
+const world={closeStorage(){},previewSalonResult(){},fittingCamera(_role:unknown,_angle:number,look?:string){preview=look;}} as unknown as World;
 let commands:WorldCommand[]=[];
 const ui=createLocationUI(panel,map,()=>world,c=>{if(c.type==='close_storage'||c.type==='approach')return true;const r=applyWorld(state,'vlad',c);if(!r.ok)throw Error(r.reason);commands.push(c);state=r.state;queueMicrotask(()=>ui.refresh(state,'vlad'));return true;},()=>{},()=>{},()=>{},()=>false,()=>{});
 const visit=(place:PlaceId,id:string)=>{state=structuredClone(state);state.world.places.vlad=place;const station=stationById(place,id)!;Object.assign(state.characters.vlad,approachFor(station,'vlad'));ui.refresh(state,'vlad');ui.visit(station);};
@@ -32,6 +33,25 @@ Object.assign(window,{wardrobeQA:{
  search(){const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;field.focus();field.value='Си';field.dispatchEvent(new Event('input',{bubbles:true}));const n=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;check(document.activeElement===n&&n.value==='Си','Search focus');const next=structuredClone(state);next.clock.minute++;state=next;ui.refresh(state,'vlad');check(document.activeElement===n,'Snapshot interrupted search');},
  async saved(){click('Мои образы');const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-name')!;field.focus();field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));const b=[...panel.querySelectorAll('button')].find(b=>b.textContent==='Сохранить')!;check(b.disabled,'Empty save enabled');field.value='Тест';field.dispatchEvent(new Event('input',{bubbles:true}));check(!b.disabled,'Save remained disabled');ui.refresh(structuredClone(state),'vlad');check(document.activeElement===field,'Name lost focus');b.click();await tick();check(state.world.wardrobe?.vlad.saved?.[0]?.name==='Тест','Save failed');size();},
  async auto(){click('Авто');const sel=[...panel.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')==='Спортзал')!;sel.value='trackNavy';sel.dispatchEvent(new Event('change',{bubbles:true}));await tick();click('Включить автопереодевание');await tick();check(state.world.wardrobe?.vlad.auto,'Auto failed');const next=structuredClone(state);next.world.places.vlad='fitness';check(contextualLook(next,'vlad')==='trackNavy','Context failed');size();},
+ direct126(){
+  visit('clothing','clothes-fitting');const before=state.money;
+  const sel=panel.querySelector<HTMLSelectElement>('.wardrobe-126-look-select')!;
+  check(sel.options.length>=21,'New outfits unavailable');sel.value='urbanGraphite';sel.dispatchEvent(new Event('change',{bubbles:true}));
+  check(preview==='urbanGraphite','Direct preview failed');
+  const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;
+  field.focus();field.value='карго графитовое';field.setSelectionRange(5,5);field.dispatchEvent(new Event('input',{bubbles:true}));
+  const next=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;
+  check(document.activeElement===next&&next.selectionStart===5,'Caret lost');
+  check(panel.querySelector<HTMLSelectElement>('.wardrobe-126-look-select')?.value==='urbanGraphite','Multiword search failed');
+  next.value='нет такого комплекта';next.dispatchEvent(new Event('input',{bubbles:true}));
+  check(!panel.querySelector('.wardrobe-126-look-select'),'Empty search not shown');
+  const empty=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;
+  empty.value='';empty.dispatchEvent(new Event('input',{bubbles:true}));
+  const back=panel.querySelector<HTMLSelectElement>('.wardrobe-126-look-select')!;
+  back.value='urbanGraphite';back.dispatchEvent(new Event('change',{bubbles:true}));
+  check(state.money===before,'Preview charged money');
+  size();
+ },
  size
 }});
 document.body.dataset.ready='true';

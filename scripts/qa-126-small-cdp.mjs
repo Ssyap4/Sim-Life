@@ -26,7 +26,15 @@ try{
  async function navigate(path,ready){await send('Page.navigate',{url:'http://127.0.0.1:19196/'+path});await sleep(350);for(let i=0;i<100;i++){if(await ev(ready))return;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}throw Error('Ready timeout '+path)}
  async function capture(name){const shot=await send('Page.captureScreenshot',{format:'jpeg',quality:78});writeFileSync(join(out,name+'.jpg'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);}
  await navigate('qa-world-126.html',"typeof window.drawRide==='function'");
- if(process.argv.includes('--atmosphere')){
+ if(process.argv.includes('--wardrobe-last')) {
+ for(const [look,pose] of [['oceanHoodie','walk'],['roseSport','sit']]){
+  await navigate('qa-wardrobe-033.html?look='+look+'&pose='+pose,"document.body?.dataset.ready==='true'");await capture(look+'-'+pose);
+ }
+ }else if(process.argv.includes('--wardrobe')) {
+ for(const [look,pose] of [['sandCasual','walk'],['sportBurgundy','cook'],['sageLounge','sleep'],['creamEvening','idle']]){
+  await navigate('qa-wardrobe-033.html?look='+look+'&pose='+pose,"document.body?.dataset.ready==='true'");await capture(look+'-'+pose);
+ }
+ }else if(process.argv.includes('--atmosphere')){
  console.log('ROAD CALLS',await ev("window.drawRide('lake','home',undefined,720,.58)"));await capture('forest-day');
  console.log('ROAD CALLS',await ev("window.drawRide('sea-breeze','home',undefined,1120,.50)"));await capture('coast-evening');
  console.log('ROAD CALLS',await ev("window.drawRide('market','home','mini',1260,.58)"));await capture('mini-night');

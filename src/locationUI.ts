@@ -111,6 +111,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let fittingLook:string|null=null;
   let fittingAngle=0;
   let fittingIndex=0;
+  let fittingSearch='';
   let fittingGroup:WardrobeGroup='all';
   let clothesGroup:WardrobeGroup='all',clothesSearch='';
   let wardrobeTab:'looks'|'upper'|'lower'|'footwear'|'auto'|'saved'='looks';
@@ -292,6 +293,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     closeButton.addEventListener('click', close);
     const y = panel.scrollTop;
     const searchFocused=document.activeElement instanceof HTMLInputElement&&document.activeElement.type==='search'&&panel.contains(document.activeElement);
+    const searchSelection=searchFocused?(document.activeElement as HTMLInputElement).selectionStart:null;
     if(panel.dataset.salonDraw===station.id)for(const d of panel.querySelectorAll<HTMLDetailsElement>('details[data-location-section]')){const key=station.id+':'+d.dataset.locationSection;if(d.open){openSections.add(key);openSections.delete('closed:'+key);}else{openSections.delete(key);openSections.add('closed:'+key);}}
     const teamOpen=panel.querySelector<HTMLDetailsElement>('details[data-dev-studio-team]')?.open===true;
     const salonReception=station.id==='salon-reception'&&panel.dataset.salonDraw==='salon-reception';
@@ -961,16 +963,18 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         return tabs;
       };
       const searchBox=(value:string,placeholder:string,onChange:(value:string)=>void)=>{
-        const field=element('input','wardrobe-112-search');field.type='search';field.value=value;field.placeholder=placeholder;
+        const field=element('input','wardrobe-112-search');field.type='search';field.inputMode='search';field.enterKeyHint='search';field.value=value;field.placeholder=placeholder;field.setAttribute('aria-label',placeholder);
         field.oninput=()=>{
           const nextValue=field.value,cursor=field.selectionStart??nextValue.length,scroll=panel.scrollTop;
           onChange(nextValue);
           const next=panel.querySelector<HTMLInputElement>('.wardrobe-112-search');
-          if(next){next.focus();next.setSelectionRange(cursor,cursor);panel.scrollTop=scroll;}
+          if(next){next.focus({preventScroll:true});next.setSelectionRange(cursor,cursor);panel.scrollTop=scroll;}
         };
         return field;
       };
       const groupMatches=(look:string,group:WardrobeGroup)=>group==='all'||wardrobeGroupForLook(role,look)===group;
+      const normalize=(value:string)=>value.trim().toLocaleLowerCase('ru-RU').replaceAll('ё','е');
+      const matchesSearch=(label:string,query:string)=>normalize(query).split(/\s+/).every(word=>normalize(label).includes(word));
       const rotateControls=(apply:(angle:number)=>void)=>{
         const row=element('div','fitting-navigation');
         row.append(button('↶',()=>{fittingAngle-=Math.PI/2;apply(fittingAngle);}),element('span','','Осмотр 3D-образа'),button('↷',()=>{fittingAngle+=Math.PI/2;apply(fittingAngle);}));
@@ -1022,7 +1026,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           options.append(groupTabs(wardrobeGroup,group=>{wardrobeGroup=group;wardrobeSearch='';draw();}));
           options.append(searchBox(wardrobeSearch,'Найти комплект или вещь',value=>{wardrobeSearch=value;draw();}));
           if(wardrobeTab==='looks'){
-            const visible=catalog.filter(([look,label])=>personal.owned.includes(look)&&groupMatches(look,wardrobeGroup)&&label.toLocaleLowerCase('ru-RU').includes(wardrobeSearch.toLocaleLowerCase('ru-RU')));
+            const visible=catalog.filter(([look,label])=>personal.owned.includes(look)&&groupMatches(look,wardrobeGroup)&&matchesSearch(label,wardrobeSearch));
             for(const [look,label] of visible){
               const row=element('div','wardrobe-112-item');
               const copy=element('div','wardrobe-112-copy');copy.append(element('strong','',label),element('small','',WARDROBE_GROUP_LABELS[wardrobeGroupForLook(role,look)]));
@@ -1033,7 +1037,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }else{
             const slot=wardrobeTab as WardrobeSlot;
             const visible=catalog.filter(([look,label])=>personal.owned.includes(look)&&groupMatches(look,wardrobeGroup)&&
-              (wardrobePieceLabel(role,look,slot)+' '+label).toLocaleLowerCase('ru-RU').includes(wardrobeSearch.toLocaleLowerCase('ru-RU')));
+              matchesSearch(wardrobePieceLabel(role,look,slot)+' '+label,wardrobeSearch));
             for(const [look,label] of visible){
               const item=wardrobePiecesForLook(role,look)[slot],active=currentPieces[slot]===item;
               const row=element('div','wardrobe-112-item');
@@ -1048,7 +1052,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         else{
           options.append(groupTabs(clothesGroup,group=>{clothesGroup=group;clothesSearch='';draw();}));
           options.append(searchBox(clothesSearch,'Найти комплект',value=>{clothesSearch=value;draw();}));
-          const visible=catalog.filter(([look,label])=>look!=='signature'&&groupMatches(look,clothesGroup)&&label.toLocaleLowerCase('ru-RU').includes(clothesSearch.toLocaleLowerCase('ru-RU')));
+          const visible=catalog.filter(([look,label])=>look!=='signature'&&groupMatches(look,clothesGroup)&&matchesSearch(label,clothesSearch));
           for(const [look,label] of visible){
             const owned=personal.owned.includes(look),inCart=clothesCart.has(look);
             const row=element('div','wardrobe-112-item');
@@ -1057,22 +1061,33 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
           if(!visible.length)options.append(element('small','','Ничего не найдено. Попробуй другую категорию или запрос.'));
           options.append(element('small','','Покупка комплекта открывает верх, низ и обувь. Дома их можно свободно сочетать между собой.'));
-          if(clothesCart.size)options.prepend(button('Перейти к кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
+          const links=element('div','wardrobe-126-links');
+          links.append(button('Примерочная',()=>{if(send({type:'approach',place:'clothing',station:'clothes-fitting'}))close();}));
+          if(clothesCart.size)links.append(button('К кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
+          options.prepend(links);
         }
       }else if(kind==='fitting'){
-        const looks=catalog.filter(([id])=>id!=='signature'&&groupMatches(id,fittingGroup));
-        if(!looks.length){options.append(element('small','','В этой категории пока нет комплектов.'));}
+        const looks=catalog.filter(([id,label])=>id!=='signature'&&groupMatches(id,fittingGroup)&&matchesSearch(label,fittingSearch));
+        options.append(groupTabs(fittingGroup,group=>{fittingGroup=group;fittingIndex=0;fittingSearch='';fittingLook=null;draw();}));
+        options.append(searchBox(fittingSearch,'Поиск в примерочной',value=>{fittingSearch=value;fittingIndex=0;draw();}));
+        if(!looks.length){options.append(element('small','','Ничего не найдено. Измени поиск или категорию.'));}
         else{
-          fittingIndex=Math.min(fittingIndex,looks.length-1);
-          const [look,label]=looks[fittingIndex];
-          if(fittingLook!==look){fittingLook=look;getWorld().fittingCamera(role,fittingAngle,fittingLook);}
-          options.append(groupTabs(fittingGroup,group=>{fittingGroup=group;fittingIndex=0;fittingLook=null;draw();}));
+          const previous=looks.findIndex(([id])=>id===fittingLook);
+          fittingIndex=previous>=0?previous:Math.min(fittingIndex,looks.length-1);
+          const [look]=looks[fittingIndex];
+          if(fittingLook!==look){fittingLook=look;getWorld().fittingCamera(role,fittingAngle,look);}
           const pick=(index:number)=>{fittingIndex=(index+looks.length)%looks.length;fittingLook=looks[fittingIndex][0];getWorld().fittingCamera(role,fittingAngle,fittingLook);draw();};
-          const nav=element('div','fitting-navigation');
-          nav.append(button('‹',()=>pick(fittingIndex-1)),element('strong','',(fittingIndex+1)+' / '+looks.length),button('›',()=>pick(fittingIndex+1)));
-          options.append(element('strong','',label),nav,rotateControls(angle=>getWorld().fittingCamera(role,angle,fittingLook??undefined)));
+          const select=element('select','wardrobe-126-look-select');select.setAttribute('aria-label','Выбрать комплект');
+          for(const [id,name] of looks){const opt=element('option','',name);opt.value=id;select.append(opt);}
+          select.value=look;select.onchange=()=>pick(looks.findIndex(([id])=>id===select.value));
           const owned=personal.owned.includes(look),inCart=clothesCart.has(look);
+          const info=element('div','wardrobe-126-preview-info');
+          info.append(element('strong','',owned?'В гардеробе':inCart?'В корзине':formatRub(outfitPrice(look))),element('small','',WARDROBE_GROUP_LABELS[wardrobeGroupForLook(role,look)]));
+          const nav=element('div','fitting-navigation');
+          nav.append(button('‹',()=>pick(fittingIndex-1),looks.length<2),element('strong','',(fittingIndex+1)+' / '+looks.length),button('›',()=>pick(fittingIndex+1),looks.length<2));
+          options.append(select,info,nav,rotateControls(angle=>getWorld().fittingCamera(role,angle,fittingLook??undefined)));
           options.append(button(owned?'Уже в гардеробе':inCart?'Убрать из корзины':'Добавить в корзину · '+formatRub(outfitPrice(look)),()=>{if(inCart)clothesCart.delete(look);else clothesCart.add(look);draw();},owned));
+          if(clothesCart.size)options.append(button('К кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
         }
       }else{
         for(const [look,label] of catalog.filter(([id])=>clothesCart.has(id)&&!personal.owned.includes(id))){
@@ -1379,7 +1394,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     }
     panel.append(options);
     panel.scrollTop = y;
-    if(searchFocused)panel.querySelector<HTMLInputElement>('input[type=search]')?.focus({preventScroll:true});
+    if(searchFocused){const field=panel.querySelector<HTMLInputElement>('input[type=search]');if(field){field.focus({preventScroll:true});if(field.classList.contains('wardrobe-112-search')&&searchSelection!==null)field.setSelectionRange(searchSelection,searchSelection);}}
   }
 
   function visit(station: Station) {
@@ -1408,7 +1423,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         fittingAngle=0;
         document.querySelector('#app')?.classList.add('fitting-open');
         if(station.action.kind==='fitting'){
-          fittingGroup='all';fittingIndex=0;
+          fittingGroup='all';fittingIndex=0;fittingSearch='';
           fittingLook=PREVIEW_LOOKS[role].find(([id])=>id!=='signature')?.[0]??null;
           if(fittingLook)getWorld().fittingCamera(role,0,fittingLook);
         }else{

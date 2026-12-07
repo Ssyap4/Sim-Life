@@ -11,6 +11,7 @@ export class FittingStage {
  private readonly model:THREE.Object3D;
  private readonly bounds=new THREE.Box3();
  private angle=0;
+ private selectionKey:string|null=null;
  constructor(source:THREE.Object3D,private readonly role:CharacterId){
   this.scene.background=new THREE.Color(0xe2ded7);
   this.scene.add(new THREE.HemisphereLight(0xffffff,0x8c817a,2.1));
@@ -21,7 +22,8 @@ export class FittingStage {
  }
  wear(look:string){this.wearChoices(outfitChoices(look));}
  wearChoices(choices:readonly string[]){
-  fitWardrobe(this.model,this.role,choices);
+  const key=choices.join('|');if(key===this.selectionKey)return;
+  fitWardrobe(this.model,this.role,choices);this.selectionKey=key;
   this.scene.updateMatrixWorld(true);
   this.bounds.makeEmpty();
   this.model.traverseVisible(o=>{

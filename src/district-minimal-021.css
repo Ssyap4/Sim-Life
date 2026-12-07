@@ -241,3 +241,11 @@
   flex:0 0 auto;min-width:0;min-height:30px;padding:4px 8px;font-size:10px;
   line-height:1.15;white-space:nowrap;
 }
+
+/* Stage 126: direct fitting selection, compact cart/preview links. */
+#app .wardrobe-126-look-select{box-sizing:border-box;width:100%;min-width:0;min-height:40px;padding:7px 10px;border-radius:10px;font-size:13px;color:inherit;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.18)}
+#app .wardrobe-126-look-select option{color:#222;background:#eee}
+#app .wardrobe-126-preview-info{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:12px;padding:3px 4px}
+#app .wardrobe-126-preview-info small{font-size:11px;opacity:.8}
+#app .wardrobe-126-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+#app .wardrobe-126-links button{min-width:0;white-space:normal;min-height:36px;font-size:12px}
