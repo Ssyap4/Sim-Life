@@ -1,4 +1,4 @@
-import {guestSofaReserved,syncGuestMedia,completeGuestMedia,guestConsoleReady,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
+import {guestSofaReserved,syncGuestMedia,completeGuestMedia,guestConsoleReady,guestKitchenReserved,guestKitchenCanCook,syncGuestKitchen,completeGuestKitchen,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
 import {lakeAccess,lakeCampFor,LAKE_FIRE_SEAT_OFFSET,lakeCampRest,lakeSeatedMeal,LAKE_MEALS,type LakeMeal,type RestRefreshment} from '../src/shared/lake';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {snowReward,snowTransaction} from './snowValley';
@@ -485,7 +485,7 @@ export function createHomeSessions(hooks: Hooks) {
       recordDailyCompletion(result.state,role,session.plan.command);
       result.message+=fulfillWish(result.state,role,wish,next);
       next = result.state;
-      completeGuestMedia(next,role,packet.taskId);
+      completeGuestMedia(next,role,packet.taskId);completeGuestKitchen(next,role,packet.taskId);
       if(session.plan.command.type==='console_play'&&session.plan.command.guest&&CONSOLE_GAMES[session.plan.command.game].mode==='coop')result.message+=' · Совместный уровень пройден!';
       if(session.plan.command.type==='console_play'&&packet.home?.consoleMatch)result.message+=' · Победитель: '+consoleMatchWinner(packet.home.consoleMatch);
       results.push(result);
@@ -607,6 +607,7 @@ export function createHomeSessions(hooks: Hooks) {
   }
   function start(roles: CharacterId[], plan: TaskPlan, initiator: WebSocket, automatic = false, cooperation?:Cooperation) {
     const command = plan.command;
+    if(guestKitchenReserved(hooks.state())&&plan.resource==='kitchen'&&!(command.type==='cook'&&command.withMom&&roles.length===1&&guestKitchenCanCook(hooks.state(),roles[0],command.recipe))){if(!automatic)error(initiator,'Мама сейчас готовит на кухне');return;}
     if(command.type==='console_play'&&command.guest&&(automatic||roles.length!==1||!guestConsoleReady(hooks.state(),roles[0],command.guest,command.game))){if(!automatic)error(initiator,'Гость ещё не готов к игре');return;}
     const food=(command.type==='movie'||command.type==='youtube')?command.food:undefined;
     if(food&&foodCount(hooks.state(),food)<roles.length){if(!automatic)error(initiator,'Недостаточно свежих порций');return;}
@@ -743,6 +744,7 @@ export function createHomeSessions(hooks: Hooks) {
         if((sea||snow)&&now()-session.started<travel-40){
           clearTimer(session.timer);session.timer=schedule(activate,Math.ceil(travel-(now()-session.started)));return;
         }
+        if(command.type==='cook'&&command.withMom&&!guestKitchenCanCook(hooks.state(),roles[0],command.recipe)){end(session,'cancelled','Мама не готова к совместной готовке');return;}
         if(command.type==='console_play'&&command.guest&&!guestConsoleReady(hooks.state(),roles[0],command.guest,command.game)){end(session,'cancelled','Гость уже не может играть');return;}
         clearTimer(session.timer);
         session.activeAt = now();
@@ -810,6 +812,7 @@ export function createHomeSessions(hooks: Hooks) {
     }
   }
   function checkpoint(state: GameState, progress?: Session) {
+    const cooking:{role:CharacterId;id:number;recipe:import('../src/shared/food').RecipeId}[]=[];for(const session of new Set(sessions.values())){const c=session.plan.command;if(c.type!=='cook'||!c.withMom||session.activeAt===null)continue;const p=session.participants[0];if(!guestKitchenCanCook(state,p.role,c.recipe)){end(session,'cancelled','Мама закончила помогать');continue;}cooking.push({role:p.role,id:p.packet.taskId,recipe:c.recipe});}syncGuestKitchen(state,cooking);
     const media:GuestMedia[]=[];for(const session of new Set(sessions.values())){if(session.activeAt===null)continue;const c=session.plan.command;const kind=c.type==='movie'?'film':c.type==='free_tv'?'tv':c.type==='youtube'?'youtube':c.type==='console_play'?'console':undefined;if(!kind)continue;if(c.type==='console_play'&&c.guest&&!guestConsoleReady(state,session.participants[0].role,c.guest,c.game)){end(session,'cancelled','Гость завершил игру');continue;}for(const p of session.participants)if(!p.packet.automatic&&p.packet.home?.station==='sofa'&&state.world.places[p.role]==='home')media.push({role:p.role,taskId:p.packet.taskId,kind,...(c.type==='console_play'&&c.guest?{guest:c.guest,game:c.game}:{})});}syncGuestMedia(state,media);
     for (const session of progress ? [progress] : new Set(sessions.values())) {
       const command=session.plan.command;

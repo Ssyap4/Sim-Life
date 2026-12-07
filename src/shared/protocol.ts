@@ -236,7 +236,7 @@ export type TimedCommand = import('./garden').GardenWork | Entertainment | Furni
   | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice }
   | { type: 'play_game'; game: ComputerGameId; device: ComputerDevice; furnitureId?:number }
   | { type: 'computer_video'; clip: VideoClipId; device: ComputerDevice; furnitureId?:number }
-  | { type: 'cook' | 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat }
+  | { type: 'cook' | 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat; withMom?:true }
   | { type: 'eat_takeout'; item: import('./food').TakeoutId; furnitureId?:number }
   | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink; seat?:import('./food').DrinkSeat; furnitureId?:number }
   | { type: 'pet_action'; pet: import('./pets').PetId; action: Exclude<import('./pets').PetAction, 'buyFood' | 'call' | 'perch' | 'fetch' | 'mat' | 'scratch' | 'toy' | import('./dogTraining').DogTrainingAction>; placement?:import('./dogBed').ManualDogBedPlacement };
@@ -281,8 +281,7 @@ export type ClientPacket = import('./mealPlanning').MealPlanCommand | import('./
   | { type: 'sleep_stop' }
   | { type: 'eat_takeout'; item: import('./food').TakeoutId; furnitureId?:number }
   | { type: 'brew_coffee'; blend: CoffeeBlend; drink?:CoffeeDrink; seat?:import('./food').DrinkSeat; furnitureId?:number }
-  | { type: 'cook'; recipe: import('./food').RecipeId }
-  | { type: 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat }
+  | { type: 'cook' | 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat; withMom?:true }
   | { type: 'social_offer'; kind: SocialKind }
   | { type: 'pet_action'; pet: import('./pets').PetId; action: import('./pets').PetAction }
   | {type:'agility_cue';taskId:number}

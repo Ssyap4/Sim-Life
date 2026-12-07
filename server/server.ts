@@ -78,7 +78,7 @@ import {markMedia} from '../src/shared/mediaLibrary';
 import {applyFamilyMessage} from '../src/shared/familyMessages';
 import {applyContactExchange} from '../src/shared/contactPhone125';
 import {applyIncomingContact} from '../src/shared/contactInbox125';
-import {applyGuestVisit,guestSofaReserved,guestLivingRoomOccupied} from '../src/shared/guestVisits125';
+import {applyGuestVisit,guestSofaReserved,guestLivingRoomOccupied,guestKitchenReserved} from '../src/shared/guestVisits125';
 import {applyWorkMessage} from '../src/shared/workMessages';
 import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
@@ -1581,8 +1581,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const result=message.type==='guest_dog_bath'?applyGuestDogBath(state,role,message.contact,busy||homeTasks.reserved('bathtub')||[...running.values()].some(t=>t.plan.resource==='bathtub')):message.type==='guest_dog_feed'?applyGuestDogFeed(state,role,message.contact,busy):message.type==='guest_dog_care'?applyGuestDogCare(state,role,message.contact,message.action,busy):(message.type==='guest_dog_call'?applyGuestDogCall:applyGuestDogTreat)(state,role,message.contact,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}state=result.state;all({type:'snapshot',state});return;
       }
-      if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'||message.type==='guest_dice_start'||message.type==='guest_dice_roll'||message.type==='guest_dice_cancel'||message.type==='guest_overnight'){
-        const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),homeTasks.guestSofaBusy()||[...leisure.values()].some(t=>t.activity==='tv')||[...running.values()].some(t=>t.plan.resource==='tv'||t.plan.resource==='sofa'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+      if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'||message.type==='guest_dice_start'||message.type==='guest_dice_roll'||message.type==='guest_dice_cancel'||message.type==='guest_overnight'||message.type==='guest_kitchen'||message.type==='guest_kitchen_cancel'){
+        const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),homeTasks.guestSofaBusy()||[...leisure.values()].some(t=>t.activity==='tv')||[...running.values()].some(t=>t.plan.resource==='tv'||t.plan.resource==='sofa'),homeTasks.reserved('kitchen')||[...running.values()].some(t=>t.plan.resource==='kitchen'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='contact_exchange'){
@@ -1957,7 +1957,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           ?state.furnishing.placed.find(item=>item.id===message.id):feedingInstall&&typeof message.expected==='number'?state.furnishing.placed.find(item=>item.id===message.expected):undefined;
         const fixture=message.type==='furniture_sell_static'&&typeof message.fixture==='string'?message.fixture:undefined;
         const spatial=!!moved||!!fixture||message.type==='furniture_place'||feedingInstall;
-        if(spatial&&(guestSofaReserved(state)||guestLivingRoomOccupied(state))){packet(socket,{type:'error',reason:'Сначала проводите гостя из гостиной — проход к дивану должен оставаться свободным'});return;}
+        if(spatial&&(guestSofaReserved(state)||guestLivingRoomOccupied(state)||guestKitchenReserved(state))){packet(socket,{type:'error',reason:'Сначала проводите гостя из гостиной — проход к дивану должен оставаться свободным'});return;}
         const adding=message.type==='furniture_place'?state.furnishing.stored.find(p=>p.id===message.id):undefined;
         const deskEdit=fixture==='desk'||[moved,adding].some(p=>p&&FURNITURE_BY_ID.get(p.sku)?.shape==='desk');
         if(deskEdit&&(Object.values(state.activeShifts).some(s=>s?.homeDevice)||Object.values(state.careers.residents).some(r=>r.shift?.mode==='remote')||homeTasks.reserved('career-laptop')||homeTasks.reserved('desk')||[...running.values()].some(t=>['career-laptop','desk'].includes(t.plan.resource??'')))){packet(socket,{type:'error',reason:'Нельзя переставлять рабочий стол во время заказа'});return;}

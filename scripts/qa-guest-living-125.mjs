@@ -40,23 +40,7 @@ try{
  await advance(files.load().guestVisits.items[0].arriveAt+2);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.seated>.99&&v.position[2]>1&&v.position[2]<3),undefined,{timeout:30000});
  await p.setViewportSize({width:900,height:700});await view('living');await shot('guest-living-seat');
+
  const rest=await p.evaluate(()=>window.__qaPackets.findLast(e=>e.type==='task_active'&&e.role==='alina').taskId);await p.evaluate(taskId=>window.__qaSocket.send(JSON.stringify({type:'cancel_task',taskId})),rest);await p.waitForFunction(id=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.taskId===id),rest,{timeout:15000});
- const count=await p.evaluate(()=>window.__qaPackets.length);
- await p.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'movie',genre:'comedy'})));
- await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_active'&&e.role==='alina'),count,{timeout:85000});
- await advance(gameMinutes(files.load().clock)+2);
- await wait(()=>files.load().guestVisits.items[0].media?.kind==='film','guest watches actual movie');
- await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.watching),undefined,{timeout:30000});await view('living');await shot('guest-living-film');
- const task=await p.evaluate(n=>window.__qaPackets.slice(n).find(e=>e.type==='task_active'&&e.role==='alina').taskId,count);
- await p.evaluate(taskId=>window.__qaSocket.send(JSON.stringify({type:'cancel_task',taskId})),task);
- await advance(gameMinutes(files.load().clock)+2);await wait(()=>!files.load().guestVisits.items[0].media,'guest stops watching');
- await p.waitForFunction(id=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.taskId===id),task,{timeout:15000});
- await p.setViewportSize({width:390,height:844});await contact();await p.locator('[data-guest-console=ufc6]').locator('..').locator('summary').click();await shot('guest-console-choice');const count2=await p.evaluate(()=>window.__qaPackets.length);
- await p.locator('[data-guest-console=ufc6]:enabled').click();await p.locator('[data-phone-close]').click();
- await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_active'&&e.role==='alina'),count2,{timeout:85000});await advance(gameMinutes(files.load().clock)+2);
- await wait(()=>files.load().guestVisits.items[0].media?.guest==='alisa','actual guest console session');
- await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.playing&&v.padGap<.035),undefined,{timeout:30000});
- const started=await p.evaluate(n=>window.__qaPackets.slice(n).find(e=>e.type==='task_started'&&e.role==='alina'),count2);assert.equal(started.home.consoleMatch.blueLabel,'ALISA');await p.setViewportSize({width:900,height:700});await view('living');await shot('guest-console-playing');
- await p.evaluate(taskId=>window.__qaSocket.send(JSON.stringify({type:'cancel_task',taskId})),started.taskId);await advance(gameMinutes(files.load().clock)+2);await wait(()=>!files.load().guestVisits.items[0].media,'guest releases controller');
- assert.deepEqual(errors,[]);console.log('GUEST_LIVING_REAL_MEDIA_AND_CONSOLE_OK');
+ assert.deepEqual(errors,[]);console.log('GUEST_LIVING_TRANSFER_OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

@@ -1,5 +1,5 @@
 import {isCloseContactId} from '../src/shared/closeContacts125';
-import {guestConsoleReady} from '../src/shared/guestVisits125';
+import {guestConsoleReady,guestKitchenCanCook} from '../src/shared/guestVisits125';
 import {isSeaAction, seaAction, seaPrice, seaResource, seaStation} from '../src/shared/seaBreeze';
 import {isSnowAction,snowActivity,snowStation,snowResource} from '../src/shared/snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
@@ -225,10 +225,11 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if (typeof id !== 'string' || !own(RECIPES, id)) return null;
     const recipe = id as RecipeId;
     const grill = isGrillRecipe(recipe);
+    if(command.withMom!==undefined&&(command.withMom!==true||command.type!=='cook'||grill||isHomeDrink(recipe)||command.drinkSeat!==undefined))return null;
     if(command.drinkSeat!==undefined&&(command.type!=='eat'&&!(command.type==='cook'&&recipe==='blackTeaCup'&&isDrinkSeat(command.drinkSeat))||!isHomeDrink(recipe)||!isDrinkSeat(command.drinkSeat)||(command.furnitureId!==undefined&&(!Number.isSafeInteger(command.furnitureId)||command.drinkSeat==='yardTable'))))return null;
     const drinkSeat=isDrinkSeat(command.drinkSeat)?command.drinkSeat:undefined;
     return {
-      command: { type: command.type, recipe,
+      command: { type: command.type, recipe,...(command.withMom===true?{withMom:true as const}:{}),
         ...((command.type==='eat'||!!drinkSeat)&&typeof command.furnitureId==='number'?
           {furnitureId:command.furnitureId}:{}),...(drinkSeat?{drinkSeat}:{}) },
       label: (command.type === 'cook' ? '🍳 Готовим: ' : isHomeDrink(recipe)?'☕ Пьём: ':'🍽️ Едим: ') + RECIPES[recipe].name,
@@ -443,5 +444,6 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
     if(result.ok&&command.furnitureId!==undefined){const seat=command.drinkSeat==='table'?diningLocation(state,role,command.furnitureId):furnitureUseLocation(state,role,command.furnitureId,command.drinkSeat==='sofa'?'sofaRest':'officeChairSit');if(seat)Object.assign(result.state.characters[role],seat.route.path.at(-1)??seat.route.from,{pose:'sit'});}
     return result;
   }
+  if(command.type==='cook'&&command.withMom&&!guestKitchenCanCook(state,role,command.recipe))return {ok:false,reason:'Мама ещё не готова помочь на кухне'};
   return applyFoodAction(state, role, { type: command.type, recipe: command.recipe });
 }
