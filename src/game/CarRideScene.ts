@@ -33,7 +33,9 @@ export class CarRideScene {
   private snowy=false;
   private weather='clear';
   private readonly coast=new THREE.Group();
-  private readonly westernHills=new THREE.Group();
+  private readonly easternHills=new THREE.Group();
+  private readonly winterCaps:THREE.Group[]=[];
+  private readonly coastalRails:THREE.Group[]=[];
   private readonly coastalWater=new THREE.MeshStandardMaterial({color:0x438fa9,roughness:.65});
   private key='';
   private readonly reducedMotion=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):undefined;
@@ -44,7 +46,8 @@ export class CarRideScene {
     const mat=(color:number)=>new THREE.MeshStandardMaterial({color,roughness:.9});
     const white=mat(0xece6d6),bark=mat(0x736047),pine=mat(0x365a42),wall=mat(0xe6cfb0),roof=mat(0x805a50),metal=mat(0x677780),windowMat=this.warmWindow;
     const fence=mat(0xa89880),stone=mat(0x8e9694),signBlue=mat(0x39778a),trim=mat(0xd7d8c9),dark=mat(0x515e58);
-    const glowDisk=new THREE.CircleGeometry(1,24);
+    const glowDisk=new THREE.CircleGeometry(1,24),snow=mat(0xe4edf0);
+    const snowBand=new THREE.CylinderGeometry(.575,.945,.37,7,1,true);
     const mesh=(parent:THREE.Object3D,g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{
       const v=new THREE.Mesh(g,m);v.position.set(x,y,z);v.scale.set(w,h,d);parent.add(v);return v;
     };
@@ -54,29 +57,40 @@ export class CarRideScene {
     for(const side of [-1,1])mesh(scene,box,white,side*3.47,.012,22,.12,.02,185);
     // Sea-side trips have a distant shoreline; the driving lane is unchanged.
     this.coast.name='ride-coast';this.coast.visible=false;scene.add(this.coast);
-    mesh(this.coast,box,mat(0xdac59d),-20,-.085,22,28,.12,185);
-    mesh(this.coast,box,this.coastalWater,-68,-.065,22,75,.12,185);
-    for(let i=0;i<5;i++)mesh(this.coast,box,mat(0x9dc6cb),-34-i*2.6,.005,22,.20,.015,185);
+    mesh(this.coast,box,mat(0xdac59d),11.5,-.085,22,11,.12,185);
+    mesh(this.coast,box,this.coastalWater,54,-.065,22,77,.12,185);
+    for(let i=0;i<5;i++)mesh(this.coast,box,mat(i===0?0xd4e7e2:0x91c4c9),16.7+i*2.5,.005,22,i===0?.37:.12,.015,185);
     // Distant low-poly silhouettes give the moving foreground a sense of depth.
-    scene.add(this.westernHills);
+    scene.add(this.easternHills);
     for(const side of [-1,1])for(let i=0;i<5;i++){
       const x=side*(32+(i%2)*12),z=-50+i*40;
-      mesh(side===-1?this.westernHills:scene,sphere,this.hill,x,-1.7,z,15+(i%3)*6,5+(i%2)*2.5,26);
+      mesh(side===1?this.easternHills:scene,sphere,this.hill,x,-1.7,z,15+(i%3)*6,5+(i%2)*2.5,26);
     }
+    const snowCap=(parent:THREE.Group,x:number,y:number,z:number,r:number,h:number)=>{
+      const height=h*.48;
+      mesh(parent,cone,snow,x,y+h*.5-height*.5+.02,z,r*.48+.045,height,r*.48+.045);
+      mesh(parent,snowBand,snow,x,y-h*.235,z,r,h,r);
+    };
     for(let i=0;i<9;i++){
       const segment=new THREE.Group();this.segments.push(segment);scene.add(segment);
+      const caps=new THREE.Group();caps.name='ride-winter-caps';caps.visible=false;segment.add(caps);this.winterCaps.push(caps);
+      const rail=new THREE.Group();rail.name='ride-coast-rail';rail.visible=false;segment.add(rail);this.coastalRails.push(rail);
+      mesh(rail,box,metal,4.92,.59,0,.12,.17,23.9);
+      for(const z of [-10,-5,0,5,10])mesh(rail,box,metal,4.99,.32,z,.11,.64,.12);
+      batchRigidParts(rail);
       for(const z of [-8,0,8])mesh(segment,box,white,0,.015,z,.13,.025,3.8);
       for(const side of [-1,1]){
         const x=side*(side===1?7.6+(i%3)*1.6:23.5+(i%3)*1.6),z=(side===1?4:-4);
         mesh(segment,box,bark,x,1.15,z,.26,2.3,.26);
         if(i%2){
-          for(let tier=0;tier<3;tier++)mesh(segment,cone,pine,x,2.65+tier*.82,z,1.55-tier*.37,2.35-tier*.23,1.55-tier*.37);
+          for(let tier=0;tier<3;tier++){mesh(segment,cone,pine,x,2.65+tier*.82,z,1.55-tier*.37,2.35-tier*.23,1.55-tier*.37);
+            snowCap(caps,x,2.65+tier*.82,z,1.55-tier*.37,2.35-tier*.23);}
         }else{
           mesh(segment,sphere,this.foliage,x,3.15,z,1.42,1.75,1.36);
           mesh(segment,sphere,this.foliage,x+.85,2.95,z+.32,1.05,1.23,1.02);
           mesh(segment,sphere,this.foliage,x-.64,3.31,z-.32,.91,1.21,.94);
         }
-        for(let tier=0;tier<3;tier++)mesh(segment,cone,pine,side*(side===1?12:27),2.25+tier*1.0,z+7,1.85-tier*.42,3.1-tier*.38,1.85-tier*.42);
+        for(let tier=0;tier<3;tier++){const xx=side*(side===1?12:27),yy=2.25+tier;mesh(segment,cone,pine,xx,yy,z+7,1.85-tier*.42,3.1-tier*.38,1.85-tier*.42);snowCap(caps,xx,yy,z+7,1.85-tier*.42,3.1-tier*.38);}
         mesh(segment,sphere,this.foliage,side*6.6,.43,z+5,.85,.55,.72);
         for(let j=0;j<4;j++){
           const gx=side*(5.3+(j%2)*.7),gz=z-5+j*2.7;
@@ -88,7 +102,9 @@ export class CarRideScene {
         const forest=new THREE.Group();forest.name='roadside-forest';segment.add(forest);
         const fx=side*(side===1?9.6+(i%3)*1.5:24.5+(i%3)*1.5),fz=z-5;
         mesh(forest,box,bark,fx,1.35,fz,.22,2.7,.22);
-        for(let tier=0;tier<3;tier++)mesh(forest,cone,pine,fx,2.7+tier*.92,fz,1.7-tier*.4,2.7-tier*.25,1.7-tier*.4);
+        const forestCaps=new THREE.Group();forestCaps.name='ride-winter-caps';forestCaps.visible=false;forest.add(forestCaps);this.winterCaps.push(forestCaps);
+        for(let tier=0;tier<3;tier++){mesh(forest,cone,pine,fx,2.7+tier*.92,fz,1.7-tier*.4,2.7-tier*.25,1.7-tier*.4);snowCap(forestCaps,fx,2.7+tier*.92,fz,1.7-tier*.4,2.7-tier*.25);}
+        batchRigidParts(forestCaps);
         mesh(forest,sphere,this.foliage,side*8.6,.65,z+1,1.2,.7,.9);batchRigidParts(forest);
         const building=new THREE.Group();building.name='roadside-house';segment.add(building);
         if(i%3!==2){
@@ -125,7 +141,7 @@ export class CarRideScene {
           const glow=mesh(segment,glowDisk,this.roadGlow,side*3.1,.018,0,1.9,2.8,1);glow.rotation.x=-Math.PI/2;
         }
       }
-      batchRigidParts(segment);
+      batchRigidParts(caps);batchRigidParts(segment);
     }
     this.car.position.set(1.7,.025,0);this.car.rotation.y=0;scene.add(this.car);this.mini.position.set(1.7,.025,0);this.mini.rotation.y=0;this.mini.visible=false;scene.add(this.mini);
     const shade=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x171d24,transparent:true,opacity:.32,depthWrite:false}));shade.rotation.x=-Math.PI/2;shade.position.set(1.7,.018,0);shade.scale.set(1.12,2.52,1);scene.add(shade);
@@ -158,7 +174,9 @@ export class CarRideScene {
       const landscape=rideLandscape(ride.from,ride.to),rural=landscape==='forest'||landscape==='winter';
       this.weather=w.kind;this.snowy=w.snow>.4||landscape==='winter';
       this.coast.visible=landscape==='coast';
-      this.westernHills.visible=landscape!=='coast';
+      this.winterCaps.forEach(c=>c.visible=this.snowy);
+      this.coastalRails.forEach(c=>c.visible=landscape==='coast');
+      this.easternHills.visible=landscape!=='coast';
       this.coastalWater.color.setHex(night?0x28485f:evening?0x6f9ca7:0x438fa9);
       const cloudy=['overcast','rain','storm','fog','snow'].includes(w.kind);
       const sky=night?0x182b48:evening?0xc7a3a0:cloudy?0xa9bbc5:0xb3d9eb;
@@ -167,7 +185,7 @@ export class CarRideScene {
       this.sun.intensity=night?.7:cloudy?.65:2.3;
       this.sun.color.setHex(night?0xa9c8ff:0xffe6c6);
       this.ground.color.setHex(this.snowy?0xdbe4e6:landscape==='coast'?0xb5b78a:w.season==='autumn'?0x999064:0x829c64);
-      this.foliage.color.setHex(w.season==='autumn'?0xb78a48:0x567b46);
+      this.foliage.color.setHex(this.snowy?0x748879:w.season==='autumn'?0xb78a48:0x567b46);
       this.grass.color.setHex(this.snowy?0xcbd6d4:landscape==='coast'?0x9da774:w.season==='autumn'?0xa99a64:0x729351);
       this.hill.color.setHex(this.snowy?0xc8d4d8:w.season==='autumn'?0x99926f:0x708e70);
       this.warmWindow.emissiveIntensity=night?.48:evening?.2:0;
