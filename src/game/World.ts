@@ -3187,6 +3187,7 @@ export class World {
       return;
     }
     const cafe = station.action.kind === 'dine';
+    if(this.place==='park'&&station.action.kind==='rest'){actor.setSpaSeat(approachFor(station,role).x,station.center.z+.12,.56,0);return;}
     actor.setFurniturePose('sit', new THREE.Vector3(approachFor(station, role).x,
       role === 'vlad' ? -.24 : -.19, station.center.z + (cafe ? .51 : .12)), cafe ? Math.PI : 0);
   }

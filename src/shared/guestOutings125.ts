@@ -8,7 +8,7 @@ import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute} from '..
 export type OutingPlace='cafe'|'park';
 export type OutingOrder={item:CafeItem;orderedAt:number;readyAt:number;until:number};
 export type GuestOuting={order?:OutingOrder;transferFrom?:string;contact:CloseContactId;role:CharacterId;place:OutingPlace;station:string;phase:'expected'|'walking'|'meeting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;metAt?:number;rise?:true};
-export type GuestOutingCommand={type:'guest_outing_move';contact:CloseContactId;station:'park-swing'|'park-bench'|'park-pond-seat'}|{type:'guest_outing_order';contact:CloseContactId;item:CafeItem;confirmedPrice:number}|{type:'guest_outing_invite';contact:CloseContactId;place:OutingPlace}|{type:'guest_outing_end';contact:CloseContactId};
+export type GuestOutingCommand={type:'local_activity';action:'rest'|'swing';station:string}|{type:'guest_outing_move';contact:CloseContactId;station:'park-swing'|'park-bench'|'park-pond-seat'}|{type:'guest_outing_order';contact:CloseContactId;item:CafeItem;confirmedPrice:number}|{type:'guest_outing_invite';contact:CloseContactId;place:OutingPlace}|{type:'guest_outing_end';contact:CloseContactId};
 const opposite=(r:CharacterId):CharacterId=>r==='vlad'?'alina':'vlad';
 const same=(a:Point,b:Point)=>Math.hypot(a.x-b.x,a.z-b.z)<.03;
 const length=(r:WalkRoute)=>r.path.reduce((sum,p,i)=>{const a=i?r.path[i-1]:r.from;return sum+Math.hypot(p.x-a.x,p.z-a.z);},0);
@@ -22,6 +22,7 @@ export function outingHostSeated(s:GameState,role:CharacterId,id:unknown){
  const o=guestOuting(s),at=gameMinutes(s.clock);if(!o||o.contact!==id||o.role!==role||o.phase!=='meeting'||at<o.arriveAt+1||at>=o.endAt||s.world.places[role]!==o.place||s.characters[role].pose!=='sit')return false;
  const st=stationById(o.place,o.station)!;return o.place==='cafe'?cafeSeatAt(s,role)?.id===o.station:Math.hypot(s.characters[role].x-approachFor(st,role).x,s.characters[role].z-approachFor(st,role).z)<.28;
 }
+export function outingJoinReady(s:GameState,role:CharacterId,station:string,action:string){const o=guestOuting(s),at=gameMinutes(s.clock);return !!o&&o.role===role&&o.place==='park'&&s.world.places[role]==='park'&&o.station===station&&o.phase==='meeting'&&at>=o.arriveAt&&at<o.endAt&&(station==='park-swing'?action==='swing':action==='rest');}
 export function outingMoveReady(s:GameState,role:CharacterId,station:string){const o=guestOuting(s),at=gameMinutes(s.clock);if(!o||o.place!=='park'||!['park-swing','park-bench','park-pond-seat'].includes(station)||station===o.station||!outingHostSeated(s,role,o.contact)||o.endAt-at<15)return false;const p=outingSeat(o,station).approach,other=opposite(role);return s.world.places[other]!=='park'||Math.hypot(s.characters[other].x-p.x,s.characters[other].z-p.z)>=.65;}
 export function outingOrderReady(s:GameState,role:CharacterId,item:CafeItem){const o=guestOuting(s),at=gameMinutes(s.clock),d=CAFE_MENU[item];return !!o&&o.place==='cafe'&&outingHostSeated(s,role,o.contact)&&(!o.order||at>=o.order.until)&&d.group!=='wine'&&at+d.minutes+12<o.endAt&&s.money>=d.price;}
 export function outingOrderEating(o:GuestOuting,at:number){return o.phase==='meeting'&&!!o.order&&at>=o.order.readyAt&&at<o.order.until;}

@@ -1,4 +1,4 @@
-import {applyGuestOuting,outingHostSeated,outingSeatReserved} from '../src/shared/guestOutings125';
+import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady} from '../src/shared/guestOutings125';
 import {creditFamilyCare} from '../src/shared/relationshipBond';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {feederModel} from '../src/shared/petFeeders';
@@ -1005,9 +1005,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const snowApproach=snowCommand&&applyWorld(state,role,{type:'approach',place:'snow-valley',station:snowCommand.station},active.has(otherRole(role)));
     if(snowApproach&&!snowApproach.ok){packet(socket,{type:'error',reason:snowApproach.reason});return;}
     const snowTarget=snowApproach?.ok?snowApproach.state.characters[role]:undefined;
+    const outingApproach=plan.command.type==='local_activity'&&outingJoinReady(state,role,plan.command.station,plan.command.action)?applyWorld(state,role,{type:'approach',place:'park',station:plan.command.station},active.has(otherRole(role))):undefined;
+    if(outingApproach&&!outingApproach.ok){if(!automatic)packet(socket,{type:'error',reason:outingApproach.reason});return;}
     const validation = seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,true):snowCommand&&isSnowAction(snowCommand.action)?
       snowLocalActivity(state,role,snowCommand.action,snowCommand.station,!!snowTarget,true):
-      evaluateTask(fitnessRoute?.ok?fitnessRoute.state:state, role, plan.command);
+      evaluateTask(outingApproach?.ok?outingApproach.state:fitnessRoute?.ok?fitnessRoute.state:state, role, plan.command);
     if (!validation.ok) { if(!automatic) packet(socket, { type: 'error', reason: validation.reason }); return; }
     const salonIdentity=plan.command.type==='local_activity'&&isSalonStep(plan.command.action)?salonStepIdentity(state):undefined;
     const errand=plan.command.type==='act'&&isKitchenErrand(plan.command.actionId)?kitchenErrandPlan(state,role,plan.command.actionId):undefined;
@@ -1062,8 +1064,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const snowArrivalMs=snowRoute?1000*pathLengthForTalk(snowRoute)/HOME_WALK_SPEED:0;
     const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
     const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
+    const outingRoute=outingApproach?.ok?{from:{x:position.x,z:position.z},path:outingApproach.path??[]}:undefined;
+    const outingTarget=outingApproach?.ok?outingApproach.state.characters[role]:undefined;
+    const outingArrivalMs=outingRoute?1000*pathLengthForTalk(outingRoute)/HOME_WALK_SPEED*scale:0;
     const gymArrivalMs=gymRoute?1000*pathLengthForTalk(gymRoute)/HOME_WALK_SPEED*scale:0;
-    const arrivalGate=plan.command.type==='local_activity'&&(plan.command.action==='lakeGatherMushrooms'||plan.command.action==='resortFloatingBreakfast'||isResortMassage(plan.command.action))||!!plan.spaPaired||!!gymRoute||!!snowRoute||!!seaRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
+    const arrivalGate=plan.command.type==='local_activity'&&(plan.command.action==='lakeGatherMushrooms'||plan.command.action==='resortFloatingBreakfast'||isResortMassage(plan.command.action))||!!plan.spaPaired||!!gymRoute||!!outingRoute||!!snowRoute||!!seaRoute||!!gardenWork||assisted||options.requireSoloArrival===true&&(plan.command.type==='local_activity'||state.world.places[role]==='home'&&requiresLegacyHomeArrival(plan.command));
     const durationMs = Math.max(15, Math.round((arrivalGate?activityMs:duration) * scale));
     if(fitnessRoute?.ok&&!gymRoute)state=fitnessRoute.state;
     const id = ++nextTaskId;
@@ -1137,9 +1142,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     let gardenWaiting=false;
     const beginActivity=()=>{const task=running.get(role);if(!task||task.id!==id||!task.waitingArrival||active.get(role)!==socket)return;
       if(salonIdentity!==undefined&&salonStepIdentity(state)!==salonIdentity){stopTask(role,'Запись клиентки изменилась — начни этап заново');return;}
-      const gatedTarget=gardenTarget??snowTarget??seaTarget??gymTarget;
+      const gatedTarget=gardenTarget??snowTarget??seaTarget??gymTarget??outingTarget;
       if(gatedTarget){
-        const wait=gardenStarted+(gymTarget?gymArrivalMs:snowTarget?snowArrivalMs:seaTarget?seaArrivalMs:gardenArrivalMs)-pauseTimers.now();
+        const wait=gardenStarted+(outingTarget?outingArrivalMs:gymTarget?gymArrivalMs:snowTarget?snowArrivalMs:seaTarget?seaArrivalMs:gardenArrivalMs)-pauseTimers.now();
         if(wait>5){
           if(!gardenWaiting){
             gardenWaiting=true;
@@ -1170,7 +1175,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     else if(cmd.type==='local_activity'&&['dine','rest','swing'].includes(cmd.action))talkSpot=destination;
     const talkRoute=talkSpot&&planWalk(position,talkSpot,placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floorFor(place));
     const talkAt=talkRoute?pauseTimers.now()+1000*pathLengthForTalk(talkRoute)/HOME_WALK_SPEED+900:undefined;
-    running.set(role, { id, role, plan, timer, automatic,sea:seaCommand&&isSeaAction(seaCommand.action)?{action:seaCommand.action,started:pauseTimers.now(),duration:durationMs,controls:[]}:undefined,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??seaRoute??gymRoute)?{route:(gardenRoute??snowRoute??seaRoute??gymRoute)!,started:gardenStarted}:undefined,beginActivity });
+    running.set(role, { id, role, plan, timer, automatic,sea:seaCommand&&isSeaAction(seaCommand.action)?{action:seaCommand.action,started:pauseTimers.now(),duration:durationMs,controls:[]}:undefined,snow:snowCommand&&isSnowAction(snowCommand.action)?{action:snowCommand.action,started:0,duration:durationMs,hits:new Set()}:undefined,agility:plan.command.type==='local_activity'&&isDogAgility(plan.command.action)?{start:pauseTimers.now(),duration:durationMs}:undefined,talkSpot:talkRoute?talkSpot:undefined,talkAt,waitingArrival:arrivalGate,gardenWalk:(gardenRoute??snowRoute??seaRoute??gymRoute??outingRoute)?{route:(gardenRoute??snowRoute??seaRoute??gymRoute??outingRoute)!,started:gardenStarted}:undefined,beginActivity });
     if(cmd.type==='local_activity'&&isSpaAction(cmd.action)&&cmd.action!=='spaLocker'){
       const a:SpaAction=cmd.action,task=running.get(role)!;
       startSpaProgress=()=>{

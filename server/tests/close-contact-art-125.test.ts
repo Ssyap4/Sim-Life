@@ -1,3 +1,5 @@
+import {applyGuestOuting,advanceGuestOuting,outingVisualPose} from '../../src/shared/guestOutings125';
+import type {GuestVisit} from '../../src/shared/guestVisits125';
 import test from 'node:test';
 import * as THREE from 'three';
 import {PetActor} from '../../src/game/PetActor';
@@ -103,4 +105,17 @@ test('actual scoop lip and both wash palms reach real bowl and lifted dog coat',
  const dog=new PetActor('verdell');dog.root.position.set(DOG_BATH_APPROACH.x,0,DOG_BATH_APPROACH.z);dog.followRoute([],'bath');dog.setBath(true);
  for(let i=0;i<120;i++)dog.update(1/60);
  for(let i=0;i<12;i++){dog.update(.1);const t=bath.washAt+1+i*.25;crowd.updateCourier(t,null);crowd.updateGuests(t,[v],{bath:dog.guestCoatContact(new THREE.Vector3(),.4+.35*Math.sin(i*.4)),bathLeft:dog.guestCoatContact(new THREE.Vector3(),-.4+.35*Math.sin(i*.4))});const p=crowd.guestTelemetry([v])[0];assert.ok(p.bathingDog);assert.ok(p.elbowFlex!.every(a=>a<1.30),'avoid folded elbows during wash');assert.ok(p.handGap!<.035,'bath palm gap '+p.handGap);}
+});
+
+test('park bench feet remain grounded for every approved contact model',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ for(const id of CLOSE_CONTACT_IDS){
+  const raw=readFileSync(new URL(id==='alinaMom'?'../../src/assets/neighbors/neighbor-01.glb':'../../src/assets/close-contacts/'+id+'.glb',import.meta.url));
+  crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
+  const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:id,place:'park'});assert.ok(r.ok);
+  const a=r.state,o=a.guestVisits!.outing!,at=o.arriveAt+2;a.clock=clockAt(at);advanceGuestOuting(a,['alina']);
+  const v:GuestVisit={contact:id,host:o.role,slot:0,phase:'visiting',route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt};
+  for(let i=0;i<5;i++){crowd.updateCourier(at+i*.1,null);crowd.updateGuests(at+i*.1,[v],undefined,()=>outingVisualPose(o,at+i*.1));const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);assert.equal(t.seated,1);assert.ok(Math.abs(t.hip![1]-.673)<.025,id+' bench contact');for(const h of t.footHeights!)assert.ok(Math.abs(h-.079)<.025,id+' ankle '+h);}
+  crowd.updateGuests(at+2,[]);
+ }
 });
