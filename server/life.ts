@@ -1,3 +1,4 @@
+import {advanceGuestOuting} from '../src/shared/guestOutings125';
 import {advanceExternalWork} from './workCare';
 import {advanceBond} from '../src/shared/relationshipBond';
 import {storeWinterDecor} from '../src/shared/holidayDecor124';
@@ -71,7 +72,7 @@ export function advanceLife(source: GameState, gameMinutes: number,
     }
   }
   if(online.length){advanceVacuum(state,gameMinutes);advanceCleaning(state,gameMinutes);advanceSpeakers(state);}
-  if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);advanceWorkMessages(state,online);advanceContactInbox(state,online);advanceGuestVisits(state,online);}
+  if(online.length){advanceSalonInbox(state);advanceSalonStaff(state);advanceWorkMessages(state,online);advanceContactInbox(state,online);advanceGuestVisits(state,online);advanceGuestOuting(state,online);}
   advanceBond(state,source,gameMinutes,bondAvailable);
   storeWinterDecor(state,source.clock.day);
   protectNeeds(state);

@@ -196,12 +196,12 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3}):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
     for(const visit of visits){
-      const pose=guestVisualPose(visit,gameMinute);if(!pose)continue;
+      const pose=poseFor(visit,gameMinute);if(!pose)continue;
       const i=GUEST_RIGS[visit.contact],entry=this.guestEntry(visit.contact);
       this.group.visible=true;this.group.position.z=0;
       entry.mounted.visible=true;entry.mounted.position.set(pose.x,0,pose.z);entry.mounted.rotation.y=pose.yaw;

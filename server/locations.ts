@@ -1,3 +1,4 @@
+import {outingSeatReserved} from '../src/shared/guestOutings125';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from '../src/shared/holidayDecor124';
 import {isResortMassage,RESORT_MASSAGES,resortFloatingDenial,RESORT_FLOAT_BREAKFAST} from '../src/shared/resort';
 import {GROVE_GOODS,emptyGrove,validGrove,collectGrove,grovePurchaseDenial,groveRecipeDenial,consumeGroveRecipe,MUSHROOM_IDS,MUSHROOMS,type GroveGood} from '../src/shared/lakeGrove';
@@ -689,6 +690,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   }
 
   if(command.type==='cafe_seat'){
+    if(outingSeatReserved(source,role,place,command.station))return fail('Это место занято другом');
     const table=stationById('cafe',command.station);
     if(place!=='cafe'||table?.action.kind!=='dine'||!at(source,role,table))return fail('Сначала подойди к столику');
     const next=structuredClone(source);
@@ -735,6 +737,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const table=stationById('cafe',command.table);
     if(place!=='cafe')return fail('Заказ доступен в кафе');
     if(command.table!==undefined){
+      if(outingSeatReserved(source,role,place,command.table))return fail('Это место занято другом');
       if(table?.action.kind!=='dine'||!at(source,role,table)||source.characters[role].pose!=='sit')return fail('Сначала сядь за выбранный столик');
     }else if(!at(source,role,stationById('cafe','terminal')))return fail('Подойди к терминалу кафе');
     if (!isCafeItem(command.item)) return fail('Такого блюда нет в меню');
@@ -933,6 +936,7 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
   if(isSeaAction(action))return at(source,role,stationById(SEA_PLACE,id))?seaLocalActivity(source,role,action,id,false):fail('Подойдите к станции');
   const place = source.world.places[role];
   const station = stationById(place, id);
+  if(outingSeatReserved(source,role,place,id))return fail('Это место занято другом');
   if(isSnowAction(action))return snowLocalActivity(source,role,action,id,at(source,role,station));
   if(isResortAction(action)){
     const d=RESORT_ACTIONS[action];if(isResortMassage(action)&&source.money<RESORT_MASSAGES[action].price)return fail('Недостаточно денег на массаж');if(!resortAccess(source,role)||station?.action.kind!=='resort'||station.action.facility!==d.facility||!at(source,role,station))return fail('Нужна действующая аренда и подход к месту отдыха');

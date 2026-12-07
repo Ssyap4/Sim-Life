@@ -1,3 +1,4 @@
+import {applyGuestOuting,outingHostSeated,outingSeatReserved} from '../src/shared/guestOutings125';
 import {creditFamilyCare} from '../src/shared/relationshipBond';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {feederModel} from '../src/shared/petFeeders';
@@ -1581,12 +1582,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const result=message.type==='guest_dog_bath'?applyGuestDogBath(state,role,message.contact,busy||homeTasks.reserved('bathtub')||[...running.values()].some(t=>t.plan.resource==='bathtub')):message.type==='guest_dog_feed'?applyGuestDogFeed(state,role,message.contact,busy):message.type==='guest_dog_care'?applyGuestDogCare(state,role,message.contact,message.action,busy):(message.type==='guest_dog_call'?applyGuestDogCall:applyGuestDogTreat)(state,role,message.contact,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}state=result.state;all({type:'snapshot',state});return;
       }
+      if(message.type==='guest_outing_invite'||message.type==='guest_outing_end'){if(isPaused){packet(socket,{type:'error',reason:'Снимите паузу'});return;}const result=applyGuestOuting(state,role,message);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить встречу'});return;}state=result.state;all({type:'snapshot',state});return;}
       if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'||message.type==='guest_dice_start'||message.type==='guest_dice_roll'||message.type==='guest_dice_cancel'||message.type==='guest_overnight'||message.type==='guest_kitchen'||message.type==='guest_kitchen_cancel'){
         const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),homeTasks.guestSofaBusy()||[...leisure.values()].some(t=>t.activity==='tv')||[...running.values()].some(t=>t.plan.resource==='tv'||t.plan.resource==='sofa'),homeTasks.reserved('kitchen')||[...running.values()].some(t=>t.plan.resource==='kitchen'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='contact_exchange'){
-        const result=applyContactExchange(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'));
+        const result=applyContactExchange(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),!isPaused&&outingHostSeated(state,role,message.contact));
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}state=result.state;all({type:'snapshot',state});}
         return;
@@ -2393,6 +2395,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         startNextQueued(role);
         return;
       }
+      if(message.type==='local_activity'&&outingSeatReserved(state,role,state.world.places[role],String(message.station))){packet(socket,{type:'error',reason:'Это место занято другом'});return;}
       if (message.type === 'garden_work' || message.type === 'home_consumable' || message.type === 'serve_work_drink' || message.type === 'serve_work_coffee' || message.type === 'clean_room' || message.type === 'play_game' || message.type === 'computer_video' || message.type === 'study' || message.type === 'local_activity' || message.type === 'act' || message.type === 'furniture_use' || message.type === 'brew_coffee' || message.type === 'cook' || message.type === 'eat' || message.type === 'eat_takeout' || message.type === 'movie' || message.type === 'youtube' || message.type === 'free_tv' || message.type === 'vanity_care' || message.type === 'console_play' || message.type === 'read_book' ||
           (message.type === 'pet_action' && !(['buyFood','call','perch','fetch','mat','scratch','toy'].includes(String(message.action))||isTrainingAction(message.action)))) {
         const plan = planTask(message);
