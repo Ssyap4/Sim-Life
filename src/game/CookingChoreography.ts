@@ -8,6 +8,8 @@ const WHISK = new Set<RecipeId>(['omelette', 'pancakes','easterBerryPancakes','e
 const KNEAD = new Set<RecipeId>(['homemadePizza', 'sandwich', 'toast', 'lasagna', 'beefWellington','focaccia']);
 const FLIP = new Set<RecipeId>(['omelette', 'pancakes','easterBerryPancakes','easterHoneyPancakes', 'friedPotatoes', 'toast','syrniki','chickenCutlets','zucchiniFritters','chickenKiev']);
 
+export const coldKitchenRecipe=(id:RecipeId|undefined)=>id!==undefined&&['salad','fruitSalad','greekSalad','vinaigrette','caprese','tiramisu'].includes(id);
+
 /** Compact recipe-driven phases. Only the pose changes; the server still owns
  * ingredients, timing, and results. All transitions are deterministic. */
 export function kitchenMove(recipe: RecipeId | undefined, seconds: number): KitchenMove {

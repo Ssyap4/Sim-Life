@@ -71,3 +71,14 @@ test('new salads have shorter freshness windows and refrigerated tiramisu keeps 
  assert.equal(readyFoodShelfDays('meal','tiramisu','fridge'),2);
  assert.equal(readyFoodShelfDays('meal','beefPlov','fridge'),3);
 });
+
+test('cold recipe preparation never shows a skillet or steam, then hot cooking restores them',async()=>{
+ const {buildCookingStation}=await import('../../src/game/KitchenArt');
+ const station=buildCookingStation(new THREE.Scene());
+ for(const id of ['greekSalad','vinaigrette','caprese','tiramisu'] as const){
+  station.recipe(id);
+  for(const time of [0,5,11]){station.update(time);assert.equal(station.steam.visible,false);assert.equal(station.root.children[0].visible,false);}
+ }
+ station.recipe('borscht');station.update(5);
+ assert.equal(station.root.children[0].visible,true);assert.equal(station.steam.visible,true);
+});

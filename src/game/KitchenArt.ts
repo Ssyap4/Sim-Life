@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { softCube, orb, drum, batchRigidParts } from './ArtKit';
 import { KITCHEN_WORK } from '../shared/home';
 import { selectIndoorDish } from './MealArt';
-import { kitchenMove } from './CookingChoreography';
+import { kitchenMove,coldKitchenRecipe } from './CookingChoreography';
 import {isHomeDrink,type RecipeId} from '../shared/food';
 
 /** Small reusable effects anchored to the EXISTING cooker. No extra textures. */
@@ -80,19 +80,19 @@ export function buildCookingStation(scene: THREE.Scene) {
     recipe(id:RecipeId){
       activeRecipe=id;
       selectIndoorDish(cookingFood,id);
-      skillet.visible=rim.visible=!isHomeDrink(id);
+      skillet.visible=rim.visible=!isHomeDrink(id)&&!coldKitchenRecipe(id);
       const preparation=kitchenMove(id,0);
       board.visible=preparation!=='whisk';
       diced.visible=preparation==='chop';
       dough.visible=preparation==='knead';
     },
     update(seconds:number){
-      const cycle=Math.max(0,seconds),phase=kitchenMove(activeRecipe,cycle);
+      const cycle=Math.max(0,seconds),phase=kitchenMove(activeRecipe,cycle),coldMeal=coldKitchenRecipe(activeRecipe);
       board.visible=phase==='chop'||phase==='knead';
-      diced.visible=phase==='chop';dough.visible=phase==='knead';
+      diced.visible=phase==='chop'||coldMeal&&phase==='knead';dough.visible=phase==='knead'&&!coldMeal;
       cookingFood.visible=phase!=='chop'&&phase!=='knead';
       const beverage=isHomeDrink(activeRecipe),cold=beverage&&['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(activeRecipe??'');
-      steam.visible=!cold&&(phase==='stir'||phase==='flip'||phase==='plate');
+      steam.visible=!cold&&!coldMeal&&(phase==='stir'||phase==='flip'||phase==='plate');
       cookingFood.position.y=pan.y+(beverage?.01:.062)+(phase==='flip'?.07*Math.max(0,Math.sin(cycle*3.6)):0);
       for(let i=0;i<puffs.length;i++){
         const progress=(cycle*.37+i/4)%1;

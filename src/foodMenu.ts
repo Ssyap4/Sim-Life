@@ -77,13 +77,15 @@ export function showFoodChoices(
     const filters=document.createElement('div');
     filters.className='food-recipe-filter';
     const count=document.createElement('small');
+    const levelFilter=document.createElement('select');levelFilter.setAttribute('aria-label','Уровень кулинарии');
+    for(const [v,label] of [['all','Любой уровень'],['learned','Изученные уровни'],['future','На будущее']]){const o=document.createElement('option');o.value=v;o.textContent=label;levelFilter.append(o);}levelFilter.addEventListener('change',()=>{if(levelFilter.value==='future')currentFilter='all';renderRecipes();});
     count.className='food-recipe-count';
     const results=document.createElement('div');
     // Direct child cards participate in the shared two-column action grid.
     results.className='food-recipe-results';
     let currentFilter:'all'|'available'|'locked'|'favorite'|'partner'='available';
     const favorites=new Set(recipes.filter(r=>favoriteFood(state,role,'meal',r.id)).map(r=>r.id));
-    const category=document.createElement('select');category.setAttribute('aria-label','Категория рецептов');for(const [v,label] of [['all','Все рецепты'],['meal','Основные блюда'],['drink','Напитки'],['dessert','Выпечка и десерты']]){const o=document.createElement('option');o.value=v;o.textContent=label;category.append(o);}category.hidden=location==='grill';category.addEventListener('change',renderRecipes);
+    const category=document.createElement('select');category.setAttribute('aria-label','Категория рецептов');for(const [v,label] of [['all','Все рецепты'],['meal','Основные блюда'],['salad','Салаты'],['soup','Супы'],['drink','Напитки'],['dessert','Выпечка и десерты']]){const o=document.createElement('option');o.value=v;o.textContent=label;category.append(o);}category.hidden=location==='grill';category.addEventListener('change',renderRecipes);
     const buttons=([
       ['all','Все'],['available','Готовить'],['locked','Недоступно'],['favorite','♥ Любимое'],['partner','♡ Партнёра'],
     ] as const).map(([filter,label])=>{
@@ -101,7 +103,7 @@ export function showFoodChoices(
       holiday.onclick=()=>{category.value='holiday';currentFilter='all';search.value='';renderRecipes();};
       tools.append(holiday);
     }
-    tools.append(search,category,filters,count);
+    tools.append(search,category,levelFilter,filters,count);
     container.append(tools,results);
     // Keep a real grid container. iOS Safari incorrectly collapses the
     // nested recipe cards when display:contents is nested in the HUD grid.
@@ -111,8 +113,8 @@ export function showFoodChoices(
       const visible=recipes.filter(item=>{
         const ingredients=ingredientList(item.id).map(([ingredient])=>GROCERIES[ingredient].name).join(' ');
         const text=(item.recipe.name+' '+ingredients).toLocaleLowerCase('ru-RU').replaceAll('ё','е');
-        const kind=isHomeDrink(item.id)?'drink':HOME_DESSERTS.includes(item.id)||['pannaCotta','cremeBrulee','chocolateFondant','birthdayCake','fruitSalad','christmasApples'].includes(item.id)?'dessert':'meal';
-        return (category.value==='all'||category.value===kind||category.value==='holiday'&&COOKING_RECIPES[item.id].tier==='Праздничное')&&(!query||text.includes(query))&&
+        const kind=['salad','greekSalad','vinaigrette','caprese'].includes(item.id)?'salad':['chickenSoup','lakeUkha','borscht'].includes(item.id)?'soup':isHomeDrink(item.id)?'drink':HOME_DESSERTS.includes(item.id)||['pannaCotta','cremeBrulee','chocolateFondant','birthdayCake','fruitSalad','christmasApples','syrniki','tiramisu'].includes(item.id)?'dessert':'meal';
+        return (category.value==='all'||category.value===kind||category.value==='holiday'&&COOKING_RECIPES[item.id].tier==='Праздничное')&&(!query||query.split(/\s+/).every(word=>text.includes(word)))&&(levelFilter.value==='all'||(levelFilter.value==='learned'?COOKING_RECIPES[item.id].minLevel<=skill.level:COOKING_RECIPES[item.id].minLevel>skill.level))&&
           (currentFilter==='all'||(currentFilter==='favorite'?favorites.has(item.id):currentFilter==='partner'?favoriteFood(state,role==='vlad'?'alina':'vlad','meal',item.id):currentFilter==='available'?item.availability.available:!item.availability.available));
       });
       count.textContent='По сложности ↑ · можно сейчас: '+recipes.filter(item=>item.availability.available).length+
@@ -127,7 +129,7 @@ export function showFoodChoices(
         results.append(empty);
       }
       for(const {id,recipe,availability} of visible){
-        const card=document.createElement('article');
+        const card=document.createElement('article');card.dataset.recipe=id;
         card.className='food-recipe-card'+(availability.available?'':' unavailable');
         const cook=document.createElement('button');
         cook.type='button';cook.className='food-action';
@@ -150,7 +152,10 @@ export function showFoodChoices(
             GROCERIES[ingredient].emoji+' '+GROCERIES[ingredient].name.split(' · ')[0]+
             ' ×'+quantity+(state.pantry[ingredient]<quantity?
               ' (есть '+state.pantry[ingredient]+')':'')).join(' · ');
-        details.append(toggle,paragraph);
+        const stock=document.createElement('small');const missing=ingredientList(id).filter(([ingredient,quantity])=>state.pantry[ingredient]<quantity);
+        stock.className='food-127-stock';const needFish=isCatchRecipe(id)&&!freshFish(state).length;
+        stock.textContent=missing.length||needFish?'Не хватает: '+[...missing.map(([ingredient,quantity])=>GROCERIES[ingredient].name.split(' · ')[0]+' ×'+(quantity-state.pantry[ingredient])),...(needFish?['свежая рыба ×1']:[])].join(', '):'Все продукты в наличии';
+        details.append(toggle,stock,paragraph);
         card.append(cook);if(favorite){const view={...state,foodTastes:{...state.foodTastes,[role]:{favorites:[...favorites].map(x=>'meal:'+x)}}};card.append(tasteButton(view,role,'meal',id,favorite,on=>{if(on)favorites.add(id);else favorites.delete(id);renderRecipes();}));}card.append(details);results.append(card);
       }
     }

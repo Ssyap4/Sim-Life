@@ -685,3 +685,5 @@
 #app .holiday-step button:active{background:#dce9df;}
 #app .holiday-decor-card{display:grid;gap:8px;}
 #app .holiday-recipe-shortcut{min-height:44px;background:#edf5eb;color:#345a48;border:1px solid #c9d6cb;border-radius:10px;font-weight:700;grid-column:1/-1;}
+#app .food-recipe-tools select{box-sizing:border-box;width:100%;min-width:0;min-height:38px;border:1px solid #cbdccc;border-radius:9px;padding:6px 9px;background:#fff;color:#365543;font-size:13px}
+#app .food-127-stock{display:block;font-weight:650;padding:4px 0;overflow-wrap:anywhere}

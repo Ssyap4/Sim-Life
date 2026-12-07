@@ -1,0 +1,12 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Food menu QA 127</title><style>body{margin:0;background:#e7eadd;font:14px system-ui;color:#365543}#app{position:relative;width:100%;box-sizing:border-box;padding:10px}.actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;position:relative!important;inset:auto!important;max-height:none!important;width:100%!important;box-sizing:border-box}.food-recipe-results{grid-column:1/-1;min-width:0}.food-action{width:100%;text-align:left;white-space:normal}.food-action small{display:block}.food-recipe-card{min-width:0}</style></head><body><main id="app"><div class="actions"></div></main><script type="module">
+import './src/mobile-polish.css';
+import './src/simourhome-059.css';
+import {showFoodChoices} from './src/foodMenu.ts';
+import {initialState} from './src/shared/protocol.ts';
+import {levelXP} from './src/shared/education.ts';
+import {ingredientList} from './src/shared/food.ts';
+const s=initialState();s.education.characters.vlad.xp.cooking=levelXP(5);
+for(const [id,n] of ingredientList('syrniki'))s.pantry[id]=n;
+showFoodChoices(document.querySelector('.actions'),'kitchen',s,()=>true,'vlad');
+document.body.dataset.qaReady='true';
+</script></body></html>
