@@ -85,6 +85,13 @@ export const GROCERY_DETAILS: Record<IngredientId,{area:StorageArea;description:
   saffron:{area:'cupboard',description:'Шафран для насыщенного золотистого ризотто.'},
   marshmallow:{area:'cupboard',description:'Мягкий маршмеллоу для поджаривания на шпажках у костра. В упаковке 12 штук.'},
   darkChocolate:{area:'cupboard',description:'Тёмный шоколад для фондана с жидкой сердцевиной.'},
+  beet:{"area":"fridge","description":"Свёкла для борща и винегрета."},
+  cabbage:{"area":"fridge","description":"Свежая капуста для супов и голубцов."},
+  bellPepper:{"area":"fridge","description":"Сладкий перец для салатов и фарширования."},
+  feta:{"area":"fridge","description":"Рассольный сыр для греческого салата."},
+  olives:{"area":"cupboard","description":"Маслины для салатов."},
+  cottageCheese:{"area":"fridge","description":"Творог для домашних сырников."},
+  cumin:{"area":"cupboard","description":"Ароматная зира для плова."},
 };
 export const TAKEOUT_DESCRIPTIONS: Record<TakeoutId,string> = {
   milkChocolate:"Молочный шоколад · готовый перекус, не требует приготовления.",
@@ -158,6 +165,14 @@ export const RECIPE_DESCRIPTIONS: Record<RecipeId,string> = {
   lakeBakedFish:'Пойманная рыба, запечённая с овощами и лимоном.',
   seaBassRisotto:'Подай нежное филе сибаса с рисом арборио, приготовленным на бульоне с шафраном и пармезаном.',
   chocolateFondant:'Замеси шоколадное тесто с яйцами и маслом, быстро выпеки с мягкой сердцевиной и подай с ягодами.',
+  greekSalad:"Нарежь помидоры, огурец, сладкий перец и лук, добавь фету, маслины и масло.",
+  syrniki:"Замеси творожную массу, сформируй сырники, обжарь и подай со сметаной.",
+  vinaigrette:"Отвари свёклу, картофель и морковь, остуди, нарежь с огурцом и луком, заправь маслом.",
+  chickenCutlets:"Измельчи курицу с луком, сформируй котлеты и обжарь. Отвари картофель и сделай пюре с молоком.",
+  borscht:"Свари мясной бульон, отдельно потуши свёклу и овощи, добавь капусту и картофель. Подай со сметаной и зеленью.",
+  beefPlov:"Обжарь мясо с луком и морковью, протуши с зирой, затем доведи рис с чесноком под крышкой.",
+  stuffedPeppers:"Очисти перцы, наполни фаршем с рисом, потуши в томатно-сметанном соусе.",
+  cabbageRolls:"Размягчи капустные листья, заверни начинку из фарша и риса, потуши в томатном соусе.",
 };
 export const HOME_OBJECT_DETAILS = {
   vanity:'Укладка, макияж, уход за кожей и парфюм.',

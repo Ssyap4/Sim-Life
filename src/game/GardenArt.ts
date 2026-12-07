@@ -119,6 +119,7 @@ const colors = {
   onion:[0x537d64,0x6b9774,0x8faf82], garlic:[0x749475,0x8ca78a,0xafbc93],
   herbs:[0x467c40,0x659849,0x89ae54], rosemary:[0x456750,0x66866b,0x8a9e77],
   mint:[0x377e59,0x57a271,0x83b179],
+  beet:[0x537448,0x748f52,0x91ab62], cabbage:[0x57814b,0x84a85f,0xa9c77b], bellPepper:[0x39734b,0x558d4c,0x83a45d],
 };
 const stageScale=[0,0,.25,.63,.88,1];
 function plantStem(crop:CropId,stage:number,seed:number,i:number){
@@ -139,6 +140,7 @@ export function gardenHarvestPoint(index:number,crop?:CropId){
     const target=vineFruit(plantStem(crop,5,index,stem),stem,fruit,bed.side);
     return {x:bed.x+target.x,y:target.y-(crop==='cucumber'?.035:0),z:bed.z+target.z};
   }
+  if(crop==='bellPepper'){const t=plantStem(crop,5,index,2);return {x:bed.x+t.x,y:t.top-.12,z:bed.z+t.z+.12};}
   return {x:bed.x-bed.side*.54,y:GARDEN_SOIL_Y+.09,z:bed.z};
 }
 function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
@@ -155,6 +157,11 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
       s.bar(0xa48659,x+.085,.46,z+.06,x+.10,1.63,z+.06,.022);
       if(i<2)s.bar(0xa48659,x+.085,1.56,z+.06,(i%2===0?.31:-.14),1.56,z+.51,.014);
       s.block(0xc3b992,x+.06,top-.12,z+.03,.115,.019,.027);
+    }
+    if(crop==='cabbage'){
+      for(let k=0;k<8;k++){const a=k*2.39;const r=.14*size; s.add(leaf,palette[k%3],x+Math.cos(a)*r,.51+.065*size,z+Math.sin(a)*r,.24*size,.13*size,.16*size,0,a,.4);}
+      if(stage>=4)s.add(bulb,palette[2],x,.52+.11*size,z,.15*size,.12*size,.15*size);
+      continue;
     }
     // Bulbs produce upright leaves from the soil, not branching miniature trees.
     if(crop==='onion'||crop==='garlic'){
@@ -204,6 +211,12 @@ function botanicals(s:Shapes,crop:CropId,stage:number,seed:number){
         }
       }
       if(crop==='cucumber')s.add(bulb,0xf0cd67,x-.12,top,z,.047,.034,.042);
+    }
+    if(crop==='beet'&&stage>=4)s.add(bulb,0x9b3851,x,.515,z,.066*size,.04,.067*size);
+    if(crop==='bellPepper'&&stage>=4)for(let k=0;k<3;k++){
+      const a=k*2.1,fx=x+Math.sin(a)*.12,fz=z+Math.cos(a)*.12,fy=top-.12;
+      s.bar(palette[0],x,top, z,fx,fy+.05,fz,.012);
+      for(let l=0;l<3;l++)s.add(bulb,stage===4?0x63914b:[0xd44938,0xe9b33f,0xd78d3c][k],fx+Math.cos(l*2.1)*.025,fy,fz+Math.sin(l*2.1)*.025,.040,.065,.040);
     }
     if(roots&&stage>=4)s.add(bulb,0xe08a39,x,.508,z,.058*size,.036,.067*size);
     if(crop==='potato'&&stage>=4){
@@ -486,6 +499,10 @@ export function buildGardenProp(kind:'plant'|'water'|'harvest'|'fertilize'|'remo
       }else if(crop==='garlic'){
         for(let j=0;j<4;j++)s.add(bulb,0xded1b8,x+Math.cos(j*1.57)*.022,y,z+Math.sin(j*1.57)*.022,.027,.032,.027);
         s.add(tube,0x8c9768,x,y+.033,z,.010,.035,.01);
+      }else if(crop==='cabbage'){
+        s.add(bulb,0xa9c77b,x,y,z,.055,.046,.055);for(let j=0;j<3;j++)s.add(leaf,0x84a85f,x,y+.015,z,.055,.055,.045,0,j*2.1,.4);
+      }else if(crop==='bellPepper'){
+        for(let j=0;j<3;j++)s.add(bulb,i%2?0xd44938:0xe9b33f,x+Math.cos(j*2.1)*.018,y,z+Math.sin(j*2.1)*.018,.034,.052,.034);s.add(tube,0x51814f,x,y+.042,z,.009,.020,.009);
       }else if(crop==='mint'||crop==='herbs'||crop==='rosemary'){
         for(let j=0;j<4;j++)s.add(leaf,j%2?0x5c9460:color,x,y+.009*j,z,.073,.12,.064,0,j*1.85,.3);
       }else{
@@ -532,7 +549,7 @@ export function buildGardenShopCounter(root:THREE.Group,section:'seeds'|'equipme
       s.block(timber,0,y,0,width,.085,depth);
       s.block(edge,0,y+.045,depth*.49,width,.070,.041);
       for(let column=0;column<9;column++){
-        const id=CROP_IDS[(column+row*2)%9],x=(column-4)*.287;
+        const id=CROP_IDS[(column+row*2)%CROP_IDS.length],x=(column-4)*.287;
         const color=CROPS[id].color;
         for(const z of [-.13,.07,.23]){
           s.block(0xf0e3c2,x,y+.197,z,.174,.256,.023,column%2?.03:-.06);

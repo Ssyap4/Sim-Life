@@ -58,6 +58,14 @@ export const COOKING_RECIPES: Record<RecipeId, { minLevel: number; baseXP: numbe
   beefWellington: { minLevel: 18, baseXP: 118, tier: 'Мастерское' },
   seaBassRisotto: { minLevel: 19, baseXP: 122, tier: 'Мастерское' },
   chocolateFondant: { minLevel: 20, baseXP: 126, tier: 'Мастерское' },
+  greekSalad:{"minLevel":1,"baseXP":33,"tier":"Основы"},
+  syrniki:{"minLevel":3,"baseXP":48,"tier":"Домашнее"},
+  vinaigrette:{"minLevel":3,"baseXP":45,"tier":"Домашнее"},
+  chickenCutlets:{"minLevel":5,"baseXP":66,"tier":"Продвинутое"},
+  borscht:{"minLevel":7,"baseXP":75,"tier":"Ресторанное"},
+  beefPlov:{"minLevel":8,"baseXP":79,"tier":"Ресторанное"},
+  stuffedPeppers:{"minLevel":9,"baseXP":83,"tier":"Ресторанное"},
+  cabbageRolls:{"minLevel":11,"baseXP":91,"tier":"Высокая кухня"},
 };
 
 export const COOKING_ORDER = (Object.keys(COOKING_RECIPES) as RecipeId[])

@@ -6,7 +6,7 @@ export type GrillMove = 'turn' | 'flip' | 'toss' | 'assemble' | 'plate';
 
 const WHISK = new Set<RecipeId>(['omelette', 'pancakes','easterBerryPancakes','easterHoneyPancakes','birthdayCake', 'porridge', 'cremeBrulee', 'pannaCotta', 'chocolateFondant']);
 const KNEAD = new Set<RecipeId>(['homemadePizza', 'sandwich', 'toast', 'lasagna', 'beefWellington']);
-const FLIP = new Set<RecipeId>(['omelette', 'pancakes','easterBerryPancakes','easterHoneyPancakes', 'friedPotatoes', 'toast']);
+const FLIP = new Set<RecipeId>(['omelette', 'pancakes','easterBerryPancakes','easterHoneyPancakes', 'friedPotatoes', 'toast','syrniki','chickenCutlets']);
 
 /** Compact recipe-driven phases. Only the pose changes; the server still owns
  * ingredients, timing, and results. All transitions are deterministic. */
@@ -18,7 +18,7 @@ export function kitchenMove(recipe: RecipeId | undefined, seconds: number): Kitc
   if (elapsed < 3.0) return recipe && WHISK.has(recipe) ? 'whisk'
     : recipe && KNEAD.has(recipe) ? 'knead' : 'chop';
   if (recipe && FLIP.has(recipe)) return 'flip';
-  if (recipe && (KNEAD.has(recipe) || recipe === 'fruitSalad' || recipe === 'salad'))
+  if (recipe && (KNEAD.has(recipe) || recipe === 'fruitSalad' || recipe === 'salad'||recipe==='greekSalad'||recipe==='vinaigrette'))
     return 'knead';
   return 'stir';
 }
@@ -41,7 +41,7 @@ export function mealUtensil(dish: RecipeId | TakeoutId | CafeItem | undefined): 
   if(dish==='butterCroissant'||dish==='brownie'||dish==='toast'||dish==='sandwich'||dish==='homemadePizza'||
     dish==='shawarma'||dish==='burgerCombo'||dish==='pizzaCheese'||
     dish==='pizzaPepperoni'||dish==='pizzaBig'||dish==='grillBurgers') return 'hands';
-  if(dish==='porridge'||dish==='chickenSoup'||dish==='beefStew'||dish==='mushroomRisotto'||dish==='seaBassRisotto'||dish==='pannaCotta'||dish==='cremeBrulee'||dish==='chocolateFondant')return 'spoon';
+  if(dish==='porridge'||dish==='chickenSoup'||dish==='borscht'||dish==='beefStew'||dish==='mushroomRisotto'||dish==='seaBassRisotto'||dish==='pannaCotta'||dish==='cremeBrulee'||dish==='chocolateFondant')return 'spoon';
   return 'fork';
 }
 

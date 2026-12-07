@@ -1,0 +1,35 @@
+name: Stage 127 food visual QA
+on:
+  push:
+    branches: [feat/food-pets-127]
+    paths:
+      - 'src/shared/food.ts'
+      - 'src/game/MealArt.ts'
+      - 'qa-food-127.html'
+      - 'scripts/qa-food-127.mjs'
+      - '.github/workflows/qa-food-127.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --import tsx --test server/tests/food-garden-127.test.ts server/tests/garden.test.ts
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node scripts/qa-food-127.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: food-127-frames
+          path: /tmp/simourhome-food-127
+          retention-days: 7

@@ -83,6 +83,13 @@ export const GROCERIES = {
   homeSpritz: {"name":"Спритц · готовый напиток","emoji":"🍹","price":290,"quantity":1,"unit":"порц.","category":"drinks"},
   sobranieBlue: {"name":"Sobranie Blue · 20 шт.","emoji":"🚬","price":310,"quantity":20,"unit":"шт.","category":"tobacco"},
   chapmanBrown: {"name":"Chapman Brown · 20 шт.","emoji":"🚬","price":300,"quantity":20,"unit":"шт.","category":"tobacco"},
+  beet:{"name":"Свёкла · 1 кг","emoji":"🟣","price":95,"quantity":6,"unit":"шт.","category":"vegetables"},
+  cabbage:{"name":"Белокочанная капуста · 1 кг","emoji":"🥬","price":95,"quantity":5,"unit":"порц.","category":"vegetables"},
+  bellPepper:{"name":"Сладкий перец · 500 г","emoji":"🫑","price":240,"quantity":4,"unit":"шт.","category":"vegetables"},
+  feta:{"name":"Сыр фета · 200 г","emoji":"🧀","price":250,"quantity":4,"unit":"порц.","category":"dairy"},
+  olives:{"name":"Маслины без косточек · 300 г","emoji":"🫒","price":220,"quantity":6,"unit":"порц.","category":"pantry"},
+  cottageCheese:{"name":"Творог 5% · 400 г","emoji":"🥛","price":220,"quantity":4,"unit":"порц.","category":"dairy"},
+  cumin:{"name":"Зира · 20 г","emoji":"🌿","price":90,"quantity":10,"unit":"порц.","category":"pantry"},
 } as const;
 export type IngredientId = keyof typeof GROCERIES;
 export type Pantry = Record<IngredientId, number>;
@@ -146,6 +153,14 @@ export const RECIPES = {
   brownie:{"name":"Шоколадный брауни","emoji":"🍫","ingredients":{"darkChocolate":2,"butter":2,"eggs":2,"sugar":1,"flour":1},"servings":4,"hunger":26,"mood":13},
   berryCheesecake:{"name":"Ягодный чизкейк","emoji":"🍰","ingredients":{"creamCheese":2,"cookieCrumbs":2,"butter":1,"berries":1,"sugar":1},"servings":4,"hunger":27,"mood":15},
   butterCroissant:{"name":"Слоёные круассаны","emoji":"🥐","ingredients":{"puffPastry":2,"butter":1,"eggs":1},"servings":4,"hunger":24,"mood":12},
+  greekSalad:{"name":"Греческий салат","emoji":"🥗","ingredients":{"tomato":2,"cucumber":1,"bellPepper":1,"onion":1,"feta":1,"olives":1,"oil":1},"servings":2,"hunger":60,"mood":8},
+  syrniki:{"name":"Творожные сырники со сметаной","emoji":"🥞","ingredients":{"cottageCheese":3,"eggs":1,"flour":1,"sugar":1,"oil":1,"sourCream":1},"servings":2,"hunger":70,"mood":9},
+  vinaigrette:{"name":"Винегрет со свежим огурцом","emoji":"🥗","ingredients":{"beet":2,"potato":2,"carrot":1,"onion":1,"cucumber":1,"oil":1},"servings":3,"hunger":60,"mood":7},
+  chickenCutlets:{"name":"Куриные котлеты с картофельным пюре","emoji":"🍽️","ingredients":{"chicken":2,"bread":1,"eggs":1,"onion":1,"potato":3,"milk":1,"butter":1,"oil":1},"servings":3,"hunger":80,"mood":10},
+  borscht:{"name":"Борщ с говядиной и сметаной","emoji":"🍲","ingredients":{"beef":2,"beet":2,"cabbage":2,"potato":2,"carrot":1,"onion":1,"tomato":1,"garlic":1,"oil":1,"sourCream":1,"herbs":1},"servings":4,"hunger":80,"mood":12},
+  beefPlov:{"name":"Плов с говядиной","emoji":"🍛","ingredients":{"beef":2,"rice":3,"carrot":3,"onion":2,"garlic":2,"oil":2,"cumin":1},"servings":4,"hunger":90,"mood":11},
+  stuffedPeppers:{"name":"Фаршированные перцы","emoji":"🫑","ingredients":{"bellPepper":4,"mince":2,"rice":1,"onion":1,"carrot":1,"tomato":2,"sourCream":1,"oil":1},"servings":4,"hunger":80,"mood":10},
+  cabbageRolls:{"name":"Домашние голубцы","emoji":"🥬","ingredients":{"cabbage":3,"mince":2,"rice":1,"onion":1,"carrot":1,"tomato":2,"sourCream":1,"oil":1},"servings":4,"hunger":85,"mood":12},
 } as const;
 export type RecipeId = keyof typeof RECIPES;
 export type CookedMeals = Record<RecipeId, number>;
