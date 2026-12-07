@@ -1,0 +1,34 @@
+name: Stage 126 road scene visual QA
+on:
+  push:
+    branches: [feat/wardrobe-world-126]
+    paths:
+      - '.github/workflows/qa-world-126.yml'
+      - 'src/game/CarRideScene.ts'
+      - 'src/shared/carRide.ts'
+      - 'qa-world-126.html'
+      - 'scripts/qa-world-126.mjs'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  road-visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node scripts/qa-world-126.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: world-126-road-frames
+          path: /tmp/simourhome-world-126
+          if-no-files-found: warn
+          retention-days: 7
