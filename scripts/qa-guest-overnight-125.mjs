@@ -1,3 +1,5 @@
+import {guestOvernightReady} from '../src/shared/guestVisits125.ts';
+import {catBlockingPerch} from '../src/shared/catOccupancy.ts';
 import {chromium} from 'playwright';
 import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -14,7 +16,7 @@ const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'guest-ni
 let server,browser,now=0;const errors=[];
 try{
  const s=initialState();s.clock.minute=1235;s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.meals.blackTeaCup=2;addReadyFood(s,'meal','blackTeaCup',2,'table');s.meals.toast=2;addReadyFood(s,'meal','toast',2,'table');s.pantry.coffeeNescafeGold=2;s.pantry.homeRedWine=2;
- const files=openServerFiles(dir);files.save(s);
+ const cat=s.pets.simba;cat.energy=30;cat.routine={kind:'sleep',target:0,startedAt:1235,until:1400,route:{from:{...cat.position},path:[]}};const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
@@ -33,7 +35,7 @@ try{
  async function openContact(){await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('Контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=vityok]').click();await p.locator('[data-contact-channel=visit]').click();}
  await openContact();await p.locator('[data-guest-sit]').click();
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='vlad')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sit',undefined,{timeout:85000});
- await openContact();await p.locator('[data-guest-overnight]:enabled').waitFor();await shot('vityok-night-offer');await p.locator('[data-guest-overnight]').click();await p.locator('[data-guest-night=active]').waitFor();await shot('vityok-night-accepted');await p.locator('[data-phone-close]').click();
+ await openContact();await shot('vityok-night-availability');const before=files.load();console.log('NIGHT_READY',JSON.stringify({clock:before.clock,visit:before.guestVisits.items[0],cat:catBlockingPerch(before)?.key,ready:guestOvernightReady(before,before.guestVisits.items[0])}));assert.ok(guestOvernightReady(before,before.guestVisits.items[0]));await p.locator('[data-guest-overnight]:enabled').waitFor();await shot('vityok-night-offer');await p.locator('[data-guest-overnight]').click();await p.locator('[data-guest-night=active]').waitFor();await shot('vityok-night-accepted');await p.locator('[data-phone-close]').click();
  const o=files.load().guestVisits.items[0].overnight;assert.ok(o);await advance(o.arriveAt+2);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='vityok'&&v.sleeping>.99),undefined,{timeout:30000});
  await p.setViewportSize({width:900,height:700});await view('living');await shot('vityok-sleep-sofa');

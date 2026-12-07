@@ -202,7 +202,7 @@ export class NeighborPeople {
       entry.mounted.userData.guestContact=visit.contact;
       if(!entry.model)this.requestGuest(visit.contact,entry);
       else{
-        const rig=entry.model;rig.root.visible=true;setFade(rig,1);rig.rightWrist.quaternion.identity();rig.leftElbow.children.find(c=>c.name==='WristL')?.quaternion.identity();
+        const rig=entry.model;rig.root.visible=true;rig.root.rotation.z=0;rig.root.position.x=0;setFade(rig,1);rig.rightWrist.quaternion.identity();rig.leftElbow.children.find(c=>c.name==='WristL')?.quaternion.identity();
         const drinking=pose.seated>.99&&guestDrinking(visit,gameMinute);
         const eating=pose.seated>.99&&guestEating(visit,gameMinute);
         const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
