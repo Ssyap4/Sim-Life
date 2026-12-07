@@ -2,6 +2,14 @@ import type {CharacterId,GameState} from './protocol';
 import type {PlaceId} from './locations';
 
 export interface CarRide { from:PlaceId; to:PlaceId; startedAt:number; endsAt:number; vehicle?:'mini' }
+export type RideLandscape='district'|'forest'|'winter'|'coast';
+export function rideLandscape(from:PlaceId,to:PlaceId):RideLandscape {
+  const destination=to==='home'?from:to;
+  if(destination==='snow-valley')return 'winter';
+  if(destination==='sea-breeze')return 'coast';
+  if(destination==='lake'||destination==='resort')return 'forest';
+  return 'district';
+}
 export function rideDuration(from:PlaceId,to:PlaceId):number {
   const away=to==='home'?from:to;
   return away==='lake'||away==='resort'||away==='snow-valley'||away==='sea-breeze'?10000:['fitness','clinic','spa','venue','salon','dev-studio','barber','grooming','work-clinic','industrial'].includes(away)?8000:6000;

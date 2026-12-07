@@ -1,0 +1,14 @@
+<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#111"><script type="module">
+import * as THREE from 'three';
+import {CarRideScene} from './src/game/CarRideScene.ts';
+import {rideDuration} from './src/shared/carRide.ts';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
+renderer.setSize(390,844);document.body.appendChild(renderer.domElement);
+const scene=new CarRideScene();let id=0;
+window.drawRide=(to,from,vehicle,minute,p)=>{
+ const startedAt=++id*20000,duration=rideDuration(from,to);
+ scene.frame({from,to,vehicle,startedAt,endsAt:startedAt+duration},{day:40,minute},390/844,startedAt+p*duration);
+ renderer.render(scene.scene,scene.camera);
+ return renderer.info.render.calls;
+};
+</script></body></html>

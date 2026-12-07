@@ -132,7 +132,10 @@ export function contextualOutfitChoices(s:Pick<import('./protocol').GameState,'w
  const p=s.world.wardrobe?.[role];if(!p)return [];
  const contextLook=p.auto?p.contexts?.[outfitContext(s,role)]:undefined;
  if(contextLook&&p.owned.includes(contextLook))return outfitChoices(contextLook);
- if(p.equipped)return WARDROBE_SLOTS.flatMap(slot=>p.equipped?.[slot]?[p.equipped[slot]!]:[]);
+ if(p.equipped){
+  const fallback=wardrobePiecesForLook(role,p.worn);
+  return WARDROBE_SLOTS.map(slot=>p.equipped?.[slot]??fallback[slot]);
+ }
  return outfitChoices(p.worn);
 }
 export function currentWardrobePieces(s:Pick<import('./protocol').GameState,'world'>&Partial<Pick<import('./protocol').GameState,'characters'>>,role:CharacterId):WardrobePieces{

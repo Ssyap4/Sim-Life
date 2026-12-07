@@ -5,7 +5,7 @@ import {batchRigidParts} from './ArtKit';
 import {weatherAt} from '../shared/weather';
 import type {GameClock} from '../shared/life';
 import type {CarRide} from '../shared/carRide';
-import {rideProgress} from '../shared/carRide';
+import {rideProgress,rideLandscape} from '../shared/carRide';
 
 /** Single cached lightweight scene, rendered by the game's existing WebGL renderer. */
 export class CarRideScene {
@@ -32,7 +32,9 @@ export class CarRideScene {
   private readonly drops=new Float32Array(150*3);
   private snowy=false;
   private weather='clear';
-  private rural=false;
+  private readonly coast=new THREE.Group();
+  private readonly westernHills=new THREE.Group();
+  private readonly coastalWater=new THREE.MeshStandardMaterial({color:0x438fa9,roughness:.65});
   private key='';
   private readonly reducedMotion=typeof matchMedia!=='undefined'?matchMedia('(prefers-reduced-motion: reduce)'):undefined;
   constructor(){
@@ -50,10 +52,16 @@ export class CarRideScene {
     mesh(scene,box,this.verge,0,-.10,22,9.7,.1,185);
     mesh(scene,box,this.road,0,-.04,22,7.4,.08,185);
     for(const side of [-1,1])mesh(scene,box,white,side*3.47,.012,22,.12,.02,185);
+    // Sea-side trips have a distant shoreline; the driving lane is unchanged.
+    this.coast.name='ride-coast';this.coast.visible=false;scene.add(this.coast);
+    mesh(this.coast,box,mat(0xdac59d),-20,-.085,22,28,.12,185);
+    mesh(this.coast,box,this.coastalWater,-68,-.065,22,75,.12,185);
+    for(let i=0;i<5;i++)mesh(this.coast,box,mat(0x9dc6cb),-34-i*2.6,.005,22,.20,.015,185);
     // Distant low-poly silhouettes give the moving foreground a sense of depth.
+    scene.add(this.westernHills);
     for(const side of [-1,1])for(let i=0;i<5;i++){
       const x=side*(32+(i%2)*12),z=-50+i*40;
-      mesh(scene,sphere,this.hill,x,-1.7,z,15+(i%3)*6,5+(i%2)*2.5,26);
+      mesh(side===-1?this.westernHills:scene,sphere,this.hill,x,-1.7,z,15+(i%3)*6,5+(i%2)*2.5,26);
     }
     for(let i=0;i<9;i++){
       const segment=new THREE.Group();this.segments.push(segment);scene.add(segment);
@@ -141,22 +149,26 @@ export class CarRideScene {
   }
   frame(ride:CarRide,clock:GameClock,aspect:number,now=Date.now()):void{
     const mini=ride.vehicle==='mini';
-    const key=ride.startedAt+':'+ride.to+':'+(ride.vehicle??'family');
+    const key=ride.startedAt+':'+ride.from+':'+ride.to+':'+(ride.vehicle??'family');
     if(key!==this.key){
       this.key=key;
       this.car.visible=!mini;this.mini.visible=mini;
       for(const [i,l] of this.headlamps.entries())l.position.set(1.7+(i===0?-1:1)*(mini?.56:.69),mini?.88:1.02,mini?1.98:2.45);
       const w=weatherAt(clock),night=clock.minute<360||clock.minute>=1200,evening=!night&&(clock.minute>=1080||clock.minute<450);
-      this.weather=w.kind;this.snowy=w.snow>.4;this.rural=['lake','resort'].includes(ride.from)||['lake','resort'].includes(ride.to);
+      const landscape=rideLandscape(ride.from,ride.to),rural=landscape==='forest'||landscape==='winter';
+      this.weather=w.kind;this.snowy=w.snow>.4||landscape==='winter';
+      this.coast.visible=landscape==='coast';
+      this.westernHills.visible=landscape!=='coast';
+      this.coastalWater.color.setHex(night?0x28485f:evening?0x6f9ca7:0x438fa9);
       const cloudy=['overcast','rain','storm','fog','snow'].includes(w.kind);
       const sky=night?0x182b48:evening?0xc7a3a0:cloudy?0xa9bbc5:0xb3d9eb;
       this.scene.background=new THREE.Color(sky);this.scene.fog=new THREE.Fog(sky,w.kind==='fog'?9:24,w.kind==='fog'?41:110);
       this.ambient.intensity=night?1.28:cloudy?1.8:2.2;
       this.sun.intensity=night?.7:cloudy?.65:2.3;
       this.sun.color.setHex(night?0xa9c8ff:0xffe6c6);
-      this.ground.color.setHex(this.snowy?0xdbe4e6:w.season==='autumn'?0x999064:0x829c64);
+      this.ground.color.setHex(this.snowy?0xdbe4e6:landscape==='coast'?0xb5b78a:w.season==='autumn'?0x999064:0x829c64);
       this.foliage.color.setHex(w.season==='autumn'?0xb78a48:0x567b46);
-      this.grass.color.setHex(this.snowy?0xcbd6d4:w.season==='autumn'?0xa99a64:0x729351);
+      this.grass.color.setHex(this.snowy?0xcbd6d4:landscape==='coast'?0x9da774:w.season==='autumn'?0xa99a64:0x729351);
       this.hill.color.setHex(this.snowy?0xc8d4d8:w.season==='autumn'?0x99926f:0x708e70);
       this.warmWindow.emissiveIntensity=night?.48:evening?.2:0;
       this.roadGlow.opacity=night?.13:evening?.06:0;
@@ -165,8 +177,8 @@ export class CarRideScene {
       this.lights.forEach(l=>l.visible=night||evening||cloudy);
       this.headlamps.forEach(l=>l.visible=night||evening||w.kind==='fog'||w.kind==='rain'||w.kind==='storm');
       for(const s of this.segments)for(const child of s.children){
-        if(child.name==='roadside-house')child.visible=!this.rural;
-        if(child.name==='roadside-forest')child.visible=this.rural;
+        if(child.name==='roadside-house')child.visible=!rural&&landscape!=='coast';
+        if(child.name==='roadside-forest')child.visible=rural;
       }
       this.precipitation.visible=['rain','storm','snow'].includes(w.kind);
       (this.precipitation.material as THREE.PointsMaterial).size=w.kind==='snow'?.13:.055;
