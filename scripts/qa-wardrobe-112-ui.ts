@@ -16,7 +16,8 @@ const panel=document.querySelector<HTMLElement>('#location-panel')!,map=document
 let preview:string|undefined;
 const world={closeStorage(){},previewSalonResult(){},fittingCamera(_role:unknown,_angle:number,look?:string){preview=look;}} as unknown as World;
 let commands:WorldCommand[]=[];
-const ui=createLocationUI(panel,map,()=>world,c=>{if(c.type==='close_storage'||c.type==='approach')return true;const r=applyWorld(state,'vlad',c);if(!r.ok)throw Error(r.reason);commands.push(c);state=r.state;queueMicrotask(()=>ui.refresh(state,'vlad'));return true;},()=>{},()=>{},()=>{},()=>false,()=>{});
+let deferPurchase=false,deferred:WorldCommand|undefined;
+const ui=createLocationUI(panel,map,()=>world,c=>{if(c.type==='close_storage'||c.type==='approach')return true;if(c.type==='clothing_buy'&&deferPurchase){deferred=c;return true;}const r=applyWorld(state,'vlad',c);if(!r.ok)throw Error(r.reason);commands.push(c);state=r.state;queueMicrotask(()=>ui.refresh(state,'vlad'));return true;},()=>{},()=>{},()=>{},()=>false,()=>{});
 const visit=(place:PlaceId,id:string)=>{state=structuredClone(state);state.world.places.vlad=place;const station=stationById(place,id)!;Object.assign(state.characters.vlad,approachFor(station,'vlad'));ui.refresh(state,'vlad');ui.visit(station);};
 const click=(s:string)=>{const b=[...panel.querySelectorAll('button')].find(x=>x.textContent===s&&!x.disabled);if(!b)throw Error('Missing button '+s);b.click();};
 const check=(v:unknown,m:string)=>{if(!v)throw Error(m);};
@@ -33,6 +34,17 @@ Object.assign(window,{wardrobeQA:{
  search(){const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;field.focus();field.value='Си';field.dispatchEvent(new Event('input',{bubbles:true}));const n=panel.querySelector<HTMLInputElement>('.wardrobe-112-search')!;check(document.activeElement===n&&n.value==='Си','Search focus');const next=structuredClone(state);next.clock.minute++;state=next;ui.refresh(state,'vlad');check(document.activeElement===n,'Snapshot interrupted search');},
  async saved(){click('Мои образы');const field=panel.querySelector<HTMLInputElement>('.wardrobe-112-name')!;field.focus();field.value='';field.dispatchEvent(new Event('input',{bubbles:true}));const b=[...panel.querySelectorAll('button')].find(b=>b.textContent==='Сохранить')!;check(b.disabled,'Empty save enabled');field.value='Тест';field.dispatchEvent(new Event('input',{bubbles:true}));check(!b.disabled,'Save remained disabled');ui.refresh(structuredClone(state),'vlad');check(document.activeElement===field,'Name lost focus');b.click();await tick();check(state.world.wardrobe?.vlad.saved?.[0]?.name==='Тест','Save failed');size();},
  async auto(){click('Авто');const sel=[...panel.querySelectorAll('select')].find(s=>s.getAttribute('aria-label')==='Спортзал')!;sel.value='trackNavy';sel.dispatchEvent(new Event('change',{bubbles:true}));await tick();click('Включить автопереодевание');await tick();check(state.world.wardrobe?.vlad.auto,'Auto failed');const next=structuredClone(state);next.world.places.vlad='fitness';check(contextualLook(next,'vlad')==='trackNavy','Context failed');size();},
+ async checkout126(){
+  visit('clothing','clothes-vlad');click('Все');rowClick('Графитовое худи');
+  visit('clothing','clothes-cash');const before=state.money;deferPurchase=true;
+  const buy=()=>[...panel.querySelectorAll('button')].find(b=>b.textContent?.startsWith('Купить Графитовое'))!;
+  buy().click();check(buy().disabled&&state.money===before&&!!deferred,'Pending purchase not locked');
+  ui.reject();check(!buy().disabled&&state.money===before,'Rejected purchase disappeared');
+  buy().click();const command=deferred!;deferPurchase=false;deferred=undefined;
+  const result=applyWorld(state,'vlad',command);if(!result.ok)throw Error(result.reason);
+  state=result.state;ui.refresh(state,'vlad');await tick();
+  check(!buy()&&state.money===before-outfitPrice('urbanGraphite'),'Confirmed purchase failed');
+ },
  direct126(){
   visit('clothing','clothes-fitting');const before=state.money;
   const sel=panel.querySelector<HTMLSelectElement>('.wardrobe-126-look-select')!;

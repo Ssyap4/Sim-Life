@@ -108,6 +108,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let mapMode:'walk'|'car'='walk',mapKey='';
   let entrance: { station: string; dog: boolean; onward?: PlaceId } | null = null;
   const clothesCart=new Set<string>();
+  let clothesPending:string|undefined;
   let fittingLook:string|null=null;
   let fittingAngle=0;
   let fittingIndex=0;
@@ -1090,9 +1091,12 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           if(clothesCart.size)options.append(button('К кассе · '+clothesCart.size,()=>{if(send({type:'approach',place:'clothing',station:'clothes-cash'}))close();}));
         }
       }else{
-        for(const [look,label] of catalog.filter(([id])=>clothesCart.has(id)&&!personal.owned.includes(id))){
-          options.append(button('Купить '+label+' · '+formatRub(outfitPrice(look)),()=>{if(send({type:'clothing_buy',look})){clothesCart.delete(look);draw();}},place.money<outfitPrice(look)));
-          options.append(button('Убрать из корзины',()=>{clothesCart.delete(look);draw();}));
+        const unpaid=catalog.filter(([id])=>clothesCart.has(id)&&!personal.owned.includes(id));
+        if(unpaid.length){const total=unpaid.reduce((sum,[id])=>sum+outfitPrice(id),0);options.append(element('strong','','Корзина · '+formatRub(total)),element('small','','Баланс: '+formatRub(place.money)));}
+        if(clothesPending)options.append(element('small','','Ожидаем подтверждение покупки…'));
+        for(const [look,label] of unpaid){
+          options.append(button('Купить '+label+' · '+formatRub(outfitPrice(look)),()=>{if(clothesPending)return;clothesPending=look;if(!send({type:'clothing_buy',look}))clothesPending=undefined;draw();},!!clothesPending||place.money<outfitPrice(look)));
+          options.append(button('Убрать из корзины',()=>{clothesCart.delete(look);draw();},!!clothesPending));
         }
         if(![...clothesCart].some(id=>!personal.owned.includes(id)))options.append(element('small','','Корзина пуста. Выбери комплекты на стойке и добавь их в корзину.'));
         options.append(button('Вернуться к стойке',()=>{if(send({type:'approach',place:'clothing',station:'clothes-'+role}))close();}));
@@ -1446,7 +1450,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         const onward=role===nextRole&&next.world.places[nextRole]==='district'?entrance?.onward:undefined;
         entrance=null;carIntent=null;
         if(location==='garden-shop')gardenUI.reset();
-        if(location==='clothing')clothesCart.clear();if(location==='electronics'){consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;impulsePending=undefined;impulseReceipt=undefined;impulseDemo=undefined;}if(location==='petshop'){petCart.clear();petConfirm=undefined;petPending=undefined;petReceipt=undefined;}
+        if(location==='clothing'){clothesCart.clear();clothesPending=undefined;}if(location==='electronics'){consoleCart=undefined;electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined;impulsePending=undefined;impulseReceipt=undefined;impulseDemo=undefined;}if(location==='petshop'){petCart.clear();petConfirm=undefined;petPending=undefined;petReceipt=undefined;}
         if (location === 'market') { cart.clear(); showCart();pending=null;pendingMarketStation=null;pendingMarketProduct=undefined;trolleyMode=false;getWorld().setMarketTrolley(false); }
         location = next.world.places[nextRole];
         role = nextRole;
@@ -1464,6 +1468,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         petReceipt='Оплачено · '+formatRub(petPending.total);petPending=undefined;petConfirm=undefined;petCart.clear();if(location==='petshop')getWorld().impulseReceipt();
       }
       const newCatch=location==='lake'&&next.world.lake?.[role]?.catch&&!state?.world.lake?.[role]?.catch;
+      if(clothesPending&&next.world.wardrobe?.[role].owned.includes(clothesPending)){clothesCart.delete(clothesPending);clothesPending=undefined;}
       const wardrobeUnchanged=!!state&&current&&['wardrobe','clothes-rack','fitting','clothes-checkout'].includes(current.action.kind)&&JSON.stringify([state.world.wardrobe?.[role],state.money,contextualLook(state,role),contextualOutfitChoices(state,role)])===JSON.stringify([next.world.wardrobe?.[role],next.money,contextualLook(next,role),contextualOutfitChoices(next,role)]);
       state = next;
       if(!map.hidden&&mapKey!==mapStateKey())drawMap();
@@ -1479,7 +1484,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       draw();
     },
     gardenPurchased() { gardenUI.purchased(); draw(); },
-    reject() { petPending=undefined;petConfirm=undefined;impulsePending=undefined; gardenUI.reject(); entrance=null; pending = null; pendingMarketStation=null;pendingMarketProduct=undefined; draw(); },
-    reset() { impulsePending=undefined;impulseReceipt=undefined;impulseDemo=undefined; entrance=null; consoleCart=undefined;petCart.clear();petConfirm=undefined;petPending=undefined;petReceipt=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; pendingMarketStation=null;pendingMarketProduct=undefined;trolleyMode=false;getWorld().setMarketTrolley(false); showCart(); close(); closeMap(); },
+    reject() { clothesPending=undefined;petPending=undefined;petConfirm=undefined;impulsePending=undefined; gardenUI.reject(); entrance=null; pending = null; pendingMarketStation=null;pendingMarketProduct=undefined; draw(); },
+    reset() { clothesPending=undefined;impulsePending=undefined;impulseReceipt=undefined;impulseDemo=undefined; entrance=null; consoleCart=undefined;petCart.clear();petConfirm=undefined;petPending=undefined;petReceipt=undefined; electronicsCart=undefined;vacuumCart=undefined;speakerCart=undefined; clothesCart.clear(); cart.clear(); pending = null; pendingMarketStation=null;pendingMarketProduct=undefined;trolleyMode=false;getWorld().setMarketTrolley(false); showCart(); close(); closeMap(); },
   };
 }

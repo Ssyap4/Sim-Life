@@ -22,6 +22,6 @@ try{
  async function capture(name,w=390,h=844){const shot=await send('Page.captureScreenshot',{format:'png',captureBeyondViewport:true,clip:{x:0,y:0,width:w,height:h,scale:1}});writeFileSync(join(out,name+'.png'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);}
  for(const name of ['shelf','fitting','cash','buy','wardrobe','search','saved','auto']){await ev('wardrobeQA.'+name+'()');await capture(name);}
  await send('Emulation.setDeviceMetricsOverride',{width:320,height:568,deviceScaleFactor:1,mobile:true});await ev('wardrobeQA.size()');await capture('auto-small',320,568);
- await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await ev('wardrobeQA.direct126()');await capture('direct126');
+ await send('Emulation.setDeviceMetricsOverride',{width:390,height:844,deviceScaleFactor:1,mobile:true});await ev('wardrobeQA.direct126()');await capture('direct126');await ev('wardrobeQA.checkout126()');await capture('checkout126');
  if(errors.length)throw Error(JSON.stringify(errors));console.log('WARDROBE UI PASS');
 }finally{ws?.close();chrome.kill();vite.kill();await sleep(300);try{rmSync(profile,{recursive:true,force:true})}catch{}}

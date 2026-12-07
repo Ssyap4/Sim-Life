@@ -64,7 +64,7 @@ function pane(frame:Frame,x:number,y:number,width:number,height:number, type:Win
     ctx.fillStyle='#b8d6c030';ctx.beginPath();ctx.moveTo(0,12);ctx.lineTo(142,0);ctx.lineTo(90,45);ctx.lineTo(0,63);ctx.fill();
     ctx.fillStyle='#d6e4d320';ctx.fillRect(0,0,160,22);
   });
-  material=new THREE.MeshStandardMaterial({map,color:map?0xffffff:glass,roughness:.48,
+  material=new THREE.MeshStandardMaterial({map:map??null,color:map?0xffffff:glass,roughness:.48,
     emissiveMap:map??null,emissive:0xeed8a3,emissiveIntensity:0});
   resources.materials.push(material);
   material.userData.window=true;

@@ -15,7 +15,7 @@ import { buildNeighborhood } from './NeighborhoodArt';
 
 function planeSurface(root:THREE.Group,resources:LocationResources,texture:THREE.Texture|null,
   x:number,z:number,w:number,d:number,y:number,fallback:number,repeat?:number) {
-  const material=seasonalMaterial(new THREE.MeshStandardMaterial({map:texture,color:texture?0xffffff:fallback,roughness:.95}),repeat===undefined?'ground':'paving');
+  const material=seasonalMaterial(new THREE.MeshStandardMaterial({map:texture??null,color:texture?0xffffff:fallback,roughness:.95}),repeat===undefined?'ground':'paving');
   resources.materials.push(material);
   const geometry=plane.clone();
   const uv=geometry.getAttribute('uv');
@@ -97,7 +97,7 @@ function landscaping(root:THREE.Group,resources:LocationResources) {
 
   }
   const trailMaterial = new THREE.MeshStandardMaterial({
-    map:stone,color:stone?0xffffff:0xd4bb93,vertexColors:true,roughness:1,
+    map:stone??null,color:stone?0xffffff:0xd4bb93,vertexColors:true,roughness:1,
   });
   seasonalMaterial(trailMaterial,'paving');resources.materials.push(trailMaterial);
   const trail=new THREE.Mesh(districtTrailGeometry(),trailMaterial);

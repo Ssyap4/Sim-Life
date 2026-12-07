@@ -56,3 +56,18 @@ jobs:
           path: /tmp/simourhome-wardrobe-126
           if-no-files-found: warn
           retention-days: 7
+
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
