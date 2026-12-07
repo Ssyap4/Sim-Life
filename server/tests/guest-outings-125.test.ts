@@ -1,9 +1,10 @@
+import {planTask} from '../tasks';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {approachFor,stationById,CAFE_MENU} from '../../src/shared/locations';
-import {applyGuestOuting,advanceGuestOuting,outingVisualPose,outingHostSeated,outingSeat,outingSeatReserved,outingMoveReady,outingJoinReady,startOutingBadminton,finishOutingBadminton,outingOrderEating,validGuestOuting,type OutingPlace} from '../../src/shared/guestOutings125';
+import {applyGuestOuting,advanceGuestOuting,outingVisualPose,outingHostSeated,outingSeat,outingSeatReserved,outingMoveReady,outingJoinReady,startOutingBadminton,finishOutingBadminton,startOutingHockey,finishOutingHockey,outingHockeyReady,outingOrderEating,validGuestOuting,type OutingPlace} from '../../src/shared/guestOutings125';
 import {applyGuestVisit,validGuestVisits} from '../../src/shared/guestVisits125';
 import {applyContactExchange,topicsForContact} from '../../src/shared/contactPhone125';
 
@@ -86,4 +87,20 @@ test('guest badminton requires real court arrival, awards only completed matches
  assert.ok(startOutingBadminton(b,'alina',2));assert.ok(finishOutingBadminton(b,'alina',2,true));assert.equal(b.characters.alina.social,25);
  finishOutingBadminton(b,'alina',2,true);assert.equal(b.characters.alina.social,25);
  const back=applyGuestOuting(b,'alina',{type:'guest_outing_move',contact:'alisa',station:'park-bench'});assert.ok(back.ok);assert.ok(validGuestVisits(back.state.guestVisits));
+});
+
+test('arena meeting preserves travel restrictions and validates consent, price and save state',()=>{
+ const s=initialState();s.clock.minute=600;s.money=100000;
+ const c={type:'guest_outing_invite',contact:'alisa',place:'venue'};
+ assert.equal(applyGuestOuting(s,'alina',c).ok,false);
+ s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
+ const r=applyGuestOuting(s,'alina',c);assert.ok(r.ok,r.ok?'':r.reason);
+ const b=r.state,o=b.guestVisits!.outing!;assert.ok(validGuestVisits(b.guestVisits));assert.equal(startOutingHockey(b,'alina',1),false);
+ b.clock=clockAt(o.arriveAt+2);advanceGuestOuting(b,['alina']);assert.ok(outingHockeyReady(b,'alina'));assert.equal(startOutingHockey(b,'alina',1),false);assert.equal(outingHockeyReady(b,'vlad'),false);
+ Object.assign(b.characters.alina,approachFor(stationById('venue',o.station)!,'alina'),{pose:'idle'});
+ assert.equal(planTask({type:'local_activity',action:'guestVenueHockey',station:'venue-hockey',confirmedPrice:1}),null);
+ assert.ok(planTask({type:'local_activity',action:'guestVenueHockey',station:'venue-hockey',confirmedPrice:650}));
+ assert.ok(startOutingHockey(b,'alina',1));assert.equal(o.venueMatch!.match.redLabel,'ALISA');assert.ok(validGuestVisits(b.guestVisits));assert.equal(startOutingHockey(b,'alina',2),false);assert.equal(b.money,100000);
+ finishOutingHockey(b,'alina',1,false);assert.equal(b.money,100000);assert.equal(o.venueMatch,undefined);
+ const end=applyGuestOuting(b,'alina',{type:'guest_outing_end',contact:'alisa'});assert.ok(end.ok);assert.ok(validGuestVisits(end.state.guestVisits));
 });

@@ -92,8 +92,8 @@ export function buildVenueStation(station:Station,textures:THREE.Texture[],mater
   const scoreScreen=display(scoreMount,textures,materials,bowling?1.30:.78,bowling?.58:.36,bowling?1.63:1.04,bowling?-d/2+.08:0),old=render;let previous='';
   render=(t,play)=>{old?.(t,play);if(!scoreScreen)return;
    const score=play?venueScoreAt(game,play.match,t):undefined,done=!!play&&t>=VENUE_GAMES[game].seconds-3;
-   const label=done?(venueWinner(play!.match)==='vlad'?'VLAD WINS':'ALINA WINS'):score?score.join(' : '):game==='venueJenga'?'JENGA':VENUE_GAMES[game].name;
-   if(label===previous)return;previous=label;const c=scoreScreen.c;c.fillStyle='#192532';c.fillRect(0,0,256,144);c.fillStyle='#f5e9d8';c.textAlign='center';c.font='bold 20px sans-serif';c.fillText('VLAD     ALINA',128,34);c.font='bold 37px sans-serif';c.fillText(label,128,98,240);scoreScreen.tex.needsUpdate=true;
+   const label=done?((venueWinner(play!.match)==='vlad'?play!.match.redLabel:play!.match.blueLabel)+' WINS'):score?score.join(' : '):game==='venueJenga'?'JENGA':VENUE_GAMES[game].name;
+   const title=play?play.match.redLabel+'     '+play.match.blueLabel:'VLAD     ALINA';const key=title+'|'+label;if(key===previous)return;previous=key;const c=scoreScreen.c;c.fillStyle='#192532';c.fillRect(0,0,256,144);c.fillStyle='#f5e9d8';c.textAlign='center';c.font='bold 20px sans-serif';c.fillText(title,128,34,240);c.font='bold 37px sans-serif';c.fillText(label,128,98,240);scoreScreen.tex.needsUpdate=true;
   };
  }
  batchRigidParts(fixed,true);

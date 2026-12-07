@@ -67,9 +67,9 @@ try{
   await p.locator('[data-guest-dice-roll]:enabled').click();
   await wait(()=>files.load().guestVisits.items.find(v=>v.contact==='alisa').dice.rounds.length===i+1,'dice round');
   if(i===0){
-   await shot('guest-dice-roll-menu');await p.locator('[data-phone-close]').click();
+   await p.locator('[data-phone-close]').click();
    await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alisa'&&v.diceVisible&&v.diceRolling),undefined,{timeout:15000});
-   await p.setViewportSize({width:900,height:700});await view('home-pergola-top');await shot('guest-dice-table-rolling');
+   await shot('guest-dice-table-rolling');await p.setViewportSize({width:900,height:700});await view('home-pergola-top');
   }
   await advance(files.load().guestVisits.items.find(v=>v.contact==='alisa').dice.rounds.at(-1).until);
   if(i===0){

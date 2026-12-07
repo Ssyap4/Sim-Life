@@ -1,3 +1,5 @@
+import {venueHandFrame} from '../../src/shared/venue';
+import {startOutingHockey} from '../../src/shared/guestOutings125';
 import {badmintonPlayer} from '../../src/shared/badminton';
 import {startOutingBadminton} from '../../src/shared/guestOutings125';
 import {approachFor,stationById} from '../../src/shared/locations';
@@ -136,5 +138,18 @@ test('guest badminton racket stays in reach across the seven friend rigs and dis
   const g:GuestVisit={contact:id,host:'alina',slot:0,phase:'visiting',route:v.route,startAt:v.startAt,arriveAt:v.arriveAt,endAt:v.endAt};
   for(let t=0;t<45;t+=.25){const at=match.startedAt+t*.5,f=badmintonPlayer('vlad',t,match.winner);crowd.updateCourier(at,null);crowd.updateGuests(at,[g],undefined,()=>outingVisualPose(v,at),undefined,undefined,f);const p=crowd.guestTelemetry([g])[0];assert.ok(p.racket&&p.visible);assert.ok(p.racketGap!<.035,id+' wrist gap '+p.racketGap);}
   delete v.badminton;crowd.updateGuests(match.until,[g],undefined,()=>outingVisualPose(v,match.until));assert.equal(crowd.guestTelemetry([g])[0].racket,false);crowd.updateGuests(match.until,[]);
+ }
+});
+
+test('arena hockey paddle remains reachable for invited friends',async()=>{
+ const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
+  const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
+  const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
+  const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:id,place:'venue'});assert.ok(r.ok,r.ok?'':r.reason);
+  const a=r.state,o=a.guestVisits!.outing!,station=stationById('venue',o.station)!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);Object.assign(a.characters.alina,approachFor(station,'alina'),{pose:'idle'});assert.ok(startOutingHockey(a,'alina',1));const match=o.venueMatch!;
+  const g:GuestVisit={contact:id,host:'alina',slot:0,phase:'visiting',route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt};
+  for(let t=0;t<10;t+=.25){const at=match.startedAt+t*.5,f=venueHandFrame('venueHockey','vlad',t,match.match);crowd.updateCourier(at,null);crowd.updateGuests(at,[g],undefined,()=>outingVisualPose(o,at),undefined,undefined,undefined,new THREE.Vector3(station.center.x+f.x,f.y,station.center.z+f.z));const p=crowd.guestTelemetry([g])[0];assert.ok(p.hockey&&p.visible);assert.ok(p.hockeyGap!<.035,id+' paddle gap '+p.hockeyGap);}
+  crowd.updateGuests(match.until,[]);
  }
 });

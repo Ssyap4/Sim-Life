@@ -208,6 +208,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   if(a.object==='venue'){
     if(place!=='venue'||!isVenueGame(a.id))return null;
     const d=VENUE_GAMES[a.id],station=stationById('venue',venueStation(a.id))!,match=command.manual?undefined:newConsoleMatch(true,from);
+    if(outingSeatReserved(state,from,place,station.id)||outingSeatReserved(state,to,place,station.id))return null;
     const homes={} as Record<CharacterId,HomePresentation>;
     for(const role of ['vlad','alina'] as const){
       const target=approachFor(station,role),route=planWalk(state.characters[role],target,obstacles,floor);if(!route)return null;
