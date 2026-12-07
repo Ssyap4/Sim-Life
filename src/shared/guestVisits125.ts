@@ -1,10 +1,11 @@
+import {catBlockingPerch} from './catOccupancy';
 import type {CharacterId,GameState} from './protocol';
 import {PET_SPEED,treatsRemaining,petApproach} from './pets';
 import {feedingStation,feedingOwnerPoint} from './petFeeders';
 import {DOG_BATH_OWNER,DOG_BATH_SURFACE,DOG_BATH_SECONDS} from './dogBath';
 import {HOME_GUEST_LIMIT,isCloseContactId,contactProfile,initialCloseContacts,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND,MINUTES_PER_DAY} from './life';
-import {HOME_FLOOR,HOME_PERGOLA_SEATS,HOUSE,HOUSE_WING,homeGuestSeats} from './home';
+import {HOME_FLOOR,HOME_PERGOLA_SEATS,HOUSE,HOUSE_WING,homeGuestSeats,homeSeat,HOME_PLACEMENTS} from './home';
 import {HOME_GATE_INSIDE} from './district';
 import {isHomeDrink,RECIPES,TAKEOUT,GROCERIES,type RecipeId} from './food';
 import {BEAN_COFFEE,INSTANT_COFFEE,COFFEE_DRINKS,coffeeMachineTier,validCoffeeOrder,type CoffeeBlend,type CoffeeDrink} from './coffee';
@@ -19,7 +20,7 @@ export const GUEST_STAY_MINUTES=90;
 export const GUEST_MAX_STAY_MINUTES=240;
 export const GUEST_EXTENSION_MINUTES=60;
 export function guestExtendUntil(v:GuestVisit){return Math.min(v.endAt+GUEST_EXTENSION_MINUTES,(v.firstArrival??v.arriveAt)+GUEST_MAX_STAY_MINUTES,Math.floor(v.arriveAt/MINUTES_PER_DAY)*MINUTES_PER_DAY+23*60+30);}
-export function guestCanExtend(v:GuestVisit,at:number){return v.phase==='visiting'&&at<v.endAt&&guestExtendUntil(v)>v.endAt;}
+export function guestCanExtend(v:GuestVisit,at:number){return v.phase==='visiting'&&!v.overnight&&at<v.endAt&&guestExtendUntil(v)>v.endAt;}
 export type GuestStation='pergola'|'yardTable';
 export const guestStation=(v:GuestVisit):GuestStation=>v.station??'pergola';
 export const guestSeat=(slot:0|1,station:GuestStation='pergola')=>station==='yardTable'?homeGuestSeats('yardTable')[slot]:HOME_PERGOLA_SEATS[slot];
@@ -30,7 +31,8 @@ export type GuestDogCareTask={startAt:number;until:number;status:'pending'|'done
 export type GuestDogFeed={route:WalkRoute;bowl:FloorPoint;stationId?:number;startAt:number;arriveAt:number;returnAt:number;endAt:number;status:'pending'|'done'|'cancelled'};
 export const GUEST_DOG_BATH_MINUTES=Math.ceil((DOG_BATH_SECONDS+4)*GAME_MINUTES_PER_REAL_SECOND);
 export type GuestDogBath={route:WalkRoute;startAt:number;arriveAt:number;washAt:number;returnAt:number;endAt:number;status:'pending'|'done'|'cancelled'};
-export type GuestVisit={dice?:GuestDice;dogBath?:GuestDogBath;dogFeed?:GuestDogFeed;dogCare?:Partial<Record<GuestDogCareKind,GuestDogCareTask>>;dogMeet?:GuestDogMeet;dogCalledAt?:number;dogTreat?:{startAt:number;until:number;status:'pending'|'done'|'cancelled'};station?:GuestStation;firstArrival?:number;moveFrom?:GuestStation;contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend|keyof typeof HOME_ALCOHOL;until:number;count:number;coffee?:true;style?:CoffeeDrink;alcohol?:true};meal?:{kind:ReadyFoodKind;item:string;until:number}};
+export type GuestOvernight={route:WalkRoute;startAt:number;arriveAt:number;returnAt:number;endAt:number;};
+export type GuestVisit={overnight?:GuestOvernight;dice?:GuestDice;dogBath?:GuestDogBath;dogFeed?:GuestDogFeed;dogCare?:Partial<Record<GuestDogCareKind,GuestDogCareTask>>;dogMeet?:GuestDogMeet;dogCalledAt?:number;dogTreat?:{startAt:number;until:number;status:'pending'|'done'|'cancelled'};station?:GuestStation;firstArrival?:number;moveFrom?:GuestStation;contact:CloseContactId;host:CharacterId;slot:0|1;phase:'expected'|'walking'|'visiting'|'leaving';route:WalkRoute;startAt:number;arriveAt:number;endAt:number;rise?:true;drink?:{item:RecipeId|CoffeeBlend|keyof typeof HOME_ALCOHOL;until:number;count:number;coffee?:true;style?:CoffeeDrink;alcohol?:true};meal?:{kind:ReadyFoodKind;item:string;until:number}};
 export type GuestDiceRound={player:number;guest:number;startAt:number;until:number};
 export type GuestDice={role:CharacterId;startedAt:number;expiresAt:number;status:'playing'|'done'|'cancelled';rounds:GuestDiceRound[];finishedAt?:number};
 export const GUEST_DICE_ROUNDS=3;
@@ -58,7 +60,7 @@ function validGuestDice(v:GuestVisit){
  return g.status==='playing'?v.phase==='visiting'&&g.finishedAt===undefined:integer(g.finishedAt)&&g.finishedAt>=g.startedAt&&(g.status!=='done'||g.rounds.length===GUEST_DICE_ROUNDS&&g.finishedAt>=last);
 }
 export type GuestVisits={version:1;items:GuestVisit[]};
-export type GuestVisitCommand={type:'guest_dice_start'|'guest_dice_cancel';contact:CloseContactId}|{type:'guest_dice_roll';contact:CloseContactId;round:number}|{type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
+export type GuestVisitCommand={type:'guest_overnight';contact:CloseContactId}|{type:'guest_dice_start'|'guest_dice_cancel';contact:CloseContactId}|{type:'guest_dice_roll';contact:CloseContactId;round:number}|{type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
 export function guestAlcoholChoices(s:GameState,id:CloseContactId){return contactProfile(id).activities.includes('drinks')?(Object.keys(HOME_ALCOHOL) as (keyof typeof HOME_ALCOHOL)[]).filter(item=>s.pantry[item]>0).map(item=>({item,label:GROCERIES[item].name,portions:s.pantry[item]})):[];}
 export const GUEST_DRINK_MINUTES=12;
 export const GUEST_DRINK_LIMIT=2;
@@ -104,7 +106,9 @@ export function guestDogMeetReturnDuration(m:Pick<GuestDogMeet,'route'>){return 
 export function guestDogFeedActive(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.dogFeed&&at>=v.dogFeed.startAt&&at<v.dogFeed.endAt;}
 export function guestDogBathActive(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.dogBath&&at>=v.dogBath.startAt&&at<v.dogBath.endAt;}
 export function guestDogBathWashing(v:GuestVisit,at:number){const b=v.dogBath;return guestDogBathActive(v,at)&&b?.status==='pending'&&at>=b.washAt&&at<b.washAt+GUEST_DOG_BATH_MINUTES;}
-export function guestAwayFromSeat(v:GuestVisit,at:number){return guestDogMeetActive(v,at)||guestDogFeedActive(v,at)||guestDogBathActive(v,at);}
+export function guestOvernightActive(v:GuestVisit,at:number){return v.phase==='visiting'&&!!v.overnight&&at<v.overnight.endAt;}
+export function guestSofaReserved(s:Pick<GameState,'guestVisits'>){return !!s.guestVisits?.items.some(v=>v.phase==='visiting'&&v.overnight);}
+export function guestAwayFromSeat(v:GuestVisit,at:number){return guestOvernightActive(v,at)|| guestDogMeetActive(v,at)||guestDogFeedActive(v,at)||guestDogBathActive(v,at);}
 export function guestDogBathReady(s:GameState,v:GuestVisit){const at=gameMinutes(s.clock),p=s.pets.verdell;return v.contact==='alinaMom'&&v.phase==='visiting'&&at>=v.arriveAt+1&&!v.dogBath&&!guestAwayFromSeat(v,at)&&!guestDrinking(v,at)&&!guestEating(v,at)&&!s.world.dogWalker&&(p.cleanliness??100)<95&&p.satiety>=20&&p.energy>=15&&p.bladder>=18&&!['eat','toilet','bath','sleep','bedTogether'].includes(p.routine?.kind??'')&&!p.routine?.training;}
 export function planGuestDogBath(s:GameState,v:GuestVisit,at:number,dogArrival:number):GuestDogBath|null{
  const route=routeTo(s,guestMeetingPoint(v.slot,guestStation(v)),{x:DOG_BATH_OWNER.x+.10,z:DOG_BATH_SURFACE.z})??routeTo(s,guestMeetingPoint(v.slot,guestStation(v)),DOG_BATH_OWNER);if(!route)return null;
@@ -123,6 +127,10 @@ export function planGuestDogFeed(s:GameState,v:GuestVisit,at:number):GuestDogFee
  return endAt<v.endAt?{route,bowl:{...station.point},...(station.item?{stationId:station.item.id}:{}),startAt:at,arriveAt,returnAt,endAt,status:'pending'}:null;
 }
 export function guestDogFeedReady(s:GameState,v:GuestVisit){const at=gameMinutes(s.clock);return v.contact==='alinaMom'&&v.phase==='visiting'&&at>=v.arriveAt+1&&!v.dogFeed&&!guestAwayFromSeat(v,at)&&!guestDrinking(v,at)&&!guestEating(v,at)&&!s.world.dogWalker&&s.petBowls.verdell===0&&(s.petFood.verdell>0||!!s.pets.verdell.feederReserve?.length);}
+export function guestOvernightReady(s:GameState,v:GuestVisit){const at=gameMinutes(s.clock);return v.contact==='vityok'&&v.phase==='visiting'&&at<v.endAt&&at>=v.arriveAt+1&&s.clock.minute>=21*60&&s.clock.minute<23*60+30&&!v.overnight&&!guestSofaReserved(s)&&!s.furnishing.soldFixtures?.includes('sofa')&&catBlockingPerch(s)?.key!=='starter:sofa'&&!guestDrinking(v,at)&&!guestEating(v,at)&&!guestDiceActive(v,at);}
+export const GUEST_SLEEP_APPROACH=homeSeat('sofa','vlad').approach;
+export const GUEST_SLEEP_TOP=.849;
+function planOvernight(s:GameState,v:GuestVisit,at:number):GuestOvernight|null{const route=routeTo(s,guestMeetingPoint(v.slot,guestStation(v)),GUEST_SLEEP_APPROACH);if(!route)return null;const arriveAt=at+1+duration(route),returnAt=(Math.floor(at/MINUTES_PER_DAY)+1)*MINUTES_PER_DAY+8*60;return {route,startAt:at,arriveAt,returnAt,endAt:returnAt+duration(route)+2};}
 function meetPose(m:Pick<GuestDogMeet,'route'|'startAt'|'returnAt'>,at:number){
  const returning=at>=m.returnAt;
  const route=returning?{from:m.route.path.at(-1)??m.route.from,path:[m.route.from,...m.route.path.slice(0,-1)].reverse()}:m.route;
@@ -131,6 +139,7 @@ function meetPose(m:Pick<GuestDogMeet,'route'|'startAt'|'returnAt'>,at:number){
  return {x:p.x,z:p.z,yaw:next?Math.atan2(next.x-p.x,next.z-p.z):0,moving:!!next};
 }
 export function guestPose(v:GuestVisit,at:number){
+ if(guestOvernightActive(v,at)){const o=v.overnight!;return meetPose({...o,returnAt:o.returnAt+1},at);}
  if(guestDogMeetActive(v,at))return meetPose(v.dogMeet!,at);
  if(guestDogBathActive(v,at)){const b=v.dogBath!,p=meetPose(b,at);return !p.moving&&at>=b.arriveAt&&at<b.returnAt?{...p,yaw:Math.atan2(DOG_BATH_SURFACE.x-p.x,DOG_BATH_SURFACE.z-p.z)}:p;}
  if(guestDogFeedActive(v,at)){const f=v.dogFeed!,p=meetPose(f,at);return !p.moving&&at>=f.arriveAt&&at<f.returnAt?{...p,yaw:Math.atan2(f.bowl.x-p.x,f.bowl.z-p.z)}:p;}
@@ -142,29 +151,37 @@ export function guestPose(v:GuestVisit,at:number){
 /** Render-only seat transition. Navigation always uses the clear approach point. */
 export function guestVisualPose(v:GuestVisit,at:number){
  const p=guestPose(v,at);if(!p)return null;
+ if(guestOvernightActive(v,at)){
+  const o=v.overnight!;
+  if(at>=o.arriveAt&&at<o.returnAt+1){
+   const b=Math.max(0,Math.min(1,at-o.arriveAt,o.returnAt+1-at)),t=b*b*(3-2*b);
+   return {...p,x:p.x+(HOME_PLACEMENTS.sofa.x+.85-p.x)*t,z:p.z+(HOME_PLACEMENTS.sofa.z-.16-p.z)*t,yaw:0,moving:false,seated:0,seatTop:GUEST_SLEEP_TOP,sleeping:t};
+  }
+ }
  const seat=guestSeat(v.slot,v.phase==='walking'&&v.moveFrom?v.moveFrom:guestStation(v));
- const meet=guestDogMeetActive(v,at)?v.dogMeet:guestDogFeedActive(v,at)?v.dogFeed:guestDogBathActive(v,at)?v.dogBath:undefined;
+ const meet=guestOvernightActive(v,at)?v.overnight:guestDogMeetActive(v,at)?v.dogMeet:guestDogFeedActive(v,at)?v.dogFeed:guestDogBathActive(v,at)?v.dogBath:undefined;
  const blend=meet?Math.max(0,Math.min(1,Math.max(1-(at-meet.startAt),at-(meet.endAt-1)))):v.phase==='visiting'?Math.max(0,Math.min(1,at-v.arriveAt)):(v.phase==='leaving'||v.phase==='walking'&&v.moveFrom)&&v.rise?Math.max(0,Math.min(1,1-(at-v.startAt))):0;
- if(blend<=0)return {...p,seated:0,seatTop:seat.seatTop};
+ if(blend<=0)return {...p,seated:0,seatTop:seat.seatTop,sleeping:0};
  const t=blend*blend*(3-2*blend);
- return {x:p.x+(seat.position.x-p.x)*t,z:p.z+(seat.position.z-p.z)*t,yaw:seat.yaw,moving:false,seated:t,seatTop:seat.seatTop};
+ return {x:p.x+(seat.position.x-p.x)*t,z:p.z+(seat.position.z-p.z)*t,yaw:seat.yaw,moving:false,seated:t,seatTop:seat.seatTop,sleeping:0};
 }
 function beginDeparture(s:GameState,v:GuestVisit,at:number):boolean{
  if(v.phase==='expected')return false;
  if(v.phase==='leaving')return true;
  const p=guestPose(v,at);if(!p)return false;
+ if(v.overnight&&at>=v.overnight.arriveAt){if(at<v.overnight.returnAt){v.overnight.returnAt=at;v.overnight.endAt=at+duration(v.overnight.route)+2;v.endAt=v.overnight.endAt;}return true;}
  const elapsed=Math.max(0,at-v.startAt)*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND;
  const distance=Math.min(length(v.route),elapsed),remaining=sampleWalk(v.route,distance).path;
  const passed=v.route.path.slice(0,v.route.path.length-remaining.length);
  const stops=[p,...passed.reverse(),v.route.from].filter((q,i,a)=>i===0||!same(q,a[i-1]));
  const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to));
  const activeMeet=guestAwayFromSeat(v,at);
- const route=v.firstArrival!==undefined||activeMeet?routeTo(s,p,HOME_GATE_INSIDE,!guestDogFeedActive(v,at)&&!guestDogBathActive(v,at)):segments.every(r=>r!==null)?{from:p,path:segments.flatMap(r=>r!.path)}:null;
+ const route=v.firstArrival!==undefined||activeMeet?routeTo(s,p,HOME_GATE_INSIDE,!guestDogFeedActive(v,at)&&!guestDogBathActive(v,at)&&!v.overnight):segments.every(r=>r!==null)?{from:p,path:segments.flatMap(r=>r!.path)}:null;
  if(!route||!same(route.path.at(-1)??route.from,HOME_GATE_INSIDE))return false;
  if(v.dice?.status==='playing'){v.dice.status='cancelled';v.dice.finishedAt=at;}
  if(v.dogTreat?.status==='pending')v.dogTreat.status='cancelled';
  for(const a of ['pet','brush'] as const)if(v.dogCare?.[a]?.status==='pending')v.dogCare[a]!.status='cancelled';
- const rise=v.phase==='visiting'&&(!activeMeet||same(p,guestMeetingPoint(v.slot,guestStation(v))))||!!v.moveFrom&&at===v.startAt;delete v.dogMeet;if(v.dogFeed?.status==='pending')v.dogFeed.status='cancelled';if(v.dogBath?.status==='pending')v.dogBath.status='cancelled';if(v.moveFrom&&rise)v.station=v.moveFrom;delete v.moveFrom;v.route=route;v.phase='leaving';v.startAt=at;v.rise=rise?true:undefined;v.arriveAt=at+duration(route)+(rise?1:0);v.endAt=v.arriveAt;
+ const rise=v.phase==='visiting'&&(!activeMeet||same(p,guestMeetingPoint(v.slot,guestStation(v))))||!!v.moveFrom&&at===v.startAt;delete v.overnight;delete v.dogMeet;if(v.dogFeed?.status==='pending')v.dogFeed.status='cancelled';if(v.dogBath?.status==='pending')v.dogBath.status='cancelled';if(v.moveFrom&&rise)v.station=v.moveFrom;delete v.moveFrom;v.route=route;v.phase='leaving';v.startAt=at;v.rise=rise?true:undefined;v.arriveAt=at+duration(route)+(rise?1:0);v.endAt=v.arriveAt;
  return true;
 }
 export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
@@ -178,26 +195,31 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
   if(v.phase==='walking'&&at>=v.arriveAt){v.phase='visiting';delete v.moveFrom;delete v.rise;}
   if(v.phase==='leaving'&&at>=v.arriveAt)return false;
   finishGuestDice(s,v,at,online);
+  if(v.overnight&&at>=v.overnight.endAt)delete v.overnight;
   if(v.dogMeet&&at>=v.dogMeet.endAt)delete v.dogMeet;
   const pose=guestPose(v,at);
   if(!pose||!pointIsClear(pose,obs,HOME_FLOOR))return false;
   // Do not continue through newly placed furniture.
-  if(guestAwayFromSeat(v,at)){const r=guestDogMeetActive(v,at)?v.dogMeet!.route:guestDogFeedActive(v,at)?v.dogFeed!.route:v.dogBath!.route;let from=r.from;for(const to of r.path){if(!segmentIsClear(from,to,obs,HOME_FLOOR))return beginDeparture(s,v,at);from=to;}}
+  if(guestAwayFromSeat(v,at)){const r=guestOvernightActive(v,at)?v.overnight!.route:guestDogMeetActive(v,at)?v.dogMeet!.route:guestDogFeedActive(v,at)?v.dogFeed!.route:v.dogBath!.route;let from=r.from;for(const to of r.path){if(!segmentIsClear(from,to,obs,HOME_FLOOR))return beginDeparture(s,v,at);from=to;}}
   if(v.phase==='walking'||v.phase==='leaving'){
    const rem=sampleWalk(v.route,Math.max(0,at-v.startAt-(v.rise?1:0))*GUEST_SPEED/GAME_MINUTES_PER_REAL_SECOND);
    let from=rem.from;
    for(const to of rem.path){if(!segmentIsClear(from,to,obs,HOME_FLOOR))return false;from=to;}
   }
-  if(v.phase!=='leaving'&&(!hasHost||at>=v.endAt))return beginDeparture(s,v,at);
+  if(v.phase!=='leaving'&&((!hasHost&&!v.overnight)||at>=v.endAt))return beginDeparture(s,v,at);
   return true;
  });
  cancelOrphanCall();
 }
-export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false){
- if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_extend','guest_drink','guest_coffee','guest_meal','guest_alcohol','guest_move','guest_dice_start','guest_dice_roll','guest_dice_cancel'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
+export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,sofaBusy=false){
+ if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_extend','guest_drink','guest_coffee','guest_meal','guest_alcohol','guest_move','guest_dice_start','guest_dice_roll','guest_dice_cancel','guest_overnight'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
- if(c.type==='guest_dice_start'||c.type==='guest_dice_roll'||c.type==='guest_dice_cancel'){
+ if(c.type==='guest_overnight'){
+  if(!existing||source.world.places[role]!=='home'||!confirmedGuestSeat||sofaBusy||!guestOvernightReady(s,existing))return {ok:false as const,reason:'Витёк может остаться после 21:00, если диван свободен и вы рядом'};
+  const overnight=planOvernight(s,existing,at);if(!overnight)return {ok:false as const,reason:'Проход к дивану закрыт'};
+  existing.overnight=overnight;existing.endAt=overnight.endAt;
+ }else if(c.type==='guest_dice_start'||c.type==='guest_dice_roll'||c.type==='guest_dice_cancel'){
   if(!existing||source.world.places[role]!=='home'||!confirmedGuestSeat)return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
   const g=existing.dice;
   if(c.type==='guest_dice_start'){
@@ -279,6 +301,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
  if(!validGuestDice(v))return false;
+ if(v.overnight!==undefined){const o=v.overnight;if(!o||v.contact!=='vityok'||v.phase!=='visiting'||![o.startAt,o.arriveAt,o.returnAt,o.endAt].every(Number.isSafeInteger)||!(o.startAt<o.arriveAt&&o.arriveAt<=o.returnAt&&o.returnAt<o.endAt)||o.endAt!==v.endAt||!o.route||!validPoint(o.route.from)||!same(o.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!Array.isArray(o.route.path)||!o.route.path.length||o.route.path.length>150||!o.route.path.every(validPoint)||!same(o.route.path.at(-1)!,GUEST_SLEEP_APPROACH))return false;}
  if(v.drink!==undefined&&(!v.drink||!(v.drink.alcohol===true?v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeAlcohol(v.drink.item)&&contactProfile(v.contact).activities.includes('drinks'):v.drink.alcohol===undefined&&(v.drink.coffee===true?validCoffeeOrder(v.drink.item,v.drink.style):v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeDrink(v.drink.item)))||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
  if(v.meal!==undefined&&(!v.meal||!validMeal(v.meal.kind,v.meal.item)||!Number.isSafeInteger(v.meal.until)||v.meal.until<0))return false;
  if(v.dogCalledAt!==undefined&&(!Number.isSafeInteger(v.dogCalledAt)||v.dogCalledAt<0||v.contact!=='alinaMom'||v.phase==='expected'))return false;
