@@ -1,4 +1,4 @@
-import {outingHockeyReady,outingVenueGame,outingVenueAction} from '../src/shared/guestOutings125';
+import {outingHockeyReady,outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
 import {outingSeatReserved} from '../src/shared/guestOutings125';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from '../src/shared/holidayDecor124';
@@ -908,7 +908,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
 }
 
 export const localLabels: Record<LocalActivity, string> = {
-  guestVenueHockey:'Аэрохоккей с другом',guestVenueBilliards:'Бильярд с другом',
+  guestVenueHockey:'Аэрохоккей с другом',guestVenueBilliards:'Бильярд с другом',guestVenueBowling:'Боулинг с другом',guestVenueUno:'UNO с другом',guestVenueJenga:'Дженга с другом',guestVenueUfc:'PS5 с другом',
   ...Object.fromEntries(Object.entries(SEA_ACTIONS).map(([id,a])=>[id,a.name])) as Record<SeaAction,string>,
   ...Object.fromEntries(Object.entries(SNOW_ACTIONS).map(([id,d])=>[id,d.name])) as Record<SnowAction,string>,
   ...RESORT_LABELS,
@@ -940,7 +940,7 @@ export function localActivity(source: GameState, role: CharacterId, action: Loca
   const place = source.world.places[role];
   const station = stationById(place, id);
   if(outingSeatReserved(source,role,place,id))return fail('Это место занято другом');
-  if(action==='guestVenueHockey'||action==='guestVenueBilliards'){const g=outingVenueGame(id);if(!g||action!==outingVenueAction(id)||source.guestVisits?.outing?.station!==id||!outingHockeyReady(source,role,true)||!at(source,role,station))return fail('Друг или площадка недоступны');const d=VENUE_GAMES[g];const next=structuredClone(source),c=next.characters[role];next.money-=d.price;addLedger(next,role,'expense','services',d.price,'PLAY ARENA · '+d.name);c.fun=Math.min(100,c.fun+d.fun);c.mood=Math.min(100,c.mood+d.mood);c.energy=Math.max(0,c.energy+d.energy);c.pose='idle';return done(next,d.name+' — партия завершена');}
+  if(isOutingVenueAction(action)){const g=outingVenueGame(id);if(!g||action!==outingVenueAction(id)||source.guestVisits?.outing?.station!==id||!outingHockeyReady(source,role,true)||!at(source,role,station))return fail('Друг или площадка недоступны');const d=VENUE_GAMES[g];const next=structuredClone(source),c=next.characters[role];next.money-=d.price;addLedger(next,role,'expense','services',d.price,'PLAY ARENA · '+d.name);c.fun=Math.min(100,c.fun+d.fun);c.mood=Math.min(100,c.mood+d.mood);c.energy=Math.max(0,c.energy+d.energy);c.pose='idle';return done(next,d.name+' — партия завершена');}
   if(isSnowAction(action))return snowLocalActivity(source,role,action,id,at(source,role,station));
   if(isResortAction(action)){
     const d=RESORT_ACTIONS[action];if(isResortMassage(action)&&source.money<RESORT_MASSAGES[action].price)return fail('Недостаточно денег на массаж');if(!resortAccess(source,role)||station?.action.kind!=='resort'||station.action.facility!==d.facility||!at(source,role,station))return fail('Нужна действующая аренда и подход к месту отдыха');

@@ -1,4 +1,4 @@
-import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady,startOutingBadminton,finishOutingBadminton,guestOuting,startOutingHockey,finishOutingHockey} from '../src/shared/guestOutings125';
+import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady,startOutingBadminton,finishOutingBadminton,guestOuting,startOutingHockey,finishOutingHockey,isOutingVenueAction} from '../src/shared/guestOutings125';
 import {creditFamilyCare} from '../src/shared/relationshipBond';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {feederModel} from '../src/shared/petFeeders';
@@ -1009,7 +1009,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     if(snowApproach&&!snowApproach.ok){packet(socket,{type:'error',reason:snowApproach.reason});return;}
     const snowTarget=snowApproach?.ok?snowApproach.state.characters[role]:undefined;
     const outing=guestOuting(state);if(plan.command.type==='local_activity'&&plan.command.action==='badminton'&&outing?.role===role&&outing.place==='park'&&outing.station==='park-badminton'&&!outingJoinReady(state,role,'park-badminton','badminton')){if(!automatic)packet(socket,{type:'error',reason:'Друг ещё не готов или времени на матч недостаточно'});return;}
-    if(plan.command.type==='local_activity'&&(plan.command.action==='guestVenueHockey'||plan.command.action==='guestVenueBilliards')&&(automatic||!outingJoinReady(state,role,plan.command.station,plan.command.action))){if(!automatic)packet(socket,{type:'error',reason:'Друг ещё не готов к партии'});return;}
+    if(plan.command.type==='local_activity'&&(isOutingVenueAction(plan.command.action))&&(automatic||!outingJoinReady(state,role,plan.command.station,plan.command.action))){if(!automatic)packet(socket,{type:'error',reason:'Друг ещё не готов к партии'});return;}
     const outingApproach=plan.command.type==='local_activity'&&outingJoinReady(state,role,plan.command.station,plan.command.action)?applyWorld(state,role,{type:'approach',place:outing!.place,station:plan.command.station},active.has(otherRole(role))):undefined;
     if(outingApproach&&!outingApproach.ok){if(!automatic)packet(socket,{type:'error',reason:outingApproach.reason});return;}
     const validation = seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,true):snowCommand&&isSnowAction(snowCommand.action)?
@@ -1069,7 +1069,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const snowArrivalMs=snowRoute?1000*pathLengthForTalk(snowRoute)/HOME_WALK_SPEED:0;
     const gymRoute=plan.coached&&fitnessRoute?.ok?{from:{x:position.x,z:position.z},path:fitnessRoute.path??[]}:undefined;
     const gymTarget=gymRoute&&fitnessRoute?.ok?fitnessRoute.state.characters[role]:undefined;
-    const guestHockey=outingApproach?.ok&&plan.command.type==='local_activity'&&(plan.command.action==='guestVenueHockey'||plan.command.action==='guestVenueBilliards');
+    const guestHockey=outingApproach?.ok&&plan.command.type==='local_activity'&&(isOutingVenueAction(plan.command.action));
     const guestBadminton=outingApproach?.ok&&plan.command.type==='local_activity'&&plan.command.action==='badminton';
     const outingRoute=outingApproach?.ok?{from:{x:position.x,z:position.z},path:outingApproach.path??[]}:undefined;
     const outingTarget=outingApproach?.ok?outingApproach.state.characters[role]:undefined;

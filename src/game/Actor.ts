@@ -1733,7 +1733,7 @@ export class Actor {
         case 'venueBowl':{
           const cycle=(a+(this.id==='alina'?7:0))%14,p=cycle%7,active=cycle<7;
           const swing=active?Math.sin(Math.PI*Math.max(0,Math.min(1,(p-.3)/2.4))):0;
-          rightY=-.48+.38*swing;rightZ=.15+.42*swing;leftY=-.42;leftZ=.18;lean=.10+.24*swing;crouch=.045*swing;break;
+          rightY=-.48+.38*swing;rightZ=.15+.42*swing;leftY=-.42;leftZ=.18;lean=this.venueFrame?.guest&&venueHandFrame('venueBowling',this.id,this.venueFrame.t,this.venueFrame.match).reach?.70:.10+.24*swing;crouch=this.venueFrame?.guest&&venueHandFrame('venueBowling',this.id,this.venueFrame.t,this.venueFrame.match).reach?.32:.045*swing;break;
         }
         case 'venueHockey':{
           const beat=Math.sin(a*3.3+(this.id==='alina'?Math.PI:0));lean=this.venueFrame?.guest?.54:.22;rightY=-.38;rightZ=.42+.10*beat;leftY=-.43;leftZ=.29;gaze=.30;break;

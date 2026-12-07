@@ -1,3 +1,5 @@
+import {VENUE_GAMES} from '../../src/shared/venue';
+import {outingVenueGame,outingVenueAction,OUTING_VENUE_STATIONS} from '../../src/shared/guestOutings125';
 import {planTask} from '../tasks';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -114,4 +116,15 @@ test('arena billiards transfer reserves both tables, keeps deadline and requires
  b.clock=clockAt(v.arriveAt+2);advanceGuestOuting(b,['alina']);assert.equal(outingSeatReserved(b,'vlad','venue','venue-hockey'),false);Object.assign(b.characters.alina,approachFor(stationById('venue',v.station)!,'alina'),{pose:'idle'});
  assert.equal(planTask({type:'local_activity',action:'guestVenueBilliards',station:'venue-billiards',confirmedPrice:650}),null);assert.equal(planTask({type:'local_activity',action:'guestVenueHockey',station:'venue-billiards',confirmedPrice:850}),null);
  assert.ok(planTask({type:'local_activity',action:'guestVenueBilliards',station:'venue-billiards',confirmedPrice:850}));assert.ok(startOutingHockey(b,'alina',1));assert.ok(validGuestVisits(b.guestVisits));assert.equal(applyGuestOuting(b,'alina',{...command,station:'venue-hockey'}).ok,false);finishOutingHockey(b,'alina',1,false);assert.equal(b.money,100000);
+});
+
+for(const station of OUTING_VENUE_STATIONS.filter(s=>s!=='venue-hockey'&&s!=='venue-billiards'))test('existing arena game '+station+' uses valid transfer and confirmed price',()=>{
+ const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
+ const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'venue'});assert.ok(r.ok);const a=r.state,o=a.guestVisits!.outing!;a.clock=clockAt(o.arriveAt+2);advanceGuestOuting(a,['alina']);
+ const m=applyGuestOuting(a,'alina',{type:'guest_outing_move',contact:'alisa',station});assert.ok(m.ok,m.ok?'':m.reason);const b=m.state,v=b.guestVisits!.outing!;
+ assert.ok(validGuestVisits(b.guestVisits));b.clock=clockAt(v.arriveAt+2);advanceGuestOuting(b,['alina']);Object.assign(b.characters.alina,approachFor(stationById('venue',station)!,'alina'),{pose:'idle'});
+ const game=outingVenueGame(station)!,d=VENUE_GAMES[game],action=outingVenueAction(station);
+ assert.ok(planTask({type:'local_activity',action,station,confirmedPrice:d.price}));assert.equal(planTask({type:'local_activity',action,station,confirmedPrice:1}),null);
+ assert.ok(startOutingHockey(b,'alina',1));assert.ok(validGuestVisits(b.guestVisits));assert.equal(outingVisualPose(v,gameMinutes(b.clock)+1)!.seated,d.seated?1:0);assert.equal(b.money,100000);
+ finishOutingHockey(b,'alina',1,false);assert.equal(b.money,100000);assert.equal(v.venueMatch,undefined);
 });
