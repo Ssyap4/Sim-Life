@@ -152,7 +152,7 @@ export function homeGuestSeats(id:'table'|'sofa'|'yardTable',layout?:HomeLayout)
       approach:{x:p.x,z:p.z+side*1.94}}:
     id==='yardTable'?{position:{x:p.x+side*.57,z:p.z-.72},seatTop:.521,yaw:0,
       approach:{x:p.x+side*.57,z:p.z-1.48}}:
-    {position:{x:p.x+side*1.38,z:p.z-.27},seatTop:.849,yaw:Math.PI,
+    {position:{x:p.x+side*1.24,z:p.z-.36},seatTop:.849,yaw:Math.PI,
       approach:{x:p.x+side*1.38,z:p.z-1.10}});
 }
 

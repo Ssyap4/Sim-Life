@@ -33,6 +33,7 @@ try{
  const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
  const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
  const view=async name=>{await p.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await p.waitForTimeout(500);};
+ const sceneShot=async n=>{await p.evaluate(()=>{const canvas=document.querySelector('#game-canvas');for(let el=canvas;el.parentElement;el=el.parentElement){for(const node of el.parentElement.children)if(node!==el&&node instanceof HTMLElement){node.dataset.qaPreviousVisibility=node.style.visibility;node.style.visibility='hidden';}if(el.parentElement===document.body)break;}});try{await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});}finally{await p.evaluate(()=>document.querySelectorAll('[data-qa-previous-visibility]').forEach(n=>{n.style.visibility=n.dataset.qaPreviousVisibility;delete n.dataset.qaPreviousVisibility;}));}};
  const k=files.load().guestVisits.items[0].kitchen;await advance(k.arriveAt+1);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.seated===0&&v.visible),undefined,{timeout:45000});
  await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('Контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();
@@ -41,6 +42,6 @@ try{
  try{await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_active'&&e.role==='alina'),count,{timeout:45000});}catch(e){console.log('COOK_DIAGNOSTICS',JSON.stringify(await p.evaluate(n=>window.__qaPackets.slice(n).filter(e=>['task_started','task_ended','error'].includes(e.type)),count)));await shot('mom-kitchen-failed');throw e;}
  await advance(gameMinutes(files.load().clock)+2);await wait(()=>!!files.load().guestVisits.items[0].kitchen.task,'mother prep task');
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'&&v.preparing&&v.prepGap<.035),undefined,{timeout:30000});
- await p.setViewportSize({width:900,height:700});await view('kitchen');await shot('mom-kitchen-together');
+ await p.setViewportSize({width:900,height:700});await view('kitchen');await sceneShot('mom-kitchen-together');await view('home-kitchen-side');await sceneShot('mom-kitchen-side');
  await p.waitForFunction(n=>window.__qaPackets.slice(n).some(e=>e.type==='task_ended'&&e.outcome==='completed'&&e.role==='alina'),count,{timeout:60000});await wait(()=>files.load().meals.toast===old+2,'real cooked portions');assert.equal(files.load().guestVisits.items[0].kitchen.result,'done');assert.deepEqual(errors,[]);console.log('GUEST_KITCHEN_REAL_COOK_OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

@@ -18,7 +18,7 @@ function living(s=arrived()){
 test('real indoor arrival and independent guest seats do not overlap player seats',()=>{
  const s=living(),v=s.guestVisits!.items[0],p=guestVisualPose(v,gameMinutes(s.clock))!;
  assert.equal(p.seated,1);assert.equal(p.x,guestSeat(v.slot,'sofa').position.x);
- for(const role of ['alina','vlad'] as const)assert.ok(Math.abs(p.x-homeSeat('sofa',role).position.x)>=.8);
+ for(const role of ['alina','vlad'] as const)assert.ok(Math.abs(p.x-homeSeat('sofa',role).position.x)>=.70);
  assert.equal(guestDiceReady(s,v),false);assert.equal(guestOvernightReady(s,v),false);
  const r=applyGuestVisit(s,'alina',{type:'guest_move',contact:'alisa',station:'pergola'},true);assert.ok(r.ok);
  r.state.clock=clockAt(r.state.guestVisits!.items[0].arriveAt+2);advanceGuestVisits(r.state,['alina']);assert.ok(!guestLivingRoomOccupied(r.state));assert.ok(validGuestVisits(r.state.guestVisits));

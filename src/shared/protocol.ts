@@ -233,7 +233,7 @@ export type TimedCommand = import('./garden').GardenWork | Entertainment | Furni
   | { type:'job_approach'; target:Point; device:import('./computer').ComputerDevice }
   | import('./homeConsumables').HomeConsumableCommand
   | { type: 'clean_room'; room: DustRoomId }
-  | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice }
+  | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice; guest?:import('./closeContacts125').CloseContactId }
   | { type: 'play_game'; game: ComputerGameId; device: ComputerDevice; furnitureId?:number }
   | { type: 'computer_video'; clip: VideoClipId; device: ComputerDevice; furnitureId?:number }
   | { type: 'cook' | 'eat'; recipe: import('./food').RecipeId; furnitureId?:number; drinkSeat?:import('./food').DrinkSeat; withMom?:true }
@@ -253,7 +253,7 @@ export type ClientPacket = import('./mealPlanning').MealPlanCommand | import('./
   | { type: 'forget_device' }
   | { type: 'auth'; role: CharacterId; code: string; remember?: boolean }
   | { type: 'clean_room'; room: DustRoomId }
-  | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice }
+  | { type: 'act'; actionId: ActionId; computer?: import('./computer').ComputerDevice; guest?:import('./closeContacts125').CloseContactId }
   | { type: 'play_game'; game: ComputerGameId; device: ComputerDevice; furnitureId?:number }
   | { type: 'computer_video'; clip: VideoClipId; device: ComputerDevice; furnitureId?:number }
   | import('./manualTableGames').TableCommand

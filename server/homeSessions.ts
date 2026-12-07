@@ -1,4 +1,4 @@
-import {guestSofaReserved,syncGuestMedia,completeGuestMedia,guestConsoleReady,guestKitchenReserved,guestKitchenCanCook,syncGuestKitchen,completeGuestKitchen,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
+import {guestSofaReserved,syncGuestMedia,completeGuestMedia,guestConsoleReady,guestKitchenReserved,guestKitchenCanCook,syncGuestKitchen,completeGuestKitchen,guestHookahReady,syncGuestHookah,type GuestMedia,type GuestStation} from '../src/shared/guestVisits125';
 import {lakeAccess,lakeCampFor,LAKE_FIRE_SEAT_OFFSET,lakeCampRest,lakeSeatedMeal,LAKE_MEALS,type LakeMeal,type RestRefreshment} from '../src/shared/lake';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
 import {snowReward,snowTransaction} from './snowValley';
@@ -607,6 +607,7 @@ export function createHomeSessions(hooks: Hooks) {
   }
   function start(roles: CharacterId[], plan: TaskPlan, initiator: WebSocket, automatic = false, cooperation?:Cooperation) {
     const command = plan.command;
+    if(command.type==='act'&&command.guest&&(automatic||roles.length!==1||!guestHookahReady(hooks.state(),roles[0],command.guest))){if(!automatic)error(initiator,'Гость ещё не готов к посиделкам на веранде');return;}
     if(guestKitchenReserved(hooks.state())&&plan.resource==='kitchen'&&!(command.type==='cook'&&command.withMom&&roles.length===1&&guestKitchenCanCook(hooks.state(),roles[0],command.recipe))){if(!automatic)error(initiator,'Мама сейчас готовит на кухне');return;}
     if(command.type==='console_play'&&command.guest&&(automatic||roles.length!==1||!guestConsoleReady(hooks.state(),roles[0],command.guest,command.game))){if(!automatic)error(initiator,'Гость ещё не готов к игре');return;}
     const food=(command.type==='movie'||command.type==='youtube')?command.food:undefined;
@@ -744,6 +745,7 @@ export function createHomeSessions(hooks: Hooks) {
         if((sea||snow)&&now()-session.started<travel-40){
           clearTimer(session.timer);session.timer=schedule(activate,Math.ceil(travel-(now()-session.started)));return;
         }
+        if(command.type==='act'&&command.guest&&!guestHookahReady(hooks.state(),roles[0],command.guest)){end(session,'cancelled','Гость уже ушёл с веранды');return;}
         if(command.type==='cook'&&command.withMom&&!guestKitchenCanCook(hooks.state(),roles[0],command.recipe)){end(session,'cancelled','Мама не готова к совместной готовке');return;}
         if(command.type==='console_play'&&command.guest&&!guestConsoleReady(hooks.state(),roles[0],command.guest,command.game)){end(session,'cancelled','Гость уже не может играть');return;}
         clearTimer(session.timer);
@@ -812,6 +814,7 @@ export function createHomeSessions(hooks: Hooks) {
     }
   }
   function checkpoint(state: GameState, progress?: Session) {
+    const hookah:{role:CharacterId;taskId:number;guest:import('../src/shared/closeContacts125').CloseContactId}[]=[];for(const session of new Set(sessions.values())){const c=session.plan.command;if(c.type==='act'&&c.actionId==='yardHookahSolo'&&c.guest&&session.activeAt!==null){const p=session.participants[0];hookah.push({role:p.role,taskId:p.packet.taskId,guest:c.guest});}}syncGuestHookah(state,hookah);
     const cooking:{role:CharacterId;id:number;recipe:import('../src/shared/food').RecipeId}[]=[];for(const session of new Set(sessions.values())){const c=session.plan.command;if(c.type!=='cook'||!c.withMom||session.activeAt===null)continue;const p=session.participants[0];if(!guestKitchenCanCook(state,p.role,c.recipe)){end(session,'cancelled','Мама закончила помогать');continue;}cooking.push({role:p.role,id:p.packet.taskId,recipe:c.recipe});}syncGuestKitchen(state,cooking);
     const media:GuestMedia[]=[];for(const session of new Set(sessions.values())){if(session.activeAt===null)continue;const c=session.plan.command;const kind=c.type==='movie'?'film':c.type==='free_tv'?'tv':c.type==='youtube'?'youtube':c.type==='console_play'?'console':undefined;if(!kind)continue;if(c.type==='console_play'&&c.guest&&!guestConsoleReady(state,session.participants[0].role,c.guest,c.game)){end(session,'cancelled','Гость завершил игру');continue;}for(const p of session.participants)if(!p.packet.automatic&&p.packet.home?.station==='sofa'&&state.world.places[p.role]==='home')media.push({role:p.role,taskId:p.packet.taskId,kind,...(c.type==='console_play'&&c.guest?{guest:c.guest,game:c.game}:{})});}syncGuestMedia(state,media);
     for (const session of progress ? [progress] : new Set(sessions.values())) {
@@ -920,6 +923,7 @@ export function createHomeSessions(hooks: Hooks) {
       const restCommand:TimedCommand=lake?command!:coast?{type:'local_activity',station:'sea-terrace',action:'seaTerraceRest'}:winter?{type:'local_activity',station:'snow-tub',action:'snowHotTub'}:resort?{type:'local_activity',station:resort.station,action:resort.action}:tableRest?command!:fixed?{type:'act',actionId:command?.type==='together'&&command.action==='pergolaTogether'?'pergolaRest':hookah?'yardHookahSolo':'yardLounge'}:{type:'furniture_use',furnitureId:id!,action:action as 'terraceRest'|'poolFloat'};
       const next=structuredClone(before);
       accrueRest(next,s,member,strength);
+      if(hookah)for(const v of next.guestVisits?.items??[])if(v.hookah?.taskId===member.packet.taskId)delete v.hookah;
       next.revision++;
       Object.assign(next.characters[role],command&&kitchenRest(command)?seaTerraceEnd(role):home.route.path.at(-1)??home.route.from,{pose:'idle'});
       const remember=!!s.cooperation&&!s.finishedTogether&&s.participants.length===2&&strength>=1;

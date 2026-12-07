@@ -1,5 +1,5 @@
 import {isCloseContactId} from '../src/shared/closeContacts125';
-import {guestConsoleReady,guestKitchenCanCook} from '../src/shared/guestVisits125';
+import {guestConsoleReady,guestKitchenCanCook,guestHookahReady} from '../src/shared/guestVisits125';
 import {isSeaAction, seaAction, seaPrice, seaResource, seaStation} from '../src/shared/seaBreeze';
 import {isSnowAction,snowActivity,snowStation,snowResource} from '../src/shared/snowValley';
 import {addDirtyDish} from '../src/shared/dirtyDishes';
@@ -201,13 +201,14 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if (id === 'sofaRead') return planTask({type:'read_book',book:'prince'});
     if (id === 'kitchenTea') return planTask({type:'cook',recipe:'blackTeaCup',drinkSeat:'table'});
     const actionId = id as ActionId;
+    if(command.guest!==undefined&&(id!=='yardHookahSolo'||!isCloseContactId(command.guest)))return null;
     const action = ACTIONS[actionId];
     if (command.computer !== undefined && (action.item !== 'desk' || !computerDevice(command.computer))) return null;
     const computer = computerDevice(command.computer) ? command.computer : undefined;
     return {
-      command: { type: 'act', actionId, ...(computer ? { computer } : {}) }, label: action.label,
+      command: { type: 'act', actionId, ...(computer ? { computer } : {}),...(isCloseContactId(command.guest)?{guest:command.guest}:{}) }, label: action.label,
       durationMs: ACTION_SECONDS[actionId] * 1000,
-      resource: action.item === 'bed' ? 'bed' : action.item === 'toilet' || action.item === 'wcBasin' ? 'wc'
+      resource: command.guest?'guestHookah':action.item === 'bed' ? 'bed' : action.item === 'toilet' || action.item === 'wcBasin' ? 'wc'
         : action.item === 'desk' ? computerResource(computer ?? 'desktop') : action.item === 'kitchen' || action.item === 'officeChair' || action.item==='kitchenWindow' ||
           own(BATH_ACTIONS, id) ? action.item : null,
     };
@@ -402,6 +403,7 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
     return {ok:true,state:next,message:'Комната убрана: '+DUST_ROOMS.find(r=>r.id===command.room)!.label};
   }
   if (command.type === 'act') {
+    if(command.guest&&!guestHookahReady(state,role,command.guest))return {ok:false,reason:'Гость не готов к посиделкам'};
     const loc=command.computer==='laptop'&&laptopDesk(state)?laptopWorkplace(state,role):null;
     if(command.computer==='laptop'&&laptopDesk(state)&&!loc)return {ok:false,reason:'Освободи подход к ноутбуку'};
     const result=applyAction(state,role,command.actionId,command.computer);

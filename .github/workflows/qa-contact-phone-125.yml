@@ -2,7 +2,7 @@ name: Close contacts 125 mobile QA
 on:
   push:
     branches: ['feat/resident-directory-125']
-    paths: ['src/**','server/**','scripts/qa-contact-phone-125.mjs','scripts/qa-guest-visits-125.mjs','scripts/qa-mom-dog-125.mjs','scripts/qa-mom-bath-125.mjs','scripts/qa-guest-living-125.mjs','scripts/qa-guest-overnight-125.mjs','scripts/qa-guest-media-125.mjs','scripts/qa-guest-kitchen-125.mjs','.github/workflows/qa-contact-phone-125.yml']
+    paths: ['src/**','server/**','scripts/qa-contact-phone-125.mjs','scripts/qa-guest-visits-125.mjs','scripts/qa-mom-dog-125.mjs','scripts/qa-mom-bath-125.mjs','scripts/qa-guest-living-125.mjs','scripts/qa-guest-overnight-125.mjs','scripts/qa-guest-media-125.mjs','scripts/qa-guest-kitchen-125.mjs','scripts/qa-guest-hookah-125.mjs','.github/workflows/qa-contact-phone-125.yml']
 permissions:
   contents: read
 jobs:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [contact-phone, guest-visits, mom-dog, mom-bath, guest-overnight, guest-living, guest-media, guest-kitchen]
+        suite: [contact-phone, guest-visits, mom-dog, mom-bath, guest-overnight, guest-living, guest-media, guest-kitchen, guest-hookah]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
