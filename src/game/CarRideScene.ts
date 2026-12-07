@@ -47,6 +47,9 @@ export class CarRideScene {
     const white=mat(0xece6d6),bark=mat(0x736047),pine=mat(0x365a42),wall=mat(0xe6cfb0),roof=mat(0x805a50),metal=mat(0x677780),windowMat=this.warmWindow;
     const fence=mat(0xa89880),stone=mat(0x8e9694),signBlue=mat(0x39778a),trim=mat(0xd7d8c9),dark=mat(0x515e58);
     const glowDisk=new THREE.CircleGeometry(1,24),snow=mat(0xe4edf0);
+    const houseWalls=[wall,mat(0xc5c8bb),mat(0xd0b7a2)],houseRoofs=[roof,mat(0x59666c),mat(0x796c57)];
+    const gableGeometry=new THREE.ExtrudeGeometry(new THREE.Shape([new THREE.Vector2(-2.35,0),new THREE.Vector2(2.35,0),new THREE.Vector2(0,1.30)]),{depth:5.4,bevelEnabled:false});
+    gableGeometry.translate(0,0,-2.7);
     const snowBand=new THREE.CylinderGeometry(.575,.945,.37,7,1,true);
     const mesh=(parent:THREE.Object3D,g:THREE.BufferGeometry,m:THREE.Material,x:number,y:number,z:number,w:number,h:number,d:number)=>{
       const v=new THREE.Mesh(g,m);v.position.set(x,y,z);v.scale.set(w,h,d);parent.add(v);return v;
@@ -108,19 +111,68 @@ export class CarRideScene {
         mesh(forest,sphere,this.foliage,side*8.6,.65,z+1,1.2,.7,.9);batchRigidParts(forest);
         const building=new THREE.Group();building.name='roadside-house';segment.add(building);
         if(i%3!==2){
-          const bx=side*(side===1?10.9:23.7),bz=z-7,h=i%3===0?3.5:4.7;
-          mesh(building,box,wall,bx,h/2,bz,4.7,h,5.4);
-          const r=mesh(building,cone,roof,bx,h+.85,bz,3.85,1.8,3.85);r.rotation.y=Math.PI/4;
+          const variant=(i+(side===1?0:1))%3,bx=side*(side===1?10.9:23.7),bz=z-7,h=variant===1?4.7:3.5;
+          building.userData.roadsideVariant=variant;
+          const facade=houseWalls[variant],roofColor=houseRoofs[variant];
+          mesh(building,box,facade,bx,h/2,bz,4.7,h,5.4);
+          mesh(building,box,stone,bx,.19,bz,4.78,.38,5.48);
+          if(variant===2){
+            mesh(building,box,roofColor,bx,h+.12,bz,5.05,.24,5.76);
+            for(const edge of [-1,1])mesh(building,box,roofColor,bx+edge*2.35,h+.30,bz,.14,.20,5.6);
+            mesh(building,box,roofColor,bx,h+.30,bz-2.67,4.7,.20,.14);
+          }else{
+            mesh(building,gableGeometry,facade,bx,h,bz,1,1,1);
+            for(const edge of [-1,1]){
+              const panel=mesh(building,box,roofColor,bx+edge*1.175,h+.65,bz,Math.hypot(2.35,1.3)+.35,.17,5.88);
+              panel.rotation.z=-edge*Math.atan2(1.3,2.35);
+            }
+            mesh(building,box,bark,bx+1.25,h+1.05,bz-1.6,.38,1.25,.42);
+          }
           const face=bx-side*2.38;
           for(const wz of [-1.6,1.55]){
             mesh(building,box,trim,face,h*.65,bz+wz,.10,1.18,1.35);
             mesh(building,box,windowMat,face-side*.06,h*.65,bz+wz,.035,.92,1.12);
+            mesh(building,box,trim,face-side*.09,h*.65,bz+wz,.035,.96,.045);
+            mesh(building,box,stone,face-side*.12,h*.65-.52,bz+wz,.32,.10,1.48);
+            if(variant===1){mesh(building,box,trim,face,1.24,bz+wz,.10,.95,1.1);mesh(building,box,windowMat,face-side*.065,1.24,bz+wz,.035,.73,.89);}
+          }
+          // Visible gable ends have windows as well, rather than a blank wall.
+          for(const end of [-1,1]){
+            const zz=bz+end*2.71;
+            for(const xx of [-1.12,1.12]){
+              mesh(building,box,trim,bx+xx,h*.58,zz,.91,1.05,.08);
+              mesh(building,box,windowMat,bx+xx,h*.58,zz+end*.05,.73,.85,.025);
+              mesh(building,box,trim,bx+xx,h*.58,zz+end*.069,.042,.85,.025);
+              mesh(building,box,stone,bx+xx,h*.58-.51,zz+end*.04,1.03,.095,.23);
+            }
+            if(variant!==2){
+              mesh(building,box,trim,bx,h+.42,zz,.55,.55,.08);
+              mesh(building,box,windowMat,bx,h+.42,zz+end*.05,.39,.39,.025);
+            }
           }
           mesh(building,box,bark,face-side*.07,.95,bz,.12,1.9,.85);
           mesh(building,box,stone,bx-side*2.75,.075,bz,.8,.15,1.3);
+          mesh(building,box,roofColor,face-side*.42,2.13,bz,.92,.13,1.48);
+          mesh(building,box,trim,face-side*.11,1.02,bz+.24,.06,.12,.06);
+          mesh(building,box,stone,side*(side===1?7.1:20),.025,bz,2.6,.05,1.02);
           const f=side*(side===1?7.1:20.0);
           for(const dz of [-3,-1,1,3])mesh(building,box,fence,f,.48,bz+dz,.12,.96,.13);
           for(const y of [.29,.68])mesh(building,box,fence,f,y,bz,.08,.105,6.1);
+          batchRigidParts(building);
+        }
+        if(i%3===2&&side===1){
+          building.userData.roadsideVariant='shelter';
+          const sx=7.1,sz=z-5;
+          mesh(building,box,stone,sx,.045,sz,2.0,.09,3.8);
+          mesh(building,box,metal,sx,.50,sz+1.55,.09,1,.09);
+          for(const dz of [-1.6,1.6]){
+            mesh(building,box,metal,sx+.75,1.24,sz+dz,.10,2.48,.10);
+            mesh(building,box,metal,sx-.75,1.24,sz+dz,.10,2.48,.10);
+          }
+          mesh(building,box,signBlue,sx+.76,1.45,sz,.08,1.60,3.22);
+          mesh(building,box,trim,sx,2.54,sz,1.85,.13,3.60);
+          mesh(building,box,bark,sx+.34,.54,sz,.48,.12,2.5);
+          for(const dz of [-.9,.9])mesh(building,box,metal,sx+.34,.26,sz+dz,.12,.52,.12);
           batchRigidParts(building);
         }
         if(i%4===2&&side===1){

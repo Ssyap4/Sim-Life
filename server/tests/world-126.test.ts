@@ -1,4 +1,7 @@
 import test from 'node:test';
+import * as THREE from 'three';
+import {buildDistrictFacade} from '../../src/game/DistrictBuildings';
+import {DISTRICT_SITES} from '../../src/shared/district';
 import assert from 'node:assert/strict';
 import {rideLandscape,rideDuration} from '../../src/shared/carRide';
 import {weatherAt} from '../../src/shared/weather';
@@ -39,5 +42,31 @@ test('partial modular wardrobe preserves remaining purchased worn pieces',()=>{
   wardrobe.equipped={upper:role+'-home-upper'};
   assert.ok(validWardrobe(state.world.wardrobe));
   assert.deepEqual(currentWardrobePieces(state,role),{upper:role+'-home-upper',lower:role+'-denim-lower',footwear:role+'-denim-footwear'});
+ }
+});
+
+test('road variants have finite geometry outside the driving lane and stay decorative',()=>{
+ const scene=new CarRideScene(),variants=new Set();
+ scene.scene.updateMatrixWorld(true);
+ scene.scene.traverse(o=>{
+  if(o.name!=='roadside-house'||o.userData.roadsideVariant===undefined)return;
+  variants.add(o.userData.roadsideVariant);
+  const bounds=new THREE.Box3().setFromObject(o);
+  assert.ok(Number.isFinite(bounds.min.x)&&Number.isFinite(bounds.max.x));
+  assert.ok(bounds.min.x>=3.7||bounds.max.x<=-3.7);
+ });
+ assert.deepEqual([...variants].sort(),[0,1,2,'shelter'].sort());
+});
+test('district side facades remain attached to existing shells and preserve park entrance',()=>{
+ const resources={textures:[],materials:[]},lamp=new THREE.MeshStandardMaterial();
+ for(const site of DISTRICT_SITES){
+  const facade=buildDistrictFacade(site,resources,lamp);
+  assert.equal(facade.children.filter(o=>o.name==='District side facade').length,site.place==='park'?0:2);
+  assert.equal(facade.position.x,site.x);assert.equal(facade.position.z,site.z);
+  for(const side of facade.children.filter(o=>o.name==='District side facade')){
+   assert.equal(Math.abs(side.position.x),site.w/2);
+   side.updateMatrixWorld(true);const bounds=new THREE.Box3().setFromObject(side);
+   assert.ok(Number.isFinite(bounds.min.x)&&Number.isFinite(bounds.max.z));
+  }
  }
 });

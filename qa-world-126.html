@@ -2,6 +2,8 @@
 import * as THREE from 'three';
 import {CarRideScene} from './src/game/CarRideScene.ts';
 import {weatherAt} from './src/shared/weather.ts';
+import {buildDistrictFacade,buildRoofBillboard} from './src/game/DistrictBuildings.ts';
+import {DISTRICT_SITES} from './src/shared/district.ts';
 import {rideDuration} from './src/shared/carRide.ts';
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});
 renderer.setSize(390,844);document.body.appendChild(renderer.domElement);
@@ -12,5 +14,19 @@ window.drawRide=(to,from,vehicle,minute,p)=>{
  scene.frame({from,to,vehicle,startedAt,endsAt:startedAt+duration},{day:warmDay,minute},390/844,startedAt+p*duration);
  renderer.render(scene.scene,scene.camera);
  return renderer.info.render.calls;
+};
+window.drawFacade=(place,angle=.7)=>{
+ const site=DISTRICT_SITES.find(s=>s.place===place);if(!site)throw Error('Missing site');
+ const stage=new THREE.Scene();stage.background=new THREE.Color(0xc5dce1);
+ const resources={textures:[],materials:[]},lamp=new THREE.MeshStandardMaterial({color:0xffdfae});
+ const facade=buildDistrictFacade(site,resources,lamp);facade.position.set(0,0,0);facade.rotation.y=0;
+ facade.add(buildRoofBillboard(site,resources));stage.add(facade);
+ const base=new THREE.Mesh(new THREE.BoxGeometry(15,.16,13),new THREE.MeshStandardMaterial({color:0xc2b69e}));base.position.y=-.12;stage.add(base);
+ stage.add(new THREE.HemisphereLight(0xfffaf0,0xa5ad95,2.4));
+ const sun=new THREE.DirectionalLight(0xffedcd,2.2);sun.position.set(-5,9,7);stage.add(sun);
+ const camera=new THREE.PerspectiveCamera(42,390/844,.1,80);camera.position.set(Math.sin(angle)*23,9.0,Math.cos(angle)*23);camera.lookAt(0,2.6,0);
+ renderer.render(stage,camera);const calls=renderer.info.render.calls;
+ for(const t of resources.textures)t.dispose();for(const m of resources.materials)m.dispose();
+ return calls;
 };
 </script></body></html>

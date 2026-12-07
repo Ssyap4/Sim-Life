@@ -26,11 +26,17 @@ try{
  async function navigate(path,ready){await send('Page.navigate',{url:'http://127.0.0.1:19196/'+path});await sleep(350);for(let i=0;i<100;i++){if(await ev(ready))return;if(errors.length)throw Error(JSON.stringify(errors));await sleep(250)}throw Error('Ready timeout '+path)}
  async function capture(name){const shot=await send('Page.captureScreenshot',{format:'jpeg',quality:78});writeFileSync(join(out,name+'.jpg'),Buffer.from(shot.data,'base64'));console.log('CAPTURE',name);}
  await navigate('qa-world-126.html',"typeof window.drawRide==='function'");
+ if(process.argv.includes('--district')){
+ console.log('ROAD CALLS',await ev("window.drawRide('market','home',undefined,720,.58)"));await capture('district-road');
+ console.log('FACADE CALLS',await ev("window.drawFacade('clothing',.65)"));await capture('boutique-facade');
+ console.log('FACADE CALLS',await ev("window.drawFacade('electronics',-.55)"));await capture('electronics-facade');
+ }else{
  console.log('ROAD CALLS',await ev("window.drawRide('sea-breeze','home',undefined,720,.55)"));await capture('sea-road');
  console.log('ROAD CALLS',await ev("window.drawRide('snow-valley','home','mini',720,.55)"));await capture('snow-road');
  if(process.argv.includes('--roads-only')){console.log('ROAD SMOKE PASS');}else{
  await navigate('qa-wardrobe-033.html?look=urbanGraphite&pose=idle',"document.body?.dataset.ready==='true'");await capture('vlad-urban');
  await navigate('qa-wardrobe-033.html?look=lavenderCity&pose=sit',"document.body?.dataset.ready==='true'");await capture('alina-lavender-sit');
+ }
  }
  if(errors.length)throw Error(JSON.stringify(errors));console.log('SMALL STATIC SMOKE PASS');
 }finally{ws?.close();chrome.kill();vite.kill();await sleep(300);try{rmSync(profile,{recursive:true,force:true})}catch{}}
