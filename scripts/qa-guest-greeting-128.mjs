@@ -16,7 +16,7 @@ let server,browser,clockStart;const errors=[];
 try{
  let s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  const result=applyGuestVisit(s,role,{type:'guest_invite',contact:id});assert.ok(result.ok);s=result.state;
- s.clock=clockAt(s.guestVisits.items[0].arriveAt+3);advanceGuestVisits(s,[role]);s.contactInbox.lastAt[role]=gameMinutes(s.clock);
+ s.clock=clockAt(s.guestVisits.items[0].arriveAt+6);advanceGuestVisits(s,[role]);s.contactInbox.lastAt[role]=gameMinutes(s.clock);
  Object.assign(s.characters[role],homeSeat('pergola',role).approach,{pose:'idle'});
  const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>clockStart===undefined?0:performance.now()-clockStart,tickMs:250}});
@@ -28,8 +28,10 @@ try{
  await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
  await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await p.waitForFunction(id=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact===id&&v.visible&&v.seated>.99),id,{timeout:45000});
+ if(role==='alina'){for(const angle of ['front','left','right']){await view('alisa-face-'+angle);await p.waitForTimeout(300);await shot('face-'+angle);}}
  await view('home-pergola-mobile');await shot('before');
  await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id='+id+']').click();
+ const idea=p.locator('[data-guest-idea]');await idea.waitFor();const beforeIdea=files.load();await idea.scrollIntoViewIfNeeded();await shot('guest-idea');await idea.getByRole('button',{name:'К совместному действию'}).click();await p.locator('[data-contact-channel=visit][aria-pressed=true]').waitFor();await shot('guest-idea-action');assert.deepEqual(files.load().guestVisits,beforeIdea.guestVisits);assert.equal(files.load().money,beforeIdea.money);await idea.getByRole('button',{name:'Пока не будем'}).click();await idea.waitFor({state:'detached'});
  const b=p.locator('[data-guest-greeting]');await b.waitFor();assert.ok(await b.isEnabled());await b.scrollIntoViewIfNeeded();await shot('button');
  await view('guest-greeting-side');clockStart=performance.now();await b.click();
  try{await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'),undefined,{timeout:45000});}catch(e){console.log('GREETING_DIAGNOSTICS',JSON.stringify(await p.evaluate(()=>window.__qaPackets.filter(e=>['task_started','task_active','task_ended','task_queue','error'].includes(e.type)))));await shot('arrival-failure');throw e;}
