@@ -615,6 +615,7 @@ export interface WorldState {
   courierDepartAt?:number;
   carDriver?:CharacterId;
   miniDriver?:'alina';
+  pairRideOffer?:import('./pairRide130').PairRideOffer;
   carParkedAt?:import('./taxi130').ParkedPlace;
   miniParkedAt?:import('./taxi130').ParkedPlace;
   pubLastAlcoholAt?:Partial<Record<CharacterId,number>>;

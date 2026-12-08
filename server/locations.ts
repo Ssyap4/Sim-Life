@@ -1,3 +1,4 @@
+import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
 import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
 import {outingHockeyReady,outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
@@ -83,6 +84,7 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
+    (w.pairRideOffer===undefined||validPairRide(w.pairRideOffer)) &&
     (w.carParkedAt===undefined||isParkedPlace(w.carParkedAt)&&!!w.carDriver&&ROLES.includes(w.carDriver)) &&
     (w.miniParkedAt===undefined||isParkedPlace(w.miniParkedAt)&&w.miniDriver==='alina'&&w.miniParkedAt!=='venue') &&
     (w.pubLastAlcoholAt===undefined||!!w.pubLastAlcoholAt&&typeof w.pubLastAlcoholAt==='object'&&!Array.isArray(w.pubLastAlcoholAt)&&Object.entries(w.pubLastAlcoholAt).every(([r,t])=>ROLES.includes(r as CharacterId)&&count(t))) &&
@@ -184,6 +186,32 @@ export const worldMessages = new Set(['cleaning_order','salon_staff','salon_staf
   'sea_rent','snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'pub_sit','pub_order','pub_consume','pub_leave','pub_invite','pub_dismiss','pub_talk','pub_take','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer','ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
 ]);
+
+export function applyPairRide(source:GameState,role:CharacterId,c:Record<string,unknown>,now=Date.now()):Result{
+ const partner=ridePartner(role),offer=currentPairRide(source,now);
+ if(c.type==='pair_ride_offer'){
+  if(offer)return fail('Сначала ответьте на текущее предложение');
+  if(!isTaxiPlace(c.place)||!isPairRideMode(c.mode)||c.sequence!==source.world.sequence[role])return fail('Выберите маршрут и транспорт');
+  const origin=source.world.places[role],price=pairRidePrice(origin,c.place,c.mode);if(c.confirmedPrice!==price)return fail('Подтвердите стоимость поездки');
+  const reason=pairRideDenial(source,role,c.place,c.mode,now);if(reason)return fail(reason);
+  const p:PairRideOffer={from:role,origin,destination:c.place,mode:c.mode,price,createdAt:now,expiresAt:now+PAIR_RIDE_TTL,sequences:{...source.world.sequence}};
+  const next=structuredClone(source);next.world.pairRideOffer=p;return done(next,'Предложение поездки отправлено');
+ }
+ if(c.type!=='pair_ride_answer'||!offer||offer.createdAt!==c.createdAt||typeof c.accept!=='boolean'||c.accept&&offer.from===role)return fail('Предложение уже недоступно');
+ if(!c.accept){const next=structuredClone(source);delete next.world.pairRideOffer;return done(next,'Совместная поездка отменена');}
+ if(offer.from!==partner||ROLES.some(r=>source.world.places[r]!==offer.origin||source.world.sequence[r]!==offer.sequences[r]))return fail('Условия поездки изменились, отправьте новое предложение');
+ const reason=pairRideDenial(source,offer.from,offer.destination,offer.mode,now);if(reason)return fail(reason);
+ if(ROLES.some(r=>pubHasOutstanding(source,r)))return fail('Сначала завершите заказы в пабе');
+ const next=structuredClone(source),to=offer.destination,driver=offer.from;
+ for(const r of ROLES){clearPubSeat(next,r);if(offer.mode==='taxi'&&drivingOwnCar(next,r)&&isParkedPlace(offer.origin)){if(next.world.carDriver===r)next.world.carParkedAt=offer.origin;else next.world.miniParkedAt=offer.origin;}}
+ if(offer.mode==='taxi'){next.money-=offer.price;addLedger(next,driver,'expense','services',offer.price,'Такси вдвоём · '+PLACES[to].name);}
+ else if(to==='home'){if(offer.mode==='mini'){delete next.world.miniDriver;delete next.world.miniParkedAt;}else{delete next.world.carDriver;delete next.world.carParkedAt;}}
+ else if(offer.mode==='mini')next.world.miniDriver='alina';else next.world.carDriver=driver;
+ const driverPoint=to==='home'&&offer.mode!=='taxi'?approachFor(stationById('home',offer.mode==='mini'?'alina-car':'family-car')!,driver):doorwayArrival(to,'district',driver);
+ const other=ridePartner(driver),arrival=unoccupiedDestination(doorwayArrival(to,'district',other),driverPoint,placeObstacles(to,source.furnishing,undefined,source.garden?.installed),floorFor(to));if(!arrival)return fail('Нет свободного места для высадки');
+ for(const r of ROLES){next.world.places[r]=to;next.world.sequence[r]++;Object.assign(next.characters[r],r===driver?driverPoint:arrival,{pose:'idle'});if(to==='home')next.world.bags[r]=0;}
+ if(to==='home')next.world.tableBags=0;delete next.world.pairRideOffer;return done(next,'Приехали вдвоём · '+PLACES[to].name);
+}
 
 export function applyWorld(source: GameState, role: CharacterId, command: Record<string, unknown>, neighborOnline = false): Result {
   if (source.activeShifts[role]) return fail('Сначала закончи смену');

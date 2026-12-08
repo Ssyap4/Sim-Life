@@ -61,7 +61,7 @@ import {manualDogBedPlan,chooseDogBed,dogBedSleeping} from '../src/shared/dogBed
 import {isTrainingAction} from '../src/shared/dogTraining';
 import { recordCarRide,isCarReturn,activeCarRide } from '../src/shared/carRide';
 import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService,resortRestRefreshment,isResortMassage} from '../src/shared/resort';
-import { applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
+import { applyPairRide,applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
 import { openDevices } from './devices';
 import { createAdmission, ADMISSION_CODE } from './admission';
 import { clockMinutes, stationById, approachFor,placeObstacles,floorFor } from '../src/shared/locations';
@@ -1591,6 +1591,16 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
+      }
+      if(message.type==='pair_ride_offer'||message.type==='pair_ride_answer'){
+        const partner=otherRole(role),otherSocket=active.get(partner),accept=message.type==='pair_ride_answer'&&message.accept===true;
+        const available=(r:CharacterId)=>active.has(r)&&!running.has(r)&&!homeTasks.busy(r)&&!sleepers.has(r)&&!walkingHome.has(r)&&!leisure.has(r)&&!activeCarRide(state,r)&&!queuedTasks.get(r)?.length;
+        if((message.type==='pair_ride_offer'||accept)&&(isPaused||!available(role)||!available(partner))){packet(socket,{type:'error',reason:'Оба игрока должны быть онлайн, свободны и без паузы'});return;}
+        const offer=state.world.pairRideOffer,result=applyPairRide(state,role,message);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        if(accept&&offer)recordCarRide(state,result.state,[role,partner],Date.now(),offer.mode==='taxi',offer.mode==='mini');
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить поездку'});return;}
+        if(accept)for(const r of [role,partner]){walkingHome.delete(r);stopLeisure(r);closeStorage(r);clearQueue(r);lastIntent.set(r,pauseTimers.now()+Math.max(0,(result.state.world.carRides?.[r]?.endsAt??Date.now())-Date.now()));}
+        state=result.state;all({type:'snapshot',state});packet(socket,{type:'world_event',role,message:result.message});if(otherSocket)packet(otherSocket,{type:'world_event',role:partner,message:message.type==='pair_ride_offer'?names[role]+' предлагает поездку вдвоём. Подтверди в телефоне → Контакты.':result.message});return;
       }
       if(message.type==='taxi_travel'||message.type==='parked_car_return'){
         if(isPaused||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role)||queuedTasks.get(role)?.length){packet(socket,{type:'error',reason:'Сначала завершите текущее действие и снимите паузу'});return;}
