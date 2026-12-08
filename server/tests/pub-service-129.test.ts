@@ -122,3 +122,21 @@ test('pub pair talks need both real players; consent and rejection do not alter 
  const relationship=structuredClone(s.relationship);r=send('alina',{type:'pub_pair_talk',topic:'cafePlans'});assert.ok(r.ok);s=r.state;r=send('vlad',{type:'pub_pair_answer',id:s.pub!.pairTalk!.id,reply:-1});assert.ok(r.ok);s=r.state;assert.deepEqual(s.relationship,relationship);assert.ok(validPub(s.pub));
  r=send('vlad',{type:'pub_pair_talk',topic:'cafeTalk'});assert.ok(r.ok);s=r.state;advancePub(s,['vlad']);assert.equal(s.pub!.pairTalk!.closed,'expired');assert.ok(validPub(s.pub));
 });
+
+test('leaving a table immediately expires unanswered pair talk and clears only abandoned shared orders',()=>{
+ let s=seated();s=apply(s,'vlad',{type:'pub_order',item:'snackBoard',confirmedPrice:PUB_FOOD.snackBoard.price});
+ const balance=s.money;
+ const r=applyWorld(s,'vlad',{type:'pub_pair_talk',topic:'cafePlans',sequence:s.world.sequence.vlad},true);assert.ok(r.ok);s=r.state;
+ s=apply(s,'alina',{type:'pub_leave'});assert.equal(s.pub!.pairTalk!.closed,'expired');assert.equal(s.pub!.shared!.length,1);
+ s=apply(s,'alina',{type:'pub_sit',table:'pub-company-left'});assert.equal(pairPending(s,s.pub!.pairTalk!),false);
+ s=apply(s,'alina',{type:'pub_leave'});assert.equal(applyWorld(s,'vlad',{type:'pub_leave',sequence:s.world.sequence.vlad}).ok,false);
+ s=apply(s,'vlad',{type:'pub_leave',confirmed:true});assert.equal(s.pub!.shared!.length,0);assert.equal(s.money,balance);
+ s=apply(s,'vlad',{type:'pub_sit',table:'pub-company-left'});assert.equal(s.pub!.shared!.length,0);assert.ok(validPub(s.pub));
+});
+test('pending guest is cancelled on host departure; arrived guests remain safely serialized during departure',()=>{
+ let s=seated();s=apply(s,'vlad',{type:'pub_invite',contact:'kuzya'});s=apply(s,'alina',{type:'pub_invite',contact:'alisa'});s=apply(s,'vlad',{type:'pub_leave'});
+ assert.equal(s.pub!.guests!.length,1);assert.equal(s.pub!.guests![0].contact,'alisa');
+ s.clock=clockAt(s.pub!.guests![0].arriveAt+2);s=apply(s,'alina',{type:'pub_leave'});assert.ok(s.pub!.guests![0].leaving);assert.ok(validPub(s.pub));
+ const d=mkdtempSync(join(tmpdir(),'pub-depart129-'));try{const f=openServerFiles(d);f.save(s);s=f.load();assert.ok(validPub(s.pub));}finally{rmSync(d,{recursive:true,force:true});}
+ s.clock=clockAt(s.pub!.guests![0].arriveAt);advancePub(s,['vlad','alina']);assert.equal(s.pub!.guests!.length,0);
+});
