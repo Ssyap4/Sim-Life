@@ -15,7 +15,7 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - run: node --import tsx --test server/tests/pub-layout-129.test.ts server/tests/pub-service-129.test.ts server/tests/cafe-030.test.ts server/tests/locations.test.ts server/tests/separated-district-029.test.ts
+      - run: node --import tsx --test server/tests/pub-layout-129.test.ts server/tests/pub-service-129.test.ts server/tests/contact-invitations-128.test.ts server/tests/contact-inbox-125.test.ts server/tests/cafe-030.test.ts server/tests/locations.test.ts server/tests/separated-district-029.test.ts
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium

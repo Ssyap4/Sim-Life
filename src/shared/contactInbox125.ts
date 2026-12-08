@@ -136,6 +136,7 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   const recent=new Set(today.map(e=>e.contact));
   const order=[...own,...other];
   const present=new Set(s.guestVisits?.items.filter(v=>v.phase!=='leaving').map(v=>v.contact)??[]);
+  for(const g of s.pub?.guests??[])present.add(g.contact);if(s.guestVisits?.outing)present.add(s.guestVisits.outing.contact);
   const ranked=order.filter(id=>!recent.has(id)&&!present.has(id)).sort((a,b)=>{
    const score=(id:CloseContactId)=>{const p=contactProfile(id),last=list.filter(e=>e.contact===id).at(-1)?.at??-100000;return (at-last)/180+(p.circle===role?6:0)+(p.initiative==='veryHigh'?3:p.initiative==='high'?1:0)+((day+order.indexOf(id))%7)/10;};
    return score(b)-score(a);
@@ -153,7 +154,7 @@ export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<
   if(!old||!i||i.status!=='offered'||gameMinutes(source.clock)>=i.expiresAt||typeof c.accept!=='boolean')return {ok:false as const,reason:'Приглашение уже недоступно'};
   const result=c.accept?acceptContactInvitation(source,role,old.contact,i.place):{ok:true as const,state:structuredClone(source)};
   if(!result.ok)return result;
-  const s=result.state,e=s.contactInbox!.items[role].find(e=>e.id===old.id)!;e.invitation!.status=c.accept?'accepted':'declined';if(!c.accept)s.revision++;return {ok:true as const,state:s};
+  const s=result.state,e=s.contactInbox!.items[role].find(e=>e.id===old.id)!;e.invitation!.status=c.accept?'accepted':'declined';if(e.status==='new')e.status='read';if(!c.accept)s.revision++;return {ok:true as const,state:s};
  }
  if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply','contact_incoming_continue'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
  const old=contactInbox(source).items[role].find(e=>e.id===c.id);

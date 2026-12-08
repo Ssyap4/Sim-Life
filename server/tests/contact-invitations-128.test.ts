@@ -4,6 +4,7 @@ import {initialState} from '../../src/shared/protocol';
 import {CLOSE_CONTACT_IDS,contactProfile} from '../../src/shared/closeContacts125';
 import {CONTACT_INVITATIONS,proposeContactInvitation,invitationText,INVITATION_MINUTES,type InvitationPlace} from '../../src/shared/contactInvitations128';
 import {advanceContactInbox,applyIncomingContact,validContactInbox} from '../../src/shared/contactInbox125';
+import {applyPub,pubResidentSeat,validPub} from '../../src/shared/pubService129';
 import {applyGuestVisit} from '../../src/shared/guestVisits125';
 import {gameMinutes,clockAt} from '../../src/shared/life';
 import {openServerFiles} from '../storage';
@@ -11,7 +12,8 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 function offered(id:typeof CLOSE_CONTACT_IDS[number],place:InvitationPlace='home'){
- const role=contactProfile(id).circle,s=initialState();s.clock.minute=600;s.world.places[role]=place;
+ const role=contactProfile(id).circle;let s=initialState();s.clock.minute=place==='pub'?900:600;s.world.places[role]=place;
+ if(place==='pub'){Object.assign(s.characters[role],pubResidentSeat('pub-company-left',role).approach,{pose:'idle'});const r=applyPub(s,role,{type:'pub_sit',table:'pub-company-left',sequence:s.world.sequence[role]});assert.ok(r.ok);s=r.state;}
  const invitation=proposeContactInvitation(s,role,id,);assert.ok(invitation,id+' '+place);
  s.contactInbox!.items[role].push({id:1,at:gameMinutes(s.clock),contact:id,channel:'sms',scenario:0,status:'new',invitation});s.contactInbox!.nextId=2;return {s,role};
 }
@@ -23,8 +25,8 @@ test('all authored invitations use real visit or outing routes, no money or need
   assert.equal(applyIncomingContact(s,other,answer).ok,false);
   const r=applyIncomingContact(s,role,answer);assert.ok(r.ok,id+' '+place);
   assert.equal(r.state.contactInbox!.items[role][0].invitation!.status,'accepted');
-  if(place==='home')assert.equal(r.state.guestVisits!.items[0].contact,id);else assert.equal(r.state.guestVisits!.outing!.contact,id);
-  assert.equal(r.state.money,s.money);assert.deepEqual(r.state.characters,s.characters);assert.deepEqual(r.state.closeContacts,s.closeContacts);assert.deepEqual(r.state.relationship,s.relationship);assert.deepEqual(r.state.world,s.world);
+  if(place==='home')assert.equal(r.state.guestVisits!.items[0].contact,id);else if(place==='pub'){assert.equal(r.state.pub!.guests![0].contact,id);assert.ok(validPub(r.state.pub));}else assert.equal(r.state.guestVisits!.outing!.contact,id);
+  assert.equal(r.state.money,s.money);assert.deepEqual(r.state.characters,s.characters);assert.deepEqual(r.state.closeContacts,s.closeContacts);assert.deepEqual(r.state.relationship,s.relationship);if(place==='pub'){const expected=structuredClone(s.world);expected.sequence[role]++;assert.deepEqual(r.state.world,expected);}else assert.deepEqual(r.state.world,s.world);
   assert.ok(validContactInbox(r.state.contactInbox));assert.equal(applyIncomingContact(r.state,role,answer).ok,false);
  }
 });
@@ -45,4 +47,16 @@ test('incoming invitation scheduling is bounded and passive, ordinary replies do
 test('old inbox remains valid, invitations persist and malformed proposals are rejected',()=>{
  const {s,role}=offered('alisa','cafe');const d=mkdtempSync(join(tmpdir(),'invite128-'));try{const f=openServerFiles(d);f.save(s);assert.deepEqual(f.load().contactInbox,s.contactInbox);}finally{rmSync(d,{recursive:true,force:true});}
  const broken=structuredClone(s.contactInbox!);broken.items[role][0].invitation!.expiresAt++;assert.equal(validContactInbox(broken),false);delete broken.items[role][0].invitation;assert.ok(validContactInbox(broken));
+});
+
+test('pub invitation requires a seated host, never travels or pays, and expires or declines safely',()=>{
+ const {s,role}=offered('vityok','pub'),money=s.money;
+ assert.equal(s.pub!.guests,undefined);
+ const denied=structuredClone(s);denied.characters[role].pose='idle';assert.equal(applyIncomingContact(denied,role,answer).ok,false);
+ const late=structuredClone(s);late.clock.minute=1370;assert.equal(proposeContactInvitation(late,role,'vityok'),undefined);
+ const refusal=applyIncomingContact(s,role,{...answer,accept:false});assert.ok(refusal.ok);assert.deepEqual(refusal.state.pub,s.pub);assert.equal(refusal.state.money,money);assert.equal(refusal.state.contactInbox!.items[role][0].status,'read');
+ const accepted=applyIncomingContact(s,role,answer);assert.ok(accepted.ok);assert.ok(validPub(accepted.state.pub));assert.equal(accepted.state.money,money);assert.equal(accepted.state.contactInbox!.items[role][0].status,'read');assert.equal(proposeContactInvitation(accepted.state,role,'vityok'),undefined);
+ const full=structuredClone(s);for(const contact of ['kuzya','yura','vanya','vityok']){const result=applyPub(full,role,{type:'pub_invite',contact,sequence:full.world.sequence[role]});assert.ok(result.ok);Object.assign(full,result.state);}assert.equal(applyIncomingContact(full,role,answer).ok,false);
+ const away=structuredClone(s);away.world.places[role]='home';assert.equal(applyIncomingContact(away,role,answer).ok,false);
+ s.clock=clockAt(gameMinutes(s.clock)+INVITATION_MINUTES);assert.equal(applyIncomingContact(s,role,answer).ok,false);
 });
