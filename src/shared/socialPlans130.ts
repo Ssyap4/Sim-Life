@@ -3,12 +3,23 @@ import {contactProfile,isCloseContactId,type CloseContactId} from './closeContac
 import {gameMinutes} from './life';
 import {applyPub,pubSeated} from './pubService129';
 import {PUB_TABLES} from './pub129';
+import {activeCarRide} from './carRide';
+import {applyGuestOuting,outingLikes,outingCanInvite,type OutingPlace} from './guestOutings125';
+export type SocialPlanPlace='pub'|OutingPlace;
+export const SOCIAL_PLAN_PLACES=['pub','cafe','park','venue'] as const;
+export const SOCIAL_PLAN_NAMES:Record<SocialPlanPlace,string>={pub:'Хмель и солод',cafe:'Кафе «Тёплый угол»',park:'Парк',venue:'PLAY ARENA'};
+export const isSocialPlanPlace=(v:unknown):v is SocialPlanPlace=>SOCIAL_PLAN_PLACES.some(p=>p===v);
+export const planPlace=(p:PubPlan):SocialPlanPlace=>p.place??'pub';
+// Other venues currently use the legacy single active outing. Do not promise a second guest yet.
+export const socialPlanLimit=(place:SocialPlanPlace)=>place==='pub'?4:1;
+export function socialPlanTime(place:SocialPlanPlace,startAt:number){const m=startAt%1440;return place==='pub'?m>=720&&m<=1305:m>=540&&m<=1169;}
+export function socialPlanContact(role:CharacterId,id:unknown,place:SocialPlanPlace):id is CloseContactId{return pubPlanContact(role,id)&&(place==='pub'||outingLikes(id,place));}
 
 export const PUB_PLAN_LIMIT=4;
 export const PUB_PLAN_DELAYS=[30,60,120] as const;
-export type PubPlan={host:CharacterId;contacts:CloseContactId[];startAt:number;expiresAt:number};
+export type PubPlan={place?:SocialPlanPlace;host:CharacterId;contacts:CloseContactId[];startAt:number;expiresAt:number};
 export type SocialPlanCommand=
- | {type:'social_pub_plan';contacts:CloseContactId[];delay:number}
+ | {type:'social_pub_plan';contacts:CloseContactId[];delay:number;place?:SocialPlanPlace}
  | {type:'social_pub_cancel'|'social_pub_start';startAt:number};
 export const PUB_PLAN_GRACE=30;
 const integer=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
@@ -20,19 +31,24 @@ export function pubPlanContact(role:CharacterId,id:unknown):id is CloseContactId
 export function validPubPlan(v:unknown):v is PubPlan{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const p=v as PubPlan;
- return Object.keys(p).every(k=>['host','contacts','startAt','expiresAt'].includes(k))
- &&(p.host==='vlad'||p.host==='alina')&&Array.isArray(p.contacts)&&p.contacts.length>=1&&p.contacts.length<=PUB_PLAN_LIMIT
- &&new Set(p.contacts).size===p.contacts.length&&p.contacts.every(id=>pubPlanContact(p.host,id))
- &&integer(p.startAt)&&p.startAt%1440>=720&&p.startAt%1440<=1335&&p.expiresAt===p.startAt+PUB_PLAN_GRACE;
+ return Object.keys(p).every(k=>['host','contacts','startAt','expiresAt','place'].includes(k))
+ &&(p.host==='vlad'||p.host==='alina')&&Array.isArray(p.contacts)&&p.contacts.length>=1&&(p.place===undefined||isSocialPlanPlace(p.place))&&p.contacts.length<=socialPlanLimit(planPlace(p))
+ &&new Set(p.contacts).size===p.contacts.length&&p.contacts.every(id=>socialPlanContact(p.host,id,planPlace(p)))
+ &&integer(p.startAt)&&(planPlace(p)==='pub'?p.startAt%1440>=720&&p.startAt%1440<=1335:socialPlanTime(planPlace(p),p.startAt))&&p.expiresAt===p.startAt+PUB_PLAN_GRACE;
 }
 export function pubPlanBusy(s:GameState,id:CloseContactId){
  return !!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
 }
 export function advanceSocialPlan(s:GameState,online:readonly CharacterId[]){
  const p=s.pubPlan,at=now(s);if(!p||at<p.startAt||at>=p.expiresAt||!online.includes(p.host))return;
- const seat=pubSeated(s,p.host);if(!seat||PUB_TABLES[seat.table].capacity!==6||p.contacts.some(id=>pubPlanBusy(s,id)))return;
+ if(!socialPlanReady(s,p.host,p)||p.contacts.some(id=>pubPlanBusy(s,id)))return;
  const result=applySocialPlan(s,p.host,{type:'social_pub_start',startAt:p.startAt});
  if(result.ok){Object.assign(s,result.state);delete s.pubPlan;}
+}
+export function socialPlanReady(s:GameState,role:CharacterId,p:PubPlan){
+ if(activeCarRide(s,role)||s.world.places[role]!==planPlace(p)||s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift)return false;
+ const place=planPlace(p);if(place!=='pub')return outingCanInvite(s,p.contacts[0],place);
+ const seat=pubSeated(s,role);return !!seat&&PUB_TABLES[seat.table].capacity===6;
 }
 export function applySocialPlan(source:GameState,role:CharacterId,c:Record<string,unknown>){
  const at=now(source),plan=source.pubPlan;
@@ -40,16 +56,19 @@ export function applySocialPlan(source:GameState,role:CharacterId,c:Record<strin
   if(plan&&at<plan.expiresAt)return fail('Сначала завершите или отмените запланированную встречу');
   if(source.characters[role].pose==='work'||source.characters[role].pose==='sleep'||source.activeShifts[role]||source.careers.residents[role].shift)return fail('Сначала освободитесь от дел');
   if(typeof c.delay!=='number'||!PUB_PLAN_DELAYS.some(d=>d===c.delay)||!Array.isArray(c.contacts))return fail('Выберите компанию и время');
-  const startAt=at+c.delay,p={host:role,contacts:c.contacts,startAt,expiresAt:startAt+PUB_PLAN_GRACE};
-  if(!validPubPlan(p)||Math.floor(startAt/1440)!==Math.floor(at/1440))return fail('Выберите до четырёх друзей и время работы паба');
+  if(c.place!==undefined&&!isSocialPlanPlace(c.place))return fail('Неизвестное место встречи');
+  const place=(c.place??'pub') as SocialPlanPlace,startAt=at+c.delay,p={host:role,contacts:c.contacts,startAt,expiresAt:startAt+PUB_PLAN_GRACE,...(place==='pub'?{}:{place})};
+  if(!validPubPlan(p)||!socialPlanTime(place,startAt)||Math.floor(startAt/1440)!==Math.floor(at/1440))return fail('Проверьте состав компании и время работы заведения');
   if(p.contacts.some(id=>pubPlanBusy(source,id)))return fail('Кто-то из друзей уже на встрече');
   const s=structuredClone(source);s.pubPlan=p;s.revision++;return {ok:true as const,state:s};
  }
  if(!plan||plan.host!==role||plan.startAt!==c.startAt)return fail('Встреча уже недоступна');
  if(c.type==='social_pub_cancel'){const s=structuredClone(source);delete s.pubPlan;s.revision++;return {ok:true as const,state:s};}
  if(c.type!=='social_pub_start'||at<plan.startAt||at>=plan.expiresAt)return fail('Время встречи ещё не наступило или уже прошло');
- const seated=pubSeated(source,role);
- if(!seated||PUB_TABLES[seated.table].capacity!==6)return fail('Займите большой столик в пабе');
+ const place=planPlace(plan);
+ if(!socialPlanReady(source,role,plan))return fail(place==='pub'?'Займите большой столик в пабе':'Прибудьте к месту встречи, когда оно доступно');
+ if(plan.contacts.some(id=>pubPlanBusy(source,id)))return fail('Друг уже на встрече');
+ if(place!=='pub'){const r=applyGuestOuting(source,role,{type:'guest_outing_invite',contact:plan.contacts[0],place});if(!r.ok)return r;delete r.state.pubPlan;return r;}
  // Atomic: a failed invitation never leaves a partially created company.
  let s=source;
  for(const id of plan.contacts){

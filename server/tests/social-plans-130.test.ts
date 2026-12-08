@@ -69,3 +69,27 @@ test('the scheduled company joins automatically only when its host is online at 
  assert.equal(s.pubPlan,undefined);assert.equal(s.pub!.guests!.length,4);assert.ok(validPub(s.pub));
  advanceSocialPlan(s,['vlad']);assert.equal(s.pub!.guests!.length,4);
 });
+
+import {proposePlannedOuting} from '../../src/shared/contactInvitations128';
+import {planPlace} from '../../src/shared/socialPlans130';
+import {validGuestOuting} from '../../src/shared/guestOutings125';
+
+test('cafe, park and arena plans start real outings only after arrival; legacy capacity is enforced',()=>{
+ for(const [place,contact] of [['cafe','vanya'],['park','kuzya'],['venue','yura']] as const){
+  const before=setup(),r=applySocialPlan(before,'vlad',{type:'social_pub_plan',place,contacts:[contact],delay:60});assert.ok(r.ok,place);
+  assert.equal(planPlace(r.state.pubPlan!),place);assert.ok(validPubPlan(r.state.pubPlan));
+  assert.equal(applySocialPlan(before,'vlad',{type:'social_pub_plan',place,contacts:['kuzya','yura'],delay:60}).ok,false);
+  const s=r.state;s.clock=clockAt(s.pubPlan!.startAt);advanceSocialPlan(s,['vlad']);assert.ok(s.pubPlan);
+  s.world.places.vlad=place;advanceSocialPlan(s,['alina']);assert.ok(s.pubPlan);
+  advanceSocialPlan(s,['vlad']);assert.equal(s.pubPlan,undefined,place);assert.equal(s.guestVisits!.outing!.contact,contact);
+  assert.equal(s.guestVisits!.outing!.place,place);assert.ok(validGuestOuting(s.guestVisits!.outing));assert.equal(s.money,before.money);
+ }
+});
+test('planned outings arrive as authored messages and accept without an automatic purchase',()=>{
+ const s=setup();s.clock.day=3;
+ const invitation=proposePlannedOuting(s,'vlad','yura');assert.ok(invitation);assert.equal(invitation.place,'venue');
+ const at=gameMinutes(s.clock);assert.ok(validContactInvitation(invitation,'yura',at,'vlad'));
+ s.contactInbox!.items.vlad.push({id:1,at,contact:'yura',channel:'sms',scenario:0,status:'new',invitation});s.contactInbox!.nextId=2;
+ const r=applyIncomingContact(s,'vlad',{type:'contact_invitation_answer',id:1,accept:true});assert.ok(r.ok);
+ assert.equal(planPlace(r.state.pubPlan!),'venue');assert.equal(r.state.money,s.money);assert.deepEqual(r.state.world,s.world);
+});
