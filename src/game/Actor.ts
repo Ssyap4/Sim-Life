@@ -11,7 +11,7 @@ import { buildGardenProp, disposeGardenInstances, GARDEN_SOIL_Y } from './Garden
 import type { CropId, GardenWork } from '../shared/garden';
 import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
 import {deskHandRotation} from './DeskHandPose';
-import {buildDrinkware,disposeDrinkware,glassKind} from './Drinkware';
+import {buildDrinkware,disposeDrinkware,glassKind,type GlassKind} from './Drinkware';
 import {RESORT_PEDAL,RESORT_SAUNA_SEAT,resortPedalTarget,type ResortDrink} from '../shared/resort';
 import {salonFrame,salonPose} from './SalonMotion';
 import type {SalonStep} from '../shared/salon';
@@ -156,6 +156,7 @@ export class Actor {
   private holdCampServing(){const g=this.campServing;if(!g||!this.pan)return;const yaw=this.root.rotation.y;const goal=this.bodyPosition(new THREE.Vector3()).add(new THREE.Vector3(-.14,.72,.37).applyAxisAngle(up,yaw));this.reach(0,goal,1,.48);this.aimHand(0,new THREE.Vector3(.05,.03,1).applyAxisAngle(up,yaw),1);this.rig.wrists[0].getWorldQuaternion(this.heldInverse).invert();g.quaternion.copy(this.heldInverse).multiply(this.heldYaw.setFromAxisAngle(up,yaw));g.position.copy(new THREE.Vector3(0,.035,.075).applyQuaternion(g.quaternion));g.updateWorldMatrix(true,false);this.pan.copy(g.localToWorld(new THREE.Vector3(0,.15,0)));}
   campServingQA(){return this.campServing?{held:true,position:this.campServing.getWorldPosition(new THREE.Vector3()).toArray(),handGap:this.campServing.getWorldPosition(new THREE.Vector3()).distanceTo(this.rig.wrists[0].getWorldPosition(new THREE.Vector3()))}:null;}
   playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
+  playPubDrink(color:number,kind:GlassKind,foamColor?:number){this.playActivity('eat',undefined,'mintLemonade',true);this.resortDrinkTint=color;this.drinkware=buildDrinkware(kind,color,foamColor);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
   finishRestDrink(){if(this.resortRestDrink)this.finishActivity();}
   playResortDrink(color:number,hot:boolean,drink?:ResortDrink){

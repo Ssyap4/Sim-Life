@@ -3,27 +3,19 @@ import {cube,softCube,drum,orb,torus,finish,batchRigidParts,type XYZ} from './Ar
 import {PUB_TABLE_TOP,PUB_TABLES,pubSeats} from '../shared/pub129';
 import {pubBeer,pubSeated,pubResidentSeat,type PubMenuId} from '../shared/pubService129';
 import type {GameState} from '../shared/protocol';
+import {buildDrinkware,disposeDrinkware} from './Drinkware';
 
 function piece(g:THREE.Object3D,geo:THREE.BufferGeometry,size:XYZ,at:XYZ,color:number,surface:Parameters<typeof finish>[1]='ceramic',yaw=0){
  const m=new THREE.Mesh(geo,finish(color,surface));m.scale.set(...size);m.position.set(...at);m.rotation.y=yaw;g.add(m);return m;
 }
 export function buildPubServing(id:PubMenuId){
  const group=new THREE.Group();group.name='Pub serving · '+id;
- const owned:THREE.BufferGeometry[]=[],materials:THREE.Material[]=[];
+ const owned:THREE.BufferGeometry[]=[];
  const beer=pubBeer(id);
  if(beer||id==='water'){
-  const kind=beer?.glass??'pilsner',h=kind==='weizen'?.235:kind==='tulip'?.183:kind==='pilsner'?.209:.175;
-  const outline=kind==='weizen'?[[.039,0],[.041,.035],[.047,.090],[.062,.168],[.065,h]]:kind==='tulip'?[[.032,0],[.032,.043],[.066,.090],[.061,.132],[.048,h]]:kind==='pint'?[[.044,0],[.048,.035],[.058,.10],[.064,h]]:[[.034,0],[.036,.025],[.048,.11],[.061,h]];
-  function lathe(profile:number[][],color:number,opacity:number){
-   const geo=new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),24),mat=new THREE.MeshStandardMaterial({color,transparent:opacity<1,opacity,roughness:.19,metalness:.03,depthWrite:opacity===1,side:THREE.DoubleSide});
-   owned.push(geo);materials.push(mat);const m=new THREE.Mesh(geo,mat);group.add(m);return m;
-  }
-  lathe([[0,0],...outline,...outline.slice().reverse().map(([r,y])=>[r-.003,y===0?.009:y]),[0,.009]],0xd9e8e4,.32);
-  const liquid=outline.map(([r,y])=>[r-.004,.009+y*.79]);
-  lathe([[0,.009],...liquid,[0,liquid.at(-1)![1]]],beer?.color??0x9bc7d3,1);
-  if(beer){const top=liquid.at(-1)!,color=beer.style==='Стаут'||beer.style==='Портер'?0xd4b68e:0xf6e6c6;piece(group,drum,[top[0],.024,top[0]],[0,top[1]+.012,0],color);for(let i=0;i<5;i++){const a=i*2.4;piece(group,orb,[.014,.005,.014],[Math.cos(a)*.024,top[1]+.024,Math.sin(a)*.024],color);}}
-  const rim=piece(group,torus,[outline.at(-1)![0],outline.at(-1)![0],.009],[0,h,0],0xe9e5d6,'ceramic');rim.rotation.x=Math.PI/2;
-  piece(group,drum,[outline[0][0]+.004,.012,outline[0][0]+.004],[0,.006,0],0xb8c6bf,'ceramic');
+  const glass=buildDrinkware(beer?.glass??'highball',beer?.color??0x9bc7d3,beer?(beer.style==='Стаут'||beer.style==='Портер'?0xd4b68e:0xf6e6c6):undefined);
+  group.add(glass.group);glass.group.visible=true;
+  return {group,dispose:()=>{disposeDrinkware(glass);group.removeFromParent();}};
  }else{
   piece(group,drum,[.145,.020,.145],[0,.01,0],0xe9e6d9);
   piece(group,drum,[.121,.012,.121],[0,.024,0],0xf3efe4);
@@ -48,7 +40,7 @@ export function buildPubServing(id:PubMenuId){
   batchRigidParts(group);
   const shared=new Set<THREE.BufferGeometry>([cube,softCube,drum,orb,torus]);group.traverse(o=>{if(o instanceof THREE.Mesh&&!shared.has(o.geometry)&&!owned.includes(o.geometry))owned.push(o.geometry);});
  }
- return {group,dispose:()=>{for(const g of owned)g.dispose();for(const m of materials)m.dispose();group.removeFromParent();}};
+ return {group,dispose:()=>{for(const g of owned)g.dispose();group.removeFromParent();}};
 }
 export function buildPubTableServings(parent:THREE.Group,isServed:(id:number)=>boolean){
  const root=new THREE.Group();root.name='Pub table servings';parent.add(root);
@@ -58,10 +50,10 @@ export function buildPubTableServings(parent:THREE.Group,isServed:(id:number)=>b
   if(s)for(const role of ['vlad','alina'] as const){const v=pubSeated(s,role);if(!v)continue;
    const seat=pubResidentSeat(v.table,role),t=PUB_TABLES[v.table],side=seat.z<t.z?-1:1;
    const eligible=v.orders.filter(o=>o.readyAt<=at&&(isServed(o.id)||o.startedAt!==undefined));
-   const visible=[...eligible.filter(o=>o.startedAt!==undefined),...eligible.filter(o=>o.startedAt===undefined)].slice(0,2);
+   const visible=[...eligible.filter(o=>o.startedAt!==undefined),...eligible.filter(o=>o.startedAt===undefined)].filter(o=>o.startedAt===undefined||!pubBeer(o.item)&&o.item!=='water').slice(0,2);
    for(const [i,o] of visible.entries()){
-    if(o.startedAt!==undefined&&(pubBeer(o.item)||o.item==='water'))continue;active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}
-    m.group.position.set(seat.x+(visible.length===1?0:(i===0?-.165:.165)),PUB_TABLE_TOP+.012,t.z+side*t.depth*.27);
+    active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}
+    m.group.position.set(seat.x+(i===0?0:.30),PUB_TABLE_TOP+.012,t.z+side*t.depth*.27);
    }
   }
   if(s)for(const g of s.pub?.guests??[]){const o=g.order;if(!o||g.leaving||o.readyAt>at||!isServed(o.id))continue;active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}const t=PUB_TABLES[g.table],seat=pubSeats(g.table)[g.seat];m.group.position.set(seat.x,PUB_TABLE_TOP+.012,t.z+(seat.z<t.z?-1:1)*t.depth*.27);}

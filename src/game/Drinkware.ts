@@ -1,11 +1,15 @@
 import * as THREE from 'three';
 import type {ResortDrink} from '../shared/resort';
 import {finish} from './ArtKit';
-export type GlassKind='wine'|'flute'|'tumbler'|'beer'|'cocktail'|'highball'|'campMug';
+export type GlassKind='wine'|'flute'|'tumbler'|'beer'|'cocktail'|'highball'|'campMug'|'pilsner'|'weizen'|'pint'|'tulip';
 export function glassKind(drink:ResortDrink):GlassKind{
  switch(drink){case 'redWine':case 'whiteWine':return 'wine';case 'sparkling':return 'flute';case 'whisky':return 'tumbler';case 'beer':return 'beer';case 'spritz':return 'cocktail';default:return 'highball';}
 }
 const profiles:Record<GlassKind,{outline:number[][];fillY:number;grip:number[];rim:number[]}> = {
+ pilsner:{outline:[[0,0],[.034,0],[.036,.025],[.048,.11],[.061,.209]],fillY:.181,grip:[.047,.10,0],rim:[0,.209,-.061]},
+ weizen:{outline:[[0,0],[.039,0],[.041,.035],[.047,.090],[.062,.168],[.065,.235]],fillY:.207,grip:[.049,.10,0],rim:[0,.235,-.065]},
+ pint:{outline:[[0,0],[.044,0],[.048,.035],[.058,.10],[.064,.175]],fillY:.147,grip:[.054,.078,0],rim:[0,.175,-.064]},
+ tulip:{outline:[[0,0],[.032,0],[.032,.043],[.066,.090],[.061,.132],[.048,.183]],fillY:.156,grip:[.052,.14,0],rim:[0,.183,-.048]},
  campMug:{outline:[[0,0],[.044,0],[.046,.008],[.046,.105],[.044,.108],[.041,.105],[.041,.012],[0,.012]],fillY:.086,grip:[.071,.054,0],rim:[0,.108,-.044]},
  wine:{outline:[[0,0],[.045,0],[.046,.005],[.009,.009],[.006,.077],[.018,.081],[.042,.103],[.049,.135],[.038,.169]],fillY:.124,grip:[.006,.051,0],rim:[0,.169,-.038]},
  flute:{outline:[[0,0],[.035,0],[.036,.005],[.006,.009],[.005,.086],[.012,.09],[.023,.116],[.025,.18],[.022,.205]],fillY:.166,grip:[.005,.052,0],rim:[0,.205,-.022]},
@@ -15,7 +19,7 @@ const profiles:Record<GlassKind,{outline:number[][];fillY:number;grip:number[];r
  highball:{outline:[[0,0],[.032,0],[.035,.007],[.041,.139]],fillY:.106,grip:[.038,.064,0],rim:[0,.139,-.041]}
 };
 function radiusAt(points:number[][],y:number){for(let i=1;i<points.length;i++){const [r,a]=points[i-1],[R,b]=points[i];if(y<=b&&b>a)return THREE.MathUtils.lerp(r,R,(y-a)/(b-a));}return points.at(-1)![0];}
-export function buildDrinkware(kind:GlassKind,color:number){
+export function buildDrinkware(kind:GlassKind,color:number,foamColor?:number){
  const spec=profiles[kind],group=new THREE.Group(),rim=new THREE.Vector3(...spec.rim as [number,number,number]),grip=new THREE.Vector3(...spec.grip as [number,number,number]);
  group.name='Held '+kind;
  const metal=kind==='campMug';const glass=new THREE.MeshStandardMaterial({color:metal?0xa9b8ba:0xc9e7ea,transparent:!metal,opacity:metal?1:.27,roughness:metal?.36:.2,metalness:metal?.78:.05,depthWrite:metal,side:THREE.DoubleSide});
@@ -26,6 +30,7 @@ export function buildDrinkware(kind:GlassKind,color:number){
  const bottom=kind==='wine'?.084:kind==='flute'?.092:kind==='cocktail'?.073:.009;
  const liquidOutline=[new THREE.Vector2(0,bottom),new THREE.Vector2(Math.max(.003,radiusAt(spec.outline,bottom)-.003),bottom),...spec.outline.filter(([,y])=>y>bottom&&y<spec.fillY).map(([x,y])=>new THREE.Vector2(Math.max(.003,x-.003),y)),new THREE.Vector2(radiusAt(spec.outline,spec.fillY)-.003,spec.fillY),new THREE.Vector2(0,spec.fillY)];
  const fluid=new THREE.Mesh(new THREE.LatheGeometry(liquidOutline,20),finish(color,'ceramic').clone());fluid.material.roughness=.28;fluid.renderOrder=1;group.add(fluid);
+ if(foamColor!==undefined){const radius=radiusAt(spec.outline,spec.fillY)-.003;const foam=new THREE.Mesh(new THREE.CylinderGeometry(radiusAt(spec.outline,spec.fillY+.017)-.003,radius,.017,20),new THREE.MeshStandardMaterial({color:foamColor,roughness:.8}));foam.position.y=spec.fillY+.0085;group.add(foam);}
  group.visible=false;
  return {group,grip,rim,fluid,kind};
 }
