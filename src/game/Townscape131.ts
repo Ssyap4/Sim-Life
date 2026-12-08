@@ -38,6 +38,10 @@ class Street {
   for(const side of [-1,1]){this.box(x+side*(w/2-.16),h/2-.13,front+.10,.24,h,.18,0xc0b29c);
    for(let j=0;j<Math.max(1,Math.floor(d/2.5));j++){const zz=z+(j-(Math.max(1,Math.floor(d/2.5))-1)/2)*2.1;this.box(x+side*(w/2+.035),1.53,zz,.07,.94,.96,0x687d80,0,0,true);}}
   if(h>4)this.box(x,h-.63,front+.08,w+.08,.11,.14,0xc3b9a7);
+  const variant=Math.abs(Math.round(x*11+z*7))%3;
+  if(variant===0){for(const sx of [-1,1])this.box(x+sx*w*.24,2.12,front+.36,w*.37,.12,.65,0x697f76);}
+  else if(variant===1){for(const yy of [.67,2.20])this.box(x,yy,front+.11,w*.88,.12,.14,0xb7a48a);}
+  else{this.box(x,2.48,front+.17,w*.82,.42,.18,0x6d7f81);for(const sx of [-1,1])this.box(x+sx*w*.42,1.3,front+.13,.15,2.38,.20,0xa7a090);}
  }
  finish(){const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.91,emissiveIntensity:0});this.resources.materials.push(material);
   for(const [parts,mat,geometry] of [[this.solids,material,cube],[this.windows,this.glow,cube],[this.foliage,material,orb]] as const){if(!parts.length)continue;const mesh=new THREE.InstancedMesh(geometry,mat,parts.length);const object=new THREE.Object3D();parts.forEach((p,i)=>{object.position.set(p.x,p.y,p.z);object.scale.set(p.w,p.h,p.d);object.rotation.set(0,p.ry,p.rz);object.updateMatrix();mesh.setMatrixAt(i,object.matrix);mesh.setColorAt(i,new THREE.Color(p.color));});mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.raycast=()=>{};mesh.castShadow=false;mesh.receiveShadow=false;this.root.add(mesh);}
@@ -50,13 +54,15 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  const cx=(f.minX+f.maxX)/2,cz=(f.minZ+f.maxZ)/2,w=f.maxX-f.minX,d=f.maxZ-f.minZ,front=f.maxZ+.55,back=f.minZ-.55,half=w/2+18,style=styles[place]??'mainstreet',green=style==='green',industrial=style==='industrial',commercial=style==='commercial'||style==='retail';
  s.root.userData.style=style;
  s.ground(cx,cz,w+44,d+44,green?0x8ca577:grass,-.23);
- s.ground(cx,front+1.5,w+13,3,paving);
- s.road(cx,front+6.6,w+42);
+ s.ground(cx,front+1.15,w+13,2.7,paving);
+ s.road(cx,front+5.25,w+42,5.1);
+ for(let x=cx-w/2-3;x<cx+w/2+3;x+=1.2)s.box(x,-.072,front+1.13,.027,.012,2.3,0xa99d89);
+ for(let x=cx-w/2+1;x<cx+w/2-1;x+=3.8){if(Math.abs(x-cx)<1.9)continue;s.planter(x,front+1.55,1.35);if(Math.abs(x-cx)>w*.28)s.bench(x,front+.55);}
  s.ground(cx,back-2.2,w+10,4,0xb1ab98);
  // The city block continues at the side instead of terminating at the floor edge.
  const sideX=cx+w/2+12.0;
  s.sideRoad(sideX,cz, d+28);
- s.crosswalk(cx+w/2+6,front+6.6);
+ s.crosswalk(cx+w/2+6,front+5.25);
  const site=districtSite(place);
  if(site&&place!=='park'){
   const neighbors=DISTRICT_SITES.filter(n=>n.x===site.x&&n.place!==site.place&&n.place!=='park').sort((a,b)=>Math.abs(a.z-site.z)-Math.abs(b.z-site.z));
@@ -68,9 +74,9 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  const palette=industrial?[0x859097,0xa3a5a0,0x9a8b7b]:green?[0xb3b6a2,0xc0b6a1,0x98aaa0]:style==='office'?[0xa8b5b4,0xb5b7aa,0x97a8ae]:[0xb6aa95,0xc0ad98,0xa9b8ad,0xb6a192];
  for(let i=0;i<n;i++){const x=cx+(i-(n-1)/2)*pitch,z=back-(green?14:12)-(i%2)*.75;s.building(x,z,pitch-1.1,commercial||industrial?7:5.7,green?3.2+(i%2)*.6:industrial?4.7:3.4+(i%3)*.65,palette[i%palette.length],!commercial&&!industrial&&i%2===0);if(!industrial)s.tree(x+pitch*.43,z+4.4,2.7+(i%3)*.35);}
  const count=place==='venue'?8:commercial?6:green?3:4,pw=count*2.35;
- s.ground(cx,front+12.7,pw+1.1,5.3,asphalt);
- for(let i=0;i<=count;i++)s.box(cx-pw/2+i*2.35,-.054,front+12.7,.075,.018,4.7,0xd8d5be);
- for(let i=0;i<count;i++)if(i%3!==1)s.car(cx-pw/2+(i+.5)*2.35,front+12.7,[0x758993,0xb7b2a1,0x8e665c,0x657b6a][i%4]);
+ s.ground(cx,front+10.6,pw+1.1,5.3,asphalt);
+ for(let i=0;i<=count;i++)s.box(cx-pw/2+i*2.35,-.054,front+10.6,.075,.018,4.7,0xd8d5be);
+ for(let i=0;i<count;i++)if(i%3!==1)s.car(cx-pw/2+(i+.5)*2.35,front+10.6,[0x758993,0xb7b2a1,0x8e665c,0x657b6a][i%4]);
  for(const side of [-1,1]){const x=cx+side*(w/2+3.1);s.lamp(x,front+3.25);s.tree(x,back-1.8,3.2);s.tree(cx+side*(half-2),back-7.5,4);if(!industrial){s.planter(x,front+1.2,2.3);s.bench(x,front+2.3);}else s.service(x,front+1.7);}
  if(green){for(let i=0;i<6;i++){s.tree(cx+(i-2.5)*3.1,back-6.2,3.4+(i%3)*.38);s.shrub(cx+(i-2.5)*3.1,back-4.2,1.2);}s.ground(cx,back-3.3,w,1.4,paving,-.12);}
  if(industrial||commercial){s.service(cx-w/2-2.5,back-2.1);s.ground(cx,back-4.9,w,2.7,asphalt,-.12);}
