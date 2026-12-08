@@ -64,6 +64,7 @@ export function buildPubTableServings(parent:THREE.Group,isServed:(id:number)=>b
     m.group.position.set(seat.x+(visible.length===1?0:(i===0?-.165:.165)),PUB_TABLE_TOP+.012,t.z+side*t.depth*.27);
    }
   }
+  if(s)for(const o of s.pub?.shared??[]){if(o.readyAt>at||!isServed(o.id))continue;active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}const t=PUB_TABLES[o.table];m.group.position.set(t.x+(o.item==='wings'?.29:-.29),PUB_TABLE_TOP+.012,t.z);m.group.scale.setScalar(1.13);}
   for(const [id,m] of models)if(!active.has(id)){m.dispose();models.delete(id);}
  }
  return {update,count:()=>models.size,dispose:()=>{for(const m of models.values())m.dispose();models.clear();root.removeFromParent();}};

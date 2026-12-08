@@ -9,12 +9,13 @@ import {addLedger} from './economy';
 import {homeAlcoholCount} from './homeConsumables';
 import {PUB_BEERS,PUB_FOOD,PUB_TABLES,PUB_HOURS,pubItem,pubSeats,isPubTable,type PubTableId,type PubItemId} from './pub129';
 export type PubMenuId=PubItemId|'water';
-export type PubOrder={id:number;item:PubMenuId;orderedAt:number;readyAt:number;startedAt?:number;until?:number};
+export type PubOrder={id:number;item:PubMenuId;orderedAt:number;readyAt:number;startedAt?:number;until?:number;sharedFrom?:number};
 export type PubSeatVisit={table:PubTableId;seat:number;since:number;orders:PubOrder[]};
-export type PubGuest={contact:CloseContactId;host:CharacterId;table:PubTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;leaving?:true;rise?:true};
+export type PubShared=PubOrder&{table:PubTableId;payer:CharacterId;remaining:number};
+export type PubGuest={snack?:{item:'wings'|'snackBoard';until:number};contact:CloseContactId;host:CharacterId;table:PubTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;leaving?:true;rise?:true};
 export type PubTalk={at:number;role:CharacterId;table:PubTableId;topic:string;question:string;replies:{contact:CloseContactId;text:string}[]};
-export type PubState={nextId:number;seats:Partial<Record<CharacterId,PubSeatVisit>>;guests?:PubGuest[];talks?:PubTalk[]};
-export type PubCommand={type:'pub_invite'|'pub_dismiss';contact:CloseContactId;sequence:number}|{type:'pub_talk';topic:string;sequence:number}|{type:'pub_sit';table:PubTableId;sequence:number}|{type:'pub_order';item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_consume';id:number;sequence:number}|{type:'pub_leave';sequence:number;confirmed?:true};
+export type PubState={nextId:number;seats:Partial<Record<CharacterId,PubSeatVisit>>;guests?:PubGuest[];talks?:PubTalk[];shared?:PubShared[]};
+export type PubCommand={type:'pub_take';id:number;contact?:CloseContactId;sequence:number}|{type:'pub_invite'|'pub_dismiss';contact:CloseContactId;sequence:number}|{type:'pub_talk';topic:string;sequence:number}|{type:'pub_sit';table:PubTableId;sequence:number}|{type:'pub_order';item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_consume';id:number;sequence:number}|{type:'pub_leave';sequence:number;confirmed?:true};
 const roles=['vlad','alina'] as const;
 export function pubResidentSeat(table:PubTableId,role:CharacterId){const t=PUB_TABLES[table];return pubSeats(table)[t.capacity===6?(role==='vlad'?3:5):(role==='vlad'?1:0)];}
 export function pubSeated(s:GameState,role:CharacterId){const v=s.pub?.seats[role];if(!v||s.world.places[role]!=='pub'||s.characters[role].pose!=='sit')return;const a=pubResidentSeat(v.table,role).approach,c=s.characters[role];return Math.hypot(a.x-c.x,a.z-c.z)<.35?v:undefined;}
@@ -24,16 +25,17 @@ const food=(id:PubMenuId)=>Object.hasOwn(PUB_FOOD,id)?PUB_FOOD[id as keyof typeo
 const count=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 const record=(o:unknown):o is Record<string,unknown>=>!!o&&typeof o==='object'&&!Array.isArray(o);
 export function validPub(value:unknown):value is PubState{
- if(!record(value)||!count(value.nextId)||value.nextId<1||!record(value.seats)||Object.keys(value).some(k=>!['nextId','seats','guests','talks'].includes(k)))return false;
+ if(!record(value)||!count(value.nextId)||value.nextId<1||!record(value.seats)||Object.keys(value).some(k=>!['nextId','seats','guests','talks','shared'].includes(k)))return false;
  if(value.guests!==undefined&&!validPubGuests(value.guests))return false;
  if(value.talks!==undefined&&!validPubTalks(value.talks))return false;
  const seen=new Set<number>();
+ if(value.shared!==undefined){if(!Array.isArray(value.shared)||value.shared.length>8)return false;const tables=new Set<string>();for(const o of value.shared){if(!record(o)||!count(o.id)||o.id<1||o.id>=value.nextId||seen.has(o.id)||!isPubTable(o.table)||!roles.includes(o.payer as CharacterId)||!isPubSharedItem(o.item)||!count(o.orderedAt)||o.readyAt!==o.orderedAt+7||!count(o.remaining)||o.remaining<1||o.remaining>PUB_FOOD[o.item].servings||tables.has(o.table+':'+o.item)||Object.keys(o).some(k=>!['id','item','table','payer','remaining','orderedAt','readyAt'].includes(k)))return false;seen.add(o.id);tables.add(o.table+':'+o.item);}}
  return Object.entries(value.seats).every(([role,v])=>{if(!roles.includes(role as CharacterId)||!record(v)||!isPubTable(v.table)||v.seat!==pubResidentSeat(v.table,role as CharacterId).index||!count(v.since)||!Array.isArray(v.orders)||v.orders.length>4||Object.keys(v).some(k=>!['table','seat','since','orders'].includes(k)))return false;
  let consuming=0;
- return v.orders.every((o:unknown)=>{if(!record(o)||!count(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||typeof o.item!=='string'||!pubItem(o.item)||!count(o.orderedAt)||o.orderedAt<(v.since as number)||!count(o.readyAt)||o.readyAt!==o.orderedAt+(food(o.item as PubMenuId)?7:3)||Object.keys(o).some(k=>!['id','item','orderedAt','readyAt','startedAt','until'].includes(k)))return false;seen.add(o.id);if(o.startedAt===undefined)return o.until===undefined;consuming++;return consuming===1&&count(o.startedAt)&&o.startedAt>=o.readyAt&&count(o.until)&&o.until===o.startedAt+pubItem(o.item)!.minutes;});
+ return v.orders.every((o:unknown)=>{if(!record(o)||!count(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||typeof o.item!=='string'||!pubItem(o.item)||!count(o.orderedAt)||o.orderedAt<(v.since as number)||!count(o.readyAt)||o.readyAt!==o.orderedAt+(o.sharedFrom!==undefined?0:food(o.item as PubMenuId)?7:3)||o.sharedFrom!==undefined&&(!count(o.sharedFrom)||o.sharedFrom<1||o.sharedFrom>=o.id||!isPubSharedItem(o.item)||o.startedAt===undefined)||Object.keys(o).some(k=>!['id','item','orderedAt','readyAt','startedAt','until','sharedFrom'].includes(k)))return false;seen.add(o.id);if(o.startedAt===undefined)return o.until===undefined;consuming++;return consuming===1&&count(o.startedAt)&&o.startedAt>=o.readyAt&&count(o.until)&&o.until===o.startedAt+pubItem(o.item)!.minutes;});
  });
 }
-export function pubOrderDenial(s:GameState,role:CharacterId,id:PubMenuId){const item=pubItem(id),v=pubSeated(s,role);if(!item||!v)return 'Сначала займите место за столом';if(!pubOpen(s))return 'Паб закрыт';if((food(id)?.servings??1)>1)return 'Общие блюда появятся с групповым обслуживанием';if(v.orders.length>=4)return 'Сначала закончите текущий заказ';if(s.money<item.price)return 'Недостаточно денег';const b=pubBeer(id);if(b?.abv&&homeAlcoholCount(s,role)+v.orders.filter(o=>(pubBeer(o.item)?.abv??0)>0&&o.startedAt===undefined).length>=3)return 'Дневной лимит алкогольных напитков';return undefined;}
+export function pubOrderDenial(s:GameState,role:CharacterId,id:PubMenuId){const item=pubItem(id),v=pubSeated(s,role);if(!item||!v)return 'Сначала займите место за столом';if(!pubOpen(s))return 'Паб закрыт';if(isPubSharedItem(id)){if(s.pub?.shared?.some(o=>o.table===v.table&&o.item===id))return 'Такое блюдо уже есть на столе';if(pubPresentGuests(s,v.table).length+(roles.every(r=>pubSeated(s,r)?.table===v.table)?2:1)<2)return 'Общие блюда доступны для компании от двух человек';}if(!isPubSharedItem(id)&&v.orders.length>=4)return 'Сначала закончите текущий заказ';if(s.money<item.price)return 'Недостаточно денег';const b=pubBeer(id);if(b?.abv&&homeAlcoholCount(s,role)+v.orders.filter(o=>(pubBeer(o.item)?.abv??0)>0&&o.startedAt===undefined).length>=3)return 'Дневной лимит алкогольных напитков';return undefined;}
 export function clearPubSeat(s:GameState,role:CharacterId){if(s.pub){delete s.pub.seats[role];const at=Math.floor(gameMinutes(s.clock));if(s.pub.guests)s.pub.guests=s.pub.guests.filter(g=>g.host!==role||g.leaving||at>=g.startAt);for(const g of s.pub.guests??[])if(g.host===role&&!g.leaving)departPubGuest(g,at);}}
 export function applyPub(source:GameState,role:CharacterId,c:Record<string,unknown>){
  const fail=(reason:string)=>({ok:false as const,reason});
@@ -58,7 +60,9 @@ export function applyPub(source:GameState,role:CharacterId,c:Record<string,unkno
   const denial=pubOrderDenial(s,role,id);if(denial)return fail(denial);
   if(p.nextId>=Number.MAX_SAFE_INTEGER)return fail('Не удалось создать заказ');
   s.money-=item.price;addLedger(s,role,'expense','services',item.price,'Хмель и солод · '+item.name);
-  v.orders.push({id:p.nextId++,item:id,orderedAt:at,readyAt:at+(food(id)?7:3)});message='Официант принял заказ';
+  if(isPubSharedItem(id))(p.shared??=[]).push({id:p.nextId++,item:id,table:v.table,payer:role,remaining:PUB_FOOD[id].servings,orderedAt:at,readyAt:at+7});else v.orders.push({id:p.nextId++,item:id,orderedAt:at,readyAt:at+(food(id)?7:3)});message='Официант принял заказ';
+ }else if(c.type==='pub_take'){
+  const o=p.shared?.find(o=>o.id===c.id);if(!v||!o||o.table!==v.table||o.readyAt>at||!isPubSharedItem(o.item))return fail('Дождитесь подачи общего блюда');const item=o.item;if(c.contact!==undefined){if(!isCloseContactId(c.contact))return fail('Неизвестный контакт');const g=pubPresentGuests(s,v.table).find(g=>g.contact===c.contact&&g.host===role);if(!g||g.snack&&g.snack.until>at||at+PUB_FOOD[item].minutes>=g.endAt)return fail('Друг сейчас не может принять порцию');g.snack={item,until:at+PUB_FOOD[item].minutes};message='Угостили: '+contactProfile(g.contact).name;}else{if(v.orders.length>=4||v.orders.some(o=>o.startedAt!==undefined)||p.nextId>=Number.MAX_SAFE_INTEGER)return fail('Сначала закончите текущую порцию');v.orders.push({id:p.nextId++,item,sharedFrom:o.id,orderedAt:at,readyAt:at,startedAt:at,until:at+PUB_FOOD[item].minutes});message='Приятного аппетита';}o.remaining--;if(o.remaining===0)p.shared=p.shared!.filter(x=>x!==o);
  }else if(c.type==='pub_consume'){
   const o=v?.orders.find(o=>o.id===c.id);if(!o||o.readyAt>at||o.startedAt!==undefined||v!.orders.some(o=>o.startedAt!==undefined))return fail('Дождитесь подачи и закончите текущую порцию');
   if(pubBeer(o.item)?.abv){const used=homeAlcoholCount(s,role);if(used>=3)return fail('Дневной лимит алкогольных напитков');(s.dailyAlcohol??={})[role]={day:s.clock.day,count:used+1};}
@@ -68,13 +72,14 @@ export function applyPub(source:GameState,role:CharacterId,c:Record<string,unkno
 }
 export function advancePub(s:GameState,online:readonly CharacterId[]){
  if(!s.pub)return;const at=Math.floor(gameMinutes(s.clock));
- for(const g of s.pub.guests??[]){if(!g.leaving&&(!pubSeated(s,g.host)||pubSeated(s,g.host)?.table!==g.table||at>=g.endAt))departPubGuest(g,at);}
+ for(const g of s.pub.guests??[]){if(g.snack&&at>=g.snack.until){if(!g.leaving&&at<g.endAt&&pubSeated(s,g.host)?.table===g.table&&online.includes(g.host)){recordContactBond(s,g.contact,g.host,'activity');recordContactMemory(s,g.contact,g.host,'groupTalk','Паб · '+PUB_FOOD[g.snack.item].name);}delete g.snack;}if(!g.leaving&&(!pubSeated(s,g.host)||pubSeated(s,g.host)?.table!==g.table||at>=g.endAt))departPubGuest(g,at);}
  if(s.pub.guests)s.pub.guests=s.pub.guests.filter(g=>!g.leaving||at<g.arriveAt);
  for(const role of roles){const raw=s.pub.seats[role];if(!raw)continue;const v=pubSeated(s,role);if(!v){clearPubSeat(s,role);continue;}if(!online.includes(role))continue;
   const completed=v.orders.filter(o=>o.until!==undefined&&o.until<=at);
   for(const o of completed){const c=s.characters[role],f=food(o.item),b=pubBeer(o.item);if(f)c.hunger=Math.min(100,c.hunger+f.hunger);c.comfort=Math.min(100,c.comfort+8);c.mood=Math.min(100,c.mood+(f?10:4));if(b?.abv)c.energy=Math.max(0,c.energy-5);}
   v.orders=v.orders.filter(o=>!completed.includes(o));
  }
+ if(s.pub.shared)s.pub.shared=s.pub.shared.filter(o=>roles.some(r=>pubSeated(s,r)?.table===o.table));
 }
 
 const pubTravelMinutes=(r:WalkRoute)=>Math.max(1,Math.ceil(r.path.reduce((sum,p,i)=>{const a=r.path[i-1]??r.from;return sum+Math.hypot(p.x-a.x,p.z-a.z);},0)*GAME_MINUTES_PER_REAL_SECOND/1.6));
@@ -94,6 +99,7 @@ export function pubGuestPose(g:PubGuest,at:number){
  return {x:p.x+(seat.x-p.x)*t,z:p.z+(seat.z-p.z)*t,yaw:t>0?seat.yaw:next?Math.atan2(next.x-p.x,next.z-p.z):seat.yaw,moving:!!next&&t===0,seated:t,seatTop:PUB_SEAT_TOP,sleeping:0};
 }
 function departPubGuest(g:PubGuest,at:number){
+ delete g.snack;
  const rise=at>=g.arriveAt,point=rise?pubSeats(g.table)[g.seat].approach:sampleWalk(g.route,Math.max(0,at-g.startAt)*1.6/GAME_MINUTES_PER_REAL_SECOND).from;
  const route=planWalk(point,spawn('pub',g.host),placeObstacles('pub'),PUB_FLOOR);
  g.leaving=true;g.startAt=at;g.rise=rise?true:undefined;if(route){g.route=route;g.arriveAt=at+pubTravelMinutes(route)+(rise?1:0);}else{g.arriveAt=at+1;g.route={from:point,path:[]};}g.endAt=g.arriveAt;
@@ -102,7 +108,10 @@ function validPubGuests(value:unknown){
  if(!Array.isArray(value)||value.length>8)return false;const ids=new Set(),seats=new Set();
  const point=(p:unknown):p is {x:number;z:number}=>record(p)&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.z==='number'&&Number.isFinite(p.z)&&p.x>=PUB_FLOOR.minX&&p.x<=PUB_FLOOR.maxX&&p.z>=PUB_FLOOR.minZ&&p.z<=PUB_FLOOR.maxZ;
  return value.every(g=>{if(!record(g)||!isCloseContactId(g.contact)||!roles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isPubTable(g.table)||!count(g.seat)||!pubSeats(g.table)[g.seat]||roles.some(r=>pubResidentSeat(g.table as PubTableId,r).index===g.seat)||ids.has(g.contact)||seats.has(g.table+':'+g.seat)||!count(g.startAt)||!count(g.arriveAt)||!count(g.endAt)||g.arriveAt<=g.startAt||g.endAt<g.arriveAt||g.endAt-g.arriveAt>90||g.leaving!==undefined&&g.leaving!==true||g.rise!==undefined&&(g.rise!==true||!g.leaving)||!record(g.route)||!point(g.route.from)||!Array.isArray(g.route.path)||g.route.path.length>64||!g.route.path.every(point))return false;
+  if(g.snack!==undefined&&(!record(g.snack)||!isPubSharedItem(g.snack.item)||!count(g.snack.until)||g.snack.until>g.endAt||g.leaving))return false;
   const r=g.route as unknown as WalkRoute,obs=placeObstacles('pub');if(!r.path.every((p,i)=>segmentIsClear(r.path[i-1]??r.from,p,obs,PUB_FLOOR)))return false;const end=r.path.at(-1)??r.from,target=g.leaving?spawn('pub',g.host as CharacterId):pubSeats(g.table)[g.seat].approach;if(Math.hypot(end.x-target.x,end.z-target.z)>.04)return false;
   ids.add(g.contact);seats.add(g.table+':'+g.seat);return true;});
 }
 function validPubTalks(value:unknown){return Array.isArray(value)&&value.length<=24&&value.every(t=>record(t)&&count(t.at)&&roles.includes(t.role as CharacterId)&&isPubTable(t.table)&&!!groupTopic(t.topic)&&typeof t.question==='string'&&t.question===groupTopic(t.topic)!.question&&Array.isArray(t.replies)&&t.replies.length>0&&t.replies.length<=4&&new Set(t.replies.map(r=>r?.contact)).size===t.replies.length&&t.replies.every(r=>record(r)&&isCloseContactId(r.contact)&&typeof r.text==='string'&&groupTopic(t.topic)!.replies[r.contact].some(text=>text===r.text)));}
+
+export function isPubSharedItem(id:unknown):id is 'wings'|'snackBoard'{return id==='wings'||id==='snackBoard';}

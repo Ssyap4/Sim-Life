@@ -13,7 +13,7 @@ function seated(){let s=initialState();s.clock.minute=900;s.money=100000;for(con
 test('both residents occupy independent seats; ordering is confirmed, charged exactly once and persisted',()=>{
  let s=seated();assert.notEqual(s.pub!.seats.vlad!.seat,s.pub!.seats.alina!.seat);assert.ok(validPub(s.pub));const before=structuredClone(s),seq=s.world.sequence.vlad;
  assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:1,sequence:seq}).ok,false);
- assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'snackBoard',confirmedPrice:PUB_FOOD.snackBoard.price,sequence:seq}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'snackBoard',confirmedPrice:1,sequence:seq}).ok,false);
  s=apply(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:PUB_BEERS.pils.price});assert.equal(s.money,before.money-PUB_BEERS.pils.price);
  assert.deepEqual(s.pub!.seats.alina,before.pub!.seats.alina);
  assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:PUB_BEERS.pils.price,sequence:seq}).ok,false);
@@ -63,4 +63,19 @@ test('six-person party: four independent friends arrive, talk during meals and l
  s=apply(s,'vlad',{type:'pub_talk',topic:'group_life'});assert.equal(s.pub!.talks!.at(-1)!.replies.length,4);assert.deepEqual(s.pub!.seats.vlad!.orders,orders);assert.equal(s.money,balance);
  assert.ok(validPub(s.pub));const dir=mkdtempSync(join(tmpdir(),'pub-party129-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().pub,s.pub);}finally{rmSync(dir,{recursive:true,force:true});}
  s=apply(s,'vlad',{type:'pub_dismiss',contact:'kuzya'});const leaving=s.pub!.guests!.find(g=>g.contact==='kuzya')!;assert.ok(leaving.leaving);assert.ok(validPub(s.pub));s.clock=clockAt(leaving.arriveAt);advancePub(s,['vlad','alina']);assert.equal(s.pub!.guests!.length,3);
+});
+
+test('shared platter is paid once, portions are finite, both residents and friends can partake',()=>{
+ let s=seated();s=apply(s,'vlad',{type:'pub_invite',contact:'kuzya'});s=apply(s,'alina',{type:'pub_invite',contact:'alisa'});s.clock=clockAt(Math.max(...s.pub!.guests!.map(g=>g.arriveAt))+2);
+ const money=s.money;s=apply(s,'vlad',{type:'pub_order',item:'snackBoard',confirmedPrice:PUB_FOOD.snackBoard.price});assert.equal(s.money,money-PUB_FOOD.snackBoard.price);
+ const o=s.pub!.shared![0],id=o.id;
+ assert.equal(applyWorld(s,'alina',{type:'pub_take',id,sequence:s.world.sequence.alina}).ok,false);
+ assert.equal(applyWorld(s,'alina',{type:'pub_order',item:'snackBoard',confirmedPrice:PUB_FOOD.snackBoard.price,sequence:s.world.sequence.alina}).ok,false);
+ s.clock=clockAt(o.readyAt);assert.equal(applyWorld(s,'alina',{type:'pub_take',id,contact:'kuzya',sequence:s.world.sequence.alina}).ok,false);
+ s=apply(s,'vlad',{type:'pub_take',id});s=apply(s,'alina',{type:'pub_take',id});s=apply(s,'vlad',{type:'pub_take',id,contact:'kuzya'});
+ assert.equal(s.pub!.shared![0].remaining,1);assert.equal(applyWorld(s,'vlad',{type:'pub_take',id,contact:'kuzya',sequence:s.world.sequence.vlad}).ok,false);
+ assert.ok(validPub(s.pub));s=apply(s,'alina',{type:'pub_take',id,contact:'alisa'});assert.equal(s.pub!.shared!.length,0);assert.equal(s.money,money-PUB_FOOD.snackBoard.price);assert.ok(validPub(s.pub));
+ assert.equal(applyWorld(s,'vlad',{type:'pub_take',id,sequence:s.world.sequence.vlad}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'pub-shared129-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().pub,s.pub);}finally{rmSync(dir,{recursive:true,force:true});}
+ s.characters.vlad.hunger=10;s.clock=clockAt(o.readyAt+PUB_FOOD.snackBoard.minutes);advancePub(s,['vlad','alina']);assert.equal(s.characters.vlad.hunger,46);assert.equal(s.pub!.seats.vlad!.orders.length,0);assert.equal(s.pub!.guests![0].snack,undefined);assert.equal(s.money,money-PUB_FOOD.snackBoard.price);
 });
