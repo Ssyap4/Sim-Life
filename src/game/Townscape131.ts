@@ -19,9 +19,8 @@ class Street {
  box(x:number,y:number,z:number,w:number,h:number,d:number,color:number,rz=0,ry=0,window=false){(window?this.windows:this.solids).push({x,y,z,w,h,d,color,rz,ry});}
  ground(x:number,z:number,w:number,d:number,c:number,y=-.13){this.box(x,y-.05,z,w,.1,d,c);}
  lawn(x:number,z:number,w:number,d:number,color:number,y=-.23){this.lawns.push({x,y:y-.05,z,w,h:.1,d,color,rz:0,ry:0});}
- road(x:number,z:number,w:number,d=5.8,crossings:number[]=[]){this.ground(x,z,w,d+3.4,paving);this.ground(x,z,w,d,asphalt,-.11);
-  const edges=[x-w/2,...crossings.filter(c=>c>x-w/2+4&&c<x+w/2-4).sort((a,b)=>a-b).flatMap(c=>[c-3.1,c+3.1]),x+w/2];
-  for(const s of [-1,1])for(let i=0;i<edges.length;i+=2)this.box((edges[i]+edges[i+1])/2,-.055,z+s*(d/2+.11),edges[i+1]-edges[i],.16,.22,curb);
+ road(x:number,z:number,w:number,d=5.8,crossings:number[]=[],driveway?:number){this.ground(x,z,w,d+3.4,paving);this.ground(x,z,w,d,asphalt,-.11);
+  for(const side of [-1,1]){const gaps=[...crossings.map(c=>[c-3.1,c+3.1]),...(side===1&&driveway!==undefined?[[driveway-1.6,driveway+1.6]]:[])].sort((a,b)=>a[0]-b[0]);let end=x-w/2;for(const [a,b] of [...gaps,[x+w/2,x+w/2]]){const edge=Math.min(a,x+w/2);if(edge>end)this.box((end+edge)/2,-.055,z+side*(d/2+.11),edge-end,.16,.22,curb);end=Math.max(end,b);}}
   for(let i=x-w/2+1.6;i<x+w/2-1;i+=3.2)if(crossings.every(c=>Math.abs(i-c)>3.6))this.box(i,-.052,z,1.3,.018,.10,0xe2d6ae);
  }
  shrub(x:number,z:number,h=.6){this.foliage.push({x,y:h*.40-.04,z,w:h*.82,h:h*.6,d:h*.70,color:0x708d60,rz:0,ry:0});}
@@ -30,6 +29,8 @@ class Street {
  bench(x:number,z:number){this.box(x,.43,z,1.52,.11,.44,0x947352);this.box(x,.75,z-.20,1.52,.35,.08,0x947352);for(const dx of [-.57,.57])this.box(x+dx,.20,z,.09,.43,.38,ink);}
  crosswalk(x:number,z:number){for(let i=0;i<6;i++)this.box(x+(i-2.5)*.49,-.044,z,.29,.02,5.5,0xe1dfd0);}
  sideRoad(x:number,z:number,d:number){this.ground(x,z,8.6,d,paving,-.134);this.ground(x,z,5.8,d,asphalt,-.108);for(let i=z-d/2+1.6;i<z+d/2-1;i+=3.2)this.box(x,-.048,i,.1,.018,1.3,0xe2d6ae);}
+ warehouse(x:number,z:number,w:number,d:number,h:number,color:number){this.box(x,h/2-.13,z,w,h,d,color);this.box(x,h-.03,z,w+.2,.22,d+.3,0x657176);this.box(x,h+.16,z-.35,w*.75,.34,d*.38,0x9ca5a5);const front=z+d/2+.065;for(const dx of [-w*.25,w*.25]){this.box(x+dx,1.3,front,2.4,2.8,.12,0x6d777c);for(let y=.35;y<2.6;y+=.28)this.box(x+dx,y,front+.075,2.32,.035,.035,0x9ca4a5);this.box(x+dx,2.94,front+.45,2.8,.14,.94,0x59666e);}this.box(x,h-.53,front+.06,w*.83,.4,.06,0x9bafb4,0,0,true);}
+ office(x:number,z:number,w:number,d:number,h:number,color:number){this.box(x,h/2-.13,z,w,h,d,color);this.box(x,h-.04,z,w+.2,.18,d+.24,0x6d7f82);const front=z+d/2+.05;for(let y=1.15;y<h-.55;y+=1.65){this.box(x,y,front,w*.86,1.0,.10,0x526c77);for(let dx=-w*.36;dx<=w*.37;dx+=1.18)this.box(x+dx,y,front+.06,.98,.85,.025,0x90b0b3,0,0,true);this.box(x,y+.58,front+.11,w*.88,.09,.19,0xc0c6bc);}this.box(x,.80,front+.17,1.40,1.8,.26,0x48636b);}
  service(x:number,z:number){this.box(x,.42,z,1.2,.96,.80,0x637b71);this.box(x,.94,z,1.27,.13,.86,0x475850);this.box(x+1.5,.30,z,.9,.72,.90,0xa98c65);for(let i=0;i<3;i++)this.box(x+1.5,.69+i*.09,z,.92,.035,.92,0x78634e);}
  lamp(x:number,z:number){this.box(x,1.16,z,.11,2.52,.11,ink);this.box(x,2.38,z+.23,.09,.12,.52,ink);this.box(x,2.31,z+.46,.35,.13,.26,0xffe6b4,0,0,true);}
  car(x:number,z:number,color:number){this.box(x,.25,z,1.63,.43,3.54,color);this.box(x,.60,z-.22,1.43,.47,1.85,color);this.box(x,.66,z+.74,1.35,.35,.075,0x526d7a);this.box(x,.66,z-1.17,1.35,.34,.075,0x526d7a);for(const s of [-1,1])for(const a of [-1,1])this.wheels.push({x:x+s*.80,y:.17,z:z+a*1.04,w:.22,h:.21,d:.22,color:0x30373b,rz:Math.PI/2,ry:0});for(const s of [-1,1]){this.box(x+s*.53,.29,z+1.78,.30,.15,.035,0xf5ebca);this.box(x+s*.53,.29,z-1.78,.30,.13,.035,0xaa4946);}}
@@ -59,10 +60,11 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  s.root.userData.style=style;
  s.lawn(cx,cz,w+44,d+44,green?0x8ca577:grass,-.23);
  const exit=STATIONS[place].find(st=>st.action.kind==='door'&&st.action.destination==='district'),entryX=exit?.center.x??cx,sideX=cx+w/2+12;
+ const count=place==='venue'?8:commercial?6:green?3:4,pw=count*2.35,driveX=cx+pw/2+1.6,parkZ=front+12.6;
  // A continuous apron joins the existing cutaway to the street, without touching interior floors.
  s.ground(cx,front+.93,w+2.0,2.96,paving,-.105);
  s.ground(entryX,front+.62,2.4,2.28,0xcfc2aa,-.094);
- s.road(cx,front+5.25,w+42,5.1,[sideX]);
+ s.road(cx,front+5.25,w+42,5.1,[sideX],driveX);
  for(let x=cx-w/2-3;x<cx+w/2+3;x+=1.2)s.box(x,-.072,front+1.13,.027,.012,2.3,0xa99d89);
  for(let x=cx-w/2+1;x<cx+w/2-1;x+=3.8){if(Math.abs(x-entryX)<2.0)continue;s.planter(x,front+1.55,1.35);if(Math.abs(x-cx)>w*.28)s.bench(x,front+.55);}
  s.ground(cx,back-2.2,w+10,4,0xb1ab98);
@@ -78,11 +80,17 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  }
  const n=Math.max(3,Math.min(7,Math.ceil(w/(commercial||industrial?9:7))+1)),pitch=commercial||industrial?9.8:7.6;
  const palette=industrial?[0x859097,0xa3a5a0,0x9a8b7b]:green?[0xb3b6a2,0xc0b6a1,0x98aaa0]:style==='office'?[0xa8b5b4,0xb5b7aa,0x97a8ae]:[0xb6aa95,0xc0ad98,0xa9b8ad,0xb6a192];
- for(let i=0;i<n;i++){const x=cx+(i-(n-1)/2)*pitch,z=back-(green?14:12)-(i%2)*.75;s.building(x,z,pitch-1.1,commercial||industrial?7:5.7,green?3.2+(i%2)*.6:industrial?4.7:3.4+(i%3)*.65,palette[i%palette.length],!commercial&&!industrial&&i%2===0);if(!industrial)s.tree(x+pitch*.43,z+4.4,2.7+(i%3)*.35);}
- const count=place==='venue'?8:commercial?6:green?3:4,pw=count*2.35;
- s.ground(cx,front+10.6,pw+1.1,5.3,asphalt);
- for(let i=0;i<=count;i++)s.box(cx-pw/2+i*2.35,-.054,front+10.6,.075,.018,4.7,0xd8d5be);
- for(let i=0;i<count;i++)if(i%3!==1)s.car(cx-pw/2+(i+.5)*2.35,front+10.6,[0x758993,0xb7b2a1,0x8e665c,0x657b6a][i%4]);
+ for(let i=0;i<n;i++){const x=cx+(i-(n-1)/2)*pitch,z=back-(green?14:12)-(i%2)*.75;if(industrial)s.warehouse(x,z,pitch-1.0,7.0,4.5+(i%2)*.6,palette[i%palette.length]);else if(style==='office'||commercial&&i%2===0)s.office(x,z,pitch-1.1,6.2,3.8+(i%3)*.7,palette[i%palette.length]);else s.building(x,z,pitch-1.1,commercial?7:5.7,green?3.2+(i%2)*.6:3.4+(i%3)*.65,palette[i%palette.length],!commercial&&i%2===0);if(!industrial)s.tree(x+pitch*.43,z+4.4,2.7+(i%3)*.35);}
+ // Entry lane leads from a lowered curb into a maneuvering aisle behind the bays.
+ s.ground(driveX,front+12.4,3.2,9.2,asphalt,-.10);
+ s.ground(cx,parkZ,pw,5.3,asphalt,-.12);
+ s.ground(cx,parkZ+4.0,pw,2.7,asphalt,-.12);
+ for(let i=0;i<=count;i++)s.box(cx-pw/2+i*2.35,-.054,parkZ,.075,.018,4.7,0xd8d5be);
+ for(let i=0;i<count;i++)if(i%3!==1)s.car(cx-pw/2+(i+.5)*2.35,parkZ,[0x758993,0xb7b2a1,0x8e665c,0x657b6a][i%4]);
+ s.box(cx-pw/2-.12,-.045,parkZ+1.3,.24,.18,7.8,curb);s.box(cx,-.045,parkZ+5.45,pw,.18,.22,curb);
+ s.ground(cx,back-7.9,w+8,1.4,paving,-.12);
+ if(industrial){for(let i=0;i<3;i++)s.service(cx+(i-1)*3.2,back-6);}
+ else{for(const side of [-1,1]){s.planter(cx+side*(pw/2+1.1),parkZ+5.9,2.0);s.lamp(cx+side*(pw/2+1.1),parkZ+5.5);}}
  for(const side of [-1,1]){const x=cx+side*(w/2+3.1);s.lamp(x,front+3.25);s.tree(x,back-1.8,3.2);s.tree(cx+side*(half-2),back-7.5,4);if(!industrial){s.planter(x,front+1.2,2.3);s.bench(x,front+2.3);}else s.service(x,front+1.7);}
  if(green){for(let i=0;i<6;i++){s.tree(cx+(i-2.5)*3.1,back-6.2,3.4+(i%3)*.38);s.shrub(cx+(i-2.5)*3.1,back-4.2,1.2);}s.ground(cx,back-3.3,w,1.4,paving,-.12);}
  if(industrial||commercial){s.service(cx-w/2-2.5,back-2.1);s.ground(cx,back-4.9,w,2.7,asphalt,-.12);}

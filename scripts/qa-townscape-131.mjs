@@ -28,7 +28,7 @@ try{
    await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
    await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:60000});
    await p.waitForFunction(place=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place===place,place,{timeout:60000});
-   const label=place+'-'+minute;for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
+   await p.waitForTimeout(1000);const label=place+'-'+minute;for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
    await p.screenshot({path:join(out,label+'-default.jpg'),type:'jpeg',quality:92});
    await p.locator('#game-canvas').evaluate(e=>e.dataset.wallView='townscape-overview');await p.waitForTimeout(800);
    await p.screenshot({path:join(out,label+'-overview.jpg'),type:'jpeg',quality:92});
