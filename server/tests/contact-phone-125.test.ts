@@ -12,10 +12,10 @@ import {startServer} from '../server';
 import WebSocket from 'ws';
 import {once} from 'node:events';
 import type {ServerPacket} from '../../src/shared/protocol';
-test('each approved contact has eight unique topics, three distinct replies, and works for both players',()=>{
+test('each approved contact has eleven unique topics, three distinct replies, and works for both players',()=>{
  assert.equal(Object.keys(CONTACT_TOPICS).length,8);
  for(const id of CLOSE_CONTACT_IDS){
-  const t=CONTACT_TOPICS[id];assert.equal(t.length,8);assert.equal(new Set(t.map(x=>x.id)).size,8);
+  const t=CONTACT_TOPICS[id];assert.equal(t.length,11);assert.equal(new Set(t.map(x=>x.id)).size,11);
   for(const x of t){assert.equal(new Set(x.replies).size,3);
    for(const role of ['vlad','alina'] as const)for(const channel of ['sms','call'] as const){
     const s=initialState(),r=applyContactExchange(s,role,{type:'contact_exchange',contact:id,topic:x.id,channel});
