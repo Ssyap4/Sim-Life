@@ -88,9 +88,9 @@ export function partnerRideNotice(before:GameState,after:GameState,viewer:Charac
  if(old?.startedAt===ride.startedAt&&old.from===ride.from&&old.to===ride.to)return;
  const own=after.world.carRides?.[viewer];
  if(own&&own.startedAt===ride.startedAt&&own.to===ride.to&&before.world.places[viewer]===own.from&&after.world.places[viewer]===own.to)return;
- const name=NAMES[role],vehicle=ride.vehicle==='mini'?'Mini Cooper':'семейная машина';
+ const name=NAMES[role],vehicle=ride.vehicle==='taxi'?'такси':ride.vehicle==='mini'?'Mini Cooper':'семейная машина';
  const destination=ride.to==='dev-studio'?after.flagship.vlad.studio?.name??PLACES[ride.to].name:PLACES[ride.to].name;
- return {title:name+(ride.to==='home'?' едет домой':role==='vlad'?' уехал на машине':' уехала на машине'),
+ return {title:name+(ride.to==='home'?' едет домой':ride.vehicle==='taxi'?(role==='vlad'?' уехал на такси':' уехала на такси'):role==='vlad'?' уехал на машине':' уехала на машине'),
  message:(ride.to==='home'?PLACES[ride.from].name+' → Дом':destination)+' · '+vehicle,
  kind:'info',important:true,key:'ride:'+role+':'+ride.startedAt+':'+ride.to};
 }

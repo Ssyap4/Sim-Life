@@ -80,3 +80,5 @@ test('partner sees one departure and return for either vehicle, not walking or t
   const pair=structuredClone(after);pair.world.places[viewer]='market';recordCarRide(before,pair,[role,viewer],30000);assert.equal(partnerRideNotice(before,pair,viewer),undefined);
  }
 });
+
+test('partner taxi notice identifies the correct vehicle',()=>{const before=initialState(),after=structuredClone(before);after.world.places.vlad='pub';recordCarRide(before,after,['vlad'],1000,true);const n=partnerRideNotice(before,after,'alina');assert.match(n?.title??'',/на такси/);assert.match(n?.message??'',/такси/);assert.doesNotMatch(n?.message??'',/семейная машина/);});

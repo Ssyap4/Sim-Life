@@ -1,0 +1,54 @@
+name: Social 130 final QA
+on:
+  push:
+    branches: [feat/social-plans-130]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          set -o pipefail
+          mkdir -p /tmp/simourhome-social-130
+          node --import tsx scripts/qa-social-130.mjs 2>&1 | tee /tmp/simourhome-social-130/browser.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: social-130-browser
+          path: /tmp/simourhome-social-130
+          if-no-files-found: warn
+          retention-days: 7
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/social-130-regression.log
+      - run: node --test scripts/release-bundle.test.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: social-130-regression
+          path: /tmp/social-130-regression.log
+          if-no-files-found: warn
+          retention-days: 7
