@@ -4,7 +4,7 @@ import {initialState} from '../../src/shared/protocol';
 import {advanceLife} from '../life';
 import {applyGuestVisit,advanceGuestVisits} from '../../src/shared/guestVisits125';
 import {clockAt} from '../../src/shared/life';
-import {advanceContactInbox,applyIncomingContact,contactInbox,validContactInbox,INCOMING_CONTACTS,unreadContacts,initialContactInbox} from '../../src/shared/contactInbox125';
+import {advanceContactInbox,applyIncomingContact,contactInbox,validContactInbox,continuationContent,INCOMING_CONTACTS,unreadContacts,initialContactInbox} from '../../src/shared/contactInbox125';
 import {contactProfile,CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
@@ -16,7 +16,7 @@ test('authored incoming scenarios for all eight contacts and mom cooking',()=>{
  for(const id of CLOSE_CONTACT_IDS)for(const p of INCOMING_CONTACTS[id]){
  assert.ok(p.text.length>10);assert.equal(p.branches.length,3);assert.equal(new Set(p.branches.map(b=>b[0])).size,3);
  }
- assert.equal(Object.values(INCOMING_CONTACTS).flat().length,41);
+ assert.equal(Object.values(INCOMING_CONTACTS).flat().length,57);
  assert.ok(contactProfile('alinaMom').activities.includes('cookTogether'));
  assert.ok(INCOMING_CONTACTS.alinaMom.some(p=>p.text.includes('приготовим')));
 });
@@ -61,4 +61,27 @@ test('a contact already visiting the household never initiates remote messages d
  const s=initialState();s.clock.minute=600;const r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);
  const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+1);advanceGuestVisits(r.state,['alina','vlad']);
  advanceContactInbox(r.state,['alina','vlad']);assert.equal(contactInbox(r.state).items.alina.length,1);assert.equal(contactInbox(r.state).items.vlad.length,1);assert.ok([...contactInbox(r.state).items.alina,...contactInbox(r.state).items.vlad].every(e=>e.contact!=='alinaMom'));
+});
+
+test('every appended scenario supports its authored replies, independent roles and safe continuation',()=>{
+ for(const id of CLOSE_CONTACT_IDS){
+  const scenarios=INCOMING_CONTACTS[id];
+  assert.equal(scenarios.length,id==='alinaMom'?8:7);
+  for(const scenario of [scenarios.length-2,scenarios.length-1]){
+   for(const role of ['vlad','alina'] as const)for(const choice of [0,1,2]){
+    const s=initialState();s.clock.minute=600;s.contactInbox=initialContactInbox();
+    const item={id:1,at:580,contact:id,channel:'sms',scenario,status:'new'} as const;
+    s.contactInbox.items[role].push(item);s.contactInbox.nextId=2;
+    assert.ok(validContactInbox(s.contactInbox));
+    const r=applyIncomingContact(s,role,{type:'contact_incoming_reply',id:1,choice});assert.ok(r.ok);
+    assert.equal(r.state.money,s.money);assert.deepEqual(r.state.relationship,s.relationship);
+    assert.deepEqual(r.state.closeContacts!.bonds[id][role==='vlad'?'alina':'vlad'],s.closeContacts!.bonds[id][role==='vlad'?'alina':'vlad']);
+    assert.ok(validContactInbox(r.state.contactInbox));
+    const branches=continuationContent(item);assert.equal(branches.length,3);
+    const continued=applyIncomingContact(r.state,role,{type:'contact_incoming_continue',id:1,choice:0});
+    assert.equal(continued.ok,choice!==2);
+    if(continued.ok){assert.ok(validContactInbox(continued.state.contactInbox));assert.equal(continued.state.money,s.money);}
+   }
+  }
+ }
 });

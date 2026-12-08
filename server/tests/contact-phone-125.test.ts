@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
-import {CONTACT_TOPICS,applyContactExchange,contactHistory,validContactMailbox,orderedContacts,CONTACT_HISTORY_LIMIT} from '../../src/shared/contactPhone125';
+import {CONTACT_TOPICS,VISIT_TOPICS,applyContactExchange,contactHistory,validContactMailbox,orderedContacts,CONTACT_HISTORY_LIMIT} from '../../src/shared/contactPhone125';
 import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
 import {phoneSearch} from '../../src/phoneLauncher';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -56,4 +56,14 @@ test('real socket command sends authored reply, authenticated role cannot be spo
  ws.send(JSON.stringify({type:'contact_exchange',contact:'alinaMom',channel:'sms',topic:'dog',role:'vlad'}));await snap;
  const s=openServerFiles(dir).load();assert.equal(contactHistory(s,'alina','alinaMom').length,1);assert.equal(contactHistory(s,'vlad','alinaMom').length,0);
  }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('corrected interests are authored for both conversation channels',()=>{
+ const expected={vityok:{phone:['life_problems','crazy_stories'],visit:['relationship_rant','absurd_evening']},vanya:{phone:['business_ideas','business_models'],visit:['profitable_business','side_business']}} as const;
+ for(const id of ['vityok','vanya'] as const){
+  for(const [topics,ids] of [[CONTACT_TOPICS[id],expected[id].phone],[VISIT_TOPICS[id],expected[id].visit]] as const){
+   for(const topicId of ids)assert.ok(topics.some(t=>t.id===topicId));
+   assert.ok(topics.every(t=>!/рыбал|рыбац|баскетбол|футбол|волейбол|спортивн|компьютер|проблемы с ПК/i.test([t.question,...t.replies].join(' '))));
+  }
+ }
 });
