@@ -1,7 +1,7 @@
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
-import {guestOuting,guestOutings,outingVisualPose,outingVenueGame,isOutingVenueAction} from '../shared/guestOutings125';
+import {guestOuting,guestOutings,outingSeat,outingVisualPose,outingVenueGame,isOutingVenueAction} from '../shared/guestOutings125';
 import {petGuestTarget} from '../shared/petGuest127';
 import type {GuestVisit} from '../shared/guestVisits125';
 import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resortRestOrder,RESORT_FLOAT_BREAKFAST,RESORT_WATER} from '../shared/resort';
@@ -4978,6 +4978,7 @@ export class World {
     }
 
     if(this.cameraQA&&this.household&&(this.place==='cafe'||this.place==='park'||this.place==='venue')&&['guest-outing','guest-outing-side'].includes(this.canvas.dataset.wallView??'')&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){const o=guestOuting(this.household),station=o&&o.place===this.place?stationById(o.place,o.station):undefined;if(station){const {x,z}=station.center;this.controls.target.set(x,.85,z+.40);if(station.id==='venue-bowling'){this.controls.target.set(x,.85,z+3.1);this.camera.position.set(x+4.1,3.8,z+5.4);}else if(this.canvas.dataset.wallView==='guest-outing-side'){this.controls.target.set(x,.84,z+(station.id==='venue-ufc'?.9:0));this.camera.position.set(x+3.5,2.1,z+.8);}else if(station.id==='park-badminton'){this.controls.target.set(x,.85,z);this.camera.position.set(x-4.9,5.4,z+.9);}else this.camera.position.set(x+(this.place==='cafe'?-2.4:2.4),2.95,z+(this.place==='cafe'?-2.65:2.65));this.camera.lookAt(this.controls.target);}}
+    if(this.cameraQA&&this.household&&this.canvas.dataset.wallView==='guest-company'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){const group=guestOutings(this.household).filter(g=>g.place===this.place);if(group.length===2){const [a,b]=group.map(g=>outingSeat(g).position),x=(a.x+b.x)/2,z=(a.z+b.z)/2,d=Math.hypot(a.x-b.x,a.z-b.z),zoom=Math.max(7,d*2.0);this.controls.target.set(x,.85,z);this.camera.position.set(x+zoom*.75,zoom*.76,z+zoom*.88);this.camera.lookAt(this.controls.target);}}
     if(this.cameraQA&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){
       const v=this.canvas.dataset.wallView;
       const view=this.place==='pub'?(v==='pub-overview'?{target:[0,.65,0],eye:[1.6,18.8,17.0]}:v==='pub-bar'?{target:[0,1.3,-3.9],eye:[1.3,4.9,10.5]}:v==='pub-company'?{target:[-3.12,.85,-.95],eye:[1.05,5.9,5.8]}:undefined):this.place==='district'&&v==='pub-exterior'?{target:[25.5,2.1,-4.65+DISTRICT_OFFSET_Z],eye:[16.5,6.7,-1.7+DISTRICT_OFFSET_Z]}:undefined;

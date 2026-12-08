@@ -4,7 +4,8 @@ import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
-import {PLACES} from '../src/shared/locations.ts';
+import {PLACES,floorFor,placeObstacles} from '../src/shared/locations.ts';
+import {pointIsClear} from '../src/game/navigation.ts';
 import {clockAt,gameMinutes} from '../src/shared/life.ts';
 import {applySocialPlan,advanceSocialPlan} from '../src/shared/socialPlans130.ts';
 import {advanceGuestOuting,guestOutings,outingSeat} from '../src/shared/guestOutings125.ts';
@@ -49,10 +50,10 @@ try{
   try{
    let s=initialState();s.clock.minute=900;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
    const r=applySocialPlan(s,role,{type:'social_pub_plan',place,contacts:ids,delay:30});assert.ok(r.ok);s=r.state;s.clock=clockAt(s.pubPlan.startAt);s.world.places[role]=place;advanceSocialPlan(s,[role]);
-   const guests=guestOutings(s);assert.equal(guests.length,2);s.clock=clockAt(Math.max(...guests.map(g=>g.arriveAt))+2);advanceGuestOuting(s,[role]);Object.assign(s.characters[role],outingSeat(guests[0]).approach,{pose:'idle'});
+   const guests=guestOutings(s);assert.equal(guests.length,2);s.clock=clockAt(Math.max(...guests.map(g=>g.arriveAt))+2);advanceGuestOuting(s,[role]);const [a,b]=guests.map(g=>outingSeat(g).position),mid={x:(a.x+b.x)/2,z:(a.z+b.z)/2},obs=placeObstacles(place),floor=floorFor(place);let spot;for(let r=0;r<=3&&!spot;r+=.2)for(let i=0;i<32&&!spot;i++){const p={x:mid.x+Math.cos(i*Math.PI/16)*r,z:mid.z+Math.sin(i*Math.PI/16)*r};if(pointIsClear(p,obs,floor)&&[a,b].every(g=>Math.hypot(p.x-g.x,p.z-g.z)>=.9&&Math.hypot(p.x-g.x,p.z-g.z)<=3.8))spot=p;}assert.ok(spot,'Clear host position for both guests');Object.assign(s.characters[role],spot,{pose:'idle'});
    openServerFiles(dir).save(s);server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:350}});
    p=await enter(server,role);await p.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA??'[]');return q.length===2&&q.every(g=>g.loaded&&g.visible&&g.position.every(Number.isFinite));},undefined,{timeout:60000});
-   await p.locator('#game-canvas').evaluate(e=>e.dataset.wallView='guest-outing');await p.waitForTimeout(500);await shot(p,place+'-guests');
+   for(let i=0;i<8;i++){const close=p.locator('.notice-close').first();if(!await close.isVisible())break;await close.evaluate(e=>e.click());}await p.locator('#game-canvas').evaluate(e=>e.dataset.wallView='guest-company');await p.waitForTimeout(500);await shot(p,place+'-guests');
    const panel=await contacts(p);assert.ok((await panel.textContent()).includes('Текущая встреча'));await shot(p,place+'-phone');
    console.log('GUESTS_'+place,await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestQA).map(g=>({contact:g.contact,position:g.position,seated:g.seated,visible:g.visible}))));
   }finally{await p?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
