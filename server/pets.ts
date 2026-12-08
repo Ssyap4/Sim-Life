@@ -1,5 +1,5 @@
 import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed,guestDogBathReady,planGuestDogBath,GUEST_DOG_BATH_MINUTES} from '../src/shared/guestVisits125';
-import {isGuestPetEvent,petGuestTarget,guestPetStyle} from '../src/shared/petGuest127';
+import {isGuestPetEvent,petGuestTarget,guestPetStyle,guestCatCallReady} from '../src/shared/petGuest127';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
@@ -792,6 +792,26 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
   }
 
 }
+/** Calling the cat does not force contact or interrupt other activities. */
+export function applyGuestCatCall(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
+ const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
+ if(!v||source.world.places[role]!=='home'||busy||petAway(source,'simba')||!guestCatCallReady(source,v.contact,at))return {ok:false,reason:'Симба сейчас не расположен к общению'};
+ const next=structuredClone(source),cat=next.pets.simba,ref={contact:v.contact,arrival:v.firstArrival??v.arriveAt},point=petGuestTarget(next,ref,at)!;
+ pausePetRoutine(next,'simba',at);
+ const nav=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR);
+ const dog=next.pets.verdell,other=dog.routine?.goal??dog.position,people=(['vlad','alina'] as const).filter(r=>next.world.places[r]==='home').map(r=>next.characters[r]);
+ const event=guestPetStyle('simba',v.contact),radius=event==='guestGreet'?1.55:2.35;
+ for(const offset of [0,.65,-.65,1.3,-1.3,Math.PI]){
+  const a=point.yaw+offset,goal={x:point.x+Math.sin(a)*radius,z:point.z+Math.cos(a)*radius};
+  if(!pointIsClear(goal,nav.obstacles,nav.floor)||Math.hypot(goal.x-other.x,goal.z-other.z)<.85||people.some(p=>Math.hypot(goal.x-p.x,goal.z-p.z)<.85)||Math.abs(goal.z-HOUSE_ENTRY.z)<1.15&&Math.abs(goal.x-HOUSE_ENTRY.x)<HOUSE_ENTRY.width/2+.5||guestVisits(next).items.some(g=>g.contact!==v.contact&&(()=>{const q=petGuestTarget(next,{contact:g.contact,arrival:g.firstArrival??g.arriveAt},at);return !!q&&Math.hypot(q.x-goal.x,q.z-goal.z)<.9;})()))continue;
+  const route=planPetRoute(cat.position,goal,nav);if(!route||!arrivesAt(route,goal)||route.path.length>60||routeLength(route)>10)continue;
+  const until=at+Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.simba)+12;if(until>=point.endAt)continue;
+  cat.routine={kind:'event',target:0,startedAt:at,until,goal,route,event,guestInterest:ref};cat.lastEventAt=at;next.revision++;
+  return {ok:true,state:next,message:event==='guestGreet'?'Симба решил подойти к гостю':'Симба решил понаблюдать за гостем издалека'};
+ }
+ return {ok:false,reason:'Симба пока остаётся на своём месте'};
+}
+
 /** Manual owner-operated toys use real, obstacle-checked ground targets. */
 export function applyCatPlay(source:GameState,role:CharacterId,toyId:unknown,direction:unknown,now=gameMinutes(source.clock)):PetResult{
  const toy=toyProduct(toyId),cat=source.pets.simba,owner=source.characters[role];

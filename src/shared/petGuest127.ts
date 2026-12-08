@@ -21,3 +21,9 @@ export function guestPetStyle(id:PetId,contact:CloseContactId){
  const style=GUEST_PET_STYLE[contact];
  return id==='verdell'?style.dog==='greet'?'guestGreet':'guestWatch':style.cat==='near'?'guestGreet':'guestWatch';
 }
+
+export function guestCatCallReady(s:GameState,contact:CloseContactId,at:number){
+ const cat=s.pets.simba,v=s.guestVisits?.items.find(v=>v.contact===contact);
+ if(!v||!petGuestTarget(s,{contact,arrival:v.firstArrival??v.arriveAt},at))return false;
+ return cat.satiety>=55&&cat.energy>=65&&cat.bladder>=70&&at-(cat.lastEventAt??-180)>=90&&(!cat.routine||cat.routine.kind==='wander')&&!cat.furnitureYield;
+}

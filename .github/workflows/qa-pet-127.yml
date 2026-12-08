@@ -4,6 +4,7 @@ on:
     branches: [feat/food-pets-127]
     paths:
       - 'server/pets.ts'
+      - 'server/server.ts'
       - 'server/tests/pet-guest-127.test.ts'
       - 'src/shared/petGuest127.ts'
       - 'src/game/PetActor.ts'

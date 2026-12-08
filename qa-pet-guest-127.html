@@ -45,7 +45,7 @@ for(const [contact,action] of [['kuzya','pet'],['alisa','pet'],['vanya','treat']
  const called=applyGuestDogCall(s,'vlad',contact);if(!called.ok)throw Error(called.reason);s=called.state;
  const r=s.pets.verdell.routine,goal=r.goal;const at=r.until-25;s.clock=clockAt(at);runPetRoutines(s,0,at,new Set(['simba']),()=>.99);
  const care=action==='pet'?applyGuestDogCare(s,'vlad',contact,'pet'):applyGuestDogTreat(s,'vlad',contact);if(!care.ok)throw Error(care.reason);s=care.state;v=s.guestVisits.items[0];
- const dog=new PetActor('verdell');scene.add(dog.root);dog.root.position.set(goal.x,0,goal.z);dog.faceGuestCare(action==='pet'?-Math.PI/2:Math.PI);
+ const dog=new PetActor('verdell');scene.add(dog.root);dog.root.position.set(goal.x,0,goal.z);dog.followRoute([],'come',Math.PI);dog.faceGuestCare(action==='pet'?-Math.PI/2:Math.PI);
  for(let i=0;i<120;i++)dog.update(1/60);
  const point=action==='pet'?dog.guestCoatContact(new THREE.Vector3(),0):dog.muzzleContact(new THREE.Vector3());
  const contacts={coat:action==='pet'?point:undefined,muzzle:action==='treat'?point:undefined};
@@ -53,7 +53,7 @@ for(const [contact,action] of [['kuzya','pet'],['alisa','pet'],['vanya','treat']
  people.updateGuests(at+2,[v],contacts);const info=people.guestTelemetry([v])[0];if(!info.loaded||!Number.isFinite(info.handGap))throw Error('Missing care contact '+contact);
  console.log('CARE127',contact,action,info.handGap,info.footHeights);
  const pos=v.dogMeet.route.path.at(-1),mid=new THREE.Vector3((goal.x+pos.x)/2,.48,(goal.z+pos.z)/2);
- camera.position.copy(mid).add(new THREE.Vector3(2.4,1.9,3.8));camera.lookAt(mid);renderer.render(scene,camera);
+ camera.position.copy(mid).add(new THREE.Vector3(-3.8,1.9,2.4));camera.lookAt(mid);renderer.render(scene,camera);
  const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=contact+' · '+action+' · gap '+info.handGap.toFixed(3)+' m';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();dog.root.removeFromParent();
 }
 document.body.dataset.ready='true';

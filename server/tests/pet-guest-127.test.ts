@@ -88,3 +88,18 @@ test('all seven friends can call, pet and treat Verdell once per visit, without 
   const dir=mkdtempSync(join(tmpdir(),'friend-care127-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().guestVisits,s.guestVisits);assert.equal(f.load().pets.verdell.routine?.guestCaller,contact);}finally{rmSync(dir,{recursive:true,force:true});}
  }
 });
+
+test('guest cat call respects personality and needs and cannot be spammed',async()=>{
+ const {applyGuestCatCall}=await import('../pets');
+ for(const contact of CLOSE_CONTACT_IDS){
+  const {state:s,pet,at}=fixture('simba',contact);delete pet.routine;delete pet.lastEventAt;
+  const before=structuredClone(s),r=applyGuestCatCall(s,'vlad',contact);assert.ok(r.ok,contact+' '+(!r.ok?r.reason:''));
+  assert.deepEqual(s,before);const p=r.state.pets.simba,ref=p.routine!.guestInterest!;
+  assert.equal(ref.contact,contact);assert.equal(p.routine!.event,guestPetStyle('simba',contact));
+  assert.equal(applyGuestCatCall(r.state,'vlad',contact).ok,false);
+  assert.equal(applyGuestCatCall(s,'vlad',contact,true).ok,false);
+  const hungry=structuredClone(s);hungry.pets.simba.satiety=10;assert.equal(applyGuestCatCall(hungry,'vlad',contact).ok,false);
+  r.state.guestVisits!.items[0].phase='leaving';runPetRoutines(r.state,0,at+1,new Set<PetId>(['verdell']),()=>.99);
+  assert.ok(!p.routine?.guestInterest);assert.equal(p.bond,pet.bond);assert.equal(p.happiness,pet.happiness);
+ }
+});
