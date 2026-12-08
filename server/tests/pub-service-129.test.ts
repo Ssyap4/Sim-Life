@@ -1,0 +1,49 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState,type CharacterId,type GameState} from '../../src/shared/protocol';
+import {applyWorld} from '../locations';
+import {advancePub,pubSeated,pubResidentSeat,validPub} from '../../src/shared/pubService129';
+import {PUB_BEERS,PUB_FOOD} from '../../src/shared/pub129';
+import {clockAt,gameMinutes} from '../../src/shared/life';
+import {openServerFiles} from '../storage';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';import {tmpdir} from 'node:os';
+function apply(s:GameState,role:CharacterId,c:Record<string,unknown>){const r=applyWorld(s,role,{sequence:s.world.sequence[role],...c});assert.ok(r.ok,r.ok?'':r.reason);return r.state;}
+function seated(){let s=initialState();s.clock.minute=900;s.money=100000;for(const role of ['vlad','alina'] as const){s.world.places[role]='pub';Object.assign(s.characters[role],pubResidentSeat('pub-company-left',role).approach,{pose:'idle'});s=apply(s,role,{type:'pub_sit',table:'pub-company-left'});}return s;}
+test('both residents occupy independent seats; ordering is confirmed, charged exactly once and persisted',()=>{
+ let s=seated();assert.notEqual(s.pub!.seats.vlad!.seat,s.pub!.seats.alina!.seat);assert.ok(validPub(s.pub));const before=structuredClone(s),seq=s.world.sequence.vlad;
+ assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:1,sequence:seq}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'snackBoard',confirmedPrice:PUB_FOOD.snackBoard.price,sequence:seq}).ok,false);
+ s=apply(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:PUB_BEERS.pils.price});assert.equal(s.money,before.money-PUB_BEERS.pils.price);
+ assert.deepEqual(s.pub!.seats.alina,before.pub!.seats.alina);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:PUB_BEERS.pils.price,sequence:seq}).ok,false);
+ assert.deepEqual(before.characters,s.characters);
+ const id=s.pub!.seats.vlad!.orders[0].id;
+ assert.equal(applyWorld(s,'alina',{type:'pub_consume',id,sequence:s.world.sequence.alina}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_consume',id,sequence:s.world.sequence.vlad}).ok,false);
+ assert.ok(validPub(s.pub));
+ const dir=mkdtempSync(join(tmpdir(),'pub129-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().pub,s.pub);}finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('ready order must be started, completes only while seated online; no second charge or double reward',()=>{
+ let s=seated();s.characters.vlad.hunger=20;s=apply(s,'vlad',{type:'pub_order',item:'burger',confirmedPrice:PUB_FOOD.burger.price});const o=s.pub!.seats.vlad!.orders[0],balance=s.money;
+ s.clock=clockAt(o.readyAt);advancePub(s,['vlad']);assert.equal(s.characters.vlad.hunger,20);
+ s=apply(s,'vlad',{type:'pub_consume',id:o.id});const until=s.pub!.seats.vlad!.orders[0].until!;
+ s.clock=clockAt(until);advancePub(s,[]);assert.equal(s.characters.vlad.hunger,20);
+ advancePub(s,['vlad']);assert.equal(s.characters.vlad.hunger,85);assert.equal(s.money,balance);assert.equal(s.pub!.seats.vlad!.orders.length,0);
+ advancePub(s,['vlad']);assert.equal(s.characters.vlad.hunger,85);assert.ok(validPub(s.pub));
+});
+test('shared daily alcohol cap includes pending orders; leaving with unpaid-in-time courses needs confirmation',()=>{
+ let s=seated();s.dailyAlcohol={vlad:{day:s.clock.day,count:2}};
+ s=apply(s,'vlad',{type:'pub_order',item:'pils',confirmedPrice:PUB_BEERS.pils.price});
+ assert.equal(applyWorld(s,'vlad',{type:'pub_order',item:'stout',confirmedPrice:PUB_BEERS.stout.price,sequence:s.world.sequence.vlad}).ok,false);
+ s=apply(s,'vlad',{type:'pub_order',item:'zero',confirmedPrice:PUB_BEERS.zero.price});
+ assert.equal(applyWorld(s,'vlad',{type:'pub_leave',sequence:s.world.sequence.vlad}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{type:'walk',place:'pub',x:0,z:0}).ok,false);
+ s=apply(s,'vlad',{type:'pub_leave',confirmed:true});assert.equal(pubSeated(s,'vlad'),undefined);assert.ok(pubSeated(s,'alina'));assert.equal(s.dailyAlcohol!.vlad!.count,2);
+});
+test('remote and closed venue seating rejected; invalid state fields rejected',()=>{
+ const s=initialState();assert.equal(applyWorld(s,'vlad',{type:'pub_sit',table:'pub-pair-left',sequence:0}).ok,false);
+ let a=seated();a.clock.minute=200;assert.equal(applyWorld(a,'vlad',{type:'pub_order',item:'water',confirmedPrice:180,sequence:a.world.sequence.vlad}).ok,false);
+ const bad=structuredClone(a.pub!);bad.seats.vlad!.seat=99;assert.equal(validPub(bad),false);
+ assert.ok(gameMinutes(a.clock)>=0);
+});

@@ -1,4 +1,5 @@
-import {PUB_BEERS,PUB_FOOD,PUB_WATER,PUB_TABLES,isPubTable} from './shared/pub129';
+import {pubSeated,pubOrderDenial,pubOpen,type PubMenuId} from './shared/pubService129';
+import {PUB_BEERS,PUB_FOOD,PUB_WATER,PUB_TABLES,isPubTable,pubItem} from './shared/pub129';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import {GROVE_GOODS,MUSHROOMS,MUSHROOM_IDS,emptyGrove,grovePurchaseDenial,groveRecipeDenial,type GroveGood} from './shared/lakeGrove';
 import {SEA_ACTIONS,SEA_COTTAGE_PRICE,seaEntryPrice,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
@@ -98,6 +99,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let pendingMarketProduct:string|undefined;let trolleyMode=false;
   let marketFilter:'all'|'favorites'|'needed'='all';let marketSearch='';let marketKey='';
   const cafeDrinkAction=(item:CafeItem)=>['drinks','wine'].includes(CAFE_MENU[item].group)?'Выпить напиток':'Съесть блюдо';
+  let pubChoice:PubMenuId|undefined;let pubLeaveConfirm=false;
   let cafeChoice: CafeItem | null = null;
   let cafeDraft:CafeItem[]=[];
   let cafeTopicsOpen=false;
@@ -123,7 +125,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const showCart = (product?:string) => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0),current??undefined,product,list());
 
   function close() {
-    cancelWellnessPurchase();
+    cancelWellnessPurchase();pubChoice=undefined;pubLeaveConfirm=false;
     salonKey='';devStudioKey='';studioNameDraft=undefined;salonSearch='';salonPage=0;portfolioSearch='';portfolioPage=0;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'||current?.action.kind==='wardrobe'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
@@ -1285,8 +1287,22 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(row);
       }
     } else if (kind === 'pub') {
-      options.append(element('strong','',isPubTable(station.id)?PUB_TABLES[station.id].capacity+' места · '+PUB_TABLES[station.id].name:'Пивная стойка'),element('small','','Меню паба · предварительный каталог, обслуживание ещё подключается.'));
-      for(const [label,items] of [['Разливное пиво',Object.values(PUB_BEERS)],['Закуски и горячее',Object.values(PUB_FOOD)],['Вода',[PUB_WATER]]] as const){const section=document.createElement('details');const summary=document.createElement('summary');summary.textContent=label;section.append(summary);for(const item of items){const row=element('div','',item.name+' · '+formatRub(item.price)+('ml' in item?' · '+item.ml+' мл · '+item.abv.toFixed(1)+'%':' · '+item.grams+' г'));section.append(row);if('description' in item)section.append(element('small','',item.description));}options.append(section);}
+      const visit=pubSeated(place,role),other=pubSeated(place,role==='vlad'?'alina':'vlad'),seated=visit?.table===station.id;
+      const seq=place.world.sequence[role];const atPub=(place.clock.day-1)*1440+place.clock.minute;
+      options.append(element('strong','',isPubTable(station.id)?PUB_TABLES[station.id].capacity+' места · '+PUB_TABLES[station.id].name:'Пивная стойка'),element('small','','Паб открыт с 12:00 до 00:00. Заказ подаётся к вашему столику.'));
+      if(isPubTable(station.id)&&!seated){const table=station.id;const b=button('Занять место',()=>transaction({type:'pub_sit',table,sequence:seq}),pending!==null||!pubOpen(place));b.dataset.pubSit='';options.append(b);}
+      if(seated&&visit){
+        options.append(element('small','',other?.table===visit.table?'Влад и Алина за одним столом':'Официант: Добро пожаловать!'));
+        for(const o of visit.orders){const item=pubItem(o.item)!;const row=element('div','salon-case');row.append(element('strong','',item.name),element('small','',o.until!==undefined?'За столом · осталось '+Math.max(0,o.until-atPub)+' мин':o.readyAt>atPub?'Готовится · '+(o.readyAt-atPub)+' мин':'Подано к столу'));
+          if(o.startedAt===undefined){const b=button('ml' in item?'Выпить':'Поесть',()=>transaction({type:'pub_consume',id:o.id,sequence:seq}),pending!==null||o.readyAt>atPub||visit.orders.some(x=>x.startedAt!==undefined));b.dataset.pubConsume=String(o.id);row.append(b);}options.append(row);}
+        if(pubLeaveConfirm){options.append(element('small','','Незаконченные блюда и напитки останутся в пабе, возврата оплаты нет.'),button('Подтвердить уход',()=>{pubLeaveConfirm=false;transaction({type:'pub_leave',sequence:seq,confirmed:true});},pending!==null),button('Остаться',()=>{pubLeaveConfirm=false;draw();}));}
+        else options.append(button('Встать из-за стола',()=>{if(visit.orders.length){pubLeaveConfirm=true;draw();}else transaction({type:'pub_leave',sequence:seq});},pending!==null));
+      }
+      if(pubChoice&&seated){const id=pubChoice,item=pubItem(id)!;options.append(element('strong','',item.name+' · '+formatRub(item.price)),button('Подтвердить заказ · '+formatRub(item.price),()=>{pubChoice=undefined;transaction({type:'pub_order',item:id,confirmedPrice:item.price,sequence:seq});},pending!==null||!!pubOrderDenial(place,role,id)),button('Назад к меню',()=>{pubChoice=undefined;draw();}));}
+      else for(const [label,items] of [['Разливное пиво',Object.entries(PUB_BEERS)],['Закуски и горячее',Object.entries(PUB_FOOD)],['Вода',[['water',PUB_WATER]]]] as const){const section=element('details','salon-case');section.dataset.locationSection=label;section.open=openSections.has(station.id+':'+label);section.append(element('summary','',label));
+        for(const [key,item] of items){const id=key as PubMenuId;const detail=item.name+' · '+formatRub(item.price)+('ml' in item?' · '+item.ml+' мл · '+item.abv.toFixed(1)+'%':' · '+item.grams+' г');const reason=pubOrderDenial(place,role,id);const b=button(detail,()=>{pubChoice=id;draw();},!seated||pending!==null||!!reason);b.dataset.pubItem=id;section.append(b);if('description' in item)section.append(element('small','',item.description));if(seated&&reason)section.append(element('small','',reason));}
+        options.append(section);
+      }
     } else if (kind === 'terminal' || kind === 'pickup') {
       const order = place.world.cafe[role];
       if (order?.table) options.append(element('small','','Ваш заказ подадут прямо к столику.'));

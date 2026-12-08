@@ -17,6 +17,7 @@ const profiles:Partial<Record<PlaceId,Profile>>={
 type LightProfile=Pick<Profile,'warm'|'floor'|'key'|'fill'>;
 /** Enclosed venues reuse the two global shadowless lights, without new geometry or point lights. */
 const venueProfiles:Partial<Record<PlaceId,LightProfile>>={
+ pub:{warm:0xffe6c6,floor:0xc2a78a,key:1.75,fill:1.55},
  fitness:{warm:0xf5f8ff,floor:0xa9b8bf,key:1.85,fill:1.68},
  clinic:{warm:0xfff8ef,floor:0xb8c6c4,key:1.80,fill:1.60},
  grooming:{warm:0xffead9,floor:0xbca99a,key:1.72,fill:1.52},

@@ -1,3 +1,4 @@
+import {buildPubWaiter} from './PubWaiter129';
 import {PUB_TABLES,pubSeats,isPubTable,PUB_TABLE_TOP,PUB_SEAT_TOP} from '../shared/pub129';
 import {buildImpulseDemos} from './ImpulseDemo107';
 import {impulseTV,IMPULSE_TV_MODELS} from './ImpulseShowroom107';
@@ -942,6 +943,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     const cashier=marketCashier(resources,{title:'Консультант',color:0x9d713e,shirt:0xf2eee6,animated:true});cashier.position.set(3.65,0,.48);root.add(cashier);
     animateCafe=(seconds)=>{const motion=cashier.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.y=Math.sin(seconds*.48)*.13;motion.arms.forEach((a,i)=>a.rotation.x=Math.sin(seconds*.7+i)*.055);};
   } else if(place==='pub'){
+    const waiter=buildPubWaiter(root);disposeSalon=waiter.dispose;animateCafe=seconds=>{waiter.update(seconds,root.userData.pubHousehold);root.userData.pubWaiterQA=waiter.snapshot();};
     shape(floor,[12.3,.40,10.3],[0,-.23,0],0x554331,softCube,true);
     shape(floor,[12,.06,10],[0,-.031,0],0x75563b,cube);
     for(let i=0;i<30;i++)for(let j=0;j<5;j++)shape(floor,[.397,.012,1.99],[-5.8+i*.4,.003,-4+j*2], [0x77583e,0x856147,0x6c513b,0x906a48][(i+j*3)%4],cube);

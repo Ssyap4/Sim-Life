@@ -1,3 +1,5 @@
+import {pubSeated,pubResidentSeat} from '../shared/pubService129';
+import {PUB_SEAT_TOP} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
 import {guestOuting,outingVisualPose,outingVenueGame,isOutingVenueAction} from '../shared/guestOutings125';
 import {petGuestTarget} from '../shared/petGuest127';
@@ -1213,6 +1215,7 @@ export class World {
     }
     if (safe) this.actors[id].root.position.set(safe.x, 0, safe.z);
     if (this.place !== 'home') {
+      if(this.place==='pub'&&pose==='sit'&&this.household){const visit=pubSeated(this.household,id);if(visit){const seat=pubResidentSeat(visit.table,id);this.actors[id].setSpaSeat(seat.x,seat.z,PUB_SEAT_TOP,seat.yaw);return;}}
       const seat = [...(this.place==='district'?this.district?.entries.keys()??[]:this.remote?.stations.keys()??[])].map(key => stationById(this.place, key)!)
         .find(s => {
           const point = approachFor(s, id);
@@ -3670,7 +3673,7 @@ export class World {
             this.restoreCharacter(id,bed.bed.approach.x,bed.bed.approach.z,'sleep',bed.bed.id);
           }else this.restoreCharacter(id,resident.x,resident.z,'idle');
         }
-      } else if (!away && !sleep && (reset || changed || appeared || wasSleeping || (place==='cafe'&&state.characters[id].pose==='sit'&&previous?.characters[id].pose!=='sit')||(place==='home'&&previous?.characters[id].pose==='sleep'&&state.characters[id].pose!=='sleep'))) {
+      } else if (!away && !sleep && (reset || changed || appeared || wasSleeping || ((place==='cafe'||place==='pub')&&state.characters[id].pose==='sit'&&previous?.characters[id].pose!=='sit')||(place==='pub'&&previous?.characters[id].pose==='sit'&&state.characters[id].pose!=='sit')||(place==='home'&&previous?.characters[id].pose==='sleep'&&state.characters[id].pose!=='sleep'))) {
         const resident = state.characters[id];
         this.restoreCharacter(id, resident.x, resident.z, resident.pose);
       }
@@ -5095,6 +5098,7 @@ export class World {
     if(this.place==='market'&&this.remote){const data=this.remote.root.userData;data.marketMinute=this.household?clockMinutes(this.household.clock):720;data.marketPeople=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible).flatMap(r=>{const a=this.actors[r],p=a.root.position,goal=a.walkingDestination();return [{x:p.x,z:p.z},...(goal?[goal]:[])];});const outing=this.household?guestOuting(this.household):undefined;if(outing?.place==='venue'){const p=outingVisualPose(outing,this.neighborMinute);if(p)data.arenaPeople.push({x:p.x,z:p.z});}}
     if(this.place==='venue'&&this.remote){const data=this.remote.root.userData;data.arenaMinute=this.household?clockMinutes(this.household.clock):720;data.arenaPeople=(['vlad','alina'] as const).filter(r=>this.actors[r].root.visible).flatMap(r=>{const a=this.actors[r],p=a.root.position,goal=a.walkingDestination();return [{x:p.x,z:p.z},...(goal?[goal]:[])];});}
     if(this.place==='work-clinic'&&this.remote){this.remote.root.userData.healthVetVisit=!!this.household?.world.vetVisit;this.remote.root.userData.healthPetReady=this.vetTable?.phase==='exam';}
+    if(this.place==='pub'&&this.remote&&this.household)this.remote.root.userData.pubHousehold=this.household;
     this.remote?.animate?.(this.visualSeconds);
     if(this.place==='cafe'&&this.remote&&this.household)this.syncCafeServings(this.household);
     if(this.place==='fitness'&&this.remote){

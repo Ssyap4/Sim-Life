@@ -1,4 +1,4 @@
-import {PUB_NAME,PUB_FLOOR,PUB_TABLES,PUB_TABLE_IDS,PUB_BAR} from './pub129';
+import {PUB_NAME,PUB_FLOOR,PUB_TABLES,PUB_TABLE_IDS,PUB_BAR,pubSeats,isPubTable} from './pub129';
 import {SEA_FLOOR, SEA_SITES, SEA_WALLS, seaApproach, seaStation, type SeaFacility} from './seaBreeze';
 import {ARENA_ZONES,ARENA_ZONE_IDS} from './arena105';
 import {SNOW_FLOOR,SNOW_LAYOUT,SNOW_ICE,snowStation,type SnowFacility} from './snowValley';
@@ -468,7 +468,7 @@ export const stationById = (place: PlaceId, id: unknown) => STATIONS[place].find
 export function approachFor(station: Station, role: CharacterId): Point {
   if (station.action.kind === 'education' && station.action.room !== 'reception')
     return { x: station.approach.x + (role === 'vlad' ? -.63 : .63), z: station.approach.z + .35 };
-  if(station.action.kind==='pub'&&station.action.facility==='table')return {x:station.center.x+(station.width>2?(role==='vlad'?-.82:.82):0),z:station.center.z+station.depth/2+.93};
+  if(station.action.kind==='pub'&&isPubTable(station.id))return pubSeats(station.id)[station.width>2?(role==='vlad'?3:5):(role==='vlad'?1:0)].approach;
   if(station.action.kind==='arena-preview')return {x:station.approach.x+(role==='vlad'?-1:1)*(station.action.zone==='archery'?2.30:station.action.zone==='dance'?1.65:station.action.zone==='gladiator'?1.40:1.03),z:station.approach.z};
   if(station.action.kind==='venue'&&station.action.facility!=='reception'){
     const {x,z}=station.center,side=role==='vlad'?-1:1;
@@ -643,6 +643,7 @@ export function initialWorld(): WorldState {
 }
 export type LocalActivity = import('./seaBreeze').SeaAction | import('./snowValley').SnowAction | import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | import('./fitness').FitnessCoachStage | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'guestVenueHockey' | 'guestVenueBilliards' | 'guestVenueBowling' | 'guestVenueUno' | 'guestVenueJenga' | 'guestVenueUfc' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
 export type WorldCommand =
+  | import('./pubService129').PubCommand
   | import('./seaBreeze').SeaCommand
   | import('./garden').GardenCommand
   | import('./homeConsumables').HomeConsumableCommand

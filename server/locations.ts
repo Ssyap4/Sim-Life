@@ -1,3 +1,4 @@
+import {applyPub,clearPubSeat} from '../src/shared/pubService129';
 import {outingHockeyReady,outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
 import {outingSeatReserved} from '../src/shared/guestOutings125';
@@ -177,13 +178,15 @@ import {orderCleaning} from '../src/shared/cleaning';
 export const worldMessages = new Set(['cleaning_order','salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
   'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'sea_rent','snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
-  'ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
+  'pub_sit','pub_order','pub_consume','pub_leave','ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
 ]);
 
 export function applyWorld(source: GameState, role: CharacterId, command: Record<string, unknown>, neighborOnline = false): Result {
   if (source.activeShifts[role]) return fail('Сначала закончи смену');
   const career = source.careers.residents[role].shift;
   if (career && (command.type !== 'walk' || career.task && career.task.phase !== 'new')) return fail('Сейчас выполняется рабочее поручение');
+  if(typeof command.type==='string'&&['pub_sit','pub_order','pub_consume','pub_leave'].includes(command.type))return applyPub(source,role,command);
+  if(source.pub?.seats[role]&&['walk','approach','travel','car_travel'].includes(String(command.type))){const v=source.pub.seats[role]!;if(command.type==='approach'&&command.place==='pub'&&command.station===v.table)return {ok:true,state:source,message:'',path:[],station:v.table};if(v.orders.length)return fail('Сначала завершите заказ или подтвердите уход из-за стола');source=structuredClone(source);clearPubSeat(source,role);source.characters[role].pose='idle';}
   const place = source.world.places[role];
   const neighbor = role === 'vlad' ? 'alina' : 'vlad';
   const neighborAt = (location: typeof place) => neighborOnline && source.world.places[neighbor] === location &&
