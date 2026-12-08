@@ -13,7 +13,8 @@ import {guestLikesDice,guestDiceActive,guestDiceRolling,guestDiceReady,guestDice
 import {contactLoan,isLoanContact,LOAN_TERMS} from './shared/closeContacts125';
 import {formatRub} from './shared/economy';
 import {contactProfile,initialCloseContacts,contactBondLabel,type CloseContactId} from './shared/closeContacts125';
-import {topicsForContact,contactHistory,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
+import {outgoingFollowups} from './shared/contactFollowups128';
+import {topicsForContact,contactHistory,pendingOutgoingFollowup,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
 import {contactInbox,incomingContent,continuationContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
 import {clockAt,clockLabel,gameMinutes} from './shared/life';
@@ -110,7 +111,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const lastReceived=received.at(-1);
    const continued=!pending&&lastReceived?.status==='answered'&&lastReceived.choice!==2&&lastReceived.continuation===undefined?lastReceived:undefined;
    const timeline=[...entries.map(e=>({at:e.at,kind:'out' as const,e})),...received.map(e=>({at:e.at,kind:'in' as const,e}))].sort((a,b)=>Number(a.kind==='in'&&a.e.id===pending?.id)-Number(b.kind==='in'&&b.e.id===pending?.id)||a.at-b.at);
-   for(const item of timeline){const e=item.e;if(item.kind==='out'){const out=item.e;history.append(el('div',out.question,'contact-bubble mine'),el('div',out.reply,'contact-bubble theirs'),el('small',clockLabel(clockAt(out.at)),'contact-time'));continue;}
+   for(const item of timeline){const e=item.e;if(item.kind==='out'){const out=item.e;history.append(el('div',out.question,'contact-bubble mine'),el('div',out.reply,'contact-bubble theirs'));if(out.followup)history.append(el('div',out.followup.question,'contact-bubble mine'),el('div',out.followup.reply,'contact-bubble theirs'));history.append(el('small',clockLabel(clockAt(out.at)),'contact-time'));continue;}
     const incoming=item.e,prompt=incomingContent(incoming);history.append(el('div',prompt.text,'contact-bubble theirs'),el('small',clockLabel(clockAt(e.at))+(incoming.status==='missed'?' · Пропущен':incoming.status==='new'?' · Новое':''),'contact-time'));
     if(incoming.status==='answered'&&incoming.choice!==undefined){const branch=prompt.branches[incoming.choice];history.append(el('div',branch[0],'contact-bubble mine'),el('div',branch[1],'contact-bubble theirs'));if(incoming.continuation!==undefined){const c=continuationContent(incoming)[incoming.continuation];history.append(el('div',c[0],'contact-bubble mine'),el('div',c[1],'contact-bubble theirs'));}}
     else if(incoming.status==='declined')history.append(el('small','Разговор завершён','contact-time'));
@@ -121,6 +122,9 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     const dismiss=button(channel==='call'?'Завершить разговор':'Оставить без ответа',()=>send({type:'contact_incoming_decline',id:pending.id}));dismiss.dataset.contactDecline='';card.append(dismiss);panel.append(card);
    }
    if(continued){const card=el('section','','contact-reply-card');card.append(el('strong','Продолжить разговор'));continuationContent(continued).forEach((b,i)=>{const option=button(b[0],()=>send({type:'contact_incoming_continue',id:continued.id,choice:i}));option.dataset.contactContinue=String(i);card.append(option);});panel.append(card);}
+   const followup=!pending&&!continued?pendingOutgoingFollowup(s,role,id,channel):undefined;
+   if(followup){const card=el('section','','contact-reply-card');card.dataset.outgoingFollowup=String(followup.id);card.append(el('strong','Продолжить тему'));
+    outgoingFollowups(id,followup.topic)!.forEach((branch,i)=>{const option=button(branch[0],()=>send({type:'contact_exchange_continue',contact:id,channel,id:followup.id,choice:i}));option.dataset.outgoingChoice=String(i);option.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));card.append(option);});panel.append(card);}
    panel.append(el('h4','О чём поговорим?'));
    const options=el('div','','contact-topics');
    for(const t of topicsForContact(id,channel)){const b=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id}));b.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));b.dataset.contactTopic=t.id;options.append(b);}

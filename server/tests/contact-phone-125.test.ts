@@ -54,7 +54,9 @@ test('real socket command sends authored reply, authenticated role cannot be spo
  try{await once(ws,'open');const ready=wait(ws,p=>p.type==='ready');ws.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));await ready;
  const snap=wait(ws,p=>p.type==='snapshot'&&contactHistory(p.state,'alina','alinaMom').length===1);
  ws.send(JSON.stringify({type:'contact_exchange',contact:'alinaMom',channel:'sms',topic:'dog',role:'vlad'}));await snap;
- const s=openServerFiles(dir).load();assert.equal(contactHistory(s,'alina','alinaMom').length,1);assert.equal(contactHistory(s,'vlad','alinaMom').length,0);
+ const follow=wait(ws,p=>p.type==='snapshot'&&!!contactHistory(p.state,'alina','alinaMom')[0]?.followup);
+ ws.send(JSON.stringify({type:'contact_exchange_continue',contact:'alinaMom',channel:'sms',id:1,choice:2,role:'vlad'}));await follow;
+ const s=openServerFiles(dir).load();assert.equal(contactHistory(s,'alina','alinaMom').length,1);assert.equal(contactHistory(s,'alina','alinaMom')[0].followup?.choice,2);assert.equal(contactHistory(s,'vlad','alinaMom').length,0);
  }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
 
