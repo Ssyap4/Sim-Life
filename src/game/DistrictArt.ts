@@ -258,7 +258,7 @@ export function buildDistrict(root:THREE.Group,resources:LocationResources) {
     root.add(building);
     return {id:districtStation(site.place),building,model,detail};
   });
-  const townscape=buildDistrictTownscape(resources);root.add(townscape.root);freezeLocalTransforms(townscape.root);
+  const townscape=buildDistrictTownscape(resources);root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{districtBays:townscape.root.userData.districtBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});
   const entries=new Map(facades.map(({id,building})=>[id,building]));
   const {minX,maxX,minZ,maxZ}=DISTRICT_WORLD_FLOOR;
   const bounds:XYZ[] = [[minX,0,minZ],[maxX,0,minZ],[minX,3,maxZ],[maxX,3,maxZ]];

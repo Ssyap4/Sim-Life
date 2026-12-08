@@ -68,6 +68,7 @@ import { cafeSeatAt, isCafeCoffee, isCafeWine, isCafeItem, STATIONS } from '../s
 import { HomeEffects } from './HomeEffects';
 import { buildFamilyCar } from './FamilyCarArt';
 import {PrivateParking132,type PrivateBays} from './PrivateParking132';
+import {StreetLife132,type StreetLane,type StreetWalk} from './StreetLife132';
 import {buildMiniCooper} from './MiniCooperArt';
 import {CarRideScene} from './CarRideScene';
 import type {CarRide} from '../shared/carRide';
@@ -296,6 +297,13 @@ export class World {
   private readonly sleepingOffline = new Set<CharacterId>();
   private familyCar!: THREE.Group;
   private readonly privateParking=new PrivateParking132();
+  private readonly streetLife=new StreetLife132();
+  private updateStreetParking(state:GameState){
+    const data=this.place==="district"?this.district?.root.userData:this.remote?.root.userData;
+    this.privateParking.update(this.scene,this.place,state,data?.privateBays as PrivateBays|undefined,Date.now(),data?.districtBays);
+    const lane=data?.streetLane as StreetLane|undefined,walk=data?.streetWalk as StreetWalk|undefined;
+    this.streetLife.update(this.scene,lane&&this.place==="district"?{...lane,z:lane.z+DISTRICT_OFFSET_Z}:lane,walk&&this.place==="district"?{...walk,z:walk.z+DISTRICT_OFFSET_Z}:walk,this.visualSeconds,state.clock.minute);
+  }
   private miniCar!: THREE.Group;
   private readonly rememberedBeds=new Map<CharacterId,SleepBedId>();
   private readonly homeLeisure = new Set<CharacterId>();
@@ -3619,7 +3627,7 @@ export class World {
     if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
     if(changed&&this.vetTable){const pet=this.pets[this.vetTable.pet];pet.setGroomingHeld(false);pet.stop();pet.root.position.y=0;this.vetTable=undefined;}
     if (changed) this.switchPlace(place);
-    this.privateParking.update(this.scene,place,state,this.remote?.root.userData.privateBays as PrivateBays|undefined);
+    this.updateStreetParking(state);
     if(place==='dev-studio'&&this.remote){this.remote.root.userData.devStudioName=state.flagship.vlad.studio?.name;this.remote.root.userData.devStudioEquipment=state.flagship.vlad.studio?.equipment;this.remote.root.userData.devStudioExpanded=state.flagship.vlad.studio?.expandedAt!==undefined;this.remote.root.userData.devStudioTeam=state.flagship.vlad.studio?.team;this.remote.root.userData.devStudioWorking=!!state.activeShifts.vlad?.flagship;}
     if(place==='salon'&&this.remote){this.remote.root.userData.salonOwned=!!state.salon?.owned;this.remote.root.userData.salonExpanded=salonExpanded(state.salon);this.remote.root.userData.salonStudioName=salonStudioName(state.salon);this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;this.remote.root.userData.salonDuty={administrator:salonStaffOnDuty(state.salon,'administrator',state.clock.day),assistant:salonStaffOnDuty(state.salon,'assistant',state.clock.day)};const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonPreload=b&&salonBookingActive(state)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:salonBefore(state,b.client)}:undefined;this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,profile:generatedSalonClient(state.salon?.generated,last.client),score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
@@ -4220,7 +4228,7 @@ export class World {
         return;
       }catch(error){console.warn('Car ride scene fallback',error);this.carRide=undefined;}
     }
-    if(this.household&&this.remote?.root.userData.privateBays)this.privateParking.update(this.scene,this.place,this.household,this.remote.root.userData.privateBays as PrivateBays);
+    if(this.household)this.updateStreetParking(this.household);
     this.visualSeconds += dt;
     if (this.viewport?.compact) {
       const nextQuality=this.adaptiveGraphics.update(qualitySample,this.graphics,this.quality,this.fittingStage?'fitting':this.place);
@@ -4982,6 +4990,11 @@ export class World {
     }
 
     if(this.cameraQA&&this.household&&(this.place==='cafe'||this.place==='park'||this.place==='venue')&&['guest-outing','guest-outing-side'].includes(this.canvas.dataset.wallView??'')&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){const o=guestOuting(this.household),station=o&&o.place===this.place?stationById(o.place,o.station):undefined;if(station){const {x,z}=station.center;this.controls.target.set(x,.85,z+.40);if(station.id==='venue-bowling'){this.controls.target.set(x,.85,z+3.1);this.camera.position.set(x+4.1,3.8,z+5.4);}else if(this.canvas.dataset.wallView==='guest-outing-side'){this.controls.target.set(x,.84,z+(station.id==='venue-ufc'?.9:0));this.camera.position.set(x+3.5,2.1,z+.8);}else if(station.id==='park-badminton'){this.controls.target.set(x,.85,z);this.camera.position.set(x-4.9,5.4,z+.9);}else this.camera.position.set(x+(this.place==='cafe'?-2.4:2.4),2.95,z+(this.place==='cafe'?-2.65:2.65));this.camera.lookAt(this.controls.target);}}
+    if(this.cameraQA&&new URLSearchParams(location.search).get('sideWallsQA')==='1'&&this.canvas.dataset.wallView==='street132'){
+      const data=this.place==='district'?this.district?.root.userData:this.remote?.root.userData;
+      const bay=this.place==='district'?data?.districtBays?.pub?.family:data?.privateBays?.family;
+      if(bay){const z=bay.z+(this.place==='district'?DISTRICT_OFFSET_Z:0);this.controls.target.set(bay.x,0,z);this.camera.position.set(bay.x+7,13,z+11);this.camera.lookAt(this.controls.target);}
+    }
     if(this.cameraQA&&this.canvas.dataset.wallView==='townscape-overview'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'&&(this.place==='district'||!!this.remote?.root.getObjectByName('Townscape 131 · decorative context'))){const f=floorFor(this.place),x=(f.minX+f.maxX)/2,z=(f.minZ+f.maxZ)/2,w=f.maxX-f.minX,zoom=this.place==='district'?78:Math.max(28,w*1.14);this.controls.target.set(x,0,z+2);this.camera.position.set(x+zoom*.27,zoom*.85,z+zoom*.88);this.camera.lookAt(this.controls.target);}
     if(this.cameraQA&&this.household&&this.canvas.dataset.wallView==='guest-company'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){const group=guestOutings(this.household).filter(g=>g.place===this.place);if(group.length===2){const [a,b]=group.map(g=>outingSeat(g).position),x=(a.x+b.x)/2,z=(a.z+b.z)/2,d=Math.hypot(a.x-b.x,a.z-b.z),zoom=Math.max(7,d*2.0);this.controls.target.set(x,.85,z);this.camera.position.set(x+zoom*.75,zoom*.76,z+zoom*.88);this.camera.lookAt(this.controls.target);}}
     if(this.cameraQA&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){

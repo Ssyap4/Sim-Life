@@ -58,6 +58,8 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  const s=new Street(resources),floor=floorFor(place),f=envelope?{minX:Math.min(floor.minX,envelope.minX),maxX:Math.max(floor.maxX,envelope.maxX),minZ:Math.min(floor.minZ,envelope.minZ),maxZ:Math.max(floor.maxZ,envelope.maxZ)}:floor;
  const cx=(f.minX+f.maxX)/2,cz=(f.minZ+f.maxZ)/2,w=f.maxX-f.minX,d=f.maxZ-f.minZ,front=f.maxZ+.55,back=f.minZ-.55,half=w/2+18,style=styles[place]??'mainstreet',green=style==='green',industrial=style==='industrial',commercial=style==='commercial'||style==='retail';
  s.root.userData.style=style;
+ s.root.userData.streetLane={x:cx,z:front+5.25,length:w+36,axis:"x"};
+ s.root.userData.streetWalk={x:cx-w/4-3,z:front+8.48,length:Math.max(7,w/2+6),axis:"x"};
  s.lawn(cx,cz,w+44,d+44,green?0x8ca577:grass,-.23);
  const exit=STATIONS[place].find(st=>st.action.kind==='door'&&st.action.destination==='district'),entryX=exit?.center.x??cx,sideX=cx+w/2+12;
  const count=place==='venue'?8:commercial?6:green?3:4,pw=count*2.8,driveX=cx+pw/2+1.6,parkZ=front+12.6;
@@ -103,10 +105,16 @@ export function buildDistrictTownscape(resources:LocationResources){
  const s=new Street(resources),f=DISTRICT_FLOOR;
  // Extend outside the real district only; no new walkable stations or obstacles.
  const z=(f.minZ+f.maxZ)/2;
- for(const side of [-1,1]){const edge=side*(f.maxX+1);s.lawn(edge+side*9,z,18,73,grass,-.25);s.sideRoad(edge+side*4,z,73);
+ for(const side of [-1,1]){const edge=side*(f.maxX+1);s.lawn(edge+side*11,z,22,73,grass,-.25);s.sideRoad(edge+side*4,z,73);
   for(let i=0;i<6;i++){s.lamp(edge+side*.65,-24+i*10);s.planter(edge+side*.75,-20+i*10,1.35);}
-  for(let i=0;i<5;i++){const bz=-22+i*12;s.building(edge+side*11,bz,7.8,8.2,3.7+(i%3)*.65,[0xb0a38f,0xa0aaa6,0xc1b59d][(i+(side===1?1:0))%3],i%2===0,-side*Math.PI/2);s.tree(edge+side*7,bz+5,3.1);}
+  for(let i=0;i<5;i++){const bz=-22+i*12;s.building(edge+side*14.5,bz,7.8,8.2,3.7+(i%3)*.65,[0xb0a38f,0xa0aaa6,0xc1b59d][(i+(side===1?1:0))%3],i%2===0,-side*Math.PI/2);s.tree(edge+side*12,bz+5,3.1);}
  }
+ const lots=[["pub",1,-1],["park",1,-13],["cafe",-1,0]] as const;
+ const districtBays:Record<string,{family:{x:number;z:number};mini:{x:number;z:number}}>= {};
+ for(const [place,side,pz] of lots){const x=side*(f.maxX+1+8.6);s.ground(x,pz,3.2,11.8,asphalt,-.12);s.ground(x-side*2.15,pz,2.4,11.8,asphalt,-.12);for(const dz of [-5.8,0,5.8])s.box(x,-.054,pz+dz,3.0,.018,.075,0xd8d5be);districtBays[place]={family:{x,z:pz-2.9},mini:{x,z:pz+2.9}};}
+ s.root.userData.districtBays=districtBays;
+ s.root.userData.streetLane={x:f.maxX+5,z,length:64,axis:"z"};
+ s.root.userData.streetWalk={x:-(f.maxX+1+7.65),z:-20,length:10,axis:"z"};
  s.lawn(0,f.maxZ+10,95,20,grass,-.24);s.road(0,f.maxZ+5,77,5.8,[-(f.maxX+5),f.maxX+5]);
  for(let i=0;i<6;i++)s.building(-25+i*10,f.maxZ+14,8,6,3.5+(i%2),[0xa6a99b,0xb7a695,0x97aaa6][i%3],i%3===0,Math.PI);
  return s.finish();
