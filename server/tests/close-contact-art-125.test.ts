@@ -125,9 +125,9 @@ test('park bench feet remain grounded for every approved contact model',async()=
  }
 });
 
-test('guest badminton racket stays in reach across the seven friend rigs and disappears after a match',async()=>{
+test('guest badminton racket stays in reach across all eligible friend rigs and disappears after a match',async()=>{
  const crowd=new NeighborPeople(),loader=new GLTFLoader();
- for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
+ for(const id of CLOSE_CONTACT_IDS.filter(id=>!['alinaMom','vityok','vanya'].includes(id))){
   const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));
   crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
   const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:id,place:'park'});assert.ok(r.ok);

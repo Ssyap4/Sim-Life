@@ -66,10 +66,12 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--output-dir',type=Path,required=True)
     parser.add_argument('--preview-dir',type=Path,required=True)
+    parser.add_argument('--only',choices=[id for id,_ in CONTACTS])
     args=parser.parse_args(sys.argv[sys.argv.index('--')+1:])
     args.output_dir.mkdir(parents=True,exist_ok=True)
     args.preview_dir.mkdir(parents=True,exist_ok=True)
     for index,(id,design) in enumerate(CONTACTS):
+        if args.only and id!=args.only: continue
         if id=='alinaMom':
             original=HERE.parent.parent/'src/assets/neighbors/neighbor-01.glb'
             assert hashlib.sha256(original.read_bytes()).hexdigest()=='99d12cfba7d61d19a431b7b8f12807e9f19ee6fbfedeea6189b0009b6f68ad67'
@@ -99,6 +101,9 @@ def main():
         height=model.portrait.height
         preview((args.preview_dir/(id+'-full.png')).resolve(),(0,0,height*.55),((5.5 if id=='vityok' else 2.1),-6,2.4),height*1.35)
         preview((args.preview_dir/(id+'-face.png')).resolve(),(0,0,height),(0,-5,height+.15),.62)
+        if id=='alisa':
+            for label,x in (('left',-3.5),('right',3.5)):
+                preview((args.preview_dir/(id+'-'+label+'.png')).resolve(),(0,0,height-.02),(x,-5,height+.03),.65)
         print('CONTACT_ART_OK',id,flush=True)
 
 if __name__=='__main__': main()

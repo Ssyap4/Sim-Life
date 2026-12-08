@@ -224,7 +224,21 @@ class IndividualPortrait(Portrait):
                 px=pin[0]+sin(a)*(.023*sin(t*pi)+offset*t)+wave*sin(12*t+a)*t
                 py=pin[1]-t*length
                 pz=pin[2]+cos(a)*.04*sin(t*pi)+wave*cos(t*9+a)*t
-                path.append(((px,py,pz),radius*(.50+.49*sin(pi*t)**.6)*(1-.54*t)+.002))
+                r=radius*(.50+.49*sin(pi*t)**.6)*(1-.54*t)+.002
+                # Alisa's fuller cheeks need a bespoke clearance envelope.
+                # Keep the original face, hairstyle, tips, pigments and rig.
+                if self.design.name=='Алиса' and mode=='waves':
+                    y=py-self.height
+                    # Evaluate the widest part touched by this whole strand,
+                    # not just its centre. Head and hair can move independently.
+                    if -.209-r<y<.12:
+                        samples=[max(-.209,min(.213,y+dy*r)) for dy in (-1,-.5,0,.5,1)]
+                        side=max(profile(self.widths,h)[0] for h in samples)
+                        strength=ramp(-.209-r,-.18,y)*(1-ramp(.075,.12,y))
+                        if abs(sin(a))>.55 and cos(a)>-.55:
+                            target=side+r+.013
+                            px=(1 if sin(a)>0 else -1)*max(abs(px),abs(px)+(target-abs(px))*strength)
+                path.append(((px,py,pz),r))
             mesh.cord(path,blend(base,light,.28+.14*sin(a*2)),skin('Hair','Head',.69),sides=7,thickness=.69)
         if mode in ('bob','waves','straight','ringlets'):
             length={'bob':.279,'waves':.503,'straight':.46,'ringlets':.332}[mode]

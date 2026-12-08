@@ -1,0 +1,22 @@
+name: Alisa hair clearance 128
+on:
+  push:
+    branches: [feat/friends-128]
+    paths: ['art/characters/neighbors.py','art/characters/close_contacts125.py','.github/workflows/qa-alisa-art-128.yml']
+permissions:
+  contents: read
+jobs:
+  sculpt:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends blender xvfb xauth python3-numpy
+      - run: xvfb-run -a blender --background --threads 2 --python-exit-code 1 --python art/characters/close_contacts125.py -- --only alisa --output-dir /tmp/alisa128/models --preview-dir /tmp/alisa128/previews
+      - run: test -s /tmp/alisa128/models/alisa.glb && test "$(find /tmp/alisa128/previews -name '*.png' | wc -l)" -eq 4
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: alisa-art-128
+          path: /tmp/alisa128
+          retention-days: 7
