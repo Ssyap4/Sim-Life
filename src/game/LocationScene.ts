@@ -1,3 +1,4 @@
+import {PUB_TABLES,pubSeats,isPubTable,PUB_TABLE_TOP,PUB_SEAT_TOP} from '../shared/pub129';
 import {buildImpulseDemos} from './ImpulseDemo107';
 import {impulseTV,IMPULSE_TV_MODELS} from './ImpulseShowroom107';
 import {buildMarketVisitors} from './MarketVisitors106';
@@ -940,6 +941,16 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     for(const x of [-3.75,0,3.75])shape(floor,[1.15,.009,.08],[x,.019,-1.50],0xb58a52,cube);
     const cashier=marketCashier(resources,{title:'Консультант',color:0x9d713e,shirt:0xf2eee6,animated:true});cashier.position.set(3.65,0,.48);root.add(cashier);
     animateCafe=(seconds)=>{const motion=cashier.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.y=Math.sin(seconds*.48)*.13;motion.arms.forEach((a,i)=>a.rotation.x=Math.sin(seconds*.7+i)*.055);};
+  } else if(place==='pub'){
+    shape(floor,[12.3,.40,10.3],[0,-.23,0],0x554331,softCube,true);
+    shape(floor,[12,.06,10],[0,-.031,0],0x75563b,cube);
+    for(let i=0;i<30;i++)for(let j=0;j<5;j++)shape(floor,[.397,.012,1.99],[-5.8+i*.4,.003,-4+j*2], [0x77583e,0x856147,0x6c513b,0x906a48][(i+j*3)%4],cube);
+    shape(floor,[12.2,2.93,.19],[0,1.46,-5.01],0x845d4c,cube);shape(floor,[.19,2.93,10.1],[-6.05,1.46,0],0x705043,cube);
+    for(const y of [.12,.78,2.80])shape(floor,[12,.10,.08],[0,y,-4.88],0x3e3027,cube);
+    for(let i=0;i<22;i++)for(let j=0;j<7;j++)shape(floor,[.51,.19,.035],[-5.76+i*.54+(j%2)*.14,.91+j*.22,-4.88], [0x906450,0x815747,0x9b6c56][(i+j)%3],cube);
+    sign(floor,'ХМЕЛЬ И СОЛОД',2.52,-4.83,4.6,0xf5dfb1,textures,materials);
+    for(const x of [-4.7,4.7]){shape(floor,[1.30,1.05,.10],[x,1.98,-4.78],0x314d41,cube);sign(floor,'CRAFT BEER',1.98,-4.71,1.2,0xf3d7a2,textures,materials);floor.children.at(-1)!.position.x=x;}
+    for(const [x,z] of [[-3.12,-.95],[3.12,-.95],[-3.12,2.75],[3.12,2.75]]){shape(floor,[.035,.72,.035],[x,2.63,z],0x372b23,drum);shape(floor,[.58,.22,.58],[x,2.24,z],0xa37c45,drum);shape(floor,[.48,.055,.48],[x,2.11,z],0xffe6b3,drum);}
   } else if (place === 'market') {
     buildMarket(floor, resources);
     const fallback=marketCashier(resources);root.add(fallback);
@@ -1057,7 +1068,12 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     const custom = place==='sea-breeze'&&station.action.kind==='sea-breeze'?seaPickGroup(station,resources):place==='snow-valley'&&station.action.kind==='snow-valley'?snowPickGroup(station,resources):place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place==='venue'&&station.action.kind==='arena-preview'?buildArenaWingZone(station.action.zone):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
         : place === 'education' ? educationStation(station, resources)
           : isCareerPlace(place)&&station.action.kind==='career' ? careerStation(station,careerAt(place),resources) : null;
-    const group = custom ?? buildStation(station, textures, materials);
+    let pub:THREE.Group|undefined;
+    if(place==='pub'&&station.action.kind==='pub'){pub=new THREE.Group();pub.position.set(station.center.x,0,station.center.z);pub.userData.station=station.id;
+      if(isPubTable(station.id)){const t=PUB_TABLES[station.id];shape(pub,[t.width,.085,t.depth],[0,PUB_TABLE_TOP-.0425,0],0x9a6b45,softCube,true);for(const x of [-t.width*.34,t.width*.34]){shape(pub,[.15,.72,.12],[x,.36,0],0x302822,cube);shape(pub,[.12,.06,t.depth*.75],[x,.04,0],0x302822,cube);}for(const seat of pubSeats(station.id)){const chair=new THREE.Group();chair.position.set(seat.x-t.x,0,seat.z-t.z);chair.rotation.y=seat.yaw;shape(chair,[.54,.09,.55],[0,PUB_SEAT_TOP-.045,0],0x355448,softCube,true);shape(chair,[.54,.47,.09],[0,.77,-.24],0x355448,softCube);for(const x of [-.21,.21])for(const z of [-.21,.21])shape(chair,[.06,.40,.06],[x,.20,z],0x3c2b21,cube);pub.add(chair);shape(pub,[.24,.006,.22],[seat.x-t.x,PUB_TABLE_TOP+.003,(seat.z-t.z)*.38],0xa38565,cube);}}
+      else{shape(pub,[station.width,.98,station.depth],[0,.49,0],0x3a493c,softCube,true);shape(pub,[station.width+.16,.11,station.depth+.16],[0,1.035,0],0x9c6e43,softCube);for(let i=0;i<10;i++){const x=-3.7+i*.82;shape(pub,[.065,.42,.065],[x,1.30,-.10],0xb8a17b,drum);shape(pub,[.22,.065,.09],[x,1.48,.01],0xb8a17b,cube);shape(pub,[.07,.15,.07],[x,1.59,-.10],0x392c22,drum);shape(pub,[.23,.08,.23],[x,1.17,.23],0xe2cdaa,drum);}for(let i=0;i<14;i++){shape(pub,[.14,.24,.14],[-3.7+i*.56,1.95,-.62],0x63725a,drum);}}
+      pub.traverse(o=>{if(o instanceof THREE.Mesh)o.userData.station=station.id;});batchRigidParts(pub);}
+    const group = pub ?? custom ?? buildStation(station, textures, materials);
     if(place==='resort'&&station.id==='resort-exit')sign(group,'ЛАЗУРНЫЙ БЕРЕГ',2.72,.17,2.8,0xf5ebda,textures,materials);
     if(place==='lake'&&station.id==='lake-rental')sign(group,'КЕМПИНГ И РЫБАЛКА',2.45,1.66,4.7,0xf5ebda,textures,materials);
     if(place==='lake'&&station.id==='lake-exit')sign(group,'ЛЕСНОЕ ОЗЕРО',2.53,.17,2.7,0xf5ebda,textures,materials);
@@ -1085,7 +1101,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   };
   // Large locations formerly walked the whole scene graph twice for the same bounds.
   const vertical = corners(new THREE.Box3().setFromObject(root));
-  const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
+  const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
   return {
     root, stations, horizontal, vertical, snowArt, seaArt,

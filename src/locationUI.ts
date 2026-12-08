@@ -1,3 +1,4 @@
+import {PUB_BEERS,PUB_FOOD,PUB_WATER,PUB_TABLES,isPubTable} from './shared/pub129';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import {GROVE_GOODS,MUSHROOMS,MUSHROOM_IDS,emptyGrove,grovePurchaseDenial,groveRecipeDenial,type GroveGood} from './shared/lakeGrove';
 import {SEA_ACTIONS,SEA_COTTAGE_PRICE,seaEntryPrice,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
@@ -1283,6 +1284,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           send({ type: 'delivery_claim', id: order.id }), order.readyAt > now));
         options.append(row);
       }
+    } else if (kind === 'pub') {
+      options.append(element('strong','',isPubTable(station.id)?PUB_TABLES[station.id].capacity+' места · '+PUB_TABLES[station.id].name:'Пивная стойка'),element('small','','Меню паба · предварительный каталог, обслуживание ещё подключается.'));
+      for(const [label,items] of [['Разливное пиво',Object.values(PUB_BEERS)],['Закуски и горячее',Object.values(PUB_FOOD)],['Вода',[PUB_WATER]]] as const){const section=document.createElement('details');const summary=document.createElement('summary');summary.textContent=label;section.append(summary);for(const item of items){const row=element('div','',item.name+' · '+formatRub(item.price)+('ml' in item?' · '+item.ml+' мл · '+item.abv.toFixed(1)+'%':' · '+item.grams+' г'));section.append(row);if('description' in item)section.append(element('small','',item.description));}options.append(section);}
     } else if (kind === 'terminal' || kind === 'pickup') {
       const order = place.world.cafe[role];
       if (order?.table) options.append(element('small','','Ваш заказ подадут прямо к столику.'));

@@ -4972,6 +4972,11 @@ export class World {
     }
 
     if(this.cameraQA&&this.household&&(this.place==='cafe'||this.place==='park'||this.place==='venue')&&['guest-outing','guest-outing-side'].includes(this.canvas.dataset.wallView??'')&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){const o=guestOuting(this.household),station=o&&o.place===this.place?stationById(o.place,o.station):undefined;if(station){const {x,z}=station.center;this.controls.target.set(x,.85,z+.40);if(station.id==='venue-bowling'){this.controls.target.set(x,.85,z+3.1);this.camera.position.set(x+4.1,3.8,z+5.4);}else if(this.canvas.dataset.wallView==='guest-outing-side'){this.controls.target.set(x,.84,z+(station.id==='venue-ufc'?.9:0));this.camera.position.set(x+3.5,2.1,z+.8);}else if(station.id==='park-badminton'){this.controls.target.set(x,.85,z);this.camera.position.set(x-4.9,5.4,z+.9);}else this.camera.position.set(x+(this.place==='cafe'?-2.4:2.4),2.95,z+(this.place==='cafe'?-2.65:2.65));this.camera.lookAt(this.controls.target);}}
+    if(this.cameraQA&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){
+      const v=this.canvas.dataset.wallView;
+      const view=this.place==='pub'?(v==='pub-overview'?{target:[0,.65,0],eye:[4.6,13.4,11.0]}:v==='pub-bar'?{target:[0,1.3,-3.9],eye:[.6,4.2,5.6]}:v==='pub-company'?{target:[-3.12,.7,-.95],eye:[-.25,3.8,2.4]}:undefined):this.place==='district'&&v==='pub-exterior'?{target:[25.5,2.1,-4.65+DISTRICT_OFFSET_Z],eye:[16.5,6.7,-1.7+DISTRICT_OFFSET_Z]}:undefined;
+      if(view){this.controls.target.set(...view.target as [number,number,number]);this.camera.position.set(...view.eye as [number,number,number]);this.camera.lookAt(this.controls.target);}
+    }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){
       const v=this.canvas.dataset.wallView;
       if(v==='alisa-face-front'||v==='alisa-face-left'||v==='alisa-face-right'){const portrait=this.neighbors.guestPortraitQA('alisa',v==='alisa-face-left'?-.67:v==='alisa-face-right'?.67:0);if(portrait){this.controls.target.copy(portrait.target);this.camera.position.copy(portrait.eye);this.camera.lookAt(this.controls.target);}}

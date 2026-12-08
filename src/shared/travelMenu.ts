@@ -4,7 +4,7 @@ import {DISTRICT_SITES} from './district';
 import {isCareerPlace} from './careers';
 /** The map describes existing connections, not new teleport permissions. */
 export const WALK_DESTINATIONS:readonly PlaceId[]=['home','district',...DISTRICT_SITES.filter(s=>!isCareerPlace(s.place)).map(s=>s.place),'industrial'];
-export const CAR_LOCAL:readonly PlaceId[]=['market','cafe','park','clothing','electronics','petshop','buildshop','industrial'];
+export const CAR_LOCAL:readonly PlaceId[]=['market','cafe','pub','park','clothing','electronics','petshop','buildshop','industrial'];
 export const CAR_REMOTE:readonly PlaceId[]=['garden-shop','lake','resort','snow-valley','sea-breeze','venue','spa','fitness','clinic','barber','salon','dev-studio','grooming','work-clinic'];
 export function carDestinations(state:GameState,role:CharacterId,mini=false):PlaceId[]{
  if(mini&&role!=='alina')return [];
@@ -25,7 +25,7 @@ export function carApproachAvailable(state:GameState,role:CharacterId,mini=false
 export const TRAVEL_GROUPS=[
  {id:'nearby',label:'Дом и район',places:['home','district']},
  {id:'shops',label:'Магазины',places:['market','clothing','electronics','petshop','buildshop','garden-shop']},
- {id:'leisure',label:'Отдых',places:['cafe','park','venue','lake','resort','snow-valley','sea-breeze','spa']},
+ {id:'leisure',label:'Отдых',places:['cafe','pub','park','venue','lake','resort','snow-valley','sea-breeze','spa']},
  {id:'health',label:'Здоровье',places:['fitness','clinic','barber']},
  {id:'work',label:'Работа и учёба',places:['education','industrial','dev-studio','salon']},
  {id:'pets',label:'С питомцами',places:['grooming','work-clinic']},

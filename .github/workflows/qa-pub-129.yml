@@ -1,0 +1,29 @@
+name: Pub 129 visual and route QA
+on:
+  push:
+    branches: [feat/pub-129]
+permissions:
+  contents: read
+jobs:
+  layout:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test server/tests/pub-layout-129.test.ts server/tests/locations.test.ts server/tests/separated-district-029.test.ts
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-pub-129.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pub-129-layout
+          path: /tmp/simourhome-pub-129
+          if-no-files-found: warn
+          retention-days: 7
