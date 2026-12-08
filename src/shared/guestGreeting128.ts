@@ -1,5 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
-import {recordContactBond,type CloseContactId} from './closeContacts125';
+import {recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {GUEST_SPEED,guestStation,guestMeetingPoint,guestAwayFromSeat,guestDiceActive,guestDogCalling,guestEating,guestDrinking,guestVisits} from './guestVisits125';
 import {HOME_FLOOR,HOUSE,HOUSE_WING,HOME_PERGOLA} from './home';
 import {placeObstacles} from './locations';
@@ -80,6 +80,6 @@ export function cancelGuestGreeting(s:GameState,role:CharacterId,taskId:number){
 export function finishGuestGreeting(s:GameState,role:CharacterId,taskId:number){
  const v=guestVisits(s).items.find(v=>v.greeting?.plan.role===role&&v.greeting.taskId===taskId),g=v?.greeting,at=gameMinutes(s.clock);
  if(!v||!g||g.cancelled||v.phase!=='visiting'||at<g.endAt||at>=v.endAt||s.world.places[role]!=='home')return false;
- v.greeted=true;delete v.greeting;recordContactBond(s,v.contact,role,'meeting');
+ v.greeted=true;delete v.greeting;recordContactBond(s,v.contact,role,'meeting');recordContactMemory(s,v.contact,role,g.plan.kind);
  s.characters[role].social=Math.min(100,s.characters[role].social+2);return true;
 }

@@ -47,3 +47,7 @@
 
 #app .contact-reply-card[data-group-conversation] summary{font-weight:600;cursor:pointer;line-height:1.4;padding:2px 0 6px;}
 #app .contact-reply-card[data-group-conversation] button{display:block;width:100%;margin-top:5px;white-space:normal;overflow-wrap:anywhere;}
+
+.contact-memory-card{min-width:0;border:1px solid #dce7da;background:#f8fbf7;border-radius:12px;padding:8px 10px;}
+.contact-memory-card summary{cursor:pointer;font-size:13px;font-weight:600;color:#294936;padding:5px 0;}
+.contact-memory-row{display:grid;gap:3px;padding:8px 0;border-top:1px solid #dce7da;font-size:12px;line-height:1.4;overflow-wrap:anywhere;}

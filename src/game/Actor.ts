@@ -1164,6 +1164,12 @@ export class Actor {
     for(const i of [0,1] as const)this.reachPartnerPalm(i,points[i],1,0);
   }
   /** Visual-only platonic greeting; does not invoke family gestures or hearts. */
+  poseFriendGreetingLean(weight:number){
+    const d=this.rig,lean=.055*weight;
+    d.chest.rotation.set(lean,0,0);d.chest.position.set(0,(1-Math.cos(lean))*d.waistY,-Math.sin(lean)*d.waistY);
+    d.head.rotation.set(-.035*weight,.14*weight,0);
+    this.root.updateWorldMatrix(true,true);
+  }
   poseFriendGreetingPalm(contact:THREE.Vector3,amount:number,hand:0|1=1):THREE.Vector3{
     this.reachPartnerPalm(hand,contact.clone(),amount,0);
     this.root.updateWorldMatrix(true,true);

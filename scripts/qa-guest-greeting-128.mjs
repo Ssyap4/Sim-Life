@@ -36,8 +36,10 @@ try{
  await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.guestGreetingQA||'null');return f&&f.weight>.99;},undefined,{timeout:45000,polling:'raf'});
  const f=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestGreetingQA));writeFileSync(join(out,role+'-contact.json'),JSON.stringify(f,null,2));await shot('contact-side');
  await view('guest-greeting-reverse');await shot('contact-reverse');
- assert.ok(f.hostGap<.09&&f.guestGap<.09,JSON.stringify(f));
+ assert.ok(f.hostGap<.09&&f.guestGap<.09&&f.leftHostGap<.09&&f.leftGuestGap<.09,JSON.stringify(f));
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.outcome==='completed'),undefined,{timeout:60000});
  assert.ok(files.load().guestVisits.items[0].greeted);await view('home-pergola-mobile');await p.waitForTimeout(500);await shot('returned');
+ assert.ok(files.load().closeContacts.bonds[id][role].memories.some(m=>m.kind===f.kind));
+ await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id='+id+']').click();await p.locator('[data-contact-memories] summary').click();await p.locator('.contact-memory-row').scrollIntoViewIfNeeded();await shot('memories');
  assert.deepEqual(errors,[]);console.log('GREETING_128_REAL_CLIENT_OK',role,JSON.stringify(f));
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

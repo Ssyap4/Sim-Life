@@ -1,8 +1,8 @@
 import type {CharacterId,GameState} from './protocol';
-import type {CloseContactId} from './closeContacts125';
+import type {CloseContactId,ContactMemoryKind} from './closeContacts125';
 import {gameMinutes} from './life';
-export const CONTEXT_IDS=['share_day','share_work','share_pets','share_garden'] as const;
-type ContextId=typeof CONTEXT_IDS[number];
+export const CONTEXT_IDS=['share_day','share_work','share_pets','share_garden','share_memory'] as const;
+type ContextId=Exclude<typeof CONTEXT_IDS[number],'share_memory'>;
 type Triplet=readonly [string,string,string];
 type Reactions=Record<ContextId,Triplet>;
 const REACTIONS:Record<CloseContactId,Reactions>={
@@ -75,7 +75,20 @@ const ENDINGS:Record<CloseContactId,Triplet>={
  ksyusha:['',' Потом обсудим подробнее.',' Интересно, как дальше всё пойдёт.'],
  sonya:['',' Если захочешь, потом поговорим ещё.',' Хорошего вам дня.']
 };
-export function isContextTopic(id:unknown):id is ContextId{return CONTEXT_IDS.some(k=>k===id);}
+const RECALL:Record<ContactMemoryKind,string>={
+ handshake:'Помнишь, как мы поздоровались при встрече?',friendHug:'Помнишь нашу недавнюю встречу?',groupTalk:'Помнишь, как мы посидели компанией?',dice:'Помнишь нашу игру в кости?',film:'Помнишь наш совместный просмотр фильма?',tv:'Помнишь, как мы вместе смотрели телевизор?',youtube:'Помнишь, как мы вместе смотрели YouTube?',console:'Помнишь, как мы вместе играли на приставке?',cooking:'Помнишь, как мы вместе готовили?',badminton:'Помнишь наш матч в бадминтон?',venue:'Помнишь, как мы сходили в PLAY ARENA?'
+};
+const RECALL_REPLIES:Record<CloseContactId,Triplet>={
+ kuzya:['Помню. Классно, что нашли время на встречу.','Да, хороший был момент. Можно повторить как-нибудь.','Конечно. Мне нравится, что мы не только о работе разговариваем.'],
+ yura:['Помню, брат. Хорошо было отвлечься от дел.','Да, ещё как-нибудь пересечёмся, когда будет время.','Конечно, приятно иногда вспомнить такое.'],
+ vityok:['Ахаха, брат, конечно помню! Надо ещё собраться.','Да, нормальный был движ.','Помню, брат, хорошо, что встретились.'],
+ vanya:['Да, помню. Хорошо, когда удаётся собраться.','Конечно, можно ещё как-нибудь вместе провести время.','Помню. Такие встречи стоит иногда повторять.'],
+ alisa:['Ой, помню! Хорошо было вместе провести время.','Да! Надо будет снова устроить себе такой вечер.','Конечно, мне было приятно увидеться.'],
+ alinaMom:['Конечно, помню. Всегда рада провести с вами время.','Да, хорошо, что увиделись.','Помню, мои хорошие. Буду рада следующей встрече.'],
+ ksyusha:['Да, помню! Хорошо иногда отвлечься от дел.','Конечно, ещё выберем время для встречи.','Да, мне тоже приятно вспомнить.'],
+ sonya:['Помню. Было приятно провести время вместе.','Конечно. Такие моменты хочется сохранять.','Да, ещё как-нибудь увидимся, без спешки.']
+};
+export function isContextTopic(id:unknown):id is typeof CONTEXT_IDS[number]{return CONTEXT_IDS.some(k=>k===id);}
 export function contextTopics(s:GameState,role:CharacterId,id:CloseContactId){
  const actor=s.characters[role],dog=s.pets.verdell,cat=s.pets.simba,now=gameMinutes(s.clock);
  const recent=s.flagship[role].history.some(h=>!h.cancelled&&h.finished<=now&&Math.floor(h.finished/1440)===Math.floor(now/1440));
@@ -99,5 +112,8 @@ export function contextTopics(s:GameState,role:CharacterId,id:CloseContactId){
   else if(g.beds.some(b=>b.plant))add('share_garden',1,'В нашей теплице растут посадки.');
   else add('share_garden',2,'Теплица установлена, но грядки пока пустые.');
  }
- return states.map(t=>{const reaction=t.index===3?CAT_REACTIONS[id]:REACTIONS[id][t.id][t.index],end=ENDINGS[id];return {id:t.id,key:t.id+':'+t.index+':'+t.question,question:t.question,replies:[reaction+end[0],reaction+end[1],reaction+end[2]] as const};});
+ const topics:{id:typeof CONTEXT_IDS[number];key:string;question:string;replies:Triplet}[]=states.map(t=>{const reaction=t.index===3?CAT_REACTIONS[id]:REACTIONS[id][t.id][t.index],end=ENDINGS[id];return {id:t.id,key:t.id+':'+t.index+':'+t.question,question:t.question,replies:[reaction+end[0],reaction+end[1],reaction+end[2]]};});
+ const m=s.closeContacts?.bonds[id][role].memories?.at(-1);
+ if(m&&m.at<=now){const question=RECALL[m.kind]+(m.detail?' ('+m.detail+')':'');topics.push({id:'share_memory',key:'share_memory:'+m.at+':'+m.kind+':'+question,question,replies:RECALL_REPLIES[id]});}
+ return topics;
 }

@@ -25,6 +25,7 @@ test('all seven actual guest rigs reach the greeting contacts without changing t
    assert.ok(f.weight>.99);
    assert.ok(f.hostGap<.055,id+' host gap '+f.hostGap);
    assert.ok(f.guestGap<.055,id+' guest gap '+f.guestGap);
+   assert.ok(f.leftHostGap<.055&&f.leftGuestGap<.055,id+' left hand gaps '+f.leftHostGap+' / '+f.leftGuestGap);
    if(kind==='handshake')assert.ok(f.hostPalm.distanceTo(f.guestPalm)<.07,id+' palm distance '+f.hostPalm.distanceTo(f.guestPalm));
    assert.ok(actor.root.position.equals(host));assert.ok(rig.root.position.equals(guest));
   }

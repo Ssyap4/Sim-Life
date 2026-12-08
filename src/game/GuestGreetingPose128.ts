@@ -34,7 +34,7 @@ export function poseGuestGreeting(actor:Actor,rig:NeighborRig,plan:GuestGreeting
  if(weight<=0)return null;
  actor.root.updateWorldMatrix(true,true);rig.root.updateWorldMatrix(true,true);
  const direction=new THREE.Vector3(plan.guest.x-plan.host.x,0,plan.guest.z-plan.host.z).normalize();
- let hostTarget:THREE.Vector3,guestTarget:THREE.Vector3;
+ let hostTarget:THREE.Vector3,guestTarget:THREE.Vector3,leftHostGap=0,leftGuestGap=0;
  if(plan.kind==='handshake'){
   const middle=new THREE.Vector3(frame.grip.x,frame.grip.y,frame.grip.z);
   // Distinct palm centres prevent the two hands occupying the same point.
@@ -44,6 +44,10 @@ export function poseGuestGreeting(actor:Actor,rig:NeighborRig,plan:GuestGreeting
  }else{
   // Brief two-arm embrace: contact the outside/back of the shoulders,
   // not the front of the chest. Stagger the two hands vertically.
+  actor.poseFriendGreetingLean(weight);
+  const waist=new THREE.Vector3(0,rig.leftLeg.position.y-.061,0);
+  rig.torso.rotation.set(.055*weight,0,0);rig.torso.position.copy(waist).sub(waist.clone().applyQuaternion(rig.torso.quaternion));
+  rig.head.rotation.set(-.035*weight,.14*weight,0);rig.root.updateWorldMatrix(true,true);
   const side=new THREE.Vector3(direction.z,0,-direction.x);
   hostTarget=rig.leftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(direction,.075).addScaledVector(side,.045);
   hostTarget.y-=.08;
@@ -51,9 +55,9 @@ export function poseGuestGreeting(actor:Actor,rig:NeighborRig,plan:GuestGreeting
   guestTarget.y-=.08;
   const hostLeft=rig.rightArm.getWorldPosition(new THREE.Vector3()).addScaledVector(direction,.065).addScaledVector(side,-.045);hostLeft.y-=.19;
   const guestLeft=actor.snowShoulder(1,new THREE.Vector3()).addScaledVector(direction,-.065).addScaledVector(side,.045);guestLeft.y-=.19;
-  actor.poseFriendGreetingPalm(hostLeft,weight,0);guestPalm(rig,0,guestLeft,weight);
+  leftHostGap=actor.poseFriendGreetingPalm(hostLeft,weight,0).distanceTo(hostLeft);leftGuestGap=guestPalm(rig,0,guestLeft,weight).distanceTo(guestLeft);
  }
  const hostPalm=actor.poseFriendGreetingPalm(hostTarget,weight);
  const otherPalm=guestPalm(rig,1,guestTarget,weight);
- return {weight,hostPalm,guestPalm:otherPalm,hostTarget,guestTarget,hostGap:hostPalm.distanceTo(hostTarget),guestGap:otherPalm.distanceTo(guestTarget)};
+ return {weight,hostPalm,guestPalm:otherPalm,hostTarget,guestTarget,hostGap:hostPalm.distanceTo(hostTarget),guestGap:otherPalm.distanceTo(guestTarget),leftHostGap,leftGuestGap};
 }

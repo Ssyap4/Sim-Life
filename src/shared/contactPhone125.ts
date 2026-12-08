@@ -1,10 +1,11 @@
+import {guestAwayFromSeat} from './guestVisits125';
 import {groupParty,groupTopic} from './contactGroup128';
 import {contextTopics,isContextTopic} from './contactContext128';
 import {outgoingFollowups} from './contactFollowups128';
 import {guestOuting,outingHostSeated} from './guestOutings125';
 import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
-import {CLOSE_CONTACT_IDS,contactProfile,isCloseContactId,recordContactBond,type CloseContactId} from './closeContacts125';
+import {CLOSE_CONTACT_IDS,contactProfile,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 
 type Topic={id:string;question:string;replies:readonly [string,string,string]};
 const topic=(id:string,question:string,...replies:[string,string,string]):Topic=>({id,question,replies});
@@ -244,7 +245,7 @@ function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknow
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  mail.items[role].push({id:mail.nextId++,at,contact:a.contact,channel:'visit',topic:topic.id,question:topic.question,reply:topic.replies[a.contact][count%2],group:{other:b.contact,reply:topic.replies[b.contact][count%2]}});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
- for(const v of party.guests)recordContactBond(s,v.contact,role,'meeting');
+ for(const v of party.guests){recordContactBond(s,v.contact,role,'meeting');recordContactMemory(s,v.contact,role,'groupTalk','Ещё в компании: '+contactProfile(party.guests.find(g=>g.contact!==v.contact)!.contact).name);}
  if(party.guests.some(v=>!history.some(e=>e.channel==='visit'&&(e.contact===v.contact||e.group?.other===v.contact)&&e.at>=(v.firstArrival??v.arriveAt)))){
   const actor=s.characters[role];actor.social=Math.min(100,actor.social+4);actor.fun=Math.min(100,actor.fun+2);
  }
@@ -254,7 +255,7 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  if(c.type==='contact_group_talk')return applyGroupTalk(source,role,c,confirmedGuestSeat);
  if((c.type!=='contact_exchange'&&c.type!=='contact_exchange_continue')||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
  const id=c.contact,channel=c.channel,context=isContextTopic(c.topic)?contextTopics(source,role,id).find(x=>x.id===c.topic):undefined,t=context??topicsForContact(id,channel).find(x=>x.id===c.topic);
- const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&!v.overnight&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt)&&(!v.dogBath||gameMinutes(source.clock)>=v.dogBath.endAt));
+ const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&!guestAwayFromSeat(v,gameMinutes(source.clock))&&!v.overnight&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt)&&(!v.dogBath||gameMinutes(source.clock)>=v.dogBath.endAt));
  const outing=confirmedOutingSeat&&outingHostSeated(source,role,id)?guestOuting(source):undefined;
  if(channel==='visit'&&!outing&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
  if(c.type==='contact_exchange_continue'){

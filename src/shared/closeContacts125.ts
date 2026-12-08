@@ -46,7 +46,20 @@ export function guestDogCareDenial(state:GameState,id:CloseContactId,action:stri
  return undefined;
 }
 // No romance fields or romantic events exist in this independent save section.
-export type ContactBond={closeness:number;lastContact?:number;dailyCredit?:1|2|3};
+export const CONTACT_MEMORY_LABELS={handshake:'Пожали друг другу руки',friendHug:'По-дружески обнялись',groupTalk:'Посидели и поговорили компанией',dice:'Сыграли в кости',film:'Посмотрели фильм',tv:'Посмотрели телевизор',youtube:'Посмотрели YouTube',console:'Поиграли на приставке',cooking:'Готовили вместе',badminton:'Сыграли в бадминтон',venue:'Сходили в PLAY ARENA'} as const;
+export type ContactMemoryKind=keyof typeof CONTACT_MEMORY_LABELS;
+export type ContactMemory={at:number;kind:ContactMemoryKind;detail?:string};
+export const CONTACT_MEMORY_LIMIT=16;
+export type ContactBond={closeness:number;lastContact?:number;dailyCredit?:1|2|3;memories?:ContactMemory[]};
+export function recordContactMemory(s:GameState,id:CloseContactId,role:CharacterId,kind:ContactMemoryKind,detail?:string){
+ const at=Math.floor(gameMinutes(s.clock)),bond=(s.closeContacts??=initialCloseContacts()).bonds[id][role],list=bond.memories??[];
+ if(list.length&&at<list[list.length-1].at)return;
+ // Keep meaningful events, not a log of repeated clicks or the same activity all day.
+ const day=Math.floor(at/1440);
+ if(list.some(e=>Math.floor(e.at/1440)===day&&e.kind===kind&&e.detail===detail))return;
+ bond.memories=[...list,{at,kind,...(detail?{detail}:{})}].slice(-CONTACT_MEMORY_LIMIT);
+}
+export function contactMemoryLabel(m:ContactMemory){return CONTACT_MEMORY_LABELS[m.kind]+(m.detail?' · '+m.detail:'');}
 export type ContactBondMoment='phone'|'meeting'|'activity';
 const CONTACT_CREDIT={phone:1,meeting:2,activity:3} as const;
 // Best meaningful contact of the day, never a sum of repeat actions.
@@ -78,7 +91,14 @@ export function initialCloseContacts():CloseContactState{
 }
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(o:Record<string,unknown>,allowed:readonly string[])=>Object.keys(o).every(k=>allowed.includes(k));
-const validBond=(v:unknown)=>object(v)&&keys(v,['closeness','lastContact','dailyCredit'])&&typeof v.closeness==='number'&&Number.isInteger(v.closeness)&&v.closeness>=0&&v.closeness<=100&&(v.lastContact===undefined||typeof v.lastContact==='number'&&Number.isSafeInteger(v.lastContact)&&v.lastContact>=0)&&(v.dailyCredit===undefined||(v.lastContact!==undefined&&(v.dailyCredit===1||v.dailyCredit===2||v.dailyCredit===3)));
+function validContactMemories(value:unknown){
+ if(value===undefined)return true;
+ if(!Array.isArray(value)||value.length>CONTACT_MEMORY_LIMIT)return false;
+ let prev=-1;const unique=new Set<string>();
+ return value.every(m=>{if(!object(m)||!keys(m,['at','kind','detail'])||typeof m.at!=='number'||!Number.isSafeInteger(m.at)||m.at<0||m.at<prev||typeof m.kind!=='string'||!Object.hasOwn(CONTACT_MEMORY_LABELS,m.kind)||m.detail!==undefined&&(typeof m.detail!=='string'||m.detail.length<1||m.detail.length>120))return false;
+  const key=Math.floor(m.at/1440)+'|'+m.kind+'|'+(m.detail??'');if(unique.has(key))return false;unique.add(key);prev=m.at;return true;});
+}
+const validBond=(v:unknown)=>object(v)&&keys(v,['closeness','lastContact','dailyCredit','memories'])&&validContactMemories(v.memories)&&typeof v.closeness==='number'&&Number.isInteger(v.closeness)&&v.closeness>=0&&v.closeness<=100&&(v.lastContact===undefined||typeof v.lastContact==='number'&&Number.isSafeInteger(v.lastContact)&&v.lastContact>=0)&&(v.dailyCredit===undefined||(v.lastContact!==undefined&&(v.dailyCredit===1||v.dailyCredit===2||v.dailyCredit===3)));
 export function validCloseContacts(v:unknown):v is CloseContactState{
  if(!object(v)||!keys(v,['version','bonds','loans'])||v.version!==1||!object(v.bonds)||!keys(v.bonds,CLOSE_CONTACT_IDS))return false;
  if(v.loans!==undefined&&!validLoans(v.loans))return false;
