@@ -13,4 +13,12 @@ try{
  const file=out+'/guest-reactions.jpg';await page.screenshot({path:file,type:'jpeg',quality:85,fullPage:true});
  const b64=readFileSync(file).toString('base64');for(let i=0;i<b64.length;i+=6000)console.log('PET127_IMAGE '+i/6000+' '+b64.slice(i,i+6000));
  console.log('PET127_VISUAL_PASS');
+ for(const variant of [1,2,3]){
+  await page.setViewportSize({width:960,height:1000});
+  await page.goto('http://127.0.0.1:'+vite.httpServer.address().port+'/qa-pet-pair-101.html?variant='+variant);
+  await page.waitForFunction(()=>document.body.dataset.ready==='true',undefined,{timeout:90000});assert.equal(await page.locator('#frames img').count(),18);assert.deepEqual(errors,[]);
+  const file=out+'/pair-variant-'+variant+'.jpg';await page.screenshot({path:file,type:'jpeg',quality:80,fullPage:true});
+  const b64=readFileSync(file).toString('base64');for(let i=0;i<b64.length;i+=6000)console.log('PAIR127_IMAGE '+variant+' '+i/6000+' '+b64.slice(i,i+6000));
+  console.log('PAIR127_VISUAL_PASS',variant);
+ }
 }finally{await browser?.close();await vite.close();}

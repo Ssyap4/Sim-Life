@@ -9,10 +9,12 @@ import {startPetPair,settlePetPair} from '../server/petPairPlay';
 const s=initialState();
 for(let m=600;m<1440*20;m+=360){s.clock=clockAt(m);if(!['rain','storm','snow'].includes(weatherAt(s.clock).kind))break;}
 for(const id of PET_IDS){Object.assign(s.pets[id],{satiety:95,energy:95,bladder:95,happiness:60,bond:65});delete s.pets[id].routine;}
+const variant=Math.max(0,Math.min(3,Number(new URLSearchParams(location.search).get("variant")??0)));
 let fixture:typeof s|undefined;
 for(const x of [-4,-3,-2,-1,0,1,2,3,4,5,6]){for(const z of [7.6,8.5,9.3,10]){
  const candidate=structuredClone(s);candidate.pets.verdell.position={x,z};candidate.pets.simba.position={x:x+1.6,z};
- if(startPetPair(candidate,600,new Set(),()=>.01)){fixture=candidate;break;}
+ let draws=0;
+ if(startPetPair(candidate,600,new Set(),()=>draws++===2?(variant+.1)/4:.01)){fixture=candidate;break;}
 }if(fixture)break;}
 if(!fixture)throw Error('No safe pair route');
 const state=fixture,renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});

@@ -130,3 +130,32 @@ test('cat petting requires voluntary settled approach, completes once and cancel
   next.clock=clockAt(m.endAt);advanceGuestVisits(next,['vlad','alina']);assert.equal(v.catPet,undefined);assert.equal(guestVisualPose(v,m.endAt)!.seated,1);
  }
 });
+
+test('guest traffic protects play paths, all four circuit patterns are distinct and reachable',async()=>{
+ const {guestRouteClear,startPetPair,settlePetPair,pairCircuitOffsets}=await import('../petPairPlay');
+ const {guestVisualPose}=await import('../../src/shared/guestVisits125');
+ const {weatherAt}=await import('../../src/shared/weather');
+ const {sampleWalk}=await import('../../src/game/navigation');
+ const {PET_SPEED}=await import('../../src/shared/pets');
+ const {state,at}=fixture('simba','alisa'),v=state.guestVisits!.items[0],p=guestVisualPose(v,at)!;
+ const point={x:p.x,z:p.z};
+ assert.equal(guestRouteClear(state,{from:point,path:[]},'verdell',at),false);
+ assert.equal(guestRouteClear(state,{from:{x:point.x,z:point.z+2},path:[{x:point.x,z:point.z-2}]},'simba',at),false);
+ const noGuest=structuredClone(state);noGuest.guestVisits!.items=[];
+ assert.equal(guestRouteClear(noGuest,{from:point,path:[]},'verdell',at),true);
+ assert.equal(new Set([0,1,2,3].map(i=>JSON.stringify(pairCircuitOffsets(0,1,i)))).size,4);
+ for(const variant of [0,1,2,3]){
+  const base=initialState();let minute=600;while(['rain','storm','snow'].includes(weatherAt(clockAt(minute)).kind))minute+=360;base.clock=clockAt(minute);
+  for(const id of PET_IDS){Object.assign(base.pets[id],{satiety:95,energy:95,bladder:95,happiness:60});delete base.pets[id].routine;}
+  let s:typeof base|undefined;
+  for(const x of [-4,-3,-2,-1,0,1,2,3,4,5,6]){for(const z of [7.6,8.5,9.3,10]){
+   const c=structuredClone(base);c.pets.verdell.position={x,z};c.pets.simba.position={x:x+1.6,z};let i=0;
+   if(startPetPair(c,minute,new Set(),()=>i++===2?(variant+.1)/4:.01)){s=c;break;}
+  }if(s)break;}
+  assert.ok(s,'variant '+variant);
+  const a=s.pets.verdell.routine!,b=s.pets.simba.routine!;
+  for(let t=0;t<10;t+=.1){const p=sampleWalk(a.route,t*PET_SPEED.verdell).from,q=sampleWalk(b.route,t*PET_SPEED.simba).from;assert.ok(Math.hypot(p.x-q.x,p.z-q.z)>=.80);}
+  assert.ok(settlePetPair(s,a.until,new Set()));assert.equal(s.pets.simba.routine?.event,'pairPlayReturn');
+  settlePetPair(s,s.pets.verdell.routine!.until,new Set());assert.equal(s.pets.verdell.happiness,66);
+ }
+});

@@ -1,4 +1,4 @@
-import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed,guestDogBathReady,planGuestDogBath,GUEST_DOG_BATH_MINUTES} from '../src/shared/guestVisits125';
+import {guestVisualPose,guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed,guestDogBathReady,planGuestDogBath,GUEST_DOG_BATH_MINUTES} from '../src/shared/guestVisits125';
 import {isGuestPetEvent,petGuestTarget,guestPetStyle,guestCatCallReady,guestCatPetReady} from '../src/shared/petGuest127';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
@@ -757,6 +757,8 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const otherId = id === 'verdell' ? 'simba' : 'verdell';
     const other = state.pets[otherId].routine;
     if(kind==='wander'){
+      const visitors=(state.guestVisits?.items??[]).map(v=>guestVisualPose(v,now)).filter(p=>p!==null);
+      const guestClear=(r:WalkRoute)=>!visitors.some(p=>{const end=r.path.at(-1)??r.from;return Math.hypot(end.x-p.x,end.z-p.z)<1.15;});
       const nav=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       const familyFull=(['vlad','alina'] as const).some(role=>state.autonomy[role]==='full'&&state.world.places[role]==='home');
       const weather=familyFull?weatherAt(state.clock):undefined;
@@ -767,12 +769,12 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
         const goal=PET_ROAM[i];if(shelter&&isOutdoorHomePoint(goal))continue;
         if((previous?.kind==='wander'&&previous.target===i)||(other?.kind==='wander'&&other.target===i)||Math.hypot(goal.x-pet.position.x,goal.z-pet.position.z)<.65||!pointIsClear(goal,nav.obstacles,nav.floor)||Math.hypot(goal.x-(other?.goal??state.pets[otherId].position).x,goal.z-(other?.goal??state.pets[otherId].position).z)<.7)continue;
         const route=planPetRoute(pet.position,goal,nav);
-        if(route&&arrivesAt(route,goal)&&route.path.length<=60){target=i;chosenRoute=route;chosenGoal=goal;break;}
+        if(route&&arrivesAt(route,goal)&&route.path.length<=60&&guestClear(route)){target=i;chosenRoute=route;chosenGoal=goal;break;}
       }
       // Walk a small circuit through nearby safe points instead of repeating
       // the same A-to-B trip. Only one bounded extra route planning pass.
       if(chosenRoute&&pet.energy>=70&&pet.satiety>=55&&pet.bladder>=72&&random()<.45){
-        const extended=extendPetWander(id,chosenRoute,target,nav,other?.goal??state.pets[otherId].position,previous?.kind==='wander'?previous.target:undefined,shelter,random);
+        const extended=extendPetWander(id,chosenRoute,target,nav,other?.goal??state.pets[otherId].position,previous?.kind==='wander'?previous.target:undefined,shelter,random,guestClear);
         chosenRoute=extended.route;target=extended.target;chosenGoal=extended.goal;
       }
     }

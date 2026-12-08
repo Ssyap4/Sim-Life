@@ -1,3 +1,4 @@
+import {guestVisualPose} from '../src/shared/guestVisits125';
 import type {GameState} from '../src/shared/protocol';
 import {PET_IDS,PET_SPEED,type PetId,type PetRoutine} from '../src/shared/pets';
 import {HOME_FLOOR,HOUSE_ENTRY} from '../src/shared/home';
@@ -18,6 +19,23 @@ const needs=(s:GameState,id:PetId)=>{const p=s.pets[id];return p.satiety>=45&&p.
 const nav=(s:GameState)=>petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,s.garden?.installed),HOME_FLOOR);
 const clear=(r:WalkRoute,g:ReturnType<typeof nav>)=>pointIsClear(r.from,g.obstacles,g.floor)&&r.path.every((p,i)=>segmentIsClear(i?r.path[i-1]:r.from,p,g.obstacles,g.floor));
 
+/** Keep leisure paths clear of actual guest movement, including a guest's
+ * future position on their already scheduled route. Never turn guests into
+ * permanent furniture obstacles (which would trap pets near them). */
+function guestClear(s:GameState,point:FloorPoint,minute:number){
+ return !(s.guestVisits?.items??[]).some(v=>{const p=guestVisualPose(v,minute);return !!p&&distance(p,point)<.90;});
+}
+export function guestRouteClear(s:GameState,r:WalkRoute,id:PetId,now:number,seconds=petRouteDistance(r)/PET_SPEED[id]){
+ if(!s.guestVisits?.items.length)return true;
+ if(seconds>90)return false;
+ for(let t=0;t<=seconds+.15;t+=.15)if(!guestClear(s,sampleWalk(r,t*PET_SPEED[id]).from,now+t*GAME_MINUTES_PER_REAL_SECOND))return false;
+ return true;
+}
+export function pairCircuitOffsets(angle:number,sign:number,variant:number){
+ const shapes=[[[1.8,0],[1.8,1.8],[0,1.8]],[[1.55,0],[2.25,.85],[1.1,1.6]],[[1.35,.35],[2.0,-.55],[2.65,.35]],[[1.4,0],[.65,1.35],[-.65,.95]]];
+ return shapes[variant%shapes.length].map(([x,z])=>({x:x*Math.cos(angle)-z*sign*Math.sin(angle),z:x*Math.sin(angle)+z*sign*Math.cos(angle)}));
+}
+
 /** Keep the two authoritative schedules atomic, including after reload or manual interruption. */
 export function settlePetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>):boolean{
  const dog=s.pets.verdell,cat=s.pets.simba;
@@ -28,13 +46,13 @@ export function settlePetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>
  const g=valid?nav(s):undefined;
  for(const id of PET_IDS){const p=s.pets[id],r=p.routine;if(!isPair(r))continue;
   const sampled=at(r!,id,now);p.position=sampled.from;
-  if(g&&!clear(sampled,g))valid=false;
+  if(g&&(!clear(sampled,g)||!guestRouteClear(s,sampled,id,now,Math.max(0,(r!.until-now)/GAME_MINUTES_PER_REAL_SECOND))))valid=false;
  }
  if(valid&&a!.until>now)return true;
  const success=valid&&PET_IDS.every(id=>{const p=s.pets[id];return !!p.routine?.goal&&distance(p.position,p.routine.goal)<.08;});
  if(success&&a!.event==='pairMeet'){
   for(const id of PET_IDS)delete s.pets[id].routine;
-  return startCircuit(s,now,PET_IDS.map(id=>s.pets[id].position),()=>.37);
+  return startCircuit(s,now,PET_IDS.map(id=>s.pets[id].position),()=>((Math.floor(now)%97)/97));
  }
  if(success&&a!.event==='pairPlay'&&startReturnRound(s,now,g!))return true;
  for(const id of PET_IDS){const p=s.pets[id];if(!isPair(p.routine))continue;
@@ -46,7 +64,7 @@ export function settlePetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>
 
 function startReturnRound(s:GameState,now:number,g:ReturnType<typeof nav>):boolean{
  const routes=PET_IDS.map(id=>{const r=s.pets[id].routine!.route;const points=[r.from,...r.path].reverse();return {from:points[0],path:points.slice(1)};});
- if(routes.some(r=>!clear(r,g)))return false;
+ if(routes.some((r,i)=>!clear(r,g)||!guestRouteClear(s,r,PET_IDS[i],now)))return false;
  const residents=(['vlad','alina'] as const).filter(id=>s.world.places[id]==='home').map(id=>s.characters[id]);
  const seconds=Math.max(...routes.map((r,i)=>petRouteDistance(r)/PET_SPEED[PET_IDS[i]]));
  for(let t=0;t<=seconds+.15;t+=.15){
@@ -85,6 +103,7 @@ export function startPetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>,
   const routes=origins.map((p,i)=>planPetRoute(p,goals[i],g));
   if(routes.some((r,i)=>!r||r.path.length>60||petRouteDistance(r)>20||distance(r.path.at(-1)??r.from,goals[i])>.035||!clear(r,g)))continue;
   const paths=routes as WalkRoute[];
+  if(paths.some((r,i)=>!guestRouteClear(s,r,PET_IDS[i],now)))continue;
   const seconds=Math.max(...paths.map((r,i)=>petRouteDistance(r)/PET_SPEED[PET_IDS[i]]));
   for(let i=0;i<2;i++){
    const p=s.pets[PET_IDS[i]],route=paths[i];p.position=route.from;
@@ -97,19 +116,18 @@ export function startPetPair(s:GameState,now:number,occupied:ReadonlySet<PetId>,
 function startCircuit(s:GameState,now:number,origins:FloorPoint[],random:()=>number):boolean{
  const g=nav(s);
  const residents=(['vlad','alina'] as const).filter(id=>s.world.places[id]==='home').map(id=>s.characters[id]);
- const initialAngle=random()*Math.PI*2;
+ const initialAngle=random()*Math.PI*2,variant=Math.min(3,Math.floor(random()*4));
  for(let attempt=0;attempt<12;attempt++){
   const angle=initialAngle+attempt*Math.PI/6,sign=attempt%2?1:-1;
-  const dx=Math.cos(angle)*1.8,dz=Math.sin(angle)*1.8;
-  const tx=-dz*sign,tz=dx*sign;
-  const routes=origins.map(from=>({from:{...from},path:[{x:from.x+dx,z:from.z+dz},{x:from.x+dx+tx,z:from.z+dz+tz},{x:from.x+tx,z:from.z+tz}]}));
+  const offsets=pairCircuitOffsets(angle,sign,variant);
+  const routes=origins.map(from=>({from:{...from},path:offsets.map(p=>({x:from.x+p.x,z:from.z+p.z}))}));
   if(routes.some(r=>!clear(r,g)||r.path.some(p=>p.z<HOUSE_ENTRY.z+1)))continue;
   const seconds=Math.max(...routes.map((r,i)=>petRouteDistance(r)/PET_SPEED[PET_IDS[i]]));
   let good=true;
   for(let t=0;t<=seconds+.15;t+=.15){
    const points=routes.map((r,i)=>sampleWalk(r,t*PET_SPEED[PET_IDS[i]]).from);
    const d=distance(points[0],points[1]);
-   if(d<.82||d>3.5||points.some(p=>residents.some(h=>distance(p,h)<.85))){good=false;break;}
+   if(d<.82||d>3.5||points.some(p=>residents.some(h=>distance(p,h)<.85)||!guestClear(s,p,now+t*GAME_MINUTES_PER_REAL_SECOND))){good=false;break;}
   }
   if(!good)continue;
   const until=now+Math.ceil(seconds*GAME_MINUTES_PER_REAL_SECOND)+8+Math.floor(random()*4);

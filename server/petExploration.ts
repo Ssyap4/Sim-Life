@@ -12,7 +12,7 @@ export const petRouteDistance=(r:WalkRoute)=>{
 
 /** Optional extra stop(s) along a real walk, never an unvalidated straight line. */
 export function extendPetWander(id:PetId,route:WalkRoute,target:number,geometry:ReturnType<typeof petNavigationGeometry>,
- other:FloorPoint,previousTarget:number|undefined,shelter:boolean,random:()=>number=Math.random){
+ other:FloorPoint,previousTarget:number|undefined,shelter:boolean,random:()=>number=Math.random,extraClear:(r:WalkRoute)=>boolean=()=>true){
  let path=[...route.path],distance=petRouteDistance(route),last=PET_ROAM[target],final=target;
  const visited=new Set([target,previousTarget]);
  const stops:number[]=[];
@@ -32,7 +32,7 @@ export function extendPetWander(id:PetId,route:WalkRoute,target:number,geometry:
    const end=r?.path.at(-1)??r?.from;
    if(!r||!end||Math.hypot(end.x-p.x,end.z-p.z)>.035||Math.hypot(r.from.x-last.x,r.from.z-last.z)>.035)continue;
    const d=petRouteDistance(r);
-   if(d<1.1||d>6||distance+d>19||path.length+r.path.length>60)continue;
+   if(d<1.1||d>6||distance+d>19||path.length+r.path.length>60||!extraClear({from:route.from,path:[...path,...r.path]}))continue;
    path.push(...r.path);distance+=d;last=p;final=i;visited.add(i);stops.push(i);found=true;break;
   }
   if(!found)break;
