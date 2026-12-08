@@ -1,3 +1,5 @@
+import {proposeContactInvitation} from '../src/shared/contactInvitations128.ts';
+import {gameMinutes} from '../src/shared/life.ts';
 import {offerContactLoan,contactLoan} from '../src/shared/closeContacts125.ts';
 import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {chromium} from 'playwright';
@@ -13,7 +15,7 @@ const dir=mkdtempSync(join(tmpdir(),'contacts125-')),out='/tmp/simourhome-125-co
 let server,browser;const errors=[];
 try{
  const s=initialState();s.autonomy={vlad:'off',alina:'off'};s.money=100000;s.pets.verdell.satiety=20;s.contactInbox.items.alina.push({id:1,at:480,contact:'alinaMom',channel:'call',scenario:2,status:'new'});s.contactInbox.nextId=2;s.contactInbox.lastAt.alina=480;
- offerContactLoan(s,'vityok','vlad',2,2);offerContactLoan(s,'sonya','alina',3,2);s.contactInbox.nextId=4;const files=openServerFiles(dir);files.save(s);
+ offerContactLoan(s,'vityok','vlad',2,2);offerContactLoan(s,'sonya','alina',3,2);s.clock.minute=600;for(const [role,id,n] of [['vlad','yura',4],['alina','alisa',5]]){const invitation=proposeContactInvitation(s,role,id);assert.ok(invitation);s.contactInbox.items[role].push({id:n,at:gameMinutes(s.clock),contact:id,channel:'sms',scenario:0,status:'new',invitation});s.contactInbox.lastAt[role]=gameMinutes(s.clock);}s.contactInbox.nextId=6;const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  async function login(role,width,height){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').first().click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});return p;}
@@ -27,6 +29,7 @@ try{
  const before=files.load().money,amount=contactLoan(files.load(),'vityok').amount;
  await v.locator('[data-loan-offer]').click();assert.equal(files.load().money,before);await shot(v,'vityok-loan-confirm');
  await v.locator('[data-loan-confirm]').click();await v.locator('[data-contact-loan=active]').waitFor();assert.equal(files.load().money,before-amount);await shot(v,'vityok-loan-active');
+ await v.locator('[data-phone-back]').click();await v.locator('[data-contact-id=yura]').click();await v.locator('[data-contact-invitation]').waitFor();await v.locator('[data-invitation-accept]').scrollIntoViewIfNeeded();await shot(v,'yura-invitation');const beforeInvite=files.load().money;await v.locator('[data-invitation-accept]').click();await v.locator('[data-contact-invitation]').getByText('Договорились о встрече').waitFor();assert.equal(files.load().money,beforeInvite);assert.equal(files.load().guestVisits.items[0].contact,'yura');await shot(v,'yura-invitation-accepted');
  await v.close();
  const a=await login('alina',320,568);await open(a);assert.equal(await a.locator('[data-contact-id]').first().getAttribute('data-contact-id'),'alisa');await shot(a,'alina-contacts');
  await a.locator('[data-contact-id=alinaMom]').click();await a.locator('[data-contact-topic=dog]').click();await a.locator('.contact-bubble.theirs').waitFor();assert.match(await a.locator('.contact-bubble.theirs').textContent(),/проголодался/);await shot(a,'mom-verdell-sms');
@@ -36,5 +39,6 @@ try{
  await a.locator('[data-contact-id=alinaMom]').click();await a.locator('.contact-bubble.theirs').waitFor();assert.match(await a.locator('.contact-bubble.theirs').textContent(),/проголодался/);
  await a.locator('[data-phone-back]').click();await a.locator('[data-contact-id=sonya]').click();await a.locator('[data-loan-offer]').waitFor();await shot(a,'sonya-loan-offer');const beforeDecline=files.load().money;
  await a.locator('[data-contact-loan] button').last().click();await a.locator('[data-contact-loan=declined]').waitFor();assert.equal(files.load().money,beforeDecline);await shot(a,'sonya-loan-declined');
+ await a.locator('[data-phone-back]').click();await a.locator('[data-contact-id=alisa]').click();await a.locator('[data-contact-invitation]').waitFor();await a.locator('[data-invitation-accept]').scrollIntoViewIfNeeded();await shot(a,'alisa-invitation');await a.locator('[data-contact-invitation]').getByRole('button',{name:'В другой раз'}).click();await a.locator('[data-contact-invitation]').getByText('В другой раз',{exact:true}).waitFor();assert.equal(files.load().contactInbox.items.alina.find(e=>e.id===5).invitation.status,'declined');assert.ok(!files.load().guestVisits.items.some(g=>g.contact==='alisa'));await shot(a,'alisa-invitation-declined');
  assert.deepEqual(errors,[]);console.log('CONTACT_PHONE_REAL_CLIENTS_OK');
 }finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

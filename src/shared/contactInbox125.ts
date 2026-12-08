@@ -1,3 +1,4 @@
+import {proposeContactInvitation,acceptContactInvitation,validContactInvitation,type ContactInvitation} from './contactInvitations128';
 import {offerContactLoan,advanceContactLoans,applyContactLoan,type ContactLoanCommand} from './closeContacts125';
 
 import type {CharacterId,GameState} from './protocol';
@@ -98,13 +99,13 @@ const SCENARIO_CONTINUATIONS:Partial<Record<CloseContactId,Record<number,readonl
 };
 export function continuationContent(e:IncomingContact){return SCENARIO_CONTINUATIONS[e.contact]?.[e.scenario]??CONTACT_CONTINUATIONS[e.contact];}
 
-export type IncomingContact={id:number;at:number;contact:CloseContactId;channel:ContactChannel;scenario:number;status:'new'|'read'|'answered'|'declined'|'missed';choice?:number;continuation?:number};
+export type IncomingContact={invitation?:ContactInvitation;id:number;at:number;contact:CloseContactId;channel:ContactChannel;scenario:number;status:'new'|'read'|'answered'|'declined'|'missed';choice?:number;continuation?:number};
 export type ContactInbox={nextId:number;items:Record<CharacterId,IncomingContact[]>;lastAt:Partial<Record<CharacterId,number>>};
 export function initialContactInbox():ContactInbox{return {nextId:1,items:{vlad:[],alina:[]},lastAt:{}};}
 export function contactInbox(s:Pick<GameState,'contactInbox'>){return s.contactInbox??initialContactInbox();}
 export function unreadContacts(s:GameState,role:CharacterId){return contactInbox(s).items[role].filter(e=>e.status==='new'||e.status==='missed');}
 export function incomingContent(e:IncomingContact){return INCOMING_CONTACTS[e.contact][e.scenario];}
-export type IncomingContactCommand=ContactLoanCommand|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
+export type IncomingContactCommand=ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactInbox;
@@ -112,6 +113,7 @@ export function validContactInbox(v:unknown):v is ContactInbox{
  const ids=new Set<number>();
  return (['vlad','alina'] as const).every(role=>{let prev=0;return Array.isArray(s.items[role])&&s.items[role].length<=80&&s.items[role].every(e=>{
  if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call'].includes(e.channel)||!Number.isInteger(e.scenario)||!INCOMING_CONTACTS[e.contact][e.scenario]||!['new','read','answered','declined','missed'].includes(e.status)||(e.status==='missed'&&e.channel!=='call')||(e.status==='answered'?!(Number.isInteger(e.choice)&&e.choice!>=0&&e.choice!<3):e.choice!==undefined))return false;
+ if(!validContactInvitation(e.invitation,e.contact,e.at,role))return false;
  if(e.continuation!==undefined&&(e.status!=='answered'||e.choice===2||!Number.isInteger(e.continuation)||e.continuation<0||e.continuation>2))return false;
  prev=e.id;ids.add(e.id);return true;
  });});
@@ -124,7 +126,7 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
  const m=s.contactInbox??=initialContactInbox();
  for(const role of online){
   const list=m.items[role];
-  for(const e of list)if(e.channel==='call'&&e.status==='new'&&at-e.at>=12)e.status='missed';
+  for(const e of list){if(e.channel==='call'&&e.status==='new'&&at-e.at>=12)e.status='missed';if(e.invitation?.status==='offered'&&at>=e.invitation.expiresAt)e.invitation.status='expired';}
   if(minute<9*60||minute>=21*60||s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role])continue;
   if(m.lastAt[role]!==undefined&&at-m.lastAt[role]!<180)continue;
   const today=list.filter(e=>Math.floor(e.at/1440)===day-1);
@@ -141,11 +143,18 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   const id=ranked[0];if(!id)continue;
   const previous=list.filter(e=>e.contact===id),scenario=previous.length%INCOMING_CONTACTS[id].length;
   const channel:ContactChannel=(day+today.length+order.indexOf(id))%3===0?'call':'sms';
-  const messageId=m.nextId++;list.push({id:messageId,at,contact:id,channel,scenario,status:'new'});offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
+  const messageId=m.nextId++;const invitation=!today.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?proposeContactInvitation(s,role,id):undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(invitation?{invitation}:{})});offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){
  if(c.type==='contact_loan_answer')return applyContactLoan(source,role,c);
+ if(c.type==='contact_invitation_answer'){
+  const old=contactInbox(source).items[role].find(e=>e.id===c.id),i=old?.invitation;
+  if(!old||!i||i.status!=='offered'||gameMinutes(source.clock)>=i.expiresAt||typeof c.accept!=='boolean')return {ok:false as const,reason:'Приглашение уже недоступно'};
+  const result=c.accept?acceptContactInvitation(source,role,old.contact,i.place):{ok:true as const,state:structuredClone(source)};
+  if(!result.ok)return result;
+  const s=result.state,e=s.contactInbox!.items[role].find(e=>e.id===old.id)!;e.invitation!.status=c.accept?'accepted':'declined';if(!c.accept)s.revision++;return {ok:true as const,state:s};
+ }
  if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply','contact_incoming_continue'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
  const old=contactInbox(source).items[role].find(e=>e.id===c.id);
  if(!old)return {ok:false as const,reason:'Разговор недоступен'};
@@ -158,7 +167,7 @@ export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<
  if(c.type==='contact_incoming_reply'&&!(typeof c.choice==='number'&&Number.isInteger(c.choice)&&c.choice>=0&&c.choice<3))return {ok:false as const,reason:'Выбери ответ'};
  const s=structuredClone(source),e=s.contactInbox!.items[role].find(x=>x.id===c.id)!;
  if(c.type==='contact_incoming_read')e.status='read';
- else if(c.type==='contact_incoming_decline')e.status='declined';
+ else if(c.type==='contact_incoming_decline'){e.status='declined';if(e.invitation?.status==='offered')e.invitation.status='declined';}
  else{
   e.status='answered';e.choice=c.choice as number;
   recordContactBond(s,e.contact,role,'phone');
