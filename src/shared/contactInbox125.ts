@@ -1,4 +1,4 @@
-import {proposeContactInvitation,acceptContactInvitation,validContactInvitation,type ContactInvitation} from './contactInvitations128';
+import {proposePlannedPub,proposeContactInvitation,acceptContactInvitation,validContactInvitation,type ContactInvitation} from './contactInvitations128';
 import {offerContactLoan,advanceContactLoans,applyContactLoan,type ContactLoanCommand} from './closeContacts125';
 
 import type {CharacterId,GameState} from './protocol';
@@ -144,7 +144,7 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   const id=ranked[0];if(!id)continue;
   const previous=list.filter(e=>e.contact===id),scenario=previous.length%INCOMING_CONTACTS[id].length;
   const channel:ContactChannel=(day+today.length+order.indexOf(id))%3===0?'call':'sms';
-  const messageId=m.nextId++;const invitation=!today.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?proposeContactInvitation(s,role,id):undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(invitation?{invitation}:{})});offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
+  const messageId=m.nextId++;const reserveAfternoon=day%2===0&&s.world.places[role]==='home'&&minute<720&&id!=='alinaMom';const invitation=!reserveAfternoon&&!today.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?(proposePlannedPub(s,role,id)??proposeContactInvitation(s,role,id)):undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(invitation?{invitation}:{})});offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){
@@ -152,7 +152,7 @@ export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<
  if(c.type==='contact_invitation_answer'){
   const old=contactInbox(source).items[role].find(e=>e.id===c.id),i=old?.invitation;
   if(!old||!i||i.status!=='offered'||gameMinutes(source.clock)>=i.expiresAt||typeof c.accept!=='boolean')return {ok:false as const,reason:'Приглашение уже недоступно'};
-  const result=c.accept?acceptContactInvitation(source,role,old.contact,i.place):{ok:true as const,state:structuredClone(source)};
+  const result=c.accept?acceptContactInvitation(source,role,old.contact,i.place,i.planned):{ok:true as const,state:structuredClone(source)};
   if(!result.ok)return result;
   const s=result.state,e=s.contactInbox!.items[role].find(e=>e.id===old.id)!;e.invitation!.status=c.accept?'accepted':'declined';if(e.status==='new')e.status='read';if(!c.accept)s.revision++;return {ok:true as const,state:s};
  }

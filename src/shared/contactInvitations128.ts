@@ -5,7 +5,8 @@ import {applyGuestOuting,outingCanInvite,type OutingPlace} from './guestOutings1
 import {gameMinutes} from './life';
 import {applyPub,pubInviteDenial} from './pubService129';
 export type InvitationPlace='home'|'pub'|OutingPlace;
-export type ContactInvitation={place:InvitationPlace;expiresAt:number;status:'offered'|'accepted'|'declined'|'expired'};
+import {applySocialPlan,pubPlanBusy,pubPlanContact,validPubPlan,PUB_PLAN_GRACE} from './socialPlans130';
+export type ContactInvitation={planned?:true;place:InvitationPlace;expiresAt:number;status:'offered'|'accepted'|'declined'|'expired'};
 export const INVITATION_MINUTES=120;
 type Options=Partial<Record<InvitationPlace,string>>;
 export const CONTACT_INVITATIONS:Record<CloseContactId,Options>={
@@ -18,7 +19,21 @@ export const CONTACT_INVITATIONS:Record<CloseContactId,Options>={
  ksyusha:{pub:"Алин, если за столом есть место, могу заглянуть и обсудить новости.",home:'Алин, можно к вам? Обсудим работу, образы или выберем фильм.',cafe:'Давай встретимся в кафе, обсудим новости и планы.',park:'Может, посидим в парке и обменяемся новостями?',venue:'Давай увидимся в PLAY ARENA, выберем что-нибудь интересное.'},
  sonya:{pub:"Может, присоединюсь к тебе в пабе? Хочется спокойно поболтать.",home:'Алин, можно заглянуть? Хочется уютных посиделок и разговоров.',cafe:'Давай посидим за кофе, без спешки.',park:'Давай встретимся в парке, спокойно поговорим.',venue:'Может, встретимся в PLAY ARENA и выберем игру?'}
 };
-export function invitationDenial(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace){
+const PUB_FROM_HOME:Partial<Record<CloseContactId,string>>={kuzya:'Брат, через час в Хмель и солод? Есть идеи, хочу обсудить.',yura:'Есть свободный час вечером. Встретимся в пабе?',vityok:'Брат, через час в паб? Давно нормально не сидели!',vanya:'Давай через час в Хмель и солод, расскажу пару бизнес-идей.',alisa:'Алин, через час в паб? Посидим, поболтаем!',ksyusha:'Алин, есть время через час? Давай в паб, обсудим новости.',sonya:'Может, через час встретимся в пабе? Хочется поболтать.'};
+export function plannedPubDenial(s:GameState,role:CharacterId,id:CloseContactId){
+ const at=Math.floor(gameMinutes(s.clock)),startAt=at+60;
+ if(!PUB_FROM_HOME[id]||!pubPlanContact(role,id))return 'Такое приглашение недоступно';
+ if(s.pubPlan&&at<s.pubPlan.expiresAt)return 'Уже есть запланированная встреча';
+ if(pubPlanBusy(s,id))return 'Друг уже на встрече';
+ if(!validPubPlan({host:role,contacts:[id],startAt,expiresAt:startAt+PUB_PLAN_GRACE})||Math.floor(at/1440)!==Math.floor(startAt/1440))return 'Нет подходящего времени работы паба';
+ if(s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Сначала освободитесь от дел';
+}
+export function proposePlannedPub(s:GameState,role:CharacterId,id:CloseContactId):ContactInvitation|undefined{
+ if(s.world.places[role]!=='home'||s.clock.minute<720||plannedPubDenial(s,role,id))return;
+ return {place:'pub',planned:true,expiresAt:Math.floor(gameMinutes(s.clock))+INVITATION_MINUTES,status:'offered'};
+}
+export function invitationDenial(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace,planned?:true){
+ if(planned)return place==='pub'?plannedPubDenial(s,role,id):'Такое приглашение недоступно';
  if(contactProfile(id).circle!==role||!CONTACT_INVITATIONS[id][place])return 'Такое приглашение недоступно';
  if(s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Сначала освободитесь от дел';
  if(s.world.places[role]!==place)return 'Нужно находиться в месте встречи';
@@ -33,13 +48,14 @@ export function proposeContactInvitation(s:GameState,role:CharacterId,id:CloseCo
  if(!CONTACT_INVITATIONS[id][place]||invitationDenial(s,role,id,place))return;
  return {place,expiresAt:Math.floor(gameMinutes(s.clock))+INVITATION_MINUTES,status:'offered'};
 }
-export function invitationText(id:CloseContactId,i:ContactInvitation){return CONTACT_INVITATIONS[id][i.place]??'';}
-export function acceptContactInvitation(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace){
- const reason=invitationDenial(s,role,id,place);if(reason)return {ok:false as const,reason};
+export function invitationText(id:CloseContactId,i:ContactInvitation){return (i.planned?PUB_FROM_HOME[id]:CONTACT_INVITATIONS[id][i.place])??'';}
+export function acceptContactInvitation(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace,planned?:true){
+ const reason=invitationDenial(s,role,id,place,planned);if(reason)return {ok:false as const,reason};
+ if(planned)return applySocialPlan(s,role,{type:'social_pub_plan',contacts:[id],delay:60});
  if(place==='pub')return applyPub(s,role,{type:'pub_invite',contact:id,sequence:s.world.sequence[role]});
  return place==='home'?applyGuestVisit(s,role,{type:'guest_invite',contact:id}):applyGuestOuting(s,role,{type:'guest_outing_invite',contact:id,place});
 }
 export function validContactInvitation(i:ContactInvitation|undefined,id:CloseContactId,at:number,role:CharacterId){
  if(i===undefined)return true;
- return !!i&&typeof i==='object'&&Object.keys(i).every(k=>['place','expiresAt','status'].includes(k))&&contactProfile(id).circle===role&&typeof i.place==='string'&&Object.hasOwn(CONTACT_INVITATIONS[id],i.place)&&i.expiresAt===at+INVITATION_MINUTES&&['offered','accepted','declined','expired'].includes(i.status);
+ return !!i&&typeof i==='object'&&Object.keys(i).every(k=>['place','expiresAt','status','planned'].includes(k))&&contactProfile(id).circle===role&&typeof i.place==='string'&&Object.hasOwn(CONTACT_INVITATIONS[id],i.place)&&(i.planned===undefined||i.planned===true&&i.place==='pub'&&!!PUB_FROM_HOME[id])&&i.expiresAt===at+INVITATION_MINUTES&&['offered','accepted','declined','expired'].includes(i.status);
 }

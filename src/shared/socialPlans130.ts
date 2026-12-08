@@ -28,6 +28,12 @@ export function validPubPlan(v:unknown):v is PubPlan{
 export function pubPlanBusy(s:GameState,id:CloseContactId){
  return !!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
 }
+export function advanceSocialPlan(s:GameState,online:readonly CharacterId[]){
+ const p=s.pubPlan,at=now(s);if(!p||at<p.startAt||at>=p.expiresAt||!online.includes(p.host))return;
+ const seat=pubSeated(s,p.host);if(!seat||PUB_TABLES[seat.table].capacity!==6||p.contacts.some(id=>pubPlanBusy(s,id)))return;
+ const result=applySocialPlan(s,p.host,{type:'social_pub_start',startAt:p.startAt});
+ if(result.ok){Object.assign(s,result.state);delete s.pubPlan;}
+}
 export function applySocialPlan(source:GameState,role:CharacterId,c:Record<string,unknown>){
  const at=now(source),plan=source.pubPlan;
  if(c.type==='social_pub_plan'){

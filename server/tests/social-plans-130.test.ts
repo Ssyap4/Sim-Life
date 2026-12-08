@@ -38,3 +38,34 @@ test('expired or cancelled plans never create guests',()=>{
  s.clock=clockAt(s.pubPlan!.expiresAt);assert.equal(applySocialPlan(s,'vlad',{type:'social_pub_start',startAt}).ok,false);
  assert.equal(s.pub?.guests,undefined);
 });
+
+import {proposePlannedPub,invitationText,validContactInvitation} from '../../src/shared/contactInvitations128';
+import {advanceContactInbox,applyIncomingContact,validContactInbox} from '../../src/shared/contactInbox125';
+import {advanceSocialPlan} from '../../src/shared/socialPlans130';
+import {gameMinutes} from '../../src/shared/life';
+
+test('a friend can propose a pub visit from home; accepting schedules instead of moving or charging',()=>{
+ const s=setup(),at=gameMinutes(s.clock),invitation=proposePlannedPub(s,'vlad','vityok');assert.ok(invitation);
+ assert.ok(invitation.planned);assert.match(invitationText('vityok',invitation),/через час/);
+ assert.equal(validContactInvitation({...invitation,place:'home'},'vityok',at,'vlad'),false);
+ s.contactInbox!.items.vlad.push({id:1,at,contact:'vityok',channel:'sms',scenario:0,status:'new',invitation});s.contactInbox!.nextId=2;
+ assert.ok(validContactInbox(s.contactInbox));
+ const r=applyIncomingContact(s,'vlad',{type:'contact_invitation_answer',id:1,accept:true});assert.ok(r.ok);
+ assert.deepEqual(r.state.pubPlan?.contacts,['vityok']);assert.equal(r.state.pubPlan?.startAt,at+60);
+ assert.deepEqual(r.state.world,s.world);assert.equal(r.state.money,s.money);assert.equal(r.state.pub?.guests,undefined);
+ assert.ok(validContactInbox(r.state.contactInbox));
+ assert.equal(applyIncomingContact(r.state,'vlad',{type:'contact_invitation_answer',id:1,accept:true}).ok,false);
+});
+test('inbox generates planned pub invitations during an afternoon at home',()=>{
+ const s=setup();s.clock.day=2;advanceContactInbox(s,['vlad']);
+ assert.equal(s.contactInbox!.items.vlad[0].invitation?.planned,true);
+});
+test('the scheduled company joins automatically only when its host is online at a large table',()=>{
+ const r=applySocialPlan(setup(),'vlad',cmd);assert.ok(r.ok);let s=r.state;
+ s.clock=clockAt(s.pubPlan!.startAt);advanceSocialPlan(s,['vlad']);assert.ok(s.pubPlan);
+ s.world.places.vlad='pub';Object.assign(s.characters.vlad,pubResidentSeat('pub-company-left','vlad').approach,{pose:'idle'});
+ const seat=applyPub(s,'vlad',{type:'pub_sit',table:'pub-company-left',sequence:s.world.sequence.vlad});assert.ok(seat.ok);s=seat.state;
+ advanceSocialPlan(s,['alina']);assert.ok(s.pubPlan);advanceSocialPlan(s,['vlad']);
+ assert.equal(s.pubPlan,undefined);assert.equal(s.pub!.guests!.length,4);assert.ok(validPub(s.pub));
+ advanceSocialPlan(s,['vlad']);assert.equal(s.pub!.guests!.length,4);
+});
