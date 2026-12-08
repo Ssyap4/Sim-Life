@@ -105,7 +105,7 @@ export function initialContactInbox():ContactInbox{return {nextId:1,items:{vlad:
 export function contactInbox(s:Pick<GameState,'contactInbox'>){return s.contactInbox??initialContactInbox();}
 export function unreadContacts(s:GameState,role:CharacterId){return contactInbox(s).items[role].filter(e=>e.status==='new'||e.status==='missed');}
 export function incomingContent(e:IncomingContact){return INCOMING_CONTACTS[e.contact][e.scenario];}
-export type IncomingContactCommand=ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
+export type IncomingContactCommand=import('./socialPlans130').SocialPlanCommand|ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactInbox;

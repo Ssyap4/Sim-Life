@@ -16,6 +16,7 @@ import {validFamilyLife,initialFamilyLife} from '../src/shared/familyLife';
 import {validCloseContacts,initialCloseContacts} from '../src/shared/closeContacts125';
 import {validContactMailbox,initialContactMailbox} from '../src/shared/contactPhone125';
 import {validPub} from '../src/shared/pubService129';
+import {validPubPlan} from '../src/shared/socialPlans130';
 import {validContactInbox,initialContactInbox} from '../src/shared/contactInbox125';
 import {validGuestVisits,initialGuestVisits} from '../src/shared/guestVisits125';
 import {validMealPlan,initialMealPlan} from '../src/shared/mealPlanning';
@@ -133,6 +134,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.contactInbox!==undefined&&!validContactInbox(state.contactInbox))return false;
   if(state.guestVisits!==undefined&&!validGuestVisits(state.guestVisits))return false;
   if(state.pub!==undefined&&!validPub(state.pub))return false;
+  if(state.pubPlan!==undefined&&!validPubPlan(state.pubPlan))return false;
   if(state.speakers!==undefined&&!validSpeakers(state.speakers))return false;
   if(state.vacuum!==undefined&&!validVacuum(state.vacuum))return false;
   if(state.vanity!==undefined&&!validVanity(state.vanity))return false;

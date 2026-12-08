@@ -109,6 +109,7 @@ export interface GameState {
   closeContacts?:CloseContactState;
   contactMailbox?:ContactMailbox;
   contactInbox?:ContactInbox;
+  pubPlan?:import('./socialPlans130').PubPlan;
   guestVisits?:GuestVisits;
   shiftDays: Record<CharacterId, number>;
   activeShifts: Partial<Record<CharacterId, ShiftAssignment>>;

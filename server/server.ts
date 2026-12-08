@@ -79,6 +79,7 @@ import {markMedia} from '../src/shared/mediaLibrary';
 import {applyFamilyMessage} from '../src/shared/familyMessages';
 import {applyContactExchange} from '../src/shared/contactPhone125';
 import {applyIncomingContact} from '../src/shared/contactInbox125';
+import {applySocialPlan} from '../src/shared/socialPlans130';
 import {applyGuestVisit,guestSofaReserved,guestLivingRoomOccupied,guestKitchenReserved} from '../src/shared/guestVisits125';
 import {applyWorkMessage} from '../src/shared/workMessages';
 import {changeFoodFavorite} from '../src/shared/foodTastes';
@@ -1590,6 +1591,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
+      }
+      if(message.type==='social_pub_plan'||message.type==='social_pub_cancel'||message.type==='social_pub_start'){
+        if(isPaused||message.type==='social_pub_start'&&(running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role))){packet(socket,{type:'error',reason:'Сначала закончите текущее действие и снимите паузу'});return;}
+        const result=applySocialPlan(state,role,message);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить план встречи'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='contact_invitation_answer'||message.type==='contact_loan_answer'||message.type==='contact_incoming_read'||message.type==='contact_incoming_reply'||message.type==='contact_incoming_decline'||message.type==='contact_incoming_continue'){
         if(message.type==='contact_invitation_answer'&&message.accept===true&&(isPaused||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role))){packet(socket,{type:'error',reason:'Сначала закончите текущее действие и снимите паузу'});return;}
