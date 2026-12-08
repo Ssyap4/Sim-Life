@@ -1,5 +1,6 @@
 import type {CafeServiceGuest} from './CafeWaiter';
 import {guestOuting,outingVisualPose,outingVenueGame,isOutingVenueAction} from '../shared/guestOutings125';
+import {petGuestTarget} from '../shared/petGuest127';
 import type {GuestVisit} from '../shared/guestVisits125';
 import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resortRestOrder,RESORT_FLOAT_BREAKFAST,RESORT_WATER} from '../shared/resort';
 import type {ResortAction} from '../shared/resort';
@@ -3874,8 +3875,9 @@ export class World {
           supportHeight=heights[Math.floor(heights.length/2)];
         }
       }
+      const guestLook=routine.guestInterest?petGuestTarget(state,routine.guestInterest,gameMinutes(state.clock)):undefined;
       pet.followRoute(route.path.map(p => new THREE.Vector3(p.x, 0, p.z)), routine.kind,
-        scratchFace??(routine.guestCaller==='alinaMom'&&routine.kind==='come'?Math.PI:undefined)??routine.training?.yaw??(routine.kind==='event'&&routine.event==='parcelLook'&&routine.goal?Math.atan2(parcelObservationPoint().x-routine.goal.x,parcelObservationPoint().z-routine.goal.z):undefined)??(routine.kind==='event'&&(routine.event==='visitFriend'||routine.event==='pairMeet'||routine.event==='pairPlay'||routine.event==='pairPlayReturn')&&routine.goal?Math.atan2((state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).x-routine.goal.x,(state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).z-routine.goal.z):undefined)??((routine.kind==='beg'||routine.kind==='event'&&(routine.event==='welcome'||routine.event==='blink'||routine.event==='watchCook'||routine.event==='invitePlay'||routine.event==='bagLook'||routine.event==='seeOff'))&&routine.goal?Math.atan2(state.characters[routine.target===0?'vlad':'alina'].x-routine.goal.x,state.characters[routine.target===0?'vlad':'alina'].z-routine.goal.z):routine.kind==='toy'?0:routine.kind === 'eat' ? station.yaw : routine.kind === 'sleep' ? Math.PI / 2 : undefined),
+        scratchFace??(guestLook&&routine.goal?Math.atan2(guestLook.x-routine.goal.x,guestLook.z-routine.goal.z):undefined)??(routine.guestCaller==='alinaMom'&&routine.kind==='come'?Math.PI:undefined)??routine.training?.yaw??(routine.kind==='event'&&routine.event==='parcelLook'&&routine.goal?Math.atan2(parcelObservationPoint().x-routine.goal.x,parcelObservationPoint().z-routine.goal.z):undefined)??(routine.kind==='event'&&(routine.event==='visitFriend'||routine.event==='pairMeet'||routine.event==='pairPlay'||routine.event==='pairPlayReturn')&&routine.goal?Math.atan2((state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).x-routine.goal.x,(state.pets[id==='simba'?'verdell':'simba'].routine?.goal??state.pets[id==='simba'?'verdell':'simba'].position).z-routine.goal.z):undefined)??((routine.kind==='beg'||routine.kind==='event'&&(routine.event==='welcome'||routine.event==='blink'||routine.event==='watchCook'||routine.event==='invitePlay'||routine.event==='bagLook'||routine.event==='seeOff'))&&routine.goal?Math.atan2(state.characters[routine.target===0?'vlad':'alina'].x-routine.goal.x,state.characters[routine.target===0?'vlad':'alina'].z-routine.goal.z):routine.kind==='toy'?0:routine.kind === 'eat' ? station.yaw : routine.kind === 'sleep' ? Math.PI / 2 : undefined),
         perch??undefined,
         routine.kind==='fetch'&&routine.fetchPoint?{
           point:routine.fetchPoint,
@@ -4532,7 +4534,7 @@ export class World {
     if (this.household) {
       for (const id of PET_IDS) {
         const pet = this.household.pets[id];
-        let owner:THREE.Vector3|undefined,ownerGap=2.8;
+        let owner:{x:number;z:number}|undefined,ownerGap=2.8;
         const assigned=pet.routine&&(pet.routine.kind==='beg'||pet.routine.kind==='event'&&(pet.routine.event==='welcome'||pet.routine.event==='blink'||pet.routine.event==='watchCook'||pet.routine.event==='invitePlay'))
           ?pet.routine.target===0?'vlad':'alina':undefined;
         if(this.place==='home'||this.place==='snow-valley')for(const role of ['vlad','alina'] as const){
@@ -4543,8 +4545,9 @@ export class World {
           const gap=Math.hypot(point.x-this.pets[id].root.position.x,point.z-this.pets[id].root.position.z);
           if(gap<ownerGap){owner=point;ownerGap=gap;}
         }
+        if(this.place==='home'&&pet.routine?.guestInterest){const guest=petGuestTarget(this.household,pet.routine.guestInterest,gameMinutes(this.household.clock));owner=guest&&Math.hypot(guest.x-this.pets[id].root.position.x,guest.z-this.pets[id].root.position.z)<3.0?guest:undefined;}
         // Keep seated diners eligible, but do not greet somebody behind a wall.
-        const nearby=!!owner&&(!!assigned||segmentIsClear(this.pets[id].root.position,owner,this.place==='snow-valley'?this.currentObstacles():this.petGeometry.obstacles,this.place==='snow-valley'?floorFor('snow-valley'):this.petGeometry.floor));
+        const nearby=!!owner&&(!!assigned||!!pet.routine?.guestInterest||segmentIsClear(this.pets[id].root.position,owner,this.place==='snow-valley'?this.currentObstacles():this.petGeometry.obstacles,this.place==='snow-valley'?floorFor('snow-valley'):this.petGeometry.floor));
         this.pets[id].lookAtOwner(nearby?owner:undefined);
         this.pets[id].setAmbient({
           satiety: pet.satiety, energy: pet.energy, happiness: pet.happiness,

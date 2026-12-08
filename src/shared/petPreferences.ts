@@ -22,9 +22,11 @@ export function validFurniturePreferences(p:PetState,id:PetId){
   return entry===undefined?(isPetBed(sku,id)||id==='simba'&&isPetScratcher(sku)):id==='simba'&&sku.startsWith('pet-house-')&&['inside','jump'].includes(entry);
  });
 }
-export const PET_EVENTS=['welcome','sniff','groom','blink','watchCook','invitePlay','visitFriend','yardSniff','houseSurvey','pairPlay','pairPlayReturn','quietRest','parcelLook','bagLook','seeOff','wakeUp','pairMeet','yardRoll'] as const;
+export const PET_EVENTS=['welcome','sniff','groom','blink','watchCook','invitePlay','visitFriend','yardSniff','houseSurvey','pairPlay','pairPlayReturn','quietRest','parcelLook','bagLook','seeOff','wakeUp','pairMeet','yardRoll','guestGreet','guestWatch'] as const;
 export type PetEvent=typeof PET_EVENTS[number];
 export const EVENT_TEXT:Record<PetEvent,{title:string;message:string;advice:string}>={
+ guestGreet:{title:'Знакомство с гостем',message:'Питомец подошёл к знакомому гостю.',advice:'Можно спокойно наблюдать.'},
+ guestWatch:{title:'Наблюдает за гостем',message:'Питомец присматривается к гостю с удобного расстояния.',advice:'Не нужно торопить питомца.'},
  pairMeet:{title:'Собираются играть',message:'Симба и Верделл идут навстречу друг другу во двор.',advice:'Скоро начнут играть.'},
  yardRoll:{title:'Валяется на травке',message:'Верделл радостно перекатывается на спину и бока.',advice:'Пусть немного порезвится.'},
  wakeUp:{title:'Проснулся',message:'Питомец проснулся, потягивается и осматривается.',advice:'Скоро он сам займётся своими делами.'},
@@ -44,5 +46,5 @@ export const EVENT_TEXT:Record<PetEvent,{title:string;message:string;advice:stri
  groom:{title:'🐈 Наводит красоту',message:'Симба устроил себе короткий сеанс умывания.',advice:'Не нужно купать кота'},
  blink:{title:'🐈 Кошачье приветствие',message:'Симба подошёл к хозяину и медленно моргает.',advice:'Можно ответить лаской'},
 };
-export const validEvent=(event:unknown,id:PetId)=>event==='pairMeet'||event==='pairPlay'||event==='pairPlayReturn'||event==='quietRest'||event==='parcelLook'||event==='bagLook'||event==='wakeUp'||(id==='verdell'?event==='yardRoll'||event==='welcome'||event==='sniff'||event==='invitePlay'||event==='visitFriend'||event==='yardSniff'||event==='seeOff':event==='groom'||event==='blink'||event==='watchCook'||event==='visitFriend'||event==='houseSurvey');
+export const validEvent=(event:unknown,id:PetId)=>event==='guestGreet'||event==='guestWatch'||event==='pairMeet'||event==='pairPlay'||event==='pairPlayReturn'||event==='quietRest'||event==='parcelLook'||event==='bagLook'||event==='wakeUp'||(id==='verdell'?event==='yardRoll'||event==='welcome'||event==='sniff'||event==='invitePlay'||event==='visitFriend'||event==='yardSniff'||event==='seeOff':event==='groom'||event==='blink'||event==='watchCook'||event==='visitFriend'||event==='houseSurvey');
 export const eventTargetsOwner=(event:PetEvent|undefined)=>event==='welcome'||event==='blink'||event==='watchCook'||event==='invitePlay';

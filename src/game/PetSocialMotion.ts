@@ -20,6 +20,7 @@ export function petSocialGesture(id:PetId,kind:'beg'|'welcome',elapsed:number):P
 }
 /** Event phrases mix gestures and calm pauses. No random client divergence. */
 export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleGesture|null{
+ if(event==='guestGreet'||event==='guestWatch'){const slot=Math.floor(Math.max(0,elapsed)/3.4)%6;return (id==='verdell'?(event==='guestGreet'?['scentCheck','greet','sitLook',null,'headTilt','observe']:['sitLook','headTilt','observe',null,'lookBack',null]):event==='guestGreet'?['catInspect','slowBlink','nuzzle',null,'catLoaf','catListen']:['catListen','catInspect','slowBlink',null,'lookBack',null])[slot] as PetIdleGesture|null;}
  if(event==='yardRoll')return null;
  if(event==='pairMeet')return id==='verdell'?'dogInvite':'catInspect';
  if(event==='welcome'||event==='blink')return petSocialGesture(id,'welcome',elapsed);

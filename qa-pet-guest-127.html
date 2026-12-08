@@ -1,0 +1,42 @@
+<!doctype html><html lang="ru"><head><meta charset="utf-8"><style>body{margin:0;background:#e6ebe2;color:#253b30;font:14px system-ui}h2{text-align:center;margin:10px}#frames{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;padding:8px}.tile{background:#fff;border-radius:8px;overflow:hidden;text-align:center}.tile img{display:block;width:100%;height:auto}.tile small{display:block;padding:5px}</style></head><body><h2>Питомцы и гости — проверка игровых моделей</h2><div id="frames"></div><script type="module">
+import * as THREE from 'three';
+import {PetActor} from './src/game/PetActor.ts';
+import {loadSimbaRig} from './src/game/SimbaRig.ts';
+import {NeighborPeople} from './src/game/NeighborPeople.ts';
+import {buildHomePergola} from './src/game/YardArt.ts';
+import {initialState} from './src/shared/protocol.ts';
+import {applyGuestVisit,advanceGuestVisits} from './src/shared/guestVisits125.ts';
+import {petGuestTarget} from './src/shared/petGuest127.ts';
+import {PET_ROAM,PET_SPEED} from './src/shared/pets.ts';
+import {clockAt} from './src/shared/life.ts';
+import {runPetRoutines} from './server/pets.ts';
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(420,300);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdce9e0);
+scene.add(new THREE.HemisphereLight(0xfff7e2,0x82919c,2.1));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-2,3,4);scene.add(sun);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(80,80),new THREE.MeshStandardMaterial({color:0x9cad85}));floor.rotation.x=-Math.PI/2;floor.position.y=-.018;scene.add(floor);
+const pergola=buildHomePergola();pergola.getObjectByName('Pergola roof slats').visible=false;scene.add(pergola);
+const people=new NeighborPeople(0);scene.add(people.group);const camera=new THREE.OrthographicCamera(-2,2,1.43,-1.43,.01,50);
+for(const [id,contact] of [['verdell','alinaMom'],['simba','alisa'],['verdell','yura'],['simba','kuzya']]){
+ const s0=initialState();s0.clock.minute=600;const invitation=applyGuestVisit(s0,contact==='alinaMom'||contact==='alisa'?'alina':'vlad',{type:'guest_invite',contact});if(!invitation.ok)throw Error(invitation.reason);
+ const s=invitation.state,v=s.guestVisits.items[0],at=v.arriveAt+3;s.clock=clockAt(at);advanceGuestVisits(s,['vlad','alina']);
+ const target=petGuestTarget(s,{contact,arrival:v.firstArrival??v.arriveAt},at);let fixture;
+ for(const position of [...PET_ROAM].sort((a,b)=>Math.hypot(a.x-target.x,a.z-target.z)-Math.hypot(b.x-target.x,b.z-target.z))){
+  const test=structuredClone(s),p=test.pets[id];Object.assign(p,{position:{...position},satiety:95,energy:95,bladder:95,happiness:60,bond:65});
+  runPetRoutines(test,0,at,new Set([id==='simba'?'verdell':'simba']),()=>.01,undefined,new Map(),{availableOwners:new Set()});if(p.routine?.guestInterest){fixture=p.routine;break;}
+ }
+ if(!fixture)throw Error('Missing route');
+ people.updateGuests(at,[v]);for(let i=0;i<200&&!people.guestTelemetry([v])[0].loaded;i++){await new Promise(r=>setTimeout(r,50));people.updateGuests(at,[v]);}
+ if(!people.guestTelemetry([v])[0].loaded)throw Error('Guest mesh missing');
+ const pet=new PetActor(id,id==='simba'?await loadSimbaRig():undefined);scene.add(pet.root);
+ const r=fixture,goal=r.goal;pet.setAmbient({satiety:95,energy:95,happiness:80,bond:65,bowl:1,personNearby:true});pet.root.position.set(r.route.from.x,0,r.route.from.z);
+ pet.lookAtOwner(target);pet.followRoute(r.route.path.map(p=>new THREE.Vector3(p.x,0,p.z)),'event',Math.atan2(target.x-goal.x,target.z-goal.z),undefined,undefined,false,undefined,undefined,0,undefined,undefined,r.event);
+ let distance=0,from=r.route.from;for(const p of r.route.path){distance+=Math.hypot(p.x-from.x,p.z-from.z);from=p;}
+ for(let i=0;i<Math.ceil((distance/PET_SPEED[id]+1)*60);i++)pet.update(1/60);
+ if(Math.hypot(pet.root.position.x-goal.x,pet.root.position.z-goal.z)>.1)throw Error('Pet failed to arrive');
+ for(let i=0;i<120;i++)pet.update(1/60);
+ const mid=new THREE.Vector3((goal.x+target.x)/2,.65,(goal.z+target.z)/2);camera.position.copy(mid).add(new THREE.Vector3(3.2,2.5,4.2));camera.lookAt(mid);renderer.render(scene,camera);
+ const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=id+' · '+contact+' · '+r.event;tile.append(label);document.querySelector('#frames').append(tile);await img.decode();
+ pet.root.removeFromParent();
+}
+document.body.dataset.ready='true';
+</script></body></html>

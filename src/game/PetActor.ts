@@ -719,7 +719,7 @@ export class PetActor {
     // Head tracks a real nearby owner rather than staring in a random direction.
     // Only use this channel during social attention; never for food/sleep/routes.
     const socialLook=this.ownerLook&&!this.route.length&&!descending&&!dogDescending&&
-      (this.routine==='beg'||this.routine==='event'&&(this.event==='welcome'||this.event==='blink'||this.event==='watchCook'||this.event==='invitePlay'||this.event==='bagLook'||this.event==='seeOff')||
+      (this.routine==='beg'||this.routine==='event'&&(this.event==='guestGreet'||this.event==='guestWatch'||this.event==='welcome'||this.event==='blink'||this.event==='watchCook'||this.event==='invitePlay'||this.event==='bagLook'||this.event==='seeOff')||
         this.idleGesture==='greet'||this.idleGesture==='happyHop'||this.idleGesture==='nuzzle')?this.ownerLook:undefined;
     if(socialLook){
       const yaw=Math.atan2(socialLook.x-this.root.position.x,socialLook.z-this.root.position.z)-this.root.rotation.y;

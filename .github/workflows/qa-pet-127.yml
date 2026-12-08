@@ -1,0 +1,38 @@
+name: Stage 127 pet guest QA
+on:
+  push:
+    branches: [feat/food-pets-127]
+    paths:
+      - 'server/pets.ts'
+      - 'server/tests/pet-guest-127.test.ts'
+      - 'src/shared/petGuest127.ts'
+      - 'src/game/PetActor.ts'
+      - 'src/game/PetSocialMotion.ts'
+      - 'qa-pet-guest-127.html'
+      - 'scripts/qa-pet-guest-127.mjs'
+      - '.github/workflows/qa-pet-127.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --import tsx --test server/tests/pet-guest-127.test.ts server/tests/pet-care-pose-125.test.ts server/tests/guest-visits-125.test.ts
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node scripts/qa-pet-guest-127.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet-guest-127-frames
+          path: /tmp/simourhome-pet-127
+          retention-days: 7

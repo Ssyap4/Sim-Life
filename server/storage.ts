@@ -23,6 +23,7 @@ import {validSalon} from '../src/shared/salon';
 import {validBarberBooking} from '../src/shared/barber';
 import {validGifts} from '../src/shared/gifts';
 import {validVanity} from '../src/shared/vanity';
+import {isCloseContactId as validGuestInterestContact} from '../src/shared/closeContacts125';
 import {validFurniturePreferences,validEvent} from '../src/shared/petPreferences';
 import {validFeeder,feedingStation} from '../src/shared/petFeeders';
 import {validTraining,validTrainingAttempt} from '../src/shared/dogTraining';
@@ -287,6 +288,7 @@ const isValidState = (value: unknown): value is GameState => {
         (routine.training===undefined?routine.kind!=='train':id==='verdell'&&validTrainingAttempt(routine.training)&&routine.target===0&&point(routine.goal)&&(routine.kind==='train'||routine.kind==='fetch'&&routine.training.command==='fetch'&&routine.training.success)) &&
         (routine.kind==='event'?validEvent(routine.event,id)&&routine.target<2&&point(routine.goal):routine.event===undefined) &&
         (routine.kind==='bedTogether'?id==='verdell'&&!!routine.dogBed&&(routine.dogBed.assisted===true?!routine.equipment:!!routine.equipment&&routine.dogBed.assisted===undefined)&&(routine.dogBed.awaitingPlacement===undefined||routine.dogBed.assisted===true&&typeof routine.dogBed.awaitingPlacement==='boolean')&&typeof routine.dogBed.joined==='boolean'&&(routine.dogBed.bed==='starter'||Number.isSafeInteger(routine.dogBed.bed)&&routine.dogBed.bed>0)&&point(routine.goal):routine.dogBed===undefined) &&
+        (routine.event==='guestGreet'||routine.event==='guestWatch'?!!routine.guestInterest&&validGuestInterestContact(routine.guestInterest.contact)&&Number.isSafeInteger(routine.guestInterest.arrival)&&routine.guestInterest.arrival>=0:routine.guestInterest===undefined) &&
         (routine.guestCaller===undefined||id==='verdell'&&(routine.kind==='come'||routine.kind==='bath')&&routine.guestCaller==='alinaMom') &&
         (routine.kind!=='bath'||id==='verdell'&&routine.target===0&&point(routine.goal)) &&
         (routine.kind!=='beg'||routine.target<2&&point(routine.goal)) &&
