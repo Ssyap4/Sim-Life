@@ -14,7 +14,7 @@ test('all seven actual guest rigs reach the greeting contacts without changing t
   const role=guestGreetingKind('vlad',id)?'vlad':'alina',kind=guestGreetingKind(role,id)!;
   const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));
   const rig=createNeighborModel(await loader.parseAsync(Uint8Array.from(raw).buffer,''),GUEST_RIGS[id],id);
-  const separation=kind==='handshake'?.79:.59;
+  const separation=kind==='handshake'?.79:.46;
   const actor=new Actor(role,[0,0]);actor.root.position.set(0,0,0);actor.root.rotation.y=0;
   rig.root.position.set(0,0,separation);rig.root.rotation.y=Math.PI;
   const p:GuestGreetingPlan={kind,role,contact:id,host:{x:0,z:0},guest:{x:0,z:separation},hostYaw:0,guestYaw:Math.PI,hostRoute:{from:{x:0,z:0},path:[]},guestRoute:{from:{x:0,z:separation},path:[]}};

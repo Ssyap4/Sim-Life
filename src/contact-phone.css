@@ -42,3 +42,8 @@
 .contact-context-topics{min-width:0;border:1px solid #dce7da;background:#f8fbf7;border-radius:12px;padding:8px 10px;}
 .contact-context-topics summary{cursor:pointer;font-size:13px;font-weight:600;color:#294936;padding:6px 0;}
 #app .contact-context-topics button{display:block;width:100%;margin-top:5px;text-align:left;font-size:13px;white-space:normal;overflow-wrap:anywhere;min-height:40px;}
+
+#app .contact-list-item .contact-list-loan{grid-column:2;white-space:normal;overflow-wrap:normal;line-height:1.35;color:#51665a;}
+
+#app .contact-reply-card[data-group-conversation] summary{font-weight:600;cursor:pointer;line-height:1.4;padding:2px 0 6px;}
+#app .contact-reply-card[data-group-conversation] button{display:block;width:100%;margin-top:5px;white-space:normal;overflow-wrap:anywhere;}

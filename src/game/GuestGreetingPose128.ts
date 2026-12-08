@@ -42,12 +42,16 @@ export function poseGuestGreeting(actor:Actor,rig:NeighborRig,plan:GuestGreeting
   hostTarget=middle.clone().addScaledVector(side,.014);
   guestTarget=middle.clone().addScaledVector(side,-.014);
  }else{
-  // A short, one-arm friendly hug: each right palm rests on the other's
-  // left upper arm. Never route through the chest or aim at the face.
-  hostTarget=rig.leftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(direction,-.095);
-  hostTarget.y-=.14;
-  guestTarget=actor.snowShoulder(0,new THREE.Vector3()).addScaledVector(direction,.095);
-  guestTarget.y-=.14;
+  // Brief two-arm embrace: contact the outside/back of the shoulders,
+  // not the front of the chest. Stagger the two hands vertically.
+  const side=new THREE.Vector3(direction.z,0,-direction.x);
+  hostTarget=rig.leftArm.getWorldPosition(new THREE.Vector3()).addScaledVector(direction,.075).addScaledVector(side,.045);
+  hostTarget.y-=.08;
+  guestTarget=actor.snowShoulder(0,new THREE.Vector3()).addScaledVector(direction,-.075).addScaledVector(side,-.045);
+  guestTarget.y-=.08;
+  const hostLeft=rig.rightArm.getWorldPosition(new THREE.Vector3()).addScaledVector(direction,.065).addScaledVector(side,-.045);hostLeft.y-=.19;
+  const guestLeft=actor.snowShoulder(1,new THREE.Vector3()).addScaledVector(direction,-.065).addScaledVector(side,.045);guestLeft.y-=.19;
+  actor.poseFriendGreetingPalm(hostLeft,weight,0);guestPalm(rig,0,guestLeft,weight);
  }
  const hostPalm=actor.poseFriendGreetingPalm(hostTarget,weight);
  const otherPalm=guestPalm(rig,1,guestTarget,weight);

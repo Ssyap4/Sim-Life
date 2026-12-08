@@ -1,7 +1,7 @@
 import type {CharacterId,GameState} from './protocol';
 import {recordContactBond,type CloseContactId} from './closeContacts125';
 import {GUEST_SPEED,guestStation,guestMeetingPoint,guestAwayFromSeat,guestDiceActive,guestDogCalling,guestEating,guestDrinking,guestVisits} from './guestVisits125';
-import {HOME_FLOOR,HOUSE,HOUSE_WING} from './home';
+import {HOME_FLOOR,HOUSE,HOUSE_WING,HOME_PERGOLA} from './home';
 import {placeObstacles} from './locations';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {planWalk,pointIsClear,segmentIsClear,type FloorPoint,type WalkRoute} from '../game/navigation';
@@ -30,16 +30,17 @@ export function planGuestGreeting(s:GameState,role:CharacterId,id:CloseContactId
  const other=guestVisits(s).items.find(g=>g.contact!==id&&g.phase==='visiting');
  const otherPoint=other?guestMeetingPoint(other.slot,guestStation(other)):undefined;
  if(!pointIsClear(hostFrom,obstacles,HOME_FLOOR)||!pointIsClear(from,guestObstacles,HOME_FLOOR))return null;
- const separation=kind==='handshake'?.79:.59;
+ const separation=kind==='handshake'?.79:.46;
+ const open=(p:FloorPoint)=>station!=='pergola'||Math.abs(p.x-HOME_PERGOLA.x)>HOME_PERGOLA.width/2+.38||Math.abs(p.z-HOME_PERGOLA.z)>HOME_PERGOLA.depth/2+.38;
  let best:GuestGreetingPlan|null=null,bestCost=Infinity;
- for(const offset of [1.15,1.65,2.1])for(let i=0;i<8;i++){
+ for(const offset of [1.15,1.65,2.1,2.7,3.2])for(let i=0;i<8;i++){
   const a=i*Math.PI/4,guest={x:from.x+Math.sin(a)*offset,z:from.z+Math.cos(a)*offset};
-  if(!pointIsClear(guest,guestObstacles,HOME_FLOOR)||otherPoint&&distance(guest,otherPoint)<1.1)continue;
+  if(!open(guest)||!pointIsClear(guest,guestObstacles,HOME_FLOOR)||otherPoint&&distance(guest,otherPoint)<1.1)continue;
   const guestRoute=planWalk(from,guest,guestObstacles,HOME_FLOOR);
   if(!guestRoute||distance(guestRoute.from,from)>.03||distance(guestRoute.path.at(-1)??guestRoute.from,guest)>.03)continue;
   for(let j=0;j<8;j++){
    const yaw=j*Math.PI/4,host={x:guest.x+Math.sin(yaw)*separation,z:guest.z+Math.cos(yaw)*separation};
-   if(!pointIsClear(host,obstacles,HOME_FLOOR)||!segmentIsClear(guest,host,guestObstacles,HOME_FLOOR)||otherPoint&&distance(host,otherPoint)<1.1)continue;
+   if(!open(host)||!pointIsClear(host,obstacles,HOME_FLOOR)||!segmentIsClear(guest,host,guestObstacles,HOME_FLOOR)||otherPoint&&distance(host,otherPoint)<1.1)continue;
    const hostRoute=planWalk(hostFrom,host,obstacles,HOME_FLOOR);
    if(!hostRoute||distance(hostRoute.from,hostFrom)>.03||distance(hostRoute.path.at(-1)??hostRoute.from,host)>.03)continue;
    const cost=length(hostRoute)+length(guestRoute)*1.5;

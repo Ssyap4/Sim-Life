@@ -4,7 +4,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
-import {clockAt} from '../src/shared/life.ts';
+import {clockAt,gameMinutes} from '../src/shared/life.ts';
 import {homeSeat} from '../src/shared/home.ts';
 import {applyGuestVisit,advanceGuestVisits} from '../src/shared/guestVisits125.ts';
 import {openServerFiles} from '../server/storage.ts';
@@ -16,7 +16,7 @@ let server,browser;const errors=[];
 try{
  let s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};
  const result=applyGuestVisit(s,role,{type:'guest_invite',contact:id});assert.ok(result.ok);s=result.state;
- s.clock=clockAt(s.guestVisits.items[0].arriveAt+3);advanceGuestVisits(s,[role]);
+ s.clock=clockAt(s.guestVisits.items[0].arriveAt+3);advanceGuestVisits(s,[role]);s.contactInbox.lastAt[role]=gameMinutes(s.clock);
  Object.assign(s.characters[role],homeSeat('pergola',role).approach,{pose:'idle'});
  const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>performance.now(),tickMs:250}});
@@ -33,7 +33,7 @@ try{
  const b=p.locator('[data-guest-greeting]');await b.waitFor();assert.ok(await b.isEnabled());await b.scrollIntoViewIfNeeded();await shot('button');
  await view('guest-greeting-side');await b.click();
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'),undefined,{timeout:45000});
- await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.guestGreetingQA||'null');return f&&f.weight>.85;},undefined,{timeout:45000,polling:'raf'});
+ await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.guestGreetingQA||'null');return f&&f.weight>.99;},undefined,{timeout:45000,polling:'raf'});
  const f=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.guestGreetingQA));writeFileSync(join(out,role+'-contact.json'),JSON.stringify(f,null,2));await shot('contact-side');
  await view('guest-greeting-reverse');await shot('contact-reverse');
  assert.ok(f.hostGap<.09&&f.guestGap<.09,JSON.stringify(f));

@@ -26,7 +26,7 @@ function check(s:GameState,role:CharacterId,id:typeof CLOSE_CONTACT_IDS[number])
  const obs=placeObstacles('home',s.furnishing,undefined,!!s.garden?.installed);
  for(const r of [p.hostRoute,p.guestRoute]){let prev=r.from;for(const to of r.path){assert.ok(segmentIsClear(prev,to,obs,HOME_FLOOR));prev=to;}}
  const d=Math.hypot(p.host.x-p.guest.x,p.host.z-p.guest.z);
- assert.ok(Math.abs(d-(p.kind==='handshake'?.79:.59))<.001);
+ assert.ok(Math.abs(d-(p.kind==='handshake'?.79:.46))<.001);
  assert.ok(Math.abs(Math.cos(p.hostYaw-p.guestYaw)+1)<.001);
  assert.equal(guestGreetingFrame(p,0).weight,0);assert.equal(guestGreetingFrame(p,1.4).weight,1);assert.equal(guestGreetingFrame(p,GUEST_GREETING_SECONDS[p.kind]).weight,0);
  assert.deepEqual(s,before);
