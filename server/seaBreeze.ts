@@ -1,3 +1,4 @@
+import {pubDrivingDenied} from '../src/shared/taxi130';
 import {volleyMatch,volleyScore,volleySeed,VOLLEY_SECONDS} from '../src/shared/seaVolley';
 import { addLedger } from '../src/shared/economy';
 import { approachFor, clockMinutes, doorwayArrival, stationById, type WorldState } from '../src/shared/locations';
@@ -48,7 +49,7 @@ export function validSeaWorld(world: WorldState) {
 
 export function seaTrip(source: GameState, driver: CharacterId, pets: boolean, solo: boolean) {
   const guests = solo ? [driver] : [...residents];
-  if (source.world.carDriver || source.world.seaVisit || guests.some(id =>
+  if (source.world.carDriver || pubDrivingDenied(source,driver) || source.world.seaVisit || guests.some(id =>
     source.world.places[id] !== 'home' || source.activeShifts[id] || source.careers.residents[id].shift ||
     source.world.miniDriver === id || source.world.dogWalker === id)) return fail('Для поездки нужно быть дома и свободными');
   if (pets && (source.world.dogWalker || PET_IDS.some(id => petAway(source, id)))) return fail('Питомцы сейчас заняты');

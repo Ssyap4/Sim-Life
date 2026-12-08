@@ -1,3 +1,4 @@
+import {pubDrivingDenied} from '../src/shared/taxi130';
 import { addLedger } from '../src/shared/economy';
 import { approachFor, clockMinutes, doorwayArrival, floorFor, placeObstacles, spawn, stationById } from '../src/shared/locations';
 import { type CharacterId,type GameState } from '../src/shared/protocol';
@@ -38,7 +39,7 @@ export function validSnowWorld(w:WorldState) {
 export function snowTrip(source:GameState,driver:CharacterId,pass:unknown,pets=false,solo=false) {
   if(!isSnowPass(pass))return fail('Выберите срок проживания');
   const guests=solo?[driver]:[...roles];
-  if(source.world.carDriver||source.world.snowValley||guests.some(role=>source.world.places[role]!=='home'||
+  if(source.world.carDriver||pubDrivingDenied(source,driver)||source.world.snowValley||guests.some(role=>source.world.places[role]!=='home'||
     source.activeShifts[role]||source.careers.residents[role].shift||source.world.miniDriver===role||source.world.dogWalker===role))
     return fail('Для поездки нужно быть дома и свободными, а семейная машина должна стоять на парковке');
   if(pets&&(source.world.dogWalker||PET_IDS.some(id=>petAway(source,id))))return fail('Питомцы сейчас заняты');

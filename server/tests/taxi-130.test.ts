@@ -39,3 +39,26 @@ test('taxi cinematic has its own visible model, rolls wheels and switches back t
  scene.frame(ride,clock,.48,3000);assert.notEqual(wheels[0].rotation.x,angle);
  scene.frame({...ride,vehicle:undefined,startedAt:10000,endsAt:10000+duration},clock,.48,11000);assert.equal(taxi.visible,false);assert.ok(car.visible);
 });
+
+import {parkedCar,parkedReturnDenial,PUB_DRIVE_WAIT} from '../../src/shared/taxi130';
+import {gameMinutes} from '../../src/shared/life';
+import {isCarReturn} from '../../src/shared/carRide';
+test('parked family car and Mini remain reserved across taxi home, reload, and recovery',()=>{
+ for(const role of ['vlad','alina'] as const){
+  const before=initialState();before.world.places[role]='pub';
+  if(role==='vlad')before.world.carDriver=role;else before.world.miniDriver=role;
+  const c={type:'taxi_travel',place:'home',confirmedPrice:350,sequence:before.world.sequence[role],leaveCar:true};
+  const r=applyWorld(before,role,c,true);assert.ok(r.ok);
+  let s=r.state;assert.equal(parkedCar(s,role)?.place,'pub');assert.ok(validWorld(s.world));assert.equal(s.money,before.money-350);
+  assert.equal(applyWorld(s,role,{type:'parked_car_return',sequence:s.world.sequence[role]}).ok,false);
+  const dir=mkdtempSync(join(tmpdir(),'parked130-'));try{const f=openServerFiles(dir);f.save(s);s=f.load();assert.equal(parkedCar(s,role)?.place,'pub');}finally{rmSync(dir,{recursive:true,force:true});}
+  const out=applyWorld(s,role,{type:'taxi_travel',place:'pub',confirmedPrice:350,sequence:s.world.sequence[role]},true);assert.ok(out.ok);s=out.state;
+  const retrieve={type:'parked_car_return',sequence:s.world.sequence[role]};
+  (s.world.pubLastAlcoholAt??={})[role]=Math.floor(gameMinutes(s.clock));assert.ok(parkedReturnDenial(s,role));assert.equal(applyWorld(s,role,retrieve).ok,false);
+  s.clock.minute+=PUB_DRIVE_WAIT;
+  const returned=applyWorld(s,role,retrieve,true);assert.ok(returned.ok);assert.equal(parkedCar(returned.state,role),undefined);assert.equal(returned.state.world.places[role],'home');assert.equal(returned.state.money,s.money);assert.ok(validWorld(returned.state.world));
+  recordCarRide(s,returned.state,[role],1000);assert.equal(activeCarRide(returned.state,role,1000)?.vehicle,role==='alina'?'mini':undefined);
+  assert.equal(applyWorld(returned.state,role,retrieve).ok,false);
+  const walk=structuredClone(r.state);walk.world.places[role]='district';assert.equal(isCarReturn(walk,r.state,role),false);
+ }
+});

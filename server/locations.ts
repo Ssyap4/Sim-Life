@@ -1,4 +1,4 @@
-import {isTaxiPlace,taxiFare,taxiDenial} from '../src/shared/taxi130';
+import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
 import {outingHockeyReady,outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
@@ -83,10 +83,13 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
-    (w.miniDriver===undefined||w.miniDriver==='alina'&&w.carDriver!=='alina'&&['garden-shop','market','cafe','pub','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','grooming','spa','lake','work-clinic'].includes(w.places!.alina)) &&
-    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&['garden-shop','market','cafe','pub','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','snow-valley',SEA_PLACE,'work-clinic'].includes(w.places![w.carDriver]))) &&
+    (w.carParkedAt===undefined||isParkedPlace(w.carParkedAt)&&!!w.carDriver&&ROLES.includes(w.carDriver)) &&
+    (w.miniParkedAt===undefined||isParkedPlace(w.miniParkedAt)&&w.miniDriver==='alina'&&w.miniParkedAt!=='venue') &&
+    (w.pubLastAlcoholAt===undefined||!!w.pubLastAlcoholAt&&typeof w.pubLastAlcoholAt==='object'&&!Array.isArray(w.pubLastAlcoholAt)&&Object.entries(w.pubLastAlcoholAt).every(([r,t])=>ROLES.includes(r as CharacterId)&&count(t))) &&
+    (w.miniDriver===undefined||w.miniDriver==='alina'&&w.carDriver!=='alina'&&(!!w.miniParkedAt||['garden-shop','market','cafe','pub','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','grooming','spa','lake','work-clinic'].includes(w.places!.alina))) &&
+    (w.carDriver===undefined||(ROLES.includes(w.carDriver)&&(!!w.carParkedAt||['garden-shop','market','cafe','pub','park','clothing','electronics','petshop','buildshop','industrial','fitness','clinic','salon','dev-studio','barber','grooming','spa','venue','lake','resort','snow-valley',SEA_PLACE,'work-clinic'].includes(w.places![w.carDriver])))) &&
     (w.groomVisit===undefined?ROLES.every(r=>w.places![r]!=='grooming'):!!w.groomVisit&&ROLES.includes(w.groomVisit.owner)&&isHealthPet(w.groomVisit.pet)&&(w.carDriver===w.groomVisit.owner||w.miniDriver===w.groomVisit.owner)&&w.places![w.groomVisit.owner]==='grooming'&&w.places![w.groomVisit.owner==='vlad'?'alina':'vlad']!=='grooming'&&!w.vetVisit&&!w.resort?.pets&&!(w.groomVisit.pet==='verdell'&&w.dogWalker)) &&
-    (w.vetVisit===undefined?!(w.carDriver&&w.places![w.carDriver]==='work-clinic'||w.miniDriver&&w.places![w.miniDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&(w.carDriver===w.vetVisit.owner||w.miniDriver===w.vetVisit.owner)&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
+    (w.vetVisit===undefined?!(w.carDriver&&!w.carParkedAt&&w.places![w.carDriver]==='work-clinic'||w.miniDriver&&!w.miniParkedAt&&w.places![w.miniDriver]==='work-clinic'):!!w.vetVisit&&ROLES.includes(w.vetVisit.owner)&&isHealthPet(w.vetVisit.pet)&&(w.carDriver===w.vetVisit.owner||w.miniDriver===w.vetVisit.owner)&&w.places![w.vetVisit.owner]==='work-clinic'&&!(w.vetVisit.pet==='verdell'&&w.dogWalker)) &&
     (w.fishing===undefined||validFishing(w.fishing)) && (w.grove===undefined||validGrove(w.grove)) &&
     (w.lake===undefined?ROLES.every(r=>w.places![r]!=='lake'):validLake(w.lake)&&ROLES.every(r=>!!w.lake?.[r]===(w.places![r]==='lake'))) &&
     (w.resort===undefined?ROLES.every(r=>w.places![r]!=='resort'):validResort(w.resort)&&ROLES.every(r=>w.resort!.guests.includes(r)===(w.places![r]==='resort'))) &&
@@ -131,26 +134,26 @@ import {SPEAKER_MODELS,isSpeakerSku} from '../src/shared/speakerCatalog';
 import {VACUUM_MODELS,isVacuumSku} from '../src/shared/vacuumCatalog';
 import {controlVacuum} from '../src/shared/vacuum';
 export function fitnessTogetherTrip(source:GameState,driver:CharacterId):Result{
-  if(source.world.carDriver||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Для совместной поездки оба должны быть дома и свободны');
+  if(source.world.carDriver||source.world.miniDriver===driver||pubDrivingDenied(source,driver)||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Для совместной поездки оба должны быть дома и свободны');
   const next=structuredClone(source);next.world.carDriver=driver;
   for(const r of ROLES){next.world.places[r]='fitness';Object.assign(next.characters[r],doorwayArrival('fitness','district',r),{pose:'idle'});const p=(next.world.fitness??=initialFitness())[r],now=clockMinutes(next.clock);if(p.ticket&&p.until<=now){delete p.ticket;p.visit=true;}if(p.booking!==undefined&&Math.abs(p.booking-now)<=60)delete p.booking;}
   return done(next,'Приехали вместе в PULSE Fitness');
 }
 export function venueTogetherTrip(source:GameState,driver:CharacterId):Result{
- if(source.world.carDriver||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
+ if(source.world.carDriver||source.world.miniDriver===driver||pubDrivingDenied(source,driver)||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
  const next=structuredClone(source);next.world.carDriver=driver;
  for(const r of ROLES){next.world.places[r]='venue';Object.assign(next.characters[r],doorwayArrival('venue','district',r),{pose:'idle'});}
  return done(next,'Приехали вместе в PLAY ARENA');
 }
 export function spaTogetherTrip(source:GameState,driver:CharacterId,pass:'pair'|'package'):Result{
- if(source.world.carDriver||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
+ if(source.world.carDriver||source.world.miniDriver===driver||pubDrivingDenied(source,driver)||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
  const price=SPA_PASSES[pass].price;if(source.money<price)return fail('Недостаточно денег');
  const next=structuredClone(source);next.world.carDriver=driver;next.world.spa={};
  for(const r of ROLES){next.world.places[r]='spa';next.world.spa[r]={pass,used:[]};Object.assign(next.characters[r],doorwayArrival('spa','district',r),{pose:'idle'});}
  next.money-=price;addLedger(next,driver,'expense','services',price,SPA_PASSES[pass].name);return done(next,'Приехали вместе в SPA «Лагуна»');
 }
 export function lakeTogetherTrip(source:GameState,driver:CharacterId,pass:LakePass,dog=false):Result{
- if(!lakePass(pass)||source.world.carDriver||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
+ if(!lakePass(pass)||source.world.carDriver||source.world.miniDriver===driver||pubDrivingDenied(source,driver)||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
  if(dog&&(source.world.dogWalker||petAway(source,'verdell')))return fail('Верделл сейчас занят');
  const price=LAKE_PASSES[pass].pair;if(source.money<price)return fail('Недостаточно денег');
  const next=structuredClone(source);next.world.carDriver=driver;next.world.lake={};
@@ -160,7 +163,7 @@ export function lakeTogetherTrip(source:GameState,driver:CharacterId,pass:LakePa
 }
 export function resortTogetherTrip(source:GameState,driver:CharacterId,pass:ResortPass,pets=false,solo=false):Result{
  const guests:CharacterId[]=solo?[driver]:[...ROLES];
- if(!isResortPass(pass)||source.world.carDriver||source.world.resort||source.world.miniDriver===driver||guests.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail(solo?'Нужно быть дома и свободным':'Оба должны быть дома и свободны');
+ if(!isResortPass(pass)||source.world.carDriver||pubDrivingDenied(source,driver)||source.world.resort||source.world.miniDriver===driver||guests.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail(solo?'Нужно быть дома и свободным':'Оба должны быть дома и свободны');
  if(pets&&(source.world.dogWalker||PET_IDS.some(id=>petAway(source,id))))return fail('Питомцы сейчас заняты');
  const d=RESORT_PASSES[pass];if(source.money<d.price)return fail('Недостаточно денег');const next=structuredClone(source),now=clockMinutes(next.clock);next.world.carDriver=driver;next.world.resort={pass,from:now,until:now+d.minutes,guests,eaten:{},...(pets?{pets:['verdell','simba'],petSupplies:{verdell:RESORT_FEEDER_CAPACITY,simba:RESORT_FEEDER_CAPACITY}}: {})};
  if(pets){for(const id of ['verdell','simba'] as const)pausePetRoutine(next,id,now);}
@@ -169,7 +172,7 @@ export function resortTogetherTrip(source:GameState,driver:CharacterId,pass:Reso
 }
 function leaveResort(s:GameState,r:CharacterId){const v=s.world.resort;if(!v)return;v.guests=v.guests.filter(x=>x!==r);if(!v.guests.length)delete s.world.resort;}
 export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
- if(source.world.carDriver||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
+ if(source.world.carDriver||source.world.miniDriver===driver||pubDrivingDenied(source,driver)||ROLES.some(r=>source.world.places[r]!=='home'||source.activeShifts[r]||source.careers.residents[r].shift||source.world.dogWalker===r))return fail('Оба должны быть дома и свободны');
  const next=structuredClone(source);next.world.carDriver=driver;
  for(const r of ROLES){next.world.places[r]='clinic';Object.assign(next.characters[r],doorwayArrival('clinic','district',r),{pose:'idle'});}
  return done(next,'Приехали вместе в «Добрый доктор»');
@@ -187,7 +190,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   const career = source.careers.residents[role].shift;
   if (career && (command.type !== 'walk' || career.task && career.task.phase !== 'new')) return fail('Сейчас выполняется рабочее поручение');
   if(typeof command.type==='string'&&['pub_sit','pub_order','pub_consume','pub_leave','pub_invite','pub_dismiss','pub_talk','pub_take','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer'].includes(command.type))return applyPub(source,role,command,neighborOnline);
-  if(source.pub?.seats[role]&&['walk','approach','travel','car_travel','taxi_travel'].includes(String(command.type))){const v=source.pub.seats[role]!;if(command.type==='approach'&&command.place==='pub'&&command.station===v.table)return {ok:true,state:source,message:'',path:[],station:v.table};if(pubHasOutstanding(source,role))return fail('Сначала завершите заказ или подтвердите уход из-за стола');source=structuredClone(source);clearPubSeat(source,role);source.characters[role].pose='idle';}
+  if(source.pub?.seats[role]&&['walk','approach','travel','car_travel','taxi_travel','parked_car_return'].includes(String(command.type))){const v=source.pub.seats[role]!;if(command.type==='approach'&&command.place==='pub'&&command.station===v.table)return {ok:true,state:source,message:'',path:[],station:v.table};if(pubHasOutstanding(source,role))return fail('Сначала завершите заказ или подтвердите уход из-за стола');source=structuredClone(source);clearPubSeat(source,role);source.characters[role].pose='idle';}
   const place = source.world.places[role];
   const neighbor = role === 'vlad' ? 'alina' : 'vlad';
   const neighborAt = (location: typeof place) => neighborOnline && source.world.places[neighbor] === location &&
@@ -541,12 +544,19 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   if(command.type==='taxi_travel'){
     const destination=command.place;if(!isTaxiPlace(destination))return fail('Неизвестный адрес такси');
     const denial=taxiDenial(source,role,destination);if(denial)return fail(denial);
+    const leavingCar=drivingOwnCar(source,role);if(leavingCar&&command.leaveCar!==true)return fail('Подтвердите, что автомобиль останется у заведения');
     const price=taxiFare(place,destination);if(command.confirmedPrice!==price||command.sequence!==source.world.sequence[role])return fail('Подтвердите актуальную стоимость поездки');
     const p=doorwayArrival(destination,'district',role),other=neighborAt(destination);
     const arrival=other?unoccupiedDestination(p,other,placeObstacles(destination,source.furnishing,undefined,source.garden?.installed),floorFor(destination)):p;if(!arrival)return fail('Вход занят');
-    const next=structuredClone(source);next.money-=price;addLedger(next,role,'expense','services',price,'Такси · '+PLACES[destination].name);next.world.sequence[role]++;next.world.places[role]=destination;Object.assign(next.characters[role],arrival,{pose:'idle'});if(destination==='home'){next.world.bags[role]=0;next.world.tableBags=0;}return done(next,'Такси · '+PLACES[destination].name);
+    const next=structuredClone(source);if(leavingCar&&isParkedPlace(place)){if(next.world.carDriver===role)next.world.carParkedAt=place;else next.world.miniParkedAt=place;}next.money-=price;addLedger(next,role,'expense','services',price,'Такси · '+PLACES[destination].name);next.world.sequence[role]++;next.world.places[role]=destination;Object.assign(next.characters[role],arrival,{pose:'idle'});if(destination==='home'){next.world.bags[role]=0;next.world.tableBags=0;}return done(next,'Такси · '+PLACES[destination].name);
+  }
+  if(command.type==='parked_car_return'){
+    const denial=parkedReturnDenial(source,role);if(denial)return fail(denial);if(command.sequence!==source.world.sequence[role])return fail('Операция уже обработана');const p=parkedCar(source,role)!;
+    const parking=approachFor(stationById('home',p.car==='mini'?'alina-car':'family-car')!,role),other=neighborAt('home');const arrival=other?unoccupiedDestination(parking,other,placeObstacles('home',source.furnishing,undefined,source.garden?.installed),floorFor('home')):parking;if(!arrival)return fail('Парковка занята');
+    const next=structuredClone(source);if(p.car==='mini'){delete next.world.miniDriver;delete next.world.miniParkedAt;}else{delete next.world.carDriver;delete next.world.carParkedAt;}next.world.places[role]='home';next.world.sequence[role]++;next.world.bags[role]=0;next.world.tableBags=0;Object.assign(next.characters[role],arrival,{pose:'idle'});return done(next,'Забрали машину и вернулись домой');
   }
   if(command.type==='car_travel'){
+    if(pubDrivingDenied(source,role))return fail('После алкоголя пока нельзя садиться за руль');
     const mini=command.car==='mini';
     if(command.car!==undefined&&!mini)return fail('Неизвестный автомобиль');
     if(mini&&role!=='alina')return fail('Mini Cooper принадлежит Алине');
@@ -585,7 +595,8 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     return done(next,'Приехали: '+PLACES[destination].name);
   }
   if (command.type === 'travel') {
-    if(source.world.carDriver===role||source.world.miniDriver===role){
+    if(drivingOwnCar(source,role)){
+      if(pubDrivingDenied(source,role))return fail('После алкоголя вызовите такси, машину можно оставить у заведения');
       const mini=source.world.miniDriver===role;
       const exit=stationById(place,command.via);
       if(command.place!=='district'||exit?.action.kind!=='door'||exit.action.destination!=='district'||!at(source,role,exit))

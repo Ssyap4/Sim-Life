@@ -18,13 +18,13 @@ export function recordCarRide(before:GameState,after:GameState,roles:CharacterId
   const rides={...after.world.carRides};
   for(const role of roles){
     const from=before.world.places[role],to=after.world.places[role];
-    if(from!==to)rides[role]={from,to,startedAt:now,endsAt:now+rideDuration(from,to),...(taxi?{vehicle:'taxi' as const}:before.world.miniDriver===role||after.world.miniDriver===role?{vehicle:'mini' as const}:{})};
+    if(from!==to)rides[role]={from,to,startedAt:now,endsAt:now+rideDuration(from,to),...(taxi?{vehicle:'taxi' as const}:before.world.miniDriver===role&&(!before.world.miniParkedAt||!after.world.miniDriver)||after.world.miniDriver===role&&!after.world.miniParkedAt?{vehicle:'mini' as const}:{})};
   }
   after.world.carRides=rides;
 }
 export function isCarReturn(before:GameState,after:GameState,role:CharacterId):boolean{
   return after.world.places[role]==='home'&&before.world.places[role]!=='home'&&
-    (before.world.carDriver===role||before.world.miniDriver===role||['fitness','clinic','spa','venue','lake','resort','snow-valley','sea-breeze'].includes(before.world.places[role]));
+    (before.world.carDriver===role&&!before.world.carParkedAt||before.world.miniDriver===role&&!before.world.miniParkedAt||['fitness','clinic','spa','venue','lake','resort','snow-valley','sea-breeze'].includes(before.world.places[role]));
 }
 export function activeCarRide(state:GameState,role:CharacterId,now=Date.now()):CarRide|undefined{
   const ride=state.world.carRides?.[role];

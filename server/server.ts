@@ -1592,10 +1592,10 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
       }
-      if(message.type==='taxi_travel'){
+      if(message.type==='taxi_travel'||message.type==='parked_car_return'){
         if(isPaused||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role)||queuedTasks.get(role)?.length){packet(socket,{type:'error',reason:'Сначала завершите текущее действие и снимите паузу'});return;}
         const result=applyWorld(state,role,message,active.has(otherRole(role)));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
-        recordCarRide(state,result.state,[role],Date.now(),true);try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить поездку'});return;}
+        recordCarRide(state,result.state,[role],Date.now(),message.type==='taxi_travel');try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить поездку'});return;}
         walkingHome.delete(role);stopLeisure(role);closeStorage(role);clearQueue(role);lastIntent.set(role,pauseTimers.now()+Math.max(0,(result.state.world.carRides?.[role]?.endsAt??Date.now())-Date.now()));state=result.state;all({type:'snapshot',state});all({type:'world_event',role,message:result.message});return;
       }
       if(message.type==='social_pub_plan'||message.type==='social_pub_cancel'||message.type==='social_pub_start'){
