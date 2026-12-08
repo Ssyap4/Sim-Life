@@ -1,3 +1,4 @@
+import {contextTopics,isContextTopic} from './contactContext128';
 import {outgoingFollowups} from './contactFollowups128';
 import {guestOuting,outingHostSeated} from './guestOutings125';
 import type {CharacterId,GameState} from './protocol';
@@ -184,7 +185,7 @@ export function topicsForContact(id:CloseContactId,channel:ContactConversationCh
 
 export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;followup?:{choice:0|1|2;question:string;reply:string}};
 export type ContactMailbox={nextId:number;items:Record<CharacterId,ContactExchange[]>};
-export type ContactCommand={type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number};
+export type ContactCommand={type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number};
 export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
 export function contactMailbox(s:Pick<GameState,'contactMailbox'>){return s.contactMailbox??initialContactMailbox();}
@@ -197,7 +198,7 @@ export function validContactMailbox(v:unknown):v is ContactMailbox{
  return (['vlad','alina'] as const).every(role=>{
   let prev=0;const items=s.items[role];
   return Array.isArray(items)&&items.length<=CONTACT_HISTORY_LIMIT&&items.every(e=>{
-   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic)||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
+   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||(!isContextTopic(e.topic)&&!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic))||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
    if(e.followup!==undefined){const f=e.followup;if(!f||typeof f!=='object'||!outgoingFollowups(e.contact,e.topic)||![0,1,2].includes(f.choice)||typeof f.question!=='string'||f.question.length>300||typeof f.reply!=='string'||f.reply.length>500)return false;}
    prev=e.id;ids.add(e.id);return true;
   });
@@ -225,7 +226,7 @@ export function pendingOutgoingFollowup(s:GameState,role:CharacterId,id:CloseCon
 }
 export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,confirmedOutingSeat=false){
  if((c.type!=='contact_exchange'&&c.type!=='contact_exchange_continue')||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
- const id=c.contact,channel=c.channel,t=topicsForContact(id,channel).find(x=>x.id===c.topic);
+ const id=c.contact,channel=c.channel,context=isContextTopic(c.topic)?contextTopics(source,role,id).find(x=>x.id===c.topic):undefined,t=context??topicsForContact(id,channel).find(x=>x.id===c.topic);
  const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&!v.overnight&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt)&&(!v.dogBath||gameMinutes(source.clock)>=v.dogBath.endAt));
  const outing=confirmedOutingSeat&&outingHostSeated(source,role,id)?guestOuting(source):undefined;
  if(channel==='visit'&&!outing&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала сядьте рядом с гостем'};
@@ -238,11 +239,12 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
   return {ok:true as const,state:s};
  }
  if(!t)return {ok:false as const,reason:'Эта тема недоступна'};
+ if(context&&c.contextKey!==context.key)return {ok:false as const,reason:'Ситуация изменилась. Выберите тему ещё раз'};
  const m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=contactHistory(source,role,id);
  if(m.nextId>=Number.MAX_SAFE_INTEGER)return {ok:false as const,reason:'История заполнена'};
  const latest=history.at(-1);
  if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel)return {ok:true as const,state:source};
- const count=history.filter(e=>e.topic===t.id&&e.channel===channel).length;
+ const count=history.filter(e=>e.topic===t.id&&e.channel===channel&&(!context||e.question===context.question)).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:replyFor(s,id,t,count,role,channel)});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
