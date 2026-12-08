@@ -5,6 +5,9 @@ on:
     paths:
       - 'src/shared/food.ts'
       - 'src/game/MealArt.ts'
+      - 'src/game/MarketArt.ts'
+      - 'src/shared/socialLife.ts'
+      - 'server/tests/food-garden-127.test.ts'
       - 'qa-food-127.html'
       - 'qa-garden-127.html'
       - 'qa-food-menu-127.html'

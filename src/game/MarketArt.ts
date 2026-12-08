@@ -35,6 +35,15 @@ function groceries(root: THREE.Group, kind: Display, row: number, tones: number[
       for(const z of [-.065,.134]) {
         const loaf=kind==='baked';
         const y=base+(loaf ? .077 : .082);
+        // Produce shelves show the new greenhouse-compatible vegetables too.
+        if(!loaf&&row>=1){
+          const type=(i+row*2)%6;
+          if(type===0){part(root,[.11,.094,.11],[x,y,z],0x83a957,smallOrb);for(let k=0;k<4;k++){const a=k*Math.PI/2;part(root,[.072,.035,.065],[x+Math.sin(a)*.035,y+.024,z+Math.cos(a)*.035],0xa7be76,smallOrb);}continue;}
+          if(type===1){part(root,[.087,.076,.084],[x,y,z],0x93424f,smallOrb);part(root,[.022,.044,.035],[x,y+.063,z],0x648457);continue;}
+          if(type===2){for(let k=0;k<3;k++)part(root,[.054,.087,.055],[x+Math.sin(k*2.1)*.025,y,z+Math.cos(k*2.1)*.025],i%2?0xd95c42:0xe9b547,smallOrb);part(root,[.018,.037,.018],[x,y+.077,z],0x527749);continue;}
+          if(type===3||type===4){const veg=part(root,[.071,.058,.137],[x,y,z],type===3?0x698b49:0x624365,smallOrb);veg.rotation.y=i*.4;part(root,[.036,.025,.037],[x,y+.03,z+.095],0x4c7648,smallOrb);continue;}
+          if(type===5){for(let k=0;k<4;k++)part(root,[.055,.031,.065],[x+.03*Math.sin(k*2.4),y+.008*k,z+.03*Math.cos(k*2.4)],0x658e4d,smallOrb);continue;}
+        }
         const item=part(root,loaf ? [.120,.071,.085] : [.080,.078,.073],
           [x,y,z],color,loaf ? smallOrb : bud);
         item.rotation.y=i*.53;

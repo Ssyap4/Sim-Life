@@ -1,7 +1,7 @@
 import {SEA_PAIRS,seaPair,seaAction,seaPrice,seaResource,seaGuest,seaCottage} from './seaBreeze';
 import {SNOW_PAIR_ACTIONS,snowPair,snowAccess,snowActivity,snowMeal,snowResource} from './snowValley';
 import {coffeeTasteItem,favoriteFood,favoritePriority} from './foodTastes';
-import {lakeAccess,lakeCampFor,isCatchRecipe,freshFish} from './lake';
+import {lakeAccess,lakeCampFor} from './lake';
 import {CARE_TOPICS,careTopicAvailable} from './vanity';
 import {sharedCoffeeOptions} from './coffee';
 import {GROCERIES} from './food';
@@ -11,10 +11,10 @@ import { picnicPortions } from './picnic';
 import { cafeSeatAt, CAFE_TALK_SECONDS, stationById, approachFor } from './locations';
 import { dialogue } from './social/dialogue';
 import { BOOKS, GENRES, HOME_SECONDS, type HomeSeat } from './homeLife';
-import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, ingredientList, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
+import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { MATERIALS } from './educationCatalog';
 import { skillRank } from './education';
-import { recipeAvailability,holidayRecipeOpen } from './recipeAvailability';
+import { recipeAvailability } from './recipeAvailability';
 import {occasionsAhead} from './familyLife';
 import {bondFor,bondNeedsAttention,bondWarm,bondTense} from './relationshipBond';
 import { PETS, PET_IDS } from './pets';
@@ -78,7 +78,7 @@ export type SocialActivity = {
   id:string; title:string; group:SocialGroup; lines:readonly string[]; replies:readonly string[]; motion:PairMotion;
   seconds:number; context?:Context; object?:ObjectActivity; resource?:string; independent?:boolean; memorable?:boolean;
 };
-export const BREAKFAST_RECIPES:readonly RecipeId[]=['omelette','toast','porridge','sandwich','pancakes','fruitSalad'];
+export const BREAKFAST_RECIPES:readonly RecipeId[]=['omelette','toast','porridge','sandwich','pancakes','fruitSalad','syrniki','zucchiniFritters'];
 import {FAMILY_GIFTS,familyGift,isGift,giftCount} from './gifts';
 export {familyGift} from './gifts';
 const giftActivities:SocialActivity[]=Object.entries(FAMILY_GIFTS).map(([id,g])=>({id,title:g.emoji+' Вручить: '+g.label,group:'romance',lines:['Это тебе. Хотелось порадовать тебя сегодня.'],replies:['Спасибо, очень приятно!','Какой приятный сюрприз!'],motion:'gift',seconds:20,memorable:true}));
@@ -391,7 +391,7 @@ export function activityItems(a:SocialActivity,state:GameState,from:CharacterId)
     return [...ready,...delivery,...cooked].map(o=>{const kind=o.id.startsWith('takeout:')?'takeout':'meal',id=o.id.replace(/^(leftovers|takeout):/,'');const both=favoriteFood(state,from,kind,id)&&favoriteFood(state,otherPerson(from),kind,id);return {...o,label:o.label+(both?' · ♥ Любят оба':favoriteFood(state,otherPerson(from),kind,id)?' · ♡ Любимое партнёра':favoriteFood(state,from,kind,id)?' · ♥ Моё любимое':'')};});
   }
   switch(a.object){
-    case 'cook':case 'grill': return recipeIds.filter(id=>holidayRecipeOpen(state,id)&&isGrillRecipe(id)===(a.object==='grill')&&(!isCatchRecipe(id)||freshFish(state).length>0)&&ingredientList(id).every(([id,n])=>state.pantry[id]>=n)).map(id=>({id,label:RECIPES[id].name}));
+    case 'cook':case 'grill': return recipeIds.filter(id=>isGrillRecipe(id)===(a.object==='grill')&&recipeAvailability(state,from,id).available).map(id=>({id,label:RECIPES[id].name}));
     case 'eat':case 'bring':case 'serve': {
       const count=a.object==='eat'?2:1;
       return recipeIds.filter(id=>state.meals[id]>=count&&

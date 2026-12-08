@@ -64,7 +64,7 @@ export function dailyRoutineChoices(s:GameState,role:CharacterId,used:ReadonlySe
    if(fresh.some(b=>b.storage==='fridge'&&(b.kind==='meal'?RECIPES[b.item as RecipeId]:TAKEOUT[b.item as TakeoutId]).hunger>=40))add('breakfast',{type:'act',actionId:'kitchenServe'});
    // Cook only if nothing ready is present. Both residents still reserve
    // the actual kitchen; preparing food itself does not mark breakfast eaten.
-   if(!fresh.some(b=>(b.kind==='meal'?RECIPES[b.item as RecipeId]:TAKEOUT[b.item as TakeoutId]).hunger>=40))for(const recipe of ['omelette','toast','porridge','fruitSalad','sandwich'] as const)
+   if(!fresh.some(b=>(b.kind==='meal'?RECIPES[b.item as RecipeId]:TAKEOUT[b.item as TakeoutId]).hunger>=40))for(const recipe of ['omelette','toast','porridge','fruitSalad','sandwich','syrniki','zucchiniFritters'] as const)
     if(recipeAvailability(s,role,recipe).available)add('breakfast',{type:'cook',recipe});
   }
  }

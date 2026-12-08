@@ -171,10 +171,10 @@ export const RECIPES = {
   caprese:{"name":"Салат капрезе","emoji":"🥗","ingredients":{"tomato":2,"mozzarella":2,"basil":1,"oil":1},"servings":2,"hunger":60,"mood":8},
   zucchiniFritters:{"name":"Кабачковые оладьи со сметаной","emoji":"🥞","ingredients":{"zucchini":2,"eggs":1,"flour":1,"oil":1,"sourCream":1,"garlic":1},"servings":3,"hunger":65,"mood":8},
   ratatouille:{"name":"Овощной рататуй","emoji":"🍆","ingredients":{"zucchini":2,"eggplant":2,"tomato":2,"bellPepper":1,"onion":1,"garlic":1,"oil":1,"basil":1},"servings":3,"hunger":75,"mood":11},
-  focaccia:{"name":"Фокачча с розмарином","emoji":"🍞","ingredients":{"flour":3,"yeast":1,"oil":2,"rosemary":1},"servings":4,"hunger":55,"mood":9},
+  focaccia:{"name":"Фокачча с розмарином","emoji":"🍞","ingredients":{"flour":3,"yeast":1,"oil":2,"rosemary":1},"servings":4,"hunger":60,"mood":9},
   moussaka:{"name":"Мусака с баклажанами и фаршем","emoji":"🥘","ingredients":{"eggplant":3,"mince":2,"tomato":2,"onion":1,"milk":1,"flour":1,"butter":1,"cheese":1,"oil":1},"servings":4,"hunger":90,"mood":12},
   chickenKiev:{"name":"Котлеты по-киевски","emoji":"🍗","ingredients":{"chicken":2,"butter":2,"herbs":1,"garlic":1,"bread":2,"eggs":1,"flour":1,"oil":2},"servings":2,"hunger":95,"mood":12},
-  tiramisu:{"name":"Тирамису без сырых яиц","emoji":"🍰","ingredients":{"mascarpone":2,"savoiardi":2,"cream":2,"coffeeNescafeGold":2,"cocoa":1,"sugar":1},"servings":4,"hunger":40,"mood":15},
+  tiramisu:{"name":"Тирамису без сырых яиц","emoji":"🍰","ingredients":{"mascarpone":2,"savoiardi":2,"cream":2,"coffeeNescafeGold":2,"cocoa":1,"sugar":1},"servings":4,"hunger":35,"mood":15},
   duckBerry:{"name":"Утиная грудка с ягодным соусом и пюре","emoji":"🍽️","ingredients":{"duck":2,"berries":2,"honey":1,"butter":2,"potato":3,"milk":1,"peppercorn":1},"servings":2,"hunger":100,"mood":13},
 } as const;
 export type RecipeId = keyof typeof RECIPES;
@@ -216,7 +216,7 @@ export type DrinkSeat=typeof DRINK_SEATS[number];
 export const isDrinkSeat=(x:unknown):x is DrinkSeat=>DRINK_SEATS.includes(x as DrinkSeat);
 export const isHomeDrink=(id:unknown):boolean=>typeof id==='string'&&Object.hasOwn(HOME_DRINK_COLORS,id);
 export const isShopSnack=(id:unknown):boolean=>typeof id==='string'&&["milkChocolate","assortedCandy","oatCookies","vanillaIceCream","berryIceCream","saltPopcorn","crispyChips"].includes(id);
-export const HOME_DESSERTS:readonly RecipeId[]=["appleCharlotte","brownie","berryCheesecake","butterCroissant"];
+export const HOME_DESSERTS:readonly RecipeId[]=["appleCharlotte","brownie","berryCheesecake","butterCroissant","tiramisu"];
 export type TakeoutStock = Record<TakeoutId, number>;
 
 export const EMPTY_PANTRY = Object.fromEntries(Object.keys(GROCERIES).map(id=>[id,0])) as Pantry;

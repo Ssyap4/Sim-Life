@@ -337,15 +337,15 @@ function makeDish(id: ServedDish | 'default', celebration=false): THREE.Group {
     for(let i=0;i<5;i++)bit(g,0xece0b8,.071+.018*Math.sin(i*2.4),.028+i*.009,.019*Math.cos(i*2.4),.074-i*.006,.029,.081-i*.006,orb);
     bit(g,palette.leaf,.091,.069,.012,.025,.009,.017);
   }else if(id==='beefPlov'){
-    bit(g,0xd9ae6a,0,.030,0,.182,.047,.157,orb);
-    for(let i=0;i<38;i++){const a=i*2.399,r=.018+(i%7)*.010;bit(g,i%3?0xe7bd7a:0xc4914d,Math.cos(a)*r,.048+(1-r/.10)*.020,Math.sin(a)*r,.019,.012,.008,softCube).rotation.y=a;}
+    bit(g,0xd9ae6a,0,.024,0,.105,.032,.092,orb);
+    for(let i=0;i<64;i++){const a=i*2.399,r=Math.sqrt((i+.5)/64)*.106,x=Math.cos(a)*r,z=Math.sin(a)*r*.87;bit(g,[0xf1d496,0xd5a052,0xe6b873][i%3],x,.024+.032*Math.sqrt(Math.max(0,1-(r/.109)**2))+.004,z,.024,.012,.010,softCube).rotation.y=a;}
     for(let i=0;i<5;i++){const a=i*1.257;bit(g,palette.meat,Math.cos(a)*.069,.061,Math.sin(a)*.069,.042,.032,.039,softCube);bit(g,0xd77b32,Math.cos(a+.5)*.056,.059,Math.sin(a+.5)*.056,.042,.010,.014,softCube).rotation.y=a;}
   }else if(id==='stuffedPeppers'){
     for(const [i,x] of [-.064,.064].entries()){
       const color=i?0xe0aa3c:0xc9513d;
-      for(let j=0;j<4;j++){const a=j*Math.PI/2;bit(g,color,x+Math.cos(a)*.023,.046,Math.sin(a)*.023,.065,.070,.065,orb);}
-      bit(g,0x87523b,x,.083,0,.080,.019,.080,orb);
-      for(let j=0;j<5;j++)bit(g,palette.rice,x+.02*Math.sin(j*2.4), .098,.02*Math.cos(j*2.4),.015,.008,.009,softCube);
+      for(let j=0;j<4;j++){const a=j*Math.PI/2;bit(g,color,x+Math.cos(a)*.023,.039,Math.sin(a)*.023,.046,.048,.046,orb);}
+      bit(g,0x87523b,x,.078,0,.043,.012,.043,orb);
+      for(let j=0;j<5;j++)bit(g,palette.rice,x+.024*Math.sin(j*2.4),.093,.024*Math.cos(j*2.4),.015,.008,.009,softCube);
     }
     bit(g,palette.sauce,0,.020,0,.105,.015,.11,orb);
   }else if(id==='cabbageRolls'){

@@ -82,3 +82,44 @@ test('cold recipe preparation never shows a skillet or steam, then hot cooking r
  station.recipe('borscht');station.update(5);
  assert.equal(station.root.children[0].visible,true);assert.equal(station.steam.visible,true);
 });
+
+test('new breakfast and joint cooking options respect the actual leading cook, not the helper skill',async()=>{
+ const {SOCIAL_BY_ID,activityItems}=await import('../../src/shared/socialLife');
+ const {dailyRoutineChoices}=await import('../../src/shared/dailyRoutine');
+ const {cooperationDenial,pairScenes,completeTogether}=await import('../society');
+ for(const id of ['syrniki','zucchiniFritters','duckBerry'] as const){
+  const s=initialState(),min=COOKING_RECIPES[id].minLevel;
+  s.clock.minute=480;s.autonomy.vlad='full';
+  Object.assign(s.characters.vlad,{hunger:65,energy:85,hygiene:85,bladder:85,pose:'idle'});
+  for(const [key,n] of ingredientList(id))s.pantry[key]=n;
+  s.education.characters.vlad.xp.cooking=levelXP(min-1);
+  const action=SOCIAL_BY_ID.get('cook')!;
+  assert.ok(!activityItems(action,s,'vlad').some(i=>i.id===id));
+  const command={type:'together' as const,action:'cook',item:id};
+  assert.ok(cooperationDenial(s,'vlad',command));
+  s.education.characters.vlad.xp.cooking=levelXP(min);
+  assert.ok(activityItems(action,s,'vlad').some(i=>i.id===id));
+  assert.equal(cooperationDenial(s,'vlad',command),undefined);
+  assert.equal(s.education.characters.alina.xp.cooking,0);
+  const homes=pairScenes(s,'vlad',command);assert.ok(homes);
+  const r=completeTogether(s,'vlad',command,['vlad','alina'],0,homes);assert.ok(r.ok);
+  assert.equal(r.state.meals[id],RECIPES[id].servings);
+  for(const [key] of ingredientList(id))assert.equal(r.state.pantry[key],0);
+  assert.ok(r.state.education.characters.alina.xp.cooking>0);
+  if(id!=='duckBerry'){
+   assert.ok(activityItems(SOCIAL_BY_ID.get('breakfastCare')!,s,'vlad').some(i=>i.id===id));
+   assert.ok(dailyRoutineChoices(s,'vlad',new Set()).some(c=>c.command.type==='cook'&&c.command.recipe===id));
+  }
+ }
+});
+test('tiramisu is a real dessert portion for the existing home cinema, never free food',async()=>{
+ const {applyTvFood}=await import('../food');
+ const {isMediaFood}=await import('../../src/shared/food');
+ const s=initialState();s.education.characters.alina.xp.cooking=levelXP(14);
+ for(const [key,n] of ingredientList('tiramisu'))s.pantry[key]=n;
+ const r=applyFoodAction(s,'alina',{type:'cook',recipe:'tiramisu'});assert.ok(r.ok);
+ assert.ok(isMediaFood('tiramisu'));
+ const eaten=applyTvFood(r.state,'vlad','tiramisu');assert.ok(eaten.ok);
+ assert.equal(eaten.state.meals.tiramisu,3);
+ assert.equal(eaten.state.money,s.money);
+});
