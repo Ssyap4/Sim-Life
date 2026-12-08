@@ -46,7 +46,25 @@ export function guestDogCareDenial(state:GameState,id:CloseContactId,action:stri
  return undefined;
 }
 // No romance fields or romantic events exist in this independent save section.
-export type ContactBond={closeness:number;lastContact?:number};
+export type ContactBond={closeness:number;lastContact?:number;dailyCredit?:1|2|3};
+export type ContactBondMoment='phone'|'meeting'|'activity';
+const CONTACT_CREDIT={phone:1,meeting:2,activity:3} as const;
+// Best meaningful contact of the day, never a sum of repeat actions.
+// Legacy lastContact implies the original one point was already credited.
+export function recordContactBond(s:GameState,id:CloseContactId,role:CharacterId,moment:ContactBondMoment){
+ const at=Math.floor(gameMinutes(s.clock)),bond=(s.closeContacts??=initialCloseContacts()).bonds[id][role];
+ if(bond.lastContact!==undefined&&at<bond.lastContact)return 0;
+ const sameDay=bond.lastContact!==undefined&&Math.floor(bond.lastContact/1440)===Math.floor(at/1440);
+ const previous=sameDay?(bond.dailyCredit??1):0,credit=CONTACT_CREDIT[moment];
+ const before=bond.closeness;
+ bond.closeness=Math.min(100,before+Math.max(0,credit-previous));
+ bond.lastContact=at;bond.dailyCredit=Math.max(previous,credit) as 1|2|3;
+ return bond.closeness-before;
+}
+export function contactBondLabel(id:CloseContactId,value:number){
+ if(id==='alinaMom')return value>=90?'Очень близкая семья':value>=65?'Близкая семья':'Родные';
+ return value>=90?'Крепкая дружба':value>=65?'Близкие друзья':value>=40?'Друзья':'Знакомые';
+}
 export type LoanContact='vityok'|'sonya';
 export type ContactLoan={id:number;role:CharacterId;amount:number;requestedAt:number;expiresAt:number;status:'offered'|'active'|'declined'|'expired'|'repaid';acceptedAt?:number;dueAt?:number;resolvedAt?:number};
 export type CloseContactState={version:1;bonds:Record<CloseContactId,Record<CharacterId,ContactBond>>;loans?:Partial<Record<LoanContact,ContactLoan>>};
@@ -60,7 +78,7 @@ export function initialCloseContacts():CloseContactState{
 }
 const object=(v:unknown):v is Record<string,unknown>=>!!v&&typeof v==='object'&&!Array.isArray(v);
 const keys=(o:Record<string,unknown>,allowed:readonly string[])=>Object.keys(o).every(k=>allowed.includes(k));
-const validBond=(v:unknown)=>object(v)&&keys(v,['closeness','lastContact'])&&typeof v.closeness==='number'&&Number.isInteger(v.closeness)&&v.closeness>=0&&v.closeness<=100&&(v.lastContact===undefined||typeof v.lastContact==='number'&&Number.isSafeInteger(v.lastContact)&&v.lastContact>=0);
+const validBond=(v:unknown)=>object(v)&&keys(v,['closeness','lastContact','dailyCredit'])&&typeof v.closeness==='number'&&Number.isInteger(v.closeness)&&v.closeness>=0&&v.closeness<=100&&(v.lastContact===undefined||typeof v.lastContact==='number'&&Number.isSafeInteger(v.lastContact)&&v.lastContact>=0)&&(v.dailyCredit===undefined||(v.lastContact!==undefined&&(v.dailyCredit===1||v.dailyCredit===2||v.dailyCredit===3)));
 export function validCloseContacts(v:unknown):v is CloseContactState{
  if(!object(v)||!keys(v,['version','bonds','loans'])||v.version!==1||!object(v.bonds)||!keys(v.bonds,CLOSE_CONTACT_IDS))return false;
  if(v.loans!==undefined&&!validLoans(v.loans))return false;

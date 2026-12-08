@@ -1,7 +1,7 @@
 import {guestOuting,outingHostSeated} from './guestOutings125';
 import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
-import {CLOSE_CONTACT_IDS,contactProfile,isCloseContactId,initialCloseContacts,type CloseContactId} from './closeContacts125';
+import {CLOSE_CONTACT_IDS,contactProfile,isCloseContactId,recordContactBond,type CloseContactId} from './closeContacts125';
 
 type Topic={id:string;question:string;replies:readonly [string,string,string]};
 const topic=(id:string,question:string,...replies:[string,string,string]):Topic=>({id,question,replies});
@@ -223,11 +223,10 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  const latest=history.at(-1);
  if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel)return {ok:true as const,state:source};
  const count=history.filter(e=>e.topic===t.id&&e.channel===channel).length;
- const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox(),contacts=s.closeContacts??=initialCloseContacts(),bond=contacts.bonds[id][role];
+ const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:replyFor(s,id,t,count,role,channel)});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
- if(bond.lastContact===undefined||Math.floor(bond.lastContact/1440)<Math.floor(at/1440))bond.closeness=Math.min(100,bond.closeness+1);
- bond.lastContact=at;
+ recordContactBond(s,id,role,channel==='visit'?'meeting':'phone');
  if(channel==='visit'&&(atVisit||outing)&&!history.some(e=>e.channel==='visit'&&e.at>=(outing?.arriveAt??atVisit?.firstArrival??atVisit?.arriveAt??Infinity))){
   const actor=s.characters[role];actor.social=Math.min(100,actor.social+4);actor.fun=Math.min(100,actor.fun+2);
  }

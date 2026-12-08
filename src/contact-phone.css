@@ -34,3 +34,7 @@
 #app .contact-reply-card details{display:grid;min-width:0;}
 #app .contact-reply-card details summary{font-size:13px;font-weight:600;cursor:pointer;padding:9px 5px;color:#294936;}
 #app .contact-reply-card details button{display:block;width:100%;margin-top:5px;}
+
+.contact-bond-card{display:grid;gap:5px;border:1px solid #dce7da;background:#f8fbf7;border-radius:12px;padding:9px 10px;min-width:0;}
+.contact-bond-card strong{font-size:13px;color:#294936;}
+.contact-bond-card progress{width:100%;height:8px;accent-color:#356247;}

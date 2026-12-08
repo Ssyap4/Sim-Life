@@ -2,7 +2,7 @@ import {offerContactLoan,advanceContactLoans,applyContactLoan,type ContactLoanCo
 
 import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
-import {CLOSE_CONTACT_IDS,contactProfile,initialCloseContacts,isCloseContactId,type CloseContactId} from './closeContacts125';
+import {CLOSE_CONTACT_IDS,contactProfile,recordContactBond,isCloseContactId,type CloseContactId} from './closeContacts125';
 import type {ContactChannel} from './contactPhone125';
 type Branch=readonly [answer:string,reply:string];
 type Prompt={text:string;branches:readonly [Branch,Branch,Branch]};
@@ -161,9 +161,7 @@ export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<
  else if(c.type==='contact_incoming_decline')e.status='declined';
  else{
   e.status='answered';e.choice=c.choice as number;
-  const at=gameMinutes(s.clock),b=(s.closeContacts??=initialCloseContacts()).bonds[e.contact][role];
-  if(b.lastContact===undefined||Math.floor(b.lastContact/1440)<Math.floor(at/1440))b.closeness=Math.min(100,b.closeness+1);
-  b.lastContact=at;
+  recordContactBond(s,e.contact,role,'phone');
  }
  s.revision++;return {ok:true as const,state:s};
 }
