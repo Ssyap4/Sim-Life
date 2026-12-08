@@ -1,4 +1,4 @@
-import {outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
+import {outingVenueGame,outingVenueAction,isOutingVenueAction,groupBowlingReady,GROUP_BOWLING_SECONDS} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
 import {isCloseContactId} from '../src/shared/closeContacts125';
 import {guestConsoleReady,guestKitchenCanCook,guestHookahReady} from '../src/shared/guestVisits125';
@@ -155,7 +155,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
       label: '📖 ' + BOOKS[book][0], durationMs: BOOKS[book][3] * 1000, resource: command.seat ?? null };
   }
   if (command.type === 'local_activity') {
-    if (typeof command.station !== 'string' || typeof command.action !== 'string') return null;
+    if (typeof command.station !== 'string' || typeof command.action !== 'string'||command.groupBowling!==undefined&&(command.groupBowling!==true||command.action!=='guestVenueBowling')) return null;
     if (isSeaAction(command.action)) {
       const action = command.action, d = seaAction(action), confirmedPrice = seaPrice(action, false);
       if (action.startsWith('seaTerraceDrink-') || d.paired || command.station !== seaStation(d.facility) || (confirmedPrice > 0 && command.confirmedPrice !== confirmedPrice)) return null;
@@ -164,7 +164,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     }
     if (!own(localLabels, command.action)) return null;
     const action = command.action as LocalActivity;
-    if(isOutingVenueAction(action)){const g=outingVenueGame(command.station);if(!g||action!==outingVenueAction(command.station))return null;const d=VENUE_GAMES[g];if(command.confirmedPrice!==d.price)return null;return {command:{type:'local_activity',station:command.station,action,confirmedPrice:d.price},label:localLabels[action],durationMs:d.seconds*1000,resource:'venue:'+g};}
+    if(isOutingVenueAction(action)){const g=outingVenueGame(command.station);if(!g||action!==outingVenueAction(command.station))return null;const d=VENUE_GAMES[g];if(command.confirmedPrice!==d.price||command.groupBowling!==undefined&&(g!=='venueBowling'||command.groupBowling!==true))return null;const group=command.groupBowling===true;return {command:{type:'local_activity',station:command.station,action,confirmedPrice:d.price,...(group?{groupBowling:true as const}:{})},label:group?'Боулинг компанией':localLabels[action],durationMs:(group?GROUP_BOWLING_SECONDS:d.seconds)*1000,resource:'venue:'+g};}
     if(isSnowAction(action)){const d=snowActivity(action);if(command.station!==snowStation(d.facility))return null;return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:snowResource(action)};}
     if(isResortAction(action)){const d=RESORT_ACTIONS[action],s=stationById('resort',command.station);if(s?.action.kind!=='resort'||s.action.facility!==d.facility||d.media&&!resortMedia(d.media)?.solo)return null;return {command:{type:'local_activity',station:command.station,action},label:d.name,durationMs:d.seconds*1000,resource:isResortCraft(action)?'resort-craft':d.facility==='pets'?'resort-pets':d.media?'resort-tv':d.cook?'resort-grill':d.facility==='bath'||d.facility==='indoorBath'||d.facility==='shower'||d.facility==='toilet'?s.id:null};}
     if(isLakeLeisureAction(action)){const station=stationById('lake',command.station);if(station?.action.kind!=='lake'||station.action.facility!==LAKE_LEISURE[action].facility)return null;return {command:{type:'local_activity',station:command.station,action},label:LAKE_LEISURE[action].name,durationMs:LAKE_LEISURE[action].seconds*1000,resource:action.startsWith('lakeDog')?'pet:verdell':null};}
@@ -372,7 +372,7 @@ export function evaluateTask(state: GameState, role: CharacterId, command: Timed
   }
   const denial = taskAccessError(state, command);
   if (denial) return { ok: false, reason: denial };
-  if (command.type === 'local_activity') return localActivity(state, role, command.action, command.station,agility);
+  if (command.type === 'local_activity'){if(command.groupBowling&&!groupBowlingReady(state,role,true))return {ok:false,reason:'Компания не готова к боулингу'};return localActivity(state, role, command.action, command.station,agility);}
   if (state.world.places[role] !== 'home') return { ok: false, reason: 'Это действие доступно дома' };
   if (command.type === 'pet_action' && command.pet === 'verdell' && state.world.dogWalker)
     return { ok: false, reason: 'Верделл сейчас в парке' };

@@ -347,6 +347,7 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  if(s.version!==1||!Array.isArray(s.items)||s.items.length>HOME_GUEST_LIMIT)return false;
  if(s.outing!==undefined&&(!validGuestOuting(s.outing)||s.items.some(v=>v?.contact===s.outing!.contact)))return false;
  if(s.secondOuting!==undefined&&(!validGuestOuting(s.secondOuting)||!s.outing||s.secondOuting.contact===s.outing.contact||s.secondOuting.role!==s.outing.role||s.secondOuting.place!==s.outing.place||s.secondOuting.station===s.outing.station||s.secondOuting.venueMatch||s.secondOuting.badminton||s.secondOuting.order||s.items.some(v=>v?.contact===s.secondOuting!.contact)))return false;
+ if(s.outing?.venueMatch?.groupGuest&&(s.secondOuting?.contact!==s.outing.venueMatch.groupGuest||s.secondOuting.phase!=='meeting'||s.secondOuting.endAt<=s.outing.venueMatch.until))return false;
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;

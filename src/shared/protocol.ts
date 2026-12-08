@@ -230,7 +230,7 @@ export type ActionId = keyof typeof ACTIONS;
 
 export type TimedCommand = {type:'guest_greet';contact:import('./closeContacts125').CloseContactId} | import('./garden').GardenWork | Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
   | Extract<EducationCommand, { type: 'study' }>
-  | { type: 'local_activity'; action: LocalActivity; station: string; confirmedPrice?: number }
+  | { type: 'local_activity'; action: LocalActivity; station: string; confirmedPrice?: number; groupBowling?:true }
   | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }
   | { type:'job_approach'; target:Point; device:import('./computer').ComputerDevice }
   | import('./homeConsumables').HomeConsumableCommand
