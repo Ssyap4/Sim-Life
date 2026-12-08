@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeGroupBowling,groupBowlingRanking} from '../../src/shared/groupBowling132';
+import {makeGroupBowling,groupBowlingRanking,groupBowlingFrame,groupBowlingLiveScores,GROUP_BOWL_DURATION,GROUP_BOWL_TRAVEL} from '../../src/shared/groupBowling132';
 const players=['vlad','alina','guest:kuzya','guest:yura'] as const;
 test('group bowling is deterministic, fair in frame count and ordered by player',()=>{
  const m=makeGroupBowling(players,182);
@@ -19,4 +19,8 @@ test('legal rolls, strike and spare bonuses and final frame are valid across see
 });
 test('rejects duplicate participants and unsupported company sizes',()=>{
  assert.throws(()=>makeGroupBowling(['vlad','alina'],1));assert.throws(()=>makeGroupBowling(['vlad','vlad','guest:kuzya'],1));assert.throws(()=>makeGroupBowling(players,1,11));
+});
+
+test('synchronized timeline reveals each roll exactly once and never shows future points',()=>{
+ for(let seed=0;seed<100;seed++){const m=makeGroupBowling(players,seed);let old=0;let previous=groupBowlingLiveScores(m,0);for(let t=0;t<=GROUP_BOWL_DURATION;t+=.25){const f=groupBowlingFrame(m,t);assert.ok(f.completed>=old&&f.completed<=m.turns.length);assert.ok(f.fallen<=10);assert.ok(!(f.reach&&f.ball));const rows=groupBowlingLiveScores(m,f.completed);assert.ok(rows.every((r,i)=>r.score>=previous[i].score));previous=rows;old=f.completed;}assert.equal(old,m.turns.length);assert.deepEqual(previous.map(r=>r.score),m.frames.map(row=>row.at(-1)!.score));assert.equal(groupBowlingFrame(m,GROUP_BOWL_TRAVEL-1).playing,false);}
 });

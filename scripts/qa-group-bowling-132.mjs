@@ -1,0 +1,55 @@
+import {createRequire} from 'node:module';
+const {chromium}=createRequire(process.env.QA_PLAYWRIGHT_ROOT??import.meta.url)('playwright');
+import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {initialState} from '../src/shared/protocol.ts';
+import {applySocialPlan,advanceSocialPlan} from '../src/shared/socialPlans130.ts';
+import {clockAt,gameMinutes} from '../src/shared/life.ts';
+import {guestOutings,advanceGuestOuting,applyGuestOuting,outingGroupBowling} from '../src/shared/guestOutings125.ts';
+import {validGuestVisits} from '../src/shared/guestVisits125.ts';
+import {approachFor,stationById} from '../src/shared/locations.ts';
+import {groupBowlingFrame,GROUP_BOWL_TRAVEL,GROUP_BOWL_DURATION} from '../src/shared/groupBowling132.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+import {openPhoneApp} from './qa-phone-navigation.mjs';
+function company(){
+ let s=initialState();s.clock.minute=900;s.money=100000;
+ const p=applySocialPlan(s,'vlad',{type:'social_pub_plan',place:'venue',contacts:['kuzya','yura'],delay:30});assert.ok(p.ok);s=p.state;s.clock=clockAt(s.pubPlan.startAt);s.world.places.vlad='venue';advanceSocialPlan(s,['vlad']);
+ const advance=()=>{s.clock=clockAt(Math.max(...guestOutings(s).map(g=>g.arriveAt))+2);advanceGuestOuting(s,['vlad']);};advance();
+ const first=s.guestVisits.outing,second=s.guestVisits.secondOuting;
+ if(second.station==='venue-bowling'){const r=applyGuestOuting(s,'vlad',{type:'guest_outing_switch',contact:second.contact});assert.ok(r.ok);s=r.state;}
+ else if(first.station!=='venue-bowling'){const r=applyGuestOuting(s,'vlad',{type:'guest_outing_move',contact:first.contact,station:'venue-bowling'});assert.ok(r.ok);s=r.state;advance();}
+ Object.assign(s.characters.vlad,approachFor(stationById('venue','venue-bowling'),'vlad'),{pose:'idle',energy:100});
+ for(const o of guestOutings(s))o.endAt=o.arriveAt+90;
+ // A real extension is needed if the company has less than 78 minutes left.
+ const b=s.guestVisits.secondOuting;const a=s.guestVisits.outing;if(Math.min(a.endAt,b.endAt)-gameMinutes(s.clock)<=78){a.endAt+=30;a.extensionMinutes=30;b.endAt+=30;b.extensionMinutes=30;}
+ assert.ok(validGuestVisits(s.guestVisits));return s;
+}
+
+const out=process.env.QA_OUT??join(tmpdir(),'simourhome-bowling132');mkdirSync(out,{recursive:true});
+const dir=mkdtempSync(join(tmpdir(),'bowling132-'));let server,browser,now=0;const errors=[];
+try{
+ const s=company();s.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(s);
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
+ browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+ const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
+ await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
+ await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
+ await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:60000});
+ const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
+ const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
+ const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
+ const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;now+=Math.min(8,target-before)*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
+ await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('Контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id='+s.guestVisits.outing.contact+']').click();
+ await p.locator('[data-group-bowling]:enabled').click();await shot('01-confirm');await p.locator('[data-outing-hockey-confirm]:enabled').click();await p.locator('[data-phone-close]').click();
+ await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='vlad'),undefined,{timeout:60000});
+ const snapshot=files.load(),match=snapshot.guestVisits.outing.venueMatch,group=outingGroupBowling(snapshot);assert.ok(match?.groupGuest&&group);assert.equal(snapshot.money,100000);
+ await p.setViewportSize({width:900,height:700});await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');
+ await advance(match.startedAt+11);
+ await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').filter(v=>v.visible).length===2,undefined,{timeout:30000});await shot('02-company');
+ const step=(GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL)/group.turns.length;
+ for(const id of group.players.slice(1)){const i=group.turns.findIndex(r=>r.player===id),seconds=GROUP_BOWL_TRAVEL+i*step+.15*step;await advance(match.startedAt+Math.floor(seconds/2));await shot('03-'+id.replace(':','-'));console.log('BOWLING132_FRAME',id,JSON.stringify(groupBowlingFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}
+ assert.deepEqual(errors,[]);console.log('BOWLING132_BROWSER_OK');
+}finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

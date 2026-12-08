@@ -1,5 +1,5 @@
 import {VENUE_GAMES,venueScore,venueWinner,venueHandFrame} from './venue';
-import {makeGroupBowling,groupBowlingRanking,type BowlingParticipant} from './groupBowling132';
+import {makeGroupBowling,groupBowlingRanking,GROUP_BOWL_DURATION,GROUP_BOWL_TRAVEL,groupBowlingSlot,type GroupBowling,type BowlingParticipant} from './groupBowling132';
 import {newConsoleMatch,GUEST_CONSOLE_LABELS,type ConsoleMatch} from './consoleCatalog';
 import {BADMINTON_SECONDS,badmintonWinner,badmintonPlayer} from './badminton';
 import {recordContactBond,recordContactMemory} from './closeContacts125';
@@ -50,18 +50,31 @@ export function outingHostSeated(s:GameState,role:CharacterId,id:unknown){
  const st=stationById(o.place,o.station)!;return o.place==='cafe'?cafeSeatAt(s,role)?.id===o.station:Math.hypot(s.characters[role].x-approachFor(st,role).x,s.characters[role].z-approachFor(st,role).z)<.28;
 }
 export function outingHockeyReady(s:GameState,role:CharacterId,allowActive=false){const o=guestOuting(s),at=gameMinutes(s.clock),g=o&&outingVenueGame(o.station),d=g&&VENUE_GAMES[g];return !!o&&!!d&&o.role===role&&o.place==='venue'&&o.phase==='meeting'&&s.world.places[role]==='venue'&&at>=o.arriveAt&&at<o.endAt&&(allowActive&&!!o.venueMatch||!o.venueMatch&&at+Math.ceil(d.seconds*GAME_MINUTES_PER_REAL_SECOND)+3<o.endAt)&&s.money>=d.price&&s.characters[role].energy>=12;}
-export const GROUP_BOWLING_SECONDS=150;
+export const GROUP_BOWLING_SECONDS=GROUP_BOWL_DURATION;
+const bowlingCache=new WeakMap<object,GroupBowling>();
+const bowlingRoutes=new WeakMap<GuestOuting,{forward:WalkRoute;back:WalkRoute;distance:number;key:string}>();
 export function groupBowlingReady(s:GameState,role:CharacterId,allowActive=false){
  const a=guestOuting(s),b=s.guestVisits?.secondOuting,at=gameMinutes(s.clock);
  if(!a||!b||a.role!==role||b.role!==role||a.station!=='venue-bowling'||b.place!=='venue'||b.phase!=='meeting'||at<b.arriveAt||at>=b.endAt||!outingHockeyReady(s,role,allowActive))return false;
  if(a.venueMatch)return allowActive&&a.venueMatch.groupGuest===b.contact&&at<a.venueMatch.until;
- return at+Math.ceil(GROUP_BOWLING_SECONDS*GAME_MINUTES_PER_REAL_SECOND)+3<Math.min(a.endAt,b.endAt);
+ const st=stationById('venue','venue-bowling')!,side=role==='alina'?1:-1;
+ const routes=[route('venue',outingSeat(a).approach,{x:st.center.x-side*.96,z:st.center.z+4.22}),route('venue',outingSeat(b).approach,{x:st.center.x,z:st.center.z+4.22})];
+ return routes.every(r=>!!r&&length(r)<=GROUP_BOWL_TRAVEL*1.6)&&at+Math.ceil(GROUP_BOWLING_SECONDS*GAME_MINUTES_PER_REAL_SECOND)+3<Math.min(a.endAt,b.endAt);
 }
 export function outingGroupBowling(s:GameState){
  const a=guestOuting(s),m=a?.venueMatch;
  if(!a||!m?.groupGuest)return;
  const players:BowlingParticipant[]=[a.role,'guest:'+a.contact as BowlingParticipant,'guest:'+m.groupGuest as BowlingParticipant];
- return makeGroupBowling(players,m.match.seed);
+ let match=bowlingCache.get(m);if(!match){match=makeGroupBowling(players,m.match.seed);bowlingCache.set(m,match);}return match;
+}
+export function groupBowlingGuestPose(s:GameState,o:GuestOuting,at:number){
+ const primary=guestOuting(s),m=primary?.venueMatch,match=outingGroupBowling(s);
+ if(!primary||!m||!match||!match.players.includes(('guest:'+o.contact) as BowlingParticipant))return;
+ const st=stationById('venue','venue-bowling')!,goal={x:st.center.x+groupBowlingSlot(match,('guest:'+o.contact) as BowlingParticipant),z:st.center.z+4.22};
+ const key=o.station+'|'+goal.x+'|'+goal.z;let r=bowlingRoutes.get(o);
+ if(!r||r.key!==key){const planned=route('venue',outingSeat(o).approach,goal);if(!planned)return;const reverse=[planned.from,...planned.path].reverse();r={forward:planned,back:{from:reverse[0],path:reverse.slice(1)},distance:length(planned),key};bowlingRoutes.set(o,r);}
+ const elapsed=Math.max(0,(at-m.startedAt)/GAME_MINUTES_PER_REAL_SECOND),returning=elapsed>=GROUP_BOWL_DURATION-GROUP_BOWL_TRAVEL,travel=returning?elapsed-(GROUP_BOWL_DURATION-GROUP_BOWL_TRAVEL):elapsed,sample=sampleWalk(returning?r.back:r.forward,Math.min(r.distance,travel*1.6)),point=sample.from,next=sample.path[0];
+ return {x:point.x,z:point.z,yaw:next?Math.atan2(next.x-point.x,next.z-point.z):Math.PI,moving:!!next,seated:0,seatTop:0,sleeping:0};
 }
 export function startOutingHockey(s:GameState,role:CharacterId,taskId:number,group=false){const o=guestOuting(s),at=gameMinutes(s.clock),g=o&&outingVenueGame(o.station),d=g&&VENUE_GAMES[g];if(!o||!d||!(group?groupBowlingReady(s,role):outingHockeyReady(s,role))||!same(s.characters[role],approachFor(stationById('venue',o.station)!,role)))return false;const match=newConsoleMatch(true,role);if(role==='vlad')match.blueLabel=GUEST_CONSOLE_LABELS[o.contact];else match.redLabel=GUEST_CONSOLE_LABELS[o.contact];o.venueMatch={taskId,startedAt:at,until:at+Math.ceil((group?GROUP_BOWLING_SECONDS:d.seconds)*GAME_MINUTES_PER_REAL_SECOND)+2,match,...(group?{groupGuest:s.guestVisits!.secondOuting!.contact}:{})};return true;}
 export function finishOutingHockey(s:GameState,role:CharacterId,taskId:number,completed:boolean){const o=guestOuting(s),m=o?.venueMatch;if(!o||!m||o.role!==role||m.taskId!==taskId)return;const group=outingGroupBowling(s);const b=s.guestVisits?.secondOuting,now=gameMinutes(s.clock);const ready=!m.groupGuest||!!b&&b.contact===m.groupGuest&&b.role===role&&b.phase==='meeting'&&now>=b.arriveAt&&now<b.endAt&&now<m.until&&s.world.places[role]==='venue';delete o.venueMatch;if(!completed||!ready)return;const at=gameMinutes(s.clock);s.characters[role].social=Math.min(100,s.characters[role].social+5);recordContactBond(s,o.contact,role,'activity');o.metAt=at;if(group&&m.groupGuest){recordContactBond(s,m.groupGuest,role,'activity');const ranked=groupBowlingRanking(group),label=(id:BowlingParticipant)=>id===role?(role==='vlad'?'Влад':'Алина'):contactProfile(id.slice(6) as CloseContactId).name;for(const id of [o.contact,m.groupGuest])recordContactMemory(s,id,role,'venue','Боулинг компанией · '+ranked.map(r=>label(r.player)+' '+r.score).join(', '));return ranked.map(r=>label(r.player)+' '+r.score).join(' · ');}const g=outingVenueGame(o.station)!;recordContactMemory(s,o.contact,role,'venue',VENUE_GAMES[g].name+' · '+(venueWinner(m.match)===role?'Победа':'Победил друг'));return (venueWinner(m.match)===role?(g==='venueHockey'?'Победа в аэрохоккее!':g==='venueBilliards'?'Победа в бильярде!':'Победа! '+VENUE_GAMES[g].name):contactProfile(o.contact).name+' выигрывает!')+' · '+venueScore(g,m.match);}

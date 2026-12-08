@@ -5,8 +5,10 @@ import {drawConsoleFrame} from './ConsoleFrames';
 import {stopUfcHighlight} from './UfcHighlights';
 import {VENUE_GAMES,venueWinner,venueScoreAt,bowlingHit,hockeyPad,type VenueGame} from '../shared/venue';
 import type {ConsoleMatch} from '../shared/consoleCatalog';
+import {groupBowlingFrame,groupBowlingLiveScores,type GroupBowling} from '../shared/groupBowling132';
+import {contactProfile,type CloseContactId} from '../shared/closeContacts125';
 import type {Station} from '../shared/locations';
-export type VenuePlay={game:VenueGame;match:ConsoleMatch;started:number};
+export type VenuePlay={game:VenueGame;match:ConsoleMatch;started:number;group?:GroupBowling};
 const wood=0xb98659,ink=0x343e4c,cream=0xf2e5ce,teal=0x428e88;
 function part(g:THREE.Object3D,size:XYZ,pos:XYZ,color:number,geo:THREE.BufferGeometry=cube){
  const m=new THREE.Mesh(geo,finish(color,geo===drum?'metal':'fabric'));m.scale.set(...size);m.position.set(...pos);m.receiveShadow=true;g.add(m);return m;
@@ -39,7 +41,7 @@ export function buildVenueStation(station:Station,textures:THREE.Texture[],mater
   part(fixed,[w,.32,.28],[0,.26,-d/2+.15],ink);
   const ball=part(moving,[.12,.12,.12],[0,.24,d/2-.16],0x386f9c,orb);
   const pins:THREE.Group[]=[];for(let row=0;row<4;row++)for(let i=0;i<=row;i++){const pin=new THREE.Group();pin.position.set((i-row/2)*.24,.11,-d/2+.47+row*.23);part(pin,[.080,.24,.080],[0,.12,0],cream,drum);part(pin,[.052,.07,.052],[0,.24,0],0xd35d54,drum);part(pin,[.062,.07,.062],[0,.30,0],cream,orb);moving.add(pin);pins.push(pin);}
-  render=(t,play)=>{const active=!!play,cycle=t%7,turn=Math.floor(t/7)%2,roll=Math.max(0,Math.min(1,(cycle-1.6)/2.0)),hit=play?bowlingHit(play.match,Math.min(9,Math.floor(t/7))):0;
+  render=(t,play)=>{if(play?.group){const f=groupBowlingFrame(play.group,t);ball.position.set(f.x*(1-f.progress),.24,d/2-.16-f.progress*(d-.72));ball.rotation.x=-f.progress*24;ball.visible=f.ball;pins.forEach((pin,i)=>{const fallen=f.playing&&i<f.fallen;pin.rotation.x=fallen?1.40:0;pin.rotation.z=fallen?(i%2?.54:-.54):0;});return;}const active=!!play,cycle=t%7,turn=Math.floor(t/7)%2,roll=Math.max(0,Math.min(1,(cycle-1.6)/2.0)),hit=play?bowlingHit(play.match,Math.min(9,Math.floor(t/7))):0;
    ball.position.set((turn?1:-1)*.52*(1-roll)+Math.sin(roll*Math.PI)*.20,.24, d/2-.16-roll*(d-.72));ball.rotation.x=-roll*24;ball.visible=active&&t<70&&cycle>=1.6&&cycle<4.2;
    pins.forEach((pin,i)=>{const fallen=active&&t<70&&cycle>3.4&&cycle<6.4&&i<hit;pin.rotation.x=fallen?1.40:0;pin.rotation.z=fallen?(i%2?.54:-.54):0;});};
  }else if(game==='venueHockey'){
@@ -91,6 +93,7 @@ export function buildVenueStation(station:Station,textures:THREE.Texture[],mater
   if(!bowling){scoreMount.position.set(-w/2-.26,0,-.12);scoreMount.rotation.y=.35;part(scoreMount,[.25,.04,.24],[0,.02,0],ink,softCube);part(scoreMount,[.055,.90,.055],[0,.46,0],ink);}
   const scoreScreen=display(scoreMount,textures,materials,bowling?1.30:.78,bowling?.58:.36,bowling?1.63:1.04,bowling?-d/2+.08:0),old=render;let previous='';
   render=(t,play)=>{old?.(t,play);if(!scoreScreen)return;
+   if(play?.group){const f=groupBowlingFrame(play.group,t),key=play.match.seed+'|'+f.completed+'|'+f.turn.player+'|'+f.playing;if(previous===key)return;previous=key;const rows=groupBowlingLiveScores(play.group,f.completed),label=(id:string)=>id==='vlad'?'Влад':id==='alina'?'Алина':contactProfile(id.slice(6) as CloseContactId).name;const c=scoreScreen.c;c.fillStyle='#192532';c.fillRect(0,0,256,144);c.textAlign='left';c.font='bold 24px sans-serif';rows.forEach((r,i)=>{c.fillStyle=f.playing&&r.player===f.turn.player?'#ffd28a':'#f5e9d8';c.fillText(label(r.player),12,33+i*42,175);c.textAlign='right';c.fillText(String(r.score),244,33+i*42);c.textAlign='left';});scoreScreen.tex.needsUpdate=true;return;}
    const score=play?venueScoreAt(game,play.match,t):undefined,done=!!play&&t>=VENUE_GAMES[game].seconds-3;
    const label=done?((venueWinner(play!.match)==='vlad'?play!.match.redLabel:play!.match.blueLabel)+' WINS'):score?score.join(' : '):game==='venueJenga'?'JENGA':VENUE_GAMES[game].name;
    const title=play?play.match.redLabel+'     '+play.match.blueLabel:'VLAD     ALINA';const key=title+'|'+label;if(key===previous)return;previous=key;const c=scoreScreen.c;c.fillStyle='#192532';c.fillRect(0,0,256,144);c.fillStyle='#f5e9d8';c.textAlign='center';c.font='bold 20px sans-serif';c.fillText(title,128,34,240);c.font='bold 37px sans-serif';c.fillText(label,128,98,240);scoreScreen.tex.needsUpdate=true;

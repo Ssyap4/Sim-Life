@@ -20,3 +20,28 @@ export function makeGroupBowling(players:readonly BowlingParticipant[],seed:numb
 export function groupBowlingRanking(match:GroupBowling){
  return match.players.map((player,i)=>({player,score:match.frames[i].at(-1)!.score})).sort((a,b)=>b.score-a.score);
 }
+
+export const GROUP_BOWL_DURATION=150,GROUP_BOWL_TRAVEL=20;
+export function groupBowlingSlot(match:GroupBowling,id:BowlingParticipant){
+ const index=match.players.indexOf(id),side=match.players[0]==='alina'?1:-1;
+ return index===0?side*.96:index===1?-side*.96:0;
+}
+export function groupBowlingFrame(match:GroupBowling,seconds:number){
+ const playTime=GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL,elapsed=seconds-GROUP_BOWL_TRAVEL,step=playTime/match.turns.length;
+ const index=Math.max(0,Math.min(match.turns.length-1,Math.floor(elapsed/step))),turn=match.turns[index],phase=Math.max(0,Math.min(1,elapsed/step-index)),playing=elapsed>=0&&elapsed<playTime;
+ const hit=elapsed>=playTime||playing&&phase>=.68,completed=elapsed<0?0:elapsed>=playTime?match.turns.length:index+(hit?1:0);
+ const frame=match.frames[match.players.indexOf(turn.player)][turn.frame],prior=turn.roll===0?0:turn.roll===2?(frame.rolls[0]===10&&frame.rolls[1]!==10?frame.rolls[1]:0):frame.rolls[0]===10?0:frame.rolls[0];
+ return {turn,phase,playing,completed,prior,fallen:prior+(hit?turn.pins:0),reach:playing&&phase<.34,ball:playing&&phase>=.34&&phase<.78,progress:Math.max(0,Math.min(1,(phase-.34)/.34)),x:groupBowlingSlot(match,turn.player)};
+}
+export function groupBowlingLiveScores(match:GroupBowling,completed:number){
+ const turns=match.turns.slice(0,completed);
+ return match.players.map((player,i)=>{
+  const rolls=turns.filter(t=>t.player===player).map(t=>t.pins);let cursor=0,score=0;
+  for(let f=0;f<match.frames[i].length;f++){
+   const frame=match.frames[i][f].rolls,bonus=f===match.frames[i].length-1?0:frame[0]===10?2:frame[0]+frame[1]===10?1:0;
+   if(rolls.length<cursor+frame.length+bonus)break;
+   score+=rolls.slice(cursor,cursor+frame.length+bonus).reduce((a,b)=>a+b,0);cursor+=frame.length;
+  }
+  return {player,score};
+ });
+}
