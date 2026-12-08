@@ -29,18 +29,19 @@ export function planGuestGreeting(s:GameState,role:CharacterId,id:CloseContactId
  const guestObstacles=station==='sofa'?obstacles:[...obstacles,{minX:HOUSE.minX,maxX:HOUSE_WING.maxX,minZ:HOUSE.minZ,maxZ:HOUSE.maxZ}];
  const other=guestVisits(s).items.find(g=>g.contact!==id&&g.phase==='visiting');
  const otherPoint=other?guestMeetingPoint(other.slot,guestStation(other)):undefined;
+ const partner=role==='vlad'?'alina':'vlad',partnerPoint=s.world.places[partner]==='home'?s.characters[partner]:undefined;
  if(!pointIsClear(hostFrom,obstacles,HOME_FLOOR)||!pointIsClear(from,guestObstacles,HOME_FLOOR))return null;
  const separation=kind==='handshake'?.79:.46;
  const open=(p:FloorPoint)=>station!=='pergola'||Math.abs(p.x-HOME_PERGOLA.x)>HOME_PERGOLA.width/2+.38||Math.abs(p.z-HOME_PERGOLA.z)>HOME_PERGOLA.depth/2+.38;
  let best:GuestGreetingPlan|null=null,bestCost=Infinity;
  for(const offset of [1.15,1.65,2.1,2.7,3.2])for(let i=0;i<8;i++){
   const a=i*Math.PI/4,guest={x:from.x+Math.sin(a)*offset,z:from.z+Math.cos(a)*offset};
-  if(!open(guest)||!pointIsClear(guest,guestObstacles,HOME_FLOOR)||otherPoint&&distance(guest,otherPoint)<1.1)continue;
+  if(!open(guest)||!pointIsClear(guest,guestObstacles,HOME_FLOOR)||otherPoint&&distance(guest,otherPoint)<1.1||partnerPoint&&distance(guest,partnerPoint)<.8)continue;
   const guestRoute=planWalk(from,guest,guestObstacles,HOME_FLOOR);
   if(!guestRoute||distance(guestRoute.from,from)>.03||distance(guestRoute.path.at(-1)??guestRoute.from,guest)>.03)continue;
   for(let j=0;j<8;j++){
    const yaw=j*Math.PI/4,host={x:guest.x+Math.sin(yaw)*separation,z:guest.z+Math.cos(yaw)*separation};
-   if(!open(host)||!pointIsClear(host,obstacles,HOME_FLOOR)||!segmentIsClear(guest,host,guestObstacles,HOME_FLOOR)||otherPoint&&distance(host,otherPoint)<1.1)continue;
+   if(!open(host)||!pointIsClear(host,obstacles,HOME_FLOOR)||!segmentIsClear(guest,host,guestObstacles,HOME_FLOOR)||otherPoint&&distance(host,otherPoint)<1.1||partnerPoint&&distance(host,partnerPoint)<.8)continue;
    const hostRoute=planWalk(hostFrom,host,obstacles,HOME_FLOOR);
    if(!hostRoute||distance(hostRoute.from,hostFrom)>.03||distance(hostRoute.path.at(-1)??hostRoute.from,host)>.03)continue;
    const cost=length(hostRoute)+length(guestRoute)*1.5;

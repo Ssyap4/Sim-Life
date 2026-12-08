@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [vlad, alina, contact-phone, guest-visits]
+        suite: [vlad, alina, contact-phone, guest-visits, guest-outings]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

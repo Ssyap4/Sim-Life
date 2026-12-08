@@ -46,7 +46,7 @@ export function guestDogCareDenial(state:GameState,id:CloseContactId,action:stri
  return undefined;
 }
 // No romance fields or romantic events exist in this independent save section.
-export const CONTACT_MEMORY_LABELS={handshake:'Пожали друг другу руки',friendHug:'По-дружески обнялись',groupTalk:'Посидели и поговорили компанией',dice:'Сыграли в кости',film:'Посмотрели фильм',tv:'Посмотрели телевизор',youtube:'Посмотрели YouTube',console:'Поиграли на приставке',cooking:'Готовили вместе',badminton:'Сыграли в бадминтон',venue:'Сходили в PLAY ARENA'} as const;
+export const CONTACT_MEMORY_LABELS={handshake:'Пожали друг другу руки',friendHug:'По-дружески обнялись',groupTalk:'Посидели и поговорили компанией',dice:'Сыграли в кости',film:'Посмотрели фильм',tv:'Посмотрели телевизор',youtube:'Посмотрели YouTube',console:'Поиграли на приставке',cooking:'Готовили вместе',badminton:'Сыграли в бадминтон',venue:'Сходили в PLAY ARENA',parkRest:'Отдохнули вместе в парке',cafeRest:'Посидели вместе в кафе',cafeTreat:'Угостили друга в кафе'} as const;
 export type ContactMemoryKind=keyof typeof CONTACT_MEMORY_LABELS;
 export type ContactMemory={at:number;kind:ContactMemoryKind;detail?:string};
 export const CONTACT_MEMORY_LIMIT=16;

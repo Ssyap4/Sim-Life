@@ -271,7 +271,7 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  const m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=contactHistory(source,role,id);
  if(m.nextId>=Number.MAX_SAFE_INTEGER)return {ok:false as const,reason:'История заполнена'};
  const latest=history.at(-1);
- if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel)return {ok:true as const,state:source};
+ if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel&&(!context||latest.question===context.question))return {ok:true as const,state:source};
  const count=history.filter(e=>e.topic===t.id&&e.channel===channel&&(!context||e.question===context.question)).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:replyFor(s,id,t,count,role,channel)});
