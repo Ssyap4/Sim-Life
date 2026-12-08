@@ -20,6 +20,8 @@ import {applyGuestVisit,advanceGuestVisits,guestSeat,planGuestDogMeet,guestDogMe
 import {APPROVED_MOM_RIG,GUEST_RIGS,NeighborPeople} from '../../src/game/NeighborPeople';
 import {CLOSE_CONTACT_IDS,CLOSE_CONTACTS} from '../../src/shared/closeContacts125';
 
+function sceneCrowd(){const crowd=new NeighborPeople();new THREE.Scene().add(crowd.group);return crowd;}
+
 test('motion profiles stay distinct and approved mother remains eyewear-free',()=>{
  const source=readFileSync(new URL('../../art/characters/neighbors.py',import.meta.url),'utf8');
  const lines=source.split(/\r?\n/).filter(l=>l.trim().startsWith("Design('"));
@@ -45,7 +47,7 @@ test('authored separate contact model source includes all approved IDs, tracksui
 });
 
 test('all eight actual GLBs have the expected identity, shared rig, stable seating and independent guest mounts',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ const crowd=sceneCrowd(),loader=new GLTFLoader();
  for(const id of CLOSE_CONTACT_IDS){
   const original=id==='alinaMom',file=original?'../../src/assets/neighbors/neighbor-01.glb':'../../src/assets/close-contacts/'+id+'.glb';
   const raw=readFileSync(new URL(file,import.meta.url));
@@ -57,7 +59,7 @@ test('all eight actual GLBs have the expected identity, shared rig, stable seati
   const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+2);advanceGuestVisits(r.state,['alina']);
   crowd.mountGuest(id,asset);
   crowd.updateCourier(v.arriveAt+2,null);crowd.updateGuests(v.arriveAt+2,[v]);
-  const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);assert.equal(t.asset,original?'approved-mom':'individual');assert.equal(t.seated,1);
+  const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);const scene=crowd.group.parent!;scene.remove(crowd.group);assert.equal(crowd.guestTelemetry([v])[0].visible,false,'detached guests must not be reported visible');scene.add(crowd.group);assert.equal(crowd.guestTelemetry([v])[0].visible,true);assert.equal(t.asset,original?'approved-mom':'individual');assert.equal(t.seated,1);
   assert.ok(Math.abs(t.hip![1]-(guestSeat(v.slot).seatTop+.113))<.035,id+' hip height');
   assert.equal(crowd.group.children.length,15);
   crowd.update(v.arriveAt+2);assert.equal(crowd.guestTelemetry([v])[0].visible,false);
@@ -77,7 +79,7 @@ test('owner-approved male design constraints are fixed in the sculpt source',()=
 });
 
 test('approved mother rig crouches and reaches the dog point for each care animation',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/neighbors/neighbor-01.glb',import.meta.url));
+ const crowd=sceneCrowd(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/neighbors/neighbor-01.glb',import.meta.url));
  crowd.mountGuest('alinaMom',await loader.parseAsync(Uint8Array.from(raw).buffer,''));
  const s=initialState();s.clock.minute=600;const r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);
  const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+2);advanceGuestVisits(r.state,['alina']);
@@ -94,7 +96,7 @@ test('approved mother rig crouches and reaches the dog point for each care anima
 });
 
 test('actual scoop lip and both wash palms reach real bowl and lifted dog coat',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/neighbors/neighbor-01.glb',import.meta.url));
+ const crowd=sceneCrowd(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/neighbors/neighbor-01.glb',import.meta.url));
  crowd.mountGuest('alinaMom',await loader.parseAsync(Uint8Array.from(raw).buffer,''));
  const s=initialState();s.clock.minute=600;const r=applyGuestVisit(s,'alina',{type:'guest_invite',contact:'alinaMom'});assert.ok(r.ok);
  const v=r.state.guestVisits!.items[0];r.state.clock=clockAt(v.arriveAt+2);advanceGuestVisits(r.state,['alina']);v.endAt+=60;
@@ -113,7 +115,7 @@ test('actual scoop lip and both wash palms reach real bowl and lifted dog coat',
 });
 
 test('park bench feet remain grounded for every approved contact model',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ const crowd=sceneCrowd(),loader=new GLTFLoader();
  for(const id of CLOSE_CONTACT_IDS){
   const raw=readFileSync(new URL(id==='alinaMom'?'../../src/assets/neighbors/neighbor-01.glb':'../../src/assets/close-contacts/'+id+'.glb',import.meta.url));
   crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
@@ -126,7 +128,7 @@ test('park bench feet remain grounded for every approved contact model',async()=
 });
 
 test('guest badminton racket stays in reach across all eligible friend rigs and disappears after a match',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ const crowd=sceneCrowd(),loader=new GLTFLoader();
  for(const id of CLOSE_CONTACT_IDS.filter(id=>!['alinaMom','vityok','vanya'].includes(id))){
   const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));
   crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
@@ -142,7 +144,7 @@ test('guest badminton racket stays in reach across all eligible friend rigs and 
 });
 
 test('arena hockey paddle remains reachable for invited friends',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ const crowd=sceneCrowd(),loader=new GLTFLoader();
  for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
   const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
   const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
@@ -155,7 +157,7 @@ test('arena hockey paddle remains reachable for invited friends',async()=>{
 });
 
 test('arena billiards cue reaches hand on all seven friend rigs and clears between turns',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ const crowd=sceneCrowd(),loader=new GLTFLoader();
  for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
   const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
   const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
@@ -168,7 +170,7 @@ test('arena billiards cue reaches hand on all seven friend rigs and clears betwe
 });
 
 test('arena extra games use actual seated and standing friend rigs',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader();
+ const crowd=sceneCrowd(),loader=new GLTFLoader();
  for(const game of ['venueBowling','venueUno','venueJenga','venueUfc'] as const)for(const id of CLOSE_CONTACT_IDS.filter(id=>id!=='alinaMom')){
   const raw=readFileSync(new URL('../../src/assets/close-contacts/'+id+'.glb',import.meta.url));crowd.mountGuest(id,await loader.parseAsync(Uint8Array.from(raw).buffer,''));
   const s=initialState();s.clock.minute=600;s.money=100000;s.world.places.alina='venue';s.world.places.vlad='venue';Object.assign(s.characters.alina,{x:.44,z:5.35,pose:'idle'});Object.assign(s.characters.vlad,{x:-.44,z:5.35,pose:'idle'});
@@ -181,7 +183,7 @@ test('arena extra games use actual seated and standing friend rigs',async()=>{
 });
 
 test('guest eviction releases owned racket geometries and permits mounting the same friend again',async()=>{
- const crowd=new NeighborPeople(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/close-contacts/alisa.glb',import.meta.url));
+ const crowd=sceneCrowd(),loader=new GLTFLoader(),raw=readFileSync(new URL('../../src/assets/close-contacts/alisa.glb',import.meta.url));
  for(let pass=0;pass<2;pass++){
   crowd.mountGuest('alisa',await loader.parseAsync(Uint8Array.from(raw).buffer,''));
   const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'park'});assert.ok(r.ok);
