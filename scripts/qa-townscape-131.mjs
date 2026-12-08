@@ -11,7 +11,7 @@ import {startServer} from '../server/server.ts';
 const out='/tmp/simourhome-townscape-131';mkdirSync(out,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
 try{
- for(const place of ['pub','cafe','venue','district'])for(const minute of [720,1260]){
+ for(const place of (process.env.QA_PLACES??'pub,cafe,venue,district').split(','))for(const minute of (process.env.QA_NIGHT==='1'?[720,1260]:[720])){
   const dir=mkdtempSync(join(tmpdir(),'town131-'));let server,p;
   try{
    const s=initialState();s.clock.minute=minute;s.autonomy={vlad:'off',alina:'off'};s.money=100000;s.world.places.vlad=place;Object.assign(s.characters.vlad,place==='district'?districtArrival('pub','vlad'):spawn(place,'vlad'),{pose:'idle'});

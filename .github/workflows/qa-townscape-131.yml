@@ -9,6 +9,25 @@ jobs:
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: core
+            places: pub,cafe,venue,district
+            night: '1'
+          - id: retail
+            places: market,electronics,petshop,clothing,buildshop
+            night: '0'
+          - id: leisure
+            places: fitness,spa,park,garden-shop
+            night: '0'
+          - id: services
+            places: education,clinic,barber,salon,grooming
+            night: '0'
+          - id: work
+            places: industrial,dev-studio,work-it,work-detail,work-marketing,work-clinic
+            night: '0'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,14 +36,18 @@ jobs:
           cache: npm
       - run: npm ci
       - run: node --import tsx --test server/tests/townscape-131.test.ts
+        if: matrix.id == 'core'
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install --with-deps chromium
       - run: node --import tsx scripts/qa-townscape-131.mjs
+        env:
+          QA_PLACES: ${{ matrix.places }}
+          QA_NIGHT: ${{ matrix.night }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: townscape-131-visual
+          name: townscape-131-${{ matrix.id }}
           path: /tmp/simourhome-townscape-131
           if-no-files-found: warn
           retention-days: 7
