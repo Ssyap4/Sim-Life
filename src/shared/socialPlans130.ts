@@ -4,14 +4,13 @@ import {gameMinutes} from './life';
 import {applyPub,pubSeated} from './pubService129';
 import {PUB_TABLES} from './pub129';
 import {activeCarRide} from './carRide';
-import {applyGuestOuting,outingLikes,outingCanInvite,type OutingPlace} from './guestOutings125';
+import {applyGuestOuting,addSecondOuting,outingLikes,outingCanInvite,type OutingPlace} from './guestOutings125';
 export type SocialPlanPlace='pub'|OutingPlace;
 export const SOCIAL_PLAN_PLACES=['pub','cafe','park','venue'] as const;
 export const SOCIAL_PLAN_NAMES:Record<SocialPlanPlace,string>={pub:'Хмель и солод',cafe:'Кафе «Тёплый угол»',park:'Парк',venue:'PLAY ARENA'};
 export const isSocialPlanPlace=(v:unknown):v is SocialPlanPlace=>SOCIAL_PLAN_PLACES.some(p=>p===v);
 export const planPlace=(p:PubPlan):SocialPlanPlace=>p.place??'pub';
-// Other venues currently use the legacy single active outing. Do not promise a second guest yet.
-export const socialPlanLimit=(place:SocialPlanPlace)=>place==='pub'?4:1;
+export const socialPlanLimit=(place:SocialPlanPlace)=>place==='pub'?4:2;
 export function socialPlanTime(place:SocialPlanPlace,startAt:number){const m=startAt%1440;return place==='pub'?m>=720&&m<=1305:m>=540&&m<=1169;}
 export function socialPlanContact(role:CharacterId,id:unknown,place:SocialPlanPlace):id is CloseContactId{return pubPlanContact(role,id)&&(place==='pub'||outingLikes(id,place));}
 
@@ -37,7 +36,7 @@ export function validPubPlan(v:unknown):v is PubPlan{
  &&integer(p.startAt)&&(planPlace(p)==='pub'?p.startAt%1440>=720&&p.startAt%1440<=1335:socialPlanTime(planPlace(p),p.startAt))&&p.expiresAt===p.startAt+PUB_PLAN_GRACE;
 }
 export function pubPlanBusy(s:GameState,id:CloseContactId){
- return !!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
+ return !!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.guestVisits?.secondOuting?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
 }
 export function advanceSocialPlan(s:GameState,online:readonly CharacterId[]){
  const p=s.pubPlan,at=now(s);if(!p||at<p.startAt||at>=p.expiresAt||!online.includes(p.host))return;
@@ -68,7 +67,7 @@ export function applySocialPlan(source:GameState,role:CharacterId,c:Record<strin
  const place=planPlace(plan);
  if(!socialPlanReady(source,role,plan))return fail(place==='pub'?'Займите большой столик в пабе':'Прибудьте к месту встречи, когда оно доступно');
  if(plan.contacts.some(id=>pubPlanBusy(source,id)))return fail('Друг уже на встрече');
- if(place!=='pub'){const r=applyGuestOuting(source,role,{type:'guest_outing_invite',contact:plan.contacts[0],place});if(!r.ok)return r;delete r.state.pubPlan;return r;}
+ if(place!=='pub'){const r=applyGuestOuting(source,role,{type:'guest_outing_invite',contact:plan.contacts[0],place});if(!r.ok)return r;if(plan.contacts.length===2&&!addSecondOuting(r.state,role,plan.contacts[1]))return fail('Нет свободного места для второго друга');delete r.state.pubPlan;return r;}
  // Atomic: a failed invitation never leaves a partially created company.
  let s=source;
  for(const id of plan.contacts){

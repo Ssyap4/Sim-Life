@@ -7,7 +7,7 @@ import {VENUE_GAMES} from './shared/venue';
 import {outingHockeyReady,outingVenueGame,outingVenueAction,OUTING_VENUE_STATIONS,type OutingVenueStation} from './shared/guestOutings125';
 import {CAFE_MENU,type CafeItem} from './shared/locations';
 import {outingCanExtend,OUTING_EXTENSION_MINUTES,OUTING_RELAX_MINUTES,outingRelaxLabel,outingOrderReady,outingMoveReady,outingJoinReady,outingLikesBadminton} from './shared/guestOutings125';
-import {guestOuting,outingCanInvite,outingHostSeated,outingLikes} from './shared/guestOutings125';
+import {guestOuting,outingCanSwitch,outingCanInvite,outingHostSeated,outingLikes} from './shared/guestOutings125';
 import {stationById} from './shared/locations';
 import {RECIPES} from './shared/food';
 import {CONSOLE_GAMES} from './shared/consoleCatalog';
@@ -73,6 +73,8 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    bondCard.append(el('strong','Близость · '+bond.closeness+'%'),meter,el('small','Общение, встречи и совместные занятия укрепляют отношения. За перерывы штрафов нет.','contact-subtitle'));
    const tabs=el('div','','contact-tabs');
    const outing=guestOuting(s),meeting=outingHostSeated(s,role,id);
+   const secondary=s.guestVisits?.secondOuting;
+   if(secondary?.contact===id){const card=el('section','','contact-reply-card');card.append(el('strong','Второй участник встречи'),el('small',stationById(secondary.place,secondary.station)!.name+' · '+(secondary.phase==='meeting'?'На месте':secondary.phase==='leaving'?'Уходит':'В пути'),'contact-subtitle'));if(secondary.role===role){const b=button('Провести время с другом',()=>send({type:'guest_outing_switch',contact:id}));b.disabled=!outingCanSwitch(s,role);card.append(b,button('Попрощаться',()=>send({type:'guest_outing_end',contact:id})));}panel.append(card);}
    const canVisit=guestVisits(s).items.some(v=>v.contact===id&&v.phase==='visiting');
    const modes:readonly (readonly [ContactConversationChannel,string])[]=meeting||canVisit||channel==='visit'||contactHistory(s,role,id).some(e=>e.channel==='visit')?[['sms','СМС'],['call','Звонок'],['visit','Лично']]:[['sms','СМС'],['call','Звонок']];
    tabs.style.gridTemplateColumns='repeat('+modes.length+',minmax(0,1fr))';

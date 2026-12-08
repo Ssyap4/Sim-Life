@@ -43,7 +43,7 @@ export function invitationDenial(s:GameState,role:CharacterId,id:CloseContactId,
  if(contactProfile(id).circle!==role||!CONTACT_INVITATIONS[id][place])return 'Такое приглашение недоступно';
  if(s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Сначала освободитесь от дел';
  if(s.world.places[role]!==place)return 'Нужно находиться в месте встречи';
- if(guestVisits(s).items.some(v=>v.contact===id)||s.guestVisits?.outing?.contact===id)return 'Вы уже договорились о встрече';
+ if(guestVisits(s).items.some(v=>v.contact===id)||(s.guestVisits?.outing?.contact===id||s.guestVisits?.secondOuting?.contact===id))return 'Вы уже договорились о встрече';
  if(place==='pub')return pubInviteDenial(s,role,id);
  if(s.pub?.guests?.some(g=>g.contact===id))return 'Друг уже в пабе';
  if(place==='home')return s.clock.minute<540||s.clock.minute>=1260?'Время визитов с 09:00 до 21:00':guestVisits(s).items.length>=2?'Дома уже два гостя':undefined;

@@ -136,7 +136,7 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   const recent=new Set(today.map(e=>e.contact));
   const order=[...own,...other];
   const present=new Set(s.guestVisits?.items.filter(v=>v.phase!=='leaving').map(v=>v.contact)??[]);
-  for(const g of s.pub?.guests??[])present.add(g.contact);if(s.guestVisits?.outing)present.add(s.guestVisits.outing.contact);
+  for(const g of s.pub?.guests??[])present.add(g.contact);if(s.guestVisits?.outing)present.add(s.guestVisits.outing.contact);if(s.guestVisits?.secondOuting)present.add(s.guestVisits.secondOuting.contact);
   const ranked=order.filter(id=>!recent.has(id)&&!present.has(id)).sort((a,b)=>{
    const score=(id:CloseContactId)=>{const p=contactProfile(id),last=list.filter(e=>e.contact===id).at(-1)?.at??-100000;return (at-last)/180+(p.circle===role?6:0)+(p.initiative==='veryHigh'?3:p.initiative==='high'?1:0)+((day+order.indexOf(id))%7)/10;};
    return score(b)-score(a);

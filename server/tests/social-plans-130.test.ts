@@ -74,11 +74,11 @@ import {proposePlannedOuting} from '../../src/shared/contactInvitations128';
 import {planPlace} from '../../src/shared/socialPlans130';
 import {validGuestOuting} from '../../src/shared/guestOutings125';
 
-test('cafe, park and arena plans start real outings only after arrival; legacy capacity is enforced',()=>{
+test('cafe, park and arena plans start real outings only after arrival; capacity is enforced',()=>{
  for(const [place,contact] of [['cafe','vanya'],['park','kuzya'],['venue','yura']] as const){
   const before=setup(),r=applySocialPlan(before,'vlad',{type:'social_pub_plan',place,contacts:[contact],delay:60});assert.ok(r.ok,place);
   assert.equal(planPlace(r.state.pubPlan!),place);assert.ok(validPubPlan(r.state.pubPlan));
-  assert.equal(applySocialPlan(before,'vlad',{type:'social_pub_plan',place,contacts:['kuzya','yura'],delay:60}).ok,false);
+  assert.equal(applySocialPlan(before,'vlad',{type:'social_pub_plan',place,contacts:['kuzya','yura','vanya'],delay:60}).ok,false);
   const s=r.state;s.clock=clockAt(s.pubPlan!.startAt);advanceSocialPlan(s,['vlad']);assert.ok(s.pubPlan);
   s.world.places.vlad=place;advanceSocialPlan(s,['alina']);assert.ok(s.pubPlan);
   advanceSocialPlan(s,['vlad']);assert.equal(s.pubPlan,undefined,place);assert.equal(s.guestVisits!.outing!.contact,contact);
@@ -92,4 +92,20 @@ test('planned outings arrive as authored messages and accept without an automati
  s.contactInbox!.items.vlad.push({id:1,at,contact:'yura',channel:'sms',scenario:0,status:'new',invitation});s.contactInbox!.nextId=2;
  const r=applyIncomingContact(s,'vlad',{type:'contact_invitation_answer',id:1,accept:true});assert.ok(r.ok);
  assert.equal(planPlace(r.state.pubPlan!),'venue');assert.equal(r.state.money,s.money);assert.deepEqual(r.state.world,s.world);
+});
+
+import {guestOutings,advanceGuestOuting,applyGuestOuting,outingSeatReserved,outingVisualPose} from '../../src/shared/guestOutings125';
+import {validGuestVisits,applyGuestVisit} from '../../src/shared/guestVisits125';
+test('two scheduled friends get distinct seats and real paths in all three venues',()=>{
+ for(const [place,role,ids] of [['cafe','alina',['alisa','sonya']],['park','vlad',['kuzya','yura']],['venue','vlad',['kuzya','yura']]] as const){
+  const r=applySocialPlan(setup(),role,{type:'social_pub_plan',place,contacts:[...ids],delay:60});assert.ok(r.ok,place);
+  let s=r.state;s.clock=clockAt(s.pubPlan!.startAt);s.world.places[role]=place;advanceSocialPlan(s,[role]);
+  const [a,b]=guestOutings(s);assert.ok(a&&b,place);assert.notEqual(a.station,b.station);assert.deepEqual([a.contact,b.contact],ids);assert.ok(validGuestVisits(s.guestVisits));
+  assert.ok(outingSeatReserved(s,role,place,b.station));assert.equal(applyGuestVisit(s,role,{type:'guest_invite',contact:b.contact}).ok,false);
+  const dir=mkdtempSync(join(tmpdir(),'two-outings-130-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(guestOutings(f.load()),guestOutings(s));}finally{rmSync(dir,{recursive:true,force:true});}
+  s.clock=clockAt(Math.max(a.arriveAt,b.arriveAt)+2);advanceGuestOuting(s,[role]);assert.ok(guestOutings(s).every(o=>o.phase==='meeting'));
+  const poses=guestOutings(s).map(o=>outingVisualPose(o,gameMinutes(s.clock))!);assert.ok(Math.hypot(poses[0].x-poses[1].x,poses[0].z-poses[1].z)>.7);
+  const switched=applyGuestOuting(s,role,{type:'guest_outing_switch',contact:b.contact});assert.ok(switched.ok);s=switched.state;assert.equal(s.guestVisits!.outing!.contact,b.contact);assert.ok(validGuestVisits(s.guestVisits));
+  const ended=applyGuestOuting(s,role,{type:'guest_outing_end',contact:a.contact});assert.ok(ended.ok);assert.equal(ended.state.guestVisits!.outing!.contact,b.contact);assert.ok(validGuestVisits(ended.state.guestVisits));
+ }
 });
