@@ -39,7 +39,7 @@ export function pubPlanBusy(s:GameState,id:CloseContactId){
  return !!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.guestVisits?.secondOuting?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
 }
 export function advanceSocialPlan(s:GameState,online:readonly CharacterId[]){
- const p=s.pubPlan,at=now(s);if(!p||at<p.startAt||at>=p.expiresAt||!online.includes(p.host))return;
+ const p=s.pubPlan,at=now(s);if(!p)return;if(at>=p.expiresAt){delete s.pubPlan;return;}if(at<p.startAt||!online.includes(p.host))return;
  if(!socialPlanReady(s,p.host,p)||p.contacts.some(id=>pubPlanBusy(s,id)))return;
  const result=applySocialPlan(s,p.host,{type:'social_pub_start',startAt:p.startAt});
  if(result.ok){Object.assign(s,result.state);delete s.pubPlan;}

@@ -1,3 +1,5 @@
+import {socialNotices} from './shared/socialNotices130';
+import {invitationText} from './shared/contactInvitations128';
 import {seaCanControl,seaControlGate,type SeaControl,type SeaManeuver} from './shared/seaControls';
 import {isSeaAction,SEA_PLACE,SEA_TERRACE_DRINKS,seaAction,seaKitchenRest,seaTerraceRestAction,SEA_KITCHEN_SEATED_SECONDS,seaWeather,type SeaAction} from './shared/seaBreeze';
 import {GuideSeen,guideNotice,todayNotices,progressNotices,familyPurchaseNotices,partnerRideNotice,type GuideTopic} from './shared/firstSteps';
@@ -1344,6 +1346,7 @@ const net = new LiveConnection({
     if (!state || household.revision >= state.revision) {
       const achievements=state&&active?progressNotices(state,household):[];
       const purchases=state&&active?familyPurchaseNotices(state,household):[];
+      const meetings=state&&active?socialNotices(state,household,active):[];
       const partnerRide=state&&active?partnerRideNotice(state,household,active):undefined;
       const changedDay=state?.clock.day!==household.clock.day;
       const healthMessages:string[]=[];
@@ -1355,9 +1358,9 @@ const net = new LiveConnection({
       if(active&&household.world.places[active]!=='home')closeCatPlay();
       render();
       if(incoming.length&&!phone.messagingOpen()){const last=incoming.at(-1)!;notify(last.text.slice(0,100),{title:'Сообщение · '+names[last.from],target:'messages',key:'family-message:'+last.id});}
-      for(const e of contactIncoming)if(!phone.contactsOpen())notify(incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id});
+      for(const e of contactIncoming)if(!phone.contactsOpen())notify(e.invitation?.status==='offered'?invitationText(e.contact,e.invitation):incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id});
       for(const m of workIncoming)if(!phone.workMessagingOpen())notify(workContent(m)[0],{title:m.name,target:m.channel==='sms'?'workSms':'workMail',key:'work-message:'+m.channel+':'+m.id});
-      for(const notice of [...achievements,...purchases])notifications.push(notice);
+      for(const notice of [...achievements,...purchases,...meetings])notifications.push(notice);
       if(partnerRide)notifications.push(partnerRide);
       if(changedDay)showToday(household);
       for(const message of healthMessages)notify(message);
