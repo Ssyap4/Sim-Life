@@ -34,7 +34,8 @@ export const guestOuting=(s:GameState)=>s.guestVisits?.outing;
 export const guestOutings=(s:GameState):GuestOuting[]=>[s.guestVisits?.outing,s.guestVisits?.secondOuting].filter((o):o is GuestOuting=>!!o);
 export function addSecondOuting(s:GameState,role:CharacterId,id:CloseContactId){
  const first=guestOuting(s);if(!first||first.role!==role||s.guestVisits?.secondOuting||first.contact===id||!outingLikes(id,first.place)||s.guestVisits?.items.some(v=>v.contact===id)||s.pub?.guests?.some(g=>g.contact===id))return false;
- const place=first.place,other=opposite(role),at=gameMinutes(s.clock),choices=place==='venue'?[...OUTING_VENUE_STATIONS]:place==='cafe'?['cafe-left','cafe-right','cafe-center','cafe-window','cafe-date']:['park-bench','park-pond-seat'];
+ const place=first.place,other=opposite(role),at=gameMinutes(s.clock),choices=place==='venue'?[...OUTING_VENUE_STATIONS]:place==='cafe'?['cafe-left','cafe-right','cafe-center','cafe-window','cafe-date']:['park-bench','park-swing','park-pond-seat'];
+ const near=outingSeat(first).approach;choices.sort((a,b)=>{const dist=(st:string)=>{const p=approachFor(stationById(place,st)!,other);return Math.hypot(p.x-near.x,p.z-near.z);};return dist(a)-dist(b);});
  for(const station of choices){if(station===first.station||station===first.transferFrom)continue;const p=approachFor(stationById(place,station)!,other);if(s.world.places[other]===place&&(Math.hypot(s.characters[other].x-p.x,s.characters[other].z-p.z)<.65||place==='cafe'&&s.world.cafe[other]?.table===station))continue;
  const o:GuestOuting={contact:id,role,place,station,phase:'expected',route:{from:entryFor(place),path:[]},startAt:at+11,arriveAt:0,endAt:0};const r=route(place,entryFor(place),outingSeat(o).approach);if(!r)continue;o.route=r;o.arriveAt=o.startAt+duration(r);o.endAt=o.arriveAt+90;s.guestVisits!.secondOuting=o;return true;}return false;
 }

@@ -1,5 +1,5 @@
 import {guestAwayFromSeat} from './guestVisits125';
-import {groupParty,groupTopic} from './contactGroup128';
+import {groupParty,groupTopic,outingGroupParty} from './contactGroup128';
 import {contextTopics,isContextTopic} from './contactContext128';
 import {outgoingFollowups} from './contactFollowups128';
 import {guestOuting,outingHostSeated} from './guestOutings125';
@@ -235,18 +235,20 @@ export function pendingOutgoingFollowup(s:GameState,role:CharacterId,id:CloseCon
  return latest;
 }
 function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat:boolean){
- const party=groupParty(source,role),topic=groupTopic(c.topic);
- if(!party||!topic||!confirmedGuestSeat||c.partyKey!==party.key||!party.guests.some(v=>v.contact===c.contact))return {ok:false as const,reason:'Сядьте рядом с обоими гостями. Компания или место могли измениться'};
+ const outing=outingGroupParty(source,role),home=groupParty(source,role),party=home??outing,topic=groupTopic(c.topic);
+ if(!party||!topic||!confirmedGuestSeat||outing&&!outing.ready||c.partyKey!==party.key||!party.guests.some(v=>v.contact===c.contact))return {ok:false as const,reason:'Сядьте рядом с обоими гостями. Компания или место могли измениться'};
  const [a,b]=party.guests,m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=m.items[role];
  if(m.nextId>=Number.MAX_SAFE_INTEGER)return {ok:false as const,reason:'История заполнена'};
  const latest=history.at(-1);
+ if(outing&&history.some(e=>e.group&&e.topic===topic.id&&e.at>=Math.max(...outing.guests.map(g=>g.arriveAt))&&[e.contact,e.group.other].includes(a.contact)&&[e.contact,e.group.other].includes(b.contact)))return {ok:true as const,state:source};
+ if(outing&&history.some(e=>e.group&&e.at>at-3&&[e.contact,e.group.other].includes(a.contact)&&[e.contact,e.group.other].includes(b.contact)))return {ok:false as const,reason:'Дайте друзьям договорить'};
  if(latest?.group&&latest.at===at&&latest.topic===topic.id&&latest.contact===a.contact&&latest.group.other===b.contact)return {ok:true as const,state:source};
  const count=history.filter(e=>e.topic===topic.id&&e.group&&[e.contact,e.group.other].includes(a.contact)&&[e.contact,e.group.other].includes(b.contact)).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  mail.items[role].push({id:mail.nextId++,at,contact:a.contact,channel:'visit',topic:topic.id,question:topic.question,reply:topic.replies[a.contact][count%2],group:{other:b.contact,reply:topic.replies[b.contact][count%2]}});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
- for(const v of party.guests){recordContactBond(s,v.contact,role,'meeting');recordContactMemory(s,v.contact,role,'groupTalk','Ещё в компании: '+contactProfile(party.guests.find(g=>g.contact!==v.contact)!.contact).name);}
- if(party.guests.some(v=>!history.some(e=>e.channel==='visit'&&(e.contact===v.contact||e.group?.other===v.contact)&&e.at>=(v.firstArrival??v.arriveAt)))){
+ for(const v of party.guests){recordContactBond(s,v.contact,role,'meeting');recordContactMemory(s,v.contact,role,'groupTalk',(outing?(outing.place==='cafe'?'Кафе':outing.place==='park'?'Парк':'PLAY ARENA')+' · ':'')+'Ещё в компании: '+contactProfile(party.guests.find(g=>g.contact!==v.contact)!.contact).name);}
+ if(party.guests.some(v=>!history.some(e=>e.channel==='visit'&&(e.contact===v.contact||e.group?.other===v.contact)&&e.at>=(('firstArrival' in v?v.firstArrival:undefined)??v.arriveAt)))){
   const actor=s.characters[role];actor.social=Math.min(100,actor.social+4);actor.fun=Math.min(100,actor.fun+2);
  }
  s.revision++;return {ok:true as const,state:s};

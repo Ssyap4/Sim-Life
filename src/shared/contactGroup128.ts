@@ -2,6 +2,8 @@ import type {CharacterId,GameState} from './protocol';
 import {type CloseContactId} from './closeContacts125';
 import {guestStation,guestAwayFromSeat,guestDiceActive,guestDogCalling,guestVisits} from './guestVisits125';
 import {gameMinutes} from './life';
+import {guestOutings,outingSeat} from './guestOutings125';
+import {activeCarRide} from './carRide';
 type Replies=readonly [string,string];
 type GroupTopic={id:string;question:string;replies:Record<CloseContactId,Replies>};
 export const GROUP_TOPICS=[
@@ -17,6 +19,13 @@ export const GROUP_TOPICS=[
  kuzya:['Мне нравится простая еда, после которой можно спокойно посидеть и поговорить.','Главное, чтобы готовка не заняла весь вечер.'],yura:['Семейный ужин — хороший способ собраться вместе.','Можно придумать блюдо, которое понравится всем.'],vityok:['Брат, главное не забыть вкусняшки, а то одними разговорами не наешься!','Я за простую еду и нормальную компанию.'],vanya:['Я бы выбрал что-нибудь вкусное без лишних расходов.','Можно сравнить, что выгоднее приготовить дома, а что заказать.'],alisa:['Ой, давайте придумаем уютное меню для следующей встречи!','Мне нравится, когда можно сидеть за столом и болтать.'],alinaMom:['Можно сначала посмотреть, какие продукты есть дома, а потом выбрать рецепт.','Я с удовольствием помогу приготовить что-нибудь при следующей встрече.'],ksyusha:['Интересно, какие блюда у всех любимые.','Можно придумать меню без сложной готовки.'],sonya:['Тёплый домашний ужин и разговоры — уже хороший вечер.','Я за что-нибудь простое, чтобы осталось время на общение.']}}
 ] as const satisfies readonly GroupTopic[];
 export function groupTopic(id:unknown){return GROUP_TOPICS.find(t=>t.id===id);}
+export const OUTING_GROUP_RANGE=3.8;
+export function outingGroupParty(s:GameState,role:CharacterId){
+ const at=gameMinutes(s.clock),place=s.world.places[role],actor=s.characters[role];if(actor.pose==='sleep'||actor.pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift||activeCarRide(s,role))return;
+ const guests=guestOutings(s).filter(o=>o.role===role&&o.place===place&&o.phase==='meeting'&&at>=o.arriveAt+1&&at<o.endAt&&!o.badminton&&!o.venueMatch&&(!o.order||at>=o.order.until)).sort((a,b)=>a.contact.localeCompare(b.contact));
+ if(guests.length!==2)return;const [a,b]=guests;const ready=guests.every(o=>{const p=outingSeat(o).position;return Math.hypot(actor.x-p.x,actor.z-p.z)<=OUTING_GROUP_RANGE;});
+ return {guests:[a,b] as const,place:a.place,ready,key:'outing|'+place+'|'+guests.map(o=>o.contact+':'+o.station+':'+o.arriveAt).join('|')};
+}
 export function groupParty(s:GameState,role:CharacterId){
  const at=gameMinutes(s.clock);
  if(s.world.places[role]!=='home'||s.characters[role].pose==='sleep'||s.characters[role].pose==='work')return undefined;

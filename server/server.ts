@@ -1633,7 +1633,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='contact_group_talk'||message.type==='contact_exchange'||message.type==='contact_exchange_continue'){
-        const result=applyContactExchange(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),!isPaused&&outingHostSeated(state,role,message.contact));
+        const outsideGroup=message.type==='contact_group_talk'&&state.world.places[role]!=='home'&&!running.has(role)&&!walkingHome.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role);
+        const result=applyContactExchange(state,role,message,!isPaused&&(outsideGroup||homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola')),!isPaused&&outingHostSeated(state,role,message.contact));
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}state=result.state;all({type:'snapshot',state});}
         return;
