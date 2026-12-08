@@ -3,13 +3,18 @@ import * as THREE from 'three';
 import {PetActor} from './src/game/PetActor.ts';
 import {loadSimbaRig} from './src/game/SimbaRig.ts';
 import {NeighborPeople} from './src/game/NeighborPeople.ts';
-import {buildHomePergola} from './src/game/YardArt.ts';
+import {buildFurniture} from './src/game/InteriorArt.ts';
+import {petNavigationGeometry} from './src/game/PetNavigation.ts';
+import {placeObstacles} from './src/shared/locations.ts';
+import {HOME_FLOOR} from './src/shared/home.ts';
+import {guestVisualPose} from './src/shared/guestVisits125.ts';
+import {buildYard,buildHomePergola} from './src/game/YardArt.ts';
 import {initialState} from './src/shared/protocol.ts';
 import {applyGuestVisit,advanceGuestVisits} from './src/shared/guestVisits125.ts';
 import {petGuestTarget} from './src/shared/petGuest127.ts';
 import {PET_ROAM,PET_SPEED} from './src/shared/pets.ts';
 import {clockAt} from './src/shared/life.ts';
-import {runPetRoutines,applyGuestDogCall,applyGuestDogCare,applyGuestDogTreat,applyGuestCatPet} from './server/pets.ts';
+import {runPetRoutines,applyGuestDogCall,applyGuestDogCare,applyGuestDogTreat,applyGuestCatPet,applyGuestPetPlay} from './server/pets.ts';
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(420,300);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xdce9e0);
 scene.add(new THREE.HemisphereLight(0xfff7e2,0x82919c,2.1));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-2,3,4);scene.add(sun);
@@ -79,7 +84,26 @@ for(const contact of ['alisa','alinaMom','vanya']){
  const person=m.route.path.at(-1),mid=new THREE.Vector3((goal.x+person.x)/2,.40,(goal.z+person.z)/2);camera.position.copy(mid).add(new THREE.Vector3(-3.8,1.9,2.4));camera.lookAt(mid);renderer.render(scene,camera);
  const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=contact+' · catPet · gap '+info.handGap.toFixed(3)+' m';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();cat.root.removeFromParent();
 }
+
+const yard=buildYard(scene);scene.add(yard);
+buildFurniture((id,group,point)=>{if(id==='sofa'){group.position.set(point.x,0,point.z);scene.add(group);}});
+for(const id of ['verdell','simba']){
+ const base=initialState();base.clock.minute=600;const invite=applyGuestVisit(base,'alina',{type:'guest_invite',contact:'alisa'});if(!invite.ok)throw Error(invite.reason);let s=invite.state,v=s.guestVisits.items[0];s.clock=clockAt(v.arriveAt+3);advanceGuestVisits(s,['vlad','alina']);
+ const move=applyGuestVisit(s,'alina',{type:'guest_move',contact:'alisa',station:id==='verdell'?'yardTable':'sofa'},true);if(!move.ok)throw Error(move.reason);s=move.state;v=s.guestVisits.items[0];const at=v.arriveAt+3;s.clock=clockAt(at);advanceGuestVisits(s,['vlad','alina']);
+ const data=s.pets[id];Object.assign(data,{satiety:95,energy:95,bladder:95,happiness:55,bond:50});if(id==='simba')data.ownedToys=['cat-mouse','cat-spring','cat-feather'];
+ let result;for(const point of PET_ROAM){data.position={...point};result=applyGuestPetPlay(s,'vlad','alisa',id);if(result.ok)break;}if(!result?.ok)throw Error('Missing guest toy route');
+ s=result.state;v=s.guestVisits.items[0];const r=s.pets[id].routine,goal=r.goal,pet=new PetActor(id,id==='simba'?await loadSimbaRig():undefined);
+ scene.add(pet.root,pet.homeToys);const g=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,s.garden?.installed),HOME_FLOOR);pet.setHomeToyAvailability(g.obstacles,g.floor,data.ownedToys??[]);
+ pet.root.position.set(r.route.from.x,0,r.route.from.z);pet.followRoute(r.route.path.map(p=>new THREE.Vector3(p.x,0,p.z)),'toy',0,undefined,undefined,false,undefined,undefined,r.startedAt,r.target);
+ const elapsed=(r.until-at-16)*2+3;for(let i=0;i<Math.ceil(elapsed*60);i++)pet.update(1/60);
+ if(Math.hypot(pet.root.position.x-goal.x,pet.root.position.z-goal.z)>.1)throw Error('Toy arrival failed');
+ const contacts={play:{contact:'alisa',point:pet.root.position}},minute=at+elapsed/2;people.updateGuests(minute,[v],contacts);
+ for(let i=0;i<200&&!people.guestTelemetry([v])[0].loaded;i++){await new Promise(r=>setTimeout(r,50));people.updateGuests(minute,[v],contacts);}
+ const pose=guestVisualPose(v,minute),mid=new THREE.Vector3((goal.x+pose.x)/2,.40,(goal.z+pose.z)/2);camera.left=-3.3;camera.right=3.3;camera.top=2.36;camera.bottom=-2.36;camera.updateProjectionMatrix();camera.position.copy(mid).add(new THREE.Vector3(-3.8,5.2,5.4));camera.lookAt(mid);renderer.render(scene,camera);
+ const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent='alisa · '+id+' · guest toy';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();pet.root.removeFromParent();pet.homeToys.removeFromParent();
+}
 document.body.dataset.ready='true';
+
 
 
 </script></body></html>

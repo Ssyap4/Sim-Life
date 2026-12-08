@@ -85,7 +85,7 @@ import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
 import { checkout } from './market';
 import { applyFurnishing,layoutBlock,routeHitsLayout,settleLayout } from './furnishing';
-import { advanceGuestDogBath,applyGuestDogBath,advanceGuestDogFeed,applyGuestDogFeed,advanceGuestDogCare,applyGuestDogCare,advanceGuestDogTreat,applyGuestDogTreat,applyGuestDogCall,applyGuestCatCall,applyGuestCatPet,advanceGuestCatPet,applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
+import { advanceGuestDogBath,applyGuestDogBath,advanceGuestDogFeed,applyGuestDogFeed,advanceGuestDogCare,applyGuestDogCare,advanceGuestDogTreat,applyGuestDogTreat,applyGuestDogCall,applyGuestCatCall,applyGuestCatPet,advanceGuestCatPet,applyGuestPetPlay,applyCatPlay,applyPetAction, confirmDogTrainingArrival, pausePetRoutine, petCarePoint, runPetRoutines } from './pets';
 import { leisureDurationMs, planLeisureRoute, urgentHomeAction } from './home';
 import { autonomyCandidates, fullLeisureCandidates, urgentPhysicalNeed, AUTONOMY_MODES } from '../src/shared/autonomy';
 import { homeHabitCommands } from '../src/shared/personalityHabits';
@@ -1596,6 +1596,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;
       }
+      if(message.type==='guest_pet_play'){const pet=message.pet;const busy=isPaused||homeTasks.reserved('pet:'+pet)||[...running.values()].some(t=>t.plan.resource==='pet:'+pet||t.plan.command.type==='pet_action'&&t.plan.command.pet===pet);const result=applyGuestPetPlay(state,role,message.contact,pet,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}state=result.state;all({type:'snapshot',state});return;}
       if(message.type==='guest_cat_call'||message.type==='guest_cat_pet'){const busy=isPaused||homeTasks.reserved('pet:simba')||[...running.values()].some(t=>t.plan.resource==='pet:simba'||t.plan.command.type==='pet_action'&&t.plan.command.pet==='simba');const result=(message.type==="guest_cat_pet"?applyGuestCatPet:applyGuestCatCall)(state,role,message.contact,busy);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить действие'});return;}state=result.state;all({type:'snapshot',state});return;}
       if(message.type==='guest_dog_call'||message.type==='guest_dog_treat'||message.type==='guest_dog_care'||message.type==='guest_dog_feed'||message.type==='guest_dog_bath'){
         const busy=isPaused||homeTasks.reserved('pet:verdell')||[...running.values()].some(t=>t.plan.resource==='pet:verdell'||t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell')||[...leisure.values()].some(t=>t.activity==='verdell');

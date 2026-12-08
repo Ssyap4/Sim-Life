@@ -159,3 +159,36 @@ test('guest traffic protects play paths, all four circuit patterns are distinct 
   settlePetPair(s,s.pets.verdell.routine!.until,new Set());assert.equal(s.pets.verdell.happiness,66);
  }
 });
+
+test('guest toy play uses real nearby toys, once per visit, and rewards only completed play',async()=>{
+ const {guestToyChoices}=await import('../../src/shared/petGuest127');
+ const {applyGuestPetPlay}=await import('../pets');
+ const {homeToysFor}=await import('../../src/shared/pets');
+ const {validGuestVisits}=await import('../../src/shared/guestVisits125');
+ for(const id of PET_IDS){
+  const {state:base}=fixture(id,'alisa');delete base.pets[id].routine;
+  const move=applyGuestVisit(base,'alina',{type:'guest_move',contact:'alisa',station:id==='verdell'?'yardTable':'sofa'},true);assert.ok(move.ok);
+  const s=move.state,v=s.guestVisits!.items[0],at=v.arriveAt+3;s.clock=clockAt(at);advanceGuestVisits(s,['vlad','alina']);
+  const p=s.pets[id];Object.assign(p,{satiety:95,energy:95,bladder:95,happiness:55,bond:50});
+  if(id==='simba'){p.ownedToys=[];assert.equal(guestToyChoices(s,'alisa',id,at).length,0);assert.equal(applyGuestPetPlay(s,'vlad','alisa',id).ok,false);p.ownedToys=['cat-mouse','cat-spring','cat-feather'];}
+  const choices=guestToyChoices(s,'alisa',id,at);assert.ok(choices.length,id+' no choices');
+  let result:ReturnType<typeof applyGuestPetPlay>|undefined;
+  for(const point of PET_ROAM){p.position={...point};result=applyGuestPetPlay(s,'vlad','alisa',id);if(result.ok)break;}
+  assert.ok(result?.ok,id+' '+(result&&!result.ok?result.reason:''));
+  const next=result.state,pet=next.pets[id],r=pet.routine!,h=pet.happiness,b=pet.bond,other:PetId=id==='simba'?'verdell':'simba';
+  assert.equal(r.kind,'toy');assert.equal(r.guestToy?.contact,'alisa');assert.ok(choices.some(t=>t.index===r.target));assert.ok(homeToysFor(id)[r.target]);assert.ok(validGuestVisits(next.guestVisits));assert.equal(applyGuestPetPlay(next,'vlad','alisa',id).ok,false);
+  assert.equal(applyGuestPetPlay(s,'vlad','alisa',id,true).ok,false);
+  assert.equal(applyGuestPetPlay(s,'vlad','alisa','unknown').ok,false);
+  const dir=mkdtempSync(join(tmpdir(),'guest-toy127-'));try{const f=openServerFiles(dir);f.save(next);assert.deepEqual(f.load().pets[id].routine,r);assert.deepEqual(f.load().guestVisits,next.guestVisits);}finally{rmSync(dir,{recursive:true,force:true});}
+  for(const interrupt of ['departure','hunger','manual','busy'] as const){
+   const c=structuredClone(next);if(interrupt==='departure')c.guestVisits!.items[0].phase='leaving';
+   if(interrupt==='hunger')c.pets[id].satiety=10;
+   if(interrupt==='busy')c.guestVisits!.items[0].meal={kind:'meal',item:'omelette',until:r.until+1};
+   runPetRoutines(c,0,r.until,new Set<PetId>(interrupt==='manual'?[id,other]:[other]),()=>.99);
+   assert.ok(!c.pets[id].routine?.guestToy);assert.equal(c.pets[id].happiness,h);assert.equal(c.pets[id].bond,b);
+  }
+  next.clock=clockAt(r.until);runPetRoutines(next,0,r.until,new Set<PetId>([other]),()=>.99);
+  assert.ok(!pet.routine?.guestToy);assert.ok(pet.happiness>h);assert.equal(pet.bond,b+3);
+  assert.equal(next.money,s.money);assert.deepEqual(next.petFood,s.petFood);
+ }
+});

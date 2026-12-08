@@ -1,5 +1,5 @@
 import {guestVisualPose,guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed,guestDogBathReady,planGuestDogBath,GUEST_DOG_BATH_MINUTES} from '../src/shared/guestVisits125';
-import {isGuestPetEvent,petGuestTarget,guestPetStyle,guestCatCallReady,guestCatPetReady} from '../src/shared/petGuest127';
+import {isGuestPetEvent,petGuestTarget,guestPetStyle,guestCatCallReady,guestCatPetReady,guestToyChoices} from '../src/shared/petGuest127';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
@@ -408,6 +408,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const invalidToy=previous?.kind==='toy'&&(()=>{
       const toy=homeToysFor(id)[previous.target];
       if(!toy||'id' in toy&&!toyOwned(pet,toy.id))return true;
+      if(previous.guestToy){const p=petGuestTarget(state,previous.guestToy,now);if(!p||pet.satiety<40||pet.energy<50||pet.bladder<55||!previous.goal||Math.hypot(p.x-previous.goal.x,p.z-previous.goal.z)>4.5||!state.guestVisits?.items.some(v=>v.contact===previous.guestToy!.contact&&v.guestPlayed?.[id]))return true;}
       const geometry=petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR);
       if(previous.manualToy){const p=previous.manualToy;return id!=='simba'||!('manual' in toy)||!toy.manual||state.world.places[p.owner]!=='home'||!previous.goal||!pointIsClear(p.point,geometry.obstacles,geometry.floor)||!pointIsClear(previous.goal,geometry.obstacles,geometry.floor);}
       if('manual' in toy&&toy.manual)return true;
@@ -468,11 +469,11 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       pet.bond=clamp(pet.bond+5);
       pet.happiness=clamp(pet.happiness+10);
       pet.energy=clamp(pet.energy-5);
-    } else if(previous?.kind==='toy'&&!invalidToy&&!urgentInterrupt&&previous.until<=now&&(!previous.manualToy||!!previous.goal&&Math.hypot(pet.position.x-previous.goal.x,pet.position.z-previous.goal.z)<.08)){
+    } else if(previous?.kind==='toy'&&!invalidToy&&!urgentInterrupt&&previous.until<=now&&(!previous.manualToy&&!previous.guestToy||!!previous.goal&&Math.hypot(pet.position.x-previous.goal.x,pet.position.z-previous.goal.z)<.08)){
       const toy=homeToysFor(id)[previous.target];
       if(toy&&'id' in toy){const preference=toyPreference(pet,toy.id,random);pet.happiness=clamp(pet.happiness+toy.joy+[-5,0,3,6][preference]);}
       else pet.happiness=clamp(pet.happiness+6);
-      pet.energy=clamp(pet.energy-(previous.manualToy?4:3));if(previous.manualToy)pet.bond=clamp(pet.bond+3);
+      pet.energy=clamp(pet.energy-(previous.manualToy?4:3));if(previous.manualToy||previous.guestToy)pet.bond=clamp(pet.bond+3);
     } else if (previous?.kind==='perch' && !invalidPerch && previous.until<=now) {
       // Real completed resting on an installed sofa/bed restores a modest
       // amount of energy. An invalidated/sold cushion gives no reward.
@@ -836,6 +837,26 @@ export function advanceGuestCatPet(s:GameState,now:number,occupied:ReadonlySet<P
  if(Math.hypot(cat.position.x-m.dogPoint.x,cat.position.z-m.dogPoint.z)>.10){m.status='cancelled';continue;}
  cat.happiness=clamp(cat.happiness+7);cat.bond=clamp(cat.bond+4);m.status='done';
  }
+}
+
+export function applyGuestPetPlay(source:GameState,role:CharacterId,contact:unknown,id:unknown,busy=false):PetResult{
+ if(id!=='simba'&&id!=='verdell')return {ok:false,reason:'Неизвестный питомец'};
+ const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
+ if(!v||busy||petAway(source,id)||source.world.places[role]!=='home'||id==='verdell'&&source.world.dogWalker)return {ok:false,reason:'Питомец или гость сейчас занят'};
+ const choices=guestToyChoices(source,v.contact,id,at);if(!choices.length)return {ok:false,reason:'Рядом нет доступной игрушки или питомец не хочет играть'};
+ const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact===contact)!,pet=next.pets[id],other=next.pets[id==='simba'?'verdell':'simba'];
+ pausePetRoutine(next,id,at);
+ const nav=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR);
+ for(const {toy,index,goal} of choices){
+  if(Math.hypot(goal.x-(other.routine?.goal??other.position).x,goal.z-(other.routine?.goal??other.position).z)<.85||(['vlad','alina'] as const).some(r=>next.world.places[r]==='home'&&Math.hypot(goal.x-next.characters[r].x,goal.z-next.characters[r].z)<.85)||(next.guestVisits?.items??[]).some(g=>{const p=guestVisualPose(g,at);return !!p&&Math.hypot(goal.x-p.x,goal.z-p.z)<.90;}))continue;
+  const route=planPetRoute(pet.position,goal,nav);if(!route||!arrivesAt(route,goal)||route.path.length>60||routeLength(route)>12)continue;
+  const until=at+Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED[id])+16;
+  if(until>=visit.endAt)continue;
+  (visit.guestPlayed??={})[id]=true;
+  pet.routine={kind:'toy',target:index,startedAt:at,until,goal,route,guestToy:{contact:visit.contact,arrival:visit.firstArrival??visit.arriveAt}};pet.lastEventAt=at;next.revision++;
+  return {ok:true,state:next,message:'Гость зовёт питомца поиграть: '+toy.name};
+ }
+ return {ok:false,reason:'Нет безопасного пути к игрушке'};
 }
 
 /** Manual owner-operated toys use real, obstacle-checked ground targets. */
