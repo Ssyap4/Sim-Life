@@ -54,8 +54,8 @@ export function buildPubInterior(g:THREE.Group,r:LocationResources){
  }
  const glow=new THREE.MeshStandardMaterial({color:0xffe6b3,emissive:0xffce80,emissiveIntensity:.52,roughness:.6});r.materials.push(glow);
  for(const id of PUB_TABLE_IDS){const t=PUB_TABLES[id];for(const dx of t.capacity===6?[-.65,.65]:[0]){
-  const x=t.x+dx,z=t.z;part(g,[.028,.60,.028],[x,2.72,z],iron,drum,'metal');part(g,[.10,.06,.10],[x,2.42,z],brass,drum,'metal');part(g,[.30,.16,.30],[x,2.29,z],brass,drum,'metal');
-  const bulb=new THREE.Mesh(drum,glow);bulb.scale.set(.235,.035,.235);bulb.position.set(x,2.19,z);g.add(bulb);
+  const x=t.x+dx,z=t.z;part(g,[.028,.25,.028],[x,2.94,z],iron,drum,'metal');part(g,[.10,.06,.10],[x,2.80,z],brass,drum,'metal');part(g,[.30,.16,.30],[x,2.68,z],brass,drum,'metal');
+  const bulb=new THREE.Mesh(drum,glow);bulb.scale.set(.235,.035,.235);bulb.position.set(x,2.58,z);g.add(bulb);
  }}
  // Small framed style boards on the far wall, outside the usable room.
  for(const x of [-5.25,5.25]){part(g,[.83,.91,.08],[x,1.72,-4.72],walnut);lettering(g,r,[x,1.72,-4.669],.74,.78,x<0?'СОЛОД':'ХМЕЛЬ',['#e4d2ad','#3c5746'],x<0?'MALT':'HOPS');}

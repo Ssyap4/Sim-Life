@@ -2,6 +2,9 @@ import type {CharacterId,GameState} from './protocol';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {contactProfile,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {groupTopic} from './contactGroup128';
+import {CONTACT_TOPICS,VISIT_TOPICS} from './contactPhone125';
+import {CAFE_TALK_TOPICS} from './socialLife';
+import {creditBond} from './relationshipBond';
 import {placeObstacles,spawn} from './locations';
 import {planWalk,sampleWalk,segmentIsClear,type WalkRoute} from '../game/navigation';
 import {PUB_FLOOR,PUB_SEAT_TOP} from './pub129';
@@ -13,10 +16,11 @@ export type PubOrder={id:number;item:PubMenuId;orderedAt:number;readyAt:number;s
 export type PubSeatVisit={table:PubTableId;seat:number;since:number;orders:PubOrder[]};
 export type PubShared=PubOrder&{table:PubTableId;payer:CharacterId;remaining:number};
 export type PubGuestOrder=PubOrder&{until:number};
-export type PubGuest={order?:PubGuestOrder;beerCount?:number;snack?:{item:'wings'|'snackBoard';until:number};contact:CloseContactId;host:CharacterId;table:PubTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;leaving?:true;rise?:true};
-export type PubTalk={at:number;role:CharacterId;table:PubTableId;topic:string;question:string;replies:{contact:CloseContactId;text:string}[]};
-export type PubState={nextId:number;seats:Partial<Record<CharacterId,PubSeatVisit>>;guests?:PubGuest[];talks?:PubTalk[];shared?:PubShared[]};
-export type PubCommand={type:'pub_guest_order';contact:CloseContactId;item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_take';id:number;contact?:CloseContactId;sequence:number}|{type:'pub_invite'|'pub_dismiss';contact:CloseContactId;sequence:number}|{type:'pub_talk';topic:string;sequence:number}|{type:'pub_sit';table:PubTableId;sequence:number}|{type:'pub_order';item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_consume';id:number;sequence:number}|{type:'pub_leave';sequence:number;confirmed?:true};
+export type PubGuest={extended?:number;order?:PubGuestOrder;beerCount?:number;snack?:{item:'wings'|'snackBoard';until:number};contact:CloseContactId;host:CharacterId;table:PubTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;leaving?:true;rise?:true};
+export type PubTalk={at:number;role:CharacterId;table:PubTableId;topic:string;contact?:CloseContactId;question:string;replies:{contact:CloseContactId;text:string}[]};
+export type PubPairTalk={id:number;from:CharacterId;table:PubTableId;at:number;topic:string;line:number;reply?:number;closed?:'declined'|'expired'};
+export type PubState={pairTalk?:PubPairTalk;nextId:number;seats:Partial<Record<CharacterId,PubSeatVisit>>;guests?:PubGuest[];talks?:PubTalk[];shared?:PubShared[]};
+export type PubCommand={type:'pub_extend';contact:CloseContactId;sequence:number}|{type:'pub_pair_talk';topic:string;sequence:number}|{type:'pub_pair_answer';id:number;reply:number;sequence:number}|{type:'pub_guest_order';contact:CloseContactId;item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_take';id:number;contact?:CloseContactId;sequence:number}|{type:'pub_invite'|'pub_dismiss';contact:CloseContactId;sequence:number}|{type:'pub_talk';topic:string;contact?:CloseContactId;sequence:number}|{type:'pub_sit';table:PubTableId;sequence:number}|{type:'pub_order';item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_consume';id:number;sequence:number}|{type:'pub_leave';sequence:number;confirmed?:true};
 const roles=['vlad','alina'] as const;
 export function pubResidentSeat(table:PubTableId,role:CharacterId){const t=PUB_TABLES[table];return pubSeats(table)[t.capacity===6?(role==='vlad'?3:5):(role==='vlad'?1:0)];}
 export function pubSeated(s:GameState,role:CharacterId){const v=s.pub?.seats[role];if(!v||s.world.places[role]!=='pub'||s.characters[role].pose!=='sit')return;const a=pubResidentSeat(v.table,role).approach,c=s.characters[role];return Math.hypot(a.x-c.x,a.z-c.z)<.35?v:undefined;}
@@ -26,7 +30,8 @@ const food=(id:PubMenuId)=>Object.hasOwn(PUB_FOOD,id)?PUB_FOOD[id as keyof typeo
 const count=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
 const record=(o:unknown):o is Record<string,unknown>=>!!o&&typeof o==='object'&&!Array.isArray(o);
 export function validPub(value:unknown):value is PubState{
- if(!record(value)||!count(value.nextId)||value.nextId<1||!record(value.seats)||Object.keys(value).some(k=>!['nextId','seats','guests','talks','shared'].includes(k)))return false;
+ if(!record(value)||!count(value.nextId)||value.nextId<1||!record(value.seats)||Object.keys(value).some(k=>!['nextId','seats','guests','talks','shared','pairTalk'].includes(k)))return false;
+ if(value.pairTalk!==undefined&&!validPubPair(value.pairTalk,value.nextId))return false;
  if(value.guests!==undefined&&!validPubGuests(value.guests))return false;
  if(value.talks!==undefined&&!validPubTalks(value.talks))return false;
  const seen=new Set<number>();
@@ -39,19 +44,29 @@ export function validPub(value:unknown):value is PubState{
 }
 export function pubOrderDenial(s:GameState,role:CharacterId,id:PubMenuId){const item=pubItem(id),v=pubSeated(s,role);if(!item||!v)return 'Сначала займите место за столом';if(!pubOpen(s))return 'Паб закрыт';if(isPubSharedItem(id)){if(s.pub?.shared?.some(o=>o.table===v.table&&o.item===id))return 'Такое блюдо уже есть на столе';if(pubPresentGuests(s,v.table).length+(roles.every(r=>pubSeated(s,r)?.table===v.table)?2:1)<2)return 'Общие блюда доступны для компании от двух человек';}if(!isPubSharedItem(id)&&v.orders.length>=4)return 'Сначала закончите текущий заказ';if(s.money<item.price)return 'Недостаточно денег';const b=pubBeer(id);if(b?.abv&&homeAlcoholCount(s,role)+v.orders.filter(o=>(pubBeer(o.item)?.abv??0)>0&&o.startedAt===undefined).length>=3)return 'Дневной лимит алкогольных напитков';return undefined;}
 export function clearPubSeat(s:GameState,role:CharacterId){if(s.pub){delete s.pub.seats[role];const at=Math.floor(gameMinutes(s.clock));if(s.pub.guests)s.pub.guests=s.pub.guests.filter(g=>g.host!==role||g.leaving||at>=g.startAt);for(const g of s.pub.guests??[])if(g.host===role&&!g.leaving)departPubGuest(g,at);}}
-export function applyPub(source:GameState,role:CharacterId,c:Record<string,unknown>){
+export function applyPub(source:GameState,role:CharacterId,c:Record<string,unknown>,neighborOnline=false){
  const fail=(reason:string)=>({ok:false as const,reason});
  if(source.world.places[role]!=='pub'||source.characters[role].pose==='sleep'||source.characters[role].pose==='work'||source.activeShifts[role]||source.careers.residents[role].shift)return fail('Сначала придите в паб');
  if(c.sequence!==source.world.sequence[role])return fail('Операция уже обработана');
  const s=structuredClone(source),p=s.pub??={nextId:1,seats:{}},at=Math.floor(gameMinutes(s.clock)),v=pubSeated(s,role);let message='';
- if(c.type==='pub_invite'){
+ if(c.type==='pub_extend'){const g=p.guests?.find(g=>g.contact===c.contact&&g.host===role);if(!g||pubExtendDenial(s,role,g.contact))return fail('Встречу нельзя продлить');g.endAt+=30;g.extended=(g.extended??0)+30;message='Встреча продлена на 30 минут';
+ }else if(c.type==='pub_pair_talk'){const topic=pubPairTopic(c.topic);if(!v||!topic||!neighborOnline||!pubPairAt(s,v.table))return fail('Сядьте вдвоём за один стол');if(p.pairTalk&&pairPending(s,p.pairTalk))return fail('Дождитесь ответа');if(p.nextId>=Number.MAX_SAFE_INTEGER)return fail('Не удалось начать разговор');p.pairTalk={id:p.nextId++,from:role,table:v.table,at,topic:topic.id,line:(p.nextId-1)%topic.lines.length};message='Тема предложена';
+ }else if(c.type==='pub_pair_answer'){const t=p.pairTalk;if(!t||t.id!==c.id||t.from===role||!neighborOnline||!pairPending(s,t))return fail('Разговор уже завершён');const topic=pubPairTopic(t.topic)!;if(c.reply===-1){t.closed='declined';message='Поговорим в другой раз';}else{if(!count(c.reply)||c.reply>=topic.replies.length)return fail('Выберите ответ');t.reply=c.reply;creditBond(s,topic);for(const r of roles)s.characters[r].social=Math.min(100,s.characters[r].social+3);message='Поговорили вдвоём';}
+ }else if(c.type==='pub_invite'){
   if(!isCloseContactId(c.contact)||!v)return fail('Сначала займите место за столом');const reason=pubInviteDenial(s,role,c.contact);if(reason)return fail(reason);
   const guests=p.guests??=[],seat=freeGuestSeat(s,v.table)!;const route=planWalk(spawn('pub',role),pubSeats(v.table)[seat].approach,placeObstacles('pub'),PUB_FLOOR);if(!route)return fail('Нет свободного маршрута');const startAt=Math.max(at+6,...guests.filter(g=>!g.leaving&&g.startAt>=at).map(g=>g.startAt+3));const arriveAt=startAt+pubTravelMinutes(route);guests.push({contact:c.contact,host:role,table:v.table,seat,startAt,arriveAt,endAt:Math.min(arriveAt+90,(Math.floor(at/1440)+1)*1440),route});message=contactProfile(c.contact).name+' идёт в паб';
  }else if(c.type==='pub_dismiss'){const g=p.guests?.find(g=>g.contact===c.contact&&g.host===role&&!g.leaving);if(!g)return fail('Это не ваш гость');if(g.order||g.snack)return fail('Сначала дождитесь окончания заказа друга');if(at<g.startAt)p.guests=p.guests!.filter(x=>x!==g);else departPubGuest(g,at);message='Встреча завершена';
- }else if(c.type==='pub_talk'){const topic=groupTopic(c.topic);if(!v||!topic)return fail('Выберите тему за столом');const guests=pubPresentGuests(s,v.table);if(!guests.length)return fail('Дождитесь друзей');const history=p.talks??=[];if(history.some(t=>t.role===role&&t.at===at))return fail('Разговор уже начат');const replies=guests.map(g=>({contact:g.contact,text:topic.replies[g.contact][history.filter(t=>t.topic===topic.id&&t.role===role).length%2]}));history.push({at,role,table:v.table,topic:topic.id,question:topic.question,replies});if(history.length>24)history.shift();for(const g of guests){recordContactBond(s,g.contact,role,'meeting');recordContactMemory(s,g.contact,role,'groupTalk','Паб «Хмель и солод»');}s.characters[role].social=Math.min(100,s.characters[role].social+3);message='Разговор за столом';
+ }else if(c.type==='pub_talk'){
+  if(!v)return fail('Выберите тему за столом');const guests=pubPresentGuests(s,v.table),contact=c.contact;const selected=contact===undefined?undefined:isCloseContactId(contact)?guests.find(g=>g.contact===contact):undefined;if(contact!==undefined&&!selected)return fail('Друга нет за столом');
+  const topic=selected?pubFriendTopics(selected.contact).find(t=>t.id===c.topic):groupTopic(c.topic);if(!topic||!guests.length)return fail('Выберите тему разговора');
+  const history=p.talks??=[];if(history.some(t=>t.role===role&&at-t.at<2&&at>=t.at))return fail('Дайте собеседникам закончить мысль');
+  const index=history.filter(t=>t.topic===topic.id&&t.role===role&&t.contact===selected?.contact).length;
+  const replies=selected?[{contact:selected.contact,text:pubFriendTopics(selected.contact).find(t=>t.id===topic.id)!.replies[index%3]}]:guests.map(g=>({contact:g.contact,text:groupTopic(topic.id)!.replies[g.contact][index%2]}));
+  const first=!history.some(t=>t.role===role&&t.table===v.table&&t.at>=v.since&&t.topic===topic.id&&t.contact===selected?.contact);
+  history.push({at,role,table:v.table,topic:topic.id,...(selected?{contact:selected.contact}:{}),question:topic.question,replies});if(history.length>24)history.shift();for(const r of replies){recordContactBond(s,r.contact,role,'meeting');recordContactMemory(s,r.contact,role,'groupTalk','Паб «Хмель и солод»');}if(first)s.characters[role].social=Math.min(100,s.characters[role].social+3);message='Разговор за столом';
  }else if(c.type==='pub_sit'){
   if(!isPubTable(c.table)||!pubOpen(s))return fail('Столик недоступен');
-  if(v?.orders.length)return fail('Сначала закончите заказ');
+  if(v?.table===c.table)return fail('Вы уже за этим столом');if(pubHasOutstanding(s,role))return fail('Сначала закончите заказ');
   const a=pubResidentSeat(c.table,role),actor=s.characters[role];if(Math.hypot(a.approach.x-actor.x,a.approach.z-actor.z)>.35)return fail('Подойдите к своему месту');
   if(v&&v.table!==c.table)clearPubSeat(s,role);
   p.seats[role]={table:c.table,seat:a.index,since:at,orders:[]};actor.pose='sit';message='Официант: Добро пожаловать! Выбирайте из меню.';
@@ -76,6 +91,7 @@ export function applyPub(source:GameState,role:CharacterId,c:Record<string,unkno
 }
 export function advancePub(s:GameState,online:readonly CharacterId[]){
  if(!s.pub)return;const at=Math.floor(gameMinutes(s.clock));
+ if(s.pub.pairTalk&&s.pub.pairTalk.reply===undefined&&!s.pub.pairTalk.closed&&(!pairPending(s,s.pub.pairTalk)||!online.includes('vlad')||!online.includes('alina')))s.pub.pairTalk.closed='expired';
  for(const g of s.pub.guests??[]){if(g.order&&at>=g.order.until){if(!g.leaving&&at<g.endAt&&pubSeated(s,g.host)?.table===g.table&&online.includes(g.host)){recordContactBond(s,g.contact,g.host,'activity');recordContactMemory(s,g.contact,g.host,'groupTalk','Паб · '+pubItem(g.order.item)!.name);}delete g.order;}if(g.snack&&at>=g.snack.until){if(!g.leaving&&at<g.endAt&&pubSeated(s,g.host)?.table===g.table&&online.includes(g.host)){recordContactBond(s,g.contact,g.host,'activity');recordContactMemory(s,g.contact,g.host,'groupTalk','Паб · '+PUB_FOOD[g.snack.item].name);}delete g.snack;}if(!g.leaving&&(!pubSeated(s,g.host)||pubSeated(s,g.host)?.table!==g.table||at>=g.endAt))departPubGuest(g,at);}
  if(s.pub.guests)s.pub.guests=s.pub.guests.filter(g=>!g.leaving||at<g.arriveAt);
  for(const role of roles){const raw=s.pub.seats[role];if(!raw)continue;const v=pubSeated(s,role);if(!v){clearPubSeat(s,role);continue;}if(!online.includes(role))continue;
@@ -103,7 +119,7 @@ export function pubGuestPose(g:PubGuest,at:number){
  return {x:p.x+(seat.x-p.x)*t,z:p.z+(seat.z-p.z)*t,yaw:t>0?seat.yaw:next?Math.atan2(next.x-p.x,next.z-p.z):seat.yaw,moving:!!next&&t===0,seated:t,seatTop:PUB_SEAT_TOP,sleeping:0};
 }
 function departPubGuest(g:PubGuest,at:number){
- delete g.snack;delete g.order;
+ delete g.snack;delete g.order;delete g.extended;
  const rise=at>=g.arriveAt,point=rise?pubSeats(g.table)[g.seat].approach:sampleWalk(g.route,Math.max(0,at-g.startAt)*1.6/GAME_MINUTES_PER_REAL_SECOND).from;
  const route=planWalk(point,spawn('pub',g.host),placeObstacles('pub'),PUB_FLOOR);
  g.leaving=true;g.startAt=at;g.rise=rise?true:undefined;if(route){g.route=route;g.arriveAt=at+pubTravelMinutes(route)+(rise?1:0);}else{g.arriveAt=at+1;g.route={from:point,path:[]};}g.endAt=g.arriveAt;
@@ -111,14 +127,19 @@ function departPubGuest(g:PubGuest,at:number){
 function validPubGuests(value:unknown){
  if(!Array.isArray(value)||value.length>8)return false;const ids=new Set(),seats=new Set();
  const point=(p:unknown):p is {x:number;z:number}=>record(p)&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.z==='number'&&Number.isFinite(p.z)&&p.x>=PUB_FLOOR.minX&&p.x<=PUB_FLOOR.maxX&&p.z>=PUB_FLOOR.minZ&&p.z<=PUB_FLOOR.maxZ;
- return value.every(g=>{if(!record(g)||!isCloseContactId(g.contact)||!roles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isPubTable(g.table)||!count(g.seat)||!pubSeats(g.table)[g.seat]||roles.some(r=>pubResidentSeat(g.table as PubTableId,r).index===g.seat)||ids.has(g.contact)||seats.has(g.table+':'+g.seat)||!count(g.startAt)||!count(g.arriveAt)||!count(g.endAt)||g.arriveAt<=g.startAt||g.endAt<g.arriveAt||g.endAt-g.arriveAt>90||g.leaving!==undefined&&g.leaving!==true||g.rise!==undefined&&(g.rise!==true||!g.leaving)||!record(g.route)||!point(g.route.from)||!Array.isArray(g.route.path)||g.route.path.length>64||!g.route.path.every(point))return false;
+ return value.every(g=>{if(!record(g)||!isCloseContactId(g.contact)||!roles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isPubTable(g.table)||!count(g.seat)||!pubSeats(g.table)[g.seat]||roles.some(r=>pubResidentSeat(g.table as PubTableId,r).index===g.seat)||ids.has(g.contact)||seats.has(g.table+':'+g.seat)||!count(g.startAt)||!count(g.arriveAt)||!count(g.endAt)||g.arriveAt<=g.startAt||g.endAt<g.arriveAt||g.endAt-g.arriveAt>90+(count(g.extended)?g.extended:0)||g.extended!==undefined&&(!count(g.extended)||![30,60,90].includes(g.extended)||g.leaving)||g.leaving!==undefined&&g.leaving!==true||g.rise!==undefined&&(g.rise!==true||!g.leaving)||!record(g.route)||!point(g.route.from)||!Array.isArray(g.route.path)||g.route.path.length>64||!g.route.path.every(point))return false;
   if(g.beerCount!==undefined&&(!count(g.beerCount)||g.beerCount>2))return false;
   if(g.order!==undefined){const o=g.order;if(!record(o)||!count(o.id)||o.id<1||typeof o.item!=='string'||!pubItem(o.item)||isPubSharedItem(o.item)||!count(o.orderedAt)||o.orderedAt<g.arriveAt+1||o.readyAt!==o.orderedAt+(food(o.item as PubMenuId)?7:3)||!count(o.until)||o.until!==(o.readyAt as number)+5+pubItem(o.item)!.minutes||o.until>=g.endAt||g.leaving||g.snack||Object.keys(o).some(k=>!['id','item','orderedAt','readyAt','until'].includes(k)))return false;}
   if(g.snack!==undefined&&(!record(g.snack)||!isPubSharedItem(g.snack.item)||!count(g.snack.until)||g.snack.until>g.endAt||g.leaving))return false;
   const r=g.route as unknown as WalkRoute,obs=placeObstacles('pub');if(!r.path.every((p,i)=>segmentIsClear(r.path[i-1]??r.from,p,obs,PUB_FLOOR)))return false;const end=r.path.at(-1)??r.from,target=g.leaving?spawn('pub',g.host as CharacterId):pubSeats(g.table)[g.seat].approach;if(Math.hypot(end.x-target.x,end.z-target.z)>.04)return false;
   ids.add(g.contact);seats.add(g.table+':'+g.seat);return true;});
 }
-function validPubTalks(value:unknown){return Array.isArray(value)&&value.length<=24&&value.every(t=>record(t)&&count(t.at)&&roles.includes(t.role as CharacterId)&&isPubTable(t.table)&&!!groupTopic(t.topic)&&typeof t.question==='string'&&t.question===groupTopic(t.topic)!.question&&Array.isArray(t.replies)&&t.replies.length>0&&t.replies.length<=4&&new Set(t.replies.map(r=>r?.contact)).size===t.replies.length&&t.replies.every(r=>record(r)&&isCloseContactId(r.contact)&&typeof r.text==='string'&&groupTopic(t.topic)!.replies[r.contact].some(text=>text===r.text)));}
+function validPubTalks(value:unknown){return Array.isArray(value)&&value.length<=24&&value.every(t=>{
+ if(!record(t)||!count(t.at)||!roles.includes(t.role as CharacterId)||!isPubTable(t.table)||!Array.isArray(t.replies)||!t.replies.length||t.replies.length>4||new Set(t.replies.map(r=>r?.contact)).size!==t.replies.length)return false;
+ if(t.contact!==undefined){if(!isCloseContactId(t.contact))return false;const topic=pubFriendTopics(t.contact).find(q=>q.id===t.topic);return !!topic&&t.question===topic.question&&t.replies.length===1&&t.replies[0]?.contact===t.contact&&topic.replies.includes(t.replies[0]?.text);}
+ const topic=groupTopic(t.topic);return !!topic&&t.question===topic.question&&t.replies.every(r=>record(r)&&isCloseContactId(r.contact)&&topic.replies[r.contact].some(text=>text===r.text));
+ });}
+
 
 export function isPubSharedItem(id:unknown):id is 'wings'|'snackBoard'{return id==='wings'||id==='snackBoard';}
 
@@ -135,3 +156,10 @@ export function pubGuestOrderDenial(s:GameState,role:CharacterId,id:CloseContact
  if(at+(food(item)?7:3)+5+d.minutes>=g.endAt)return 'До конца встречи не хватит времени';
  if(s.money<d.price)return 'Недостаточно денег';
 }
+
+export function pubFriendTopics(id:CloseContactId){return [...CONTACT_TOPICS[id].map(t=>({...t,id:'phone:'+t.id})),...VISIT_TOPICS[id].filter(t=>t.id!=='welcome').map(t=>({...t,id:'visit:'+t.id}))];}
+export function pubExtendDenial(s:GameState,role:CharacterId,id:CloseContactId){const v=pubSeated(s,role),g=s.pub?.guests?.find(g=>g.contact===id&&g.host===role),at=gameMinutes(s.clock);if(!v||!g||g.table!==v.table||g.leaving||at<g.arriveAt+1||at>=g.endAt)return 'Друг пока не за столом';if((g.extended??0)>=90)return 'Встреча уже продлена на 90 минут';if(g.endAt+30>(Math.floor(at/1440)+1)*1440)return 'Скоро закрытие';}
+export const pubPairTopic=(id:unknown)=>CAFE_TALK_TOPICS.find(t=>t.id===id);
+export function pubPairAt(s:GameState,table:PubTableId){return roles.every(r=>pubSeated(s,r)?.table===table);}
+export function pairPending(s:GameState,t:PubPairTalk){const at=gameMinutes(s.clock);return t.reply===undefined&&!t.closed&&at>=t.at&&at<t.at+10&&pubPairAt(s,t.table)&&roles.every(r=>pubSeated(s,r)!.since<=t.at);}
+function validPubPair(x:unknown,nextId:number){if(!record(x)||!count(x.id)||x.id<1||x.id>=nextId||!roles.includes(x.from as CharacterId)||!isPubTable(x.table)||!count(x.at))return false;const t=pubPairTopic(x.topic);return !!t&&count(x.line)&&x.line<t.lines.length&&(x.reply===undefined||count(x.reply)&&x.reply<t.replies.length&&x.closed===undefined)&&(x.closed===undefined||x.closed==='declined'||x.closed==='expired')&&Object.keys(x).every(k=>['id','from','table','at','topic','line','reply','closed'].includes(k));}

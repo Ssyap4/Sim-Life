@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState,type CharacterId,type GameState} from '../../src/shared/protocol';
 import {applyWorld} from '../locations';
-import {advancePub,pubSeated,pubResidentSeat,validPub,pubPresentGuests,pubGuestPose} from '../../src/shared/pubService129';
+import {advancePub,pubSeated,pubResidentSeat,validPub,pubPresentGuests,pubGuestPose,pubFriendTopics,pairPending} from '../../src/shared/pubService129';
 import {PUB_BEERS,PUB_FOOD} from '../../src/shared/pub129';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {openServerFiles} from '../storage';
@@ -97,4 +97,28 @@ test('guest meals and drinks have explicit confirmation, role ownership, finite 
  s.clock=clockAt(first.until);advancePub(s,['vlad','alina']);assert.equal(s.pub!.guests![0].order,undefined);assert.ok(s.pub!.guests![1].order);assert.equal(s.money,balance);
  s=apply(s,'vlad',{type:'pub_guest_order',contact:'kuzya',item:'stout',confirmedPrice:PUB_BEERS.stout.price});const until=s.pub!.guests![0].order!.until;s.clock=clockAt(until);advancePub(s,['vlad','alina']);deny('vlad',{type:'pub_guest_order',contact:'kuzya',item:'ipa',confirmedPrice:PUB_BEERS.ipa.price});
  s=apply(s,'vlad',{type:'pub_guest_order',contact:'kuzya',item:'zero',confirmedPrice:PUB_BEERS.zero.price});assert.ok(validPub(s.pub));assert.equal(s.pub!.guests![0].beerCount,2);
+});
+
+test('personal conversations reuse real individual topics, and extensions preserve orders and cap at 90 minutes',()=>{
+ let s=seated();s=apply(s,'vlad',{type:'pub_invite',contact:'kuzya'});s=apply(s,'alina',{type:'pub_invite',contact:'alisa'});s.clock=clockAt(Math.max(...s.pub!.guests!.map(g=>g.arriveAt))+2);
+ const money=s.money,relation=structuredClone(s.relationship),topic=pubFriendTopics('kuzya').find(t=>t.id==='visit:games')!,end=s.pub!.guests![0].endAt;
+ s=apply(s,'vlad',{type:'pub_talk',contact:'kuzya',topic:topic.id});
+ assert.deepEqual(s.pub!.talks!.at(-1)!.replies,[{contact:'kuzya',text:topic.replies[0]}]);assert.ok(validPub(s.pub));
+ assert.equal(applyWorld(s,'vlad',{type:'pub_talk',contact:'kuzya',topic:topic.id,sequence:s.world.sequence.vlad}).ok,false);
+ assert.equal(applyWorld(s,'alina',{type:'pub_extend',contact:'kuzya',sequence:s.world.sequence.alina}).ok,false);
+ s=apply(s,'vlad',{type:'pub_extend',contact:'kuzya'});s=apply(s,'vlad',{type:'pub_extend',contact:'kuzya'});s=apply(s,'vlad',{type:'pub_extend',contact:'kuzya'});
+ assert.equal(s.pub!.guests![0].endAt,end+90);assert.equal(s.pub!.guests![0].extended,90);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_extend',contact:'kuzya',sequence:s.world.sequence.vlad}).ok,false);assert.equal(s.money,money);assert.deepEqual(s.relationship,relation);assert.ok(validPub(s.pub));
+ s=apply(s,'vlad',{type:'pub_dismiss',contact:'kuzya'});assert.ok(validPub(s.pub));assert.equal(s.pub!.guests![0].extended,undefined);
+});
+test('pub pair talks need both real players; consent and rejection do not alter orders or money',()=>{
+ let s=seated();s=apply(s,'vlad',{type:'pub_order',item:'zero',confirmedPrice:PUB_BEERS.zero.price});const before=structuredClone(s),topic='cafeCare';
+ const send=(role:CharacterId,c:Record<string,unknown>,online=true)=>applyWorld(s,role,{...c,sequence:s.world.sequence[role]},online);
+ assert.equal(send('vlad',{type:'pub_pair_talk',topic},false).ok,false);
+ let r=send('vlad',{type:'pub_pair_talk',topic});assert.ok(r.ok);s=r.state;const t=s.pub!.pairTalk!;assert.ok(pairPending(s,t));assert.ok(validPub(s.pub));assert.deepEqual(s.relationship,before.relationship);
+ assert.equal(send('vlad',{type:'pub_pair_answer',id:t.id,reply:0}).ok,false);assert.equal(send('alina',{type:'pub_pair_answer',id:t.id,reply:99}).ok,false);
+ r=send('alina',{type:'pub_pair_answer',id:t.id,reply:0});assert.ok(r.ok);s=r.state;assert.equal(s.pub!.pairTalk!.reply,0);assert.equal(pairPending(s,s.pub!.pairTalk!),false);assert.ok(validPub(s.pub));assert.equal(s.money,before.money);assert.deepEqual(s.pub!.seats,before.pub!.seats);assert.notDeepEqual(s.relationship,before.relationship);
+ assert.equal(send('alina',{type:'pub_pair_answer',id:t.id,reply:0}).ok,false);
+ const relationship=structuredClone(s.relationship);r=send('alina',{type:'pub_pair_talk',topic:'cafePlans'});assert.ok(r.ok);s=r.state;r=send('vlad',{type:'pub_pair_answer',id:s.pub!.pairTalk!.id,reply:-1});assert.ok(r.ok);s=r.state;assert.deepEqual(s.relationship,relationship);assert.ok(validPub(s.pub));
+ r=send('vlad',{type:'pub_pair_talk',topic:'cafeTalk'});assert.ok(r.ok);s=r.state;advancePub(s,['vlad']);assert.equal(s.pub!.pairTalk!.closed,'expired');assert.ok(validPub(s.pub));
 });

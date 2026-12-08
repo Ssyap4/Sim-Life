@@ -37,6 +37,7 @@ import { taskAccessError } from './shared/serviceAccess';
 import { isSleepBed,bedCapacity } from './shared/bedSleep';
 import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, sofaFacesTv, isDesktopHost, readyDrinkSeatDenial,diningLocation, type FurnitureUseAction } from './shared/furnitureUse';
 import { FURNITURE_BY_ID } from './shared/furniture';
+import {pubSeated} from './shared/pubService129';
 import { PLACES, stationById, cafeSeatAt, type PlaceId } from './shared/locations';
 import { formatRub } from './shared/economy';
 import {deliveryWasAccepted} from './core/deliveryAck';
@@ -2383,6 +2384,8 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
           } else if (!shift) phone.open('career');
           return;
         }
+        const pubSeat=state&&world.place==='pub'?pubSeated(state,active):undefined;
+        if(pubSeat?.table===id){const station=stationById('pub',id);if(station){locationUI.visit(station);return;}}
         const seated=state&&cafeSeatAt(state,active);
         if(seated?.id===id){locationUI.visit(seated);return;}
         net.world({ type: 'approach', place: world.place, station: id });
