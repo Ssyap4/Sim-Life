@@ -1,8 +1,9 @@
 import * as THREE from 'three';
-import {cube,orb} from './ArtKit';
+import {cube,orb,drum} from './ArtKit';
 import {DISTRICT_SITES,DISTRICT_FLOOR,districtSite} from '../shared/district';
-import {floorFor,type PlaceId} from '../shared/locations';
+import {floorFor,STATIONS,type PlaceId} from '../shared/locations';
 import type {LocationResources} from './LocationArt';
+import {seasonalMaterial} from './SeasonalPalette';
 
 export const TOWNSCAPE_PLACES=['pub','cafe','venue','market','electronics','petshop','clothing','buildshop','fitness','spa','park','education','clinic','barber','salon','dev-studio','grooming','garden-shop','industrial','work-it','work-detail','work-marketing','work-clinic'] as const;
 type Style='mainstreet'|'retail'|'commercial'|'green'|'office'|'industrial';
@@ -12,14 +13,16 @@ type Part={x:number;y:number;z:number;w:number;h:number;d:number;color:number;rz
 const asphalt=0x5c6468,curb=0xb6b6ac,paving=0xbeb39f,grass=0x839b70,ink=0x384750;
 class Street {
  readonly root=new THREE.Group();
- private solids:Part[]=[];private windows:Part[]=[];private foliage:Part[]=[];
+ private solids:Part[]=[];private windows:Part[]=[];private foliage:Part[]=[];private lawns:Part[]=[];private wheels:Part[]=[];
  private glow:THREE.MeshStandardMaterial;
  constructor(private resources:LocationResources){this.root.name='Townscape 131 · decorative context';this.glow=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.65,emissive:0xffcb83,emissiveIntensity:0});this.glow.userData.window=true;resources.materials.push(this.glow);}
  box(x:number,y:number,z:number,w:number,h:number,d:number,color:number,rz=0,ry=0,window=false){(window?this.windows:this.solids).push({x,y,z,w,h,d,color,rz,ry});}
  ground(x:number,z:number,w:number,d:number,c:number,y=-.13){this.box(x,y-.05,z,w,.1,d,c);}
- road(x:number,z:number,w:number,d=5.8){this.ground(x,z,w,d+3.4,paving);this.ground(x,z,w,d,asphalt,-.11);
-  for(const s of [-1,1])this.box(x,-.055,z+s*(d/2+.11),w,.16,.22,curb);
-  for(let i=x-w/2+1.6;i<x+w/2-1;i+=3.2)this.box(i,-.052,z,1.3,.018,.10,0xe2d6ae);
+ lawn(x:number,z:number,w:number,d:number,color:number,y=-.23){this.lawns.push({x,y:y-.05,z,w,h:.1,d,color,rz:0,ry:0});}
+ road(x:number,z:number,w:number,d=5.8,crossings:number[]=[]){this.ground(x,z,w,d+3.4,paving);this.ground(x,z,w,d,asphalt,-.11);
+  const edges=[x-w/2,...crossings.filter(c=>c>x-w/2+4&&c<x+w/2-4).sort((a,b)=>a-b).flatMap(c=>[c-3.1,c+3.1]),x+w/2];
+  for(const s of [-1,1])for(let i=0;i<edges.length;i+=2)this.box((edges[i]+edges[i+1])/2,-.055,z+s*(d/2+.11),edges[i+1]-edges[i],.16,.22,curb);
+  for(let i=x-w/2+1.6;i<x+w/2-1;i+=3.2)if(crossings.every(c=>Math.abs(i-c)>3.6))this.box(i,-.052,z,1.3,.018,.10,0xe2d6ae);
  }
  shrub(x:number,z:number,h=.6){this.foliage.push({x,y:h*.40-.04,z,w:h*.82,h:h*.6,d:h*.70,color:0x708d60,rz:0,ry:0});}
  tree(x:number,z:number,h=3){this.box(x,h*.28-.13,z,.22,h*.56,.22,0x806950);for(let i=0;i<3;i++){const r=1-i*.22;this.foliage.push({x:x+(i%2?.16:-.12),y:h*(.57+i*.13),z,w:r*h*.33,h:h*.23,d:r*h*.30,color:[0x64865f,0x789565,0x8aa275][i],rz:0,ry:0});}}
@@ -29,8 +32,8 @@ class Street {
  sideRoad(x:number,z:number,d:number){this.ground(x,z,8.6,d,paving,-.134);this.ground(x,z,5.8,d,asphalt,-.108);for(let i=z-d/2+1.6;i<z+d/2-1;i+=3.2)this.box(x,-.048,i,.1,.018,1.3,0xe2d6ae);}
  service(x:number,z:number){this.box(x,.42,z,1.2,.96,.80,0x637b71);this.box(x,.94,z,1.27,.13,.86,0x475850);this.box(x+1.5,.30,z,.9,.72,.90,0xa98c65);for(let i=0;i<3;i++)this.box(x+1.5,.69+i*.09,z,.92,.035,.92,0x78634e);}
  lamp(x:number,z:number){this.box(x,1.16,z,.11,2.52,.11,ink);this.box(x,2.38,z+.23,.09,.12,.52,ink);this.box(x,2.31,z+.46,.35,.13,.26,0xffe6b4,0,0,true);}
- car(x:number,z:number,color:number){this.box(x,.25,z,1.63,.43,3.54,color);this.box(x,.60,z-.22,1.43,.47,1.85,color);this.box(x,.66,z+.74,1.35,.35,.075,0x526d7a);this.box(x,.66,z-1.17,1.35,.34,.075,0x526d7a);for(const s of [-1,1])for(const a of [-1,1])this.box(x+s*.80,.13,z+a*1.04,.22,.33,.51,0x30373b);for(const s of [-1,1]){this.box(x+s*.53,.29,z+1.78,.30,.15,.035,0xf5ebca);this.box(x+s*.53,.29,z-1.78,.30,.13,.035,0xaa4946);}}
- building(x:number,z:number,w:number,d:number,h:number,color:number,pitched=false){this.box(x,h/2-.13,z,w,h,d,color);this.box(x,.16,z,w+.14,.45,d+.13,0x8c8d82);
+ car(x:number,z:number,color:number){this.box(x,.25,z,1.63,.43,3.54,color);this.box(x,.60,z-.22,1.43,.47,1.85,color);this.box(x,.66,z+.74,1.35,.35,.075,0x526d7a);this.box(x,.66,z-1.17,1.35,.34,.075,0x526d7a);for(const s of [-1,1])for(const a of [-1,1])this.wheels.push({x:x+s*.80,y:.17,z:z+a*1.04,w:.22,h:.21,d:.22,color:0x30373b,rz:Math.PI/2,ry:0});for(const s of [-1,1]){this.box(x+s*.53,.29,z+1.78,.30,.15,.035,0xf5ebca);this.box(x+s*.53,.29,z-1.78,.30,.13,.035,0xaa4946);}}
+ building(x:number,z:number,w:number,d:number,h:number,color:number,pitched=false,yaw=0){const starts=[this.solids.length,this.windows.length];this.box(x,h/2-.13,z,w,h,d,color);this.box(x,.16,z,w+.14,.45,d+.13,0x8c8d82);
   if(pitched){const rise=.85;for(const s of [-1,1])this.box(x+s*w/4,h+rise/2-.13,z,Math.hypot(w/2,rise)+.24,.15,d+.42,0x6a625c,-s*Math.atan2(rise,w/2));}
   else {this.box(x,h-.04,z,w+.22,.22,d+.22,0x596a70);this.box(x,h+.18,z-.40,w*.32,.42,d*.35,0x89908d);}
   const front=z+d/2+.05;for(let row=0;row<Math.max(1,Math.floor(h/2));row++){const y=1.28+row*1.85;for(let i=0;i<Math.max(2,Math.floor(w/1.6));i++){const n=Math.max(2,Math.floor(w/1.6)),wx=x+(i-(n-1)/2)*w/n;this.box(wx,y,front,.99,.96,.08,0x586d72);this.box(wx,y,front+.05,.82,.77,.035,row?0x9eaaa5:0xb1c3c0,0,0,true);this.box(wx,y-.51,front+.06,1.08,.09,.22,0xd5cfbc);}}
@@ -42,10 +45,11 @@ class Street {
   if(variant===0){for(const sx of [-1,1])this.box(x+sx*w*.24,2.12,front+.36,w*.37,.12,.65,0x697f76);}
   else if(variant===1){for(const yy of [.67,2.20])this.box(x,yy,front+.11,w*.88,.12,.14,0xb7a48a);}
   else{this.box(x,2.48,front+.17,w*.82,.42,.18,0x6d7f81);for(const sx of [-1,1])this.box(x+sx*w*.42,1.3,front+.13,.15,2.38,.20,0xa7a090);}
+  if(yaw)for(const [list,start] of [[this.solids,starts[0]],[this.windows,starts[1]]] as const)for(let i=start;i<list.length;i++){const p=list[i],dx=p.x-x,dz=p.z-z;p.x=x+dx*Math.cos(yaw)+dz*Math.sin(yaw);p.z=z-dx*Math.sin(yaw)+dz*Math.cos(yaw);p.ry+=yaw;}
  }
- finish(){const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.91,emissiveIntensity:0});this.resources.materials.push(material);
-  for(const [parts,mat,geometry] of [[this.solids,material,cube],[this.windows,this.glow,cube],[this.foliage,material,orb]] as const){if(!parts.length)continue;const mesh=new THREE.InstancedMesh(geometry,mat,parts.length);const object=new THREE.Object3D();parts.forEach((p,i)=>{object.position.set(p.x,p.y,p.z);object.scale.set(p.w,p.h,p.d);object.rotation.set(0,p.ry,p.rz);object.updateMatrix();mesh.setMatrixAt(i,object.matrix);mesh.setColorAt(i,new THREE.Color(p.color));});mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.raycast=()=>{};mesh.castShadow=false;mesh.receiveShadow=false;this.root.add(mesh);}
-  this.root.userData.partCount=this.solids.length+this.windows.length+this.foliage.length;return {root:this.root,setNight:(night:boolean)=>{this.glow.emissiveIntensity=night?.38:0;}};
+ finish(){const material=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.91,emissiveIntensity:0});const plants=seasonalMaterial(material.clone(),'plants'),lawn=seasonalMaterial(material.clone(),'lawn');this.resources.materials.push(material,plants,lawn);
+  for(const [parts,mat,geometry] of [[this.solids,material,cube],[this.windows,this.glow,cube],[this.foliage,plants,orb],[this.lawns,lawn,cube],[this.wheels,material,drum]] as const){if(!parts.length)continue;const mesh=new THREE.InstancedMesh(geometry,mat,parts.length);const object=new THREE.Object3D();parts.forEach((p,i)=>{object.position.set(p.x,p.y,p.z);object.scale.set(p.w,p.h,p.d);object.rotation.set(0,p.ry,p.rz);object.updateMatrix();mesh.setMatrixAt(i,object.matrix);mesh.setColorAt(i,new THREE.Color(p.color));});mesh.instanceMatrix.needsUpdate=true;if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;mesh.computeBoundingSphere();mesh.raycast=()=>{};mesh.castShadow=false;mesh.receiveShadow=false;this.root.add(mesh);}
+  this.root.userData.partCount=this.solids.length+this.windows.length+this.foliage.length+this.lawns.length+this.wheels.length;return {root:this.root,setNight:(night:boolean)=>{this.glow.emissiveIntensity=night?.38:0;}};
  }
 }
 export function buildLocationTownscape(place:PlaceId,resources:LocationResources,envelope?:Footprint){
@@ -53,16 +57,18 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  const s=new Street(resources),floor=floorFor(place),f=envelope?{minX:Math.min(floor.minX,envelope.minX),maxX:Math.max(floor.maxX,envelope.maxX),minZ:Math.min(floor.minZ,envelope.minZ),maxZ:Math.max(floor.maxZ,envelope.maxZ)}:floor;
  const cx=(f.minX+f.maxX)/2,cz=(f.minZ+f.maxZ)/2,w=f.maxX-f.minX,d=f.maxZ-f.minZ,front=f.maxZ+.55,back=f.minZ-.55,half=w/2+18,style=styles[place]??'mainstreet',green=style==='green',industrial=style==='industrial',commercial=style==='commercial'||style==='retail';
  s.root.userData.style=style;
- s.ground(cx,cz,w+44,d+44,green?0x8ca577:grass,-.23);
- s.ground(cx,front+1.15,w+13,2.7,paving);
- s.road(cx,front+5.25,w+42,5.1);
+ s.lawn(cx,cz,w+44,d+44,green?0x8ca577:grass,-.23);
+ const exit=STATIONS[place].find(st=>st.action.kind==='door'&&st.action.destination==='district'),entryX=exit?.center.x??cx,sideX=cx+w/2+12;
+ // A continuous apron joins the existing cutaway to the street, without touching interior floors.
+ s.ground(cx,front+.93,w+2.0,2.96,paving,-.105);
+ s.ground(entryX,front+.62,2.4,2.28,0xcfc2aa,-.094);
+ s.road(cx,front+5.25,w+42,5.1,[sideX]);
  for(let x=cx-w/2-3;x<cx+w/2+3;x+=1.2)s.box(x,-.072,front+1.13,.027,.012,2.3,0xa99d89);
- for(let x=cx-w/2+1;x<cx+w/2-1;x+=3.8){if(Math.abs(x-cx)<1.9)continue;s.planter(x,front+1.55,1.35);if(Math.abs(x-cx)>w*.28)s.bench(x,front+.55);}
+ for(let x=cx-w/2+1;x<cx+w/2-1;x+=3.8){if(Math.abs(x-entryX)<2.0)continue;s.planter(x,front+1.55,1.35);if(Math.abs(x-cx)>w*.28)s.bench(x,front+.55);}
  s.ground(cx,back-2.2,w+10,4,0xb1ab98);
  // The city block continues at the side instead of terminating at the floor edge.
- const sideX=cx+w/2+12.0;
  s.sideRoad(sideX,cz, d+28);
- s.crosswalk(cx+w/2+6,front+5.25);
+ s.crosswalk(sideX-4.9,front+5.25);
  const site=districtSite(place);
  if(site&&place!=='park'){
   const neighbors=DISTRICT_SITES.filter(n=>n.x===site.x&&n.place!==site.place&&n.place!=='park').sort((a,b)=>Math.abs(a.z-site.z)-Math.abs(b.z-site.z));
@@ -87,11 +93,11 @@ export function buildDistrictTownscape(resources:LocationResources){
  const s=new Street(resources),f=DISTRICT_FLOOR;
  // Extend outside the real district only; no new walkable stations or obstacles.
  const z=(f.minZ+f.maxZ)/2;
- for(const side of [-1,1]){const edge=side*(f.maxX+1);s.ground(edge+side*9,z,18,64,grass,-.25);s.sideRoad(edge+side*4,z,73);
+ for(const side of [-1,1]){const edge=side*(f.maxX+1);s.lawn(edge+side*9,z,18,73,grass,-.25);s.sideRoad(edge+side*4,z,73);
   for(let i=0;i<6;i++){s.lamp(edge+side*.65,-24+i*10);s.planter(edge+side*.75,-20+i*10,1.35);}
-  for(let i=0;i<5;i++){const bz=-22+i*12;s.building(edge+side*11,bz,7.8,8.2,3.7+(i%3)*.65,[0xb0a38f,0xa0aaa6,0xc1b59d][(i+(side===1?1:0))%3],i%2===0);s.tree(edge+side*7,bz+5,3.1);}
+  for(let i=0;i<5;i++){const bz=-22+i*12;s.building(edge+side*11,bz,7.8,8.2,3.7+(i%3)*.65,[0xb0a38f,0xa0aaa6,0xc1b59d][(i+(side===1?1:0))%3],i%2===0,-side*Math.PI/2);s.tree(edge+side*7,bz+5,3.1);}
  }
- s.ground(0,f.maxZ+10,60,20,grass,-.24);s.road(0,f.maxZ+5,77);
- for(let i=0;i<6;i++)s.building(-25+i*10,f.maxZ+14,8,6,3.5+(i%2),[0xa6a99b,0xb7a695,0x97aaa6][i%3],i%3===0);
+ s.lawn(0,f.maxZ+10,95,20,grass,-.24);s.road(0,f.maxZ+5,77,5.8,[-(f.maxX+5),f.maxX+5]);
+ for(let i=0;i<6;i++)s.building(-25+i*10,f.maxZ+14,8,6,3.5+(i%2),[0xa6a99b,0xb7a695,0x97aaa6][i%3],i%3===0,Math.PI);
  return s.finish();
 }
