@@ -3,7 +3,7 @@ import {cube,softCube,drum,plane,orb,batchRigidParts,finish,type XYZ} from './Ar
 import {painted,lettering,type LocationResources} from './LocationArt';
 import {PUB_TABLES,PUB_TABLE_IDS,PUB_BAR,PUB_TABLE_TOP,PUB_SEAT_TOP,pubSeats,isPubTable,PUB_BEERS} from '../shared/pub129';
 import type {Station} from '../shared/locations';
-const walnut=0x68472f,oak=0xb98654,brass=0xc39c5e,green=0x35604c,iron=0x302a25;
+const walnut=0x68472f,oak=0xb98654,tableOak=0xa47a45,darkFloor=0x64462f,brass=0xc39c5e,green=0x35604c,iron=0x302a25;
 function part(g:THREE.Object3D,size:XYZ,p:XYZ,c:number,geo:THREE.BufferGeometry=cube,surface:Parameters<typeof finish>[1]='wood'){
  const m=new THREE.Mesh(geo,finish(c,surface));m.position.set(...p);m.scale.set(...size);m.receiveShadow=true;g.add(m);return m;
 }
@@ -15,12 +15,12 @@ function atlas(g:THREE.Group,r:LocationResources,w:number,h:number,p:XYZ,draw:(c
 export function buildPubInterior(g:THREE.Group,r:LocationResources){
  g.name='Pub architecture';
  part(g,[12.3,.40,10.3],[0,-.23,0],walnut,softCube);
- part(g,[12,.06,10],[0,-.031,0],oak);
+ part(g,[12,.06,10],[0,-.031,0],darkFloor);
  atlas(g,r,12,10,[0,.004,0],c=>{
-  c.fillStyle='#594231';c.fillRect(0,0,1024,512);
+  c.fillStyle='#38291e';c.fillRect(0,0,1024,512);
   for(let j=0;j<20;j++)for(let i=-1;i<6;i++){const x=i*210+(j%3)*70,y=j*26;
-   c.fillStyle=['#a17a52','#a98258','#99704b','#b08a60','#926a47'][(i+7+j*3)%5];c.fillRect(x+1,y+1,208,24);
-   for(let k=0;k<5;k++){c.strokeStyle=k%2?'#694a3223':'#e0b58324';c.beginPath();c.moveTo(x+4,y+4+k*4);c.bezierCurveTo(x+65,y+7+k*4,x+143,y+1+k*4,x+207,y+5+k*4);c.stroke();}
+   c.fillStyle=['#765436','#7e5b3b','#704e32','#866142','#694a30'][(i+7+j*3)%5];c.fillRect(x+1,y+1,208,24);
+   for(let k=0;k<5;k++){c.strokeStyle=k%2?'#44301f23':'#b68a5824';c.beginPath();c.moveTo(x+4,y+4+k*4);c.bezierCurveTo(x+65,y+7+k*4,x+143,y+1+k*4,x+207,y+5+k*4);c.stroke();}
   }
  },true);
  part(g,[12.2,3.04,.19],[0,1.52,-5.01],0x99745c);
@@ -64,7 +64,7 @@ export function buildPubStation(station:Station,r:LocationResources){
  const g=new THREE.Group();g.name=station.id;g.position.set(station.center.x,0,station.center.z);g.userData.station=station.id;
  if(isPubTable(station.id)){
   const t=PUB_TABLES[station.id];
-  part(g,[t.width,.09,t.depth],[0,PUB_TABLE_TOP-.045,0],oak,softCube);
+  part(g,[t.width,.09,t.depth],[0,PUB_TABLE_TOP-.045,0],tableOak,softCube);
   part(g,[t.width-.08,.075,t.depth-.10],[0,PUB_TABLE_TOP-.105,0],walnut,softCube);
   for(const x of [-t.width*.34,t.width*.34]){part(g,[.15,.70,.14],[x,.35,0],iron,softCube,'metal');part(g,[.14,.065,t.depth*.75],[x,.04,0],iron,softCube,'metal');}
   part(g,[t.width*.66,.075,.09],[0,.18,0],iron,cube,'metal');
