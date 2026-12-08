@@ -12,6 +12,7 @@ import type {ImpulseDemoSelection} from './game/ImpulseDemo107';
 import {SNOW_PASSES,SNOW_ACTIONS,SNOW_PAIR_ACTIONS,SNOW_LAYOUT,SNOW_MENU,snowAccess,snowActivity,snowMeal,snowNeedsDog,snowNextMeal,snowStation,type SnowAction,type SnowPass,type SnowMenuItem} from './shared/snowValley';
 import { gardenPanel } from './gardenUI';
 import {placeIcons,prependIcon} from './uiIcons';
+import {taxiOnlyReturn,pubDrivingDenied,drivingOwnCar} from './shared/taxi130';
 import {WALK_DESTINATIONS,CAR_LOCAL,carDestinations,returnByCar,walkingAvailable,travelBusy,carApproachAvailable,travelGroups,TRAVEL_SHORT_NAMES,type TravelFilter} from './shared/travelMenu';
 import {recipeAvailability,holidayRecipeOpen} from './shared/recipeAvailability';
 import {isHomeConsumable,isCigarette,cigaretteCraving,homeAlcoholCount} from './shared/homeConsumables';
@@ -160,7 +161,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (pending !== null || !state) return;
     if (send(operation)) { pending = state.world.sequence[role]; pendingMarketStation=operation.type==='store_pay'?current:null;pendingMarketProduct=operation.type==='store_pay'?operation.lines[0]?.id:undefined; draw(); }
   }
-  function mapStateKey(){return state?JSON.stringify([location,role,mapMode,mapFilter,mapMini,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.dogWalker,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet]):'';}
+  function mapStateKey(){return state?JSON.stringify([location,role,mapMode,mapFilter,mapMini,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.carParkedAt,state.world.miniParkedAt,taxiOnlyReturn(state,role),pubDrivingDenied(state,role),state.world.dogWalker,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet]):'';}
   function travelName(id:PlaceId){return id==='dev-studio'&&state?.flagship.vlad.studio?state.flagship.vlad.studio.name:TRAVEL_SHORT_NAMES[id]??PLACES[id].name;}
   function travelCatalog(available:readonly PlaceId[],filter:TravelFilter,setFilter:(filter:TravelFilter)=>void,make:(id:PlaceId)=>HTMLElement){
     const wrapper=element('div','travel113-catalog'),groups=travelGroups(available);
@@ -195,7 +196,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     const tabs=element('div','travel-mode-tabs');
     for(const [id,label] of [['walk','Пешком'],['car','На машине']] as const){const b=button(label,()=>{mapMode=id;mapFilter='all';drawMap();map.scrollTop=0;});prependIcon(b,id==='walk'?'leaf':'car');b.dataset.mapMode=id;b.setAttribute('aria-pressed',String(mapMode===id));b.disabled=carReturn&&id==='walk';tabs.append(b);}map.append(tabs);
     if(busy)map.append(element('small','map-note','Сначала заверши рабочую смену.'));
-    if(carReturn&&location!=='home'){
+    if(taxiOnlyReturn(state,role)||drivingOwnCar(state,role)&&pubDrivingDenied(state,role)){
+      map.append(element('small','map-note','Возвращение домой: Телефон → Контакты → Такси. Личную машину можно оставить на парковке и забрать позже.'));
+    }else if(carReturn&&location!=='home'){
       map.append(element('small','map-note','Ты приехал на машине. Возвращаемся к парковке дома.'),travelTile('home',()=>go('home'),busy,'На машине · через выход'));
     }else if(mapMode==='walk'){
       const drive=carDestinations(state,role);

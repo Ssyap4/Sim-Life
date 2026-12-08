@@ -1,5 +1,5 @@
 import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
-import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
+import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,taxiOnlyReturn,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
 import {outingHockeyReady,outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
@@ -648,6 +648,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       Object.assign(next.characters[role],arrival,{pose:'idle'});
       return done(next,'Вернулись домой на машине');
     }
+    if(taxiOnlyReturn(source,role))return fail('Вызовите такси в телефоне или вернитесь к припаркованной машине');
     if(place==='fitness'||place==='clinic'||place==='spa'||place==='venue'||place==='lake'||place==='resort'||place==='snow-valley'||place===SEA_PLACE){
       const exit=stationById(place,command.via);if(command.place!=='district'||exit?.id!==place+'-exit'||!at(source,role,exit))return fail('Подойди к выходу');
       const next=structuredClone(source),parking=approachFor(stationById('home','family-car')!,role),other=neighborAt('home');

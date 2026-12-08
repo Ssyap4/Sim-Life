@@ -62,3 +62,6 @@ test('parked family car and Mini remain reserved across taxi home, reload, and r
   const walk=structuredClone(r.state);walk.world.places[role]='district';assert.equal(isCarReturn(walk,r.state,role),false);
  }
 });
+
+import {taxiOnlyReturn} from '../../src/shared/taxi130';
+test('taxi arrival at remote arena never grants a free private car return',()=>{const s=initialState(),out=applyWorld(s,'vlad',{type:'taxi_travel',place:'venue',confirmedPrice:650,sequence:s.world.sequence.vlad},true);assert.ok(out.ok);recordCarRide(s,out.state,['vlad'],1000,true);assert.ok(taxiOnlyReturn(out.state,'vlad'));const approach=applyWorld(out.state,'vlad',{type:'approach',place:'venue',station:'venue-exit'},true);assert.ok(approach.ok);const free=applyWorld(approach.state,'vlad',{type:'travel',place:'district',via:'venue-exit'},true);assert.equal(free.ok,false);const back=applyWorld(approach.state,'vlad',{type:'taxi_travel',place:'home',confirmedPrice:650,sequence:approach.state.world.sequence.vlad},true);assert.ok(back.ok);assert.equal(back.state.money,s.money-1300);});
