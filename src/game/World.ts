@@ -67,6 +67,7 @@ import { gameAudio } from './GameAudio';
 import { cafeSeatAt, isCafeCoffee, isCafeWine, isCafeItem, STATIONS } from '../shared/locations';
 import { HomeEffects } from './HomeEffects';
 import { buildFamilyCar } from './FamilyCarArt';
+import {PrivateParking132,type PrivateBays} from './PrivateParking132';
 import {buildMiniCooper} from './MiniCooperArt';
 import {CarRideScene} from './CarRideScene';
 import type {CarRide} from '../shared/carRide';
@@ -294,6 +295,7 @@ export class World {
   }
   private readonly sleepingOffline = new Set<CharacterId>();
   private familyCar!: THREE.Group;
+  private readonly privateParking=new PrivateParking132();
   private miniCar!: THREE.Group;
   private readonly rememberedBeds=new Map<CharacterId,SleepBedId>();
   private readonly homeLeisure = new Set<CharacterId>();
@@ -3617,6 +3619,7 @@ export class World {
     if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
     if(changed&&this.vetTable){const pet=this.pets[this.vetTable.pet];pet.setGroomingHeld(false);pet.stop();pet.root.position.y=0;this.vetTable=undefined;}
     if (changed) this.switchPlace(place);
+    this.privateParking.update(this.scene,place,state,this.remote?.root.userData.privateBays as PrivateBays|undefined);
     if(place==='dev-studio'&&this.remote){this.remote.root.userData.devStudioName=state.flagship.vlad.studio?.name;this.remote.root.userData.devStudioEquipment=state.flagship.vlad.studio?.equipment;this.remote.root.userData.devStudioExpanded=state.flagship.vlad.studio?.expandedAt!==undefined;this.remote.root.userData.devStudioTeam=state.flagship.vlad.studio?.team;this.remote.root.userData.devStudioWorking=!!state.activeShifts.vlad?.flagship;}
     if(place==='salon'&&this.remote){this.remote.root.userData.salonOwned=!!state.salon?.owned;this.remote.root.userData.salonExpanded=salonExpanded(state.salon);this.remote.root.userData.salonStudioName=salonStudioName(state.salon);this.remote.root.userData.salonEquipment=state.salon?.owned?.equipment;this.remote.root.userData.salonDuty={administrator:salonStaffOnDuty(state.salon,'administrator',state.clock.day),assistant:salonStaffOnDuty(state.salon,'assistant',state.clock.day)};const b=salonCurrentBooking(state),last=state.salon?.history.at(-1),now=gameMinutes(state.clock);this.remote.root.userData.salonPreload=b&&salonBookingActive(state)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:salonBefore(state,b.client)}:undefined;this.remote.root.userData.salonVisual=b&&salonBookingActive(state)&&(b.phase||now>=b.at-30)?{client:b.client,profile:generatedSalonClient(state.salon?.generated,b.client),score:b.phase===2?salonOutcome(state,b.client,b.service).after:salonBefore(state,b.client),phase:b.phase??0}:last&&now-last.at<=30?{client:last.client,profile:generatedSalonClient(state.salon?.generated,last.client),score:last.after}:undefined;}
     if(place==='resort'&&this.remote)this.remote.root.userData.resortService=resortService(state);
@@ -4217,6 +4220,7 @@ export class World {
         return;
       }catch(error){console.warn('Car ride scene fallback',error);this.carRide=undefined;}
     }
+    if(this.household&&this.remote?.root.userData.privateBays)this.privateParking.update(this.scene,this.place,this.household,this.remote.root.userData.privateBays as PrivateBays);
     this.visualSeconds += dt;
     if (this.viewport?.compact) {
       const nextQuality=this.adaptiveGraphics.update(qualitySample,this.graphics,this.quality,this.fittingStage?'fitting':this.place);

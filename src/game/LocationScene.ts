@@ -1095,7 +1095,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const vertical = corners(new THREE.Box3().setFromObject(root));
   const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
-  const townscape=buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))});if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);}
+  const townscape=buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))});if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);root.userData.privateBays=townscape.root.userData.privateBays;}
   return {
     root, stations, horizontal, vertical, snowArt, seaArt,
     animate: place==='work-clinic'?(seconds:number)=>{const dummy=stations.get('service')?.getObjectByName('vet-training-patient');if(dummy)dummy.visible=!root.userData.healthVetVisit;animateWork?.(seconds);}:animateWork ?? animatePark ?? animateCafe,

@@ -60,7 +60,7 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  s.root.userData.style=style;
  s.lawn(cx,cz,w+44,d+44,green?0x8ca577:grass,-.23);
  const exit=STATIONS[place].find(st=>st.action.kind==='door'&&st.action.destination==='district'),entryX=exit?.center.x??cx,sideX=cx+w/2+12;
- const count=place==='venue'?8:commercial?6:green?3:4,pw=count*2.35,driveX=cx+pw/2+1.6,parkZ=front+12.6;
+ const count=place==='venue'?8:commercial?6:green?3:4,pw=count*2.8,driveX=cx+pw/2+1.6,parkZ=front+12.6;
  // A continuous apron joins the existing cutaway to the street, without touching interior floors.
  s.ground(cx,front+.93,w+2.0,2.96,paving,-.105);
  s.ground(entryX,front+.62,2.4,2.28,0xcfc2aa,-.094);
@@ -85,8 +85,10 @@ export function buildLocationTownscape(place:PlaceId,resources:LocationResources
  s.ground(driveX,front+12.4,3.2,9.2,asphalt,-.10);
  s.ground(cx,parkZ,pw,5.3,asphalt,-.12);
  s.ground(cx,parkZ+4.0,pw,2.7,asphalt,-.12);
- for(let i=0;i<=count;i++)s.box(cx-pw/2+i*2.35,-.054,parkZ,.075,.018,4.7,0xd8d5be);
- for(let i=0;i<count;i++)if(i%3!==1)s.car(cx-pw/2+(i+.5)*2.35,parkZ,[0x758993,0xb7b2a1,0x8e665c,0x657b6a][i%4]);
+ for(let i=0;i<=count;i++)s.box(cx-pw/2+i*2.8,-.054,parkZ,.075,.018,4.7,0xd8d5be);
+ const privateBays={family:{x:cx-pw/2+1.4,z:parkZ},mini:{x:cx-pw/2+4.2,z:parkZ}};
+ s.root.userData.privateBays=privateBays;
+ for(let i=2;i<count;i++)if(i%3!==1)s.car(cx-pw/2+(i+.5)*2.8,parkZ,[0x758993,0xb7b2a1,0x8e665c,0x657b6a][i%4]);
  s.box(cx-pw/2-.12,-.045,parkZ+1.3,.24,.18,7.8,curb);s.box(cx,-.045,parkZ+5.45,pw,.18,.22,curb);
  s.ground(cx,back-7.9,w+8,1.4,paving,-.12);
  if(industrial){for(let i=0;i<3;i++)s.service(cx+(i-1)*3.2,back-6);}
