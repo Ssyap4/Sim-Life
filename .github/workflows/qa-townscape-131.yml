@@ -1,0 +1,30 @@
+name: Townscape 131 visual QA
+on:
+  push:
+    branches: [feat/townscape-131]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: node --import tsx --test server/tests/townscape-131.test.ts
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/qa-townscape-131.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: townscape-131-visual
+          path: /tmp/simourhome-townscape-131
+          if-no-files-found: warn
+          retention-days: 7

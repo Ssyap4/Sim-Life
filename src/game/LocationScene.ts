@@ -1,3 +1,4 @@
+import {buildLocationTownscape} from './Townscape131';
 import {buildPubWaiter} from './PubWaiter129';
 import {buildPubTableServings} from './PubServingArt129';
 import {buildPubInterior,buildPubStation} from './PubArt129';
@@ -1094,10 +1095,11 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const vertical = corners(new THREE.Box3().setFromObject(root));
   const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
+  const townscape=buildLocationTownscape(place,resources);if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);}
   return {
     root, stations, horizontal, vertical, snowArt, seaArt,
     animate: place==='work-clinic'?(seconds:number)=>{const dummy=stations.get('service')?.getObjectByName('vet-training-patient');if(dummy)dummy.visible=!root.userData.healthVetVisit;animateWork?.(seconds);}:animateWork ?? animatePark ?? animateCafe,
-    setNight(night: boolean) { resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
+    setNight(night: boolean) { townscape?.setNight(night);resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
     dispose() {
       disposeSalon?.();
       snowArt?.dispose();

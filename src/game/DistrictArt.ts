@@ -1,3 +1,5 @@
+import {buildDistrictTownscape} from './Townscape131';
+import {freezeLocalTransforms} from './StaticTransforms';
 import {seasonalMaterial} from './SeasonalPalette';
 import * as THREE from 'three';
 import { batchRigidParts, colors as C, cube, plane, torus, type XYZ } from './ArtKit';
@@ -256,13 +258,14 @@ export function buildDistrict(root:THREE.Group,resources:LocationResources) {
     root.add(building);
     return {id:districtStation(site.place),building,model,detail};
   });
+  const townscape=buildDistrictTownscape(resources);root.add(townscape.root);freezeLocalTransforms(townscape.root);
   const entries=new Map(facades.map(({id,building})=>[id,building]));
   const {minX,maxX,minZ,maxZ}=DISTRICT_WORLD_FLOOR;
   const bounds:XYZ[] = [[minX,0,minZ],[maxX,0,minZ],[minX,3,maxZ],[maxX,3,maxZ]];
   const cameraLocal=new THREE.Vector3();
   return {
     entries,bounds,
-    setNight(night:boolean) { animatePond.setNight(night);
+    setNight(night:boolean) { townscape.setNight(night);animatePond.setNight(night);
       lantern.emissiveIntensity=night?1.00:.04;
       for(const material of resources.materials)if(material.userData.window&&material instanceof THREE.MeshStandardMaterial)
         material.emissiveIntensity=night?.39:0;
