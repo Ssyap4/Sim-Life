@@ -76,6 +76,7 @@ export function buildPubStation(station:Station,r:LocationResources){
    part(ch,[.52,.43,.105],[0,.77,-.245],green,softCube,'leather');
    for(const y of [.68,.82])part(ch,[.43,.018,.016],[0,y,-.185],0x537a61,softCube,'leather');
    for(const x of [-.17,.17])part(ch,[.021,.021,.017],[x,.82,-.174],brass,orb,'metal');
+   batchRigidParts(ch,true);
    const x=seat.x-t.x,z=(seat.z-t.z)*.38;
    part(g,[.24,.006,.22],[x,PUB_TABLE_TOP+.003,z],0x6a5139,softCube);
    part(g,[.105,.007,.105],[x+.07,PUB_TABLE_TOP+.008,z*.68],0xd9ba86,drum);
