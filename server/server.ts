@@ -2248,8 +2248,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const winter=state.world.places[role]==='snow-valley',seaside=state.world.places[role]===SEA_PLACE,walking=walkingHome.get(role);
         // Current clients open a station menu after walking. Do not treat
         // the saved route endpoint as proof that the avatar has arrived.
-        const stationTransaction=['pub_sit','pub_order','pub_consume','pub_leave','store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
-        if(walking&&(message.type==='pub_sit'||message.type==='pub_order'||message.type==='pub_consume'||winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||options.requireSoloArrival===true&&stationTransaction)&&
+        const stationTransaction=['pub_sit','pub_order','pub_consume','pub_leave','pub_guest_order','pub_take','pub_invite','pub_dismiss','pub_talk','store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
+        if(walking&&(String(message.type).startsWith('pub_')||winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||options.requireSoloArrival===true&&stationTransaction)&&
           pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/HOME_WALK_SPEED*1000-240){
           packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт к месту'});return;
         }

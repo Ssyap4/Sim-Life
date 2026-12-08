@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {cube,softCube,drum,orb,torus,finish,batchRigidParts,type XYZ} from './ArtKit';
-import {PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
+import {PUB_TABLE_TOP,PUB_TABLES,pubSeats} from '../shared/pub129';
 import {pubBeer,pubSeated,pubResidentSeat,type PubMenuId} from '../shared/pubService129';
 import type {GameState} from '../shared/protocol';
 
@@ -60,10 +60,11 @@ export function buildPubTableServings(parent:THREE.Group,isServed:(id:number)=>b
    const eligible=v.orders.filter(o=>o.readyAt<=at&&(isServed(o.id)||o.startedAt!==undefined));
    const visible=[...eligible.filter(o=>o.startedAt!==undefined),...eligible.filter(o=>o.startedAt===undefined)].slice(0,2);
    for(const [i,o] of visible.entries()){
-    active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}
+    if(o.startedAt!==undefined&&(pubBeer(o.item)||o.item==='water'))continue;active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}
     m.group.position.set(seat.x+(visible.length===1?0:(i===0?-.165:.165)),PUB_TABLE_TOP+.012,t.z+side*t.depth*.27);
    }
   }
+  if(s)for(const g of s.pub?.guests??[]){const o=g.order;if(!o||g.leaving||o.readyAt>at||!isServed(o.id))continue;active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}const t=PUB_TABLES[g.table],seat=pubSeats(g.table)[g.seat];m.group.position.set(seat.x,PUB_TABLE_TOP+.012,t.z+(seat.z<t.z?-1:1)*t.depth*.27);}
   if(s)for(const o of s.pub?.shared??[]){if(o.readyAt>at||!isServed(o.id))continue;active.add(o.id);let m=models.get(o.id);if(!m){m=buildPubServing(o.item);models.set(o.id,m);root.add(m.group);}const t=PUB_TABLES[o.table];m.group.position.set(t.x+(o.item==='wings'?.29:-.29),PUB_TABLE_TOP+.012,t.z);m.group.scale.setScalar(1.13);}
   for(const [id,m] of models)if(!active.has(id)){m.dispose();models.delete(id);}
  }

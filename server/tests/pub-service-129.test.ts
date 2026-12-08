@@ -79,3 +79,22 @@ test('shared platter is paid once, portions are finite, both residents and frien
  const dir=mkdtempSync(join(tmpdir(),'pub-shared129-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().pub,s.pub);}finally{rmSync(dir,{recursive:true,force:true});}
  s.characters.vlad.hunger=10;s.clock=clockAt(o.readyAt+PUB_FOOD.snackBoard.minutes);advancePub(s,['vlad','alina']);assert.equal(s.characters.vlad.hunger,46);assert.equal(s.pub!.seats.vlad!.orders.length,0);assert.equal(s.pub!.guests![0].snack,undefined);assert.equal(s.money,money-PUB_FOOD.snackBoard.price);
 });
+
+test('guest meals and drinks have explicit confirmation, role ownership, finite serving time and safe departure',()=>{
+ let s=seated();s=apply(s,'vlad',{type:'pub_invite',contact:'kuzya'});s=apply(s,'alina',{type:'pub_invite',contact:'alisa'});s.clock=clockAt(Math.max(...s.pub!.guests!.map(g=>g.arriveAt))+2);
+ const money=s.money,deny=(role:CharacterId,c:Record<string,unknown>)=>assert.equal(applyWorld(s,role,{...c,sequence:s.world.sequence[role]}).ok,false);
+ deny('alina',{type:'pub_guest_order',contact:'kuzya',item:'pils',confirmedPrice:PUB_BEERS.pils.price});
+ deny('vlad',{type:'pub_guest_order',contact:'kuzya',item:'pils',confirmedPrice:1});
+ deny('vlad',{type:'pub_guest_order',contact:'kuzya',item:'snackBoard',confirmedPrice:PUB_FOOD.snackBoard.price});
+ const seq=s.world.sequence.vlad;
+ s=apply(s,'vlad',{type:'pub_guest_order',contact:'kuzya',item:'pils',confirmedPrice:PUB_BEERS.pils.price});
+ assert.equal(s.money,money-PUB_BEERS.pils.price);assert.equal(applyWorld(s,'vlad',{type:'pub_guest_order',contact:'kuzya',item:'pils',confirmedPrice:PUB_BEERS.pils.price,sequence:seq}).ok,false);
+ deny('vlad',{type:'pub_guest_order',contact:'kuzya',item:'water',confirmedPrice:180});
+ deny('vlad',{type:'pub_dismiss',contact:'kuzya'});deny('vlad',{type:'pub_leave'});
+ s=apply(s,'alina',{type:'pub_guest_order',contact:'alisa',item:'burger',confirmedPrice:PUB_FOOD.burger.price});
+ assert.ok(validPub(s.pub));const guests=s.pub!.guests!,first=guests[0].order!,second=guests[1].order!,balance=s.money;assert.notEqual(first.id,second.id);
+ const dir=mkdtempSync(join(tmpdir(),'pub-treat129-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().pub,s.pub);}finally{rmSync(dir,{recursive:true,force:true});}
+ s.clock=clockAt(first.until);advancePub(s,['vlad','alina']);assert.equal(s.pub!.guests![0].order,undefined);assert.ok(s.pub!.guests![1].order);assert.equal(s.money,balance);
+ s=apply(s,'vlad',{type:'pub_guest_order',contact:'kuzya',item:'stout',confirmedPrice:PUB_BEERS.stout.price});const until=s.pub!.guests![0].order!.until;s.clock=clockAt(until);advancePub(s,['vlad','alina']);deny('vlad',{type:'pub_guest_order',contact:'kuzya',item:'ipa',confirmedPrice:PUB_BEERS.ipa.price});
+ s=apply(s,'vlad',{type:'pub_guest_order',contact:'kuzya',item:'zero',confirmedPrice:PUB_BEERS.zero.price});assert.ok(validPub(s.pub));assert.equal(s.pub!.guests![0].beerCount,2);
+});
