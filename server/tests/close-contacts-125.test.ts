@@ -37,10 +37,10 @@ test('old saves gain only default independent contacts; existing contacts surviv
   assert.deepEqual(openServerFiles(dir).load().closeContacts,loaded.closeContacts);
  }finally{rmSync(dir,{recursive:true,force:true});}
 });
-test('only mum can plan dog care, uses real needs and daily treat allowance without mutating state',()=>{
+test('only mum can plan full dog care; other contacts may pet or treat, uses real needs and daily treat allowance without mutating state',()=>{
  const s=initialState();const d=s.pets.verdell;Object.assign(d,{satiety:65,energy:65,bladder:65});delete d.routine;
  const before=structuredClone(s);
- for(const action of MOM_DOG_CARE){assert.equal(guestDogCareDenial(s,'alinaMom',action,true),undefined);assert.ok(guestDogCareDenial(s,'alinaMom',action,false));assert.ok(guestDogCareDenial(s,'kuzya',action,true));}
+ for(const action of MOM_DOG_CARE){assert.equal(guestDogCareDenial(s,'alinaMom',action,true),undefined);assert.ok(guestDogCareDenial(s,'alinaMom',action,false));if(action==='pet'||action==='treat')assert.equal(guestDogCareDenial(s,'kuzya',action,true),undefined);else assert.ok(guestDogCareDenial(s,'kuzya',action,true));}
  assert.deepEqual(s,before);
  d.treats={day:s.clock.day,used:3};assert.ok(guestDogCareDenial(s,'alinaMom','treat',true));
  d.treats.day--;assert.equal(guestDogCareDenial(s,'alinaMom','treat',true),undefined);

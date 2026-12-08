@@ -64,3 +64,27 @@ test('guest reaction has calm pauses, survives isolated save and does not award 
   assert.equal(pet.happiness,h);assert.equal(pet.bond,b);assert.ok(!pet.routine?.guestInterest);
  }
 });
+
+test('all seven friends can call, pet and treat Verdell once per visit, without access to specialist care',async()=>{
+ const {applyGuestDogCall,applyGuestDogCare,applyGuestDogTreat,advanceGuestDogCare,advanceGuestDogTreat,applyGuestDogBath,applyGuestDogFeed}=await import('../pets');
+ const {validGuestVisits}=await import('../../src/shared/guestVisits125');
+ for(const contact of CLOSE_CONTACT_IDS.filter(c=>c!=='alinaMom')){
+  const {state:base}=fixture('verdell',contact);let s=base;
+  Object.assign(s.pets.verdell,{satiety:65,energy:90,bladder:90,happiness:40,bond:30});delete s.pets.verdell.routine;
+  const call=applyGuestDogCall(s,'vlad',contact);assert.ok(call.ok,contact+' '+(!call.ok?call.reason:''));s=call.state;
+  const r=s.pets.verdell.routine!;assert.equal(r.guestCaller,contact);
+  assert.equal(applyGuestDogCare(s,'vlad',contact,'pet').ok,false);
+  assert.equal(applyGuestDogTreat(s,'vlad',contact).ok,false);
+  s.clock=clockAt(r.until-25);runPetRoutines(s,0,r.until-25,new Set<PetId>(['simba']),()=>.99);
+  assert.equal(applyGuestDogCare(s,'vlad',contact,'brush').ok,false);assert.equal(applyGuestDogBath(s,'vlad',contact).ok,false);assert.equal(applyGuestDogFeed(s,'vlad',contact).ok,false);
+  const care=applyGuestDogCare(s,'vlad',contact,'pet');assert.ok(care.ok,contact);s=care.state;
+  let v=s.guestVisits!.items[0],task=v.dogCare!.pet!,before=s.pets.verdell.bond;
+  const cancelled=structuredClone(s);advanceGuestDogCare(cancelled,task.until,new Set<PetId>(['verdell']));assert.equal(cancelled.guestVisits!.items[0].dogCare!.pet!.status,'cancelled');assert.equal(cancelled.pets.verdell.bond,before);
+  s.clock=clockAt(task.until);advanceGuestDogCare(s,task.until,new Set());assert.equal(task.status,'done');assert.equal(s.pets.verdell.bond,before+6);
+  assert.equal(applyGuestDogCare(s,'vlad',contact,'pet').ok,false);
+  const treat=applyGuestDogTreat(s,'vlad',contact);assert.ok(treat.ok);s=treat.state;v=s.guestVisits!.items[0];const until=v.dogTreat!.until;
+  assert.ok(validGuestVisits(s.guestVisits));s.clock=clockAt(until);advanceGuestDogTreat(s,until,new Set());assert.equal(v.dogTreat!.status,'done');assert.equal(s.pets.verdell.treats!.used,1);
+  assert.equal(applyGuestDogTreat(s,'vlad',contact).ok,false);
+  const dir=mkdtempSync(join(tmpdir(),'friend-care127-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().guestVisits,s.guestVisits);assert.equal(f.load().pets.verdell.routine?.guestCaller,contact);}finally{rmSync(dir,{recursive:true,force:true});}
+ }
+});

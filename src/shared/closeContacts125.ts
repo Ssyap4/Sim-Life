@@ -34,7 +34,7 @@ export const MOM_DOG_CARE=['pet','play','feed','brush','treat','bathe'] as const
 // Capability and need checks for the future visit scheduler, not an action executor.
 // Actual mutation must pass through the pet task system after guest arrival.
 export function guestDogCareDenial(state:GameState,id:CloseContactId,action:string,atHome:boolean):string|undefined{
- if(id!=='alinaMom'||!MOM_DOG_CARE.some(a=>a===action))return 'Действие недоступно гостю';
+ if(!isCloseContactId(id)||!(id==='alinaMom'?MOM_DOG_CARE.some(a=>a===action):action==='pet'||action==='treat'))return 'Действие недоступно гостю';
  if(!atHome||state.world.dogWalker)return 'Мама и Верделл должны быть дома';
  const dog=state.pets.verdell;
  if(dog.routine?.training||['eat','toilet','bath'].includes(dog.routine?.kind??''))return 'Верделл сейчас занят';

@@ -92,16 +92,16 @@ function ownerPetPoint(state:GameState,id:PetId,role:CharacterId,position?:Floor
  * needs and ordinary owner actions retain priority; no player is moved. */
 export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
   const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
-  if(contact!=='alinaMom'||!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
+  if(!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Гость и Верделл должны быть дома'};
   if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
-  if(guestStation(v)==='sofa')return {ok:false,reason:'Сначала перейдите с мамой на веранду или в перголу'};
-  if(guestAwayFromSeat(v,at))return {ok:false,reason:'Мама сейчас занята'};
-  if(v.dogCalledAt!==undefined)return {ok:false,reason:'Мама уже звала Верделла в этот визит'};
-  if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Мама ещё не закончила угощение'};
-  const denial=guestDogCareDenial(source,'alinaMom','pet',true);if(denial)return {ok:false,reason:denial};
+  if(guestStation(v)==='sofa')return {ok:false,reason:'Сначала перейдите с гостем на веранду или в перголу'};
+  if(source.pets.verdell.routine?.guestCaller||guestVisits(source).items.some(g=>g.dogMeet&&at<g.dogMeet.endAt||g.dogBath?.status==='pending'||g.dogFeed?.status==='pending')||v.media||v.hookah||v.dice?.status==='playing'||guestAwayFromSeat(v,at))return {ok:false,reason:'Гость или Верделл сейчас занят'};
+  if(v.dogCalledAt!==undefined)return {ok:false,reason:'Этот гость уже звал Верделла'};
+  if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Гость ещё не закончил угощение'};
+  const denial=guestDogCareDenial(source,v.contact,'pet',true);if(denial)return {ok:false,reason:denial};
   const dog=source.pets.verdell;
   if(dog.satiety<40||dog.bladder<35||dog.energy<20||dog.routine?.kind==='bedTogether'||dog.routine?.kind==='sleep')return {ok:false,reason:'Верделлу сначала нужно поесть, отдохнуть или сходить в туалет'};
-  const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact==='alinaMom')!;
+  const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact===v.contact)!;
   pausePetRoutine(next,'verdell',at);
   const meet=planGuestDogMeet(next,visit,at);
   if(!meet)return {ok:false,reason:'Нет свободного места для встречи'};
@@ -110,11 +110,11 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   if(!route||!arrivesAt(route,meet.dogPoint)||route.path.length>60)return {ok:false,reason:'Нет безопасного пути к маме'};
   const travel=Math.max(1,Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.verdell));
   const returnAt=Math.max(at+travel,meet.arriveAt)+30,endAt=returnAt+guestDogMeetReturnDuration(meet);
-  if(endAt>=visit.endAt)return {ok:false,reason:'Мама скоро уходит'};
+  if(endAt>=visit.endAt)return {ok:false,reason:'Гость скоро уходит'};
   visit.dogMeet={...meet,returnAt,endAt};
-  next.pets.verdell.routine={kind:'come',target:0,startedAt:at,until:returnAt,goal:meet.dogPoint,route,guestCaller:'alinaMom'};
+  next.pets.verdell.routine={kind:'come',target:0,startedAt:at,until:returnAt,goal:meet.dogPoint,route,guestCaller:visit.contact};
   visit.dogCalledAt=at;next.revision++;
-  return {ok:true,state:next,message:'Мама зовёт Верделла: он идёт к ней'};
+  return {ok:true,state:next,message:'Гость зовёт Верделла'};
 }
 
 /** Fill the same shared bowl used by ordinary household care. */
@@ -176,51 +176,52 @@ export function advanceGuestDogBath(s:GameState,now:number,occupied:ReadonlySet<
  * The daily allowance is the same one used by both household players. */
 export function applyGuestDogTreat(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
  const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
- if(contact!=='alinaMom'||!v||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
+ if(!v||source.world.places[role]!=='home')return {ok:false,reason:'Гость и Верделл должны быть дома'};
  if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
- const denial=guestDogCareDenial(source,'alinaMom','treat',true);if(denial)return {ok:false,reason:denial};
- if(!guestDogTreatReady(source,v))return {ok:false,reason:'Дождись, пока Верделл подойдёт к маме; одно угощение за визит'};
- if(at+6>=v.endAt||v.dogMeet&&at+6>=v.dogMeet.returnAt)return {ok:false,reason:'Мама скоро вернётся к гостям'};
- const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact==='alinaMom')!;
+ const denial=guestDogCareDenial(source,v.contact,'treat',true);if(denial)return {ok:false,reason:denial};
+ if(!guestDogTreatReady(source,v))return {ok:false,reason:'Дождись, пока Верделл подойдёт к гостю; одно угощение за визит'};
+ if(at+6>=v.endAt||v.dogMeet&&at+6>=v.dogMeet.returnAt)return {ok:false,reason:'Гость скоро вернётся на место'};
+ const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact===v.contact)!;
  visit.dogTreat={startAt:at,until:at+4,status:'pending'};
  const r=next.pets.verdell.routine!;r.until=Math.max(r.until,at+6);
  next.revision++;
- return {ok:true,state:next,message:'Мама угощает Верделла'};
+ return {ok:true,state:next,message:'Гость угощает Верделла'};
 }
 export function applyGuestDogCare(source:GameState,role:CharacterId,contact:unknown,action:unknown,busy=false):PetResult{
  if(action!=='pet'&&action!=='brush')return {ok:false,reason:'Неизвестный уход'};
  const v=guestVisits(source).items.find(g=>g.contact===contact),at=gameMinutes(source.clock);
- if(contact!=='alinaMom'||!v||source.world.places[role]!=='home')return {ok:false,reason:'Мама и Верделл должны быть дома'};
+ if(!v||source.world.places[role]!=='home')return {ok:false,reason:'Гость и Верделл должны быть дома'};
  if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
- const denial=guestDogCareDenial(source,'alinaMom',action,true);if(denial)return {ok:false,reason:denial};
- if(!guestDogCareReady(source,v,action))return {ok:false,reason:'Дождись встречи с мамой; каждое действие доступно один раз за визит'};
- const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact==='alinaMom')!;
+ const denial=guestDogCareDenial(source,v.contact,action,true);if(denial)return {ok:false,reason:denial};
+ if(!guestDogCareReady(source,v,action))return {ok:false,reason:'Дождись встречи с гостем; каждое действие доступно один раз за визит'};
+ const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact===v.contact)!;
  (visit.dogCare??={})[action]={startAt:at,until:at+GUEST_DOG_CARE_MINUTES[action],status:'pending'};
  next.revision++;
- return {ok:true,state:next,message:action==='pet'?'Мама гладит Верделла':'Мама расчёсывает Верделла'};
+ return {ok:true,state:next,message:action==='pet'?'Гость гладит Верделла':'Мама расчёсывает Верделла'};
 }
 export function advanceGuestDogCare(s:GameState,now:number,occupied:ReadonlySet<PetId>){
- const v=guestVisits(s).items.find(g=>g.contact==='alinaMom');
- if(!v)return;
+ for(const v of guestVisits(s).items){
  const p=s.pets.verdell,r=p.routine,m=v.dogMeet;
  for(const a of ['pet','brush'] as const){
   const task=v.dogCare?.[a];if(!task||task.status!=='pending')continue;
-  const valid=!!m&&v.phase==='visiting'&&now>=m.arriveAt&&now<m.returnAt&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&r?.guestCaller==='alinaMom'&&r.startedAt===v.dogCalledAt&&!!r.goal&&Math.hypot(p.position.x-m.dogPoint.x,p.position.z-m.dogPoint.z)<.10&&p.satiety>=20&&p.energy>=15&&p.bladder>=18;
+  const valid=!!m&&v.phase==='visiting'&&now>=m.arriveAt&&now<m.returnAt&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&r?.guestCaller===v.contact&&r.startedAt===v.dogCalledAt&&!!r.goal&&Math.hypot(p.position.x-m.dogPoint.x,p.position.z-m.dogPoint.z)<.10&&p.satiety>=20&&p.energy>=15&&p.bladder>=18;
   if(!valid){task.status='cancelled';continue;}
   if(now<task.until)continue;
   p.happiness=clamp(p.happiness+(a==='pet'?9:7));p.bond=clamp(p.bond+(a==='pet'?6:11));task.status='done';
  }
+ }
 }
 export function advanceGuestDogTreat(s:GameState,now:number,occupied:ReadonlySet<PetId>){
- const v=guestVisits(s).items.find(g=>g.contact==='alinaMom'),t=v?.dogTreat;
- if(!v||!t||t.status!=='pending')return;
+ for(const v of guestVisits(s).items){const t=v.dogTreat;
+ if(!t||t.status!=='pending')continue;
  const p=s.pets.verdell,r=p.routine,seat=v.dogMeet?.route.path.at(-1)??guestSeat(v.slot,guestStation(v)).position;
- const valid=v.phase==='visiting'&&v.endAt>now&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&r?.kind==='come'&&r.guestCaller==='alinaMom'&&r.startedAt===v.dogCalledAt&&!!r.goal&&Math.hypot(p.position.x-r.goal.x,p.position.z-r.goal.z)<.10&&Math.hypot(p.position.x-seat.x,p.position.z-seat.z)<1.9&&p.energy>=15&&p.bladder>=18&&treatsRemaining(p,s.clock.day)>0;
- if(!valid){t.status='cancelled';return;}
- if(now<t.until)return;
+ const valid=v.phase==='visiting'&&v.endAt>now&&!occupied.has('verdell')&&!petAway(s,'verdell')&&!s.world.dogWalker&&r?.kind==='come'&&r.guestCaller===v.contact&&r.startedAt===v.dogCalledAt&&!!r.goal&&Math.hypot(p.position.x-r.goal.x,p.position.z-r.goal.z)<.10&&Math.hypot(p.position.x-seat.x,p.position.z-seat.z)<1.9&&p.energy>=15&&p.bladder>=18&&treatsRemaining(p,s.clock.day)>0;
+ if(!valid){t.status='cancelled';continue;}
+ if(now<t.until)continue;
  p.treats={day:s.clock.day,used:(p.treats?.day===s.clock.day?p.treats.used:0)+1};
  for(const k of ['satiety','happiness','bond'] as const)p[k]=clamp(p[k]+PET_TREAT_REWARD[k]);
  t.status='done';
+ }
 }
 /** Both automatic and manual climbs must have a real floor launch, empty
  * furniture, clear arc and an obstacle-safe floor route. */
@@ -430,7 +431,8 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const invalidRoll=previous?.event==='yardRoll'&&(['rain','storm','snow'].includes(weatherAt(state.clock).kind)||!previous.goal||!pointIsClear(previous.goal,petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR).obstacles,HOME_FLOOR));
     const guestTarget=previous?.guestInterest?petGuestTarget(state,previous.guestInterest,now):undefined;
     const invalidGuest=isGuestPetEvent(previous?.event)&&(!guestTarget||!previous?.goal||Math.hypot(previous.goal.x-guestTarget.x,previous.goal.z-guestTarget.z)>3.4||pet.satiety<=40||pet.energy<=63||pet.bladder<=63);
-    const invalidEvent=invalidGuest||invalidRoll||invalidHousehold||invalidFriend||previous?.kind==='event'&&eventTargetsOwner(previous.event)&&
+    const invalidGuestCall=!!previous?.guestCaller&&previous.kind==='come'&&(pet.satiety<20||pet.energy<15||pet.bladder<18||!state.guestVisits?.items.some(v=>v.contact===previous.guestCaller&&v.phase==='visiting'&&v.dogCalledAt===previous.startedAt&&now<v.endAt));
+    const invalidEvent=invalidGuestCall||invalidGuest||invalidRoll||invalidHousehold||invalidFriend||previous?.kind==='event'&&eventTargetsOwner(previous.event)&&
       (state.world.places[eventOwner]!=='home'||!previous.goal||!eventPoint||
        previous.event==='invitePlay'&&(!context.availableOwners?.has(eventOwner)||state.characters[eventOwner].pose!=='idle')||
        Math.hypot(eventPoint.x-previous.goal.x,eventPoint.z-previous.goal.z)>2.4);
@@ -459,7 +461,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
       const value=previous.equipment?discoverFurniture(pet,previous.equipment.sku,random):1;
       pet.happiness=clamp(pet.happiness+9+[-3,0,2,5][value]);
       pet.bond=clamp(pet.bond+2);
-    } else if (previous?.kind==='come' && previous.until<=now && !urgentInterrupt && !pet.furnitureYield && (!previous.goal||arrivesAt(previous.route,previous.goal))) {
+    } else if (previous?.kind==='come' && !previous.guestCaller && previous.until<=now && !urgentInterrupt && !pet.furnitureYield && (!previous.goal||arrivesAt(previous.route,previous.goal))) {
       pet.bond=clamp(pet.bond+3);
       pet.happiness=clamp(pet.happiness+2);
     } else if (previous?.kind==='fetch' && previous.until<=now && !urgentInterrupt && (!previous.goal||arrivesAt(previous.route,previous.goal))) {

@@ -9,7 +9,7 @@ import {applyGuestVisit,advanceGuestVisits} from './src/shared/guestVisits125.ts
 import {petGuestTarget} from './src/shared/petGuest127.ts';
 import {PET_ROAM,PET_SPEED} from './src/shared/pets.ts';
 import {clockAt} from './src/shared/life.ts';
-import {runPetRoutines} from './server/pets.ts';
+import {runPetRoutines,applyGuestDogCall,applyGuestDogCare,applyGuestDogTreat} from './server/pets.ts';
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(420,300);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xdce9e0);
 scene.add(new THREE.HemisphereLight(0xfff7e2,0x82919c,2.1));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-2,3,4);scene.add(sun);
@@ -38,5 +38,24 @@ for(const [id,contact] of [['verdell','alinaMom'],['simba','alisa'],['verdell','
  const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=id+' · '+contact+' · '+r.event;tile.append(label);document.querySelector('#frames').append(tile);await img.decode();
  pet.root.removeFromParent();
 }
+
+for(const [contact,action] of [['kuzya','pet'],['alisa','pet'],['vanya','treat'],['vityok','treat']]){
+ let s=initialState();s.clock.minute=600;const invite=applyGuestVisit(s,contact==='alisa'?'alina':'vlad',{type:'guest_invite',contact});if(!invite.ok)throw Error(invite.reason);s=invite.state;
+ let v=s.guestVisits.items[0];s.clock=clockAt(v.arriveAt+3);advanceGuestVisits(s,['vlad','alina']);Object.assign(s.pets.verdell,{satiety:70,energy:90,bladder:90});
+ const called=applyGuestDogCall(s,'vlad',contact);if(!called.ok)throw Error(called.reason);s=called.state;
+ const r=s.pets.verdell.routine,goal=r.goal;const at=r.until-25;s.clock=clockAt(at);runPetRoutines(s,0,at,new Set(['simba']),()=>.99);
+ const care=action==='pet'?applyGuestDogCare(s,'vlad',contact,'pet'):applyGuestDogTreat(s,'vlad',contact);if(!care.ok)throw Error(care.reason);s=care.state;v=s.guestVisits.items[0];
+ const dog=new PetActor('verdell');scene.add(dog.root);dog.root.position.set(goal.x,0,goal.z);dog.faceGuestCare(action==='pet'?-Math.PI/2:Math.PI);
+ for(let i=0;i<120;i++)dog.update(1/60);
+ const point=action==='pet'?dog.guestCoatContact(new THREE.Vector3(),0):dog.muzzleContact(new THREE.Vector3());
+ const contacts={coat:action==='pet'?point:undefined,muzzle:action==='treat'?point:undefined};
+ people.updateGuests(at+2,[v],contacts);for(let i=0;i<200&&!people.guestTelemetry([v])[0].loaded;i++){await new Promise(r=>setTimeout(r,50));people.updateGuests(at+2,[v],contacts);}
+ people.updateGuests(at+2,[v],contacts);const info=people.guestTelemetry([v])[0];if(!info.loaded||!Number.isFinite(info.handGap))throw Error('Missing care contact '+contact);
+ console.log('CARE127',contact,action,info.handGap,info.footHeights);
+ const pos=v.dogMeet.route.path.at(-1),mid=new THREE.Vector3((goal.x+pos.x)/2,.48,(goal.z+pos.z)/2);
+ camera.position.copy(mid).add(new THREE.Vector3(2.4,1.9,3.8));camera.lookAt(mid);renderer.render(scene,camera);
+ const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=contact+' · '+action+' · gap '+info.handGap.toFixed(3)+' m';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();dog.root.removeFromParent();
+}
 document.body.dataset.ready='true';
+
 </script></body></html>

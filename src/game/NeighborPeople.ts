@@ -217,7 +217,7 @@ export class NeighborPeople {
         const eating=pose.seated>.99&&(guestEating(visit,gameMinute)||!!cafeItem&&CAFE_MENU[cafeItem].group!=='drinks');
         const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
         const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
-        const calling=!pose.moving&&visit.contact==='alinaMom'&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
+        const calling=!pose.moving&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
         this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?(visit.media?'sitRest':'sitChat'):pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
         if(entry.racket)entry.racket.visible=false;let racketGap:number|undefined;if(badminton){if(!entry.racket){entry.racket=this.makeGuestRacket();rig.rightWrist.add(entry.racket);}entry.racket.visible=true;racketGap=this.poseGuestRacket(rig,badminton);}entry.mounted.userData.guestRacket=!!badminton;entry.mounted.userData.guestRacketHit=badminton?.hit;entry.mounted.userData.guestRacketGap=racketGap;
         let hockeyGap:number|undefined;if(hockey)hockeyGap=this.poseGuestHockey(rig,hockey);entry.mounted.userData.guestHockey=!!hockey;entry.mounted.userData.guestHockeyGap=hockeyGap;

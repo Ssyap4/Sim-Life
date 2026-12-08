@@ -30,7 +30,7 @@ export interface PetRoutine {
   /** Ground destination for a pet called to an owner or fetching a ball. */
   goal?: FloorPoint;
   /** A real call from the visiting family member, not a player command. */
-  guestCaller?:'alinaMom';
+  guestCaller?:import('./closeContacts125').CloseContactId;
   guestInterest?:{contact:import('./closeContacts125').CloseContactId;arrival:number};
   /** Real ball position and path distance before the dog picks it up. */
   fetchPoint?: FloorPoint;
