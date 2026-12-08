@@ -37,7 +37,14 @@ test('large scene camera bounds reuse the identical world bounds without changin
   const scene=createLocation(place);
   try{
    assert.equal(scene.horizontal,scene.vertical);
-   const {min,max}=new THREE.Box3().setFromObject(scene.root);
+   // The townscape is render-only and deliberately excluded from camera framing.
+   // Preserve the exact old bounds assertions on every original scene object.
+   const backdrop=scene.root.getObjectByName('Townscape 131 · decorative context');
+   const full=new THREE.Box3().setFromObject(scene.root);
+   backdrop?.removeFromParent();
+   const bounds=new THREE.Box3().setFromObject(scene.root);
+   if(backdrop){scene.root.add(backdrop);assert.ok(full.containsBox(bounds));assert.ok(full.min.x<bounds.min.x&&full.max.z>bounds.max.z,'context extends beyond the camera envelope');}
+   const {min,max}=bounds;
    assert.equal(Math.min(...scene.horizontal.map(p=>p[0])),min.x);
    assert.equal(Math.max(...scene.vertical.map(p=>p[1])),max.y);
    assert.equal(Math.max(...scene.horizontal.map(p=>p[2])),max.z);
