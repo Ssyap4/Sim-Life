@@ -5,11 +5,11 @@ import { batchRigidParts, cube, softCube, drum, finish } from './ArtKit';
 type Point3=[number,number,number];
 /** Black full-size 1999-style SUV. Sculpted continuous body, recessed arches,
  * four doors, three side windows, chrome five-spoke wheels. No roof equipment. */
-export function buildFamilyCar(animateWheels=false):THREE.Group{
-  const group=new THREE.Group();group.name='Семейный внедорожник';
+export function buildFamilyCar(animateWheels=false,taxi=false):THREE.Group{
+  const group=new THREE.Group();group.name=taxi?'Куборь Такси':'Семейный внедорожник';
   group.position.set(CAR_PARKING.x,0,CAR_PARKING.z);
   group.rotation.y=Math.PI;
-  const paint=0x181a1e, shoulder=0x22262b, black=0x0c1013, rubber=0x242526,
+  const paint=taxi?0xf7c535:0x181a1e, shoulder=taxi?0xd9a722:0x22262b, black=0x0c1013, rubber=0x242526,
     chrome=0xc5cbd1, silver=0x89939d, glass=0x58758a, rearGlass=0x293d4c;
   function part(w:number,h:number,d:number,x:number,y:number,z:number,color:number,geometry:THREE.BufferGeometry=softCube,surface:'metal'|'screen'|'fabric'='metal'){
     const m=new THREE.Mesh(geometry,finish(color,surface));m.scale.set(w,h,d);m.position.set(x,y,z);
@@ -142,6 +142,10 @@ export function buildFamilyCar(animateWheels=false):THREE.Group{
   part(.45,.125,.025,0,.66,-2.397,0xe6e7e0,cube);
   part(.45,.125,.025,0,.57,2.426,0xe6e7e0,cube);
   part(.55,.027,.025,0,1.15,-2.27,black,cube);
+  if(taxi){
+    part(.72,.12,.36,0,2.01,-.30,black);part(.62,.19,.30,0,2.13,-.30,0xffd64b);for(const side of [-1,1])for(let i=0;i<8;i++)for(let row=0;row<2;row++)if((i+row)%2===0)part(.013,.085,.12,side*1.025,.99+row*.085,-.52+i*.12,black,cube);
+    for(const z of [-.47,-.13])for(let i=0;i<5;i++)if(i%2===0)part(.072,.072,.012,-.18+i*.09,2.13,z,black,cube);
+  }
   batchRigidParts(group,true);
   return group;
 }

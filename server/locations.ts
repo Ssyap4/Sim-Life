@@ -1,3 +1,4 @@
+import {isTaxiPlace,taxiFare,taxiDenial} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
 import {outingHockeyReady,outingVenueGame,outingVenueAction,isOutingVenueAction} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
@@ -186,7 +187,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   const career = source.careers.residents[role].shift;
   if (career && (command.type !== 'walk' || career.task && career.task.phase !== 'new')) return fail('Сейчас выполняется рабочее поручение');
   if(typeof command.type==='string'&&['pub_sit','pub_order','pub_consume','pub_leave','pub_invite','pub_dismiss','pub_talk','pub_take','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer'].includes(command.type))return applyPub(source,role,command,neighborOnline);
-  if(source.pub?.seats[role]&&['walk','approach','travel','car_travel'].includes(String(command.type))){const v=source.pub.seats[role]!;if(command.type==='approach'&&command.place==='pub'&&command.station===v.table)return {ok:true,state:source,message:'',path:[],station:v.table};if(pubHasOutstanding(source,role))return fail('Сначала завершите заказ или подтвердите уход из-за стола');source=structuredClone(source);clearPubSeat(source,role);source.characters[role].pose='idle';}
+  if(source.pub?.seats[role]&&['walk','approach','travel','car_travel','taxi_travel'].includes(String(command.type))){const v=source.pub.seats[role]!;if(command.type==='approach'&&command.place==='pub'&&command.station===v.table)return {ok:true,state:source,message:'',path:[],station:v.table};if(pubHasOutstanding(source,role))return fail('Сначала завершите заказ или подтвердите уход из-за стола');source=structuredClone(source);clearPubSeat(source,role);source.characters[role].pose='idle';}
   const place = source.world.places[role];
   const neighbor = role === 'vlad' ? 'alina' : 'vlad';
   const neighborAt = (location: typeof place) => neighborOnline && source.world.places[neighbor] === location &&
@@ -536,6 +537,14 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   if(command.type==='snow_extend'||command.type==='snow_order')return snowTransaction(source,role,command,at(source,role,stationById(place,command.type==='snow_extend'?'snow-reception':'snow-'+String(command.target)))||command.type==='snow_order'&&command.target==='cafe'&&at(source,role,stationById(place,'snow-cafe-counter')));
   if(command.type==='resort_buy_meat'){
     const item=command.item;if(!isResortGrill(item)||!resortAccess(source,role)||!at(source,role,stationById('resort','resort-bar')))return fail('Подойди к бару комплекса и выбери набор для мангала');const d=RESORT_GRILL[item],v=source.world.resort!;if((v.raw?.[item]??0)>=3)return fail('На кухне уже есть три набора');if(source.money<d.price)return fail('Недостаточно денег');const next=structuredClone(source),stock=next.world.resort!.raw??={};stock[item]=(stock[item]??0)+1;next.money-=d.price;addLedger(next,role,'expense','groceries',d.price,'Лазурный берег · '+d.name);return done(next,'Набор доставлен в холодильник коттеджа · 2 порции');
+  }
+  if(command.type==='taxi_travel'){
+    const destination=command.place;if(!isTaxiPlace(destination))return fail('Неизвестный адрес такси');
+    const denial=taxiDenial(source,role,destination);if(denial)return fail(denial);
+    const price=taxiFare(place,destination);if(command.confirmedPrice!==price||command.sequence!==source.world.sequence[role])return fail('Подтвердите актуальную стоимость поездки');
+    const p=doorwayArrival(destination,'district',role),other=neighborAt(destination);
+    const arrival=other?unoccupiedDestination(p,other,placeObstacles(destination,source.furnishing,undefined,source.garden?.installed),floorFor(destination)):p;if(!arrival)return fail('Вход занят');
+    const next=structuredClone(source);next.money-=price;addLedger(next,role,'expense','services',price,'Такси · '+PLACES[destination].name);next.world.sequence[role]++;next.world.places[role]=destination;Object.assign(next.characters[role],arrival,{pose:'idle'});if(destination==='home'){next.world.bags[role]=0;next.world.tableBags=0;}return done(next,'Такси · '+PLACES[destination].name);
   }
   if(command.type==='car_travel'){
     const mini=command.car==='mini';

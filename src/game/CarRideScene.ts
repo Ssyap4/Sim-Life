@@ -22,6 +22,7 @@ export class CarRideScene {
   readonly camera=new THREE.PerspectiveCamera(53,1,.1,135);
   private readonly car=buildFamilyCar(true);
   private readonly mini=buildMiniCooper(true);
+  private readonly taxi=buildFamilyCar(true,true);
   private readonly headlamps:THREE.SpotLight[]=[];
   private readonly miniLights:THREE.Mesh[]=[];
   private readonly forestDetails:THREE.Group[]=[];
@@ -257,13 +258,14 @@ export class CarRideScene {
       }
       batchRigidParts(caps);batchRigidParts(segment);
     }
-    this.car.position.set(1.7,.025,0);this.car.rotation.y=0;scene.add(this.car);this.mini.position.set(1.7,.025,0);this.mini.rotation.y=0;this.mini.visible=false;scene.add(this.mini);
+    this.car.position.set(1.7,.025,0);this.car.rotation.y=0;scene.add(this.car);this.mini.position.set(1.7,.025,0);this.mini.rotation.y=0;this.mini.visible=false;scene.add(this.mini);this.taxi.position.set(1.7,.025,0);this.taxi.rotation.y=0;this.taxi.visible=false;scene.add(this.taxi);
     const shade=new THREE.Mesh(new THREE.CircleGeometry(1,32),new THREE.MeshBasicMaterial({color:0x171d24,transparent:true,opacity:.32,depthWrite:false}));shade.rotation.x=-Math.PI/2;shade.position.set(1.7,.018,0);shade.scale.set(1.12,2.52,1);scene.add(shade);
     const lightMat=new THREE.MeshBasicMaterial({color:0xfff0cc});
     const rearMat=new THREE.MeshBasicMaterial({color:0xc23836});
     for(const side of [-1,1]){
       this.lights.push(mesh(this.car,box,lightMat,side*.69,1.025,2.40,.29,.12,.025));
       this.lights.push(mesh(this.car,box,rearMat,side*.865,1.07,-2.405,.11,.21,.025));
+      this.lights.push(mesh(this.taxi,box,lightMat,side*.69,1.025,2.40,.29,.12,.025));this.lights.push(mesh(this.taxi,box,rearMat,side*.865,1.07,-2.405,.11,.21,.025));
       const miniFront=mesh(this.mini,sphere,lightMat,side*.56,.88,1.85,.150,.178,.035);miniFront.name='ride-mini-front-light';this.miniLights.push(miniFront);
       const miniRear=mesh(this.mini,sphere,rearMat,side*.66,.82,-1.908,.088,.145,.024);miniRear.name='ride-mini-rear-light';this.miniLights.push(miniRear);
       const light=new THREE.SpotLight(0xffe6bc,40,22,.38,.72,1.5);light.position.set(1.7+side*.69,1.02,2.45);light.target.position.set(1.7+side*.45,.0,13);light.castShadow=false;scene.add(light,light.target);this.headlamps.push(light);
@@ -273,18 +275,18 @@ export class CarRideScene {
     this.precipitation.frustumCulled=false;scene.add(this.precipitation);
     // Local geometry is fixed; children still inherit moving segment/car
     // matrices. Do not freeze any transform written by frame().
-    const moving=new Set<THREE.Object3D>([...this.segments,this.car,this.mini,...this.headlamps]);
+    const moving=new Set<THREE.Object3D>([...this.segments,this.car,this.mini,this.taxi,...this.headlamps]);
     scene.traverse(object=>{
       if(moving.has(object)||object.name==='travel-wheel')return;
       object.updateMatrix();object.matrixAutoUpdate=false;
     });
   }
   frame(ride:CarRide,clock:GameClock,aspect:number,now=Date.now()):void{
-    const mini=ride.vehicle==='mini';
+    const mini=ride.vehicle==='mini',taxi=ride.vehicle==='taxi';
     const key=ride.startedAt+':'+ride.from+':'+ride.to+':'+(ride.vehicle??'family');
     if(key!==this.key){
       this.key=key;
-      this.car.visible=!mini;this.mini.visible=mini;
+      this.car.visible=!mini&&!taxi;this.mini.visible=mini;this.taxi.visible=taxi;
       for(const [i,l] of this.headlamps.entries())l.position.set(1.7+(i===0?-1:1)*(mini?.56:.69),mini?.88:1.02,mini?1.98:2.45);
       const w=weatherAt(clock),night=clock.minute<360||clock.minute>=1200,evening=!night&&(clock.minute>=1080||clock.minute<450);
       const landscape=rideLandscape(ride.from,ride.to),rural=landscape==='forest'||landscape==='winter';
@@ -325,7 +327,7 @@ export class CarRideScene {
     }
     const p=rideProgress(ride,now),t=p*(ride.endsAt-ride.startedAt)/1000;
     for(let i=0;i<this.segments.length;i++)this.segments[i].position.z=((i*24-t*14+72)%216+216)%216-72;
-    const model=mini?this.mini:this.car;model.position.y=.025+Math.sin(t*9)*.012;
+    const model=taxi?this.taxi:mini?this.mini:this.car;model.position.y=.025+Math.sin(t*9)*.012;
     for(const child of model.children)if(child.name==='travel-wheel')child.rotation.x=t*14/(mini?.31:.43);
     const shot=rideCameraPose(p,aspect,this.reducedMotion?.matches??false,mini);
     if(this.camera.aspect!==shot.aspect){this.camera.aspect=shot.aspect;this.camera.updateProjectionMatrix();}

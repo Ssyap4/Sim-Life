@@ -1,0 +1,41 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState} from '../../src/shared/protocol';
+import {applyWorld,validWorld} from '../locations';
+import {taxiFare} from '../../src/shared/taxi130';
+import {activeCarRide,recordCarRide,rideDuration} from '../../src/shared/carRide';
+import {CarRideScene} from '../../src/game/CarRideScene';
+import {openServerFiles} from '../storage';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
+test('taxi requires exact confirmed fare and sequence; independent paid round trips preserve private vehicles',()=>{
+ for(const place of ['pub','cafe','park','venue'] as const){
+  const before=initialState(),price=taxiFare('home',place),c={type:'taxi_travel',place,confirmedPrice:price,sequence:before.world.sequence.vlad};
+  assert.equal(applyWorld(before,'vlad',{...c,confirmedPrice:1}).ok,false);
+  const r=applyWorld(before,'vlad',c,true);assert.ok(r.ok,place);
+  assert.equal(r.state.money,before.money-price);assert.equal(r.state.world.places.vlad,place);assert.equal(r.state.world.places.alina,'home');assert.equal(r.state.world.carDriver,undefined);
+  assert.equal(r.state.ledger.at(-1)?.amount,price);assert.equal(applyWorld(r.state,'vlad',c).ok,false);
+  recordCarRide(before,r.state,['vlad'],1000,true);assert.equal(activeCarRide(r.state,'vlad',1000)?.vehicle,'taxi');assert.equal(activeCarRide(r.state,'alina',1000),undefined);
+  assert.ok(validWorld(r.state.world));
+  const dir=mkdtempSync(join(tmpdir(),'taxi130-'));try{const f=openServerFiles(dir);f.save(r.state);assert.equal(f.load().world.carRides?.vlad?.vehicle,'taxi');}finally{rmSync(dir,{recursive:true,force:true});}
+  const back=applyWorld(r.state,'vlad',{type:'taxi_travel',place:'home',confirmedPrice:price,sequence:r.state.world.sequence.vlad},true);assert.ok(back.ok);assert.equal(back.state.money,before.money-2*price);assert.equal(back.state.world.places.vlad,'home');
+ }
+});
+test('taxi rejects unavailable destinations, busy character, insufficient funds, duplicate fare and an unreturned personal car',()=>{
+ const s=initialState(),c={type:'taxi_travel',place:'pub',confirmedPrice:350,sequence:s.world.sequence.vlad};
+ for(const place of ['spa','lake','unknown','home'])assert.equal(applyWorld(s,'vlad',{...c,place}).ok,false);
+ s.money=0;assert.equal(applyWorld(s,'vlad',c).ok,false);s.money=10000;
+ s.characters.vlad.pose='sleep';assert.equal(applyWorld(s,'vlad',c).ok,false);s.characters.vlad.pose='idle';
+ s.world.dogWalker='vlad';assert.equal(applyWorld(s,'vlad',c).ok,false);s.world.dogWalker=null;
+ s.world.places.vlad='pub';s.world.carDriver='vlad';assert.equal(applyWorld(s,'vlad',{...c,place:'home'}).ok,false);
+});
+test('taxi cinematic has its own visible model, rolls wheels and switches back to private cars',()=>{
+ const scene=new CarRideScene(),taxi=scene.scene.getObjectByName('Куборь Такси')!,car=scene.scene.getObjectByName('Семейный внедорожник')!;
+ assert.ok(taxi&&car);const clock={day:1,minute:1260},duration=rideDuration('home','pub');
+ const ride={from:'home' as const,to:'pub' as const,startedAt:1000,endsAt:1000+duration,vehicle:'taxi' as const};
+ scene.frame(ride,clock,.48,2000);assert.ok(taxi.visible);assert.equal(car.visible,false);
+ const wheels=taxi.children.filter(o=>o.name==='travel-wheel');assert.equal(wheels.length,4);const angle=wheels[0].rotation.x;
+ scene.frame(ride,clock,.48,3000);assert.notEqual(wheels[0].rotation.x,angle);
+ scene.frame({...ride,vehicle:undefined,startedAt:10000,endsAt:10000+duration},clock,.48,11000);assert.equal(taxi.visible,false);assert.ok(car.visible);
+});

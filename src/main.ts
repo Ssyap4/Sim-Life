@@ -977,7 +977,7 @@ function refreshCarRide():void{
   for(const child of Array.from(app!.children))if(child instanceof HTMLElement&&child!==screen&&child.id!=='game-canvas')child.inert=!!ride;
   world?.setCarRide(ride);
   if(!ride){if(state&&active&&world)beginSceneTransition(state.world.places[active]);return;}
-  document.querySelector<HTMLElement>('#ride-destination')!.textContent=ride.to==='home'?'Возвращаемся домой':'Едем: '+PLACES[ride.to].name;
+  document.querySelector<HTMLElement>('#ride-destination')!.textContent=(ride.vehicle==='taxi'?'Такси · ':'')+(ride.to==='home'?'Возвращаемся домой':'Едем: '+PLACES[ride.to].name);
   document.querySelector<HTMLElement>('#ride-route')!.textContent=PLACES[ride.from].name+' → '+PLACES[ride.to].name;
   const progress=document.querySelector<HTMLElement>('#ride-progress')!;
   const track=screen.querySelector('.ride-track');
