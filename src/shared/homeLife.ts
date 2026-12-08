@@ -57,6 +57,7 @@ export const HOME_SEATS = ['sofa','officeChair','table','yardTable','pergola'] a
 export type HomeSeat = (typeof HOME_SEATS)[number];
 export type HomePresentation = {
   route: WalkRoute;
+  greeting?:import('./guestGreeting128').GuestGreetingPlan;
   pickup?: number;
   pickupMs?: number;
   station: HomeSeat | BathFixture | 'furniture' | 'grill' | 'kitchenCook' | 'workCoffee' | 'studyDesk' | 'studyLaptop' | 'studyPractice' | 'classroom' | 'lab' | 'workshop';

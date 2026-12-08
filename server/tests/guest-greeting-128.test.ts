@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
-import {guestGreetingKind,planGuestGreeting,guestGreetingFrame,GUEST_GREETING_SECONDS} from '../../src/shared/guestGreeting128';
-import {applyGuestVisit,advanceGuestVisits,guestVisits,guestMeetingPoint} from '../../src/shared/guestVisits125';
+import {guestGreetingKind,planGuestGreeting,guestGreetingFrame,GUEST_GREETING_SECONDS,beginGuestGreeting,finishGuestGreeting,cancelGuestGreeting} from '../../src/shared/guestGreeting128';
+import {applyGuestVisit,advanceGuestVisits,guestVisits,guestMeetingPoint,guestVisualPose,guestAwayFromSeat,validGuestVisits} from '../../src/shared/guestVisits125';
 import {clockAt} from '../../src/shared/life';
 import {placeObstacles} from '../../src/shared/locations';
 import {HOME_FLOOR,homeSeat} from '../../src/shared/home';
@@ -62,4 +62,31 @@ test('all seven approved greetings use actual guest and resident approach anchor
    check(s,role,id);
   }
  }
+});
+
+test('guest rises, approaches, greets and returns before a single completion reward',()=>{
+ for(const [role,id] of [['vlad','kuzya'],['alina','alisa']] as const){
+  const s=visit(id,role),v=guestVisits(s).items[0];Object.assign(s.characters[role],homeSeat('pergola',role).approach);
+  const p=planGuestGreeting(s,role,id)!;assert.ok(p);
+  const before=structuredClone(s),bond=s.closeContacts!.bonds[id][role].closeness;
+  assert.ok(beginGuestGreeting(s,p,42));assert.ok(validGuestVisits(s.guestVisits));const g=v.greeting!;
+  assert.equal(guestVisualPose(v,g.startAt)!.seated,1);assert.equal(guestVisualPose(v,g.arriveAt)!.seated,0);
+  assert.ok(Math.hypot(guestVisualPose(v,g.arriveAt)!.x-p.guest.x,guestVisualPose(v,g.arriveAt)!.z-p.guest.z)<.03);
+  assert.equal(finishGuestGreeting(s,role,42),false);assert.equal(beginGuestGreeting(s,p,43),false);
+  assert.equal(applyGuestVisit(s,role,{type:'guest_move',contact:id,station:'yardTable'},true).ok,false);
+  s.clock=clockAt(g.returnAt);advanceGuestVisits(s,[role]);assert.ok(guestAwayFromSeat(v,g.returnAt));assert.equal(finishGuestGreeting(s,role,42),false);
+  s.clock=clockAt(g.endAt);advanceGuestVisits(s,[role]);assert.equal(guestVisualPose(v,g.endAt)!.seated,1);
+  assert.equal(finishGuestGreeting(s,role,41),false);assert.equal(finishGuestGreeting(s,role,42),true);
+  assert.equal(s.closeContacts!.bonds[id][role].closeness,Math.min(100,bond+2));
+  assert.equal(v.greeted,true);assert.equal(finishGuestGreeting(s,role,42),false);assert.equal(planGuestGreeting(s,role,id),null);assert.ok(validGuestVisits(s.guestVisits));
+  assert.deepEqual(s.relationship,before.relationship);assert.equal(s.money,before.money);assert.deepEqual(s.pets,before.pets);
+ }
+});
+test('cancelled greeting returns safely and never awards friendship',()=>{
+ const s=visit('vityok'),v=guestVisits(s).items[0];Object.assign(s.characters.vlad,homeSeat('pergola','vlad').approach);
+ const p=planGuestGreeting(s,'vlad','vityok')!,before=structuredClone(s.closeContacts);assert.ok(beginGuestGreeting(s,p,17));const g=v.greeting!;
+ s.clock=clockAt(g.arriveAt);cancelGuestGreeting(s,'vlad',17);assert.equal(v.greeting?.cancelled,true);
+ const departed=applyGuestVisit(s,'vlad',{type:'guest_depart',contact:'vityok'});assert.ok(departed.ok);assert.ok(validGuestVisits(departed.state.guestVisits));assert.equal(departed.state.guestVisits!.items[0].greeting,undefined);
+ s.clock=clockAt(g.endAt);advanceGuestVisits(s,['vlad']);assert.equal(finishGuestGreeting(s,'vlad',17),false);assert.equal(guestVisualPose(v,g.endAt)!.seated,1);
+ s.clock=clockAt(g.endAt+3);advanceGuestVisits(s,['vlad']);assert.equal(v.greeting,undefined);assert.deepEqual(s.closeContacts,before);assert.ok(validGuestVisits(s.guestVisits));
 });

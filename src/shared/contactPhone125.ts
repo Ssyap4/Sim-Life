@@ -191,6 +191,13 @@ export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
 export function contactMailbox(s:Pick<GameState,'contactMailbox'>){return s.contactMailbox??initialContactMailbox();}
 export function contactHistory(s:GameState,role:CharacterId,id:CloseContactId){return contactMailbox(s).items[role].filter(e=>e.contact===id||e.group?.other===id);}
+// Stage 125–127 histories keep their original authored text, even when a topic
+// was retired in 128. These IDs are accepted for reading only, never for sending.
+function retiredContactTopic(id:CloseContactId,channel:ContactConversationChannel,topic:string){
+ if(id==='vityok')return (channel==='visit'?['fishing_tales','team_sport']:['fishing','sports']).includes(topic);
+ if(id==='vanya')return (channel==='visit'?['pc_chat','sports_evening']:['pc_help','volleyball']).includes(topic);
+ return false;
+}
 export function validContactMailbox(v:unknown):v is ContactMailbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactMailbox;
@@ -199,7 +206,7 @@ export function validContactMailbox(v:unknown):v is ContactMailbox{
  return (['vlad','alina'] as const).every(role=>{
   let prev=0;const items=s.items[role];
   return Array.isArray(items)&&items.length<=CONTACT_HISTORY_LIMIT&&items.every(e=>{
-   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||(!groupTopic(e.topic)&&!isContextTopic(e.topic)&&!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic))||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
+   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||(!groupTopic(e.topic)&&!isContextTopic(e.topic)&&!retiredContactTopic(e.contact,e.channel,e.topic)&&!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic))||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
    if(groupTopic(e.topic)){if(e.channel!=='visit'||!e.group||!isCloseContactId(e.group.other)||e.group.other===e.contact||typeof e.group.reply!=='string'||e.group.reply.length>500||e.followup!==undefined)return false;}else if(e.group!==undefined)return false;
    if(e.followup!==undefined){const f=e.followup;if(!f||typeof f!=='object'||!outgoingFollowups(e.contact,e.topic)||![0,1,2].includes(f.choice)||typeof f.question!=='string'||f.question.length>300||typeof f.reply!=='string'||f.reply.length>500)return false;}
    prev=e.id;ids.add(e.id);return true;

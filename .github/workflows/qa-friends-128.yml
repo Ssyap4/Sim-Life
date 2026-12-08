@@ -1,0 +1,39 @@
+name: Friends 128 visual QA
+on:
+  push:
+    branches: ['feat/friends-128']
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [vlad, alina, contact-phone, guest-visits]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: |
+          if [ "${{ matrix.suite }}" = vlad ] || [ "${{ matrix.suite }}" = alina ]; then
+            node --import tsx scripts/qa-guest-greeting-128.mjs "${{ matrix.suite }}"
+          else
+            node --import tsx scripts/qa-${{ matrix.suite }}-125.mjs
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: friends-128-${{ matrix.suite }}
+          path: |
+            /tmp/simourhome-128-greeting
+            /tmp/simourhome-125-contacts
+          if-no-files-found: warn
+          retention-days: 7

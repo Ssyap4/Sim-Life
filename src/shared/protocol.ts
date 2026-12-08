@@ -226,7 +226,7 @@ export const ACTIONS = {
 } as const satisfies Record<string, ActionDefinition>;
 export type ActionId = keyof typeof ACTIONS;
 
-export type TimedCommand = import('./garden').GardenWork | Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
+export type TimedCommand = {type:'guest_greet';contact:import('./closeContacts125').CloseContactId} | import('./garden').GardenWork | Entertainment | FurnitureUseCommand | SocialIntent | import('./workCoffee').WorkCoffeeCommand | import('./workCoffee').WorkDrinkCommand
   | Extract<EducationCommand, { type: 'study' }>
   | { type: 'local_activity'; action: LocalActivity; station: string; confirmedPrice?: number }
   | { type:'sleep_approach'; mode:import('./timeControl').SleepMode; bed:import('./bedSleep').SleepBedId; target:Point; capacity:1|2 }

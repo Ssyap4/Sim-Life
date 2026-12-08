@@ -90,6 +90,7 @@ import {CONSOLE_GAMES,isConsoleGame} from '../src/shared/consoleCatalog';
 import { GARDEN_LABELS, parseGardenWork } from '../src/shared/garden';
 import { finishGardenWork, gardenTaskResource, gardenTaskTime } from './garden';
 export function planTask(command: Record<string, unknown>): TaskPlan | null {
+  if(command.type==='guest_greet'&&isCloseContactId(command.contact))return {command:{type:'guest_greet',contact:command.contact},label:'Дружеское приветствие',durationMs:16000,resource:'guestGreeting'};
   if (command.type === 'garden_work') {
     const work = parseGardenWork(command);
     return work ? { command: work, resource: gardenTaskResource(work),
@@ -274,6 +275,7 @@ export function entertainmentReward(command: Entertainment, together = false, bo
 }
 
 export function evaluateTask(state: GameState, role: CharacterId, command: TimedCommand, together = false, agility?:import('../src/shared/dogAgility').AgilitySupport): EvaluatedTask {
+  if(command.type==='guest_greet')return {ok:false,reason:'Приветствие завершается только после совместной анимации'};
   if(command.type==='garden_work')return finishGardenWork(state,role,command);
   if(command.type==='home_consumable')return finishHomeConsumable(state,role,command);
   if(command.type==='sleep_approach'||command.type==='job_approach')return {ok:false,reason:'Действие начинается только после подтверждения прибытия'};

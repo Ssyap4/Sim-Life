@@ -1163,6 +1163,12 @@ export class Actor {
     if(!this.activity?.startsWith('gym'))return;
     for(const i of [0,1] as const)this.reachPartnerPalm(i,points[i],1,0);
   }
+  /** Visual-only platonic greeting; does not invoke family gestures or hearts. */
+  poseFriendGreetingPalm(contact:THREE.Vector3,amount:number):THREE.Vector3{
+    this.reachPartnerPalm(1,contact.clone(),amount,0);
+    this.root.updateWorldMatrix(true,true);
+    return this.snowPalm(1,new THREE.Vector3());
+  }
   private reachPartnerPalm(hand:0|1,contact:THREE.Vector3,amount:number,clearance=.012):void{
     const shoulder=hand===0?this.leftArm:this.rightArm;
     shoulder.getWorldPosition(this.handDirection);
