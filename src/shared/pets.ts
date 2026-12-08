@@ -17,7 +17,13 @@ export function dogToyApproach(index:number):FloorPoint{
   const toy=DOG_TOYS[index];
   return {x:toy.x,z:toy.z-.48};
 }
-export const homeToysFor=(id:PetId)=>id==='verdell'?[...DOG_TOYS,...toysFor(id)]:toysFor(id);
+// Additional play stations are appended, not inserted: existing saved toy
+// target indices stay stable. The cat station shares the existing mouse purchase.
+const PERGOLA_DOG_TOY={kind:'ball',name:'Мячик у перголы',x:-3.5,z:-11.6} as const;
+export const homeToysFor=(id:PetId)=>{
+ const toys=toysFor(id);
+ return id==='verdell'?[...DOG_TOYS,...toys,PERGOLA_DOG_TOY]:[...toys,{...toys.find(t=>t.id==='cat-mouse')!,name:'Мышка у перголы',x:-3.1,z:-9.2}];
+};
 export function homeToyApproach(id:PetId,index:number):FloorPoint{const toy=homeToysFor(id)[index];return {x:toy.x,z:toy.z-(id==='verdell'?.48:.39)};}
 export interface PetRoutine {
   kind: typeof PET_ROUTINES[number];

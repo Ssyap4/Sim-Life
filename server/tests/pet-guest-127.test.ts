@@ -192,3 +192,26 @@ test('guest toy play uses real nearby toys, once per visit, and rewards only com
   assert.equal(next.money,s.money);assert.deepEqual(next.petFood,s.petFood);
  }
 });
+
+test('pergola toy stations preserve saved indices and work with or without a greenhouse',async()=>{
+ const {homeToysFor,homeToyApproach,DOG_TOYS}=await import('../../src/shared/pets');
+ const {toysFor}=await import('../../src/shared/petToys');
+ const {guestToyChoices}=await import('../../src/shared/petGuest127');
+ const {applyGuestPetPlay}=await import('../pets');
+ const {pointIsClear,planWalk}=await import('../../src/game/navigation');
+ for(const id of PET_IDS)for(const installed of [false,true])for(const slot of [0,1] as const){
+  const {state:s,at}=fixture(id,'alisa');const v=s.guestVisits!.items[0];v.slot=slot;
+  s.garden!.installed=installed;const pet=s.pets[id];delete pet.routine;
+  const old=id==='verdell'?[...DOG_TOYS,...toysFor(id)]:toysFor(id);
+  const toys=homeToysFor(id),index=old.length,goal=homeToyApproach(id,index);
+  assert.deepEqual(toys.slice(0,index),old);
+  const nav=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,installed),HOME_FLOOR);
+  assert.ok(pointIsClear(toys[index],nav.obstacles,nav.floor));assert.ok(pointIsClear(goal,nav.obstacles,nav.floor));
+  assert.ok(planWalk(pet.position,goal,nav.obstacles,nav.floor));
+  if(id==='simba'){pet.ownedToys=[];assert.equal(guestToyChoices(s,'alisa',id,at).length,0);pet.ownedToys=['cat-mouse'];}
+  assert.ok(guestToyChoices(s,'alisa',id,at).some(t=>t.index===index));
+  pet.position={...goal};
+  const r=applyGuestPetPlay(s,'vlad','alisa',id);assert.ok(r.ok,id+' '+slot+' '+installed+' '+(!r.ok?r.reason:''));
+  assert.equal(r.state.pets[id].routine?.target,index);
+ }
+});

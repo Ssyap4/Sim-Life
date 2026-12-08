@@ -85,11 +85,11 @@ for(const contact of ['alisa','alinaMom','vanya']){
  const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=contact+' · catPet · gap '+info.handGap.toFixed(3)+' m';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();cat.root.removeFromParent();
 }
 
-const yard=buildYard(scene);scene.add(yard);
+pergola.removeFromParent();const yard=buildYard(scene);scene.add(yard.table);yard.pergolaRoof.visible=false;
 buildFurniture((id,group,point)=>{if(id==='sofa'){group.position.set(point.x,0,point.z);scene.add(group);}});
-for(const id of ['verdell','simba']){
+for(const [id,station] of [['verdell','yardTable'],['simba','sofa'],['verdell','pergola'],['simba','pergola']]){
  const base=initialState();base.clock.minute=600;const invite=applyGuestVisit(base,'alina',{type:'guest_invite',contact:'alisa'});if(!invite.ok)throw Error(invite.reason);let s=invite.state,v=s.guestVisits.items[0];s.clock=clockAt(v.arriveAt+3);advanceGuestVisits(s,['vlad','alina']);
- const move=applyGuestVisit(s,'alina',{type:'guest_move',contact:'alisa',station:id==='verdell'?'yardTable':'sofa'},true);if(!move.ok)throw Error(move.reason);s=move.state;v=s.guestVisits.items[0];const at=v.arriveAt+3;s.clock=clockAt(at);advanceGuestVisits(s,['vlad','alina']);
+ if(station!=='pergola'){const move=applyGuestVisit(s,'alina',{type:'guest_move',contact:'alisa',station},true);if(!move.ok)throw Error(move.reason);s=move.state;v=s.guestVisits.items[0];}const at=v.arriveAt+3;s.clock=clockAt(at);advanceGuestVisits(s,['vlad','alina']);
  const data=s.pets[id];Object.assign(data,{satiety:95,energy:95,bladder:95,happiness:55,bond:50});if(id==='simba')data.ownedToys=['cat-mouse','cat-spring','cat-feather'];
  let result;for(const point of PET_ROAM){data.position={...point};result=applyGuestPetPlay(s,'vlad','alisa',id);if(result.ok)break;}if(!result?.ok)throw Error('Missing guest toy route');
  s=result.state;v=s.guestVisits.items[0];const r=s.pets[id].routine,goal=r.goal,pet=new PetActor(id,id==='simba'?await loadSimbaRig():undefined);
@@ -100,7 +100,7 @@ for(const id of ['verdell','simba']){
  const contacts={play:{contact:'alisa',point:pet.root.position}},minute=at+elapsed/2;people.updateGuests(minute,[v],contacts);
  for(let i=0;i<200&&!people.guestTelemetry([v])[0].loaded;i++){await new Promise(r=>setTimeout(r,50));people.updateGuests(minute,[v],contacts);}
  const pose=guestVisualPose(v,minute),mid=new THREE.Vector3((goal.x+pose.x)/2,.40,(goal.z+pose.z)/2);camera.left=-3.3;camera.right=3.3;camera.top=2.36;camera.bottom=-2.36;camera.updateProjectionMatrix();camera.position.copy(mid).add(new THREE.Vector3(-3.8,5.2,5.4));camera.lookAt(mid);renderer.render(scene,camera);
- const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent='alisa · '+id+' · guest toy';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();pet.root.removeFromParent();pet.homeToys.removeFromParent();
+ const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent='alisa · '+id+' · '+station+' · guest toy';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();pet.root.removeFromParent();pet.homeToys.removeFromParent();
 }
 document.body.dataset.ready='true';
 

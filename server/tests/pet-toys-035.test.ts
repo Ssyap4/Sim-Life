@@ -42,9 +42,9 @@ test('all six new toys are reachable, each can start and complete a real autonom
   // skip scratching; prefer purchased toy over legacy toys
   const rolls=[.2,.2,.2,.2,.2,.2];
   runPetRoutines(s,0,480,new Set([other]),()=>rolls.shift()??.2);
-  assert.equal(p.routine?.kind,'toy',toy.id);assert.equal(p.routine?.target,index,toy.id);
+  assert.equal(p.routine?.kind,'toy',toy.id);const selected=p.routine!.target,chosen=homeToysFor(id)[selected];assert.ok('id' in chosen&&chosen.id===toy.id);assert.deepEqual(p.routine!.goal,homeToyApproach(id,selected));
   assert.equal(p.toyPreferences,undefined);
-  const dir=mkdtempSync(join(tmpdir(),'toy-routine-'));try{const f=openServerFiles(dir);f.save(s);assert.equal(f.load().pets[id].routine?.target,index);}finally{rmSync(dir,{recursive:true,force:true});}
+  const dir=mkdtempSync(join(tmpdir(),'toy-routine-'));try{const f=openServerFiles(dir);f.save(s);assert.equal(f.load().pets[id].routine?.target,selected);}finally{rmSync(dir,{recursive:true,force:true});}
   runPetRoutines(s,0,p.routine!.until,new Set([other]),()=>.99);
   assert.equal(p.toyPreferences?.[toy.id],3);assert.equal(p.happiness,50+toy.joy+6);
   assert.ok(p.energy< (id==='simba'?81:74));
