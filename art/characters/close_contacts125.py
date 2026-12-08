@@ -22,7 +22,7 @@ CONTACTS=(
  ('yura',Design('Юра',False,1.085,1.04,.98,.87,.89,.98,.96,.96,'cf9e80','483b32','contact-buzz','tee','c4bcb0','41434a','dedbd4')),
  ('vityok',Design('Витёк',False,1.015,.87,.79,.84,.86,1.12,.93,.95,'d4aa8e','292426','contact-shortpart','track-stripes','292c34','30343d','f2f1e9',False,.25)),
  ('vanya',Design('Ваня',False,1.085,1.08,1.02,1.03,1.01,.87,1.12,1.10,'e5bfa6','171719','contact-vlad-fade','track','70454a','415674','c3b8b2')),
- ('alisa',Design('Алиса',True,1.00,1.00,1.12,1.12,1.24,.88,1.15,.98,'e5bca4','623027','waves','sweatshirt','b9a2c2','8fa9bd','e0d9ce')),
+ ('alisa',Design('Алиса',True,1.00,1.00,1.12,1.08,1.10,.88,1.15,.98,'e5bca4','623027','waves','sweatshirt','b9a2c2','8fa9bd','e0d9ce')),
  ('alinaMom',None), # Preserve the approved model byte-for-byte; never resculpt.
  ('ksyusha',Design('Ксюша',True,1.045,.90,.87,.79,.91,1.16,.90,1.08,'efcbb4','c2a371','straight','bomber','66829c','656c71','a9bdc9')),
  ('sonya',Design('Соня',True,.965,1.03,1.18,1.20,1.10,1.01,1.05,.94,'d9ab91','302724','bun','rollneck','b89883','526479','d9c2ad')),

@@ -225,19 +225,25 @@ class IndividualPortrait(Portrait):
                 py=pin[1]-t*length
                 pz=pin[2]+cos(a)*.04*sin(t*pi)+wave*cos(t*9+a)*t
                 r=radius*(.50+.49*sin(pi*t)**.6)*(1-.54*t)+.002
-                # Alisa's fuller cheeks need a bespoke clearance envelope.
-                # Keep the original face, hairstyle, tips, pigments and rig.
+                # Alisa only: follow the actual head ellipse rather than
+                # forcing the whole strand outside the maximum cheek width.
+                # Embed roots into the cap, follow the cheek surface, blend
+                # back to the original wave below the jaw.
                 if self.design.name=='Алиса' and mode=='waves':
                     y=py-self.height
-                    # Evaluate the widest part touched by this whole strand,
-                    # not just its centre. Head and hair can move independently.
-                    if -.209-r<y<.12:
-                        samples=[max(-.209,min(.213,y+dy*r)) for dy in (-1,-.5,0,.5,1)]
-                        side=max(profile(self.widths,h)[0] for h in samples)
-                        strength=ramp(-.209-r,-.18,y)*(1-ramp(.075,.12,y))
-                        if abs(sin(a))>.55 and cos(a)>-.55:
-                            target=side+r+.013
-                            px=(1 if sin(a)>0 else -1)*max(abs(px),abs(px)+(target-abs(px))*strength)
+                    if -.209<y<.12:
+                        rx,rz,z0=profile(self.widths,y)
+                        vx,vz=px,pz-z0
+                        distance=(vx*vx+vz*vz)**.5
+                        if distance>.001:
+                            dx,dz=vx/distance,vz/distance
+                            surface=1/((dx/rx)**2+(dz/rz)**2)**.5
+                            relief=self.face_depth(surface*dx,y,max(0,dz))*max(0,dz)
+                            target=surface+relief-.010+.021*ramp(0,.19,t)
+                            strength=ramp(-.209,-.155,y)
+                            shift=(target-distance)*strength if t<.14 else max(0,target-distance)*strength
+                            px+=dx*shift
+                            pz+=dz*shift
                 path.append(((px,py,pz),r))
             mesh.cord(path,blend(base,light,.28+.14*sin(a*2)),skin('Hair','Head',.69),sides=7,thickness=.69)
         if mode in ('bob','waves','straight','ringlets'):
