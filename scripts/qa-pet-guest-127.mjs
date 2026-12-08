@@ -9,7 +9,7 @@ try{
  const page=await browser.newPage({viewport:{width:880,height:780},deviceScaleFactor:1});
  page.on('console',m=>{if(m.text().startsWith('CARE127'))console.log(m.text());});const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+vite.httpServer.address().port+'/qa-pet-guest-127.html');
- await page.waitForFunction(()=>document.body.dataset.ready==='true',undefined,{timeout:90000});assert.equal(await page.locator('#frames img').count(),8);assert.deepEqual(errors,[]);
+ await page.waitForFunction(()=>document.body.dataset.ready==='true',undefined,{timeout:90000});assert.equal(await page.locator('#frames img').count(),11);assert.deepEqual(errors,[]);
  const file=out+'/guest-reactions.jpg';await page.screenshot({path:file,type:'jpeg',quality:85,fullPage:true});
  const b64=readFileSync(file).toString('base64');for(let i=0;i<b64.length;i+=6000)console.log('PET127_IMAGE '+i/6000+' '+b64.slice(i,i+6000));
  console.log('PET127_VISUAL_PASS');

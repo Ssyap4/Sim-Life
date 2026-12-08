@@ -103,3 +103,30 @@ test('guest cat call respects personality and needs and cannot be spammed',async
   assert.ok(!p.routine?.guestInterest);assert.equal(p.bond,pet.bond);assert.equal(p.happiness,pet.happiness);
  }
 });
+
+test('cat petting requires voluntary settled approach, completes once and cancels without reward',async()=>{
+ const {applyGuestCatPet,advanceGuestCatPet}=await import('../pets');
+ const {validGuestVisits,guestVisualPose}=await import('../../src/shared/guestVisits125');
+ for(const contact of CLOSE_CONTACT_IDS){
+  const {state:s,pet}=fixture('simba',contact),r=pet.routine!;
+  assert.equal(applyGuestCatPet(s,'vlad',contact,true).ok,false);
+  s.clock=clockAt(r.until-8);runPetRoutines(s,0,r.until-8,new Set<PetId>(['verdell']),()=>.99);
+  const before=structuredClone(s),result=applyGuestCatPet(s,'vlad',contact);
+  if(!['vanya','alisa','alinaMom'].includes(contact)){assert.equal(result.ok,false);continue;}
+  assert.ok(result.ok,contact+' '+(!result.ok?result.reason:''));
+  assert.deepEqual(s,before);const next=result.state,v=next.guestVisits!.items[0],m=v.catPet!,cat=next.pets.simba;
+  assert.ok(validGuestVisits(next.guestVisits));assert.equal(cat.routine!.guestCaller,contact);
+  assert.equal(guestVisualPose(v,m.petAt)!.seated,0);
+  assert.equal(applyGuestCatPet(next,'vlad',contact).ok,false);
+  const nav=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR);
+  let from=cat.routine!.route.from;for(const p of cat.routine!.route.path){assert.ok(segmentIsClear(from,p,nav.obstacles,nav.floor));from=p;}
+  assert.deepEqual(from,m.dogPoint);
+  const h=cat.happiness,b=cat.bond;
+  const cancelled=structuredClone(next);advanceGuestCatPet(cancelled,m.petAt,new Set<PetId>(['simba']));assert.equal(cancelled.guestVisits!.items[0].catPet!.status,'cancelled');assert.equal(cancelled.pets.simba.bond,b);
+  const dir=mkdtempSync(join(tmpdir(),'cat-petting127-'));try{const f=openServerFiles(dir);f.save(next);assert.deepEqual(f.load().guestVisits,next.guestVisits);assert.equal(f.load().pets.simba.routine?.guestCaller,contact);}finally{rmSync(dir,{recursive:true,force:true});}
+  next.clock=clockAt(m.petAt+5);runPetRoutines(next,0,m.petAt+5,new Set<PetId>(['verdell']),()=>.99);advanceGuestCatPet(next,m.petAt+5,new Set());assert.equal(m.status,'done');assert.equal(cat.happiness,h+7);assert.equal(cat.bond,b+4);
+  advanceGuestCatPet(next,m.petAt+6,new Set());assert.equal(cat.bond,b+4);
+  assert.equal(next.money,s.money);assert.deepEqual(next.petFood,s.petFood);
+  next.clock=clockAt(m.endAt);advanceGuestVisits(next,['vlad','alina']);assert.equal(v.catPet,undefined);assert.equal(guestVisualPose(v,m.endAt)!.seated,1);
+ }
+});

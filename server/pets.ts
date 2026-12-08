@@ -1,5 +1,5 @@
 import {guestSeat,guestStation,guestDrinking,guestEating,guestVisits,guestDogTreatReady,planGuestDogMeet,guestDogMeetReturnDuration,guestDogCareReady,GUEST_DOG_CARE_MINUTES,guestAwayFromSeat,guestDogFeedReady,planGuestDogFeed,guestDogBathReady,planGuestDogBath,GUEST_DOG_BATH_MINUTES} from '../src/shared/guestVisits125';
-import {isGuestPetEvent,petGuestTarget,guestPetStyle,guestCatCallReady} from '../src/shared/petGuest127';
+import {isGuestPetEvent,petGuestTarget,guestPetStyle,guestCatCallReady,guestCatPetReady} from '../src/shared/petGuest127';
 import {guestDogCareDenial} from '../src/shared/closeContacts125';
 import {consumeResortPetPortion} from '../src/shared/resort';
 import {petAway} from '../src/shared/grooming';
@@ -95,7 +95,7 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   if(!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Гость и Верделл должны быть дома'};
   if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
   if(guestStation(v)==='sofa')return {ok:false,reason:'Сначала перейдите с гостем на веранду или в перголу'};
-  if(source.pets.verdell.routine?.guestCaller||guestVisits(source).items.some(g=>g.dogMeet&&at<g.dogMeet.endAt||g.dogBath?.status==='pending'||g.dogFeed?.status==='pending')||v.media||v.hookah||v.dice?.status==='playing'||guestAwayFromSeat(v,at))return {ok:false,reason:'Гость или Верделл сейчас занят'};
+  if(source.pets.verdell.routine?.guestCaller||guestVisits(source).items.some(g=>g.catPet&&at<g.catPet.endAt||g.dogMeet&&at<g.dogMeet.endAt||g.dogBath?.status==='pending'||g.dogFeed?.status==='pending')||v.media||v.hookah||v.dice?.status==='playing'||guestAwayFromSeat(v,at))return {ok:false,reason:'Гость или Верделл сейчас занят'};
   if(v.dogCalledAt!==undefined)return {ok:false,reason:'Этот гость уже звал Верделла'};
   if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Гость ещё не закончил угощение'};
   const denial=guestDogCareDenial(source,v.contact,'pet',true);if(denial)return {ok:false,reason:denial};
@@ -431,7 +431,7 @@ export function runPetRoutines(state: GameState, minutes: number, now: number,
     const invalidRoll=previous?.event==='yardRoll'&&(['rain','storm','snow'].includes(weatherAt(state.clock).kind)||!previous.goal||!pointIsClear(previous.goal,petNavigationGeometry(placeObstacles('home',state.furnishing,undefined,state.garden?.installed),HOME_FLOOR).obstacles,HOME_FLOOR));
     const guestTarget=previous?.guestInterest?petGuestTarget(state,previous.guestInterest,now):undefined;
     const invalidGuest=isGuestPetEvent(previous?.event)&&(!guestTarget||!previous?.goal||Math.hypot(previous.goal.x-guestTarget.x,previous.goal.z-guestTarget.z)>3.4||pet.satiety<=40||pet.energy<=63||pet.bladder<=63);
-    const invalidGuestCall=!!previous?.guestCaller&&previous.kind==='come'&&(pet.satiety<20||pet.energy<15||pet.bladder<18||!state.guestVisits?.items.some(v=>v.contact===previous.guestCaller&&v.phase==='visiting'&&v.dogCalledAt===previous.startedAt&&now<v.endAt));
+    const invalidGuestCall=!!previous?.guestCaller&&previous.kind==='come'&&(pet.satiety<20||pet.energy<15||pet.bladder<18||!state.guestVisits?.items.some(v=>v.contact===previous.guestCaller&&v.phase==='visiting'&&(id==='simba'?v.catPet?.startAt===previous.startedAt&&v.catPet.status!=='cancelled'&&now<v.catPet.returnAt:v.dogCalledAt===previous.startedAt)&&now<v.endAt));
     const invalidEvent=invalidGuestCall||invalidGuest||invalidRoll||invalidHousehold||invalidFriend||previous?.kind==='event'&&eventTargetsOwner(previous.event)&&
       (state.world.places[eventOwner]!=='home'||!previous.goal||!eventPoint||
        previous.event==='invitePlay'&&(!context.availableOwners?.has(eventOwner)||state.characters[eventOwner].pose!=='idle')||
@@ -810,6 +810,30 @@ export function applyGuestCatCall(source:GameState,role:CharacterId,contact:unkn
   return {ok:true,state:next,message:event==='guestGreet'?'Симба решил подойти к гостю':'Симба решил понаблюдать за гостем издалека'};
  }
  return {ok:false,reason:'Симба пока остаётся на своём месте'};
+}
+
+export function applyGuestCatPet(source:GameState,role:CharacterId,contact:unknown,busy=false):PetResult{
+ const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
+ if(!v||busy||petAway(source,'simba')||source.world.places[role]!=='home'||!guestCatPetReady(source,v.contact,at))return {ok:false,reason:'Симба пока не хочет, чтобы его гладили'};
+ const next=structuredClone(source),visit=guestVisits(next).items.find(g=>g.contact===v.contact)!,cat=next.pets.simba;
+ pausePetRoutine(next,'simba',at);const meet=planGuestDogMeet(next,visit,at);if(!meet)return {ok:false,reason:'Нет свободного места'};
+ const person=meet.route.path.at(-1)!,goal={x:person.x,z:person.z+.60},nav=petNavigationGeometry(placeObstacles('home',next.furnishing,undefined,next.garden?.installed),HOME_FLOOR),dog=next.pets.verdell;
+ if(!pointIsClear(goal,nav.obstacles,nav.floor)||Math.hypot(goal.x-(dog.routine?.goal??dog.position).x,goal.z-(dog.routine?.goal??dog.position).z)<.85||(['vlad','alina'] as const).some(r=>next.world.places[r]==='home'&&Math.hypot(goal.x-next.characters[r].x,goal.z-next.characters[r].z)<.85))return {ok:false,reason:'Место занято'};
+ const route=planPetRoute(cat.position,goal,nav);if(!route||!arrivesAt(route,goal)||route.path.length>60||routeLength(route)>10)return {ok:false,reason:'Нет безопасного пути'};
+ const petAt=Math.max(meet.arriveAt,at+Math.ceil(routeLength(route)*GAME_MINUTES_PER_REAL_SECOND/PET_SPEED.simba))+1,returnAt=petAt+7,endAt=returnAt+guestDogMeetReturnDuration(meet);
+ if(endAt>=visit.endAt)return {ok:false,reason:'Гость скоро уходит'};
+ visit.catPetted=true;visit.catPet={...meet,dogPoint:goal,petAt,returnAt,endAt,status:'pending'};
+ cat.routine={kind:'come',target:0,startedAt:at,until:returnAt,goal,route,guestCaller:visit.contact};next.revision++;
+ return {ok:true,state:next,message:'Гость подходит погладить Симбу'};
+}
+export function advanceGuestCatPet(s:GameState,now:number,occupied:ReadonlySet<PetId>){
+ for(const v of guestVisits(s).items){const m=v.catPet;if(!m||m.status!=='pending')continue;
+ const cat=s.pets.simba,r=cat.routine;
+ if(v.phase!=='visiting'||occupied.has('simba')||petAway(s,'simba')||r?.guestCaller!==v.contact||r.startedAt!==m.startAt||cat.satiety<40||cat.energy<50||cat.bladder<55||now>=m.returnAt){m.status='cancelled';if(r?.guestCaller===v.contact&&r.startedAt===m.startAt)pausePetRoutine(s,'simba',now);continue;}
+ if(now<m.petAt+5)continue;
+ if(Math.hypot(cat.position.x-m.dogPoint.x,cat.position.z-m.dogPoint.z)>.10){m.status='cancelled';continue;}
+ cat.happiness=clamp(cat.happiness+7);cat.bond=clamp(cat.bond+4);m.status='done';
+ }
 }
 
 /** Manual owner-operated toys use real, obstacle-checked ground targets. */

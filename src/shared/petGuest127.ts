@@ -27,3 +27,8 @@ export function guestCatCallReady(s:GameState,contact:CloseContactId,at:number){
  if(!v||!petGuestTarget(s,{contact,arrival:v.firstArrival??v.arriveAt},at))return false;
  return cat.satiety>=55&&cat.energy>=65&&cat.bladder>=70&&at-(cat.lastEventAt??-180)>=90&&(!cat.routine||cat.routine.kind==='wander')&&!cat.furnitureYield;
 }
+
+export function guestCatPetReady(s:GameState,contact:CloseContactId,at:number){
+ const cat=s.pets.simba,v=s.guestVisits?.items.find(v=>v.contact===contact),r=cat.routine;
+ return !!v&&!v.catPetted&&guestStation(v)!=='sofa'&&GUEST_PET_STYLE[contact].cat==='near'&&!!r?.goal&&r.event==='guestGreet'&&r.guestInterest?.contact===contact&&Math.hypot(cat.position.x-r.goal.x,cat.position.z-r.goal.z)<.10&&r.until>at&&cat.satiety>=55&&cat.energy>=65&&cat.bladder>=70&&!!petGuestTarget(s,r.guestInterest,at)&&!s.guestVisits?.items.some(g=>g.catPet&&at<g.catPet.endAt||g.dogMeet&&at<g.dogMeet.endAt||g.dogBath?.status==='pending'||g.dogFeed?.status==='pending');
+}

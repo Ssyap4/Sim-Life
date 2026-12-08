@@ -340,7 +340,7 @@ export class PetActor {
   }
 
   lookAtOwner(point:FloorPoint|undefined):void{this.ownerLook=point;}
-  faceGuestCare(yaw:number):void{if(this.id==='verdell'&&this.routine==='come'&&!this.route.length)this.facing=yaw;}
+  faceGuestCare(yaw:number):void{if(this.routine==='come'&&!this.route.length)this.facing=yaw;}
   endOwnerReaction(role:'vlad'|'alina'):void{
     if(this.reactionOwner!==role)return;
     this.reactionOwner=undefined;

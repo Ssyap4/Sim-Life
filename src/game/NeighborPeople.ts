@@ -199,7 +199,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number}):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number}):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -251,12 +251,14 @@ export class NeighborPeople {
         entry.mounted.userData.guestDiceRolling=rolling;
         const bathing=!!contacts?.bath&&guestDogBathWashing(visit,gameMinute);
         const feeding=visit.dogFeed?.status==='pending'&&gameMinute>=visit.dogFeed.arriveAt&&gameMinute<visit.dogFeed.arriveAt+3;
+        const catPet=visit.catPet,catting=contacts?.catContact===visit.contact&&catPet?.status==="pending"&&gameMinute>=catPet.petAt&&gameMinute<catPet.petAt+5;
         const careKind=treating?'treat':care;
         let handGap:number|undefined;
         const activeTask=treating?visit.dogTreat:care?visit.dogCare?.[care]:feeding?{startAt:visit.dogFeed!.arriveAt,until:visit.dogFeed!.arriveAt+3}:bathing?{startAt:visit.dogBath!.washAt,until:visit.dogBath!.returnAt-2}:undefined;
         const weight=activeTask?THREE.MathUtils.smoothstep(Math.min(gameMinute-activeTask.startAt,activeTask.until-gameMinute),0,.45):0;
         const live=careKind==='treat'?contacts?.muzzle:contacts?.coat;
         if(careKind&&live&&visit.dogMeet&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,live,careKind,gameMinute/GAME_MINUTES_PER_REAL_SECOND,weight);
+        if(catting&&contacts?.catCoat&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,contacts.catCoat,"pet",gameMinute/GAME_MINUTES_PER_REAL_SECOND,THREE.MathUtils.smoothstep(Math.min(gameMinute-catPet!.petAt,catPet!.petAt+5-gameMinute),0,.45));
         if(feeding&&contacts?.bowl&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,contacts.bowl,'feed',gameMinute/GAME_MINUTES_PER_REAL_SECOND,weight);
         if(bathing&&contacts?.bath&&pose.seated<.01&&!pose.moving)handGap=this.crouchForDog(rig,contacts.bath,'bath',gameMinute/GAME_MINUTES_PER_REAL_SECOND,weight,contacts.bathLeft);
         entry.mounted.userData.guestBathing=bathing;

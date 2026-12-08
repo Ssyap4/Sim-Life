@@ -9,7 +9,7 @@ import {applyGuestVisit,advanceGuestVisits} from './src/shared/guestVisits125.ts
 import {petGuestTarget} from './src/shared/petGuest127.ts';
 import {PET_ROAM,PET_SPEED} from './src/shared/pets.ts';
 import {clockAt} from './src/shared/life.ts';
-import {runPetRoutines,applyGuestDogCall,applyGuestDogCare,applyGuestDogTreat} from './server/pets.ts';
+import {runPetRoutines,applyGuestDogCall,applyGuestDogCare,applyGuestDogTreat,applyGuestCatPet} from './server/pets.ts';
 const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});renderer.setSize(420,300);
 const scene=new THREE.Scene();scene.background=new THREE.Color(0xdce9e0);
 scene.add(new THREE.HemisphereLight(0xfff7e2,0x82919c,2.1));const sun=new THREE.DirectionalLight(0xffffff,2.2);sun.position.set(-2,3,4);scene.add(sun);
@@ -56,6 +56,30 @@ for(const [contact,action] of [['kuzya','pet'],['alisa','pet'],['vanya','treat']
  camera.position.copy(mid).add(new THREE.Vector3(-3.8,1.9,2.4));camera.lookAt(mid);renderer.render(scene,camera);
  const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=contact+' · '+action+' · gap '+info.handGap.toFixed(3)+' m';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();dog.root.removeFromParent();
 }
+
+for(const contact of ['alisa','alinaMom','vanya']){
+ const base=initialState();base.clock.minute=600;const invite=applyGuestVisit(base,contact==='vanya'?'vlad':'alina',{type:'guest_invite',contact});if(!invite.ok)throw Error(invite.reason);
+ const source=invite.state,v0=source.guestVisits.items[0],at=v0.arriveAt+3;source.clock=clockAt(at);advanceGuestVisits(source,['vlad','alina']);
+ const target=petGuestTarget(source,{contact,arrival:v0.firstArrival??v0.arriveAt},at);let fixture;
+ for(const position of [...PET_ROAM].sort((a,b)=>Math.hypot(a.x-target.x,a.z-target.z)-Math.hypot(b.x-target.x,b.z-target.z))){
+  const s=structuredClone(source),p=s.pets.simba;Object.assign(p,{position:{...position},satiety:95,energy:95,bladder:95,happiness:60,bond:65});
+  runPetRoutines(s,0,at,new Set(['verdell']),()=>.01,undefined,new Map(),{availableOwners:new Set()});if(p.routine?.guestInterest){fixture=s;break;}
+ }
+ if(!fixture)throw Error('No cat fixture '+contact);
+ const settleAt=fixture.pets.simba.routine.until-8;fixture.clock=clockAt(settleAt);runPetRoutines(fixture,0,settleAt,new Set(['verdell']),()=>.99);
+ const result=applyGuestCatPet(fixture,'vlad',contact);if(!result.ok)throw Error(result.reason);
+ const v=result.state.guestVisits.items[0],m=v.catPet,r=result.state.pets.simba.routine,goal=r.goal;
+ const cat=new PetActor('simba',await loadSimbaRig());scene.add(cat.root);cat.root.position.set(goal.x,0,goal.z);cat.followRoute([],'come',-Math.PI/2);cat.faceGuestCare(-Math.PI/2);
+ for(let i=0;i<120;i++)cat.update(1/60);
+ const point=cat.coatContact(new THREE.Vector3(),0),contacts={catContact:contact,catCoat:point};
+ people.updateGuests(m.petAt+2,[v],contacts);for(let i=0;i<200&&!people.guestTelemetry([v])[0].loaded;i++){await new Promise(r=>setTimeout(r,50));people.updateGuests(m.petAt+2,[v],contacts);}
+ people.updateGuests(m.petAt+2,[v],contacts);const info=people.guestTelemetry([v])[0];
+ if(!info.loaded||!Number.isFinite(info.handGap))throw Error('Missing cat care contact '+contact);
+ console.log('CARE127',contact,'catPet',info.handGap,info.footHeights);
+ const person=m.route.path.at(-1),mid=new THREE.Vector3((goal.x+person.x)/2,.40,(goal.z+person.z)/2);camera.position.copy(mid).add(new THREE.Vector3(-3.8,1.9,2.4));camera.lookAt(mid);renderer.render(scene,camera);
+ const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);const label=document.createElement('small');label.textContent=contact+' · catPet · gap '+info.handGap.toFixed(3)+' m';tile.append(label);document.querySelector('#frames').append(tile);await img.decode();cat.root.removeFromParent();
+}
 document.body.dataset.ready='true';
+
 
 </script></body></html>
