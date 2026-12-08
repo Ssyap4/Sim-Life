@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState,type CharacterId,type GameState} from '../../src/shared/protocol';
 import {applyWorld} from '../locations';
-import {advancePub,pubSeated,pubResidentSeat,validPub} from '../../src/shared/pubService129';
+import {advancePub,pubSeated,pubResidentSeat,validPub,pubPresentGuests,pubGuestPose} from '../../src/shared/pubService129';
 import {PUB_BEERS,PUB_FOOD} from '../../src/shared/pub129';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {openServerFiles} from '../storage';
@@ -46,4 +46,21 @@ test('remote and closed venue seating rejected; invalid state fields rejected',(
  let a=seated();a.clock.minute=200;assert.equal(applyWorld(a,'vlad',{type:'pub_order',item:'water',confirmedPrice:180,sequence:a.world.sequence.vlad}).ok,false);
  const bad=structuredClone(a.pub!);bad.seats.vlad!.seat=99;assert.equal(validPub(bad),false);
  assert.ok(gameMinutes(a.clock)>=0);
+});
+
+test('six-person party: four independent friends arrive, talk during meals and leave without cross-role charges',()=>{
+ let s=seated(),money=s.money;
+ for(const [role,id] of [['vlad','kuzya'],['alina','alisa'],['vlad','vityok'],['alina','sonya']] as const)s=apply(s,role,{type:'pub_invite',contact:id});
+ const guests=s.pub!.guests!;assert.equal(guests.length,4);assert.equal(new Set(guests.map(g=>g.seat)).size,4);assert.ok(validPub(s.pub));assert.equal(s.money,money);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_invite',contact:'vanya',sequence:s.world.sequence.vlad}).ok,false);
+ assert.equal(applyWorld(s,'alina',{type:'pub_dismiss',contact:'kuzya',sequence:s.world.sequence.alina}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{type:'pub_talk',topic:'group_life',sequence:s.world.sequence.vlad}).ok,false);
+ s.clock=clockAt(Math.max(...guests.map(g=>g.arriveAt))+2);advancePub(s,['vlad','alina']);
+ assert.equal(pubPresentGuests(s,'pub-company-left').length,4);for(const g of guests)assert.equal(pubGuestPose(g,gameMinutes(s.clock))?.seated,1);
+ s=apply(s,'vlad',{type:'pub_order',item:'burger',confirmedPrice:PUB_FOOD.burger.price});
+ const o=s.pub!.seats.vlad!.orders[0];s.clock=clockAt(o.readyAt);s=apply(s,'vlad',{type:'pub_consume',id:o.id});
+ const orders=structuredClone(s.pub!.seats.vlad!.orders),balance=s.money;
+ s=apply(s,'vlad',{type:'pub_talk',topic:'group_life'});assert.equal(s.pub!.talks!.at(-1)!.replies.length,4);assert.deepEqual(s.pub!.seats.vlad!.orders,orders);assert.equal(s.money,balance);
+ assert.ok(validPub(s.pub));const dir=mkdtempSync(join(tmpdir(),'pub-party129-'));try{const f=openServerFiles(dir);f.save(s);assert.deepEqual(f.load().pub,s.pub);}finally{rmSync(dir,{recursive:true,force:true});}
+ s=apply(s,'vlad',{type:'pub_dismiss',contact:'kuzya'});const leaving=s.pub!.guests!.find(g=>g.contact==='kuzya')!;assert.ok(leaving.leaving);assert.ok(validPub(s.pub));s.clock=clockAt(leaving.arriveAt);advancePub(s,['vlad','alina']);assert.equal(s.pub!.guests!.length,3);
 });

@@ -1,4 +1,6 @@
-import {pubSeated,pubOrderDenial,pubOpen,type PubMenuId} from './shared/pubService129';
+import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
+import {GROUP_TOPICS} from './shared/contactGroup128';
+import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,type PubMenuId} from './shared/pubService129';
 import {PUB_BEERS,PUB_FOOD,PUB_WATER,PUB_TABLES,isPubTable,pubItem} from './shared/pub129';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import {GROVE_GOODS,MUSHROOMS,MUSHROOM_IDS,emptyGrove,grovePurchaseDenial,groveRecipeDenial,type GroveGood} from './shared/lakeGrove';
@@ -1295,6 +1297,10 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(element('small','',other?.table===visit.table?'Влад и Алина за одним столом':'Официант: Добро пожаловать!'));
         for(const o of visit.orders){const item=pubItem(o.item)!;const row=element('div','salon-case');row.append(element('strong','',item.name),element('small','',o.until!==undefined?'За столом · осталось '+Math.max(0,o.until-atPub)+' мин':o.readyAt>atPub?'Готовится · '+(o.readyAt-atPub)+' мин':'Подано к столу'));
           if(o.startedAt===undefined){const b=button('ml' in item?'Выпить':'Поесть',()=>transaction({type:'pub_consume',id:o.id,sequence:seq}),pending!==null||o.readyAt>atPub||visit.orders.some(x=>x.startedAt!==undefined));b.dataset.pubConsume=String(o.id);row.append(b);}options.append(row);}
+        const party=element('details','salon-case');party.dataset.locationSection='pub-party';party.open=openSections.has(station.id+':pub-party');party.append(element('summary','','Компания за столом'));
+        for(const g of (place.pub?.guests??[]).filter(g=>g.table===visit.table)){party.append(element('strong','',contactProfile(g.contact).name+' · '+(g.leaving?'Уходит':atPub<g.arriveAt?'Придёт через '+(g.arriveAt-atPub)+' мин':'За столом')));if(g.host===role&&!g.leaving)party.append(button('Завершить встречу',()=>transaction({type:'pub_dismiss',contact:g.contact,sequence:seq}),pending!==null));}
+        for(const id of CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle===role)){const reason=pubInviteDenial(place,role,id);if(!reason){const b=button('Пригласить: '+contactProfile(id).name,()=>transaction({type:'pub_invite',contact:id,sequence:seq}),pending!==null);b.dataset.pubInvite=id;party.append(b);}}options.append(party);
+        const guests=pubPresentGuests(place,visit.table);if(guests.length){const talk=element('details','salon-case');talk.dataset.locationSection='pub-talk';talk.open=openSections.has(station.id+':pub-talk');talk.append(element('summary','','Общение за столом'));for(const topic of GROUP_TOPICS){const b=button(topic.question,()=>transaction({type:'pub_talk',topic:topic.id,sequence:seq}),pending!==null);b.dataset.pubTalk=topic.id;talk.append(b);}const last=(place.pub?.talks??[]).filter(t=>t.table===visit.table&&t.at>=visit.since).at(-1);if(last){talk.append(element('strong','',last.question));for(const r of last.replies)talk.append(element('small','',contactProfile(r.contact).name+': '+r.text));}options.append(talk);}
         if(pubLeaveConfirm){options.append(element('small','','Незаконченные блюда и напитки останутся в пабе, возврата оплаты нет.'),button('Подтвердить уход',()=>{pubLeaveConfirm=false;transaction({type:'pub_leave',sequence:seq,confirmed:true});},pending!==null),button('Остаться',()=>{pubLeaveConfirm=false;draw();}));}
         else options.append(button('Встать из-за стола',()=>{if(visit.orders.length){pubLeaveConfirm=true;draw();}else transaction({type:'pub_leave',sequence:seq});},pending!==null));
       }

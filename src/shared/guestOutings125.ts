@@ -71,6 +71,7 @@ export function advanceGuestOuting(s:GameState,online:readonly CharacterId[]){co
 export function applyGuestOuting(source:GameState,role:CharacterId,c:Record<string,unknown>){
  if(!isCloseContactId(c.contact))return {ok:false as const,reason:'Неизвестный контакт'};
  const s=structuredClone(source),at=gameMinutes(s.clock),id=c.contact;
+ if(c.type==='guest_outing_invite'&&s.pub?.guests?.some(g=>g.contact===id))return {ok:false as const,reason:'Друг уже в пабе'};
  s.guestVisits??={version:1,items:[]};
  if(c.type==='guest_outing_move'){const o=s.guestVisits.outing;if(!o||o.contact!==id||typeof c.station!=='string'||!outingMoveReady(s,role,c.station))return {ok:false as const,reason:'Сначала сядьте рядом. Проверьте свободное место и время'};const r=route(o.place,outingSeat(o).approach,outingSeat(o,c.station).approach);if(!r||at+duration(r)+5>=o.endAt)return {ok:false as const,reason:'Нет свободного маршрута или времени'};o.transferFrom=o.station;o.station=c.station;o.route=r;o.phase='walking';o.startAt=at;o.arriveAt=at+duration(r)+1;o.rise=o.place==='venue'||o.transferFrom==='park-badminton'?undefined:true;delete o.metAt;delete o.relaxSince;}
  else if(c.type==='guest_outing_extend'){const o=s.guestVisits.outing;if(!o||o.contact!==id||!outingCanExtend(s,role))return {ok:false as const,reason:'Сейчас продлить встречу нельзя'};o.endAt+=OUTING_EXTENSION_MINUTES;o.extensionMinutes=(o.extensionMinutes??0)+OUTING_EXTENSION_MINUTES;}
