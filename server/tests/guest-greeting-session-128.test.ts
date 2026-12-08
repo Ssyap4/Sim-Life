@@ -22,11 +22,11 @@ test('greeting is a routed home session with an authenticated arrival gate and o
    assert.ok(usesHomeSession(plan.command));assert.equal(evaluateTask(state,role,plan.command).ok,false);
    assert.equal(sessions.start([other],plan,sockets[other]),undefined);
    assert.ok(sessions.start([role],plan,sockets[role]));
-   const p=packets.findLast(p=>p.type==='task_started');assert.ok(p?.type==='task_started'&&p.home?.greeting&&p.arrivalGroup!==undefined);
+   const p=[...packets].reverse().find(p=>p.type==='task_started');assert.ok(p?.type==='task_started'&&p.home?.greeting&&p.arrivalGroup!==undefined);
    assert.equal(state.guestVisits!.items[0].greeting,undefined);assert.deepEqual(state.closeContacts,before.closeContacts);
    sessions.confirmArrival(role,sockets[other],p.taskId,p.arrivalGroup);assert.equal(state.guestVisits!.items[0].greeting,undefined);
    sessions.confirmArrival(role,sockets[role],p.taskId,p.arrivalGroup);
-   const g=state.guestVisits!.items[0].greeting;assert.ok(g);assert.equal(g.taskId,p.taskId);
+   const g:import('../../src/shared/guestGreeting128').GuestGreetingRun|undefined=structuredClone(state.guestVisits!.items[0]).greeting;assert.ok(g);assert.equal(g.taskId,p.taskId);
    assert.ok(packets.some(p=>p.type==='task_active'));assert.deepEqual(state.closeContacts,before.closeContacts);
    state.clock=clockAt(g.endAt);advanceGuestVisits(state,[role]);
    advance(p.durationMs+10);
