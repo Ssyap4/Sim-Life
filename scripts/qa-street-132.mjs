@@ -27,11 +27,11 @@ try{
    if(place==='pub'||place==='district'){s.world.carDriver='vlad';s.world.miniDriver='alina';s.world.carParkedAt='pub';s.world.miniParkedAt='pub';}
    openServerFiles(dir).save(s);server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:350}});
    const errors=[];p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
-   await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
-   await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:60000});
+   await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'commit',timeout:120000});
+   await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').evaluate(e=>e.click());await p.locator('.enter-button').evaluate(e=>e.click());await p.locator('#auth').waitFor({state:'hidden',timeout:60000});
    await p.waitForFunction(place=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place===place,place,{timeout:60000});
    await p.waitForTimeout(1000);const label=place+'-'+minute;for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
-   await p.screenshot({path:join(out,label+'-default.jpg'),type:'jpeg',quality:92});
+   await p.screenshot({path:join(out,label+'-default.jpg'),type:'jpeg',quality:92,timeout:90000});
    await p.locator('#game-canvas').evaluate(e=>e.dataset.wallView='townscape-overview');await p.waitForTimeout(800);
    await p.screenshot({path:join(out,label+'-overview.jpg'),type:'jpeg',quality:92});
    if(place==='pub'||place==='district'){await p.locator('#game-canvas').evaluate(e=>e.dataset.wallView='street132');await p.waitForTimeout(1000);await p.screenshot({path:join(out,label+'-parking.jpg'),type:'jpeg',quality:92});}

@@ -1,6 +1,6 @@
 import {createRequire} from 'node:module';
 const {chromium}=createRequire(process.env.QA_PLAYWRIGHT_ROOT??import.meta.url)('playwright');
-import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
@@ -33,28 +33,29 @@ const out=process.env.QA_OUT??join(tmpdir(),'simourhome-bowling132');mkdirSync(o
 const dir=mkdtempSync(join(tmpdir(),'bowling132-'));let server,browser,peer,now=0;const pool=process.env.QA_GAME==='pool';const errors=[];
 try{
  const s=company(pool?'venue-billiards':'venue-bowling');if(pool){s.world.places.alina='venue';Object.assign(s.characters.alina,approachFor(stationById('venue','venue-billiards'),'alina'),{pose:'idle',energy:100});}s.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:4,lifeClock:{now:()=>now,tickMs:350}});
+ let packets=[];
+ if(pool){peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');peer.on('message',m=>packets.push(JSON.parse(m.toString())));await once(peer,'open');peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));for(let i=0;i<200&&!packets.some(p=>p.type==='ready');i++){const error=packets.find(p=>p.type==='error');if(error)throw Error(JSON.stringify(error));await new Promise(r=>setTimeout(r,100));}assert.ok(packets.some(p=>p.type==='ready'),'peer ready');console.log('QA_PEER_READY');}
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
- await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
+ await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.__qaSocket=undefined;window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync')){window.__qaSocket=this;this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}}};});
  await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'commit',timeout:120000});
  await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').evaluate(e=>e.click());await p.locator('.enter-button').evaluate(e=>e.click());await p.locator('#auth').waitFor({state:'hidden',timeout:120000});await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place==='venue',undefined,{timeout:120000});
  const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
- const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90,timeout:90000});};
- const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
+ const shot=async n=>{await dismiss();if(!n.startsWith('01-')){const active=files.load().guestVisits?.outing?.venueMatch;assert.ok(active,'Match ended before capture '+n);const data=await p.evaluate(()=>{const canvas=document.querySelector('#game-canvas');return {guests:canvas.dataset.guestQA,camera:canvas.dataset.cameraPose,actors:JSON.parse(canvas.dataset.yardQA||'{}').actors};});await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:92,timeout:90000,style:'body * {visibility:hidden!important} #game-canvas {visibility:visible!important}'});assert.equal(files.load().guestVisits?.outing?.venueMatch?.taskId,active.taskId,'Match ended during capture '+n);writeFileSync(join(out,n+'.json'),JSON.stringify({guests:data.guests,camera:data.camera,actors:data.actors},null,2));}else await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90,timeout:90000});};
+ const wait=async(fn,label)=>{for(let i=0;i<400;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
  const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;now+=Math.min(8,target-before)*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
- await dismiss();await p.locator('#phone-btn').evaluate(e=>e.click());await p.locator('[data-phone-search]').fill('Контакты');await p.locator('[data-phone-app=contacts]').evaluate(e=>e.click());await p.locator('[data-contact-id='+s.guestVisits.outing.contact+']').evaluate(e=>e.click());
+ console.log('QA_SCENE_READY');await dismiss();await p.locator('#phone-btn').evaluate(e=>e.click());await p.locator('[data-phone-search]').fill('Контакты');await p.locator('[data-phone-app=contacts]').evaluate(e=>e.click());await p.locator('[data-contact-id='+s.guestVisits.outing.contact+']').evaluate(e=>e.click());
  if(pool){
-  peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');const packets=[];peer.on('message',m=>packets.push(JSON.parse(m.toString())));await once(peer,'open');peer.send(JSON.stringify({type:'auth',role:'alina',code:files.access.alina}));await wait(()=>packets.some(p=>p.type==='ready'),'peer ready');
-  await p.locator('[data-bowling-company-offer]:enabled').evaluate(e=>e.click());await wait(()=>!!files.load().guestVisits?.bowlingOffer,'pool offer');await shot('01-pool-offer');
+  console.log('QA_CONTACT_READY');await shot('01-pool-offer');await p.locator('[data-bowling-company-offer]:enabled').evaluate(e=>e.click());await wait(()=>!!files.load().guestVisits?.bowlingOffer,'pool offer');
   const offer=files.load().guestVisits.bowlingOffer;assert.equal(offer.station,'venue-billiards');peer.send(JSON.stringify({type:'group_bowling_answer',createdAt:offer.createdAt,accept:true}));await wait(()=>packets.some(p=>p.type==='task_started'&&p.role==='alina'),'partner task');const task=packets.find(p=>p.type==='task_started'&&p.role==='alina');peer.send(JSON.stringify({type:'pair_arrival',taskId:task.taskId,group:-task.taskId}));
  }else{ await p.locator('[data-group-bowling]:enabled').evaluate(e=>e.click());await shot('01-confirm');await p.locator('[data-outing-hockey-confirm]:enabled').evaluate(e=>e.click());await p.locator('[data-phone-close]').waitFor({state:'hidden',timeout:60000}); }
- await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='vlad'),undefined,{timeout:60000});
- const snapshot=files.load(),match=snapshot.guestVisits.outing.venueMatch,group=pool?outingTeamPool(snapshot):outingGroupBowling(snapshot);assert.ok(match?.groupGuest&&group);assert.equal(snapshot.money,100000);
- await p.setViewportSize({width:650,height:600});await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');
- await advance(match.startedAt+11);
+ console.log('QA_TASK_REQUESTED');await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='vlad'),undefined,{timeout:60000});
+ console.log('QA_TASK_ACTIVE');const snapshot=files.load(),match=snapshot.guestVisits.outing.venueMatch,group=pool?outingTeamPool(snapshot):outingGroupBowling(snapshot);assert.ok(match?.groupGuest&&group);assert.equal(snapshot.money,100000);
+ await p.setViewportSize({width:820,height:650});await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');
+ await advance(match.startedAt+11);await p.waitForTimeout(1200);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').filter(v=>v.visible).length===2,undefined,{timeout:30000});await shot('02-company');
- if(pool){const seconds=GROUP_POOL_TRAVEL+Math.min(4,(GROUP_POOL_SECONDS-2*GROUP_POOL_TRAVEL)/group.shots.length*.45);await advance(match.startedAt+Math.ceil(seconds/2));await shot('03-pool-shot');console.log('POOL132_FRAME',JSON.stringify(teamPoolFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}else{const step=(GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL)/group.turns.length;
+ if(pool){const span=(GROUP_POOL_SECONDS-2*GROUP_POOL_TRAVEL)/group.shots.length;const seconds=GROUP_POOL_TRAVEL+span*.45;await advance(match.startedAt+Math.ceil(seconds/2));await shot('03-pool-shot');console.log('POOL132_FRAME',JSON.stringify(teamPoolFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}else{const step=(GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL)/group.turns.length;
  for(const id of group.players.slice(1)){const i=group.turns.findIndex(r=>r.player===id),seconds=GROUP_BOWL_TRAVEL+i*step+.15*step;await advance(match.startedAt+Math.floor(seconds/2));await shot('03-'+id.replace(':','-'));console.log('BOWLING132_FRAME',id,JSON.stringify(groupBowlingFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}
  }assert.deepEqual(errors,[]);console.log(pool?'POOL132_BROWSER_OK':'BOWLING132_BROWSER_OK');
 }finally{peer?.terminate();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

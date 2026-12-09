@@ -1,0 +1,53 @@
+name: Stage 132 visual QA
+on:
+  push:
+    branches: [feat/living-town-132]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: pool
+            game: pool
+            script: qa-group-bowling-132.mjs
+            places: venue
+          - id: bowling
+            game: bowling
+            script: qa-group-bowling-132.mjs
+            places: venue
+          - id: district
+            game: street
+            script: qa-street-132.mjs
+            places: district
+          - id: pub
+            game: street
+            script: qa-street-132.mjs
+            places: pub
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/${{ matrix.script }}
+        env:
+          QA_OUT: /tmp/simourhome-visual132
+          QA_GAME: ${{ matrix.game }}
+          QA_PLACES: ${{ matrix.places }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual132-${{ matrix.id }}
+          path: /tmp/simourhome-visual132
+          if-no-files-found: warn
+          retention-days: 7
