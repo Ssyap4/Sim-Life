@@ -7,31 +7,32 @@ import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
 import {applySocialPlan,advanceSocialPlan} from '../src/shared/socialPlans130.ts';
 import {clockAt,gameMinutes} from '../src/shared/life.ts';
-import {guestOutings,advanceGuestOuting,applyGuestOuting,outingGroupBowling} from '../src/shared/guestOutings125.ts';
+import {guestOutings,advanceGuestOuting,applyGuestOuting,outingGroupBowling,outingTeamPool} from '../src/shared/guestOutings125.ts';
 import {validGuestVisits} from '../src/shared/guestVisits125.ts';
 import {approachFor,stationById} from '../src/shared/locations.ts';
 import {groupBowlingFrame,GROUP_BOWL_TRAVEL,GROUP_BOWL_DURATION} from '../src/shared/groupBowling132.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
-import {openPhoneApp} from './qa-phone-navigation.mjs';
-function company(){
+import WebSocket from 'ws';
+import {once} from 'node:events';
+import {teamPoolFrame,GROUP_POOL_SECONDS,GROUP_POOL_TRAVEL} from '../src/shared/teamPool132.ts';
+function company(station='venue-bowling'){
  let s=initialState();s.clock.minute=900;s.money=100000;
  const p=applySocialPlan(s,'vlad',{type:'social_pub_plan',place:'venue',contacts:['kuzya','yura'],delay:30});assert.ok(p.ok);s=p.state;s.clock=clockAt(s.pubPlan.startAt);s.world.places.vlad='venue';advanceSocialPlan(s,['vlad']);
  const advance=()=>{s.clock=clockAt(Math.max(...guestOutings(s).map(g=>g.arriveAt))+2);advanceGuestOuting(s,['vlad']);};advance();
  const first=s.guestVisits.outing,second=s.guestVisits.secondOuting;
- if(second.station==='venue-bowling'){const r=applyGuestOuting(s,'vlad',{type:'guest_outing_switch',contact:second.contact});assert.ok(r.ok);s=r.state;}
- else if(first.station!=='venue-bowling'){const r=applyGuestOuting(s,'vlad',{type:'guest_outing_move',contact:first.contact,station:'venue-bowling'});assert.ok(r.ok);s=r.state;advance();}
- Object.assign(s.characters.vlad,approachFor(stationById('venue','venue-bowling'),'vlad'),{pose:'idle',energy:100});
+ if(second.station===station){const r=applyGuestOuting(s,'vlad',{type:'guest_outing_switch',contact:second.contact});assert.ok(r.ok);s=r.state;}
+ else if(first.station!==station){const r=applyGuestOuting(s,'vlad',{type:'guest_outing_move',contact:first.contact,station});assert.ok(r.ok);s=r.state;advance();}
+ Object.assign(s.characters.vlad,approachFor(stationById('venue',station),'vlad'),{pose:'idle',energy:100});
  for(const o of guestOutings(s))o.endAt=o.arriveAt+90;
  // A real extension is needed if the company has less than 78 minutes left.
  const b=s.guestVisits.secondOuting;const a=s.guestVisits.outing;if(Math.min(a.endAt,b.endAt)-gameMinutes(s.clock)<=78){a.endAt+=30;a.extensionMinutes=30;b.endAt+=30;b.extensionMinutes=30;}
  assert.ok(validGuestVisits(s.guestVisits));return s;
 }
-
 const out=process.env.QA_OUT??join(tmpdir(),'simourhome-bowling132');mkdirSync(out,{recursive:true});
-const dir=mkdtempSync(join(tmpdir(),'bowling132-'));let server,browser,now=0;const errors=[];
+const dir=mkdtempSync(join(tmpdir(),'bowling132-'));let server,browser,peer,now=0;const pool=process.env.QA_GAME==='pool';const errors=[];
 try{
- const s=company();s.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(s);
+ const s=company(pool?'venue-billiards':'venue-bowling');if(pool){s.world.places.alina='venue';Object.assign(s.characters.alina,approachFor(stationById('venue','venue-billiards'),'alina'),{pose:'idle',energy:100});}s.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
@@ -39,17 +40,21 @@ try{
  await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'commit',timeout:120000});
  await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').evaluate(e=>e.click());await p.locator('.enter-button').evaluate(e=>e.click());await p.locator('#auth').waitFor({state:'hidden',timeout:120000});await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place==='venue',undefined,{timeout:120000});
  const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
- const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
+ const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90,timeout:90000});};
  const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
  const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;now+=Math.min(8,target-before)*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
  await dismiss();await p.locator('#phone-btn').evaluate(e=>e.click());await p.locator('[data-phone-search]').fill('Контакты');await p.locator('[data-phone-app=contacts]').evaluate(e=>e.click());await p.locator('[data-contact-id='+s.guestVisits.outing.contact+']').evaluate(e=>e.click());
- await p.locator('[data-group-bowling]:enabled').evaluate(e=>e.click());await shot('01-confirm');await p.locator('[data-outing-hockey-confirm]:enabled').evaluate(e=>e.click());await p.locator('[data-phone-close]').waitFor({state:'hidden',timeout:60000});
+ if(pool){
+  peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');const packets=[];peer.on('message',m=>packets.push(JSON.parse(m.toString())));await once(peer,'open');peer.send(JSON.stringify({type:'auth',role:'alina',code:files.access.alina}));await wait(()=>packets.some(p=>p.type==='ready'),'peer ready');
+  await p.locator('[data-bowling-company-offer]:enabled').evaluate(e=>e.click());await wait(()=>!!files.load().guestVisits?.bowlingOffer,'pool offer');await shot('01-pool-offer');
+  const offer=files.load().guestVisits.bowlingOffer;assert.equal(offer.station,'venue-billiards');peer.send(JSON.stringify({type:'group_bowling_answer',createdAt:offer.createdAt,accept:true}));await wait(()=>packets.some(p=>p.type==='task_started'&&p.role==='alina'),'partner task');const task=packets.find(p=>p.type==='task_started'&&p.role==='alina');peer.send(JSON.stringify({type:'pair_arrival',taskId:task.taskId,group:-task.taskId}));
+ }else{ await p.locator('[data-group-bowling]:enabled').evaluate(e=>e.click());await shot('01-confirm');await p.locator('[data-outing-hockey-confirm]:enabled').evaluate(e=>e.click());await p.locator('[data-phone-close]').waitFor({state:'hidden',timeout:60000}); }
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='vlad'),undefined,{timeout:60000});
- const snapshot=files.load(),match=snapshot.guestVisits.outing.venueMatch,group=outingGroupBowling(snapshot);assert.ok(match?.groupGuest&&group);assert.equal(snapshot.money,100000);
- await p.setViewportSize({width:900,height:700});await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');
+ const snapshot=files.load(),match=snapshot.guestVisits.outing.venueMatch,group=pool?outingTeamPool(snapshot):outingGroupBowling(snapshot);assert.ok(match?.groupGuest&&group);assert.equal(snapshot.money,100000);
+ await p.setViewportSize({width:650,height:600});await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');
  await advance(match.startedAt+11);
  await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').filter(v=>v.visible).length===2,undefined,{timeout:30000});await shot('02-company');
- const step=(GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL)/group.turns.length;
+ if(pool){const seconds=GROUP_POOL_TRAVEL+Math.min(4,(GROUP_POOL_SECONDS-2*GROUP_POOL_TRAVEL)/group.shots.length*.45);await advance(match.startedAt+Math.ceil(seconds/2));await shot('03-pool-shot');console.log('POOL132_FRAME',JSON.stringify(teamPoolFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}else{const step=(GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL)/group.turns.length;
  for(const id of group.players.slice(1)){const i=group.turns.findIndex(r=>r.player===id),seconds=GROUP_BOWL_TRAVEL+i*step+.15*step;await advance(match.startedAt+Math.floor(seconds/2));await shot('03-'+id.replace(':','-'));console.log('BOWLING132_FRAME',id,JSON.stringify(groupBowlingFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}
- assert.deepEqual(errors,[]);console.log('BOWLING132_BROWSER_OK');
-}finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+ }assert.deepEqual(errors,[]);console.log(pool?'POOL132_BROWSER_OK':'BOWLING132_BROWSER_OK');
+}finally{peer?.terminate();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeTeamPool,teamPoolFrame,replayTeamPoolShot,GROUP_POOL_SECONDS} from '../../src/shared/teamPool132';
+import {makeTeamPool,teamPoolFrame,replayTeamPoolShot,TeamPoolReplay,poolWorldPoint,teamPoolHand,GROUP_POOL_TRAVEL,GROUP_POOL_SECONDS} from '../../src/shared/teamPool132';
 const players=['vlad','alina','guest:kuzya','guest:yura'] as const;
 test('doubles game is deterministic and gives each team two distinct players',()=>{
  const m=makeTeamPool(players,421);assert.deepEqual(m,makeTeamPool(players,421));assert.deepEqual(m.teams,[['vlad','guest:kuzya'],['alina','guest:yura']]);assert.ok(m.shots.length>0);
@@ -24,4 +24,28 @@ test('scoreboard never counts a shot before its result, and finishes with the sa
  const m=makeTeamPool(players,2026);let old=[0,0];
  for(let t=0;t<=GROUP_POOL_SECONDS;t+=.25){const f=teamPoolFrame(m,t);assert.ok(f.score.every((n,i)=>n>=old[i]));assert.ok(f.completed<=m.shots.length);assert.ok(!f.aiming||!f.moving);old=f.score;}
  assert.deepEqual(old,m.score);
+});
+
+test('incremental replay agrees with authoritative shot at arbitrary times, including backwards seek',()=>{
+ const m=makeTeamPool(players,42),r=new TeamPoolReplay();
+ for(const shot of m.shots.slice(0,4)){for(const fraction of [0,.15,.4,.7,.2,.9,1]){const n=Math.floor(shot.ticks*fraction);assert.deepEqual(r.frame(shot,n),n===0?shot.start:replayTeamPoolShot(shot,n));}}
+ assert.deepEqual(poolWorldPoint({x:.5,y:1}),{x:1.12,z:.64});
+});
+test('group travel is outside active shots and only current player takes the cue',()=>{
+ const m=makeTeamPool(players,7);assert.equal(teamPoolFrame(m,GROUP_POOL_TRAVEL-1).playing,false);assert.equal(teamPoolFrame(m,GROUP_POOL_SECONDS-GROUP_POOL_TRAVEL).playing,false);
+ const t=GROUP_POOL_TRAVEL+.1,frame=teamPoolFrame(m,t);assert.equal(players.filter(p=>teamPoolHand(m,t,p,{x:0,z:-1.355}).reach).length,1);assert.equal(teamPoolHand(m,t,frame.shot.player,{x:0,z:-1.355}).reach,true);
+});
+
+import {buildVenueStation,animateVenueStation} from '../../src/game/VenueArt';
+import {stationById} from '../../src/shared/locations';
+import {newConsoleMatch} from '../../src/shared/consoleCatalog';
+test('real scene table displays all ten simulated balls at physical coordinates',()=>{
+ const pool=makeTeamPool(players,99),table=buildVenueStation(stationById('venue','venue-billiards')!,[],[]);table.name='venueBilliards';
+ const moving=table.children[1],balls=moving.children;assert.equal(balls.length,10);
+ for(const t of [0,20,24,36,64,100,130,150]){
+  animateVenueStation(table,t,{game:'venueBilliards',match:newConsoleMatch(true,'vlad'),started:0,pool});
+  const f=teamPoolFrame(pool,t),expected=f.ticks===0?f.shot.start:replayTeamPoolShot(f.shot,f.ticks);
+  for(let i=0;i<10;i++){const pos=poolWorldPoint(expected[i]);assert.equal(balls[i].visible,!expected[i].out);assert.ok(Math.hypot(balls[i].position.x-pos.x,balls[i].position.z-pos.z)<1e-8);}
+ }
+ animateVenueStation(table,151);assert.equal(balls.filter(b=>b.visible).length,8);
 });

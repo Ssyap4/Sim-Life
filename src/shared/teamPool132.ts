@@ -1,6 +1,6 @@
 import {newPool,poolShot,stepPool,type PoolBall,type PoolMatch} from './manualPool';
 import type {BowlingParticipant} from './groupBowling132';
-export const GROUP_POOL_SECONDS=150;
+export const GROUP_POOL_SECONDS=150,GROUP_POOL_TRAVEL=20;
 export type PoolTeam=0|1;
 export type TeamPoolShot={player:BowlingParticipant;team:PoolTeam;angle:number;power:number;points:number;scratch:boolean;start:PoolBall[];end:PoolBall[];ticks:number};
 export type TeamPoolMatch={teams:[[BowlingParticipant,BowlingParticipant],[BowlingParticipant,BowlingParticipant]];shots:TeamPoolShot[];score:[number,number];winner:PoolTeam|null;finished:boolean};
@@ -34,10 +34,10 @@ export function makeTeamPool(players:readonly BowlingParticipant[],seed:number,m
  return {teams,shots,score,winner:score[0]===score[1]?null:score[0]>score[1]?0:1,finished:m.finished};
 }
 export function teamPoolFrame(match:TeamPoolMatch,seconds:number){
- const elapsed=Math.max(0,Math.min(GROUP_POOL_SECONDS,seconds)),span=GROUP_POOL_SECONDS/Math.max(1,match.shots.length),index=Math.min(match.shots.length-1,Math.floor(elapsed/span)),shot=match.shots[index],phase=elapsed===GROUP_POOL_SECONDS?1:(elapsed-index*span)/span;
- const completed=elapsed===GROUP_POOL_SECONDS?match.shots.length:index+(phase>=.92?1:0),score:[number,number]=[0,0];
+ const duration=GROUP_POOL_SECONDS-2*GROUP_POOL_TRAVEL,elapsed=Math.max(0,Math.min(duration,seconds-GROUP_POOL_TRAVEL)),span=duration/Math.max(1,match.shots.length),index=Math.min(match.shots.length-1,Math.floor(elapsed/span)),shot=match.shots[index],phase=elapsed===duration?1:(elapsed-index*span)/span,playing=seconds>=GROUP_POOL_TRAVEL&&seconds<GROUP_POOL_SECONDS-GROUP_POOL_TRAVEL;
+ const completed=elapsed===duration?match.shots.length:index+(phase>=.92?1:0),score:[number,number]=[0,0];
  for(const s of match.shots.slice(0,completed))score[s.team]+=s.points;
- return {shot,index,phase,completed,score,aiming:phase<.20,moving:phase>=.20&&phase<.92,ticks:shot?Math.floor(Math.max(0,Math.min(1,(phase-.20)/.72))*shot.ticks):0};
+ return {shot,index,phase,completed,score,playing,aiming:playing&&phase<.20,moving:playing&&phase>=.20&&phase<.92,ticks:shot?Math.floor(Math.max(0,Math.min(1,(phase-.20)/.72))*shot.ticks):0};
 }
 /** Reconstruct a shot at a simulation tick without guessing ball paths. */
 export function replayTeamPoolShot(shot:TeamPoolShot,ticks:number):PoolBall[]{
@@ -45,4 +45,24 @@ export function replayTeamPoolShot(shot:TeamPoolShot,ticks:number):PoolBall[]{
  poolShot(m,m.turn,{id:m.id,sequence:m.sequence,angle:shot.angle,power:shot.power});
  for(let i=0;i<Math.min(shot.ticks,Math.max(0,Math.floor(ticks)))&&m.moving;i++)stepPool(m);
  return m.balls;
+}
+
+// Convert the normalized physics table to the existing long-axis-X table.
+// The same mapping is used by the balls and the cue animation.
+export function poolWorldPoint(b:{x:number;y:number}){return {x:b.y*1.12,z:b.x*1.28};}
+export class TeamPoolReplay{
+ private shot?:TeamPoolShot;private match?:PoolMatch;private tick=0;
+ frame(shot:TeamPoolShot,ticks:number):PoolBall[]{
+  const wanted=Math.max(0,Math.min(shot.ticks,Math.floor(ticks)));
+  if(wanted===0)return shot.start;if(wanted===shot.ticks)return shot.end;
+  if(this.shot!==shot||!this.match||wanted<this.tick){this.shot=shot;this.match=newPool(0,shot.team===0?'vlad':'alina');this.match.balls=shot.start.map(b=>({...b}));poolShot(this.match,this.match.turn,{id:0,sequence:0,angle:shot.angle,power:shot.power});this.tick=0;}
+  while(this.tick<wanted&&this.match.moving){stepPool(this.match);this.tick++;}
+  return this.match.balls;
+ }
+}
+export function teamPoolHand(match:TeamPoolMatch,seconds:number,id:BowlingParticipant,anchor:{x:number;z:number}){
+ const frame=teamPoolFrame(match,seconds),shot=frame.shot,cue=poolWorldPoint(shot.start[0]);
+ // Reach toward the cue ball from the participant's side, with a bounded extension.
+ const dx=cue.x-anchor.x,dz=cue.z-anchor.z,len=Math.hypot(dx,dz)||1,reach=Math.min(1.0,len),pull=.12*(1-frame.phase/.20);
+ return {x:anchor.x+dx/len*(reach-Math.max(0,pull)),y:1.02,z:anchor.z+dz/len*(reach-Math.max(0,pull)),reach:frame.aiming&&shot.player===id};
 }

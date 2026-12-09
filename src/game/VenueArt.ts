@@ -6,9 +6,10 @@ import {stopUfcHighlight} from './UfcHighlights';
 import {VENUE_GAMES,venueWinner,venueScoreAt,bowlingHit,hockeyPad,type VenueGame} from '../shared/venue';
 import type {ConsoleMatch} from '../shared/consoleCatalog';
 import {groupBowlingFrame,groupBowlingLiveScores,type GroupBowling} from '../shared/groupBowling132';
+import {TeamPoolReplay,teamPoolFrame,poolWorldPoint,type TeamPoolMatch} from '../shared/teamPool132';
 import {contactProfile,type CloseContactId} from '../shared/closeContacts125';
 import type {Station} from '../shared/locations';
-export type VenuePlay={game:VenueGame;match:ConsoleMatch;started:number;group?:GroupBowling};
+export type VenuePlay={game:VenueGame;match:ConsoleMatch;started:number;group?:GroupBowling;pool?:TeamPoolMatch};
 const wood=0xb98659,ink=0x343e4c,cream=0xf2e5ce,teal=0x428e88;
 function part(g:THREE.Object3D,size:XYZ,pos:XYZ,color:number,geo:THREE.BufferGeometry=cube){
  const m=new THREE.Mesh(geo,finish(color,geo===drum?'metal':'fabric'));m.scale.set(...size);m.position.set(...pos);m.receiveShadow=true;g.add(m);return m;
@@ -57,9 +58,9 @@ export function buildVenueStation(station:Station,textures:THREE.Texture[],mater
   for(const x of [-w/2,w/2])part(fixed,[.11,.15,d],[x,.91,0],wood);
   for(const z of [-d/2,d/2])part(fixed,[w,.15,.11],[0,.91,z],wood);
   for(const x of [-1.12,0,1.12])for(const z of [-.64,.64])part(fixed,[.085,.016,.085],[x,.912,z],ink,drum);
-  const colors=[0xf1df63,0x356fa5,0xd55947,0x805ca2,0xec9852,0x5c9c7d,0x262b30,0xeae2d0];
+  const colors=[0xeae2d0,0xf1df63,0x356fa5,0xd55947,0x805ca2,0xec9852,0x5c9c7d,0x262b30,0xdda04e,0x8b353d];
   const balls=colors.map((color,i)=>part(moving,[.051,.051,.051],[-.7+(i%4)*.36,.944,-.16+Math.floor(i/4)*.24],color,orb));
-  render=(t,play)=>{balls.forEach((b,i)=>{const step=Math.floor(t/5),p=(t%5)/5;b.visible=!play||i>Math.floor(t/12)-1;b.position.set(-.70+(i%4)*.36+(play?.match?Math.sin(step*1.7+i+p*Math.PI)*.24:0),.944,-.16+Math.floor(i/4)*.24+(play?Math.sin(i*2.7+step+p*Math.PI)*.20:0));});};
+  const replay=new TeamPoolReplay();render=(t,play)=>{if(play?.pool){const f=teamPoolFrame(play.pool,t),positions=replay.frame(f.shot,f.ticks);balls.forEach((b,i)=>{const p=positions[i],pos=poolWorldPoint(p);b.visible=!p.out;b.position.set(pos.x,.944,pos.z);});return;}balls.forEach((b,i)=>{const step=Math.floor(t/5),p=(t%5)/5;b.visible=i<8&&(!play||i>Math.floor(t/12)-1);b.position.set(-.70+(i%4)*.36+(play?.match?Math.sin(step*1.7+i+p*Math.PI)*.24:0),.944,-.16+Math.floor(i/4)*.24+(play?Math.sin(i*2.7+step+p*Math.PI)*.20:0));});};
  }else if(game==='venueJenga'||game==='venueUno'){
   table(fixed,w,.86,.75,wood);seat(fixed,-.61);seat(fixed,.61);
   if(game==='venueJenga'){
@@ -90,9 +91,10 @@ export function buildVenueStation(station:Station,textures:THREE.Texture[],mater
  if(game!=='reception'&&game!=='venueUfc'){
   const scoreMount=new THREE.Group();fixed.add(scoreMount);
   const bowling=game==='venueBowling';
-  if(!bowling){scoreMount.position.set(-w/2-.26,0,-.12);scoreMount.rotation.y=.35;part(scoreMount,[.25,.04,.24],[0,.02,0],ink,softCube);part(scoreMount,[.055,.90,.055],[0,.46,0],ink);}
+  if(!bowling){scoreMount.position.set(-w/2-.26,0,game==='venueBilliards'?-.92:-.12);scoreMount.rotation.y=.35;part(scoreMount,[.25,.04,.24],[0,.02,0],ink,softCube);part(scoreMount,[.055,.90,.055],[0,.46,0],ink);}
   const scoreScreen=display(scoreMount,textures,materials,bowling?1.30:.78,bowling?.58:.36,bowling?1.63:1.04,bowling?-d/2+.08:0),old=render;let previous='';
   render=(t,play)=>{old?.(t,play);if(!scoreScreen)return;
+   if(play?.pool){const f=teamPoolFrame(play.pool,t),key=play.match.seed+'|pool|'+f.completed+'|'+f.shot.player+'|'+f.playing;if(previous===key)return;previous=key;const c=scoreScreen.c,label=(id:string)=>id==='vlad'?'Влад':id==='alina'?'Алина':contactProfile(id.slice(6) as CloseContactId).name;c.fillStyle='#192532';c.fillRect(0,0,256,144);c.textAlign='left';c.font='bold 22px sans-serif';play.pool.teams.forEach((team,i)=>{c.fillStyle=f.playing&&team.includes(f.shot.player)?'#ffd28a':'#f5e9d8';c.fillText(team.map(label).join(' + '),10,35+i*42,198);c.textAlign='right';c.fillText(String(f.score[i]),246,35+i*42);c.textAlign='left';});c.fillStyle='#b9c9d4';c.font='18px sans-serif';c.fillText(f.playing?'Ход: '+label(f.shot.player):f.completed===play.pool.shots.length?'Партия завершена':'Сбор компании',10,130,236);scoreScreen.tex.needsUpdate=true;return;}
    if(play?.group){const f=groupBowlingFrame(play.group,t),key=play.match.seed+'|'+f.completed+'|'+f.turn.player+'|'+f.playing;if(previous===key)return;previous=key;const rows=groupBowlingLiveScores(play.group,f.completed),label=(id:string)=>id==='vlad'?'Влад':id==='alina'?'Алина':contactProfile(id.slice(6) as CloseContactId).name;const c=scoreScreen.c;c.fillStyle='#192532';c.fillRect(0,0,256,144);c.textAlign='left';c.font=rows.length===4?'bold 20px sans-serif':'bold 24px sans-serif';const spacing=rows.length===4?33:42,top=rows.length===4?28:33;rows.forEach((r,i)=>{c.fillStyle=f.playing&&r.player===f.turn.player?'#ffd28a':'#f5e9d8';c.fillText(label(r.player),12,top+i*spacing,175);c.textAlign='right';c.fillText(String(r.score),244,top+i*spacing);c.textAlign='left';});scoreScreen.tex.needsUpdate=true;return;}
    const score=play?venueScoreAt(game,play.match,t):undefined,done=!!play&&t>=VENUE_GAMES[game].seconds-3;
    const label=done?((venueWinner(play!.match)==='vlad'?play!.match.redLabel:play!.match.blueLabel)+' WINS'):score?score.join(' : '):game==='venueJenga'?'JENGA':VENUE_GAMES[game].name;
