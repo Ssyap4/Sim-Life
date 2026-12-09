@@ -63,6 +63,6 @@ export class TeamPoolReplay{
 export function teamPoolHand(match:TeamPoolMatch,seconds:number,id:BowlingParticipant,anchor:{x:number;z:number}){
  const frame=teamPoolFrame(match,seconds),shot=frame.shot,cue=poolWorldPoint(shot.start[0]);
  // Reach toward the cue ball from the participant's side, with a bounded extension.
- const dx=cue.x-anchor.x,dz=cue.z-anchor.z,len=Math.hypot(dx,dz)||1,pull=.12*Math.max(0,1-frame.phase/.20),reach=Math.max(.10,Math.min(.95,len-.87-pull));
- return {x:anchor.x+dx/len*reach,y:1.02,z:anchor.z+dz/len*reach,aim:cue,reach:frame.playing&&frame.phase<.27&&shot.player===id};
+ const dx=cue.x-anchor.x,dz=cue.z-anchor.z,len=Math.hypot(dx,dz)||1,stroke=.095*Math.max(0,1-frame.phase/.20),reach=Math.max(.12,Math.min(.52,len-.72-stroke));
+ return {x:anchor.x+dx/len*reach,y:1.04,z:anchor.z+dz/len*reach,aim:cue,stroke,reach:frame.playing&&frame.phase<.27&&shot.player===id};
 }
