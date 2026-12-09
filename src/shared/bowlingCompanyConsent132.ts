@@ -3,7 +3,8 @@ import {isCloseContactId,type CloseContactId} from './closeContacts125';
 import {gameMinutes} from './life';
 import {guestOuting,guestOutings,groupBowlingReady} from './guestOutings125';
 import {activeCarRide} from './carRide';
-import {stationById,approachFor} from './locations';
+import {stationById,approachFor,floorFor,placeObstacles} from './locations';
+import {planWalk} from '../game/navigation';
 export const BOWLING_OFFER_TTL=60000;
 export type BowlingCompanyOffer={host:CharacterId;createdAt:number;expiresAt:number;contacts:[CloseContactId,CloseContactId];arrivals:[number,number];sequences:Record<CharacterId,number>};
 export type BowlingCompanyCommand={type:'group_bowling_offer';confirmedPrice:1200}|{type:'group_bowling_answer';createdAt:number;accept:boolean};
@@ -13,7 +14,7 @@ export function bowlingPairDenial(s:GameState,host:CharacterId,now=Date.now()){
  if(!a||a.role!==host||!groupBowlingReady(s,host,false,partner))return 'Сначала соберите двух друзей у боулинга';
  if(s.world.places[partner]!=='venue'||s.characters[partner].energy<12||s.characters[partner].pose!=='idle'||s.activeShifts[partner]||s.careers.residents[partner].shift||activeCarRide(s,partner,now))return 'Второй игрок должен быть свободен в PLAY ARENA';
  const st=stationById('venue','venue-bowling')!,p=approachFor(st,partner),c=s.characters[partner];
- if(Math.hypot(c.x-p.x,c.z-p.z)>1.15)return 'Второй игрок должен подойти к дорожке';
+ if(!planWalk(c,p,placeObstacles('venue',s.furnishing),floorFor('venue')))return 'Второму игроку недоступен путь к дорожке';
 }
 export function makeBowlingCompanyOffer(s:GameState,host:CharacterId,now=Date.now()):BowlingCompanyOffer|undefined{
  if(bowlingPairDenial(s,host,now))return;

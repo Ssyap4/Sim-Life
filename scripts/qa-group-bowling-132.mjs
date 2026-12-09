@@ -36,14 +36,14 @@ try{
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
- await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
+ await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'commit',timeout:120000});
  await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').click();await p.locator('.enter-button').evaluate(e=>e.click());await p.locator('#auth').waitFor({state:'hidden',timeout:120000});await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place==='venue',undefined,{timeout:120000});
  const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
  const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
  const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};
  const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;now+=Math.min(8,target-before)*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
  await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('Контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id='+s.guestVisits.outing.contact+']').click();
- await p.locator('[data-group-bowling]:enabled').click();await shot('01-confirm');await p.locator('[data-outing-hockey-confirm]:enabled').click();await p.locator('[data-phone-close]').click();
+ await p.locator('[data-group-bowling]:enabled').click();await shot('01-confirm');await p.locator('[data-outing-hockey-confirm]:enabled').click();await p.locator('[data-phone-close]').waitFor({state:'hidden',timeout:60000});
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='vlad'),undefined,{timeout:60000});
  const snapshot=files.load(),match=snapshot.guestVisits.outing.venueMatch,group=outingGroupBowling(snapshot);assert.ok(match?.groupGuest&&group);assert.equal(snapshot.money,100000);
  await p.setViewportSize({width:900,height:700});await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');

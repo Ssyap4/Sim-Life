@@ -99,7 +99,7 @@ test('four-person bowling result credits both residents, only host pays and both
  for(const g of guestOutings(r.state))for(const role of ['vlad','alina'] as const)assert.ok(r.state.closeContacts!.bonds[g.contact][role].memories?.some(m=>m.detail?.startsWith('Боулинг компанией')));
 });
 test('two actual clients consent to one four-person game, can cancel and settle once',async()=>{
- const s=fourCompany(),dir=mkdtempSync(join(tmpdir(),'bowling4-')),files=openServerFiles(dir);files.save(s);
+ const s=fourCompany();Object.assign(s.characters.alina,{x:.44,z:5.35});const dir=mkdtempSync(join(tmpdir(),'bowling4-')),files=openServerFiles(dir);files.save(s);
  const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,taskTimeScale:.03,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:100},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  const qs={vlad:[] as ServerPacket[],alina:[] as ServerPacket[]},clients={vlad:new WebSocket('ws://127.0.0.1:'+server.port+'/sync'),alina:new WebSocket('ws://127.0.0.1:'+server.port+'/sync')};
  for(const role of ['vlad','alina'] as const)clients[role].on('message',m=>qs[role].push(JSON.parse(m.toString())));
@@ -111,8 +111,7 @@ test('two actual clients consent to one four-person game, can cancel and settle 
   async function begin(){
    send('vlad',{type:'group_bowling_offer',confirmedPrice:1200});const offer=(await take('alina','snapshot',p=>!!p.state.guestVisits?.bowlingOffer)).state.guestVisits!.bowlingOffer!;
    assert.equal(files.load().money,100000);send('alina',{type:'group_bowling_answer',createdAt:offer.createdAt,accept:true});
-   const host=await take('vlad','task_started',p=>p.role==='vlad');send('vlad',{type:'pair_arrival',taskId:host.taskId,group:-host.taskId});await take('vlad','task_active',p=>p.taskId===host.taskId);
-   const partner=await take('alina','task_started',p=>p.role==='alina');assert.equal(files.load().guestVisits!.outing!.venueMatch!.groupPartner,'alina');assert.equal(outingGroupBowling(files.load())!.players.length,4);return {host,partner};
+   const host=await take('vlad','task_started',p=>p.role==='vlad'),partner=await take('alina','task_started',p=>p.role==='alina');send('vlad',{type:'pair_arrival',taskId:host.taskId,group:-host.taskId});await new Promise(r=>setTimeout(r,150));assert.equal(files.load().guestVisits!.outing!.venueMatch,undefined);send('alina',{type:'pair_arrival',taskId:partner.taskId,group:-partner.taskId});await take('vlad','task_active',p=>p.taskId===host.taskId);await take('alina','task_active',p=>p.taskId===partner.taskId);assert.equal(files.load().guestVisits!.outing!.venueMatch!.groupPartner,'alina');assert.equal(outingGroupBowling(files.load())!.players.length,4);return {host,partner};
   }
   const first=await begin();send('alina',{type:'cancel_task',taskId:first.partner.taskId});assert.equal((await take('vlad','task_ended',p=>p.taskId===first.host.taskId)).outcome,'cancelled');assert.equal((await take('alina','task_ended',p=>p.taskId===first.partner.taskId)).outcome,'cancelled');assert.equal(files.load().money,100000);
   for(const q of Object.values(qs))q.length=0;
