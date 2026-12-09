@@ -49,3 +49,5 @@ test('real scene table displays all ten simulated balls at physical coordinates'
  }
  animateVenueStation(table,151);assert.equal(balls.filter(b=>b.visible).length,8);
 });
+
+test('group cue aims at the white ball rather than table center',()=>{const match=makeTeamPool(players,42);let elapsed=20;const span=110/match.shots.length;for(const shot of match.shots){const hand=teamPoolHand(match,elapsed+span*.1,shot.player,{x:0,z:-1.355});assert.deepEqual(hand.aim,poolWorldPoint(shot.start[0]));assert.ok(hand.reach);assert.ok(Math.hypot(hand.x,hand.z+1.355)<=.951);elapsed+=span;}});

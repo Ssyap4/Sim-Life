@@ -448,6 +448,7 @@ export class NeighborPeople {
       wrist.updateWorldMatrix(false,true);
     };
     if(cueCenter){const dir=cueCenter.clone().sub(goal).normalize();q.setFromUnitVectors(new THREE.Vector3(0,0,1),dir);const left=rig.leftElbow.children.find(c=>c.name==='WristL');if(left)solve(rig.leftArm,rig.leftElbow,left,goal.clone().addScaledVector(dir,.23).add(new THREE.Vector3(-.12,.01,0)),q,-1);}solve(rig.rightArm,rig.rightElbow,rig.rightWrist,goal,q,1);
+    if(cueCenter){const dir=cueCenter.clone().sub(rig.rightWrist.getWorldPosition(new THREE.Vector3())).normalize();rig.rightWrist.quaternion.copy(rig.rightElbow.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q.setFromUnitVectors(new THREE.Vector3(0,0,1),dir)));rig.rightWrist.updateWorldMatrix(false,true);}
     return rig.rightWrist.getWorldPosition(new THREE.Vector3()).distanceTo(goal);
   }
   private makeGuestRacket(){

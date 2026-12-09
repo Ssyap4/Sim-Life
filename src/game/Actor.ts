@@ -251,7 +251,7 @@ export class Actor {
   private partnerGesture: { motion:PairMotion; leads:boolean; target?:THREE.Vector3; partner?:Actor; time:number }|null=null;
   private activity: 'cook' | 'eat' | Exclude<PetAction, 'buyFood'> | DomesticMotion | null = null;
   private activityTime = 0;
-  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean;groupHand?:{x:number;y:number;z:number;reach:boolean}};
+  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean;groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number}}};
   private venueProp?:THREE.Group;
   private fishing?:FishingProp;
   private resortPaddle?:THREE.Group;
@@ -366,7 +366,7 @@ export class Actor {
     props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
   }
   private clearVenueProp(){this.campServing?.removeFromParent();this.campServing=undefined;this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
-  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean}){this.venueFrame={game,center,t,match,guest,groupHand};if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
+  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number}}){this.venueFrame={game,center,t,match,guest,groupHand};if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;
@@ -2470,7 +2470,7 @@ export class Actor {
       const target=new THREE.Vector3(f.center.x+frame.x,frame.y,f.center.z+frame.z);
       if(frame.reach){const k=f.guest?1:alpha;this.reach(1,target,k);this.aimHand(1,this.handDirection.set(0,-.22,1).applyAxisAngle(up,this.root.rotation.y),k);}
       if(this.venueProp&&(this.activity==='venueCards'||this.activity==='venueBowl'))this.venueProp.visible=frame.reach;
-      if(this.activity==='venueCue'&&this.venueProp){this.venueProp.visible=frame.reach;const toward=new THREE.Vector3(f.center.x,.94,f.center.z).sub(target).normalize();this.rig.wrists[1].getWorldQuaternion(this.parentRotation).invert();this.venueProp.quaternion.setFromUnitVectors(forwardAxis,toward.applyQuaternion(this.parentRotation));}
+      if(this.activity==='venueCue'&&this.venueProp){this.venueProp.visible=frame.reach;const aim=f.groupHand?.aim,toward=new THREE.Vector3(f.center.x+(aim?.x??0),.944,f.center.z+(aim?.z??0)).sub(aim?this.rig.wrists[1].getWorldPosition(new THREE.Vector3()):target).normalize();this.rig.wrists[1].getWorldQuaternion(this.parentRotation).invert();this.venueProp.quaternion.setFromUnitVectors(forwardAxis,toward.applyQuaternion(this.parentRotation));}
     } else if (typing) {
       const spec=this.homeWorkStyle?HOME_JOBS[this.homeWorkStyle as keyof typeof HOME_JOBS]:undefined;
       const variant=spec?.animation??0;
