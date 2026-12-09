@@ -1,4 +1,4 @@
-import {newPool,poolShot,stepPool,POOL_STEP,type PoolBall,type PoolMatch} from './manualPool';
+import {newPool,poolShot,stepPool,type PoolBall,type PoolMatch} from './manualPool';
 import type {BowlingParticipant} from './groupBowling132';
 export const GROUP_POOL_SECONDS=150;
 export type PoolTeam=0|1;
