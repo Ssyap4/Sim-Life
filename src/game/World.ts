@@ -4267,7 +4267,7 @@ export class World {
       const actor = this.actors[id];
       if (!actor.root.visible) continue;
       const venuePlay=this.place==='venue'?this.remote?.root.userData.venuePlay:undefined;
-      if(venuePlay&&(this.pairStages.get(id)?.playing||venuePlay.guest&&this.household&&guestOuting(this.household)?.role===id)){const game=venuePlay.game;const station=stationById('venue',venueStation(game))!;const t=Math.max(0,this.visualSeconds-venuePlay.started),group=venuePlay.group,gf=group?groupBowlingFrame(group,t):undefined;actor.setVenueFrame(game,station.center,t,venuePlay.match,!!venuePlay.guest,gf?{x:groupBowlingSlot(group,id),y:.55,z:3.85,reach:gf.reach&&gf.turn.player===id}:undefined);}
+      if(venuePlay&&(this.pairStages.get(id)?.playing||venuePlay.guest&&this.household&&(guestOuting(this.household)?.role===id||guestOuting(this.household)?.venueMatch?.groupPartner===id))){const game=venuePlay.game;const station=stationById('venue',venueStation(game))!;const t=Math.max(0,this.visualSeconds-venuePlay.started),group=venuePlay.group,gf=group?groupBowlingFrame(group,t):undefined;actor.setVenueFrame(game,station.center,t,venuePlay.match,!!venuePlay.guest,gf?{x:groupBowlingSlot(group,id),y:.55,z:3.85,reach:gf.reach&&gf.turn.player===id}:undefined);}
       // Local, visual-only awareness for spontaneous glances. Never steer
       // people toward a pet/partner or change server gameplay state.
       const center = actor.bodyPosition(this.chatBody);

@@ -37,7 +37,7 @@ try{
  const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
  await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
- await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:60000});
+ await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').click();await p.locator('.enter-button').evaluate(e=>e.click());await p.locator('#auth').waitFor({state:'hidden',timeout:120000});await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place==='venue',undefined,{timeout:120000});
  const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
  const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
  const wait=async(fn,label)=>{for(let i=0;i<100;i++){if(fn())return;await new Promise(r=>setTimeout(r,150));}throw Error('Missing '+label);};

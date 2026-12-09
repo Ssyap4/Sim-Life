@@ -24,6 +24,8 @@ export function groupBowlingRanking(match:GroupBowling){
 export const GROUP_BOWL_DURATION=150,GROUP_BOWL_TRAVEL=20;
 export function groupBowlingSlot(match:GroupBowling,id:BowlingParticipant){
  const index=match.players.indexOf(id),side=match.players[0]==='alina'?1:-1;
+ if(index<0)throw new Error('Unknown bowling participant');
+ if(match.players.length===4)return [side*1.35,-side*1.35,side*.45,-side*.45][index];
  return index===0?side*.96:index===1?-side*.96:0;
 }
 export function groupBowlingFrame(match:GroupBowling,seconds:number){

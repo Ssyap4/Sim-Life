@@ -1,3 +1,4 @@
+import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
 import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady,startOutingBadminton,finishOutingBadminton,guestOuting,startOutingHockey,finishOutingHockey,isOutingVenueAction,groupBowlingReady} from '../src/shared/guestOutings125';
 import {creditFamilyCare} from '../src/shared/relationshipBond';
 import {acceptSeaControl,type SeaControl} from '../src/shared/seaControls';
@@ -266,6 +267,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const stationMenuOpen = new Map<CharacterId, string>();
   interface RunningTask { sea?:{action:import('../src/shared/seaBreeze').SeaAction;started:number;duration:number;controls:SeaControl[]}; snow?:{action:import('../src/shared/snowValley').SnowAction;started:number;duration:number;hits:Set<number>}; agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; gardenWalk?:{route:WalkRoute;started:number}; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
+  let bowlingPair:{host:CharacterId;partner:CharacterId;hostId:number;partnerId:number;shown:boolean}|undefined;
   const pathLengthForTalk=(route:WalkRoute)=>route.path.reduce((sum,p,i)=>{const prev=route.path[i-1]??route.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0);
   // Only the owner can enqueue. Each queue is per resident, in memory, and
   // never serialized into the household save; revalidation happens at execution.
@@ -313,6 +315,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   });
   const all = (event: ServerPacket): void => {
     broadcastPacket(active.values(),event);
+    if(bowlingPair&&event.type==='task_active'&&event.role===bowlingPair.host&&event.taskId===bowlingPair.hostId){const pair=bowlingPair,task=running.get(pair.partner);if(task&&!pair.shown){pair.shown=true;broadcastPacket(active.values(),{type:'task_started',role:pair.partner,taskId:pair.partnerId,label:task.plan.label,durationMs:Math.round(task.plan.durationMs*(options.taskTimeScale??1)),command:task.plan.command,automatic:false});}}
+    if(bowlingPair&&event.type==='task_ended'&&event.role===bowlingPair.host&&event.taskId===bowlingPair.hostId){const pair=bowlingPair;bowlingPair=undefined;const task=running.get(pair.partner);if(task?.id===pair.partnerId){pauseTimers.clear(task.timer);running.delete(pair.partner);if(pair.shown)broadcastPacket(active.values(),{...event,role:pair.partner,taskId:pair.partnerId,effects:undefined});if(queuedTasks.get(pair.partner)?.length)setTimeout(()=>startNextQueued(pair.partner),0);}}
     // Defer until all completion bookkeeping and saves have finished.
     // This also works for homeSessions (including toilet -> hand washing).
     if(event.type==='task_ended'&&spaPair?.ids[event.role]===event.taskId){const pair=spaPair;if(event.outcome!=='completed'){setTimeout(()=>{if(spaPair===pair)cancelSpaPair('Совместная программа прервана');},0);}else{pair.done.add(event.role);if(pair.done.size===2)setTimeout(()=>{if(spaPair===pair)advanceSpaPair();},0);}}
@@ -920,6 +924,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   }, options.lifeClock?.tickMs ?? 4000);
   lifeTicker.unref();
   const stopTask = (role: CharacterId, reason: string): void => {
+    if(bowlingPair?.partner===role){stopTask(bowlingPair.host,reason);return;}
     if (homeTasks.cancel(role, reason)) return;
     const task = running.get(role);
     if (!task) return;
@@ -1010,7 +1015,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const snowTarget=snowApproach?.ok?snowApproach.state.characters[role]:undefined;
     const outing=guestOuting(state);if(plan.command.type==='local_activity'&&plan.command.action==='badminton'&&outing?.role===role&&outing.place==='park'&&outing.station==='park-badminton'&&!outingJoinReady(state,role,'park-badminton','badminton')){if(!automatic)packet(socket,{type:'error',reason:'Друг ещё не готов или времени на матч недостаточно'});return;}
     if(plan.command.type==='local_activity'&&(isOutingVenueAction(plan.command.action))&&(automatic||!outingJoinReady(state,role,plan.command.station,plan.command.action))){if(!automatic)packet(socket,{type:'error',reason:'Друг ещё не готов к партии'});return;}
-    if(plan.command.type==='local_activity'&&plan.command.groupBowling&&!groupBowlingReady(state,role)){if(!automatic)packet(socket,{type:'error',reason:'Для боулинга компанией нужны оба друга и свободное время'});return;}
+    if(plan.command.type==='local_activity'&&plan.command.groupBowling&&!groupBowlingReady(state,role,false,plan.bowlingPartner)){if(!automatic)packet(socket,{type:'error',reason:'Для боулинга компанией нужны оба друга и свободное время'});return;}
     const outingApproach=plan.command.type==='local_activity'&&outingJoinReady(state,role,plan.command.station,plan.command.action)?applyWorld(state,role,{type:'approach',place:outing!.place,station:plan.command.station},active.has(otherRole(role))):undefined;
     if(outingApproach&&!outingApproach.ok){if(!automatic)packet(socket,{type:'error',reason:outingApproach.reason});return;}
     const validation = seaCommand&&isSeaAction(seaCommand.action)?seaLocalActivity(state,role,seaCommand.action,seaCommand.station,true):snowCommand&&isSnowAction(snowCommand.action)?
@@ -1169,7 +1174,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }
         Object.assign(state.characters[role],{x:gatedTarget.x,z:gatedTarget.z,pose:'idle'});
       }
-      if(guestHockey){if(!startOutingHockey(state,role,id,plan.command.type==='local_activity'&&plan.command.groupBowling===true)){stopTask(role,'Друг уже не готов к партии');return;}state.revision++;try{files.save(state);}catch{stopTask(role,'Не удалось сохранить партию');return;}all({type:'snapshot',state});}
+      if(guestHockey){if(!startOutingHockey(state,role,id,plan.command.type==='local_activity'&&plan.command.groupBowling===true,plan.bowlingPartner)){stopTask(role,'Друг уже не готов к партии');return;}state.revision++;try{files.save(state);}catch{stopTask(role,'Не удалось сохранить партию');return;}all({type:'snapshot',state});}
       if(guestBadminton){if(!startOutingBadminton(state,role,id)){stopTask(role,'Друг уже не готов к игре');return;}state.revision++;try{files.save(state);}catch{stopTask(role,'Не удалось сохранить матч');return;}all({type:'snapshot',state});}
       pauseTimers.clear(task.timer);task.waitingArrival=false;if(task.sea)task.sea.started=pauseTimers.now();if(task.snow)task.snow.started=pauseTimers.now();if(task.agility)task.agility.start=pauseTimers.now();if(bedPlacement){const dog=state.pets.verdell,r=dog.routine;if(!r?.dogBed?.assisted||!r.dogBed.awaitingPlacement||!manualDogBedPlan(state,role,bedPlacement.placement)||dog.satiety<40||dog.bladder<35||dog.energy<15){stopTask(role,'Не удалось уложить Верделла');return;}r.dogBed.awaitingPlacement=false;r.until=Math.ceil(liveGameTime())+90;r.route={from:bedPlacement.site.approach,path:[]};dog.position={...bedPlacement.site.approach};state.revision++;all({type:'snapshot',state});}task.timer=pauseTimers.schedule(completeTask,durationMs);startSpaProgress?.();all({type:'task_active',role,taskId:id,elapsedMs:0});};
     // Legacy timed actions do not expose an active-arrival packet. Only use
@@ -1592,6 +1597,28 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
+      }
+      if(message.type==='group_bowling_offer'||message.type==='group_bowling_answer'){
+        const available=(r:CharacterId)=>active.has(r)&&!running.has(r)&&!homeTasks.busy(r)&&!sleepers.has(r)&&!walkingHome.has(r)&&!leisure.has(r)&&!activeCarRide(state,r)&&!queuedTasks.get(r)?.length;
+        if(message.type==='group_bowling_offer'){
+          const denial=bowlingPairDenial(state,role);
+          if(message.confirmedPrice!==1200||isPaused||bowlingPair||denial||!available(role)||!available(otherRole(role))){packet(socket,{type:'error',reason:denial??'Оба игрока должны быть онлайн и свободны'});return;}
+          if(currentBowlingOffer(state)){packet(socket,{type:'error',reason:'Сначала ответьте на текущее приглашение'});return;}
+          const offer=makeBowlingCompanyOffer(state,role);if(!offer)return;
+          const next=structuredClone(state);next.guestVisits!.bowlingOffer=offer;next.revision++;
+          try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить приглашение'});return;}state=next;all({type:'snapshot',state});packet(active.get(otherRole(role))!,{type:'world_event',role:otherRole(role),message:names[role]+' предлагает боулинг вчетвером. Ответьте в телефоне → Контакты.'});return;
+        }
+        const offer=currentBowlingOffer(state);
+        if(!offer||offer.createdAt!==message.createdAt||typeof message.accept!=='boolean'||message.accept&&role===offer.host){packet(socket,{type:'error',reason:'Приглашение недоступно'});return;}
+        if(message.accept&&(isPaused||bowlingPair||!available(offer.host)||!available(role)||!bowlingCompanyConsent(state,offer,role,message.createdAt))){packet(socket,{type:'error',reason:'Состав компании или положение игроков изменились'});return;}
+        const next=structuredClone(state);delete next.guestVisits!.bowlingOffer;next.revision++;try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=next;all({type:'snapshot',state});
+        if(!message.accept)return;
+        const plan=planTask({type:'local_activity',action:'guestVenueBowling',station:'venue-bowling',confirmedPrice:1200,groupBowling:true});if(!plan)return;
+        const host=offer.host,partner=bowlingPartner(host);beginTask(host,active.get(host)!,{...plan,bowlingPartner:partner,label:'Боулинг вчетвером'});
+        const task=running.get(host);if(!task||task.plan.bowlingPartner!==partner)return;
+        const partnerId=++nextTaskId,timer=pauseTimers.schedule(()=>stopTask(host,'Совместная партия прервана'),Math.max(60000,task.plan.durationMs*2+60000));
+        running.set(partner,{id:partnerId,role:partner,plan:{...plan,label:'Боулинг вчетвером',resource:null},timer,automatic:false});
+        bowlingPair={host,partner,hostId:task.id,partnerId,shown:false};return;
       }
       if(message.type==='pair_ride_offer'||message.type==='pair_ride_answer'){
         const partner=otherRole(role),otherSocket=active.get(partner),accept=message.type==='pair_ride_answer'&&message.accept===true;
@@ -2500,6 +2527,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         homeTasks.closeInvite('Игрок отключился');
         commitLife();
         fitnessTripOffer=undefined;spaOffer=undefined;
+        if(state.guestVisits?.bowlingOffer){delete state.guestVisits.bowlingOffer;state.revision++;try{files.save(state);}catch{}all({type:'snapshot',state});}
         active.delete(role);
         if (pauseRequestedBy === role) {clearPauseRequest();announceTime();}
         else if (pauseRequestedBy && active.size === 1) setPaused(true);

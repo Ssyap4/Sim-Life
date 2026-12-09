@@ -1,3 +1,4 @@
+import {validBowlingCompanyOffer,type BowlingCompanyOffer} from './bowlingCompanyConsent132';
 import {validGuestOuting,type GuestOuting,type GuestOutingCommand} from './guestOutings125';
 import {recipeAvailability} from './recipeAvailability';
 import {cookingSeconds} from './cookingProgression';
@@ -67,7 +68,7 @@ function validGuestDice(v:GuestVisit){
  for(const r of g.rounds){if(!r||!integer(r.startAt)||r.startAt<last||r.until!==r.startAt+GUEST_DICE_ROLL_MINUTES||r.until>g.expiresAt||![r.player,r.guest].every(n=>Number.isInteger(n)&&n>=1&&n<=6))return false;last=r.until;}
  return g.status==='playing'?v.phase==='visiting'&&g.finishedAt===undefined:integer(g.finishedAt)&&g.finishedAt>=g.startedAt&&(g.status!=='done'||g.rounds.length===GUEST_DICE_ROUNDS&&g.finishedAt>=last);
 }
-export type GuestVisits={version:1;items:GuestVisit[];outing?:GuestOuting;secondOuting?:GuestOuting};
+export type GuestVisits={version:1;items:GuestVisit[];outing?:GuestOuting;secondOuting?:GuestOuting;bowlingOffer?:BowlingCompanyOffer};
 export type GuestVisitCommand={type:'guest_greet';contact:CloseContactId}|{type:"guest_pet_play";contact:CloseContactId;pet:"verdell"|"simba"}|GuestOutingCommand|{type:'act';actionId:'yardHookahSolo';guest:CloseContactId}|{type:'guest_kitchen'|'guest_kitchen_cancel';contact:'alinaMom'}|{type:'cook';recipe:RecipeId;withMom:true}|{type:'console_play';game:ConsoleGameId;guest:CloseContactId}|{type:'guest_overnight';contact:CloseContactId}|{type:'guest_dice_start'|'guest_dice_cancel';contact:CloseContactId}|{type:'guest_dice_roll';contact:CloseContactId;round:number}|{type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_cat_pet'|'guest_cat_call'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
 export function guestAlcoholChoices(s:GameState,id:CloseContactId){return contactProfile(id).activities.includes('drinks')?(Object.keys(HOME_ALCOHOL) as (keyof typeof HOME_ALCOHOL)[]).filter(item=>s.pantry[item]>0).map(item=>({item,label:GROCERIES[item].name,portions:s.pantry[item]})):[];}
 export const GUEST_DRINK_MINUTES=12;
@@ -344,7 +345,7 @@ const validPoint=(p:unknown):p is FloorPoint=>!!p&&typeof p==='object'&&typeof (
 export function validGuestVisits(value:unknown):value is GuestVisits{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const s=value as GuestVisits;
- if(s.version!==1||!Array.isArray(s.items)||s.items.length>HOME_GUEST_LIMIT)return false;
+ if(s.version!==1||!Array.isArray(s.items)||s.items.length>HOME_GUEST_LIMIT||s.bowlingOffer!==undefined&&!validBowlingCompanyOffer(s.bowlingOffer))return false;
  if(s.outing!==undefined&&(!validGuestOuting(s.outing)||s.items.some(v=>v?.contact===s.outing!.contact)))return false;
  if(s.secondOuting!==undefined&&(!validGuestOuting(s.secondOuting)||!s.outing||s.secondOuting.contact===s.outing.contact||s.secondOuting.role!==s.outing.role||s.secondOuting.place!==s.outing.place||s.secondOuting.station===s.outing.station||s.secondOuting.venueMatch||s.secondOuting.badminton||s.secondOuting.order||s.items.some(v=>v?.contact===s.secondOuting!.contact)))return false;
  if(s.outing?.venueMatch?.groupGuest&&(s.secondOuting?.contact!==s.outing.venueMatch.groupGuest||s.secondOuting.phase!=='meeting'||s.secondOuting.endAt<=s.outing.venueMatch.until))return false;

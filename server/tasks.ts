@@ -66,6 +66,7 @@ export interface TaskPlan {
   coached?:boolean;
   spaProgram?:import('../src/shared/spa').SpaProgram;
   spaPaired?:boolean;
+  bowlingPartner?:CharacterId;
   gardenBatch?: boolean;
 }
 export type EvaluatedTask = { ok: true; state: GameState; message: string } | { ok: false; reason: string };

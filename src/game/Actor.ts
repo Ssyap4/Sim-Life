@@ -366,7 +366,7 @@ export class Actor {
     props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
   }
   private clearVenueProp(){this.campServing?.removeFromParent();this.campServing=undefined;this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
-  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean}){this.venueFrame={game,center,t,match,guest,groupHand};if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
+  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean}){this.venueFrame={game,center,t,match,guest,groupHand};if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;

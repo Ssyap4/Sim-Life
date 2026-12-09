@@ -75,3 +75,47 @@ test('real websocket group session starts on arrival, saves once and reports all
   const final=files.load();assert.equal(final.money,98800);assert.equal(final.guestVisits!.outing!.venueMatch,undefined);
  }finally{ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {makeBowlingCompanyOffer,bowlingCompanyConsent,validBowlingCompanyOffer} from '../../src/shared/bowlingCompanyConsent132';
+function fourCompany(){const s=company();s.world.places.alina='venue';Object.assign(s.characters.alina,approachFor(stationById('venue','venue-bowling')!,'alina'),{pose:'idle',energy:100,fun:20,social:20});s.autonomy={vlad:'off',alina:'off'};return s;}
+test('four-person offer binds both guests, both player sequences and explicit partner consent',()=>{
+ const s=fourCompany(),offer=makeBowlingCompanyOffer(s,'vlad',1000);assert.ok(offer&&validBowlingCompanyOffer(offer));
+ assert.ok(bowlingCompanyConsent(s,offer,'alina',1000,2000));assert.equal(bowlingCompanyConsent(s,offer,'vlad',1000,2000),false);
+ assert.equal(bowlingCompanyConsent(s,offer,'alina',1000,61000),false);
+ assert.equal(bowlingCompanyConsent(s,offer,'alina',999,2000),false);
+ const stale=structuredClone(s);stale.world.sequence.alina++;assert.equal(bowlingCompanyConsent(stale,offer,'alina',1000,2000),false);
+ const moved=structuredClone(s);moved.world.places.alina='home';assert.equal(bowlingCompanyConsent(moved,offer,'alina',1000,2000),false);
+});
+test('second friend can extend a bowling meeting without swapping stations',()=>{
+ const s=company(),o=s.guestVisits!.secondOuting!,old=o.endAt,oldPrimary=s.guestVisits!.outing!.endAt;
+ const r=applyGuestOuting(s,'vlad',{type:'guest_outing_extend',contact:o.contact});assert.ok(r.ok);
+ assert.equal(r.state.guestVisits!.secondOuting!.endAt,old+30);assert.equal(r.state.guestVisits!.outing!.endAt,oldPrimary);assert.equal(r.state.guestVisits!.secondOuting!.station,o.station);assert.ok(validGuestVisits(r.state.guestVisits));
+ assert.equal(applyGuestOuting(s,'alina',{type:'guest_outing_extend',contact:o.contact}).ok,false);
+});
+test('four-person bowling result credits both residents, only host pays and both guests remember',()=>{
+ const s=fourCompany();assert.ok(startOutingHockey(s,'vlad',42,true,'alina'));assert.ok(validGuestVisits(s.guestVisits));assert.equal(outingGroupBowling(s)!.players.length,4);
+ s.clock=clockAt(gameMinutes(s.clock)+75);const r=evaluateTask(s,'vlad',planTask(command)!.command);assert.ok(r.ok);
+ const result=finishOutingHockey(r.state,'vlad',42,true);assert.match(result??'',/Алина \d+/);assert.equal(r.state.money,98800);assert.equal(r.state.characters.alina.fun,70);assert.equal(r.state.characters.alina.social,25);assert.equal(finishOutingHockey(r.state,'vlad',42,true),undefined);
+ for(const g of guestOutings(r.state))for(const role of ['vlad','alina'] as const)assert.ok(r.state.closeContacts!.bonds[g.contact][role].memories?.some(m=>m.detail?.startsWith('Боулинг компанией')));
+});
+test('two actual clients consent to one four-person game, can cancel and settle once',async()=>{
+ const s=fourCompany(),dir=mkdtempSync(join(tmpdir(),'bowling4-')),files=openServerFiles(dir);files.save(s);
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,taskTimeScale:.03,requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:100},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
+ const qs={vlad:[] as ServerPacket[],alina:[] as ServerPacket[]},clients={vlad:new WebSocket('ws://127.0.0.1:'+server.port+'/sync'),alina:new WebSocket('ws://127.0.0.1:'+server.port+'/sync')};
+ for(const role of ['vlad','alina'] as const)clients[role].on('message',m=>qs[role].push(JSON.parse(m.toString())));
+ const send=(role:'vlad'|'alina',v:object)=>clients[role].send(JSON.stringify(v));
+ async function take<T extends ServerPacket['type']>(role:'vlad'|'alina',type:T,cond:(p:Extract<ServerPacket,{type:T}>)=>boolean=()=>true){
+  const q=qs[role],end=Date.now()+15000;while(Date.now()<end){const i=q.findIndex(p=>p.type===type&&cond(p as Extract<ServerPacket,{type:T}>));if(i>=0)return q.splice(i,1)[0] as Extract<ServerPacket,{type:T}>;const err=q.find(p=>p.type==='error');if(err)throw Error(role+': '+JSON.stringify(err));await new Promise(r=>setTimeout(r,20));}throw Error('Missing '+role+' '+type);
+ }
+ try{await Promise.all(Object.values(clients).map(ws=>once(ws,'open')));for(const role of ['vlad','alina'] as const){send(role,{type:'auth',role,code:files.access[role]});await take(role,'ready');}
+  async function begin(){
+   send('vlad',{type:'group_bowling_offer',confirmedPrice:1200});const offer=(await take('alina','snapshot',p=>!!p.state.guestVisits?.bowlingOffer)).state.guestVisits!.bowlingOffer!;
+   assert.equal(files.load().money,100000);send('alina',{type:'group_bowling_answer',createdAt:offer.createdAt,accept:true});
+   const host=await take('vlad','task_started',p=>p.role==='vlad');send('vlad',{type:'pair_arrival',taskId:host.taskId,group:-host.taskId});await take('vlad','task_active',p=>p.taskId===host.taskId);
+   const partner=await take('alina','task_started',p=>p.role==='alina');assert.equal(files.load().guestVisits!.outing!.venueMatch!.groupPartner,'alina');assert.equal(outingGroupBowling(files.load())!.players.length,4);return {host,partner};
+  }
+  const first=await begin();send('alina',{type:'cancel_task',taskId:first.partner.taskId});assert.equal((await take('vlad','task_ended',p=>p.taskId===first.host.taskId)).outcome,'cancelled');assert.equal((await take('alina','task_ended',p=>p.taskId===first.partner.taskId)).outcome,'cancelled');assert.equal(files.load().money,100000);
+  for(const q of Object.values(qs))q.length=0;
+  const second=await begin();const h=await take('vlad','task_ended',p=>p.taskId===second.host.taskId),a=await take('alina','task_ended',p=>p.taskId===second.partner.taskId);assert.equal(h.outcome,'completed',h.message);assert.equal(a.outcome,'completed',a.message);assert.match(h.message,/Алина \d+/);assert.equal(files.load().money,98800);
+ }finally{for(const ws of Object.values(clients))ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
+});
