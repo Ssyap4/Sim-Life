@@ -33,7 +33,7 @@ const out=process.env.QA_OUT??join(tmpdir(),'simourhome-bowling132');mkdirSync(o
 const dir=mkdtempSync(join(tmpdir(),'bowling132-'));let server,browser,peer,now=0;const pool=process.env.QA_GAME==='pool';const errors=[];
 try{
  const s=company(pool?'venue-billiards':'venue-bowling');if(pool){s.world.places.alina='venue';Object.assign(s.characters.alina,approachFor(stationById('venue','venue-billiards'),'alina'),{pose:'idle',energy:100});}s.autonomy={vlad:'off',alina:'off'};const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:4,lifeClock:{now:()=>now,tickMs:350}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,taskTimeScale:3,lifeClock:{now:()=>now,tickMs:350}});
  let packets=[];
  if(pool){peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');peer.on('message',m=>packets.push(JSON.parse(m.toString())));await once(peer,'open');peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));for(let i=0;i<200&&!packets.some(p=>p.type==='ready');i++){const error=packets.find(p=>p.type==='error');if(error)throw Error(JSON.stringify(error));await new Promise(r=>setTimeout(r,100));}assert.ok(packets.some(p=>p.type==='ready'),'peer ready');console.log('QA_PEER_READY');}
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
