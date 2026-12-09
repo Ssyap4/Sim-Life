@@ -1746,8 +1746,9 @@ export class Actor {
           break;
         case 'venueBowl':{
           const cycle=(a+(this.id==='alina'?7:0))%14,p=cycle%7,active=cycle<7;
+          if(this.venueFrame?.groupHand&&!this.venueFrame.groupHand.reach){leftY=rightY=-.56;leftZ=rightZ=.025;lean=.025;gaze=.10;break;}
           const swing=this.venueFrame?.groupHand?Number(this.venueFrame.groupHand.reach):active?Math.sin(Math.PI*Math.max(0,Math.min(1,(p-.3)/2.4))):0;
-          rightY=-.48+.38*swing;rightZ=.15+.42*swing;leftY=-.42;leftZ=.18;lean=this.venueFrame?.guest&&(this.venueFrame.groupHand??venueHandFrame('venueBowling',this.id,this.venueFrame.t,this.venueFrame.match)).reach?.70:.10+.24*swing;crouch=this.venueFrame?.guest&&(this.venueFrame.groupHand??venueHandFrame('venueBowling',this.id,this.venueFrame.t,this.venueFrame.match)).reach?.32:.045*swing;break;
+          rightY=-.48+.38*swing;rightZ=.15+.42*swing;leftY=-.42;leftZ=.18;if(this.venueFrame?.groupHand){lean=.58;crouch=.24;break;}lean=this.venueFrame?.guest&&(this.venueFrame.groupHand??venueHandFrame('venueBowling',this.id,this.venueFrame.t,this.venueFrame.match)).reach?.70:.10+.24*swing;crouch=this.venueFrame?.guest&&(this.venueFrame.groupHand??venueHandFrame('venueBowling',this.id,this.venueFrame.t,this.venueFrame.match)).reach?.32:.045*swing;break;
         }
         case 'venueHockey':{
           const beat=Math.sin(a*3.3+(this.id==='alina'?Math.PI:0));lean=this.venueFrame?.guest?.54:.22;rightY=-.38;rightZ=.42+.10*beat;leftY=-.43;leftZ=.29;gaze=.30;break;
@@ -1767,7 +1768,7 @@ export class Actor {
         }
         case 'venueCue':
         case 'billiards': {
-          if(this.venueFrame?.groupHand&&!this.venueFrame.groupHand.reach){lean=.04;gaze=.16;leftY=-.08;leftZ=.08;rightY=-.10;rightZ=.08;break;}lean=.38+.10*Math.sin(a*1.5);gaze=.32;leftY=-.39;leftZ=.53;rightY=-.42+.08*Math.sin(a*3);rightZ=.30;break;
+          if(this.venueFrame?.groupHand&&!this.venueFrame.groupHand.reach){lean=.025;gaze=.14;leftY=rightY=-.56;leftZ=rightZ=.025;break;}lean=.38+.10*Math.sin(a*1.5);gaze=.32;leftY=-.39;leftZ=.53;rightY=-.42+.08*Math.sin(a*3);rightZ=.30;break;
         }
         case 'chess': {
           const reach=Math.max(0,Math.sin(a*1.4));
