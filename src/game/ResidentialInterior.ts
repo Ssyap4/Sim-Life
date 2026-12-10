@@ -25,9 +25,9 @@ function handles(root:THREE.Group,w:number,y:number,z:number){
   box(root,[w,.025,.048],[0,y,z],brass,'metal',softCube);
 }
 function cup(root:THREE.Group,x:number,y:number,z:number,color:number){
-  cylinder(root,.083,.086,[x,y+.042,z],color);
-  cylinder(root,.062,.007,[x,y+.085,z],0x725440);
-  const lip=box(root,[.036,.030,.023],[x+.043,y+.048,z],color,'ceramic',torus);lip.rotation.z=Math.PI/2;
+  cylinder(root,.0415,.086,[x,y+.042,z],color);
+  cylinder(root,.033,.007,[x,y+.085,z],0x725440);
+  const lip=box(root,[.022,.019,.012],[x+.047,y+.048,z],color,'ceramic',torus);lip.rotation.z=Math.PI/2;
 }
 function books(root:THREE.Group,y:number,z:number,w:number,accent:number){
   for(let n=0;n<6;n++){
@@ -177,7 +177,7 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     for(const x of [-w*.42,w*.42])soft(root,[w*.15,.22,d*.87],[x,.49,0],modern?mixer(cloth,dark,.24):cloth);
     soft(root,[w*.44,.21,.10],[0,.61,-d*.22],accent).rotation.z=.13;
   }else if(kind==='sofa'||kind==='bench'){
-    const form=kind==='bench'?'plain':profile.sofa;
+    const form=kind==='bench'?(plan.style.yard==='utility'?'plain':plan.style.yard==='deck'||plan.style.yard==='pergola'?'loft':plan.style.yard==='lounge'?'velvet':plan.style.yard==='family'?'family':'cottage'):profile.sofa;
     const metalBase=form==='loft'||form==='modular';
     if(metalBase){
       for(const x of [-w*.39,w*.39]){
@@ -191,7 +191,7 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     const tailored=plan.contact==='kuzya'||plan.contact==='vanya';
     const plush=plan.contact==='alisa'||plan.contact==='sonya'||plan.contact==='alinaMom';
     if(form==='family'||form==='modular'||form==='cottage'){
-      const count=w>=2.4?3:2;
+      const count=kind==='bench'?4:w>=2.4?3:2;
       for(let i=0;i<count;i++){
         const x=(i-(count-1)*.5)*w*.83/count;
         soft(root,[w*.81/count,form==='family'?.55:.45,.19],[x,.63,-d*.37],cloth).rotation.x=.12;
@@ -202,9 +202,9 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     if(form==='velvet')for(let i=0;i<9;i++)soft(root,[.021,.39,.027],[(i-4)*w*.09,.65,-d*.29],mixer(cloth,dark,.13));
     if(form==='loft')for(const x of [-w*.46,w*.46])box(root,[.035,.33,d*.85],[x,.39,0],dark,'metal');
     if(kind==='sofa'&&tailored)box(root,[w*.91,.038,d*.83],[0,.17,0],dark,'metal',softCube);
-    const places=w>=2.4?3:2;
+    const places=kind==='bench'?4:w>=2.4?3:2;
     for(let i=0;i<places;i++){
-      const x=(i-(places-1)*.5)*w*.77/places;
+      const x=(i-(places-1)*.5)*(kind==='bench'?.57:places===3?.62:.72);
       soft(root,[w*.76/places,.125,d*.73],[x,SEAT-.063,.04],mixer(cloth,cream,.07));
     }
     for(const x of [-w*.438,w*.438]){

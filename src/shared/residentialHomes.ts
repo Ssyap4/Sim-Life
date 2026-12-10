@@ -168,17 +168,17 @@ function buildPlan(contact:CloseContactId) {
       contact==='vityok'&&i===0?x-.22:x,.80);
   }
   item('television','tv','living',inner+side*.31,lz+.12,furniture.mediaWidth,.38,-ly);
-  item('living-table','coffeeTable','living',outer-side*1.94,lz+.095,...furniture.coffee,ly);
+  item('living-table','coffeeTable','living',outer-side*(contact==='sonya'?2.10:1.94),lz+.095,...furniture.coffee,ly);
   item('living-plant','planter','living',outer-side*.42,livingSplit+.47,.34,.34);
   // Extra seats face the conversation group rather than obstruct the TV.
   // Reserve these independently from sofa seats.
   const armZ=livingSplit+.58;
   const armX=(outer+inner)*.5;
   const arm=item('living-armchair-1','armchair','living',armX,armZ,.64,.65,0);
-  socket('armchair-1',arm,0,.03,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television'],0,.69);
+  socket('armchair-1',arm,0,.03,RESIDENTIAL_SEAT_HEIGHT,['sit','talk'],0,.69);
   if(numberOfSeats===2){
     const second=item('living-armchair-2','armchair','living',inner+side*.52,armZ,.62,.65,0);
-    socket('armchair-2',second,0,.03,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television'],0,.68);
+    socket('armchair-2',second,0,.03,RESIDENTIAL_SEAT_HEIGHT,['sit','talk'],0,.68);
   }
   living.point={x:outer-side*1.38,z:lz-.79};
 
@@ -229,8 +229,8 @@ function buildPlan(contact:CloseContactId) {
   socket('basin',basin,0,.20,.84,['bathroom'],0,.52);
 
   const yardZ=front+2.20;
-  const bench=item('terrace-bench','bench','yard',side*(width*.28),yardZ,1.64,.58,Math.PI);
-  for(const end of [-1,1])socket('terrace-'+(end<0?1:2),bench,end*.40,0,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','terrace'],end*.40,.65);
+  const bench=item('terrace-bench','bench','yard',side*(width*.28),yardZ,2.64,.58,Math.PI);
+  for(let i=0;i<4;i++){const x=(i-1.5)*.57;socket('terrace-'+(i+1),bench,x,0,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','terrace'],x,.65);}
   if(['family','utility','herbs'].includes(style.yard)){
     const grill=item('yard-grill','grill','yard',-side*width*.31,yardZ,.84,.57,Math.PI);
     socket('grill',grill,0,.26,.88,['grill'],0,.71);

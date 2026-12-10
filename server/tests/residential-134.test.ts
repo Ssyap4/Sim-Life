@@ -48,6 +48,7 @@ test('eight existing contacts have unique places, roofs, plots and stable socket
     }
     const sockets=plan.sockets.filter(s=>s.id.startsWith('dining-'));
     assert.equal(sockets.length,4);
+    assert.equal(plan.sockets.filter(s=>s.room==='yard'&&s.action.includes('sit')).length,4,place+' four terrace seats');
     assert.ok(plan.sockets.filter(s=>s.room==='living'&&s.action.includes('sit')).length>=4,place+' four living seats');
     const table=plan.items.find(i=>i.kind==='dining')!;
     for(const seat of sockets){
