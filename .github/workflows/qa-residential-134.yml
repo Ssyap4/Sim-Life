@@ -5,6 +5,10 @@ on:
     paths:
       - 'src/game/ResidentialInterior.ts'
       - 'src/shared/residentialHomes.ts'
+      - 'src/shared/residentialLife134.ts'
+      - 'src/game/NeighborhoodArt.ts'
+      - 'src/game/World.ts'
+      - 'src/locationUI.ts'
       - 'server/tests/residential-134.test.ts'
       - 'scripts/qa-residential-134.mjs'
       - '.github/workflows/qa-residential-134.yml'
