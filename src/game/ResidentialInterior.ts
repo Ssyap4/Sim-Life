@@ -282,11 +282,25 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
         if(form==='industrial'||form==='slab')box(root,[w*.97,.016,d*.97],[0,y-.065,0],dark,'metal');
       }
     }else{
-      legs(root,w,d,y-.075,wood);
+      const floating=kind==='sideTable'&&['kuzya','vanya','ksyusha'].includes(plan.contact);
+      if(floating){
+        box(root,[w*.72,.12,d*.73],[0,.06,0],dark,'wood',softCube);
+        box(root,[w,.43,d],[0,.335,0],mixer(wood,cream,.15),'wood',softCube);
+      }else legs(root,w,d,y-.075,wood);
       ceramic(root,[w,.071,d],[0,y-.035,0],wood);
     }
     if(kind==='sideboard'||kind==='sideTable'){
-      box(root,[w*.91,.22,d*.88],[0,y-.165,0],wood,'wood',softCube);handles(root,w*.24,y-.153,d*.48);
+      const drawers=kind==='sideTable'&&['kuzya','vanya','ksyusha','alinaMom','alisa'].includes(plan.contact)?2:1;
+      if(drawers===2){
+        for(let i=0;i<2;i++){
+          const yy=y-.16-i*.17;
+          box(root,[w*.91,.15,d*.88],[0,yy,0],wood,'wood',softCube);
+          frame(root,w*.80,.117,0,yy,d*.47,mixer(wood,cream,.23));
+          box(root,[w*.25,.022,.025],[0,yy+.018,d*.50],brass,'metal',softCube);
+        }
+      }else{
+        box(root,[w*.91,.22,d*.88],[0,y-.165,0],wood,'wood',softCube);handles(root,w*.24,y-.153,d*.48);
+      }
     }
     if(kind==='dining'){
       if(profile.dining==='farmhouse'||profile.dining==='trestle'||profile.dining==='capsule')
@@ -522,8 +536,7 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     bowl.scale.y=.035;
     rod(root,[.12,.84,-.16],[.12,.976,-.16],.023,metal,'metal');
     rod(root,[.12,.976,-.16],[.12,.978,-.08],.023,metal,'metal');
-    frame(root,w*.95,.53,0,1.354,-d*.55,brass);
-    frame(root,w*.87,.457,0,1.354,-d*.51,0xb6c9c7);
+    // Mirror is part of the actual bathroom wall, not a floating sink prop.
   }else if(kind==='desk'){
     const tech=plan.contact==='kuzya'||plan.contact==='vanya';
     const vanity=plan.contact==='alisa'||plan.contact==='ksyusha';
@@ -593,7 +606,43 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
       }
       ceramic(root,[.24,.021,.18],[.28,TABLE+.012,.14],accent);
     }
-  }else if(kind==='shelf')shelf(root,w,d,wood,accent);
+  }else if(kind==='shelf'){
+    const tech=plan.contact==='kuzya'||plan.contact==='vanya';
+    if(tech){
+      for(const x of [-w*.46,w*.46])for(const z of [-d*.41,d*.41])box(root,[.035,1.62,.035],[x,.81,z],dark,'metal');
+      for(const y of [.14,.58,1.02,1.52]){
+        box(root,[w,.044,d],[0,y,0],mixer(wood,dark,.31),'wood');
+        if(y<1.50){
+          for(let i=0;i<3;i++){
+            const x=(i-1)*w*.29;
+            ceramic(root,[w*.25,.17,d*.73],[x,y+.11,0],i%2?0x677975:0x505c5f);
+            frame(root,.08,.04,x,y+.12,d*.37,cream);
+          }
+        }
+      }
+      if(plan.contact==='kuzya')drone(root,0,1.55,0,.70);
+      else books(root,1.55,0,w*.65,accent);
+    }else if(plan.contact==='yura'||plan.contact==='alinaMom'||plan.contact==='alisa'){
+      const color=plan.contact==='alisa'?mixer(wall,cream,.38):wood;
+      box(root,[w,.76,d],[0,.38,0],color,'wood',softCube);
+      box(root,[w,.72,.035],[0,1.10,-d*.46],color,'wood');
+      for(const x of [-w*.475,w*.475])box(root,[.045,.72,d],[x,1.10,0],color,'wood');
+      for(const x of [-w*.245,w*.245]){
+        ceramic(root,[w*.45,.67,.045],[x,.42,d*.48],mixer(color,cream,.23));
+        box(root,[.025,.10,.03],[x*.37,.52,d*.53],brass,'metal');
+      }
+      for(const y of [.83,1.18,1.45])box(root,[w*.94,.044,d*.93],[0,y,0],color,'wood');
+      for(const y of [.85,1.20]){
+        if(plan.contact==='yura'){
+          for(let i=0;i<3;i++)ceramic(root,[w*.24,.14,d*.7],[(i-1)*w*.28,y+.07,0],i%2?0xd4ac7f:0x829eaa);
+        }else{
+          books(root,y,.02,w*.55,accent);
+          cup(root,w*.32,y,.04,cream);
+        }
+      }
+      plant(root,-w*.30,0,.25,0x547457,1.47);
+    }else shelf(root,w,d,wood,accent);
+  }
   else if(kind==='planter')plant(root,0,0,.71);
   else if(kind==='hobby')hobby(root,plan,m,wood,accent);
   else if(kind==='grill'){
@@ -831,6 +880,20 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
       for(const side of [-1,1])face([.09,2.10,.195],[spec.opening+side*(size/2-.025),1.06,0],wood);
       face([size+.03,.09,.184],[spec.opening,2.12,0],wood);
       span(spec.opening-size/2,spec.opening+size/2,2.355,.393,wall);
+    }
+
+    // Fit the mirror on a solid wall segment behind the basin.
+    const basin=plan.items.find(m=>m.id==='bath-basin')!;
+    if(axis==='z'&&fixed===plan.rooms.bath.maxX&&residentialWalls(spec).some(([a,b])=>a<=basin.z-.22&&b>=basin.z+.22)){
+      const mirror=new THREE.Group();
+      mirror.position.set(fixed-.09,1.36,basin.z);mirror.rotation.y=-Math.PI/2;group.add(mirror);
+      if(plan.contact==='alisa'||plan.contact==='ksyusha'){
+        box(mirror,[.219,.28,.022],[0,0,0],brass,'metal',orb);
+        box(mirror,[.196,.253,.017],[0,0,.025],0xb6c9c7,'ceramic',orb);
+      }else{
+        frame(mirror,.44,.55,0,0,0,['kuzya','vanya'].includes(plan.contact)?dark:brass);
+        frame(mirror,.39,.50,0,0,.025,0xb6c9c7);
+      }
     }
     // Wall fixtures are attached to the wall and disappear with the cutaway.
     // No unsupported ceiling discs floating over a roofless plan.

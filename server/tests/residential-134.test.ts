@@ -73,6 +73,13 @@ test('eight existing contacts have unique places, roofs, plots and stable socket
     const desk=plan.items.find(i=>i.id==='studio-desk')!;
     const deskChair=plan.items.find(i=>i.id==='studio-chair')!;
     assert.ok((desk.z-deskChair.z)*Math.cos(deskChair.yaw)>.76,place+' study chair must face the desk');
+    if(plan.contact!=='yura'){
+      assert.ok(Math.abs(desk.x-deskChair.x)<.03,place+' centred work seat');
+      assert.ok(plan.sockets.some(s=>s.id==='studio-seat'&&s.item===deskChair.id));
+    }
+    const basin=plan.items.find(i=>i.kind==='basin')!;
+    assert.ok(plan.walls.some(w=>w.axis==='z'&&w.fixed===plan.rooms.bath.maxX&&
+      (w.opening??Infinity)-(w.gap??1.38)/2>=basin.z+.22&&w.from<=basin.z-.22&&w.to>=basin.z+.22),place+' mirror backing wall');
   }
   assert.ok(residentialPlan('residence-alinaMom').sockets.some(s=>s.id==='verdell-care'));
 });

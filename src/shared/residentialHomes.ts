@@ -223,10 +223,13 @@ function buildPlan(contact:CloseContactId) {
 
   const studio=rooms.studio,sx=(studio.minX+studio.maxX)*.5;
   const desk=item('studio-desk',style.decor==='nursery'?'hobby':'desk','studio',sx,back+.53,style.decor==='electronics'?2.66:1.84,.66);
-  socket('studio-work',desk,0,.32,.76,style.decor==='nursery'?['talk']:['computer','talk'],0,.85);
-  const deskChair=item('studio-chair','chair','studio',sx-.75,back+1.56,.46,.48,Math.PI);
-  if(style.decor==='electronics'||style.decor==='dressing'||style.decor==='office')
-    socket('studio-seat',deskChair,0,0,RESIDENTIAL_SEAT_HEIGHT,['computer','sit','talk'],-.59,-.34);
+  const nursery=style.decor==='nursery';
+  socket('studio-work',desk,0,.32,.76,nursery?['talk']:['computer','talk'],nursery?0:-.65,.85);
+  const deskChair=item('studio-chair','chair','studio',sx+(nursery?-.75:0),back+1.56,.46,.48,Math.PI);
+  if(!nursery){
+    const computer=style.decor==='electronics'||style.decor==='office';
+    socket('studio-seat',deskChair,0,0,RESIDENTIAL_SEAT_HEIGHT,computer?['computer','sit','talk']:['sit','talk'],contact==='kuzya'?.60:-.60,-.34);
+  }
   item('studio-shelf','shelf','studio',ko+side*.41,kitchenSplit-.80,1.21,.39,ky);
   item('studio-feature','hobby','studio',ko+side*.53,back+2.30,.78,.85,ky);
   studio.point={x:sx,z:back+2.58};
@@ -235,7 +238,7 @@ function buildPlan(contact:CloseContactId) {
   socket('shower',shower,0,.36,0,['bathroom'],.10,.77);
   const toilet=item('bath-toilet','toilet','bath',rc-.43,back+.48,.44,.67);
   socket('toilet',toilet,0,.15,.43,['bathroom'],-.1,.71);
-  const basin=item('bath-basin','basin','bath',rc-.37,bathEnd-.52,.51,.41,-Math.PI/2);
+  const basin=item('bath-basin','basin','bath',rc-.37,bathEnd-.79,.51,.41,-Math.PI/2);
   socket('basin',basin,0,.20,.84,['bathroom'],0,.52);
 
   const yardZ=front+2.20;
