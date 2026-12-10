@@ -8,7 +8,7 @@ Read this file and [HANDOFF_LATEST.md](HANDOFF_LATEST.md) at the start of EVERY 
 - On ALINA-PC only lightweight file inspection/editing, Git sync, safe release file transfer, hashes, small state/health checks and approved deployment/restart. Avoid scanning large directories. Production is not a QA environment.
 
 ## Single reusable development checkout
-- Reuse D:/Sim-Life-Pets-133 for current and future stages via Git branches; planned stable name D:/SimOurHome-Dev after safe migration. No new stage-numbered folders, local build caches or loose root scripts. Preserve main/live independence and legacy dependencies. See docs/LOCAL_WORKSPACE.md. Do not delete or relocate existing folders until audited and cleanup explicitly approved.
+- Use D:/SimOurHome-Dev as the single reusable development worktree for current and all future stages. Switch Git branches here; do not make new numbered directories. No new stage-numbered folders, local build caches or loose root scripts. Preserve main/live independence and legacy dependencies. See docs/LOCAL_WORKSPACE.md. Do not delete or relocate existing folders until audited and cleanup explicitly approved.
 
 ## Work and quality
 - Owner (Vlad) sets direction/approves art and release; agent does actual implementation and tests. Russian, friendly informal conversation; professional technical work. Continue approved scope on "едем", "продолжаем", etc.; do not repeatedly ask for confirmation of routine steps.
