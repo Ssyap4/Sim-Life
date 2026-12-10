@@ -5,6 +5,7 @@ import type {DogBedSite} from '../shared/dogBed';
 import type { CatPerch } from '../shared/CatPerches';
 import { CAT_REST_POSES, chooseCatRestPose, type CatRestPoseId } from '../shared/CatRestPoses';
 import {DOG_BATH_SURFACE} from '../shared/dogBath';
+import {isOutdoorHomePoint} from '../shared/home';
 import { homeToysFor,homeToyApproach, PETS, PET_SPEED, type PetAction, type PetId, type PetRoutine, type PetHungerLevel } from '../shared/pets';
 import { petHungerSprite, warningTexture } from './PetHungerMarker';
 import { buildPetArt, simbaScale, verdellScale } from './PetArt';
@@ -42,6 +43,7 @@ export class PetActor {
   private dogBedProgress=0;
   private groomingHeld=false;
   private quietRestPose=0;
+  private catRollAngle=0;
   private tongue?:THREE.Mesh;
   setGroomingHeld(active:boolean){if(active&&!this.groomingHeld){this.stop();this.idleGesture=null;this.idleTime=0;this.reaction=null;}this.groomingHeld=active;}
   groomingPaw(target:THREE.Vector3){return this.simbaRig?this.simbaRig.groomingPaw(target):this.paws[2].localToWorld(target.set(0,-.12,.02));}
@@ -785,11 +787,19 @@ export class PetActor {
     const catNap=!dog&&!surface?this.napWeight:0;
     // The furniture chooses the actual stable skeletal pose; no frame-to-frame
     // randomization, no generic standing posture on a cushion.
+    const catRollActive=!dog&&this.routine==='event'&&(this.event==='catYardRoll'||this.event==='catFloorRoll')&&!this.route.length&&!this.reaction&&!this.groomingHeld&&!surface&&pace<.08;
+    const catRollTime=this.settled%9;
+    const rollIn=THREE.MathUtils.smootherstep(catRollTime,.25,1.8);
+    const rollOut=1-THREE.MathUtils.smootherstep(catRollTime,6.65,8.5);
+    const desiredRoll=catRollActive?(Math.PI*.88+.20*Math.sin(catRollTime*2.7))*rollIn*rollOut:0;
+    this.catRollAngle=THREE.MathUtils.damp(this.catRollAngle,desiredRoll,catRollActive?10:17,dt);
+    const catRolling=THREE.MathUtils.smoothstep(this.catRollAngle,0,.7);
+    const catGrassNap=!dog&&!surface&&!this.onPetBed&&catNap>0&&isOutdoorHomePoint(this.root.position)&&this.root.position.z>6.5&&this.root.position.z<12&&Math.abs(this.root.position.x)<8;
     const restPoseId:CatRestPoseId|undefined=surface
       ? (descending?this.leavingRestPose:this.perchRestPose)
-      : catNap>0?(this.quietRestPose>.001?'floor_watch':'mat_curl'):undefined;
+      : catRolling>.001?'grass_roll':catNap>0?(this.quietRestPose>.001?'floor_watch':catGrassNap?'grass_sleep':'mat_curl'):undefined;
     const restPreset=restPoseId?CAT_REST_POSES[restPoseId]:undefined;
-    const restWeight=surface?perched:catNap;
+    const restWeight=surface?perched:Math.max(catNap,catRolling);
     const toilet = this.routine === 'toilet' ? settled : 0;
     const dogLift=dog?toilet*THREE.MathUtils.smoothstep(this.settled,.15,1.1):0;
     const yardRoll=dog&&this.routine==='event'&&this.event==='yardRoll'&&!this.route.length&&!this.reaction&&pace<.08?this.settled:0;
@@ -1108,6 +1118,17 @@ export class PetActor {
       this.body.position.z+=performance.z;
       this.body.rotation.x+=performance.pitch;
       this.body.rotation.z+=performance.roll+.025*pace*Math.sin(travel*9)-turn*.08;
+      if(catRolling>.001){
+        // Roll around the torso, not around the paws on the ground.
+        // Tucked joints keep limbs above the grass during the belly-up phase.
+        const a=this.catRollAngle;
+        this.body.rotation.z+=a;
+        this.body.position.y=THREE.MathUtils.lerp(this.body.position.y,.23-.39*Math.cos(a)-.125*Math.sin(a)**2,catRolling);
+        this.body.position.x=.045*Math.sin(a);
+        performance.headRoll-=.12*catRolling;
+        performance.tail+=.16*catRolling*Math.sin(catRollTime*4);
+        for(let i=0;i<4;i++){performance.pawY[i]+=.035*catRolling*Math.sin(catRollTime*7+i*1.6);performance.pawPitch[i]+=.25*catRolling*Math.sin(catRollTime*5+i);}
+      }
       if(surface&&phase>0){
         const horizontal=THREE.MathUtils.smootherstep(phase,entering?0:surface.entry==='jump'?.35:.25,1);
         const vertical=THREE.MathUtils.smootherstep(phase,.08,entering?.65:surface.entry==='jump'?.56:.82);

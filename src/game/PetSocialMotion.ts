@@ -21,7 +21,7 @@ export function petSocialGesture(id:PetId,kind:'beg'|'welcome',elapsed:number):P
 /** Event phrases mix gestures and calm pauses. No random client divergence. */
 export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleGesture|null{
  if(event==='guestGreet'||event==='guestWatch'){const slot=Math.floor(Math.max(0,elapsed)/3.4)%6;return (id==='verdell'?(event==='guestGreet'?['scentCheck','greet','sitLook',null,'headTilt','observe']:['sitLook','headTilt','observe',null,'lookBack',null]):event==='guestGreet'?['catInspect','slowBlink','nuzzle',null,'catLoaf','catListen']:['catListen','catInspect','slowBlink',null,'lookBack',null])[slot] as PetIdleGesture|null;}
- if(event==='yardRoll'||event==='pairRest')return null;
+ if(event==='yardRoll'||event==='catYardRoll'||event==='catFloorRoll'||event==='pairRest')return null;
  if(event==='pairTease'){
   const slot=Math.floor(Math.max(0,elapsed)/3.4)%3;
   return (id==='verdell'?['dogInvite','dogPlayFeint',null]:['catAmbush','catPlayPaw',null])[slot] as PetIdleGesture|null;
@@ -41,6 +41,7 @@ export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleG
  if(event==='seeOff')return (['sitLook','lookBack','headTilt',null,'observe','sitLook'] as const)[slot];
  if(event==='wakeUp')return (id==='verdell'?['yawn','dogFrontStretch','shake',null,'dogRearStretch',null]:['yawn','catRearStretch','sideStretch',null,'catChinRub',null])[slot] as PetIdleGesture|null;
  if(event==='quietRest')return (id==='verdell'?['downRest','yawn','downRest',null,'sitLook',null]:['catLoaf','slowBlink','catLoaf',null,'faceWash',null])[slot] as PetIdleGesture|null;
+ if(event==='catYardPlay')return (['catListen','catPlayPaw','catAmbush',null,'catBat','catBound'] as const)[slot];
  if(event==='yardSniff')return (['sniffSweep','scentCheck','dogDig',null,'dogNoseLick','lookBack'] as const)[slot];
  if(event==='houseSurvey')return (['catListen','catInspect','catTailCheck',null,'catPawInspect','catListen'] as const)[slot];
  return event;

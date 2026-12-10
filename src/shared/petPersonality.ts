@@ -15,7 +15,7 @@ export function preferredPetWanderTarget(
   // occasionally visiting the entrance and lawn like an independent cat.
   const favorites:readonly number[] = id==='verdell'
     ? daytime ? [7,8,9,10,11,12,13,14,21,22,23,24,25,26,27,28,29,30,31,27,28,29,30,31] : [0,1,4,5,18,19]
-    : daytime ? [2,3,4,5,6,15,16,17,18,19,20] : [0,2,4,5,18,19];
+    : daytime ? [2,3,4,5,6,15,16,17,18,19,20,7,8,10,11,12,21,23,24,25,32,33] : [0,2,4,5,18,19];
   const chance=Math.min(.999999,Math.max(0,random()));
   const options=chance<.70?favorites:PET_ROAM.map((_,index)=>index);
   return options[Math.floor(Math.min(.999999,Math.max(0,random()))*options.length)];

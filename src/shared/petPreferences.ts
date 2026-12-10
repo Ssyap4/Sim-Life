@@ -22,12 +22,15 @@ export function validFurniturePreferences(p:PetState,id:PetId){
   return entry===undefined?(isPetBed(sku,id)||id==='simba'&&isPetScratcher(sku)):id==='simba'&&sku.startsWith('pet-house-')&&['inside','jump'].includes(entry);
  });
 }
-export const PET_EVENTS=['welcome','sniff','groom','blink','watchCook','invitePlay','visitFriend','yardSniff','houseSurvey','pairPlay','pairPlayReturn','pairTease','pairChase','pairRest','quietRest','parcelLook','bagLook','seeOff','wakeUp','pairMeet','yardRoll','guestGreet','guestWatch'] as const;
+export const PET_EVENTS=['welcome','sniff','groom','blink','watchCook','invitePlay','visitFriend','yardSniff','houseSurvey','pairPlay','pairPlayReturn','pairTease','pairChase','pairRest','quietRest','parcelLook','bagLook','seeOff','wakeUp','pairMeet','yardRoll','catYardRoll','catFloorRoll','catYardPlay','guestGreet','guestWatch'] as const;
 export type PetEvent=typeof PET_EVENTS[number];
 export const EVENT_TEXT:Record<PetEvent,{title:string;message:string;advice:string}>={
  guestGreet:{title:'Знакомство с гостем',message:'Питомец подошёл к знакомому гостю.',advice:'Можно спокойно наблюдать.'},
  guestWatch:{title:'Наблюдает за гостем',message:'Питомец присматривается к гостю с удобного расстояния.',advice:'Не нужно торопить питомца.'},
  pairMeet:{title:'Собираются играть',message:'Симба и Верделл идут навстречу друг другу во двор.',advice:'Скоро начнут играть.'},
+ catFloorRoll:{title:'\u0412\u0430\u043b\u044f\u0435\u0442\u0441\u044f \u0434\u043e\u043c\u0430',message:'\u0421\u0438\u043c\u0431\u0430 \u043f\u0435\u0440\u0435\u043a\u0430\u0442\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u043d\u0430 \u0431\u043e\u043a.',advice:'\u041c\u043e\u0436\u043d\u043e \u043d\u0430\u0431\u043b\u044e\u0434\u0430\u0442\u044c.'},
+ catYardRoll:{title:'\u0412\u0430\u043b\u044f\u0435\u0442\u0441\u044f \u043d\u0430 \u0442\u0440\u0430\u0432\u0435',message:'\u0421\u0438\u043c\u0431\u0430 \u043f\u0435\u0440\u0435\u043a\u0430\u0442\u044b\u0432\u0430\u0435\u0442\u0441\u044f \u043d\u0430 \u0431\u043e\u043a.',advice:'\u041c\u043e\u0436\u043d\u043e \u043d\u0430\u0431\u043b\u044e\u0434\u0430\u0442\u044c.'},
+ catYardPlay:{title:'\u0418\u0433\u0440\u0430\u0435\u0442 \u043d\u0430 \u0442\u0440\u0430\u0432\u0435',message:'\u0421\u0438\u043c\u0431\u0430 \u043b\u043e\u0432\u0438\u0442 \u0442\u0440\u0430\u0432\u0438\u043d\u043a\u0438 \u0438 \u043f\u0440\u044b\u0433\u0430\u0435\u0442.',advice:'\u041f\u0443\u0441\u0442\u044c \u043f\u043e\u0438\u0433\u0440\u0430\u0435\u0442.'},
  yardRoll:{title:'Валяется на травке',message:'Верделл радостно перекатывается на спину и бока.',advice:'Пусть немного порезвится.'},
  wakeUp:{title:'Проснулся',message:'Питомец проснулся, потягивается и осматривается.',advice:'Скоро он сам займётся своими делами.'},
  parcelLook:{title:'Что в коробке?',message:'Питомец исследует доставленный заказ у двери.',advice:'Можно спокойно разобрать покупки.'},
@@ -49,5 +52,5 @@ export const EVENT_TEXT:Record<PetEvent,{title:string;message:string;advice:stri
  groom:{title:'🐈 Наводит красоту',message:'Симба устроил себе короткий сеанс умывания.',advice:'Не нужно купать кота'},
  blink:{title:'🐈 Кошачье приветствие',message:'Симба подошёл к хозяину и медленно моргает.',advice:'Можно ответить лаской'},
 };
-export const validEvent=(event:unknown,id:PetId)=>event==='guestGreet'||event==='guestWatch'||event==='pairMeet'||event==='pairPlay'||event==='pairPlayReturn'||event==='pairTease'||event==='pairChase'||event==='pairRest'||event==='quietRest'||event==='parcelLook'||event==='bagLook'||event==='wakeUp'||(id==='verdell'?event==='yardRoll'||event==='welcome'||event==='sniff'||event==='invitePlay'||event==='visitFriend'||event==='yardSniff'||event==='seeOff':event==='groom'||event==='blink'||event==='watchCook'||event==='visitFriend'||event==='houseSurvey');
+export const validEvent=(event:unknown,id:PetId)=>event==='guestGreet'||event==='guestWatch'||event==='pairMeet'||event==='pairPlay'||event==='pairPlayReturn'||event==='pairTease'||event==='pairChase'||event==='pairRest'||event==='quietRest'||event==='parcelLook'||event==='bagLook'||event==='wakeUp'||(id==='verdell'?event==='yardRoll'||event==='welcome'||event==='sniff'||event==='invitePlay'||event==='visitFriend'||event==='yardSniff'||event==='seeOff':event==='catYardRoll'||event==='catFloorRoll'||event==='catYardPlay'||event==='groom'||event==='blink'||event==='watchCook'||event==='visitFriend'||event==='houseSurvey');
 export const eventTargetsOwner=(event:PetEvent|undefined)=>event==='welcome'||event==='blink'||event==='watchCook'||event==='invitePlay';

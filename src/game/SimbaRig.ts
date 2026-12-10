@@ -91,7 +91,7 @@ export class SimbaRig {
     this.head.rotation.set(head.x*.76+.12*loaf+(pose?.headPitch??0)*settle,
       head.y*.74+.10*coil+(pose?.headTurn??0)*settle,head.z*.74);
     this.neck.rotation.set(head.x*.24+.11*loaf+.045*settle,head.y*.26,head.z*.18);
-    this.neck.position.y=.02-.095*eating-.05*rest-.035*loaf-.012*settle+(restPose==='floor_watch'?.045*settle:0);
+    this.neck.position.y=.02-.095*eating-.05*rest-.035*loaf-.012*settle+((restPose==='floor_watch'||restPose==='grass_sleep')?.045*settle:0);
     this.jaw.rotation.x=.12*eating*(.5+.5*Math.sin(time*12))+(performance?.jaw??0);
     this.spine.rotation.y=.050*motion*Math.sin(distance*12)+rest*.12+
       (pose?.spineYaw??0)*settle;
@@ -105,7 +105,7 @@ export class SimbaRig {
         tailFold*(i<5?.42:.21)+coil*(i<3?.10:-.085)+
         (pose?.tailCurl??0)*settle*(i<3?.13:.20);
       joint.rotation.x=.095*jump-rest*.12+Math.sin(time*2.2-i*.32)*.026-
-        coil*(i>3?.10:.018)-(restPose==='floor_watch'&&i<2?.11*settle:0);
+        coil*(i>3?.10:.018)-((restPose==='floor_watch'||restPose==='grass_sleep')&&i<2?.11*settle:0)-(restPose==='grass_roll'?(i<2?.20:.045)*settle:0);
     }
     for(let i=0;i<2;i++){
       this.ears[i].rotation.copy(ears[i].rotation);

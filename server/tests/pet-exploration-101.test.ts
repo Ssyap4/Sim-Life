@@ -8,6 +8,8 @@ import {petNavigationGeometry,planPetRoute} from '../../src/game/PetNavigation';
 import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createPetReturnTracker,extendPetWander,petRouteDistance} from '../petExploration';
 import {runPetRoutines} from '../pets';
+import {catYardWeather} from '../catYard133';
+import {clockAt} from '../../src/shared/life';
 
 test('all twenty-two appended patrol destinations are physically reachable in the starter house without greenhouse',()=>{
  const s=initialState(),g=petNavigationGeometry(placeObstacles('home',s.furnishing,undefined,false),HOME_FLOOR);
@@ -75,11 +77,12 @@ test('a completed visit to a new home/yard destination pauses to explore instead
 
 test('one pet approaches its real resting companion without replacing their sleep',()=>{
  const s=initialState(),dog=s.pets.verdell,cat=s.pets.simba;
+ let now=600;for(;now<1440*400;now+=360){s.clock=clockAt(now);if(catYardWeather(s,'sleep'))break;}
  const a=PET_ROAM[9],b=PET_ROAM[10];
  Object.assign(dog,{position:{...a},satiety:95,energy:95,bladder:95,bond:65,happiness:60});
- Object.assign(cat,{position:{...b},satiety:95,energy:50,bladder:95,bond:65,happiness:60,routine:{kind:'sleep',target:0,startedAt:590,until:630,route:{from:{...b},path:[]},goal:{...b}}});
+ Object.assign(cat,{position:{...b},satiety:95,energy:50,bladder:95,bond:65,happiness:60,routine:{kind:'sleep',target:0,startedAt:now-10,until:now+30,route:{from:{...b},path:[]},goal:{...b}}});
  const sleep=structuredClone(cat.routine),ctx={availableOwners:new Set<import('../../src/shared/protocol').CharacterId>()};
- runPetRoutines(s,0,600,new Set(),()=>.01,undefined,new Map(),ctx);
+ runPetRoutines(s,0,now,new Set(),()=>.01,undefined,new Map(),ctx);
  assert.equal(dog.routine?.event,'visitFriend');assert.deepEqual(cat.routine,sleep);
  const goal=dog.routine!.goal!;assert.ok(Math.hypot(goal.x-b.x,goal.z-b.z)>.62&&Math.hypot(goal.x-b.x,goal.z-b.z)<2.1);
  const until=dog.routine!.until,before=dog.happiness;

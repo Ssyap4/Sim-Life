@@ -17,12 +17,12 @@ const half=id==='verdell'?.78:1.04;
 const camera=new THREE.OrthographicCamera(-half,half,half*215/300,-half*215/300,.01,20);
 const contact=new THREE.Mesh(new THREE.CircleGeometry(.40,32),new THREE.MeshBasicMaterial({color:0x435246,transparent:true,opacity:.10,depthWrite:false}));contact.rotation.x=-Math.PI/2;contact.scale.set(.70,id==='simba'?1.25:.9,1);contact.position.y=-.012;scene.add(contact);
 camera.position.set(3.2,1.0,1.6);camera.lookAt(0,.35,0);
-const params=new URLSearchParams(location.search);const rest=params.has('rest'),first=params.get('batch')==='1';const gestures=rest?['pairRest']:(id==='verdell'?(first?['dogDig','dogRearStretch']:['dogNoseLick','dogFrontStretch']):(first?['catChinRub','catRearStretch']:['catPawInspect','catTailCheck']));
+const params=new URLSearchParams(location.search);const yard=params.get('yard');if(yard){pet.root.position.z=9;camera.position.z+=9;camera.lookAt(0,.35,9);floor.position.z=9;contact.position.z=9;}const rest=params.has('rest')||!!yard,first=params.get('batch')==='1';const gestures=rest?[yard==='roll'?'catYardRoll':yard==='play'?'catYardPlay':yard==='sleep'?'sleep':'pairRest']:(id==='verdell'?(first?['dogDig','dogRearStretch']:['dogNoseLick','dogFrontStretch']):(first?['catChinRub','catRearStretch']:['catPawInspect','catTailCheck']));
 const frames=document.querySelector('#frames')!;
 document.querySelector('#heading')!.textContent=id+' / Stage 133';
 let lastRest=0;
-for(const gesture of gestures)for(const seconds of (rest?[.5,1.5,4,8,12,16]:[.65,1.05,1.48,1.95,2.35,3.05])){
- if(rest){if(lastRest===0)pet.followRoute([],'event',undefined,undefined,undefined,false,undefined,undefined,0,undefined,undefined,'pairRest');}else if(!pet.previewPerformanceQA(gesture))throw Error('Rejected '+gesture);
+for(const gesture of gestures)for(const seconds of (yard==='roll'?[.5,1.1,1.8,2.4,3.8,5.6,6.8,7.6,8.6]:yard==='play'?[1,4.4,7.8,8.8,11.8,15.2,18.3]:rest?[.5,1.5,4,8,12,16]:[.65,1.05,1.48,1.95,2.35,3.05])){
+ if(rest){if(lastRest===0)pet.followRoute([],yard==='sleep'?'sleep':'event',undefined,undefined,undefined,false,undefined,undefined,0,undefined,undefined,yard==='roll'?'catYardRoll':yard==='play'?'catYardPlay':yard==='sleep'?undefined:'pairRest');}else if(!pet.previewPerformanceQA(gesture))throw Error('Rejected '+gesture);
  for(let i=0;i<Math.round((seconds-(rest?lastRest:0))*60);i++)pet.update(1/60);
  if(rest)lastRest=seconds;
  renderer.render(scene,camera);
