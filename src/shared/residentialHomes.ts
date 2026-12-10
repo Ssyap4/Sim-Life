@@ -6,7 +6,7 @@ export type ResidentialPlace = `residence-${CloseContactId}`;
 type Roof = 'gable'|'hip'|'shed'|'flat'|'cross'|'dutch'|'butterfly'|'saltbox';
 type Decor = 'electronics'|'nursery'|'sportFishing'|'office'|'coffeeVanity'|'teaDog'|'dressing'|'library';
 type RoomId = 'hall'|'living'|'kitchen'|'bedroom'|'bath'|'studio'|'yard';
-type ItemKind = 'sofa'|'tv'|'coffeeTable'|'kitchen'|'fridge'|'dining'|'chair'|'bed'|'sideTable'|'wardrobe'|'shower'|'toilet'|'basin'|'desk'|'shelf'|'bench'|'grill'|'hookah'|'dogBed'|'planter'|'sideboard'|'hobby';
+type ItemKind = 'sofa'|'tv'|'coffeeTable'|'kitchen'|'fridge'|'dining'|'chair'|'bed'|'sideTable'|'wardrobe'|'shower'|'toilet'|'basin'|'desk'|'shelf'|'bench'|'grill'|'hookah'|'dogBed'|'planter'|'sideboard'|'hobby'|'yardFeature';
 type Point = {x:number;z:number};
 type Color = number;
 
@@ -220,6 +220,9 @@ function buildPlan(contact:CloseContactId) {
     const stand=item('terrace-table','coffeeTable','yard',side*width*.28,yardZ-1.25,.64,.48);
     if(['pergola','deck'].includes(style.yard))socket('terrace-hookah',stand,0,0,.48,['hookah'],stand.w*.5+.40,0);
   }
+  // Individual garden feature on the unused side, clear of the shared gate
+  // and terrace/grill approaches. It has a real furniture footprint.
+  item('yard-feature','yardFeature','yard',-side*width*.34,front+3.53,1.22,.55);
   if(style.decor==='teaDog'){
     const dog=item('verdell-bed','dogBed','studio',ko+side*1.07,kitchenSplit-.62,.67,.67);
     socket('verdell-care',dog,0,0,.12,['petCare'],.05,-.65);

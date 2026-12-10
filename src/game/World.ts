@@ -4105,11 +4105,18 @@ export class World {
     }else if(isResidentialPlace(this.place)){
       const plan=residentialPlan(this.place);
       const room=Object.values(plan.rooms).find(r=>r.id===view);
-      if(!room&&view!=='plan'&&view!=='dining')return;
+      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail')return;
       if(view==='dining'){
         const table=plan.items.find(item=>item.kind==='dining')!;
         target=new THREE.Vector3(table.x,.67,table.z);
         offset=new THREE.Vector3(plan.style.mirror?2.45:-2.45,3.8,4.8);
+      }else if(view==='yard-detail'){
+        const feature=plan.items.find(item=>item.id==='yard-feature')!;
+        target=new THREE.Vector3(feature.x,.28,feature.z);
+        offset=new THREE.Vector3(feature.x<0?-1.35:1.35,3.8,4.4);
+      }else if(room?.id==='yard'){
+        target=new THREE.Vector3(0,.25,plan.front+2.10);
+        offset=new THREE.Vector3(1.0,18,8.0);
       }else if(room){
         const x=(room.minX+room.maxX)*.5,z=(room.minZ+room.maxZ)*.5;
         target=new THREE.Vector3(x,room.id==='bath'?.44:.64,z);
@@ -4121,7 +4128,7 @@ export class World {
     }else return;
     this.setFollowPlayer(false);this.followSubject=null;this.inspected=null;this.manualCameraHeight=false;
     this.updateViewLens();
-    this.camera.fov=view==='street-wide'?52:view==='street'?92:view==='plan'?46:54;
+    this.camera.fov=view==='street-wide'?52:view==='street'?92:view==='plan'?46:view==='yard'?60:54;
     this.camera.updateProjectionMatrix();
     this.controls.minDistance=2.1;this.controls.maxDistance=160;
     this.controls.target.copy(target);this.camera.position.copy(target).add(offset);

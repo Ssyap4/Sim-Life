@@ -351,6 +351,63 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     ceramic(root,[w,.20,d],[0,.985,-.03],mixer(accent,dark,.40));
     handles(root,.24,1.025,d*.45);
     for(const x of [-w*.46,w*.46])cylinder(root,.094,.035,[x,.12,-d*.42],metal);
+  }else if(kind==='yardFeature'){
+    const darkWood=mixer(wood,dark,.24);
+    if(plan.contact==='yura'){
+      // Low enclosed sandpit with a toy bucket and ball.
+      box(root,[w,.12,d],[0,.06,0],wood,'wood',softCube);
+      ceramic(root,[w-.13,.035,d-.12],[0,.12,0],0xd9be8f);
+      for(const x of [-w*.47,w*.47])box(root,[.065,.13,d],[x,.13,0],wood,'wood',softCube);
+      for(const z of [-d*.44,d*.44])box(root,[w,.13,.065],[0,.13,z],wood,'wood',softCube);
+      cylinder(root,.13,.10,[-.28,.19,.04],0x769aab);ball(root,.12,[.24,.19,-.04],0xcd8c68);
+    }else if(plan.contact==='vityok'){
+      // Firewood rack for the grill, distinct from a flowerbed.
+      for(const x of [-w*.45,w*.45])box(root,[.055,.66,d],[x,.33,0],dark,'metal');
+      box(root,[w,.055,d],[0,.065,0],darkWood);
+      for(let row=0;row<3;row++)for(let n=0;n<5-row;n++){
+        const log=box(root,[.17,.40,.17],[(n-(4-row)*.5)*.186,.15+row*.143,0],0x9b7752,'wood',drum);
+        log.rotation.x=Math.PI/2;
+        cylinder(root,.135,.009,[(n-(4-row)*.5)*.186,.15+row*.143,.207],0xc7a779).rotation.x=Math.PI/2;
+      }
+    }else if(plan.contact==='kuzya'||plan.contact==='vanya'){
+      // Compact outdoor cabinet with doors, tools or sports accessories.
+      legs(root,w,d,.12,dark);
+      ceramic(root,[w,.57,d],[0,.39,0],plan.contact==='kuzya'?0x566564:0x85918a);
+      for(const x of [-w*.24,w*.24]){
+        ceramic(root,[w*.45,.45,.04],[x,.39,d*.48],plan.contact==='kuzya'?0x657472:0xadb3ab);
+        box(root,[.026,.13,.034],[x*.45,.42,d*.53],metal,'metal',softCube);
+      }
+      ceramic(root,[w,.055,d],[0,.70,0],darkWood);
+      if(plan.contact==='kuzya'){
+        ceramic(root,[.32,.16,.24],[-.24,.806,0],dark);
+        handles(root,.11,.906,0);
+      }else{
+        ball(root,.19,[-.28,.82,0],0xc89361);
+        for(const x of [.09,.29]){
+          rod(root,[x-.09,.77,0],[x+.09,.77,0],.035,metal,'metal');
+          for(const e of [-1,1])box(root,[.07,.14,.14],[x+e*.09,.77,0],dark,'metal',drum).rotation.z=Math.PI/2;
+        }
+      }
+    }else{
+      // Flowers for Alisa/Ksyusha, herbs for mum, greenery for Sonya.
+      const herb=plan.contact==='alinaMom',reading=plan.contact==='sonya';
+      const planter=herb?wood:reading?0xa38569:plan.contact==='alisa'?0xd3ad9c:0xa8a5ae;
+      box(root,[w,.24,d],[0,.12,0],planter,'wood',softCube);
+      box(root,[w-.12,.021,d-.12],[0,.245,0],0x625747,'ceramic');
+      for(let i=0;i<5;i++){
+        const x=(i-2)*w*.16,z=(i%2-.5)*d*.28;
+        for(let j=0;j<3;j++){
+          const a=j*2.39;
+          const leaf=box(root,[.07,.18+(i%3)*.035,.056],[x+Math.cos(a)*.045,.34,z+Math.sin(a)*.05],j%2?0x759861:0x5c8255,'wood',orb);
+          leaf.rotation.z=Math.cos(a)*.48;
+        }
+        if(!herb&&!reading){
+          const color=plan.contact==='alisa'?(i%2?0xdba7ae:0xf0d6cb):(i%2?0xc6b4d7:0xf0e3c9);
+          rod(root,[x,.28,z],[x,.46,z],.017,0x678759);
+          ball(root,.10,[x,.48,z],color);
+        }
+      }
+    }
   }else if(kind==='dogBed'){
     soft(root,[w,.16,d],[0,.082,0],mixer(cloth,cream,.25));
     soft(root,[w*.80,.073,d*.79],[0,.117,0],cream);

@@ -38,6 +38,14 @@ test('eight existing contacts have unique places, roofs, plots and stable socket
       assert.ok(item,place+'/'+s.id);
       assert.ok(pointIsClear(s.position,[],itemBounds(item,.13)),place+'/'+s.id+' surface');
     }
+    const garden=plan.items.find(m=>m.id==='yard-feature')!;
+    assert.equal(garden.kind,'yardFeature');
+    const g=itemBounds(garden,0);
+    assert.ok(pointIsClear(garden,[],plan.floor),place+' garden feature within yard');
+    for(const other of plan.items.filter(m=>m.room==='yard'&&m!==garden)){
+      const b=itemBounds(other,0);
+      assert.ok(g.maxX<=b.minX||g.minX>=b.maxX||g.maxZ<=b.minZ||g.minZ>=b.maxZ,place+' clear garden furniture');
+    }
     const sockets=plan.sockets.filter(s=>s.id.startsWith('dining-'));
     assert.equal(sockets.length,['yura','vanya','alinaMom'].includes(plan.contact)?4:2);
     const table=plan.items.find(i=>i.kind==='dining')!;
