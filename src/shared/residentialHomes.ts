@@ -97,16 +97,25 @@ export function itemBounds(item:ResidentialItem,margin=personClearance) {
 function buildPlan(contact:CloseContactId) {
   const style=RESIDENTIAL_STYLES[contact], [width,depth]=style.size;
   const left=-width/2,right=width/2,back=-depth/2,front=depth/2;
-  const c=style.offset,sp=style.split,half=1.04,lc=c-half,rc=c+half,bathEnd=back+2.53;
-  const frontPort=sp+.91,rearPort=bathEnd+.19,side=style.mirror?1:-1;
+  const c=style.offset,half=1.04,lc=c-half,rc=c+half,bathEnd=back+2.53;
+  const side=style.mirror?1:-1;
+  // Independent room depths: a family kitchen, workshop and open living room
+  // should not all inherit the same dividing line.
+  const layout:Record<CloseContactId,readonly [number,number]>={
+    kuzya:[-.05,.55],yura:[.06,-.35],vityok:[.38,.15],vanya:[-.50,-.05],
+    alisa:[-.32,.24],alinaMom:[.35,-.28],ksyusha:[-.05,.65],sonya:[.35,-.15],
+  };
+  const [livingSplit,kitchenSplit]=layout[contact];
+  const leftSplit=side<0?livingSplit:kitchenSplit,rightSplit=side<0?kitchenSplit:livingSplit;
+  const rearPort=bathEnd+.19;
   const room=(id:RoomId,name:string,minX:number,maxX:number,minZ:number,maxZ:number,point?:Point):ResidentialRoom=>
     ({id,name,minX,maxX,minZ,maxZ,point:point??{x:(minX+maxX)/2,z:(minZ+maxZ)/2}});
   const rooms:Record<RoomId,ResidentialRoom>={
     hall:room('hall','Прихожая',lc,rc,bathEnd,front,{x:c,z:front-1.10}),
-    living:room('living','Гостиная',side<0?left:rc,side<0?lc:right,sp,front),
-    kitchen:room('kitchen','Кухня и столовая',side<0?rc:left,side<0?right:lc,sp,front),
-    bedroom:room('bedroom','Спальня',side<0?left:rc,side<0?lc:right,back,sp),
-    studio:room('studio',style.feature,side<0?rc:left,side<0?right:lc,back,sp),
+    living:room('living','Гостиная',side<0?left:rc,side<0?lc:right,livingSplit,front),
+    kitchen:room('kitchen','Кухня и столовая',side<0?rc:left,side<0?right:lc,kitchenSplit,front),
+    bedroom:room('bedroom','Спальня',side<0?left:rc,side<0?lc:right,back,livingSplit),
+    studio:room('studio',style.feature,side<0?rc:left,side<0?right:lc,back,kitchenSplit),
     bath:room('bath','Санузел',lc,rc,back,bathEnd,{x:c-.15,z:bathEnd-.6}),
     yard:room('yard','Двор',left,right,front,front+4.35,{x:c,z:front+2.65}),
   };
@@ -115,12 +124,15 @@ function buildPlan(contact:CloseContactId) {
     {axis:'x',fixed:front,from:left,to:right,opening:c,gap:1.55,exterior:true},
     {axis:'z',fixed:left,from:back,to:front,exterior:true},
     {axis:'z',fixed:right,from:back,to:front,exterior:true},
-    {axis:'x',fixed:sp,from:left,to:lc},{axis:'x',fixed:sp,from:rc,to:right},
+    {axis:'x',fixed:leftSplit,from:left,to:lc},{axis:'x',fixed:rightSplit,from:rc,to:right},
     {axis:'x',fixed:bathEnd,from:lc,to:rc,opening:c,gap:1.44},
-    ...[lc,rc].flatMap(fixed=>[
-      {axis:'z' as const,fixed,from:back,to:sp,opening:rearPort,gap:1.42},
-      ...(!style.open&&!(contact==='yura'&&fixed===lc)?[{axis:'z' as const,fixed,from:sp,to:front,opening:frontPort,gap:1.44}]:[]),
-    ]),
+    ...[lc,rc].flatMap((fixed,index)=>{
+      const split=index===0?leftSplit:rightSplit;
+      return [
+        {axis:'z' as const,fixed,from:back,to:split,opening:rearPort,gap:1.42},
+        ...(!style.open&&!(contact==='yura'&&fixed===lc)?[{axis:'z' as const,fixed,from:split,to:front,opening:split+.91,gap:1.44}]:[]),
+      ];
+    }),
   ];
   const items:ResidentialItem[]=[];
   const sockets:ResidentialSocket[]=[];
@@ -147,7 +159,7 @@ function buildPlan(contact:CloseContactId) {
   }
   item('television','tv','living',inner+side*.31,lz+.12,contact==='vanya'?1.84:1.52,.38,-ly);
   item('living-table','coffeeTable','living',outer-side*1.94,lz+.095,.66,.45,ly);
-  item('living-plant','planter','living',outer-side*.42,sp+.47,.34,.34);
+  item('living-plant','planter','living',outer-side*.42,livingSplit+.47,.34,.34);
   living.point={x:outer-side*1.38,z:lz-.79};
 
   const kitchen=rooms.kitchen,ko=side<0?right:left,ki=side<0?rc:lc,ky=-ly;
@@ -155,7 +167,7 @@ function buildPlan(contact:CloseContactId) {
   const cabinet=item('kitchen-counter','kitchen','kitchen',ko+side*.42,front-1.83,length,.67,ky);
   socket('cook-left',cabinet,-length*.24,.34,RESIDENTIAL_COUNTER_HEIGHT,['cook'], -length*.24,.83);
   socket('cook-right',cabinet,length*.24,.34,RESIDENTIAL_COUNTER_HEIGHT,['cook','coffee','tea'],length*.24,.83);
-  item('kitchen-fridge','fridge','kitchen',ko+side*.42,sp+.53,.60,.66,ky);
+  item('kitchen-fridge','fridge','kitchen',ko+side*.42,kitchenSplit+.53,.60,.66,ky);
   const tableX=ki-side*.94,tableZ=front-1.67;
   const table=item('dining-table','dining','kitchen',tableX,tableZ,1.37,.72,ky);
   function diningChair(index:number,at:Point,toward:Point,approach:'aisle'|'behind'){
@@ -177,7 +189,7 @@ function buildPlan(contact:CloseContactId) {
   const bed=item('bed','bed','bedroom',bx,back+1.25,1.56,2.14);
   for(const end of [-1,1])socket('bed-'+(end<0?1:2),bed,end*.36,.03,RESIDENTIAL_BED_HEIGHT,['sleep'],end*1.16,.41,end*Math.PI/2);
   item('bedside','sideTable','bedroom',outer-side*.48,back+.46,.43,.43);
-  item('wardrobe','wardrobe','bedroom',outer-side*.36,sp-.74,.87,.56,ly);
+  item('wardrobe','wardrobe','bedroom',outer-side*.36,livingSplit-.74,.87,.56,ly);
   bedroom.point={x:bx,z:back+3.00};
 
   const studio=rooms.studio,sx=(studio.minX+studio.maxX)*.5;
@@ -186,7 +198,7 @@ function buildPlan(contact:CloseContactId) {
   const deskChair=item('studio-chair','chair','studio',sx-.75,back+1.56,.46,.48,Math.PI);
   if(style.decor==='electronics'||style.decor==='dressing'||style.decor==='office')
     socket('studio-seat',deskChair,0,0,RESIDENTIAL_SEAT_HEIGHT,['computer','sit','talk'],-.59,-.34);
-  item('studio-shelf','shelf','studio',ko+side*.41,sp-.80,1.21,.39,ky);
+  item('studio-shelf','shelf','studio',ko+side*.41,kitchenSplit-.80,1.21,.39,ky);
   item('studio-feature','hobby','studio',ko+side*.53,back+2.30,.78,.85,ky);
   studio.point={x:sx,z:back+2.58};
 
@@ -209,7 +221,7 @@ function buildPlan(contact:CloseContactId) {
     if(['pergola','deck'].includes(style.yard))socket('terrace-hookah',stand,0,0,.48,['hookah'],stand.w*.5+.40,0);
   }
   if(style.decor==='teaDog'){
-    const dog=item('verdell-bed','dogBed','studio',ko+side*1.07,sp-.62,.67,.67);
+    const dog=item('verdell-bed','dogBed','studio',ko+side*1.07,kitchenSplit-.62,.67,.67);
     socket('verdell-care',dog,0,0,.12,['petCare'],.05,-.65);
   }
   item('entry-console','sideboard','hall',lc+.14,front-.61,.78,.24,Math.PI/2);

@@ -122,7 +122,7 @@ async function run(contact,n){
     await page.evaluate(p=>window.__resSocket.send(JSON.stringify({type:'walk',place:document.querySelector('#app').dataset.place,...p})),at);
     await until('walk to the hall',([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.abs(p.state.characters.vlad.x-x)<.012&&Math.abs(p.state.characters.vlad.z-z)<.012),[at.x,at.z]);
     await frame('plan','plan');
-    for(const view of frameMode==='full'?['living','kitchen','bedroom','bath','studio','yard','hall']:['living','studio','yard'])await frame(view,view);
+    for(const view of frameMode==='full'?['living','kitchen','dining','bedroom','bath','studio','yard','hall']:['living','studio','yard'])await frame(view,view);
     await frame('evening','living',1115);
     await frame('night','plan',1320);
     const repeat=[];

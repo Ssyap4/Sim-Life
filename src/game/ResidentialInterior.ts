@@ -524,6 +524,48 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
       face([size+.03,.09,.184],[spec.opening,2.12,0],wood);
       span(spec.opening-size/2,spec.opening+size/2,2.355,.393,wall);
     }
+    // Wall fixtures are attached to the wall and disappear with the cutaway.
+    // No unsupported ceiling discs floating over a roofless plan.
+    if(spec.exterior){
+      const inward=fixed<0?1:-1;
+      const sconce=(along:number)=>{
+        face([.14,.20,.045],[along,2.04,inward*.094],wood);
+        face([.18,.065,.17],[along,2.08,inward*.153],brass);
+        const shade=new THREE.Mesh(['kuzya','vanya'].includes(plan.contact)?cube:drum,mat.glow);
+        shade.scale.set(.18,.16,.18);
+        shade.position.set(axis==='x'?along:fixed+inward*.19,2.19,axis==='x'?fixed+inward*.19:along);
+        group.add(shade);
+      };
+      if(axis==='x'&&fixed===plan.back){
+        for(const room of [plan.rooms.bedroom,plan.rooms.studio]){
+          const center=(room.minX+room.maxX)*.5;
+          sconce(center+.66);
+          const gallery=new THREE.Group();
+          gallery.position.set(center-.16,1.66,fixed+.086);group.add(gallery);
+          if(room.id==='studio'&&plan.contact==='kuzya'){
+            frame(gallery,.94,.52,0,0,0,dark);
+            for(let i=0;i<5;i++)for(let j=0;j<3;j++)
+              frame(gallery,.021,.021,-.35+i*.175,-.15+j*.15,.024,metal);
+            rod(gallery,[-.21,-.16,.045],[-.21,.17,.045],.033,brass,'metal');
+            rod(gallery,[.10,-.13,.045],[.24,.15,.045],.028,metal,'metal');
+          }else if(room.id==='studio'&&plan.contact==='yura'){
+            art(gallery,-.23,0,0,.37,.45,0x829eaa,1);
+            art(gallery,.23,0,0,.37,.45,0xe2bd85,2);
+          }else if(room.id==='studio'&&['alisa','ksyusha'].includes(plan.contact)){
+            // Mirror already stands on the table; flank it with smaller prints.
+            art(gallery,-.63,.18,0,.32,.41,accent,2);
+            art(gallery,.63,.18,0,.32,.41,accent,4);
+          }else if(room.id==='studio'&&plan.contact==='sonya'){
+            art(gallery,0,0,0,.85,.48,0x71866c,3);
+          }else{
+            art(gallery,0,0,0,room.id==='bedroom'?.95:.70,.46,accent,room.id==='bedroom'?1:4);
+          }
+        }
+      }else if(axis==='z'){
+        sconce(plan.front-1.12);
+        sconce(plan.back+1.12);
+      }
+    }
     batchRigidParts(group,true);freezeLocalTransforms(group);
     walls.push({group,axis,fixed,exterior:!!spec.exterior,midpoint:(spec.from+spec.to)/2});
   }
@@ -536,15 +578,8 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
   const stage=new THREE.Group();root.add(stage);
   const mat=makeFinish(resources,wood,accent,finishProfiles[plan.contact]);
   const {walls,pergola}=architecture(stage,plan,mat);
-  const staging=new THREE.Group(),fittings=new THREE.Group(),ceiling=new THREE.Group();
-  stage.add(ceiling);
+  const staging=new THREE.Group(),fittings=new THREE.Group();
   for(const item of plan.items)furnish(staging,plan,item,mat.glow,mat.glass);
-  for(const room of [plan.rooms.living,plan.rooms.kitchen,plan.rooms.bedroom,plan.rooms.bath,plan.rooms.studio,plan.rooms.hall]){
-    const x=(room.minX+room.maxX)/2,z=(room.minZ+room.maxZ)/2;
-    const fixture=new THREE.Mesh(['kuzya','vanya'].includes(plan.contact)?cube:drum,mat.glow);fixture.scale.set(plan.contact==='vanya'?.65:.37,.081,plan.contact==='vanya'?.19:.37);fixture.position.set(x,2.46,z);ceiling.add(fixture);
-    cylinder(ceiling,.43,.042,[x,2.514,z],brass);
-  }
-  batchRigidParts(ceiling,true);freezeLocalTransforms(ceiling);
   const room=plan.rooms.living;
   lamp(staging,plan.style.mirror?room.maxX-.32:room.minX+.32,0,plan.front-.36,1.51,mat.glow,true);
   collectMeshes(staging,fittings);batchRigidParts(fittings,true);freezeLocalTransforms(fittings);stage.add(fittings);
@@ -577,7 +612,6 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
   return {
     stations,plan,setLight,
     cutaway(camera:THREE.Vector3,target:THREE.Vector3){
-      ceiling.visible=camera.y<3.15;
       pergola.visible=target.z>plan.front-.15;
       for(const {group,axis,fixed,exterior,midpoint} of walls){
         const from=axis==='x'?camera.z:camera.x,to=axis==='x'?target.z:target.x;

@@ -25,6 +25,11 @@ test('eight existing contacts have unique places, roofs, plots and stable socket
   for(const place of RESIDENTIAL_PLACES){
     const plan=residentialPlan(place);
     assert.deepEqual(Object.keys(plan.rooms),['hall','living','kitchen','bedroom','studio','bath','yard']);
+    assert.notEqual(plan.rooms.living.minZ,plan.rooms.kitchen.minZ,place+' independent room depth');
+    assert.equal(plan.rooms.bedroom.maxZ,plan.rooms.living.minZ);
+    assert.equal(plan.rooms.studio.maxZ,plan.rooms.kitchen.minZ);
+    assert.ok(plan.walls.every(w=>w.to>w.from&&(w.opening===undefined||
+      w.opening-(w.gap??1.38)/2>=w.from&&w.opening+(w.gap??1.38)/2<=w.to)),place+' valid wall spans');
     assert.equal(new Set(plan.items.map(i=>i.id)).size,plan.items.length);
     assert.equal(new Set(plan.sockets.map(i=>i.reservationKey)).size,plan.sockets.length);
     assert.ok(plan.sockets.every(s=>s.available&&Number.isFinite(s.yaw)&&s.position.y>=0&&s.position.y<=1));
