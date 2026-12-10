@@ -98,6 +98,10 @@ test('only the selected interior allocates, and disposal releases owned meshes a
   assert.equal(district.residential.homes.length,8);
   assert.equal(district.residential.entries.size,8);
   for(const home of NEIGHBOR_HOMES)assert.ok(district.root.getObjectByName('neighbor-door-'+home.id));
+  const roof=district.root.getObjectByName('Скаты вальмовой крыши');
+  assert.ok(roof instanceof THREE.Mesh);
+  const normals=roof.geometry.getAttribute('normal');
+  for(let i=0;i<normals.count;i++)assert.ok(normals.getY(i)>.75,'slopes must face their exterior');
   const allGeometries=new Set<THREE.BufferGeometry>();
   for(const place of RESIDENTIAL_PLACES){
     const scene=createLocation(place),art=scene.residentialArt!;

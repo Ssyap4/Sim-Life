@@ -62,10 +62,10 @@ function roof(root:THREE.Group,lot:Lot,eave:number,detailed:boolean){
     const a:XYZ=[-l,eave,n],b:XYZ=[l,eave,n],c:XYZ=[l,eave,-n],q:XYZ=[-l,eave,-n];
     const p:XYZ=[0,eave+1.24,k],s:XYZ=[0,eave+1.24,-k];
     triangle(a,b,p);triangle(b,c,s);triangle(b,s,p);triangle(c,q,s);triangle(q,a,p);triangle(q,p,s);
-    // View the top of the roof from outside.
-    for(let i=0;i<leaves.length;i+=9)for(let j=0;j<3;j++)[leaves[i+3+j],leaves[i+6+j]]=[leaves[i+6+j],leaves[i+3+j]];
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(leaves,3));g.computeVertexNormals();
-    root.add(new THREE.Mesh(g,finish(color,'ceramic')));
+    const slope=new THREE.Mesh(g,finish(color,'ceramic'));
+    slope.name='Скаты вальмовой крыши';
+    root.add(slope);
   }else{
     for(let i=1;i<points.length;i++){
       const [x0,h0]=points[i-1],[x1,h1]=points[i],span=(x1-x0)*w;
