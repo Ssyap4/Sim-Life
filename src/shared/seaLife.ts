@@ -1,22 +1,22 @@
 import type {PetId} from './pets';
 import {SEA_PETS} from './seaBreeze';
 
-export type SeaPetStop={x:number;z:number;kind:'wander'|'sleep';bed?:boolean;gesture?:'sniffSweep'|'shake'|'headTilt'|'catListen'|'catLoaf'|'slowBlink'|'faceWash'|'playBow'};
+export type SeaPetStop={x:number;z:number;kind:'wander'|'sleep';bed?:boolean;groundRest?:boolean;gesture?:import('../game/PetIdle').PetIdleGesture};
 export const SEA_PET_STOPS:Record<PetId,readonly SeaPetStop[]>={
  verdell:[
   {...SEA_PETS.verdell.bed,kind:'sleep',bed:true},
   {x:-23.8,z:8.2,kind:'wander',gesture:'sniffSweep'},
   {x:-17.1,z:5.25,kind:'wander',gesture:'shake'},
-  {x:-6.8,z:6.25,kind:'wander',gesture:'playBow'},
-  {x:-9.8,z:12.4,kind:'wander',gesture:'headTilt'},
+  {x:-6.8,z:6.25,kind:'wander',gesture:'dogFrontStretch'},
+  {x:-9.8,z:12.4,kind:'wander',gesture:'dogDig'},
   {x:-17.8,z:12.5,kind:'wander',gesture:'sniffSweep'},
  ],
  simba:[
   {...SEA_PETS.simba.bed,kind:'sleep',bed:true},
   {x:-20.5,z:12.0,kind:'wander',gesture:'catListen'},
-  {x:-23.8,z:12.7,kind:'wander',gesture:'slowBlink'},
-  {x:-18.5,z:11.0,kind:'wander',gesture:'faceWash'},
-  {x:-15.2,z:10.1,kind:'wander',gesture:'catLoaf'},
+  {x:-23.8,z:12.7,kind:'wander',gesture:'catTailCheck'},
+  {x:-18.5,z:11.0,kind:'wander',gesture:'catChinRub'},
+  {x:-15.2,z:10.1,kind:'wander',groundRest:true},
   {x:-19.7,z:7.0,kind:'wander',gesture:'catListen'},
  ],
 };

@@ -1,0 +1,61 @@
+name: Stage 133 cloud pet QA
+on:
+  push:
+    branches: [feat/pet-life-133]
+    paths:
+      - 'src/game/**'
+      - 'src/shared/**'
+      - 'server/**'
+      - 'scripts/qa-pet-live-133.mjs'
+      - '.github/workflows/qa-pet-133.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: |
+          set -o pipefail
+          node --import tsx --test server/tests/pet-resort-133.test.ts server/tests/pet-life-133.test.ts server/tests/pet-chase-133.test.ts server/tests/cat-yard-133.test.ts server/tests/dog-rest-133.test.ts server/tests/pet-toy-life-133.test.ts server/tests/pet-guest-127.test.ts server/tests/petTraffic.test.ts server/tests/pet-performance-061.test.ts server/tests/sea-life-119.test.ts server/tests/snow-valley.test.ts server/tests/resort-070.test.ts 2>&1 | tee /tmp/pet133-tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet133-tests
+          path: /tmp/pet133-tests.log
+          if-no-files-found: warn
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        place: [home, sea, resort, snow]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/qa-pet-live-133.mjs
+        env:
+          QA_PLACE: ${{ matrix.place }}
+          QA_OUT: /tmp/pet133-live
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet133-${{ matrix.place }}
+          path: /tmp/pet133-live
+          if-no-files-found: warn

@@ -8,6 +8,7 @@ import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resort
 import type {ResortAction} from '../shared/resort';
 import {groveFrame} from '../shared/lakeGrove';
 import {seaPetStop} from '../shared/seaLife';
+import {RESORT_PET_LEISURE,SNOW_PET_GESTURES,keepPetLeisure} from './ResortPetLeisure133';
 import {SEA_PLACE,SEA_PETS,SEA_SITES,isSeaAction,seaAction,seaTan,type SeaFacility} from '../shared/seaBreeze';
 import {seaMotion} from '../shared/seaMotion';
 import {SeaActivities} from './SeaActivities';
@@ -346,6 +347,10 @@ export class World {
   private snowPetGoals:Partial<Record<PetId,Point>>={};
   private snowPetRetry:Partial<Record<PetId,number>>={};
   private resortPetModes:Partial<Record<PetId,string>>={};
+  private resortPetGoals:Partial<Record<PetId,Point>>={};
+  private resortPetRetry:Partial<Record<PetId,number>>={};
+  private resortPetCue:Partial<Record<PetId,string>>={};
+  private snowPetCue:Partial<Record<PetId,string>>={};
   private lakeDogMode="";
   private parkDogToiletStamp=0;
   private dogTrail: Point[] = [];
@@ -3462,7 +3467,7 @@ export class World {
     this.dogTrail = [];
     this.snowFocusRole=null;
     this.seaFocus=null;this.seaPetModes={};this.seaPetGoals={};this.seaPetRetry={};this.seaPetCue={};this.seaActivities.stopAll(this.actors);gameAudio.setSea();
-    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
+    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.resortPetGoals={};this.resortPetRetry={};this.resortPetCue={};this.snowPetCue={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
     for(const role of ['vlad','alina'] as const){
       const actor=this.actors[role];
       const ordinary=actor.root.userData.snowOrdinary as string|undefined;
@@ -4666,7 +4671,8 @@ export class World {
         const slot=Math.floor(this.neighborMinute/6.5+(id==='simba'?2:0))%(SNOW_PET_IDLE[id].length+1);
         const idleNap=slot===SNOW_PET_IDLE[id].length;
         const mode=interaction??care?.kind??'home:'+slot;
-        const goal=this.snowPetGoals[id];
+        const goal=this.snowPetGoals[id],motion=pet.audioMotion();
+        if(!interaction&&!care&&keepPetLeisure(this.snowPetModes[id],mode,motion.walking,motion.settled,!!motion.reaction,'home:'))continue;
         if(mode===this.snowPetModes[id]||mode+':contact'===this.snowPetModes[id]){
           if(owner&&goal&&mode===this.snowPetModes[id]&&pet.trainingArrivalReady(goal)){
             this.homeArrived.add(owner);
@@ -4678,6 +4684,9 @@ export class World {
           }
           if(owner&&session?.started&&interaction==='snowDogSnow'&&mode+':contact'===this.snowPetModes[id]&&!pet.audioMotion().reaction)
             pet.react('play',owner);
+          if(!interaction&&!care&&!idleNap&&goal&&!motion.walking&&motion.settled>.35&&this.snowPetCue[id]!==mode&&Math.hypot(pet.root.position.x-goal.x,pet.root.position.z-goal.z)<.22){
+            if(pet.seaIdle(SNOW_PET_GESTURES[id][slot]))this.snowPetCue[id]=mode;
+          }
           if(goal&&mode===this.snowPetModes[id]&&!pet.audioMotion().walking&&!pet.audioMotion().reaction&&Math.hypot(pet.root.position.x-goal.x,pet.root.position.z-goal.z)>.22){
             delete this.snowPetModes[id]; // Replan a lost route on the bounded retry clock.
           }else continue;
@@ -4719,6 +4728,7 @@ export class World {
         const target=look?{x:look.x-.58,z:look.z+.42}:care?.kind==='toilet'?anchors.toilet:care?.kind==='eat'?anchors.feed:care?.kind==='sleep'?anchors.bed:stop;
         const motion=pet.audioMotion(),old=this.seaPetGoals[id];
         const same=this.seaPetModes[id]===mode;
+        if(!care&&!walking&&keepPetLeisure(this.seaPetModes[id],mode,motion.walking,motion.settled,!!motion.reaction,'rest:'))continue;
         if(same&&old&&(!walking||Math.hypot(old.x-target.x,old.z-target.z)<1.6)){
           if(motion.walking)continue;
           if(Math.hypot(pet.root.position.x-old.x,pet.root.position.z-old.z)<.55){
@@ -4736,10 +4746,36 @@ export class World {
         if(!pointIsClear(pet.root.position,blocks,floor))pet.syncGround(a.x,a.z);
         const kind=walking?'wander':care?.kind??stop.kind,bed=kind==='sleep'&&(!!care||!!stop.bed);
         pet.stop();this.seaPetModes[id]=mode;this.seaPetGoals[id]=b;
-        pet.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),kind,kind==='eat'?Math.PI:undefined,undefined,undefined,bed,bed?.25:undefined);
+        const groundRest=!care&&!walking&&stop.groundRest;
+        pet.followRoute(route.map(p=>new THREE.Vector3(p.x,0,p.z)),groundRest?'event':kind,kind==='eat'?Math.PI:undefined,undefined,undefined,bed,bed?.25:undefined,undefined,slot,undefined,undefined,groundRest?'quietRest':undefined);
       }
     }
-    if(this.place==='resort'&&this.household?.world.resort?.pets?.length){for(const id of this.household.world.resort.pets){const pet=this.pets[id],manual=this.remote?.root.userData.resortPetAction,care=this.household.world.resort.petCare?.[id],kind=manual==='resortPetFeed'?'eat':manual==='resortPetRest'?'sleep':manual==='resortPetToilet'?'toilet':care?.kind,slot=Math.floor(clockMinutes(this.household.clock)/22)%3,mode=kind??'wander:'+slot;if(this.resortPetModes[id]===mode)continue;this.resortPetModes[id]=mode;pet.stop();const anchors=RESORT_PET_ANCHORS[id],goals=id==='verdell'?[{x:-12.6,z:-3.7},{x:-10.3,z:2.6},{x:-11.5,z:4.7}]:[{x:-14.8,z:-4.3},{x:-11.3,z:-5.5},{x:-12.3,z:-3.5}],target=kind==='eat'?anchors.feed:kind==='sleep'?anchors.bed:kind==='toilet'?anchors.toilet:goals[slot];const blocks=this.currentObstacles().filter(b=>!(b.minX< -13&&b.maxX> -13&&b.minZ< -5&&b.maxZ> -5)),floor=floorFor('resort'),start=nearestClearPoint(pet.root.position,blocks,floor),goal=nearestClearPoint(target,blocks,floor),path=start&&goal&&findRoute(start,goal,blocks,floor);if(path)pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),kind??'wander',kind==='eat'?Math.PI:undefined,undefined,undefined,kind==='sleep',kind==='sleep'?.275:undefined);}}
+    if(this.place==='resort'&&this.household?.world.resort?.pets?.length){
+      for(const id of this.household.world.resort.pets){
+        const pet=this.pets[id],manual=this.remote?.root.userData.resortPetAction,care=this.household.world.resort.petCare?.[id];
+        const kind=manual==='resortPetFeed'?'eat':manual==='resortPetRest'?'sleep':manual==='resortPetToilet'?'toilet':care?.kind;
+        const stops=RESORT_PET_LEISURE[id],slot=(Math.floor(clockMinutes(this.household.clock)/22)+(id==='simba'?1:0))%stops.length;
+        const stop=stops[slot],mode=kind??'wander:'+slot,motion=pet.audioMotion(),old=this.resortPetGoals[id];
+        if(!kind&&keepPetLeisure(this.resortPetModes[id],mode,motion.walking,motion.settled,!!motion.reaction,'wander:'))continue;
+        if(this.resortPetModes[id]===mode&&old){
+          if(motion.walking||motion.reaction)continue;
+          if(Math.hypot(pet.root.position.x-old.x,pet.root.position.z-old.z)<.25){
+            if(!kind&&stop.gesture&&motion.settled>.35&&this.resortPetCue[id]!==mode&&pet.seaIdle(stop.gesture))this.resortPetCue[id]=mode;
+            continue;
+          }
+        }
+        if(this.visualSeconds<(this.resortPetRetry[id]??0))continue;
+        this.resortPetRetry[id]=this.visualSeconds+1;
+        const anchors=RESORT_PET_ANCHORS[id],target=kind==='eat'?anchors.feed:kind==='sleep'?anchors.bed:kind==='toilet'?anchors.toilet:stop.point;
+        const blocks=this.currentObstacles().filter(b=>!(b.minX< -13&&b.maxX> -13&&b.minZ< -5&&b.maxZ> -5)),floor=floorFor('resort');
+        const origin=nearestClearPoint(pet.root.position,blocks,floor),goal=nearestClearPoint(target,blocks,floor),path=origin&&goal&&findRoute(origin,goal,blocks,floor);
+        if(!origin||!goal||!path)continue;
+        if(!pointIsClear(pet.root.position,blocks,floor))pet.syncGround(origin.x,origin.z);
+        pet.stop();this.resortPetModes[id]=mode;this.resortPetGoals[id]=goal;delete this.resortPetCue[id];
+        const groundRest=!kind&&stop.groundRest;
+        pet.followRoute(path.map(p=>new THREE.Vector3(p.x,0,p.z)),groundRest?'event':kind??'wander',kind==='eat'?Math.PI:undefined,undefined,undefined,kind==='sleep',kind==='sleep'?.275:undefined,undefined,slot,undefined,undefined,groundRest?'quietRest':undefined);
+      }
+    }
 
     if(this.cameraQA&&this.agilityAction&&!this.agilityWaiting&&this.agilityQAExit!==this.agilityAction){const end=agilityPath(this.agilityAction).at(-1)!;if(Math.hypot(dog.root.position.x-end.x,dog.root.position.z-end.z)<.10)this.agilityQAExit=this.agilityAction;}
     const manualCat=this.place==='home'?this.household?.pets.simba.routine?.manualToy:undefined;

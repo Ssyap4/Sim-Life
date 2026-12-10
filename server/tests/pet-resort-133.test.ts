@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {PET_IDS} from '../../src/shared/pets';
+import {RESORT_PET_LEISURE,SNOW_PET_GESTURES,keepPetLeisure} from '../../src/game/ResortPetLeisure133';
+import {SEA_PET_STOPS} from '../../src/shared/seaLife';
+import {SNOW_PET_IDLE,SNOW_PETS} from '../../src/shared/snowValley';
+import {RESORT_PET_ANCHORS} from '../../src/shared/resort';
+import {PET_PERFORMANCES} from '../../src/game/PetPerformance';
+import {floorFor,placeObstacles} from '../../src/shared/locations';
+import {findRoute,nearestClearPoint,segmentIsClear} from '../../src/game/navigation';
+test('leisure survives a clock boundary until arrival and a real pause; care takes priority',()=>{
+ for(const prefix of ['home:','rest:','wander:']){
+  assert.ok(keepPetLeisure(prefix+'1',prefix+'2',true,0,false,prefix));
+  assert.ok(keepPetLeisure(prefix+'1',prefix+'2',false,2,false,prefix));
+  assert.ok(keepPetLeisure(prefix+'1',prefix+'2',false,5,true,prefix));
+  assert.equal(keepPetLeisure(prefix+'1',prefix+'2',false,4,false,prefix),false);
+  assert.equal(keepPetLeisure(prefix+'1','eat',true,0,false,prefix),false);
+  assert.equal(keepPetLeisure('sleep',prefix+'2',true,0,false,prefix),false);
+ }
+});
+test('all resort cues are real supported species gestures and all destinations have a route',()=>{
+ for(const id of PET_IDS){
+  const valid=PET_PERFORMANCES[id] as readonly string[];
+  for(const stop of SEA_PET_STOPS[id])if(stop.gesture)assert.ok(valid.includes(stop.gesture),stop.gesture);
+  assert.equal(SNOW_PET_GESTURES[id].length,SNOW_PET_IDLE[id].length);
+  for(const cue of SNOW_PET_GESTURES[id])assert.ok(valid.includes(cue),cue);
+  const blocks=placeObstacles('resort').filter(b=>!(b.minX< -13&&b.maxX> -13&&b.minZ< -5&&b.maxZ> -5)),floor=floorFor('resort');
+  let start=nearestClearPoint(RESORT_PET_ANCHORS[id].bed,blocks,floor)!;
+  for(const stop of RESORT_PET_LEISURE[id]){
+   if(stop.gesture)assert.ok(valid.includes(stop.gesture),stop.gesture);
+   const p=nearestClearPoint(stop.point,blocks,floor)!;
+   assert.ok(p&&Math.hypot(p.x-stop.point.x,p.z-stop.point.z)<1.2);
+   const path=findRoute(start,p,blocks,floor);assert.ok(path);
+   for(const [i,q] of path.entries())assert.ok(segmentIsClear(i?path[i-1]:start,q,blocks,floor));
+   start=p;
+  }
+  assert.ok(RESORT_PET_LEISURE[id].some(s=>s.groundRest));
+ }
+ assert.ok(SEA_PET_STOPS.simba.some(s=>s.groundRest));
+});
