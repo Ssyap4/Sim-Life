@@ -170,13 +170,34 @@ for(const station of ['venue-uno','venue-jenga'] as const)test('two actual clien
   const q=qs[role],end=Date.now()+15000;while(Date.now()<end){const i=q.findIndex(p=>p.type===type&&cond(p as Extract<ServerPacket,{type:T}>));if(i>=0)return q.splice(i,1)[0] as Extract<ServerPacket,{type:T}>;const err=q.find(p=>p.type==='error');if(err)throw Error(role+': '+JSON.stringify(err));await new Promise(r=>setTimeout(r,20));}throw Error('Missing '+role+' '+type);
  }
  try{await Promise.all(Object.values(clients).map(ws=>once(ws,'open')));for(const role of ['vlad','alina'] as const){send(role,{type:'auth',role,code:files.access[role]});await take(role,'ready');}
+  send('vlad',{type:'venue_cup_start',size:4});await take('alina','snapshot',p=>p.state.guestVisits?.venueCup?.players.length===4);assert.equal(files.load().guestVisits!.venueCup!.rounds.length,0);
   async function begin(){
    send('vlad',{type:'group_bowling_offer',confirmedPrice:450});const offer=(await take('alina','snapshot',p=>!!p.state.guestVisits?.bowlingOffer)).state.guestVisits!.bowlingOffer!;
    assert.equal(offer.station,station);assert.equal(files.load().money,100000);send('alina',{type:'group_bowling_answer',createdAt:offer.createdAt,accept:true});
    const host=await take('vlad','task_started',p=>p.role==='vlad'),partner=await take('alina','task_started',p=>p.role==='alina');send('vlad',{type:'pair_arrival',taskId:host.taskId,group:-host.taskId});await new Promise(r=>setTimeout(r,150));assert.equal(files.load().guestVisits!.outing!.venueMatch,undefined);send('alina',{type:'pair_arrival',taskId:partner.taskId,group:-partner.taskId});await take('vlad','task_active',p=>p.taskId===host.taskId);await take('alina','task_active',p=>p.taskId===partner.taskId);assert.equal(files.load().guestVisits!.outing!.venueMatch!.groupPartner,'alina');assert.equal(outingGroupTable(files.load())!.players.length,4);return {host,partner};
   }
-  const first=await begin();send('alina',{type:'cancel_task',taskId:first.partner.taskId});assert.equal((await take('vlad','task_ended',p=>p.taskId===first.host.taskId)).outcome,'cancelled');assert.equal((await take('alina','task_ended',p=>p.taskId===first.partner.taskId)).outcome,'cancelled');assert.equal(files.load().money,100000);
+  const first=await begin();send('alina',{type:'cancel_task',taskId:first.partner.taskId});assert.equal((await take('vlad','task_ended',p=>p.taskId===first.host.taskId)).outcome,'cancelled');assert.equal((await take('alina','task_ended',p=>p.taskId===first.partner.taskId)).outcome,'cancelled');assert.equal(files.load().money,100000);assert.equal(files.load().guestVisits!.venueCup!.rounds.length,0);
   for(const q of Object.values(qs))q.length=0;
-  const second=await begin();const h=await take('vlad','task_ended',p=>p.taskId===second.host.taskId),a=await take('alina','task_ended',p=>p.taskId===second.partner.taskId);assert.equal(h.outcome,'completed',h.message);assert.equal(a.outcome,'completed',a.message);assert.match(h.message,/компанией/);const final=files.load();assert.equal(final.money,99550);assert.equal(final.guestVisits!.outing!.venueMatch,undefined);for(const g of guestOutings(final))for(const role of ['vlad','alina'] as const)assert.equal(final.closeContacts!.bonds[g.contact][role].memories?.filter(m=>m.detail?.includes('компанией')).length,1);assert.ok(validGuestVisits(final.guestVisits));
+  const second=await begin();const h=await take('vlad','task_ended',p=>p.taskId===second.host.taskId),a=await take('alina','task_ended',p=>p.taskId===second.partner.taskId);assert.equal(h.outcome,'completed',h.message);assert.equal(a.outcome,'completed',a.message);assert.match(h.message,/компанией/);const final=files.load();assert.equal(final.money,99550);assert.equal(final.guestVisits!.venueCup!.rounds.length,1);assert.equal(final.guestVisits!.venueCup!.rounds[0].game,station);assert.equal(final.guestVisits!.outing!.venueMatch,undefined);for(const g of guestOutings(final))for(const role of ['vlad','alina'] as const)assert.equal(final.closeContacts!.bonds[g.contact][role].memories?.filter(m=>m.detail?.includes('компанией')).length,1);assert.ok(validGuestVisits(final.guestVisits));
  }finally{for(const ws of Object.values(clients))ws.terminate();await server.close();rmSync(dir,{recursive:true,force:true});}
 });
+
+import {applyVenueCup,cupComplete,cupStandings,validVenueCup,recordCupRound} from '../../src/shared/venueCup132';
+import {makeGroupBowling} from '../../src/shared/groupBowling132';
+import {makeTeamPool} from '../../src/shared/teamPool132';
+import {makeGroupUno,makeGroupJenga} from '../../src/shared/groupTable132';
+test('company cup persists across meetings, counts completed real matches once and handles tied ranks',()=>{
+ const s=fourCompany();const old=s.money;assert.ok(applyVenueCup(s,'vlad',{type:'venue_cup_start',size:4}).ok);const cup=s.guestVisits!.venueCup!,p=cup.players;
+ assert.ok(validVenueCup(cup));assert.equal(s.money,old);assert.equal(applyVenueCup(s,'alina',{type:'venue_cup_cancel'}).ok,false);
+ assert.equal(applyVenueCup(s,'vlad',{type:'venue_cup_start',size:3}).ok,false);
+ assert.ok(startOutingHockey(s,'vlad',42,true,'alina'));finishOutingHockey(s,'vlad',42,false);assert.equal(cup.rounds.length,0);
+ assert.ok(startOutingHockey(s,'vlad',43,true,'alina'));const result=finishOutingHockey(s,'vlad',43,true);assert.ok(result?.includes('Кубок · 1/4'));assert.equal(cup.rounds.length,1);
+ assert.equal(recordCupRound(s,'vlad','venue-bowling',makeGroupBowling(p,7)),undefined);
+ assert.equal(recordCupRound(s,'vlad','venue-uno',makeGroupUno(['vlad','alina','guest:vanya','guest:yura'],7)),undefined);
+ delete s.guestVisits!.outing;delete s.guestVisits!.secondOuting;const restored=structuredClone(s);assert.ok(validGuestVisits(restored.guestVisits));
+ assert.ok(recordCupRound(restored,'vlad','venue-uno',makeGroupUno(p,17)));const j=makeGroupJenga(p,17);assert.ok(recordCupRound(restored,'vlad','venue-jenga',j));const jr=restored.guestVisits!.venueCup!.rounds[2];assert.ok(p.every((id,i)=>jr.points[i]===(id===j.collapsed?1:4)));
+ const pool=makeTeamPool(p,42);pool.score=[3,3];pool.winner=null;assert.match(recordCupRound(restored,'vlad','venue-billiards',pool)??'',/Кубок компании/);const final=restored.guestVisits!.venueCup!;assert.ok(cupComplete(final));assert.deepEqual(final.rounds[3].points,[4,4,4,4]);assert.ok(validGuestVisits(restored.guestVisits));assert.equal(restored.money,old);assert.equal(recordCupRound(restored,'vlad','venue-uno',makeGroupUno(p,99)),undefined);
+ const rows=cupStandings(final);assert.ok(rows.every((r,i)=>i===0||rows[i-1].points>=r.points));for(const id of ['kuzya','yura'] as const)for(const role of ['vlad','alina'] as const)assert.equal(restored.closeContacts!.bonds[id][role].memories?.filter(m=>m.detail?.startsWith('Кубок компании')).length,1);
+ const invalid=structuredClone(final);invalid.rounds[1].game=invalid.rounds[0].game;assert.equal(validVenueCup(invalid),false);
+});
+test('three-person cup has no pool round and can be cancelled without fees',()=>{const s=company();assert.ok(applyVenueCup(s,'vlad',{type:'venue_cup_start',size:3}).ok);const c=s.guestVisits!.venueCup!;assert.equal(c.players.length,3);assert.ok(validVenueCup(c));assert.ok(applyVenueCup(s,'vlad',{type:'venue_cup_cancel'}).ok);assert.equal(s.guestVisits!.venueCup,undefined);assert.equal(s.money,100000);});

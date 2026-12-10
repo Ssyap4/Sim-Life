@@ -1,3 +1,4 @@
+import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
 import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady,startOutingBadminton,finishOutingBadminton,guestOuting,startOutingHockey,finishOutingHockey,isOutingVenueAction,groupBowlingReady,groupTableStation,outingVenueAction,outingVenueGame} from '../src/shared/guestOutings125';
 import {creditFamilyCare} from '../src/shared/relationshipBond';
@@ -1598,6 +1599,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить медиатеку'});return;}state=result.state;all({type:'snapshot',state});}
         return;
       }
+      if(message.type==='venue_cup_start'||message.type==='venue_cup_cancel'){if(isPaused){packet(socket,{type:'error',reason:'Снимите паузу'});return;}if(message.type==='venue_cup_start'&&message.size!==3&&message.size!==4){packet(socket,{type:'error',reason:'Неверный размер компании'});return;}const next=structuredClone(state),r=applyVenueCup(next,role,message.type==='venue_cup_cancel'?{type:'venue_cup_cancel'}:{type:'venue_cup_start',size:message.size===4?4:3});if(!r.ok){packet(socket,{type:'error',reason:r.reason});return;}next.revision++;try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить кубок'});return;}state=next;all({type:'snapshot',state});return;}
       if(message.type==='group_bowling_offer'||message.type==='group_bowling_answer'){
         const available=(r:CharacterId)=>active.has(r)&&!running.has(r)&&!homeTasks.busy(r)&&!sleepers.has(r)&&!walkingHome.has(r)&&!leisure.has(r)&&!activeCarRide(state,r)&&!queuedTasks.get(r)?.length;
         if(message.type==='group_bowling_offer'){
