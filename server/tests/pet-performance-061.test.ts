@@ -28,6 +28,8 @@ test('new performances have different time-varying joint channels and neutral bo
   }
   assert.equal(signatures.size,PET_PERFORMANCES[id].length);
   const observed=new Set(Array.from({length:400},(_,i)=>choosePetIdle(id,{satiety:90,energy:90,happiness:90,bond:80,bowl:1,personNearby:false},i)));
+  // Greeting-only motions are deliberately excluded from solitary idle selection.
+  for(const t of [0,3.5,7])observed.add(petSocialGesture(id,'welcome',t));
   for(const g of PET_PERFORMANCES[id])assert.ok(observed.has(g),id+' missing '+g);
  }
 });

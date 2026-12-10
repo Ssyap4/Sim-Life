@@ -61,3 +61,23 @@ export function dogLegAngles(y:number,z:number,length:number,front:boolean,out:{
  out.knee=bend;
  return out;
 }
+/** A settled dog rests on its breast, or rolls onto its flank. The same
+ * bounded floor-only channels support the lawn and the park roll. */
+export function dogGroundRest(seconds:number,seed:number,asleep:boolean){
+ const t=Math.max(0,seconds),side=(Math.floor(Math.abs(seed))%2===0?1:-1);
+ const sideWeight=asleep&&Math.floor(Math.abs(seed))%3!==0?MathUtils.smoothstep(t,2,4):0;
+ const stretch=(MathUtils.smoothstep(t,8,9.3)*(1-MathUtils.smoothstep(t,11,12.5)))*(!asleep?1:.6);
+ const watch=asleep?0:MathUtils.smoothstep(t%22,11,12.5)*(1-MathUtils.smoothstep(t%22,15,17));
+ return {angle:sideWeight>0?side*sideWeight*1.28:0,stretch,watch,breath:.009*Math.sin(t*1.8)};
+}
+export function dogGroundRoll(seconds:number,park=false){
+ const duration=park?6:9,t=Math.max(0,seconds)%duration;
+ const a=MathUtils.smoothstep(t,.25,park?1.15:1.75)*(1-MathUtils.smoothstep(t,duration-1.6,duration-.18));
+ return {angle:a*(Math.PI+.19*Math.sin(t*3.2)),weight:a,paddle:a*Math.sin(t*6)};
+}
+/** Support height of the broad coat and tucked head while turning.
+ * Coordinates are local to the unscaled rigid dog rig. */
+export function dogRollSupport(angle:number){
+ const c=Math.cos(angle),s=Math.sin(angle);
+ return Math.max(.22*Math.abs(s)+.03,.415*Math.sqrt(c*c+.52*s*s)-.415*c+.012);
+}

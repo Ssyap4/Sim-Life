@@ -16,7 +16,7 @@ export function petSocialGesture(id:PetId,kind:'beg'|'welcome',elapsed:number):P
  const slot=Math.max(0,Math.floor(elapsed/3.4))%3;
  return kind==='beg'
   ?id==='verdell'?(['beg','sitLook','beg'] as const)[slot]:(['pawWave','catInspect','pawWave'] as const)[slot]
-  :id==='verdell'?(['happyHop','greet','sitLook'] as const)[slot]:(['nuzzle','slowBlink','catInspect'] as const)[slot];
+  :id==='verdell'?(['dogHappyDance','dogOwnerPaw','sitLook'] as const)[slot]:(['catOwnerRub','slowBlink','catInspect'] as const)[slot];
 }
 /** Event phrases mix gestures and calm pauses. No random client divergence. */
 export function petEventGesture(id:PetId,event:PetEvent,elapsed:number):PetIdleGesture|null{

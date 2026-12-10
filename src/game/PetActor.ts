@@ -11,7 +11,7 @@ import { petHungerSprite, warningTexture } from './PetHungerMarker';
 import { buildPetArt, simbaScale, verdellScale } from './PetArt';
 import { createDogToy, createPetPlayToy,createShopToy } from './PetToys';
 import { petTrafficStep, PET_PET_CLEARANCE } from './PetTraffic';
-import { petStepPace, petPaceBlend, perchBodyYaw, petTurnMotion, petDreamMotion, petRestPhase, samplePetStride, dogLegAngles } from './PetMotion';
+import { petStepPace, petPaceBlend, perchBodyYaw, petTurnMotion, petDreamMotion, petRestPhase, samplePetStride, dogLegAngles,dogGroundRest,dogGroundRoll,dogRollSupport } from './PetMotion';
 import {newPetPerformance,samplePetPerformance,PET_PERFORMANCES} from './PetPerformance';
 import {addPetReaction,petReactionSeconds,petReactionWeight,petSocialGesture,petEventGesture} from './PetSocialMotion';
 import {toyPhrase} from './PetToyMotion';
@@ -44,6 +44,7 @@ export class PetActor {
   private groomingHeld=false;
   private quietRestPose=0;
   private catRollAngle=0;
+  private dogRestSeed=0;
   private tongue?:THREE.Mesh;
   setGroomingHeld(active:boolean){if(active&&!this.groomingHeld){this.stop();this.idleGesture=null;this.idleTime=0;this.reaction=null;}this.groomingHeld=active;}
   groomingPaw(target:THREE.Vector3){return this.simbaRig?this.simbaRig.groomingPaw(target):this.paws[2].localToWorld(target.set(0,-.12,.02));}
@@ -376,6 +377,7 @@ export class PetActor {
     }
     this.doorwayYieldUntil=0;
     this.event=event;
+    this.dogRestSeed=restSeed;
     this.training=training;
     if(this.perch?.key!==perch?.key)this.releasePerch();
     if(this.id==='simba' && routine==='perch' && perch){
@@ -803,8 +805,8 @@ export class PetActor {
     const toilet = this.routine === 'toilet' ? settled : 0;
     const dogLift=dog?toilet*THREE.MathUtils.smoothstep(this.settled,.15,1.1):0;
     const yardRoll=dog&&this.routine==='event'&&this.event==='yardRoll'&&!this.route.length&&!this.reaction&&pace<.08?this.settled:0;
-    const rollTime=yardRoll%7.5;
-    const rollWeight=yardRoll?THREE.MathUtils.smoothstep(rollTime,.3,1.45)*(1-THREE.MathUtils.smoothstep(rollTime,5.9,7.3)):0;
+    const rollTime=this.parkRollTime>0?6-this.parkRollTime:yardRoll%9;
+    const groundRoll=dogGroundRoll(this.parkRollTime>0?6-this.parkRollTime:rollTime,this.parkRollTime>0);const rollWeight=dog&&(yardRoll>0||this.parkRollTime>0)?groundRoll.weight:0;
     const attention = this.reaction === 'pet' || this.reaction === 'brush' ? weight : 0;
     const smooth = 1 - Math.exp(-dt * 12);
     const pulse = Math.sin(t * (dog ? 2.6 : 1.9));
@@ -856,8 +858,8 @@ export class PetActor {
     this.body.rotation.z = playBeat * playful * (dog ? 0.050 : 0.023) + sleeping * .13
       + dogNap*.045 + catNap*.025
       + greeting * .022 * Math.sin(t * 6.5) + happyHop * .075 * Math.sin(this.idleTime*8.2);
-    if(this.parkRollTime>0&&dog){const progress=6-this.parkRollTime;const w=Math.min(1,progress/.6,this.parkRollTime/.6);this.body.rotation.z+=w*(Math.PI+.45*Math.sin(progress*5));this.body.position.y+=w*.32;}
-    if(rollWeight>0){this.body.rotation.z+=rollWeight*(Math.PI+.34*Math.sin(rollTime*4));this.body.position.y+=rollWeight*.29;}
+
+
     this.body.rotation.z+=dogLift*.11;
     this.body.rotation.x = -.13 * toilet - scratching*.18 + dogNap*.16 + catNap*.08
       + (dog ? -.10 : .11) * stretching
@@ -1051,25 +1053,54 @@ export class PetActor {
       this.head.updateWorldMatrix(true,false);
       this.playToy.position.copy(this.root.worldToLocal(this.head.localToWorld(this.perchLocal.set(0,-.139,.365))));
     }
-    if(dog&&this.quietRestPose>.001){
+    const dogFloorNap=dog&&!this.onPetBed&&!this.dogBed&&!this.dogBedProgress&&!this.bathLift&&!this.groomingHeld&&!this.route.length&&!this.reaction&&this.routine==='sleep'&&pace<.08?this.napWeight:0;
+    const floorRest=Math.max(this.quietRestPose,dogFloorNap);
+    if(dog&&floorRest>.001){
       // Sternal rest: the real belly approaches the floor, forepaws stretch
       // forward and hind paws fold beneath the hips. Blend out on movement.
-      const k=this.quietRestPose;
+      const k=floorRest,pose=dogGroundRest(this.settled,this.dogRestSeed,dogFloorNap>.001),angle=pose.angle;
       this.body.position.y=THREE.MathUtils.lerp(this.body.position.y,-.097,k);
       this.body.rotation.x=THREE.MathUtils.lerp(this.body.rotation.x,.015,k);
-      this.body.rotation.z=THREE.MathUtils.lerp(this.body.rotation.z,0,k);
+      this.body.rotation.z=THREE.MathUtils.lerp(this.body.rotation.z,angle,k);
       this.body.scale.y=THREE.MathUtils.lerp(this.body.scale.y,.96,k);
-      this.head.position.y=THREE.MathUtils.lerp(this.head.position.y,.40,k);
-      this.head.position.z=THREE.MathUtils.lerp(this.head.position.z,.34,k);
+      this.head.position.y=THREE.MathUtils.lerp(this.head.position.y,.40+.09*pose.watch+.035*pose.stretch,k);
+      this.head.position.z=THREE.MathUtils.lerp(this.head.position.z,.34+.06*pose.stretch,k);
       this.tail.rotation.x=THREE.MathUtils.lerp(this.tail.rotation.x,.65,k);
       for(let i=0;i<4;i++){
         const front=i%2===0,paw=this.paws[i],len=front?.225:.268;
         paw.position.y=THREE.MathUtils.lerp(paw.position.y,len,k);
         paw.position.z=THREE.MathUtils.lerp(paw.position.z,front?.24:-.32,k);
         const y=(.025-this.body.position.y)/this.body.scale.y-len;
-        const angles=dogLegAngles(y,front?.175:.075,len,front,this.legAngles);
+        const angles=dogLegAngles(y,(front?.175:.075)+(front?.045:-.025)*pose.stretch,len,front,this.legAngles);
         paw.rotation.x=THREE.MathUtils.lerp(paw.rotation.x,angles.hip,k);
         if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=THREE.MathUtils.lerp(this.rig.knees[i].rotation.x,angles.knee,k);
+      }
+    }
+    if(dog&&floorRest>.001){
+      const angle=this.body.rotation.z,restMotion=dogGroundRest(this.settled,this.dogRestSeed,dogFloorNap>.001);
+      const side=THREE.MathUtils.smoothstep(Math.abs(angle),.05,1.15);
+      this.body.position.y=THREE.MathUtils.lerp(this.body.position.y,dogRollSupport(angle),side);
+      this.body.scale.y+=restMotion.breath*floorRest;
+      for(let i=0;i<4;i++){const front=i%2===0,sideSign=i<2?-1:1;
+        this.paws[i].rotation.z+=sideSign*.12*side;
+        this.paws[i].rotation.x=THREE.MathUtils.lerp(this.paws[i].rotation.x,front?-.82-.24*restMotion.stretch:.52+.16*restMotion.stretch,side);
+        if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=THREE.MathUtils.lerp(this.rig.knees[i].rotation.x,front?.78:-.82,side);
+      }
+    }
+    if(dog&&rollWeight>0){
+      const a=groundRoll.angle,w=THREE.MathUtils.smoothstep(rollWeight,0,.32);
+      this.body.rotation.z=THREE.MathUtils.lerp(this.body.rotation.z,a,w);
+      this.body.rotation.x*=1-w;
+      this.body.position.y=THREE.MathUtils.lerp(this.body.position.y,dogRollSupport(a),w);
+      this.head.position.y=THREE.MathUtils.lerp(this.head.position.y,.49,w);
+      this.head.position.z=THREE.MathUtils.lerp(this.head.position.z,.30,w);
+      this.head.rotation.x+=.12*w;this.head.rotation.z+=.08*groundRoll.paddle;
+      this.tail.rotation.x=THREE.MathUtils.lerp(this.tail.rotation.x,-1.25,w);
+      for(let i=0;i<4;i++){
+        const front=i%2===0,paw=this.paws[i],wave=Math.sin(rollTime*7+i*1.5);
+        paw.rotation.x=THREE.MathUtils.lerp(paw.rotation.x,(front?-.80:.55)+.23*wave,w);
+        paw.rotation.z=THREE.MathUtils.lerp(paw.rotation.z,(i<2?-.22:.22),w);
+        if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=THREE.MathUtils.lerp(this.rig.knees[i].rotation.x,front?.85:-.85,w);
       }
     }
     if(this.tongue){
