@@ -54,7 +54,20 @@ function routeFor(id:CloseContactId,from:Socket|undefined,to:Socket){
  const key=id+'/'+(from?.id??'gate')+'/'+to.id;
  const cached=cache.get(key);if(cached)return cached;
  const place=residentialPlace(id),plan=residentialPlan(place),start=from?.approach??residentialSpawn(place,'vlad');
- const path=findRoute(start,to.approach,plan.obstacles,plan.floor);
+ const reverse=(origin:typeof start,target:typeof start)=>{
+  const points=findRoute(target,origin,plan.obstacles,plan.floor);
+  return points?[target,...points.slice(0,-1)].reverse():null;
+ };
+ const direct=(origin:typeof start,target:typeof start)=>findRoute(origin,target,plan.obstacles,plan.floor)??reverse(origin,target);
+ let path=direct(start,to.approach);
+ if(!path){
+  // The discrete planner can be sensitive to which narrow approach seeds A*.
+  // Route via a verified free anchor instead of crossing furniture.
+  for(const anchor of [plan.rooms.hall.point,residentialSpawn(place,'vlad')]){
+   const first=direct(start,anchor),second=direct(anchor,to.approach);
+   if(first&&second){path=[...first,...second];break;}
+  }
+ }
  if(!path)return;
  const length=path.reduce((sum,p,i)=>sum+Math.hypot(p.x-(path[i-1]??start).x,p.z-(path[i-1]??start).z),0);
  const value={route:{from:start,path},length};cache.set(key,value);return value;
