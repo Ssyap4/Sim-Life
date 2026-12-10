@@ -103,7 +103,7 @@ async function run(contact,n){
     await page.evaluate(p=>window.__resSocket.send(JSON.stringify({type:'walk',place:document.querySelector('#app').dataset.place,...p})),at);
     await page.waitForFunction(([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.abs(p.state.characters.vlad.x-x)<.012&&Math.abs(p.state.characters.vlad.z-z)<.012),[at.x,at.z]);
     await frame('plan','plan');
-    for(const view of frameMode==='full'?['living','kitchen','bedroom','bath','studio','yard','hall']:['living','studio'])await frame(view,view);
+    for(const view of frameMode==='full'?['living','kitchen','bedroom','bath','studio','yard','hall']:['living','studio','yard'])await frame(view,view);
     await frame('evening','living',1115);
     await frame('night','plan',1320);
     const repeat=[];
@@ -115,6 +115,8 @@ async function run(contact,n){
         await go(gate,place);
         const inside=await report();repeat.push([street,inside]);
       }
+      const resourceCounts=(row)=>row.map(r=>[r.geometries,r.textures]);
+      assert.deepEqual(resourceCounts(repeat[2]),resourceCounts(repeat[1]),'same-resource round trip once shaders and models are warm');
     }
     await go(RESIDENTIAL_EXIT,'district');
     const after=await report();

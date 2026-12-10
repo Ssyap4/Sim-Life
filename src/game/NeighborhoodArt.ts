@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import {batchRigidParts,cube,drum,finish,orb,softCube} from './ArtKit';
 import {freezeLocalTransforms} from './StaticTransforms';
 import {NEIGHBOR_HOMES} from '../shared/neighborHomes';
-import {RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,RESIDENTIAL_WING,residentialGate} from '../shared/residentialHomes';
+import {RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,RESIDENTIAL_WING,residentialGate,residentialPorchWidth} from '../shared/residentialHomes';
 import {buildNeighborYard} from './NeighborYardArt';
 import {painted,type LocationResources} from './LocationArt';
 
@@ -153,7 +153,7 @@ function shell(lot:Lot,glass:THREE.Material,detailed:boolean){
   for(const y of [.63,1.37])residenceBox(leaf,[.76,.42,.025],[.51,y,.068],accent,'ceramic',softCube);
   residenceBox(leaf,[.035,.13,.055],[.85,.99,.096],0xe2c082,'metal');
   group.add(leaf);
-  const canopyWidth=wide?3.65:2.45;
+  const canopyWidth=residentialPorchWidth(lot.contact);
   residenceBox(group,[canopyWidth,.14,1.23],[0,2.22,face+.44],roofColor,'wood',softCube);
   residenceBox(group,[canopyWidth+.07,.11,1.14],[0,.040,face+.48],trim,'ceramic',softCube);
   for(const x of [-canopyWidth/2+.16,canopyWidth/2-.16])
@@ -195,7 +195,7 @@ function yardPart(root:THREE.Group,lot:Lot,entry:THREE.Group,numberMap:THREE.Mat
   const bx=lot.bayX,parkingZ=RESIDENTIAL_WING.walkZ-.09;
   residenceBox(root,[2.19,.027,3.55],[bx,.009,parkingZ],0xa1a097,'ceramic');
   for(const x of [bx-1,bx+1])residenceBox(root,[.035,.012,3.30],[x,.030,parkingZ],0xf4eadc,'ceramic');
-  for(const s of [-1,1]){
+  if(lot.old===undefined)for(const s of [-1,1]){
     const x=lot.x+s*(w*.29);
     residenceBox(root,[1.51,.135,.58],[x,.085,f+1.30],style==='utility'?0x9c7e62:0xbba380,'ceramic',softCube);
     for(let i=0;i<6;i++){

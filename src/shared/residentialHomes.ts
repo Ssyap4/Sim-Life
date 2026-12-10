@@ -224,7 +224,9 @@ function buildPlan(contact:CloseContactId) {
     wall.axis==='x'?residentialRect((a+b)*.5,wall.fixed,b-a,WALL):
       residentialRect(wall.fixed,(a+b)*.5,WALL,b-a)));
   for(const m of items)if(m.fixed!==false)obstacles.push(itemBounds(m));
-  return {place:residentialPlace(contact), contact,style,width,depth,front,back,entryX:c,rooms,walls,items,sockets,obstacles,floor};
+  const plan={place:residentialPlace(contact), contact,style,width,depth,front,back,entryX:c,rooms,walls,items,sockets,obstacles,floor};
+  for(const post of residentialDeckPosts(plan))obstacles.push(residentialRect(post.x,post.z,.102,.103,.15));
+  return plan;
 }
 export type ResidentialPlan = ReturnType<typeof buildPlan>;
 const plans = new Map<ResidentialPlace,ResidentialPlan>();
@@ -237,12 +239,29 @@ export function residentialSpawn(place:ResidentialPlace,role:'vlad'|'alina'):Poi
   const plan=residentialPlan(place);
   return {x:plan.entryX+(role==='vlad'?-.43:.43),z:plan.front+2.99};
 }
+export function residentialDeckPosts(plan:ResidentialPlan):Point[] {
+  if(!['pergola','deck','reading','lounge'].includes(plan.style.yard))return [];
+  const bench=plan.items.find(m=>m.id==='terrace-bench')!;
+  return [-1.40,1.40].flatMap(x=>[.77,2.89].map(z=>({x:bench.x+x,z:plan.front+z})));
+}
+export function residentialPorchWidth(contact:CloseContactId) {
+  return ['flat','butterfly','shed'].includes(RESIDENTIAL_STYLES[contact].roof)?3.65:2.45;
+}
+
 export function residentialDistrictObstacles():FloorRect[] {
   return RESIDENTIAL_LOTS.flatMap(lot=>{
     const f=lot.gateZ+.55,w=lot.width*.5;
-    const k=(w-GATE_WIDTH/2)/2;
+    const k=(w-GATE_WIDTH/2)/2,post=residentialPorchWidth(lot.contact)/2-.16;
+    const decorations=lot.old===undefined?[
+      residentialRect(lot.x-lot.width*.27,lot.front+2.83,1.56,.56,.14),
+      residentialRect(lot.x+lot.width*.38,lot.front+2,.28,.30,.15),
+      ...[-1,1].map(side=>residentialRect(lot.x+side*lot.width*.29,lot.front+1.30,1.51,.58,.13)),
+    ]:[];
     return [
       residentialRect(lot.x,lot.z,lot.width,lot.depth),
+      residentialRect(lot.x+1.38,f-.29,.17,.17,.17),
+      ...[-1,1].map(side=>residentialRect(lot.x+side*post,lot.front+.91,.11,.11,.17)),
+      ...decorations,
       ...[-1,1].map(side=>residentialRect(lot.x+side*(GATE_WIDTH/2+k),f,k*2,.115)),
       ...[-1,1].map(side=>residentialRect(lot.x+side*w,(lot.front+f)*.5,.12,f-lot.front,.14)),
     ];

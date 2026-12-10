@@ -3,7 +3,7 @@ import {batchRigidParts,cube,drum,orb,plane,softCube,torus} from './ArtKit';
 import {freezeLocalTransforms} from './StaticTransforms';
 import {painted,type LocationResources} from './LocationArt';
 import {RESIDENTIAL_COUNTER_HEIGHT as COUNTER,RESIDENTIAL_TABLE_HEIGHT as TABLE,RESIDENTIAL_SEAT_HEIGHT as SEAT,
-  RESIDENTIAL_BED_HEIGHT as BED,RESIDENTIAL_EXIT,residentialPlan,residentialWalls,type ResidentialItem,type ResidentialPlace} from '../shared/residentialHomes';
+  RESIDENTIAL_BED_HEIGHT as BED,RESIDENTIAL_EXIT,residentialDeckPosts,residentialPlan,residentialWalls,type ResidentialItem,type ResidentialPlace} from '../shared/residentialHomes';
 import {residenceBox as box,residenceRod as rod,residencePlant as plant,type XYZ} from './NeighborhoodArt';
 
 type Plan=ReturnType<typeof residentialPlan>;
@@ -397,10 +397,10 @@ function paving(root:THREE.Group,material:THREE.Material,x:number,z:number,w:num
 }
 
 function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinish>){
-  const boundary=new THREE.Group(),slab=new THREE.Group(),wallBase=new THREE.Group();
+  const boundary=new THREE.Group(),slab=new THREE.Group(),wallBase=new THREE.Group(),pergola=new THREE.Group();
   const [wall,wood,cloth,accent]=plan.style.inside;
   const {width:w,depth:d,front}=plan;
-  root.add(boundary,slab,wallBase);
+  root.add(boundary,slab,wallBase,pergola);
   box(slab,[w+.04,.29,d+.10],[0,-.153,0],0xb1a087,'ceramic');
   box(slab,[w+2.25,.25,4.87],[0,-.141,front+2.37],0x899f73,'ceramic',softCube);
   paving(slab,mat.planks,0,0,w,d,0,.53);
@@ -431,9 +431,11 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
   }
   const bx=plan.items.find(m=>m.id==='terrace-bench')!.x;
   box(boundary,[3.31,.05,2.42],[bx,.004,front+1.85],plan.style.yard==='utility'?0xbeb29a:wood,'wood',softCube);
-  if(['pergola','deck','reading','lounge'].includes(plan.style.yard)){
-    for(const x of [-1.40,1.40])for(const z of [.77,2.89])box(boundary,[.102,2.12,.103],[bx+x,1.06,front+z],wood);
-    for(let i=0;i<8;i++)box(boundary,[2.91,.094,.091],[bx,2.12,front+.723+i*.31],wood);
+  const posts=residentialDeckPosts(plan);
+  if(posts.length){
+    for(const {x,z} of posts)box(boundary,[.102,2.12,.103],[x,1.06,z],wood);
+    for(let i=0;i<8;i++)box(pergola,[2.91,.094,.091],[bx,2.12,front+.723+i*.31],wood);
+    batchRigidParts(pergola,true);
   }
   const walls: {group:THREE.Group; axis:'x'|'z'; fixed:number; exterior:boolean; midpoint:number}[]=[];
   for(const spec of plan.walls){
@@ -483,21 +485,23 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
     walls.push({group,axis,fixed,exterior:!!spec.exterior,midpoint:(spec.from+spec.to)/2});
   }
   batchRigidParts(boundary,true);batchRigidParts(slab,true);batchRigidParts(wallBase,true);
-  return walls;
+  return {walls,pergola};
 }
 
 export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace,resources:LocationResources){
   const plan=residentialPlan(place),[,wood,,accent]=plan.style.inside;
   const stage=new THREE.Group();root.add(stage);
   const mat=makeFinish(resources,wood,accent);
-  const walls=architecture(stage,plan,mat);
-  const staging=new THREE.Group(),fittings=new THREE.Group();
+  const {walls,pergola}=architecture(stage,plan,mat);
+  const staging=new THREE.Group(),fittings=new THREE.Group(),ceiling=new THREE.Group();
+  stage.add(ceiling);
   for(const item of plan.items)furnish(staging,plan,item,mat.glow,mat.glass);
   for(const room of [plan.rooms.living,plan.rooms.kitchen,plan.rooms.bedroom,plan.rooms.bath,plan.rooms.studio,plan.rooms.hall]){
     const x=(room.minX+room.maxX)/2,z=(room.minZ+room.maxZ)/2;
-    const fixture=new THREE.Mesh(drum,mat.glow);fixture.scale.set(.37,.081,.37);fixture.position.set(x,2.46,z);staging.add(fixture);
-    cylinder(staging,.43,.042,[x,2.514,z],brass);
+    const fixture=new THREE.Mesh(drum,mat.glow);fixture.scale.set(.37,.081,.37);fixture.position.set(x,2.46,z);ceiling.add(fixture);
+    cylinder(ceiling,.43,.042,[x,2.514,z],brass);
   }
+  batchRigidParts(ceiling,true);freezeLocalTransforms(ceiling);
   const room=plan.rooms.living;
   lamp(staging,plan.style.mirror?room.maxX-.32:room.minX+.32,0,plan.front-.36,1.51,mat.glow,true);
   collectMeshes(staging,fittings);batchRigidParts(fittings,true);freezeLocalTransforms(fittings);stage.add(fittings);
@@ -530,6 +534,8 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
   return {
     stations,plan,setLight,
     cutaway(camera:THREE.Vector3,target:THREE.Vector3){
+      ceiling.visible=camera.y<3.15;
+      pergola.visible=target.z>plan.front-.15;
       for(const {group,axis,fixed,exterior,midpoint} of walls){
         const from=axis==='x'?camera.z:camera.x,to=axis==='x'?target.z:target.x;
         const beside=axis==='x'?target.x:target.z;
