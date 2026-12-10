@@ -252,7 +252,7 @@ export class Actor {
   private partnerGesture: { motion:PairMotion; leads:boolean; target?:THREE.Vector3; partner?:Actor; time:number }|null=null;
   private activity: 'cook' | 'eat' | Exclude<PetAction, 'buyFood'> | DomesticMotion | null = null;
   private activityTime = 0;
-  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean;groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;body?:{x:number;z:number;yaw:number;moving:boolean}}};
+  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean;groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;table?:boolean;body?:{x:number;z:number;yaw:number;moving:boolean}}};
   private venueProp?:THREE.Group;
   private fishing?:FishingProp;
   private resortPaddle?:THREE.Group;
@@ -367,7 +367,7 @@ export class Actor {
     props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
   }
   private clearVenueProp(){this.campServing?.removeFromParent();this.campServing=undefined;this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
-  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;body?:{x:number;z:number;yaw:number;moving:boolean}}){this.venueFrame={game,center,t,match,guest,groupHand};if(game==='venueBilliards'&&groupHand?.body){const b=groupHand.body;this.updateWaterAnchor(new THREE.Vector3(center.x+b.x,0,center.z+b.z),b.yaw,b.moving);}if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
+  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;table?:boolean;body?:{x:number;z:number;yaw:number;moving:boolean}}){this.venueFrame={game,center,t,match,guest,groupHand};if(game==='venueBilliards'&&groupHand?.body){const b=groupHand.body;this.updateWaterAnchor(new THREE.Vector3(center.x+b.x,0,center.z+b.z),b.yaw,b.moving);}if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;
@@ -1756,7 +1756,7 @@ export class Actor {
           const beat=Math.sin(a*3.3+(this.id==='alina'?Math.PI:0));lean=this.venueFrame?.guest?.54:.22;rightY=-.38;rightZ=.42+.10*beat;leftY=-.43;leftZ=.29;gaze=.30;break;
         }
         case 'venueCards':case 'venueJenga':{
-          const cycle=(a+(this.id==='alina'?4.5:0))%9,p=cycle%4.5,reach=cycle<4.5?Math.sin(Math.PI*Math.min(1,p/2.2)):0;
+          const cycle=(a+(this.id==='alina'?4.5:0))%9,p=cycle%4.5,reach=this.venueFrame?.groupHand?.table?Number(this.venueFrame.groupHand.reach):cycle<4.5?Math.sin(Math.PI*Math.min(1,p/2.2)):0;
           lean=.12+.22*reach;rightY=-.39+.22*reach;rightZ=.26+.26*reach;leftY=-.35;leftZ=.25;gaze=.32;expression=.15;break;
         }
         case 'darts': {
@@ -2471,7 +2471,7 @@ export class Actor {
       const f=this.venueFrame,frame=f.groupHand??venueHandFrame(f.game,this.id,f.t,f.match);
       const target=new THREE.Vector3(f.center.x+frame.x,frame.y,f.center.z+frame.z);
       if(frame.reach&&!f.groupHand?.aim){const k=f.guest?1:alpha;this.reach(1,target,k);this.aimHand(1,this.handDirection.set(0,-.22,1).applyAxisAngle(up,this.root.rotation.y),k);}
-      if(this.venueProp&&(this.activity==='venueCards'||this.activity==='venueBowl'))this.venueProp.visible=frame.reach;
+      if(this.venueProp&&(this.activity==='venueCards'||this.activity==='venueBowl'))this.venueProp.visible=frame.reach&&!f.groupHand?.table;
       if(this.activity==='venueCue'&&this.venueProp&&f.groupHand?.aim){this.venueProp.visible=frame.reach;if(frame.reach){
         const ball=new THREE.Vector3(f.center.x+f.groupHand.aim.x,.944,f.center.z+f.groupHand.aim.z),wrist=this.rig.wrists[1];
         // Rear hand fingers curl downward across the shaft. The prop is

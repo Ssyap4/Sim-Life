@@ -1,6 +1,7 @@
 import {VENUE_GAMES,venueScore,venueWinner,venueHandFrame} from './venue';
 import {makeTeamPool,poolStandingSlot,teamPoolPosition,type TeamPoolMatch} from './teamPool132';
 import {makeGroupUno,makeGroupJenga,type GroupUno,type GroupJenga} from './groupTable132';
+import {tableSeat} from './groupTableView132';
 import {makeGroupBowling,groupBowlingRanking,GROUP_BOWL_DURATION,GROUP_BOWL_TRAVEL,groupBowlingSlot,type GroupBowling,type BowlingParticipant} from './groupBowling132';
 import {newConsoleMatch,GUEST_CONSOLE_LABELS,type ConsoleMatch} from './consoleCatalog';
 import {BADMINTON_SECONDS,badmintonWinner,badmintonPlayer} from './badminton';
@@ -57,7 +58,7 @@ const bowlingCache=new WeakMap<object,GroupBowling>();
 const poolCache=new Map<string,TeamPoolMatch>();
 export const groupTableStation=(station:string):station is 'venue-uno'|'venue-jenga'=>station==='venue-uno'||station==='venue-jenga';
 export const groupVenueStation=(station:string)=>station==='venue-bowling'||station==='venue-billiards'||groupTableStation(station);
-export function groupTableSlot(index:number){return [{x:0,z:-.61,yaw:0,approach:{x:0,z:-1.405}},{x:0,z:.61,yaw:Math.PI,approach:{x:0,z:1.405}},{x:-1.15,z:0,yaw:Math.PI/2,approach:{x:-1.45,z:0}},{x:1.15,z:0,yaw:-Math.PI/2,approach:{x:1.45,z:0}}][index];}
+export const groupTableSlot=tableSeat;
 const tableCache=new Map<string,GroupUno|GroupJenga>();
 export function outingGroupTable(s:GameState){const a=guestOuting(s),m=a?.venueMatch;if(!a||!m?.groupGuest||!groupTableStation(a.station))return;const players=[a.role,...(m.groupPartner?[m.groupPartner]:[]),'guest:'+a.contact as BowlingParticipant,'guest:'+m.groupGuest as BowlingParticipant],key=a.station+'|'+m.match.seed+'|'+players.join('|');let match=tableCache.get(key);if(!match){match=a.station==='venue-uno'?makeGroupUno(players,m.match.seed):makeGroupJenga(players,m.match.seed);if(tableCache.size>=4)tableCache.delete(tableCache.keys().next().value!);tableCache.set(key,match);}return match;}
 export function groupPoolSlot(index:number,host:CharacterId='vlad'){return poolStandingSlot(index,host);}

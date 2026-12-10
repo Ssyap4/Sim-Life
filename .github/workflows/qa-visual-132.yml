@@ -21,6 +21,14 @@ jobs:
             game: bowling
             script: qa-group-bowling-132.mjs
             places: venue
+          - id: uno
+            game: uno
+            script: qa-group-bowling-132.mjs
+            places: venue
+          - id: jenga
+            game: jenga
+            script: qa-group-bowling-132.mjs
+            places: venue
           - id: district
             game: street
             script: qa-street-132.mjs
