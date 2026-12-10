@@ -31,6 +31,7 @@ async function run(contact,n){
     server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve(process.env.RES_DIST_DIR??'dist'),testNoCodes:true,
       requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:9e8,careCooldownMs:9e8,leisureCooldownMs:9e8}});
     page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+    page.setDefaultTimeout(75000);
     page.on('pageerror',e=>errors.push(contact+': '+e.message));
     page.on('console',m=>{if(m.type()==='error'&&/Shader Error|GL_INVALID_OPERATION|THREE.WebGL/i.test(m.text()))errors.push(contact+': '+m.text());});
     await page.addInitScript(()=>{const Native=window.WebSocket;window.__resPackets=[];window.WebSocket=class extends Native{
@@ -39,7 +40,8 @@ async function run(contact,n){
     };});
     await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
     await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
-    await page.locator('[data-role=vlad]').first().tap();await page.locator('.enter-button').tap();
+    await page.locator('#auth [data-role=vlad]').first().evaluate(button=>button.click());
+    await page.locator('.enter-button').evaluate(button=>button.click());
     await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
 
     const canvas=page.locator('#game-canvas');
@@ -66,15 +68,17 @@ async function run(contact,n){
       for(let i=0;i<5;i++){
         const close=page.locator('.notice-close:visible').first();
         if(!(await close.count()))break;
-        await close.tap({timeout:4000}).catch(()=>{});
+        await close.evaluate(button=>button.click()).catch(()=>{});
       }
       const path=(name.startsWith('street')?name:contact+'-'+name)+'.jpg';
       await page.screenshot({path:join(out,path),type:'jpeg',quality:81});
       metrics[path]=await report();
     }
     async function go(station,goal){
-      await page.locator('#map-btn').tap();
-      await page.locator('[data-residential-station="'+station+'"]').tap();
+      await page.locator('#map-btn').evaluate(button=>button.click());
+      const choice=page.locator('[data-residential-station="'+station+'"]');
+      await choice.waitFor({state:'visible',timeout:45000});
+      await choice.evaluate(button=>button.click());
       await where(goal);
     }
     await where('district');
