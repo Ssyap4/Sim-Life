@@ -207,6 +207,10 @@ export class PetActor {
         model.position.z+=nudge*.18;
         model.position.x+=nudge*.055;
         model.rotation.x=nudge*1.9;
+        // The ball geometry is centered 9.5 cm above its group origin.
+        // Rotate around the sphere centre, not the ground pivot.
+        model.position.y+=.095*(1-Math.cos(model.rotation.x));
+        model.position.z-=.095*Math.sin(model.rotation.x);
       }else if(toy.kind==='rope'||toy.kind==='bone'||toy.kind==='ring'||toy.kind==='marfa'){
         const hold=phrase.grip*weight;
         this.muzzleContact(this.toyContact);
@@ -232,6 +236,8 @@ export class PetActor {
         const hit=phrase.displaced*weight;model.position.x+=hit*.11;model.position.z+=hit*.09;model.rotation.y=hit*.8;
       }else if(toy.kind==='spring'){
         const hit=phrase.displaced;model.position.x+=weight*.13*hit;model.position.y+=weight*.10*hit;model.rotation.x=weight*hit*2.6;model.rotation.z=weight*hit*.5;
+        this.gripOffset.set(0,.067,0).applyEuler(model.rotation);
+        model.position.x-=this.gripOffset.x;model.position.y+=.067-this.gripOffset.y;model.position.z-=this.gripOffset.z;
       }else if(toy.kind==='feather'){
         const stalk=model.getObjectByName('Feather stalk');if(stalk){stalk.rotation.x=weight*.48*phrase.displaced;stalk.rotation.z=weight*.38*phrase.displaced*Math.sin(time*7);}
       }else{
@@ -753,6 +759,16 @@ export class PetActor {
       if(toy?.kind==='ball'){
         performance.headPitch+=toyPlay*phrase.strike*.16;
         performance.headDrop+=toyPlay*phrase.strike*.085;
+      }
+    }
+    if(toy&&phrase&&this.routine==='toy'&&!this.route.length&&!this.reaction&&this.settled>0){
+      const inspect=phrase.inspect;
+      performance.headPitch+=.18*inspect;performance.headYaw+=.14*inspect*Math.sin(toyBeat*2);
+      performance.headDrop+=.035*inspect;
+      if(dog&&toy.kind==='ball'&&toyPlay>0){
+        const paw=phrase.strike*toyPlay,i=phrase.second?2:0;
+        performance.pawY[i]+=.075*paw;performance.pawZ[i]+=.095*paw;
+        performance.pawPitch[i]-=.55*paw;performance.knee[i]+=.28*paw;performance.z+=.14*paw;performance.pitch+=.045*paw;
       }
     }
     const playful = this.reaction === 'play' ? weight : toyPlay*(toy?.kind==='marfa'?.26:toy?.kind==='rope'?.48:toy?.kind==='bone'?.24:toy?.kind==='puzzle'?.12:toy?.kind==='spring'?.44:.74);

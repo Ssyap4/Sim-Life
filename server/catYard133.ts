@@ -7,6 +7,8 @@ import {pointIsClear,segmentIsClear,type FloorPoint} from '../src/game/navigatio
 import {guestVisualPose} from '../src/shared/guestVisits125';
 import {guestRouteClear} from './petPairPlay';
 import {petRouteDistance} from './petExploration';
+import {homeToysFor,PET_IDS} from '../src/shared/pets';
+import {toyOwned} from '../src/shared/petToys';
 
 export type CatYardActivity='sleep'|'rest'|'roll'|'play';
 export const CAT_LAWN_POINTS:readonly FloorPoint[]=[
@@ -24,6 +26,9 @@ export function catFloorSpotClear(s:GameState,p:FloorPoint,now:number,activity:C
  for(const [x,z] of [[0,0],[radius,0],[-radius,0],[0,radius],[0,-radius],[radius*.7,radius*.7],[-radius*.7,-radius*.7],[radius*.7,-radius*.7],[-radius*.7,radius*.7]]){
   const q={x:p.x+x,z:p.z+z};if(!pointIsClear(q,g.obstacles,g.floor)||!segmentIsClear(p,q,g.obstacles,g.floor))return false;
  }
+ // Ground rest and rolls must not occupy a visible toy, including bought lawn props.
+ if(!checkOccupants)return true;
+ if(PET_IDS.some(id=>homeToysFor(id).some(toy=>(!('id' in toy)||!toy.manual&&toyOwned(s.pets[id],toy.id))&&Math.hypot(p.x-toy.x,p.z-toy.z)<radius+.16)))return false;
  if(!checkOccupants)return true;
  const dog=s.pets.verdell;
  if([dog.position,dog.routine?.goal].some(q=>q&&Math.hypot(p.x-q.x,p.z-q.z)<1.35))return false;

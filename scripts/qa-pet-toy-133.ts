@@ -1,0 +1,37 @@
+import * as THREE from 'three';
+import {PetActor} from '../src/game/PetActor';
+import {loadSimbaRig} from '../src/game/SimbaRig';
+import {homeToysFor,homeToyApproach,type PetId} from '../src/shared/pets';
+import {initialState} from '../src/shared/protocol';
+import {HOME_FLOOR} from '../src/shared/home';
+import {placeObstacles} from '../src/shared/locations';
+import {petNavigationGeometry} from '../src/game/PetNavigation';
+const params=new URLSearchParams(location.search),id:PetId=params.get('pet')==='simba'?'simba':'verdell';
+const kind=params.get('kind')??(id==='verdell'?'ball':'mouse');
+const index=homeToysFor(id).findIndex(t=>t.kind===kind&&(!('manual' in t)||!t.manual));
+if(index<0)throw Error('Missing toy');
+const toy=homeToysFor(id)[index],goal=homeToyApproach(id,index);
+const pet=new PetActor(id,id==='simba'?await loadSimbaRig():undefined);
+const s=initialState(),g=petNavigationGeometry(placeObstacles('home',s.furnishing),HOME_FLOOR);
+pet.setHomeToyAvailability(g.obstacles,g.floor,'id' in toy?[toy.id]:[]);
+const model=pet.homeToys.children[index];if(!model.visible)throw Error('Toy blocked');
+pet.root.position.set(goal.x,0,goal.z);pet.root.rotation.y=0;
+pet.setAmbient({satiety:95,energy:95,happiness:95,bond:80,bowl:1,personNearby:false});
+pet.followRoute([],'toy',0,undefined,undefined,false,undefined,undefined,0,index);
+const scene=new THREE.Scene();scene.background=new THREE.Color(0xdce9e0);scene.add(pet.root,pet.homeToys);
+for(let i=0;i<pet.homeToys.children.length;i++)if(i!==index)pet.homeToys.children[i].visible=false;
+scene.add(new THREE.HemisphereLight(0xfff7e2,0x82919c,2.1));
+const light=new THREE.DirectionalLight(0xffffff,2.2);light.position.set(goal.x-2,3,goal.z+4);scene.add(light);
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(10,10),new THREE.MeshStandardMaterial({color:0xc2cec1,roughness:1}));floor.rotation.x=-Math.PI/2;floor.position.set(goal.x,-.018,goal.z);scene.add(floor);
+const renderer=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true,powerPreference:'low-power'});renderer.setPixelRatio(1);renderer.setSize(300,215);renderer.outputColorSpace=THREE.SRGBColorSpace;
+const half=id==='verdell'?.83:1.20,camera=new THREE.OrthographicCamera(-half,half,half*215/300,-half*215/300,.01,20);
+camera.position.set(goal.x+3.1,1.4,goal.z+1.9);camera.lookAt(goal.x,.26,goal.z+.25);
+const frames=document.querySelector('#frames')!;document.querySelector('#heading')!.textContent=id+' / '+kind;
+let last=0;
+for(const seconds of [.65,1.05,1.55,2.6,4.4,5.85,7.65,8.05,10.8,12.5,15.2,17.1]){
+ for(let i=0;i<Math.round((seconds-last)*60);i++)pet.update(1/60);
+ last=seconds;renderer.render(scene,camera);
+ const tile=document.createElement('div');tile.className='tile';const img=new Image();img.src=renderer.domElement.toDataURL('image/png');tile.append(img);
+ const label=document.createElement('small');label.textContent=seconds+' s';tile.append(label);frames.append(tile);
+}
+await Promise.all(Array.from(frames.querySelectorAll('img'),img=>img.decode()));document.body.dataset.ready='true';renderer.dispose();

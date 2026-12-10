@@ -13,5 +13,10 @@ export function toyPhrase(time:number,kind:string,autonomous=false){
  const grip=pickup?pulse(t,.65,1.15,3.55,4.15):0;
  const strike=pulse(t,.55,1.0,1.25,1.6);
  const displaced=pulse(t,1.0,1.5,2.1,3.5);
- return {lower,grip,strike:Math.min(1,strike*variety),displaced,shake:grip*Math.sin(t*9*variety),activity};
+  const inspect=autonomous&&cycle===2?pulse(local,.35,.85,2.4,3.8):0;
+ const second=autonomous&&cycle===1;
+ const paw=second?pulse(t,2.5,2.85,3.08,3.45):0;
+ const hit=Math.max(strike,kind==='ball'||kind==='mouse'||kind==='spring'?paw:0);
+ const move=Math.max(displaced,kind==='ball'||kind==='mouse'||kind==='spring'?pulse(t,2.85,3.1,3.4,4.35)*paw:0);
+ return {lower,grip,strike:Math.min(1,hit*variety),displaced:move,shake:grip*Math.sin(t*9*variety),activity,inspect,paw,second};
 }

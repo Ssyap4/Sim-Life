@@ -113,9 +113,13 @@ export function createShopToy(kind:import('../shared/petToys').ShopToyKind,manua
  }else if(kind==='mouse'){
   const m=createPetPlayToy('simba');m.visible=true;group.add(m);
  }else if(kind==='spring'){
-  for(let i=0;i<30;i++){
-   const a=i*Math.PI*.43;part(0x6cc9a3,Math.cos(a)*.047,.067+Math.sin(a)*.047,(i-14.5)*.008,.024,.024,.024);
-  }
+  // Continuous low-poly coil, instead of disconnected beads.
+  const points=Array.from({length:81},(_,i)=>{
+   const a=i/80*Math.PI*12;
+   return new THREE.Vector3(Math.cos(a)*.047,.067+Math.sin(a)*.047,(i/80-.5)*.232);
+  });
+  const coil=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),96,.0105,5,false),finish(0x6cc9a3,'fabric'));
+  group.add(coil);
  }else{
   part(0xe6b777,0,.025,0,.25,.05,.25);
   const top=new THREE.Group();top.name='Feather stalk';top.position.y=.04;group.add(top);
