@@ -1,4 +1,5 @@
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS} from '../shared/residentialHomes';
+import {residentialOwnerPose,residentialOwnerStatus} from '../shared/residentialLife134';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
@@ -3548,7 +3549,7 @@ export class World {
         this.trackStation(this.remoteMeshes,id,group);
     }
     // The same rigs are reparented; they never render in two scenes on one device.
-    if(place==='district'||place==='home'||place==='cafe'||place==='park'||place==='venue'||place==='pub')this.scene.add(this.neighbors.group);
+    if(isResidentialPlace(place)||place==='district'||place==='home'||place==='cafe'||place==='park'||place==='venue'||place==='pub')this.scene.add(this.neighbors.group);
     else this.neighbors.group.removeFromParent();
     this.neighbors.group.visible=false;
     this.scene.background = new THREE.Color(0xc0c7ad);
@@ -4367,6 +4368,16 @@ export class World {
         if(this.cameraQA){this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(guests));this.canvas.dataset.guestBathQA=JSON.stringify({active:this.guestBathWashing,phase:dog.bathPhase,coat:dog.coatContact(new THREE.Vector3()).toArray()});}
         this.cleaner.update(this.household.cleaning,this.visualSeconds,this.neighborMinute-gameMinutes(this.household.clock));
         if(this.cleaner.root.visible)this.neighborBodies.push({position:{x:this.cleaner.root.position.x,z:this.cleaner.root.position.z},clearance:.62,person:true,moving:this.household.cleaning?.phase==='walking'||this.household.cleaning?.phase==='leaving'});
+      }
+      else if(isResidentialPlace(this.place)){
+        const id=residentialContact(this.place)!;
+        const override=this.cameraQA?Number(this.canvas.dataset.residentialOwnerMinute):NaN;
+        const at=Number.isFinite(override)?override:this.neighborMinute;
+        const pose=residentialOwnerPose(this.household,id,at);
+        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER}]:[];
+        this.neighborBodies=this.neighbors.updateCourier(at,null);
+        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose));
+        if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,actors:this.neighbors.guestTelemetry(visits)});
       }
       else if(this.place==='district')this.neighborBodies=this.neighbors.update(this.neighborMinute,this.camera,visit?COURIER_INDEX:-1,visit??undefined);
       else if(this.place==='pub'){const guests=this.household.pub?.guests??[];this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,null);const visits:GuestVisit[]=guests.map(g=>({contact:g.contact,host:g.host,slot:0,phase:g.leaving?'leaving':this.neighborMinute>=g.arriveAt?'visiting':'walking',route:g.route,startAt:g.startAt,arriveAt:g.arriveAt,endAt:g.endAt,meal:g.snack?{kind:'meal',item:g.snack.item,until:g.snack.until}:g.order&&this.neighborMinute>=g.order.readyAt+5&&!pubBeer(g.order.item)&&g.order.item!=='water'?{kind:'meal',item:g.order.item,until:g.order.until}:undefined,drink:g.order&&this.neighborMinute>=g.order.readyAt+5&&(pubBeer(g.order.item)||g.order.item==='water')?{item:'blackTeaCup',until:g.order.until,count:1,alcohol:pubBeer(g.order.item)?.abv?true:undefined}:undefined}));this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,visits,undefined,(v,at)=>{const g=guests.find(g=>g.contact===v.contact);return g?pubGuestPose(g,at):null;}));if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(visits));}

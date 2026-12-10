@@ -1,4 +1,5 @@
-import {isResidentialPlace,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate} from './shared/residentialHomes';
+import {isResidentialPlace,residentialContact,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate} from './shared/residentialHomes';
+import {residentialOwnerStatus} from './shared/residentialLife134';
 import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
 import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,pubGuestOrderDenial,pubHasOutstanding,isPubSharedItem,pubFriendTopics,pubExtendDenial,pubPairTopic,pairPending,type PubMenuId} from './shared/pubService129';
@@ -162,7 +163,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (pending !== null || !state) return;
     if (send(operation)) { pending = state.world.sequence[role]; pendingMarketStation=operation.type==='store_pay'?current:null;pendingMarketProduct=operation.type==='store_pay'?operation.lines[0]?.id:undefined; draw(); }
   }
-  function mapStateKey(){return state?JSON.stringify([location,role,mapMode,mapFilter,mapMini,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.carParkedAt,state.world.miniParkedAt,taxiOnlyReturn(state,role),pubDrivingDenied(state,role),state.world.dogWalker,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet]):'';}
+  function mapStateKey(){return state?JSON.stringify([location,role,mapMode,mapFilter,mapMini,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.carParkedAt,state.world.miniParkedAt,taxiOnlyReturn(state,role),pubDrivingDenied(state,role),state.world.dogWalker,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet,location==='district'||isResidentialPlace(location)?RESIDENTIAL_LOTS.map(l=>residentialOwnerStatus(state!,l.contact).label):null]):'';}
   function travelName(id:PlaceId){return id==='dev-studio'&&state?.flagship.vlad.studio?state.flagship.vlad.studio.name:TRAVEL_SHORT_NAMES[id]??PLACES[id].name;}
   function travelCatalog(available:readonly PlaceId[],filter:TravelFilter,setFilter:(filter:TravelFilter)=>void,make:(id:PlaceId)=>HTMLElement){
     const wrapper=element('div','travel113-catalog'),groups=travelGroups(available);
@@ -224,8 +225,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       panel.dataset.mapSection='residential-preview';
       panel.open=expanded.get('residential-preview')??true;
       panel.append(element('summary','','Тестовый осмотр жилых домов'));
+      if(isResidentialPlace(location))panel.append(element('small','map-note',residentialOwnerStatus(state,residentialContact(location)!).label));
       const choices=location==='district'?RESIDENTIAL_LOTS.slice().sort((a,b)=>a.number-b.number).map(lot=>
-        [residentialGate(lot.contact),RESIDENTIAL_STYLES[lot.contact].title] as const):[[RESIDENTIAL_EXIT,'Выйти на жилую улицу']] as const;
+        [residentialGate(lot.contact),RESIDENTIAL_STYLES[lot.contact].title+' · '+residentialOwnerStatus(state!,lot.contact).label] as const):[[RESIDENTIAL_EXIT,'Выйти на жилую улицу']] as const;
       for(const [station,name] of choices){
         const control=button(name,()=>{
           if(send({type:'approach',place:location,station})){entrance={station,dog:false};close();closeMap();}

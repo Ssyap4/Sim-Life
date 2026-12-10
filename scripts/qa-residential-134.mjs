@@ -125,6 +125,13 @@ async function run(contact,n){
     for(const view of frameMode==='full'?['living','kitchen','dining','bedroom','bath','studio','yard','yard-detail','hall']:['living','studio','yard'])await frame(view,view);
     await frame('evening','living',1115);
     await frame('night','plan',1320);
+    const ownerMinute=contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
+    await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},ownerMinute);
+    await until('owner model seated',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.pose?.seated===1&&p.actors?.some(a=>a.loaded&&a.visible&&a.seated===1);});
+    await frame('owner-living','living',1115);
+    await canvas.evaluate(el=>{el.dataset.residentialOwnerMinute='120';});
+    await until('sleeping owner hidden',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='asleep'&&p.actors?.length===0;});
+    await canvas.evaluate(el=>{delete el.dataset.residentialOwnerMinute;});
     const repeat=[];
     if(peer){
       assert.ok(packets.some(p=>p.type==='snapshot'&&p.state.world.places.vlad===place&&p.state.world.places.alina==='home'));

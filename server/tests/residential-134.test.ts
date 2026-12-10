@@ -13,6 +13,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
+import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 const roles=['vlad','alina'] as const;
@@ -136,6 +137,42 @@ test('residential preview requires the correct station and affects one resident 
     assert.deepEqual(restored.pets,b.state.pets);
     assert.equal(restored.money,b.state.money);
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('owner routines are individualized, follow reachable routes and use actual seat surfaces',()=>{
+ const s=initialState();
+ for(const id of CLOSE_CONTACT_IDS){
+   const plan=residentialPlan(residentialPlace(id));
+   for(const day of [1,6]){
+     const base=(day-1)*1440;
+     const times=RESIDENTIAL_ROUTINES[id].map(p=>p.minute);
+     assert.equal(times[0],0);
+     assert.ok(times.every((n,i)=>i===0||n>times[i-1]));
+     for(const minute of times){
+       const at=base+minute+20,st=residentialRoutine(id,at);
+       const pose=residentialOwnerPose(s,id,at);
+       if(st.presence!=='home'){assert.equal(pose,null);continue;}
+       const socket=plan.sockets.find(p=>p.id===st.step.socket)!;
+       assert.ok(socket,id+' '+st.step.socket);
+       assert.ok(pose,id+' '+st.step.socket+' has route');
+       assert.equal(pose.seated,socket.action.includes('sit')?1:0);
+       assert.equal(pose.seatTop,socket.position.y);
+       for(let elapsed=0;elapsed<20;elapsed+=.25){
+         const frame=residentialOwnerPose(s,id,base+minute+elapsed);
+         assert.ok(frame,id+' routine pose '+minute+'+'+elapsed);
+         if(frame.moving)assert.ok(pointIsClear(frame,plan.obstacles,plan.floor),id+' unobstructed owner route');
+       }
+     }
+   }
+ }
+ assert.equal(residentialOwnerStatus(s,'kuzya',600).presence,'away');
+ assert.equal(residentialOwnerStatus(s,'vityok',690).presence,'home');
+ assert.equal(residentialOwnerStatus(s,'alisa',120).presence,'asleep');
+ assert.equal(residentialOwnerStatus(s,'kuzya',5*1440+600).presence,'home');
+ s.guestVisits={version:1,items:[{contact:'kuzya',host:'vlad',slot:0,phase:'visiting',route:{from:{x:0,z:0},path:[]},startAt:1200,arriveAt:1201,endAt:1300}]};
+ assert.equal(residentialOwnerStatus(s,'kuzya',1250).presence,'busy');
+ assert.equal(residentialOwnerPose(s,'kuzya',1250),null);
+ assert.equal(residentialOwnerStatus(s,'kuzya',1301).presence,'home');
 });
 
 test('only the selected interior allocates, and disposal releases owned meshes and instance buffers',()=>{
