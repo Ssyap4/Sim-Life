@@ -1,0 +1,2925 @@
+{
+  "viewport": [
+    390,
+    844
+  ],
+  "panoramaViewport": [
+    1280,
+    720
+  ],
+  "renderer": "Chromium WebGL2 / ANGLE SwiftShader",
+  "budget": 100000,
+  "errors": [],
+  "visits": {
+    "kuzya": {
+      "contact": "kuzya",
+      "entered": "residence-kuzya",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 87,
+        "triangles": 167366,
+        "geometries": 588,
+        "textures": 80,
+        "activeMaterials": 50,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 1004,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 115,
+        "triangles": 193524,
+        "geometries": 588,
+        "textures": 80,
+        "activeMaterials": 65,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 8.5,
+        "sceneSwitches": 9,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [
+        [
+          {
+            "place": "district",
+            "lightMinute": 1320,
+            "calls": 115,
+            "triangles": 193524,
+            "geometries": 588,
+            "textures": 80,
+            "activeMaterials": 65,
+            "lit": {
+              "HemisphereLight": 1,
+              "DirectionalLight": 1
+            },
+            "sceneSwitchMs": 7.100000000093132,
+            "sceneSwitches": 3,
+            "buffer": [
+              390,
+              844
+            ],
+            "quality": "low"
+          },
+          {
+            "place": "residence-kuzya",
+            "lightMinute": 1320,
+            "calls": 34,
+            "triangles": 99238,
+            "geometries": 603,
+            "textures": 83,
+            "activeMaterials": 21,
+            "lit": {
+              "PointLight": 2,
+              "HemisphereLight": 1,
+              "DirectionalLight": 1
+            },
+            "sceneSwitchMs": 145.10000000009313,
+            "sceneSwitches": 4,
+            "buffer": [
+              390,
+              844
+            ],
+            "quality": "low"
+          }
+        ],
+        [
+          {
+            "place": "district",
+            "lightMinute": 1320,
+            "calls": 115,
+            "triangles": 193524,
+            "geometries": 588,
+            "textures": 80,
+            "activeMaterials": 65,
+            "lit": {
+              "HemisphereLight": 1,
+              "DirectionalLight": 1
+            },
+            "sceneSwitchMs": 24.200000000186265,
+            "sceneSwitches": 5,
+            "buffer": [
+              390,
+              844
+            ],
+            "quality": "low"
+          },
+          {
+            "place": "residence-kuzya",
+            "lightMinute": 1320,
+            "calls": 34,
+            "triangles": 99238,
+            "geometries": 603,
+            "textures": 83,
+            "activeMaterials": 21,
+            "lit": {
+              "PointLight": 2,
+              "HemisphereLight": 1,
+              "DirectionalLight": 1
+            },
+            "sceneSwitchMs": 195.5999999998603,
+            "sceneSwitches": 6,
+            "buffer": [
+              390,
+              844
+            ],
+            "quality": "low"
+          }
+        ],
+        [
+          {
+            "place": "district",
+            "lightMinute": 1320,
+            "calls": 115,
+            "triangles": 193524,
+            "geometries": 588,
+            "textures": 80,
+            "activeMaterials": 65,
+            "lit": {
+              "HemisphereLight": 1,
+              "DirectionalLight": 1
+            },
+            "sceneSwitchMs": 24.600000000093132,
+            "sceneSwitches": 7,
+            "buffer": [
+              390,
+              844
+            ],
+            "quality": "low"
+          },
+          {
+            "place": "residence-kuzya",
+            "lightMinute": 1320,
+            "calls": 34,
+            "triangles": 99238,
+            "geometries": 603,
+            "textures": 83,
+            "activeMaterials": 21,
+            "lit": {
+              "PointLight": 2,
+              "HemisphereLight": 1,
+              "DirectionalLight": 1
+            },
+            "sceneSwitchMs": 99.19999999995343,
+            "sceneSwitches": 8,
+            "buffer": [
+              390,
+              844
+            ],
+            "quality": "low"
+          }
+        ]
+      ],
+      "build": "bfc71718"
+    },
+    "yura": {
+      "contact": "yura",
+      "entered": "residence-yura",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 81,
+        "triangles": 152004,
+        "geometries": 265,
+        "textures": 46,
+        "activeMaterials": 49,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 1200.5,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 89,
+        "triangles": 171394,
+        "geometries": 265,
+        "textures": 46,
+        "activeMaterials": 55,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 18.399999999906868,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "bfc71718"
+    },
+    "vityok": {
+      "contact": "vityok",
+      "entered": "residence-vityok",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 47,
+        "triangles": 127446,
+        "geometries": 245,
+        "textures": 44,
+        "activeMaterials": 31,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 1950.3999999999069,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "standard"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 46,
+        "triangles": 126430,
+        "geometries": 245,
+        "textures": 44,
+        "activeMaterials": 31,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 9,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "bfc71718"
+    },
+    "alisa": {
+      "contact": "alisa",
+      "entered": "residence-alisa",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 720,
+        "calls": 55,
+        "triangles": 140492,
+        "geometries": 257,
+        "textures": 43,
+        "activeMaterials": 34,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 1085.6000000000931,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "standard"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 56,
+        "triangles": 145498,
+        "geometries": 258,
+        "textures": 44,
+        "activeMaterials": 34,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 13.099999999860302,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "e3abe2c9"
+    },
+    "alinaMom": {
+      "contact": "alinaMom",
+      "entered": "residence-alinaMom",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 85,
+        "triangles": 154334,
+        "geometries": 268,
+        "textures": 45,
+        "activeMaterials": 51,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 681.6999999999534,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "standard"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 99,
+        "triangles": 166798,
+        "geometries": 269,
+        "textures": 45,
+        "activeMaterials": 56,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 6.699999999953434,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "e30a725b"
+    },
+    "vanya": {
+      "contact": "vanya",
+      "entered": "residence-vanya",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 45,
+        "triangles": 125728,
+        "geometries": 248,
+        "textures": 44,
+        "activeMaterials": 30,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 2179.899999999907,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 48,
+        "triangles": 98702,
+        "geometries": 248,
+        "textures": 44,
+        "activeMaterials": 30,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 22.199999999953434,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "e30a725b"
+    },
+    "ksyusha": {
+      "contact": "ksyusha",
+      "entered": "residence-ksyusha",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 52,
+        "triangles": 129488,
+        "geometries": 253,
+        "textures": 44,
+        "activeMaterials": 33,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 1353.8000000000466,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 56,
+        "triangles": 140206,
+        "geometries": 253,
+        "textures": 44,
+        "activeMaterials": 34,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 117.5999999998603,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "e30a725b"
+    },
+    "sonya": {
+      "contact": "sonya",
+      "entered": "residence-sonya",
+      "returned": "district",
+      "before": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 94,
+        "triangles": 166282,
+        "geometries": 589,
+        "textures": 80,
+        "activeMaterials": 58,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 2303.5,
+        "sceneSwitches": 1,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "after": {
+        "place": "district",
+        "lightMinute": 1320,
+        "calls": 105,
+        "triangles": 181996,
+        "geometries": 589,
+        "textures": 80,
+        "activeMaterials": 61,
+        "lit": {
+          "HemisphereLight": 1,
+          "DirectionalLight": 1
+        },
+        "sceneSwitchMs": 11.699999999953434,
+        "sceneSwitches": 3,
+        "buffer": [
+          390,
+          844
+        ],
+        "quality": "low"
+      },
+      "repeat": [],
+      "build": "e30a725b"
+    }
+  },
+  "screenshots": {
+    "street.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 321,
+      "triangles": 214792,
+      "geometries": 578,
+      "textures": 79,
+      "activeMaterials": 150,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 620.2999999998137,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "8eac71b1"
+    },
+    "street-wide.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 394,
+      "triangles": 215780,
+      "geometries": 592,
+      "textures": 79,
+      "activeMaterials": 152,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 620.2999999998137,
+      "sceneSwitches": 1,
+      "buffer": [
+        1280,
+        720
+      ],
+      "quality": "standard",
+      "build": "8eac71b1"
+    },
+    "kuzya-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 91,
+      "triangles": 181368,
+      "geometries": 587,
+      "textures": 79,
+      "activeMaterials": 54,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1004,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "kuzya-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 87,
+      "triangles": 167366,
+      "geometries": 588,
+      "textures": 80,
+      "activeMaterials": 50,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1004,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "kuzya-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 87,
+      "triangles": 167366,
+      "geometries": 588,
+      "textures": 80,
+      "activeMaterials": 50,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1004,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-plan.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 99406,
+      "geometries": 604,
+      "textures": 83,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-living.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 35,
+      "triangles": 99986,
+      "geometries": 607,
+      "textures": 83,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-kitchen.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 68,
+      "triangles": 104282,
+      "geometries": 611,
+      "textures": 83,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-bedroom.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 22,
+      "triangles": 43018,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 9,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-bath.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 35302,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-studio.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 35230,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-yard.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 76,
+      "triangles": 105250,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-hall.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 60,
+      "triangles": 103170,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-evening.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 1115,
+      "calls": 35,
+      "triangles": 99986,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-night.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 99406,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 142.5999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "kuzya-dining.jpg": {
+      "place": "residence-kuzya",
+      "lightMinute": 720,
+      "calls": 37,
+      "triangles": 99254,
+      "geometries": 298,
+      "textures": 52,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 139.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "yura-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 80,
+      "triangles": 151988,
+      "geometries": 264,
+      "textures": 45,
+      "activeMaterials": 48,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1200.5,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "yura-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 81,
+      "triangles": 152004,
+      "geometries": 265,
+      "textures": 46,
+      "activeMaterials": 49,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1200.5,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "yura-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 81,
+      "triangles": 152004,
+      "geometries": 265,
+      "textures": 46,
+      "activeMaterials": 49,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1200.5,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-plan.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 98818,
+      "geometries": 281,
+      "textures": 49,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-living.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 63,
+      "triangles": 103046,
+      "geometries": 287,
+      "textures": 49,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-kitchen.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 58,
+      "triangles": 47478,
+      "geometries": 287,
+      "textures": 49,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-bedroom.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 34786,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-bath.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 34834,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-studio.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 28,
+      "triangles": 43558,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-yard.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 68,
+      "triangles": 103498,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-hall.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 59,
+      "triangles": 102462,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-evening.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 1115,
+      "calls": 63,
+      "triangles": 103046,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-night.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 98818,
+      "geometries": 288,
+      "textures": 49,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 195.9000000001397,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "yura-dining.jpg": {
+      "place": "residence-yura",
+      "lightMinute": 720,
+      "calls": 38,
+      "triangles": 98666,
+      "geometries": 282,
+      "textures": 48,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 497.69999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "vityok-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 46,
+      "triangles": 127430,
+      "geometries": 244,
+      "textures": 43,
+      "activeMaterials": 30,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1950.3999999999069,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "vityok-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 47,
+      "triangles": 127446,
+      "geometries": 245,
+      "textures": 44,
+      "activeMaterials": 31,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1950.3999999999069,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "vityok-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 47,
+      "triangles": 127446,
+      "geometries": 245,
+      "textures": 44,
+      "activeMaterials": 31,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1950.3999999999069,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "bfc71718"
+    },
+    "vityok-plan.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 96082,
+      "geometries": 261,
+      "textures": 47,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-living.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 38,
+      "triangles": 96986,
+      "geometries": 264,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-kitchen.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 67,
+      "triangles": 100850,
+      "geometries": 268,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-bedroom.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 21,
+      "triangles": 39574,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 9,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-bath.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 32122,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-studio.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 40462,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-yard.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 80,
+      "triangles": 102286,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-hall.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 61,
+      "triangles": 99954,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-evening.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 1115,
+      "calls": 38,
+      "triangles": 96986,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-night.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 96082,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 271.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "vityok-dining.jpg": {
+      "place": "residence-vityok",
+      "lightMinute": 720,
+      "calls": 37,
+      "triangles": 96014,
+      "geometries": 261,
+      "textures": 46,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 147.5,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "vanya-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 44,
+      "triangles": 125712,
+      "geometries": 247,
+      "textures": 43,
+      "activeMaterials": 29,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 2179.899999999907,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "vanya-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 45,
+      "triangles": 125728,
+      "geometries": 248,
+      "textures": 44,
+      "activeMaterials": 30,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 2179.899999999907,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 45,
+      "triangles": 125728,
+      "geometries": 248,
+      "textures": 44,
+      "activeMaterials": 30,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 2179.899999999907,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-plan.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 35,
+      "triangles": 96230,
+      "geometries": 264,
+      "textures": 47,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-living.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 45,
+      "triangles": 43030,
+      "geometries": 268,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-kitchen.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 44,
+      "triangles": 42898,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-bedroom.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 29,
+      "triangles": 40790,
+      "geometries": 270,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-bath.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 40574,
+      "geometries": 270,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-studio.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 20,
+      "triangles": 39722,
+      "geometries": 270,
+      "textures": 47,
+      "activeMaterials": 9,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-yard.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 54,
+      "triangles": 98810,
+      "geometries": 271,
+      "textures": 47,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-hall.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 46,
+      "triangles": 97906,
+      "geometries": 271,
+      "textures": 47,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-evening.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 1115,
+      "calls": 45,
+      "triangles": 43030,
+      "geometries": 271,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-night.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 1320,
+      "calls": 35,
+      "triangles": 96230,
+      "geometries": 271,
+      "textures": 47,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 116.19999999995343,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "vanya-dining.jpg": {
+      "place": "residence-vanya",
+      "lightMinute": 720,
+      "calls": 34,
+      "triangles": 96702,
+      "geometries": 262,
+      "textures": 46,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 153.60000000009313,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "alisa-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 55,
+      "triangles": 140492,
+      "geometries": 257,
+      "textures": 43,
+      "activeMaterials": 34,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1085.6000000000931,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e3abe2c9"
+    },
+    "alisa-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 56,
+      "triangles": 140508,
+      "geometries": 258,
+      "textures": 44,
+      "activeMaterials": 35,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1012.3000000000466,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "alisa-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 56,
+      "triangles": 140508,
+      "geometries": 258,
+      "textures": 44,
+      "activeMaterials": 35,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1012.3000000000466,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "alisa-plan.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 96214,
+      "geometries": 273,
+      "textures": 46,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 119.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e3abe2c9"
+    },
+    "alisa-living.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 34,
+      "triangles": 96578,
+      "geometries": 275,
+      "textures": 46,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 119.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e3abe2c9"
+    },
+    "alisa-kitchen.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 62,
+      "triangles": 101282,
+      "geometries": 279,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 182.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "alisa-bedroom.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 20,
+      "triangles": 40642,
+      "geometries": 280,
+      "textures": 47,
+      "activeMaterials": 9,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 182.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "alisa-bath.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 25,
+      "triangles": 33034,
+      "geometries": 280,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 182.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "alisa-studio.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 25,
+      "triangles": 31942,
+      "geometries": 277,
+      "textures": 46,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 119.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e3abe2c9"
+    },
+    "alisa-yard.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 60,
+      "triangles": 99730,
+      "geometries": 278,
+      "textures": 46,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 119.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e3abe2c9"
+    },
+    "alisa-hall.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 59,
+      "triangles": 100818,
+      "geometries": 280,
+      "textures": 47,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 182.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "bfc71718"
+    },
+    "alisa-evening.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 1115,
+      "calls": 34,
+      "triangles": 96578,
+      "geometries": 278,
+      "textures": 46,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 119.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e3abe2c9"
+    },
+    "alisa-night.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 96214,
+      "geometries": 278,
+      "textures": 46,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 119.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e3abe2c9"
+    },
+    "alisa-dining.jpg": {
+      "place": "residence-alisa",
+      "lightMinute": 720,
+      "calls": 34,
+      "triangles": 96674,
+      "geometries": 269,
+      "textures": 46,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 94.0999999998603,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "alinaMom-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 84,
+      "triangles": 154330,
+      "geometries": 592,
+      "textures": 79,
+      "activeMaterials": 50,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 620.2999999998137,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "8eac71b1"
+    },
+    "alinaMom-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 85,
+      "triangles": 154346,
+      "geometries": 593,
+      "textures": 80,
+      "activeMaterials": 51,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 620.2999999998137,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "8eac71b1"
+    },
+    "alinaMom-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 85,
+      "triangles": 154346,
+      "geometries": 593,
+      "textures": 80,
+      "activeMaterials": 51,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 620.2999999998137,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "8eac71b1"
+    },
+    "alinaMom-plan.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 96844,
+      "geometries": 284,
+      "textures": 48,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "alinaMom-living.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 54,
+      "triangles": 44772,
+      "geometries": 289,
+      "textures": 48,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "alinaMom-kitchen.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 55,
+      "triangles": 45000,
+      "geometries": 289,
+      "textures": 48,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "alinaMom-bedroom.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 41224,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-bath.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 26,
+      "triangles": 32740,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-studio.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 24,
+      "triangles": 41092,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 14,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-yard.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 60,
+      "triangles": 100360,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-hall.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 59,
+      "triangles": 100488,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-evening.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 1115,
+      "calls": 62,
+      "triangles": 100952,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-night.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 96844,
+      "geometries": 290,
+      "textures": 48,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 282.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "alinaMom-dining.jpg": {
+      "place": "residence-alinaMom",
+      "lightMinute": 720,
+      "calls": 38,
+      "triangles": 97652,
+      "geometries": 282,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 143.30000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "ksyusha-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 51,
+      "triangles": 129472,
+      "geometries": 252,
+      "textures": 43,
+      "activeMaterials": 32,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1353.8000000000466,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "ksyusha-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 52,
+      "triangles": 129488,
+      "geometries": 253,
+      "textures": 44,
+      "activeMaterials": 33,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1353.8000000000466,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "ksyusha-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 52,
+      "triangles": 129488,
+      "geometries": 253,
+      "textures": 44,
+      "activeMaterials": 33,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 1353.8000000000466,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-plan.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 94944,
+      "geometries": 269,
+      "textures": 47,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-living.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 55,
+      "triangles": 43172,
+      "geometries": 275,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-kitchen.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 71,
+      "triangles": 100432,
+      "geometries": 276,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-bedroom.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 39324,
+      "geometries": 277,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-bath.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 29,
+      "triangles": 39552,
+      "geometries": 277,
+      "textures": 47,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-studio.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 21,
+      "triangles": 38436,
+      "geometries": 277,
+      "textures": 47,
+      "activeMaterials": 9,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-yard.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 81,
+      "triangles": 101244,
+      "geometries": 278,
+      "textures": 47,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-hall.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 60,
+      "triangles": 98708,
+      "geometries": 278,
+      "textures": 47,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-evening.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 1115,
+      "calls": 63,
+      "triangles": 99352,
+      "geometries": 278,
+      "textures": 47,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-night.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 94944,
+      "geometries": 278,
+      "textures": 47,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 112.70000000018626,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "ksyusha-dining.jpg": {
+      "place": "residence-ksyusha",
+      "lightMinute": 720,
+      "calls": 38,
+      "triangles": 95848,
+      "geometries": 270,
+      "textures": 46,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 128.29999999981374,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    },
+    "sonya-exterior.jpg": {
+      "place": "district",
+      "lightMinute": 720,
+      "calls": 93,
+      "triangles": 166266,
+      "geometries": 588,
+      "textures": 79,
+      "activeMaterials": 57,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 2303.5,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "sonya-exterior-evening.jpg": {
+      "place": "district",
+      "lightMinute": 1115,
+      "calls": 94,
+      "triangles": 166282,
+      "geometries": 589,
+      "textures": 80,
+      "activeMaterials": 58,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 2303.5,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "e30a725b"
+    },
+    "sonya-exterior-night.jpg": {
+      "place": "district",
+      "lightMinute": 1320,
+      "calls": 94,
+      "triangles": 166282,
+      "geometries": 589,
+      "textures": 80,
+      "activeMaterials": 58,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 2303.5,
+      "sceneSwitches": 1,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-plan.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 36,
+      "triangles": 97622,
+      "geometries": 605,
+      "textures": 83,
+      "activeMaterials": 21,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-living.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 34,
+      "triangles": 97986,
+      "geometries": 607,
+      "textures": 83,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-kitchen.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 52,
+      "triangles": 100362,
+      "geometries": 610,
+      "textures": 83,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-bedroom.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 19,
+      "triangles": 40970,
+      "geometries": 611,
+      "textures": 83,
+      "activeMaterials": 9,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-bath.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 27,
+      "triangles": 42266,
+      "geometries": 611,
+      "textures": 83,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-studio.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 25,
+      "triangles": 33302,
+      "geometries": 611,
+      "textures": 83,
+      "activeMaterials": 16,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-yard.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 54,
+      "triangles": 100190,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 28,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-hall.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 47,
+      "triangles": 99394,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 26,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-evening.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 1115,
+      "calls": 34,
+      "triangles": 97986,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-night.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 1320,
+      "calls": 36,
+      "triangles": 97622,
+      "geometries": 612,
+      "textures": 83,
+      "activeMaterials": 21,
+      "lit": {
+        "PointLight": 2,
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 146.39999999990687,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "low",
+      "build": "e30a725b"
+    },
+    "sonya-dining.jpg": {
+      "place": "residence-sonya",
+      "lightMinute": 720,
+      "calls": 33,
+      "triangles": 97974,
+      "geometries": 287,
+      "textures": 49,
+      "activeMaterials": 24,
+      "lit": {
+        "HemisphereLight": 1,
+        "DirectionalLight": 1
+      },
+      "sceneSwitchMs": 76.80000000004657,
+      "sceneSwitches": 2,
+      "buffer": [
+        390,
+        844
+      ],
+      "quality": "standard",
+      "build": "403a1092"
+    }
+  }
+}
