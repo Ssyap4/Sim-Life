@@ -332,19 +332,43 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
       if(plan.contact==='alisa'||plan.contact==='ksyusha')soft(root,[w*.63,.022,.015],[0,.69,-d*.35],mixer(cloth,cream,.30));
     }
   }else if(kind==='kitchen'){
-    const body=plan.contact==='kuzya'?0x485153:plan.contact==='vanya'?0x737b7a:plan.contact==='alinaMom'?0xc6c0a5:plan.contact==='ksyusha'?0xb1a3b8:mixer(wall,wood,.30);
+    const modern=plan.contact==='kuzya'||plan.contact==='vanya';
+    const classic=plan.contact==='yura'||plan.contact==='alinaMom'||plan.contact==='sonya';
+    const body=plan.contact==='kuzya'?0x485153:plan.contact==='vanya'?0x737b7a:plan.contact==='alinaMom'?0xc6c0a5:plan.contact==='ksyusha'?0xb1a3b8:plan.contact==='alisa'?0xe2c8bc:plan.contact==='sonya'?0x84917d:mixer(wall,wood,.30);
+    const counterColor=modern?0x474d4d:plan.contact==='vityok'?0xa88d70:plan.contact==='sonya'||plan.contact==='alinaMom'?0xc6a47b:cream;
     box(root,[w-.032,COUNTER-.075,d-.032],[0,(COUNTER-.075)*.5,0],body);
     box(root,[w-.14,.13,d-.09],[0,.065,0],wood);
     for(let i=0;i<4;i++){
       const x=(i-1.5)*w/4;
-      ceramic(root,[w*.235,.60,.045],[x,.469,d*.485],i%2?mixer(body,cream,.21):body);
-      const pull=box(root,[.092,.021,.025],[x,.674,d*.535],['kuzya','vanya'].includes(plan.contact)?metal:brass,'metal',softCube);pull.rotation.z=i===1?Math.PI/2:0;
+      const panelColor=i%2?mixer(body,cream,.12):body;
+      if(i===2&&plan.contact!=='vityok'){
+        // Real oven front below the hob, recessed handle and control strip.
+        ceramic(root,[w*.231,.63,.043],[x,.465,d*.485],dark);
+        ceramic(root,[w*.194,.38,.012],[x,.434,d*.522],0x38494d);
+        ceramic(root,[w*.166,.29,.010],[x,.435,d*.535],0x566367);
+        box(root,[w*.16,.024,.035],[x,.661,d*.549],metal,'metal',softCube);
+        for(const t of [-1,1])box(root,[.024,.024,.014],[x+t*w*.071,.75,d*.535],metal,'metal',orb);
+      }else if(i===3&&(modern||plan.contact==='ksyusha')){
+        for(let j=0;j<3;j++){
+          const yy=.26+j*.207;
+          ceramic(root,[w*.235,.196,.045],[x,yy,d*.485],panelColor);
+          box(root,[w*.13,.018,.018],[x,yy+.065,d*.525],modern?dark:brass,'metal');
+        }
+      }else{
+        ceramic(root,[w*.235,.60,.045],[x,.469,d*.485],panelColor);
+        if(classic){
+          frame(root,w*.185,.48,x,.462,d*.515,mixer(panelColor,wood,.18));
+          frame(root,w*.148,.425,x,.462,d*.54,panelColor);
+        }
+        const pull=box(root,[modern?.13:.075,.021,.025],[x,.674,d*.55],modern?metal:brass,'metal',softCube);
+        pull.rotation.z=i===1&&!modern?Math.PI/2:0;
+      }
       ceramic(root,[w*.233,.124,.043],[x,.79,d*.486],body);
     }
     const sinkX=-w*.245,sinkW=.46;
     for(const [x,span] of [[(-w/2+sinkX-sinkW/2)*.5,w/2+sinkX-sinkW/2],[(sinkX+sinkW/2+w/2)*.5,w/2-sinkX-sinkW/2]])
-      ceramic(root,[span,.065,d+.045],[x,COUNTER-.032,0],cream);
-    for(const z of [-.285,.268])ceramic(root,[sinkW,.065,.139],[sinkX,COUNTER-.032,z],cream);
+      ceramic(root,[span,.065,d+.045],[x,COUNTER-.032,0],counterColor);
+    for(const z of [-.285,.268])ceramic(root,[sinkW,.065,.139],[sinkX,COUNTER-.032,z],counterColor);
     ceramic(root,[sinkW,.023,.414],[sinkX,COUNTER-.095,-.011],metal);
     cylinder(root,.047,.011,[sinkX,COUNTER-.079,-.04],dark);
     rod(root,[sinkX,COUNTER,-.264],[sinkX,COUNTER+.177,-.264],.032,metal,'metal');
@@ -357,32 +381,113 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     if(plan.style.decor==='coffeeVanity'||plan.style.decor==='library'||plan.style.decor==='teaDog')appliance(root,w*.40,COUNTER,-.15,accent);
     else{ceramic(root,[.21,.024,.22],[.055,COUNTER+.012,.15],0xc3a17d);
       for(let i=0;i<3;i++)ball(root,.068,[.02+i*.068,COUNTER+.048,.13],i%2?0xc99c4e:0x929e62);}
-    for(const x of [-w*.28,w*.23])ceramic(root,[w*.44,.61,.32],[x,1.90,-.20],mixer(body,cream,.30));
-    const strip=new THREE.Mesh(cube,glow);strip.scale.set(w*.91,.018,.038);strip.position.set(0,1.580,-.10);root.add(strip);
+    // Each kitchen has a separate upper-storage configuration.
+    const backsplash=modern?0x8c9996:plan.contact==='alisa'?0xe9ddd5:plan.contact==='ksyusha'?0xc8bdcf:0xd9cbb4;
+    for(let i=0;i<8;i++)for(let j=0;j<3;j++)
+      box(root,[w*.121,.153,.018],[(i-3.5)*w/8,1.02+j*.16,-d*.485],mixer(backsplash,cream,(i+j)%3*.07),'ceramic');
+    const upper=(x:number,span:number)=>{
+      ceramic(root,[span,.61,.30],[x,1.90,-.17],mixer(body,cream,.24));
+      for(const s of [-1,1]){
+        ceramic(root,[span*.47,.55,.033],[x+s*span*.245,1.90,-.005],mixer(body,cream,.31));
+        if(classic)frame(root,span*.36,.42,x+s*span*.245,1.90,.017,mixer(body,cream,.41));
+        box(root,[.022,.12,.028],[x+s*.045,1.79,.035],modern?metal:brass,'metal');
+      }
+    };
+    const openShelf=(x:number,span:number)=>{
+      for(const y of [1.60,1.94]){
+        box(root,[span,.045,.30],[x,y,-.17],wood,'wood',softCube);
+        for(let i=0;i<3;i++){
+          const px=x+(i-1)*span*.27;
+          if(y<1.8)cup(root,px,y+.025,-.12,i%2?accent:cream);
+          else{
+            cylinder(root,.043,.15,[px,y+.10,-.14],i%2?0xa9b8a4:cream);
+            cylinder(root,.045,.025,[px,y+.185,-.14],wood);
+          }
+        }
+      }
+    };
+    if(plan.contact==='vityok'||plan.contact==='sonya'){openShelf(0,w*.85);}
+    else if(plan.contact==='alisa'||plan.contact==='alinaMom'){upper(-w*.26,w*.45);openShelf(w*.24,w*.42);}
+    else if(plan.contact==='kuzya'||plan.contact==='vanya'){
+      upper(-w*.26,w*.45);
+      box(root,[w*.36,.13,.32],[w*.23,1.67,-.16],dark,'metal',softCube);
+      box(root,[.20,.36,.19],[w*.23,1.89,-.21],metal,'metal',softCube);
+    }else{upper(-w*.26,w*.45);upper(w*.24,w*.45);}
+    const strip=new THREE.Mesh(cube,glow);strip.scale.set(w*.85,.018,.038);strip.position.set(0,1.56,-.11);root.add(strip);
   }else if(kind==='fridge'){
-    ceramic(root,[w,1.79,d],[0,.895,0],mixer(cream,accent,.20));
-    for(const [h,y] of [[.57,1.477],[1.16,.578]]){
-      ceramic(root,[w*.97,h,.057],[0,y,d*.48],cream);
-      box(root,[.028,.24,.047],[w*.342,y-.033,d*.566],metal,'metal',softCube);
+    const steel=plan.contact==='kuzya'||plan.contact==='vanya';
+    const retro=plan.contact==='alisa'||plan.contact==='sonya';
+    const color=steel?0x9ca5a6:retro?(plan.contact==='alisa'?0xe3c1b6:0xb1beaa):cream;
+    ceramic(root,[w,1.79,d],[0,.895,0],mixer(color,dark,.09));
+    const compartments=steel?[[1.17,1.17],[.57,.29]]:[[.57,1.477],[1.16,.578]];
+    for(const [h,y] of compartments){
+      ceramic(root,[w*.97,h,.057],[0,y,d*.48],color);
+      if(retro)box(root,[.19,.035,.038],[w*.15,y+h*.32,d*.54],brass,'metal',softCube);
+      else box(root,[.025,.24,.032],[w*.342,y-.033,d*.55],metal,'metal',softCube);
     }
-    for(let i=0;i<3;i++)frame(root,.053,.061,(i-1)*.10,1.22+i*.058,d*.54,[0xd2a367,accent,0x7d977b][i]);
+    if(steel)frame(root,.105,.055,.08,1.46,d*.54,0x465b5e);
+    else for(let i=0;i<3;i++)frame(root,.053,.061,(i-1)*.10,1.22+i*.058,d*.54,[0xd2a367,accent,0x7d977b][i]);
   }else if(kind==='bed'){
-    legs(root,w,d,.18,wood);
-    box(root,[w,.25,d],[0,.282,0],wood,'wood',softCube);
+    const modern=plan.contact==='kuzya'||plan.contact==='vanya';
+    const timber=plan.contact==='vityok'||plan.contact==='sonya'||plan.contact==='alinaMom';
+    const frameColor=modern?mixer(wood,dark,.55):wood;
+    if(modern)box(root,[w*.77,.19,d*.79],[0,.095,0],dark,'wood',softCube);
+    else if(plan.contact==='yura'||plan.contact==='alinaMom'){
+      box(root,[w*.93,.22,d*.94],[0,.11,0],wood,'wood',softCube);
+      for(const side of [-1,1])for(const z of [-d*.24,d*.24]){
+        box(root,[.028,.16,d*.43],[side*w*.47,.17,z],mixer(wood,cream,.14),'wood',softCube);
+        box(root,[.025,.024,.10],[side*w*.492,.18,z],brass,'metal',softCube);
+      }
+    }else legs(root,w,d,.18,wood);
+    box(root,[w,.25,d],[0,.282,0],frameColor,'wood',softCube);
     soft(root,[w*.967,BED-.38,d*.969],[0,(BED+.38)*.5,0],cream);
-    soft(root,[w, .75,.13],[0,.625,-d*.477],cloth);
-    soft(root,[w*.965,.097,d*.70],[0,BED+.014,d*.118],mixer(cloth,accent,.22));
-    soft(root,[w*.966,.17,.071],[0,.47,d*.485],mixer(cloth,accent,.22));
+    if(timber){
+      for(const x of [-w*.46,w*.46])box(root,[.09,.84,.105],[x,.68,-d*.463],wood,'wood',softCube);
+      if(plan.contact==='vityok'||plan.contact==='sonya'){
+        for(let i=0;i<7;i++)box(root,[.073,.50,.07],[(i-3)*w*.12,.72,-d*.463],wood,'wood',softCube);
+        box(root,[w,.10,.12],[0,1.015,-d*.463],wood,'wood',softCube);
+      }else{
+        box(root,[w*.91,.58,.095],[0,.72,-d*.463],wood,'wood',softCube);
+        frame(root,w*.78,.43,0,.72,-d*.43,mixer(wood,cream,.19));
+      }
+    }else if(plan.contact==='ksyusha'){
+      soft(root,[w,.87,.13],[0,.68,-d*.46],cloth);
+      for(let i=0;i<7;i++)soft(root,[w*.125,.68,.06],[(i-3)*w*.132,.70,-d*.405],mixer(cloth,cream,.13));
+    }else if(plan.contact==='alisa'){
+      soft(root,[w,.56,.14],[0,.62,-d*.46],cloth);
+      box(root,[w*.47,.19,.075],[0,.89,-d*.46],cloth,'fabric',orb);
+    }else{
+      soft(root,[w,modern?.49:.75,.13],[0,modern?.55:.625,-d*.477],cloth);
+      if(modern)box(root,[w*.93,.027,.014],[0,.76,-d*.405],accent,'metal');
+    }
+    const duvet=mixer(cloth,accent,.22);
+    soft(root,[w*.965,.097,d*.70],[0,BED+.014,d*.118],duvet);
+    soft(root,[w*.966,.17,.071],[0,.47,d*.485],duvet);
     for(const x of [-w*.231,w*.231]){
       soft(root,[w*.416,.123,d*.21],[x,BED+.053,-d*.315],cream).rotation.y=x*.13;
     }
-    soft(root,[w*.98,.032,.29],[0,BED+.066,d*.285],mixer(accent,cream,.22));
+    if(plan.contact==='sonya'||plan.contact==='alinaMom'){
+      for(let i=0;i<7;i++)soft(root,[w*.92,.012,.026],[0,BED+.071,d*.10+i*.052],mixer(duvet,cream,.28));
+    }else if(plan.contact==='yura'||plan.contact==='vityok'){
+      for(const x of [-w*.24,0,w*.24])soft(root,[.023,.014,d*.64],[x,BED+.067,d*.12],mixer(duvet,cream,.23));
+    }else soft(root,[w*.98,.032,.29],[0,BED+.066,d*.285],mixer(accent,cream,.22));
   }else if(kind==='wardrobe'){
-    box(root,[w,1.80,d],[0,.90,0],wood,'wood',softCube);
+    const sliding=plan.contact==='vanya'||plan.contact==='kuzya';
+    const mirror=plan.contact==='ksyusha'||plan.contact==='alisa';
+    const classic=plan.contact==='alinaMom'||plan.contact==='sonya'||plan.contact==='yura';
+    const color=sliding?mixer(wood,dark,.35):mirror?mixer(wall,cream,.45):wood;
+    box(root,[w,1.80,d],[0,.90,0],color,'wood',softCube);
     for(const x of [-w*.242,w*.242]){
-      ceramic(root,[w*.461,1.64,.049],[x,.93,d*.485],mixer(wood,cream,.21));
-      box(root,[.025,.155,.037],[x*.37,1.01,d*.532],brass,'metal',softCube);
+      const door=mirror&&x>0?0xb5c8c8:mixer(color,cream,.21);
+      ceramic(root,[w*.461,1.64,.049],[x,.93,d*.485],door);
+      if(classic)for(const y of [.57,1.25]){
+        frame(root,w*.37,.55,x,y,d*.515,mixer(door,wood,.25));
+        frame(root,w*.30,.47,x,y,d*.54,door);
+      }
+      if(sliding)box(root,[.018,1.45,.035],[x*.17,.94,d*.535],metal,'metal');
+      else box(root,[.025,.155,.037],[x*.37,1.01,d*.532],brass,'metal',softCube);
     }
+    if(classic)box(root,[w,.065,d],[0,1.79,0],wood,'wood',softCube);
   }else if(kind==='shower'){
     ceramic(root,[w,.081,d],[0,.04,0],cream);
     for(const x of [-w/2+.025,w/2-.025]){
@@ -400,7 +505,18 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     ceramic(root,[w*.96,.58,d*.32],[0,.52,-d*.322],cream);
     cylinder(root,.054,.03,[.075,.826,-d*.32],metal);
   }else if(kind==='basin'){
-    ceramic(root,[w,.72,d],[0,.36,0],mixer(wall,wood,.22));
+    const floating=plan.contact==='kuzya'||plan.contact==='vanya'||plan.contact==='ksyusha';
+    const cabinetColor=plan.contact==='alisa'?0xe0c2b6:plan.contact==='sonya'?0xa2ad96:mixer(wall,wood,.22);
+    if(floating){
+      ceramic(root,[w,.49,d],[0,.475,0],cabinetColor);
+      for(const y of [.36,.60]){frame(root,w*.88,.19,0,y,d*.52,mixer(cabinetColor,cream,.12));box(root,[w*.38,.018,.025],[0,y+.056,d*.55],metal,'metal');}
+    }else{
+      ceramic(root,[w,.72,d],[0,.36,0],cabinetColor);
+      for(const x of [-w*.24,w*.24]){
+        frame(root,w*.44,.59,x,.39,d*.52,mixer(cabinetColor,cream,.16));
+        box(root,[.022,.09,.028],[x*.33,.56,d*.55],brass,'metal');
+      }
+    }
     ceramic(root,[w+.075,.11,d+.025],[0,.788,0],cream);
     const bowl=box(root,[w*.73,.069,d*.64],[0,.842,.04],0xbfcfca,'ceramic',orb);
     bowl.scale.y=.035;
@@ -409,26 +525,72 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     frame(root,w*.95,.53,0,1.354,-d*.55,brass);
     frame(root,w*.87,.457,0,1.354,-d*.51,0xb6c9c7);
   }else if(kind==='desk'){
-    legs(root,w,d,TABLE-.055,wood);
-    ceramic(root,[w,.061,d],[0,TABLE-.031,0],wood);
-    box(root,[w*.25,.54,d*.87],[w*.347,.31,-.018],wood,'wood',softCube);
-    handles(root,w*.14,.504,d*.48);
+    const tech=plan.contact==='kuzya'||plan.contact==='vanya';
+    const vanity=plan.contact==='alisa'||plan.contact==='ksyusha';
+    const surface=tech?0x4f5659:vanity?mixer(wall,cream,.38):wood;
+    if(tech){
+      for(const x of [-w*.44,w*.44]){
+        box(root,[.045,TABLE-.06,.045],[x,(TABLE-.06)/2,-d*.38],dark,'metal');
+        box(root,[.045,TABLE-.06,.045],[x,(TABLE-.06)/2,d*.38],dark,'metal');
+        box(root,[.045,.04,d*.85],[x,.027,0],dark,'metal');
+      }
+    }else legs(root,w,d,TABLE-.055,wood);
+    ceramic(root,[w,.061,d],[0,TABLE-.031,0],surface);
+    if(vanity){
+      for(const x of [-w*.36,w*.36]){
+        box(root,[w*.22,.54,d*.87],[x,.31,-.018],surface,'wood',softCube);
+        for(let j=0;j<3;j++){
+          frame(root,w*.20,.155,x,.17+j*.17,d*.44,mixer(surface,cream,.23));
+          box(root,[.053,.023,.025],[x,.17+j*.17,d*.47],brass,'metal',softCube);
+        }
+      }
+    }else{
+      box(root,[w*.25,.54,d*.87],[w*.347,.31,-.018],surface,'wood',softCube);
+      for(let j=0;j<3;j++){
+        frame(root,w*.225,.155,w*.347,.17+j*.17,d*.44,mixer(surface,cream,.12));
+        box(root,[w*.09,.02,.025],[w*.347,.17+j*.17,d*.47],tech?metal:brass,'metal');
+      }
+    }
     if(plan.style.decor==='electronics'){
       for(const x of [-.46,.24])monitor(root,x,TABLE,-.11,.57,x<0?0x325a61:0x326e78);
       ceramic(root,[.39,.024,.135],[-.17,TABLE+.011,.16],dark);
       ball(root,.073,[.17,TABLE+.044,.18],0x7e9c98);
       drone(root,-.94,TABLE,-.15,.84);
+      // Soldering station and parts tray in the remaining right-hand workspace.
+      ceramic(root,[.23,.14,.18],[.96,TABLE+.07,-.12],dark);
+      frame(root,.13,.06,.96,TABLE+.08,-.018,0x83a59c);
+      rod(root,[.87,TABLE+.03,.17],[1.10,TABLE+.09,.12],.022,metal,'metal');
+      ceramic(root,[.24,.018,.16],[.88,TABLE+.012,.15],0x748e78);
     }else if(plan.style.decor==='dressing'||plan.style.decor==='coffeeVanity'){
       const mirror=box(root,[.62,.65,.053],[0,1.172,-.285],brass,'metal',orb);
       mirror.rotation.z=-.014;
       box(root,[.55,.57,.036],[0,1.17,-.247],0xbeb9c4,'ceramic',orb);
-      for(let i=0;i<5;i++)cylinder(root,.075,.09+(i%3)*.046,[-.67+i*.092,TABLE+.054,-.031],i%2?accent:cream);
+      for(let i=0;i<5;i++)cylinder(root,.032,.09+(i%3)*.036,[-.67+i*.092,TABLE+.054,-.031],i%2?accent:cream);
+      if(plan.contact==='ksyusha'){
+        for(const x of [-.32,.32])for(let i=0;i<5;i++){
+          const bulb=new THREE.Mesh(orb,glow);bulb.scale.setScalar(.032);bulb.position.set(x,1.0+i*.09,-.205);root.add(bulb);
+        }
+        ceramic(root,[.28,.032,.18],[.51,TABLE+.025,.12],dark);
+        for(let i=0;i<6;i++)cylinder(root,.020,.013,[.42+(i%3)*.07,TABLE+.049,.08+Math.floor(i/3)*.075],mixer(accent,cream,i*.10));
+      }else{
+        ceramic(root,[.25,.04,.18],[.47,TABLE+.025,.12],mixer(accent,cream,.3));
+        cylinder(root,.047,.12,[.48,TABLE+.087,.12],0xf1dfcc);
+        cylinder(root,.025,.05,[.48,TABLE+.17,.12],brass);
+      }
     }else if(plan.style.decor==='library'||plan.style.decor==='teaDog'){
       books(root,TABLE,-.17,w*.60,accent);
       cup(root,-.44,TABLE,.15,cream);
       lamp(root,.56,TABLE,-.07,.387,glow);
     }else{
       desktop(root,-.22,TABLE,.42,0x4b7678);lamp(root,.62,TABLE,-.07,.328,glow);
+      if(plan.contact==='vanya'){
+        ceramic(root,[.26,.035,.19],[.24,TABLE+.018,-.10],0x566a70);
+        for(let i=0;i<3;i++)box(root,[.15,.008,.012],[.24,TABLE+.04,-.15+i*.045],cream,'ceramic');
+        cylinder(root,.036,.10,[.67,TABLE+.05,.17],metal);
+      }else if(plan.contact==='vityok'){
+        ball(root,.09,[.55,TABLE+.09,.13],0xc88856);
+        rod(root,[-.63,TABLE+.02,.14],[-.40,TABLE+.045,.10],.018,metal,'metal');
+      }
       ceramic(root,[.24,.021,.18],[.28,TABLE+.012,.14],accent);
     }
   }else if(kind==='shelf')shelf(root,w,d,wood,accent);
