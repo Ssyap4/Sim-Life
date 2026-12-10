@@ -158,20 +158,18 @@ function buildPlan(contact:CloseContactId) {
   item('kitchen-fridge','fridge','kitchen',ko+side*.42,sp+.53,.60,.66,ky);
   const tableX=ki-side*.94,tableZ=front-1.67;
   const table=item('dining-table','dining','kitchen',tableX,tableZ,1.37,.72,ky);
-  for(const end of [-1,1]){
-    const p=itemPoint(table,end*1.01,0);
-    const chair=item('dining-chair-'+(end<0?1:2),'chair','kitchen',p.x,p.z,.47,.47,0);
-    // Both chairs face the centre of the table, with a way around each chair.
-    const facing = end*side<0?Math.PI:0;
-    chair.yaw=facing;
-    socket('dining-'+(end<0?1:2),chair,0,0,RESIDENTIAL_SEAT_HEIGHT,['sit','eat','talk','coffee','tea'],
-      Math.cos(facing)*-side*.65,0);
+  function diningChair(index:number,at:Point,toward:Point,approach:'aisle'|'behind'){
+    const yaw=Math.atan2(toward.x-at.x,toward.z-at.z);
+    const chair=item('dining-chair-'+index,'chair','kitchen',at.x,at.z,.47,.47,yaw);
+    const sideOfSeat=approach==='aisle'?Math.cos(yaw)*-side*.65:0;
+    socket('dining-'+index,chair,0,0,RESIDENTIAL_SEAT_HEIGHT,['sit','eat','talk','coffee','tea'],
+      sideOfSeat,approach==='behind'?-.585:0);
   }
+  for(const [index,end] of [-1,1].entries())
+    diningChair(index+1,itemPoint(table,end*1.01,0),table,'aisle');
   if(contact==='yura'||contact==='alinaMom'||contact==='vanya'){
-    for(const [index,dz] of [-.32,.32].entries()){
-      const seat=item('dining-chair-'+(index+3),'chair','kitchen',tableX+side*.65,tableZ+dz,.47,.47,-side*Math.PI/2);
-      socket('dining-'+(index+3),seat,0,0,RESIDENTIAL_SEAT_HEIGHT,['sit','eat','talk','coffee','tea'],0,-.585);
-    }
+    for(const [index,dz] of [-.32,.32].entries())
+      diningChair(index+3,{x:tableX+side*.65,z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
   }
   kitchen.point={x:ko+side*1.27,z:front-2.03};
 

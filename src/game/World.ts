@@ -4105,8 +4105,12 @@ export class World {
     }else if(isResidentialPlace(this.place)){
       const plan=residentialPlan(this.place);
       const room=Object.values(plan.rooms).find(r=>r.id===view);
-      if(!room&&view!=='plan')return;
-      if(room){
+      if(!room&&view!=='plan'&&view!=='dining')return;
+      if(view==='dining'){
+        const table=plan.items.find(item=>item.kind==='dining')!;
+        target=new THREE.Vector3(table.x,.67,table.z);
+        offset=new THREE.Vector3(plan.style.mirror?2.45:-2.45,3.8,4.8);
+      }else if(room){
         const x=(room.minX+room.maxX)*.5,z=(room.minZ+room.maxZ)*.5;
         target=new THREE.Vector3(x,room.id==='bath'?.44:.64,z);
         const zoom=room.id==='bath'?.75:room.id==='hall'?.84:1;

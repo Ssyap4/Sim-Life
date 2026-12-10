@@ -3,6 +3,7 @@ import {mkdirSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
 import WebSocket from 'ws';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
@@ -22,6 +23,7 @@ async function run(contact,n){
   const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer;
   const place=residentialPlace(contact),gate=residentialGate(contact);
   try{
+    console.log('Starting',contact);
     const state=initialState();
     state.money=100000;state.autonomy={vlad:'off',alina:'off'};state.clock=clockAt(720);
     state.world.places.vlad='district';
@@ -39,18 +41,26 @@ async function run(contact,n){
         this.addEventListener('message',e=>{window.__resPackets.push(JSON.parse(e.data));});}
     };});
     await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
-    await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
+    async function until(label,probe,arg,timeout=90000){
+      const deadline=Date.now()+timeout;
+      do{
+        if(await page.evaluate(probe,arg))return;
+        await delay(250);
+      }while(Date.now()<deadline);
+      throw new Error('Timed out waiting for '+label);
+    }
+    await until('login',()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled);
     await page.locator('#auth [data-role=vlad]').first().evaluate(button=>button.click());
     await page.locator('.enter-button').evaluate(button=>button.click());
     await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
 
     const canvas=page.locator('#game-canvas');
     async function where(where){
-      await page.waitForFunction(where=>{
-        const app=document.querySelector('#app'),canvas=document.querySelector('#game-canvas');
-        const r=JSON.parse(canvas.dataset.resourceReport||'null');
-        return app.dataset.place===where&&r?.place===where&&r.calls>0;
-      },where,{timeout:35000});
+      await page.locator('#app[data-place="'+where+'"]').waitFor({state:'attached',timeout:90000});
+      await until('render in '+where,place=>{
+        const r=JSON.parse(document.querySelector('#game-canvas').dataset.resourceReport||'null');
+        return r?.place===place&&r.calls>0;
+      },where);
     }
     function report(){return canvas.evaluate(el=>{
       const r=JSON.parse(el.dataset.resourceReport);
@@ -59,11 +69,11 @@ async function run(contact,n){
     });}
     async function frame(name,view,minute=720){
       await canvas.evaluate((el,[view,minute])=>{delete el.dataset.residentialFrame;el.dataset.residentialView=view;el.dataset.qaLightOverride=String(minute);},[view,minute]);
-      await page.waitForFunction(([view,minute])=>{
+      await until('camera '+view,([view,minute])=>{
         const el=document.querySelector('#game-canvas');
         return el.dataset.residentialFrame===view&&JSON.parse(el.dataset.resourceReport||'null')?.lightMinute===minute;
-      },[view,minute],{timeout:25000});
-      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+      },[view,minute]);
+      await delay(350);
       // Dismiss hints through the real HUD so they do not obscure the capture.
       for(let i=0;i<5;i++){
         const close=page.locator('.notice-close:visible').first();
@@ -88,12 +98,13 @@ async function run(contact,n){
       await frame('street-wide','street-wide');
       await page.setViewportSize({width:390,height:844});
     }
-    await frame('exterior',place);
-    if(frameMode==='full'){
+    if(frameMode!=='dining')await frame('exterior',place);
+    if(frameMode==='full'||frameMode==='roof'){
       await frame('exterior-evening',place,1115);
       await frame('exterior-night',place,1320);
       await canvas.evaluate(el=>{el.dataset.qaLightOverride='720';});
     }
+    if(frameMode==='roof')return;
     const before=await report();
     const packets=[];
     if(process.env.RES_REPEAT&&n===0){
@@ -103,9 +114,13 @@ async function run(contact,n){
       peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
     }
     await go(gate,place);
+    if(frameMode==='dining'){
+      await frame('dining','dining');
+      return;
+    }
     const plan=residentialPlan(place),at=plan.rooms.hall.point;
     await page.evaluate(p=>window.__resSocket.send(JSON.stringify({type:'walk',place:document.querySelector('#app').dataset.place,...p})),at);
-    await page.waitForFunction(([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.abs(p.state.characters.vlad.x-x)<.012&&Math.abs(p.state.characters.vlad.z-z)<.012),[at.x,at.z]);
+    await until('walk to the hall',([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.abs(p.state.characters.vlad.x-x)<.012&&Math.abs(p.state.characters.vlad.z-z)<.012),[at.x,at.z]);
     await frame('plan','plan');
     for(const view of frameMode==='full'?['living','kitchen','bedroom','bath','studio','yard','hall']:['living','studio','yard'])await frame(view,view);
     await frame('evening','living',1115);
