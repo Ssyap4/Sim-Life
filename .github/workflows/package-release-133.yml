@@ -1,0 +1,42 @@
+name: Stage 133 approved public release
+on:
+  push:
+    branches: [feat/pet-life-133]
+    paths: ['.github/workflows/package-release-133.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tested gameplay and allowed changes
+        run: |
+          git fetch --no-tags --depth=1 origin 73fefc4e7242ba86c833ce202d7258dcc3cb84ff
+          git diff --name-only 73fefc4e7242ba86c833ce202d7258dcc3cb84ff HEAD
+          test -z "$(git diff --name-only 73fefc4e7242ba86c833ce202d7258dcc3cb84ff HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/133-pet-life.md|.github/workflows/package-release-133.yml)$' || true)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal public artifact
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          mkdir -p /tmp/stage133-release
+          (cd dist && zip -q -r /tmp/stage133-release/public.zip .)
+          cd /tmp/stage133-release
+          sha256sum public.zip > public.sha256
+          cat public.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage133-public-sealed
+          path: /tmp/stage133-release/
+          if-no-files-found: error
+          retention-days: 7
