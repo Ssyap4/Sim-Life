@@ -6,8 +6,18 @@ export type ResidentialPlace = `residence-${CloseContactId}`;
 type Roof = 'gable'|'hip'|'shed'|'flat'|'cross'|'dutch'|'butterfly'|'saltbox';
 type Decor = 'electronics'|'nursery'|'sportFishing'|'office'|'coffeeVanity'|'teaDog'|'dressing'|'library';
 type RoomId = 'hall'|'living'|'kitchen'|'bedroom'|'bath'|'studio'|'yard';
-type ItemKind = 'sofa'|'tv'|'coffeeTable'|'kitchen'|'fridge'|'dining'|'chair'|'bed'|'sideTable'|'wardrobe'|'shower'|'toilet'|'basin'|'desk'|'shelf'|'bench'|'grill'|'hookah'|'dogBed'|'planter'|'sideboard'|'hobby'|'yardFeature';
+type ItemKind = 'sofa'|'tv'|'coffeeTable'|'kitchen'|'fridge'|'dining'|'chair'|'bed'|'sideTable'|'wardrobe'|'shower'|'toilet'|'basin'|'desk'|'shelf'|'bench'|'grill'|'hookah'|'dogBed'|'planter'|'sideboard'|'hobby'|'yardFeature'|'armchair';
 type Point = {x:number;z:number};
+export const RESIDENTIAL_FURNITURE:Record<CloseContactId,{dining:'industrial'|'farmhouse'|'simple'|'slab'|'oval'|'trestle'|'round'|'capsule';table:readonly [number,number];sofa:'loft'|'family'|'plain'|'modular'|'curved'|'classic'|'velvet'|'cottage';sofaWidth:number;coffee:readonly [number,number];mediaWidth:number}>={
+ kuzya:{dining:'industrial',table:[1.42,.72],sofa:'loft',sofaWidth:2.44,coffee:[.70,.45],mediaWidth:1.55},
+ yura:{dining:'farmhouse',table:[1.56,.74],sofa:'family',sofaWidth:2.58,coffee:[.80,.46],mediaWidth:1.62},
+ vityok:{dining:'simple',table:[1.28,.68],sofa:'plain',sofaWidth:2.08,coffee:[.56,.42],mediaWidth:1.40},
+ vanya:{dining:'slab',table:[1.62,.76],sofa:'modular',sofaWidth:2.80,coffee:[.84,.46],mediaWidth:1.84},
+ alisa:{dining:'oval',table:[1.42,.74],sofa:'curved',sofaWidth:2.68,coffee:[.68,.46],mediaWidth:1.55},
+ alinaMom:{dining:'trestle',table:[1.56,.76],sofa:'classic',sofaWidth:2.50,coffee:[.72,.45],mediaWidth:1.52},
+ ksyusha:{dining:'round',table:[1.16,.94],sofa:'velvet',sofaWidth:2.46,coffee:[.62,.50],mediaWidth:1.58},
+ sonya:{dining:'capsule',table:[1.38,.72],sofa:'cottage',sofaWidth:2.44,coffee:[.65,.45],mediaWidth:1.48},
+};
 type Color = number;
 
 type Style = {
@@ -147,7 +157,7 @@ function buildPlan(contact:CloseContactId) {
     sockets.push({id,furniture,room,action,position:{x,y:0,z},approach:{x,z},yaw,available:true,
       reservationKey:residentialPlace(contact)+'/'+id});
   };
-  const sofaWidth=contact==='vityok'?2.08:contact==='vanya'||contact==='alisa'?2.80:2.44;
+  const furniture=RESIDENTIAL_FURNITURE[contact],sofaWidth=furniture.sofaWidth;
   const living=rooms.living, outer=side<0?left:right, inner=side<0?lc:rc;
   const ly=side<0?Math.PI/2:-Math.PI/2, lz=front-1.82;
   const sofa=item('living-sofa','sofa','living',outer-side*.61,lz,sofaWidth,.87,ly);
@@ -157,9 +167,19 @@ function buildPlan(contact:CloseContactId) {
     socket('sofa-'+(i+1),sofa,x,.04,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television','console'],
       contact==='vityok'&&i===0?x-.22:x,.80);
   }
-  item('television','tv','living',inner+side*.31,lz+.12,contact==='vanya'?1.84:1.52,.38,-ly);
-  item('living-table','coffeeTable','living',outer-side*1.94,lz+.095,.66,.45,ly);
+  item('television','tv','living',inner+side*.31,lz+.12,furniture.mediaWidth,.38,-ly);
+  item('living-table','coffeeTable','living',outer-side*1.94,lz+.095,...furniture.coffee,ly);
   item('living-plant','planter','living',outer-side*.42,livingSplit+.47,.34,.34);
+  // Extra seats face the conversation group rather than obstruct the TV.
+  // Reserve these independently from sofa seats.
+  const armZ=livingSplit+.58;
+  const armX=(outer+inner)*.5;
+  const arm=item('living-armchair-1','armchair','living',armX,armZ,.64,.65,0);
+  socket('armchair-1',arm,0,.03,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television'],0,.69);
+  if(numberOfSeats===2){
+    const second=item('living-armchair-2','armchair','living',inner+side*.52,armZ,.62,.65,0);
+    socket('armchair-2',second,0,.03,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television'],0,.68);
+  }
   living.point={x:outer-side*1.38,z:lz-.79};
 
   const kitchen=rooms.kitchen,ko=side<0?right:left,ki=side<0?rc:lc,ky=-ly;
@@ -169,20 +189,18 @@ function buildPlan(contact:CloseContactId) {
   socket('cook-right',cabinet,length*.24,.34,RESIDENTIAL_COUNTER_HEIGHT,['cook','coffee','tea'],length*.24,.83);
   item('kitchen-fridge','fridge','kitchen',ko+side*.42,kitchenSplit+.53,.60,.66,ky);
   const tableX=ki-side*.94,tableZ=front-1.67;
-  const table=item('dining-table','dining','kitchen',tableX,tableZ,1.37,.72,ky);
+  const table=item('dining-table','dining','kitchen',tableX,tableZ,...furniture.table,ky);
   function diningChair(index:number,at:Point,toward:Point,approach:'aisle'|'behind'){
     const yaw=Math.atan2(toward.x-at.x,toward.z-at.z);
-    const chair=item('dining-chair-'+index,'chair','kitchen',at.x,at.z,.47,.47,yaw);
+    const chair=item('dining-chair-'+index,'chair','kitchen',at.x,at.z,.43,.43,yaw);
     const sideOfSeat=approach==='aisle'?Math.cos(yaw)*-side*.65:0;
     socket('dining-'+index,chair,0,0,RESIDENTIAL_SEAT_HEIGHT,['sit','eat','talk','coffee','tea'],
       sideOfSeat,approach==='behind'?-.585:0);
   }
   for(const [index,end] of [-1,1].entries())
-    diningChair(index+1,itemPoint(table,end*1.01,0),table,'aisle');
-  if(contact==='yura'||contact==='alinaMom'||contact==='vanya'){
-    for(const [index,dz] of [-.32,.32].entries())
-      diningChair(index+3,{x:tableX+side*.65,z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
-  }
+    diningChair(index+1,itemPoint(table,end*(table.w/2+.30),0),table,'aisle');
+  for(const [index,dz] of [-.29,.29].entries())
+    diningChair(index+3,{x:tableX+side*(table.d/2+.27),z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
   kitchen.point={x:ko+side*1.27,z:front-2.03};
 
   const bedroom=rooms.bedroom,bx=(bedroom.minX+bedroom.maxX)*.5;
