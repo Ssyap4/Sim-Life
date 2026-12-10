@@ -16,15 +16,15 @@ export function groupTableView(m:GroupTable,t:number){
   const progress=clamp((f.phase-.10)/.55),from=draw?deck:source,to=u.card?discard:source;
   let point=draw&&u.card?(progress<.45?lerp(deck,source,progress/.45):lerp(source,discard,(progress-.45)/.55)):lerp(from,to,progress);
   point={...point,y:point.y+.10*Math.sin(Math.PI*progress)};
-  return {kind:'uno' as const,f,state,card,moving,point,hand:{...point,y:point.y+.055},seat,turn:u};
+  return {kind:'uno' as const,f,state,card,moving,point,hand:{...point,y:point.y+.015},seat,turn:u};
  }
  const j=m.turns[f.index],rows=f.completed===0?m.initial:m.turns[f.completed-1].after;
  const from=jengaPoint(j.row,j.slot);const destRow=j.after.length-1,destSlot=j.after[destRow]===1?0:j.after[destRow]===3?1:2,to=jengaPoint(destRow,destSlot);
  const dir=j.row%2?{x:0,z:seat.z>=0?1:-1}:{x:seat.x>=0?1:-1,z:0};
- const pulled={x:from.x+dir.x*.25,y:from.y,z:from.z+dir.z*.25},lift={...pulled,y:Math.max(from.y,to.y)+.08};
+ const pulled={x:from.x+dir.x*.22,y:from.y,z:from.z+dir.z*.22},lift={...pulled,y:Math.max(from.y,to.y)+.045};
  const p=clamp((f.phase-.09)/.56);
  const point=j.collapsed?lerp(from,pulled,p*.55):p<.35?lerp(from,pulled,p/.35):p<.6?lerp(pulled,lift,(p-.35)/.25):lerp(lift,to,(p-.6)/.4);
  const moving=active&&!played,collapsed=!!m.collapsed&&f.completed===m.turns.length,fall=collapsed?clamp(f.index===m.turns.length-1?(f.phase-.65)/.30:1):0;
- return {kind:'jenga' as const,f,rows,point,moving,collapsed,fall,hand:{...point,y:point.y+.025},seat,turn:j};
+ return {kind:'jenga' as const,f,rows,point,moving,collapsed,fall,hand:{x:point.x+dir.x*.065,y:point.y+.023,z:point.z+dir.z*.065},seat,turn:j};
 }
 export function groupTableHand(m:GroupTable,t:number,id:PartyPlayer){const v=groupTableView(m,t);return {...v.hand,reach:v.moving&&v.turn.player===id,table:true};}

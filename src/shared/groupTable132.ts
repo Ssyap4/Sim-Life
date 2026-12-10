@@ -54,8 +54,8 @@ export function makeGroupJenga(players:readonly PartyPlayer[],seed:number,maxTur
  const first=Math.floor(random()*players.length);
  for(let i=0;i<maxTurns&&!m.finished;i++){
   const player=players[(first+i)%players.length],legal:{row:number;slot:number;risk:number;weight:number}[]=[];
-  for(let row=0;row<m.rows.length;row++)for(let slot=0;slot<3;slot++){const risk=jengaRisk(m,row,slot);if(risk!==undefined)legal.push({row,slot,risk,weight:risk+random()*.42});}
-  if(!legal.length)break;legal.sort((a,b)=>a.weight-b.weight);const pick=random()<.22?legal[Math.floor(random()*legal.length)]:legal[0],before=[...m.rows];
+  for(let row=0;row<m.rows.length;row++)for(let slot=0;slot<3;slot++){const risk=jengaRisk(m,row,slot);if(risk!==undefined){const aligned=(row%2===1)===!player.startsWith('guest:');legal.push({row,slot,risk,weight:risk+random()*.30+(aligned?0:.65)+row*.004});}}
+  if(!legal.length)break;legal.sort((a,b)=>a.weight-b.weight);const accessible=legal.filter(v=>(v.row%2===1)===!player.startsWith('guest:')),choices=accessible.length?accessible:legal;const pick=random()<.22?choices[Math.floor(random()*choices.length)]:choices[0],before=[...m.rows];
   m.tick=m.readyAt+Math.floor(random()*32);const timing=jengaMeter(m.tick,m.sequence),ideal=.37+pick.risk*.22,force=Math.max(0,Math.min(1,ideal+(random()-.5)*(.48+Math.abs(timing-.5)*.8)));
   if(!tableAction(m,m.turn,{type:'table_pull',id:m.id,sequence:m.sequence,row:pick.row,slot:pick.slot,force}))throw Error('Generated illegal Jenga move');
   if(m.collapsed)collapsed=player;

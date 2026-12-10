@@ -510,6 +510,7 @@ export class Actor {
     return {phone:phone.visible,book:book.visible,page:page.visible&&book.visible,
       pageAngle:page.rotation.z,elapsed:this.activityTime};
   }
+  tableGripQA(){const f=this.venueFrame,h=f?.groupHand;if(!h?.table||!h.reach||!f)return null;return this.rig.wrists[1].localToWorld(POOL_PALM.clone()).distanceTo(new THREE.Vector3(f.center.x+h.x,h.y,f.center.z+h.z));}
   poolGripQA(){const f=this.venueFrame;if(!this.venueProp?.visible||this.activity!=='venueCue'||!f?.groupHand?.aim)return null;return heldCueMetrics(this.venueProp,this.rig.wrists[1],this.rig.wrists[0],new THREE.Vector3(f.center.x+f.groupHand.aim.x,.944,f.center.z+f.groupHand.aim.z));}
   gamepadGripError(){if(!this.activePad)return null;const pad=this.activePad;return ([0,1] as const).map(i=>this.rig.wrists[i].getWorldPosition(new THREE.Vector3()).distanceTo(pad.localToWorld(new THREE.Vector3(i===0?-CONTROLLER_GRIP:CONTROLLER_GRIP,-.01,-.069))));}
   private mealSlow=false;
@@ -1757,7 +1758,7 @@ export class Actor {
         }
         case 'venueCards':case 'venueJenga':{
           const cycle=(a+(this.id==='alina'?4.5:0))%9,p=cycle%4.5,reach=this.venueFrame?.groupHand?.table?Number(this.venueFrame.groupHand.reach):cycle<4.5?Math.sin(Math.PI*Math.min(1,p/2.2)):0;
-          lean=.12+.22*reach;rightY=-.39+.22*reach;rightZ=.26+.26*reach;leftY=-.35;leftZ=.25;gaze=.32;expression=.15;break;
+          lean=.12+(this.venueFrame?.groupHand?.table?.43:.22)*reach;rightY=-.39+.22*reach;rightZ=.26+.26*reach;leftY=-.35;leftZ=.25;gaze=.32;expression=.15;break;
         }
         case 'darts': {
           const aim=(Math.sin(a*2.2)+1)/2;rightY=-.12+.28*aim;rightZ=.24+.35*aim;gaze=.04;expression=.20;break;
@@ -2470,7 +2471,7 @@ export class Actor {
     } else if(this.venueFrame&&this.activity&&['venueCue','venueHockey','venueCards','venueJenga','venueBowl'].includes(this.activity)){
       const f=this.venueFrame,frame=f.groupHand??venueHandFrame(f.game,this.id,f.t,f.match);
       const target=new THREE.Vector3(f.center.x+frame.x,frame.y,f.center.z+frame.z);
-      if(frame.reach&&!f.groupHand?.aim){const k=f.guest?1:alpha;this.reach(1,target,k);this.aimHand(1,this.handDirection.set(0,-.22,1).applyAxisAngle(up,this.root.rotation.y),k);}
+      if(frame.reach&&!f.groupHand?.aim){const k=f.guest?1:alpha;if(f.groupHand?.table){const forward=new THREE.Vector3(0,-.16,1).applyAxisAngle(up,this.root.rotation.y).normalize(),q=cueHandRotation(forward,new THREE.Vector3(0,-1,0));this.reach(1,target.clone().sub(POOL_PALM.clone().applyQuaternion(q)),k,.28);this.rig.wrists[1].quaternion.copy(this.rig.elbows[1].getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q));this.rig.wrists[1].updateWorldMatrix(false,true);}else{this.reach(1,target,k);this.aimHand(1,this.handDirection.set(0,-.22,1).applyAxisAngle(up,this.root.rotation.y),k);}}
       if(this.venueProp&&(this.activity==='venueCards'||this.activity==='venueBowl'))this.venueProp.visible=frame.reach&&!f.groupHand?.table;
       if(this.activity==='venueCue'&&this.venueProp&&f.groupHand?.aim){this.venueProp.visible=frame.reach;if(frame.reach){
         const ball=new THREE.Vector3(f.center.x+f.groupHand.aim.x,.944,f.center.z+f.groupHand.aim.z),wrist=this.rig.wrists[1];
