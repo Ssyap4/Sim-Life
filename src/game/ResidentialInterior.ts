@@ -871,7 +871,7 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
     const x=(room.minX+room.maxX)/2,z=(room.minZ+room.maxZ)/2;
     const width=(room.maxX-room.minX)*(room.id==='studio'?.68:.79),depth=Math.min(2.64,(room.maxZ-room.minZ)*(room.id==='bedroom'?.60:.71));
     const rug=room.id==='bedroom'?mixer(profile.rug,cream,.22):profile.rug;
-    const carpet=soft(slab,[width,.014,depth],[x,.011,z],rug);
+    soft(slab,[width,.014,depth],[x,.011,z],rug);
     if(plan.contact==='vityok'){
       // Faded nap and a few frayed edge threads; no physical obstruction.
       for(let j=0;j<13;j++){
