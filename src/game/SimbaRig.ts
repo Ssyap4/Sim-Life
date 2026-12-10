@@ -91,7 +91,7 @@ export class SimbaRig {
     this.head.rotation.set(head.x*.76+.12*loaf+(pose?.headPitch??0)*settle,
       head.y*.74+.10*coil+(pose?.headTurn??0)*settle,head.z*.74);
     this.neck.rotation.set(head.x*.24+.11*loaf+.045*settle,head.y*.26,head.z*.18);
-    this.neck.position.y=.02-.095*eating-.05*rest-.035*loaf-.012*settle;
+    this.neck.position.y=.02-.095*eating-.05*rest-.035*loaf-.012*settle+(restPose==='floor_watch'?.045*settle:0);
     this.jaw.rotation.x=.12*eating*(.5+.5*Math.sin(time*12))+(performance?.jaw??0);
     this.spine.rotation.y=.050*motion*Math.sin(distance*12)+rest*.12+
       (pose?.spineYaw??0)*settle;
@@ -105,7 +105,7 @@ export class SimbaRig {
         tailFold*(i<5?.42:.21)+coil*(i<3?.10:-.085)+
         (pose?.tailCurl??0)*settle*(i<3?.13:.20);
       joint.rotation.x=.095*jump-rest*.12+Math.sin(time*2.2-i*.32)*.026-
-        coil*(i>3?.10:.018);
+        coil*(i>3?.10:.018)-(restPose==='floor_watch'&&i<2?.11*settle:0);
     }
     for(let i=0;i<2;i++){
       this.ears[i].rotation.copy(ears[i].rotation);
@@ -156,11 +156,11 @@ export class SimbaRig {
       pawY+=(performance?.pawY[index]??0)-(performance?.y??0)+(performance?.flight??0);
       pawZ+=performance?.pawZ[index]??0;
       // Follow the moving cheek in bone space, not a fixed arbitrary lift.
-      if(index===0&&performance&&performance.groomContact>0){
-        this.head.localToWorld(this.scratchTarget.set(-.075,-.075,.095));
+      if(performance&&(index===0&&performance.groomContact>0||index===2&&performance.groomContact<0)){
+        this.head.localToWorld(this.scratchTarget.set(index===0?-.075:.075,-.075,.095));
         limb.hip.parent!.worldToLocal(this.scratchTarget).sub(limb.hip.position);
-        pawY=THREE.MathUtils.lerp(pawY,this.scratchTarget.y,performance.groomContact);
-        pawZ=THREE.MathUtils.lerp(pawZ,this.scratchTarget.z,performance.groomContact);
+        pawY=THREE.MathUtils.lerp(pawY,this.scratchTarget.y,Math.abs(performance.groomContact));
+        pawZ=THREE.MathUtils.lerp(pawZ,this.scratchTarget.z,Math.abs(performance.groomContact));
       }
       plantPaw(limb,pawY,pawZ,
         (lift*.8-wash*.52-(limb.front?.60*reach:0))*(1-settle)+(performance?.pawPitch[index]??0)*.35);

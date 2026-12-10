@@ -27,7 +27,7 @@ import { GAME_MINUTES_PER_REAL_SECOND, gameMinutes } from '../src/shared/life';
 import { sampleWalk, segmentIsClear, pointIsClear, planWalk, type FloorPoint, type WalkRoute } from '../src/game/navigation';
 import { petNavigationGeometry, planPetRoute } from '../src/game/PetNavigation';
 import {isHouseholdPetEvent,petHouseholdTarget} from '../src/shared/petHouseholdEvents';
-import {settlePetPair,startPetPair} from './petPairPlay';
+import {settlePetPair,startPetPair,startPetRestTogether} from './petPairPlay';
 import {extendPetWander} from './petExploration';
 import { preferredPetWanderTarget } from '../src/shared/petPersonality';
 import {petBeds,petScratchers,petEquipmentRef,currentPetEquipment,petScratchPoint,
@@ -346,7 +346,7 @@ export function confirmDogTrainingArrival(state:GameState,role:CharacterId,start
 /** Called on the clock's isolated state. Routes are cosmetic, supplies are authoritative. */
 export function runPetRoutines(state: GameState, minutes: number, now: number,
   occupied: ReadonlySet<PetId>, random = Math.random, blocked?:(site:CatPerch)=>boolean, diners:ReadonlyMap<CharacterId,FloorPoint>=new Map(),context:{cooks?:ReadonlyMap<CharacterId,FloorPoint>;availableOwners?:ReadonlySet<CharacterId>;returns?:ReadonlyMap<CharacterId,number>;departing?:ReadonlyMap<CharacterId,FloorPoint>}={}): void {
-  const paired=settlePetPair(state,now,occupied)||(!!context.availableOwners&&startPetPair(state,now,occupied,random,true));
+  const paired=settlePetPair(state,now,occupied)||(!!context.availableOwners&&(startPetRestTogether(state,now,occupied,random)||startPetPair(state,now,occupied,random,true)));
   for (const id of PET_IDS) {
     const pet = state.pets[id];
     const drain = (value: number, rate: number) => state.needsFrozen?value:Math.round(clamp(value - minutes * rate / 60) * 100) / 100;

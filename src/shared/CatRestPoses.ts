@@ -8,7 +8,7 @@ export type CatRestPoseId =
   | 'sofa_side_rest'
   | 'bed_curl'
   | 'chair_compact'
-  | 'mat_curl' | 'house_cabin' | 'house_soft' | 'house_tower';
+  | 'mat_curl' | 'floor_watch' | 'house_cabin' | 'house_soft' | 'house_tower';
 
 export interface CatRestPose {
   /** Local yaw relative to the furniture's open/front direction. */
@@ -68,6 +68,11 @@ export const CAT_REST_POSES:Readonly<Record<CatRestPoseId,CatRestPose>>={
     yaw:0,pitch:.02,roll:0,sink:.23,length:.73,height:.91,
     forePawY:-.13,forePawZ:-.065,hindPawY:-.145,hindPawZ:.105,
     spineYaw:.10,spinePitch:.04,headPitch:.05,headTurn:.08,headDrop:.025,tailCurl:1.16,
+  },
+  floor_watch:{
+    yaw:0,pitch:0,roll:0,sink:.245,length:.88,height:.96,
+    forePawY:-.105,forePawZ:-.075,hindPawY:-.110,hindPawZ:.125,
+    spineYaw:.04,spinePitch:.025,headPitch:-.23,headTurn:.035,headDrop:0,tailCurl:.76,
   },
   mat_curl:{
     yaw:0,pitch:.035,roll:.10,sink:.240,length:.83,height:.93,

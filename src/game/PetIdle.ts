@@ -1,6 +1,6 @@
 import type { PetId } from '../shared/pets';
 
-export type PetIdleGesture = 'greet' | 'sniff' | 'groom' | 'stretch' | 'observe' | 'hungryLook' | 'playBow' | 'pawWave' | 'slowBlink' | 'pounce' | 'beg' | 'happyHop' | 'nuzzle' | 'shake' | 'yawn' | 'sitLook' | 'backStretch' | 'earScratch' | 'pawLick' | 'faceWash' | 'downRest' | 'sniffSweep' | 'arch' | 'knead' | 'stalk' | 'lookBack' | 'sideStretch' | 'dogBounce' | 'catBound' | 'dogInvite' | 'catInspect' | 'headTilt' | 'pawOffer' | 'dogPrance' | 'scentCheck' | 'catBat' | 'catListen' | 'catLoaf' | 'catReach' | 'dogPlayTap' | 'catPlayPaw' | 'dogDig' | 'dogRearStretch' | 'catChinRub' | 'catRearStretch';
+export type PetIdleGesture = 'greet' | 'sniff' | 'groom' | 'stretch' | 'observe' | 'hungryLook' | 'playBow' | 'pawWave' | 'slowBlink' | 'pounce' | 'beg' | 'happyHop' | 'nuzzle' | 'shake' | 'yawn' | 'sitLook' | 'backStretch' | 'earScratch' | 'pawLick' | 'faceWash' | 'downRest' | 'sniffSweep' | 'arch' | 'knead' | 'stalk' | 'lookBack' | 'sideStretch' | 'dogBounce' | 'catBound' | 'dogInvite' | 'catInspect' | 'headTilt' | 'pawOffer' | 'dogPrance' | 'scentCheck' | 'catBat' | 'catListen' | 'catLoaf' | 'catReach' | 'dogPlayTap' | 'catPlayPaw' | 'dogDig' | 'dogRearStretch' | 'catChinRub' | 'catRearStretch' | 'dogNoseLick' | 'dogFrontStretch' | 'catPawInspect' | 'catTailCheck';
 export interface PetIdleContext {
   satiety: number;
   energy: number;
@@ -31,7 +31,7 @@ export function choosePetIdle(id: PetId, state: PetIdleContext, turn: number): P
       state.satiety>=25 && slot%9===2) return 'beg';
     if (state.personNearby && state.happiness>=43 && slot%7===0) return 'greet';
     const quiet:readonly PetIdleGesture[]=[
-      'sniff','observe','pawWave','stretch','playBow','shake','sitLook','sniffSweep','earScratch','yawn','pawLick','backStretch','downRest','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap','dogDig','dogRearStretch',
+      'sniff','observe','pawWave','stretch','playBow','shake','sitLook','sniffSweep','earScratch','yawn','pawLick','backStretch','downRest','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap','dogDig','dogRearStretch','dogNoseLick','dogFrontStretch',
     ];
     const gesture=quiet[slot%quiet.length];
     return ((gesture==='playBow'||gesture==='dogBounce'||gesture==='dogPrance'||gesture==='dogPlayTap'||gesture==='dogDig') && (state.energy<48||state.happiness<47)||gesture==='pawWave'&&!state.personNearby&&state.energy<45)
@@ -41,7 +41,7 @@ export function choosePetIdle(id: PetId, state: PetIdleContext, turn: number): P
   if (state.personNearby && state.bond>=48 && state.happiness>=54 &&
     state.energy>=25 && state.satiety>=25 && slot%8===1)return 'nuzzle';
   const quiet:readonly PetIdleGesture[]=[
-    'groom','slowBlink','observe','stretch','pounce','faceWash','arch','knead','stalk','yawn','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw','catChinRub','catRearStretch',
+    'groom','slowBlink','observe','stretch','pounce','faceWash','arch','knead','stalk','yawn','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw','catChinRub','catRearStretch','catPawInspect','catTailCheck',
   ];
   const gesture=quiet[slot%quiet.length];
   return (gesture==='pounce'||gesture==='stalk'||gesture==='catBound'||gesture==='catBat'||gesture==='catReach'||gesture==='catPlayPaw') && (state.energy<52||state.happiness<55||state.satiety<30)

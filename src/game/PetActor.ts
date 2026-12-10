@@ -41,6 +41,8 @@ export class PetActor {
   private animatedToyIndex:number|undefined;
   private dogBedProgress=0;
   private groomingHeld=false;
+  private quietRestPose=0;
+  private tongue?:THREE.Mesh;
   setGroomingHeld(active:boolean){if(active&&!this.groomingHeld){this.stop();this.idleGesture=null;this.idleTime=0;this.reaction=null;}this.groomingHeld=active;}
   groomingPaw(target:THREE.Vector3){return this.simbaRig?this.simbaRig.groomingPaw(target):this.paws[2].localToWorld(target.set(0,-.12,.02));}
   private bathActive=false;
@@ -146,6 +148,11 @@ export class PetActor {
       this.body.add(simbaRig.model);
     } else {
       this.rig = buildPetArt(this.body, this.head, this.tail, this.paws, id);
+    }
+    if(dog){
+      this.tongue=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),new THREE.MeshStandardMaterial({color:0xb76a79,roughness:.7}));
+      this.tongue.name='Verdell tongue';this.tongue.visible=false;
+      this.head.add(this.tongue);
     }
     this.body.add(this.head, this.tail);
     this.root.scale.setScalar(dog ? verdellScale : simbaScale);
@@ -315,7 +322,7 @@ export class PetActor {
     this.idleGesture=gesture as PetIdleGesture;this.idleTime=0;
     this.idleCooldown=4;return true;
   }
-  performanceQA(){return {gesture:this.idleGesture,time:this.idleTime,turn:this.turnMotion,routine:this.routine,settled:this.settled,gait:this.gaitPace,distance:this.distance};}
+  performanceQA(){return {gesture:this.idleGesture,time:this.idleTime,turn:this.turnMotion,routine:this.routine,settled:this.settled,gait:this.gaitPace,distance:this.distance,nap:this.napWeight};}
   canGreetCompanion():boolean{
     return this.clock>=this.nextCompanion&&!this.idleGesture&&!this.route.length&&!this.reaction&&
       !this.perchProgress&&!this.dogBedProgress&&!this.bathActive&&!this.bathLift&&!this.parkRollTime&&
@@ -634,7 +641,9 @@ export class PetActor {
     }
     // Cosmetic personality gestures only when nothing meaningful is happening.
     // Server-owned routes, feeding, sleep, toilet and player interactions win.
-    const canIdle = !this.groomingHeld&&!descending&&!dogDescending&&!this.bathActive&&!this.bathLift&&!this.parkRollTime&&!this.route.length &&
+    const quietRest=this.routine==='event'&&(this.event==='quietRest'||this.event==='pairRest')&&!this.route.length&&!this.reaction&&!this.groomingHeld&&!descending&&!dogDescending&&!this.bathActive&&!this.bathLift&&pace<.08;
+    this.quietRestPose=THREE.MathUtils.damp(this.quietRestPose,quietRest?1:0,6,dt);
+    const canIdle = !quietRest&&!this.groomingHeld&&!descending&&!dogDescending&&!this.bathActive&&!this.bathLift&&!this.parkRollTime&&!this.route.length &&
       (this.routine === null || this.routine === 'wander'||this.routine==='beg'||this.routine==='event') && !this.reaction && pace < .08;
     if (!canIdle) {this.companionActive=false;
       this.idleGesture = null;
@@ -711,7 +720,7 @@ export class PetActor {
     const dog = this.id === 'verdell';
     const catInterest = !dog && this.ambient.personNearby && this.routine !== 'sleep' &&
       this.routine !== 'perch' &&
-      this.routine !== 'eat' && this.routine !== 'toilet' ? .22 : 0;
+      this.routine !== 'eat' && this.routine !== 'toilet' && !quietRest ? .22 : 0;
     const t = this.clock + (dog ? 0 : 1.75);
     const r = this.reactionTime;
     addPetReaction(performance,this.id,this.reaction,r,petReactionWeight(r,this.reaction));
@@ -759,7 +768,7 @@ export class PetActor {
     const curled=perched*(surface?.kind==='curl'?1:0);
     const lookout=perched*(surface?.kind==='watch'?1:0);
     const dogBedNap=this.dogBed?THREE.MathUtils.smoothstep(this.dogBedProgress,.78,1):0;
-    this.napWeight=THREE.MathUtils.damp(this.napWeight,this.routine==='sleep'?settled:0,7,dt);
+    this.napWeight=THREE.MathUtils.damp(this.napWeight,this.routine==='sleep'?settled:quietRest?.98*settled:0,7,dt);
     const sleeping = Math.max(this.napWeight,curled*.92,dogBedNap);
     // Keep authored landing/contact poses intact until fully settled.
     const restPhase=petRestPhase(this.settled,Math.max(sleeping,lookout)*(surface?THREE.MathUtils.smoothstep(this.settled,3,5):1),!dog,lookout>.5);
@@ -778,7 +787,7 @@ export class PetActor {
     // randomization, no generic standing posture on a cushion.
     const restPoseId:CatRestPoseId|undefined=surface
       ? (descending?this.leavingRestPose:this.perchRestPose)
-      : catNap>0?'mat_curl':undefined;
+      : catNap>0?(this.quietRestPose>.001?'floor_watch':'mat_curl'):undefined;
     const restPreset=restPoseId?CAT_REST_POSES[restPoseId]:undefined;
     const restWeight=surface?perched:catNap;
     const toilet = this.routine === 'toilet' ? settled : 0;
@@ -1031,6 +1040,36 @@ export class PetActor {
       // The ball follows the animated muzzle through head turns, bobs and bends.
       this.head.updateWorldMatrix(true,false);
       this.playToy.position.copy(this.root.worldToLocal(this.head.localToWorld(this.perchLocal.set(0,-.139,.365))));
+    }
+    if(dog&&this.quietRestPose>.001){
+      // Sternal rest: the real belly approaches the floor, forepaws stretch
+      // forward and hind paws fold beneath the hips. Blend out on movement.
+      const k=this.quietRestPose;
+      this.body.position.y=THREE.MathUtils.lerp(this.body.position.y,-.097,k);
+      this.body.rotation.x=THREE.MathUtils.lerp(this.body.rotation.x,.015,k);
+      this.body.rotation.z=THREE.MathUtils.lerp(this.body.rotation.z,0,k);
+      this.body.scale.y=THREE.MathUtils.lerp(this.body.scale.y,.96,k);
+      this.head.position.y=THREE.MathUtils.lerp(this.head.position.y,.40,k);
+      this.head.position.z=THREE.MathUtils.lerp(this.head.position.z,.34,k);
+      this.tail.rotation.x=THREE.MathUtils.lerp(this.tail.rotation.x,.65,k);
+      for(let i=0;i<4;i++){
+        const front=i%2===0,paw=this.paws[i],len=front?.225:.268;
+        paw.position.y=THREE.MathUtils.lerp(paw.position.y,len,k);
+        paw.position.z=THREE.MathUtils.lerp(paw.position.z,front?.24:-.32,k);
+        const y=(.025-this.body.position.y)/this.body.scale.y-len;
+        const angles=dogLegAngles(y,front?.175:.075,len,front,this.legAngles);
+        paw.rotation.x=THREE.MathUtils.lerp(paw.rotation.x,angles.hip,k);
+        if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=THREE.MathUtils.lerp(this.rig.knees[i].rotation.x,angles.knee,k);
+      }
+    }
+    if(this.tongue){
+      const k=performance.tongue;
+      this.tongue.visible=k>.04;
+      if(this.tongue.visible){
+        this.tongue.position.set(0,-.116+.044*k,.294+.048*k);
+        this.tongue.scale.set(.026,.010,.038*k+.009);
+        this.tongue.rotation.x=-.50*k;
+      }
     }
     if(dog&&this.agility){const h=agilityHeight(this.agility,this.root.position);this.body.position.y+=h/this.root.scale.y;if(this.agility==='dogHurdle'&&h>.05){this.body.rotation.x-=.14*Math.sin(this.root.position.z*5);for(const paw of this.paws){paw.position.y+=h*.18;}}}
     if(this.manualToyVisual&&this.manualToyPoint){const p=this.manualToyVisual,t=this.manualToyPoint,k=1-Math.exp(-dt*12);p.x+=(t.x-p.x)*k;p.z+=(t.z-p.z)*k;}

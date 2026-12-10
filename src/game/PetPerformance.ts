@@ -6,26 +6,54 @@ import type {PetId} from '../shared/pets';
  * or world events. Four legs are ordered FL, HL, FR, HR. */
 export type PetPerformance={
  y:number;z:number;pitch:number;roll:number;flight:number;headPitch:number;headYaw:number;headRoll:number;
- headDrop:number;jaw:number;spine:number;tail:number;ear:number;eye:number;groomContact:number;
+ headDrop:number;jaw:number;spine:number;tail:number;ear:number;eye:number;groomContact:number;tongue:number;
  pawY:number[];pawZ:number[];pawPitch:number[];knee:number[];
 };
 export const newPetPerformance=():PetPerformance=>({
- y:0,z:0,pitch:0,roll:0,flight:0,headPitch:0,headYaw:0,headRoll:0,headDrop:0,jaw:0,spine:0,tail:0,ear:0,eye:0,groomContact:0,
+ y:0,z:0,pitch:0,roll:0,flight:0,headPitch:0,headYaw:0,headRoll:0,headDrop:0,jaw:0,spine:0,tail:0,ear:0,eye:0,groomContact:0,tongue:0,
  pawY:[0,0,0,0],pawZ:[0,0,0,0],pawPitch:[0,0,0,0],knee:[0,0,0,0],
 });
 export const PET_PERFORMANCES={
- verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap','dogDig','dogRearStretch'],
- simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw','catChinRub','catRearStretch'],
+ verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap','dogDig','dogRearStretch','dogNoseLick','dogFrontStretch'],
+ simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw','catChinRub','catRearStretch','catPawInspect','catTailCheck'],
 } as const satisfies Record<PetId,readonly PetIdleGesture[]>;
 const ease=(t:number,a:number,b:number)=>MathUtils.smoothstep(t,a,b);
 const window=(t:number,a:number,b:number,c:number,d:number)=>ease(t,a,b)*(1-ease(t,c,d));
 export function samplePetPerformance(p:PetPerformance,id:PetId,gesture:PetIdleGesture|null,t:number,w:number):PetPerformance{
- p.y=p.z=p.pitch=p.roll=p.flight=p.headPitch=p.headYaw=p.headRoll=p.headDrop=p.jaw=p.spine=p.tail=p.ear=p.eye=p.groomContact=0;
+ p.y=p.z=p.pitch=p.roll=p.flight=p.headPitch=p.headYaw=p.headRoll=p.headDrop=p.jaw=p.spine=p.tail=p.ear=p.eye=p.groomContact=p.tongue=0;
  p.pawY.fill(0);p.pawZ.fill(0);p.pawPitch.fill(0);p.knee.fill(0);
  if(!gesture||w<=0)return p;
  const dog=id==='verdell',beat=Math.sin(t*7),front=[0,2],hind=[1,3];
  const fold=(legs:number[],v:number)=>{for(const i of legs){p.pawY[i]+=v*.11;p.knee[i]+=v*.58;p.pawPitch[i]-=v*.38;}};
  switch(gesture){
+ case 'dogNoseLick': {
+  const look=window(t,.12,.65,2.38,3.10)*w;
+  const lick=window(t,.75,.9,1.05,1.22)+window(t,1.65,1.8,1.95,2.12);
+  p.headPitch=-.19*look+.15*look*lick;p.jaw=.045*look*lick;p.tongue=look*lick;
+  p.headYaw=.12*look*Math.sin(t*2);p.eye=.32*look*lick;
+  p.ear=.12*look;p.tail=.17*look*Math.sin(t*6);break;
+ }
+ case 'dogFrontStretch': {
+  const a=window(t,.18,.82,2.16,3.13)*w;
+  // Forequarters descend while the rump stays high, then push back up.
+  p.y=-.095*a;p.pitch=.27*a;p.headPitch=.14*a;p.headDrop=.075*a;
+  for(const i of front){p.pawZ[i]=.23*a;p.pawY[i]=.065*a;p.pawPitch[i]=-.48*a;p.knee[i]=.38*a;}
+  for(const i of hind){p.pawZ[i]=-.075*a;p.pawPitch[i]=.12*a;}
+  p.tail=.16*a*Math.sin(t*3);break;
+ }
+ case 'catPawInspect': {
+  const a=window(t,.18,.74,2.20,3.08)*w;
+  p.y=-.045*a;p.headPitch=.30*a;p.headDrop=.06*a;p.headYaw=.16*a;
+  p.pawY[2]=.23*a;p.pawZ[2]=.16*a;p.pawPitch[2]=-.52*a;p.groomContact=-.85*a;
+  p.jaw=.12*a*Math.max(0,Math.sin(t*9));p.eye=.3*a;
+  p.tail=.16*a*Math.sin(t*3);break;
+ }
+ case 'catTailCheck': {
+  const a=window(t,.18,.75,2.30,3.15)*w;
+  p.headYaw=1.38*a;p.headRoll=-.12*a;p.spine=.10*a;
+  p.headPitch=.12*a;p.tail=-.65*a*(.8+.2*Math.sin(t*4));
+  p.ear=.15*a;p.eye=.20*a;break;
+ }
  case 'dogDig': {
   // Brace the hind legs, lower the shoulders, then alternate quick front scrapes.
   const a=window(t,.12,.58,2.38,3.10)*w;
