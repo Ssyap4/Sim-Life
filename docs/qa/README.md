@@ -1,3 +1,11 @@
+# Current owner policy (2026-12-10)
+
+See ../../AGENTS.md: all computational QA, including targeted tests and builds, runs in cloud. ALINA-PC is only for lightweight file/Git/approved release operations.
+Stage 133 focused + actual browser scene matrix: .github/workflows/qa-pet-133.yml (feature branch code changes/manual dispatch). Home, sea, azure resort, snow. Full regression separately at release acceptance, not on every minor change.
+The inventory below describes the older maintenance baseline and is not an exhaustive list of subsequent branch-specific workflows.
+
+---
+
 # SimOurHome 1.0 QA ? active workflow inventory
 
 Maintenance baseline: 804c8ee (1.0.0). Historical workflows are retained verbatim in

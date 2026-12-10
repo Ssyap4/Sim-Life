@@ -9,9 +9,9 @@ Development stage, app 1.0.1. Owner approved development, not release.
 - 5a9fd74: Verdell side/belly sleep variants, floor roll/support, stretches, welcome gestures for both.
 - 8404dd3: ownership-aware toy choice, lawn mouse/spring points, prop contact fixes (ball pivot, continuous spring), bounded route selection and guest clearance. Prior targeted 66/66 passed. Previous isolated visual contact sheets inspected during development, not proof of full-game contact.
 
-## Resort block (previously uncommitted)
+## Resort block and cloud QA (published cc51836)
 - src/game/ResortPetLeisure133.ts, World.ts, shared/seaLife.ts: bounded retries, arrival pauses, gestures, sea/resort ground rest, preserve manual care priority.
-- Earlier typecheck/build and existing 62 resort tests passed on local machine before owner correction. Do NOT repeat locally. New pet-resort-133 tests and full-scene captures require cloud verification.
-- scripts/qa-pet-live-133.mjs initially attempted local browser; no usable captures obtained. Replace/adjust for cloud-only runner and inspect artifacts.
+- Earlier typecheck/build and existing 62 resort tests passed on local machine before owner correction. Do NOT repeat locally. New pet-resort-133 tests and full-scene captures are included in cloud workflow qa-pet-133.yml, run 48612128136 at cc51836 (in progress, not yet accepted).
+- scripts/qa-pet-live-133.mjs initially attempted local browser; no usable captures obtained. Replaced by cloud-only Playwright script; home, sea, resort and snow jobs run independently on GitHub Actions. Inspect actual artifacts before declaring visual success.
 - Current pending: real home with guests and actual environment, resort full scenes (sea/azure/snow), check ground contact/tail and pet-to-pet overlap, park/lake behavior and remaining route/attachment gaps; measure cloud resource counters, not physical FPS. Full regression only at release gate.
 - No changes to production, authorization or real save. Keep approved pet appearance and rigs. Do not add unrelated gameplay.
