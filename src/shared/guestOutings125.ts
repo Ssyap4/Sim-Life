@@ -1,5 +1,5 @@
 import {VENUE_GAMES,venueScore,venueWinner,venueHandFrame} from './venue';
-import {makeTeamPool,type TeamPoolMatch} from './teamPool132';
+import {makeTeamPool,poolStandingSlot,teamPoolPosition,type TeamPoolMatch} from './teamPool132';
 import {makeGroupBowling,groupBowlingRanking,GROUP_BOWL_DURATION,GROUP_BOWL_TRAVEL,groupBowlingSlot,type GroupBowling,type BowlingParticipant} from './groupBowling132';
 import {newConsoleMatch,GUEST_CONSOLE_LABELS,type ConsoleMatch} from './consoleCatalog';
 import {BADMINTON_SECONDS,badmintonWinner,badmintonPlayer} from './badminton';
@@ -55,7 +55,7 @@ export const GROUP_BOWLING_SECONDS=GROUP_BOWL_DURATION;
 const bowlingCache=new WeakMap<object,GroupBowling>();
 const poolCache=new Map<string,TeamPoolMatch>();
 export const groupVenueStation=(station:string)=>station==='venue-bowling'||station==='venue-billiards';
-export function groupPoolSlot(index:number,host:CharacterId='vlad'){const side=host==='vlad'?1:-1;return [{x:0,z:-side*1.355,yaw:side===1?0:Math.PI},{x:0,z:side*1.355,yaw:side===1?Math.PI:0},{x:-1.78,z:0,yaw:Math.PI/2},{x:1.78,z:0,yaw:-Math.PI/2}][index];}
+export function groupPoolSlot(index:number,host:CharacterId='vlad'){return poolStandingSlot(index,host);}
 const bowlingRoutes=new WeakMap<GuestOuting,{forward:WalkRoute;back:WalkRoute;distance:number;key:string}>();
 export function groupBowlingReady(s:GameState,role:CharacterId,allowActive=false,partner?:CharacterId){
  const a=guestOuting(s),b=s.guestVisits?.secondOuting,at=gameMinutes(s.clock);
@@ -81,7 +81,7 @@ export function groupBowlingGuestPose(s:GameState,o:GuestOuting,at:number){
  const st=stationById('venue',primary.station)!,slot=pool?groupPoolSlot(o.contact===primary.contact?2:3,primary.role):{x:groupBowlingSlot(match!,('guest:'+o.contact) as BowlingParticipant),z:4.22,yaw:Math.PI},goal={x:st.center.x+slot.x,z:st.center.z+slot.z};
  const key=o.station+'|'+goal.x+'|'+goal.z;let r=bowlingRoutes.get(o);
  if(!r||r.key!==key){const planned=route('venue',outingSeat(o).approach,goal);if(!planned)return;const reverse=[planned.from,...planned.path].reverse();r={forward:planned,back:{from:reverse[0],path:reverse.slice(1)},distance:length(planned),key};bowlingRoutes.set(o,r);}
- const elapsed=Math.max(0,(at-m.startedAt)/GAME_MINUTES_PER_REAL_SECOND),returning=elapsed>=GROUP_BOWL_DURATION-GROUP_BOWL_TRAVEL,travel=returning?elapsed-(GROUP_BOWL_DURATION-GROUP_BOWL_TRAVEL):elapsed,sample=sampleWalk(returning?r.back:r.forward,Math.min(r.distance,travel*1.6)),point=sample.from,next=sample.path[0];
+ const elapsed=Math.max(0,(at-m.startedAt)/GAME_MINUTES_PER_REAL_SECOND),returnAt=GROUP_BOWL_DURATION-GROUP_BOWL_TRAVEL+(pool?4:0);if(pool&&elapsed>=GROUP_BOWL_TRAVEL&&elapsed<returnAt){const match=outingTeamPool(s);if(match){const p=teamPoolPosition(match,elapsed,('guest:'+o.contact) as BowlingParticipant);return {...p,x:st.center.x+p.x,z:st.center.z+p.z,seated:0,seatTop:0,sleeping:0};}}const returning=elapsed>=returnAt,travel=returning?elapsed-returnAt:elapsed,sample=sampleWalk(returning?r.back:r.forward,Math.min(r.distance,travel*(pool&&returning?2:1.6))),point=sample.from,next=sample.path[0];
  return {x:point.x,z:point.z,yaw:next?Math.atan2(next.x-point.x,next.z-point.z):slot.yaw,moving:!!next,seated:0,seatTop:0,sleeping:0};
 }
 export function startOutingHockey(s:GameState,role:CharacterId,taskId:number,group=false,partner?:CharacterId){const o=guestOuting(s),at=gameMinutes(s.clock),g=o&&outingVenueGame(o.station),d=g&&VENUE_GAMES[g];if(!o||!d||!(group?groupBowlingReady(s,role,false,partner):outingHockeyReady(s,role))||!same(s.characters[role],approachFor(stationById('venue',o.station)!,role)))return false;const match=newConsoleMatch(true,role);if(role==='vlad')match.blueLabel=GUEST_CONSOLE_LABELS[o.contact];else match.redLabel=GUEST_CONSOLE_LABELS[o.contact];o.venueMatch={taskId,startedAt:at,until:at+Math.ceil((group?GROUP_BOWLING_SECONDS:d.seconds)*GAME_MINUTES_PER_REAL_SECOND)+2,match,...(group?{groupGuest:s.guestVisits!.secondOuting!.contact,...(partner?{groupPartner:partner}:{})}:{})};return true;}

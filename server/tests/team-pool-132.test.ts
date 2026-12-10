@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {makeTeamPool,teamPoolFrame,replayTeamPoolShot,TeamPoolReplay,poolWorldPoint,teamPoolHand,GROUP_POOL_TRAVEL,GROUP_POOL_SECONDS} from '../../src/shared/teamPool132';
+import {makeTeamPool,teamPoolFrame,replayTeamPoolShot,TeamPoolReplay,poolWorldPoint,teamPoolHand,teamPoolPosition,poolShotAxis,GROUP_POOL_TRAVEL,GROUP_POOL_SECONDS} from '../../src/shared/teamPool132';
 const players=['vlad','alina','guest:kuzya','guest:yura'] as const;
 test('doubles game is deterministic and gives each team two distinct players',()=>{
  const m=makeTeamPool(players,421);assert.deepEqual(m,makeTeamPool(players,421));assert.deepEqual(m.teams,[['vlad','guest:kuzya'],['alina','guest:yura']]);assert.ok(m.shots.length>0);
@@ -33,7 +33,7 @@ test('incremental replay agrees with authoritative shot at arbitrary times, incl
 });
 test('group travel is outside active shots and only current player takes the cue',()=>{
  const m=makeTeamPool(players,7);assert.equal(teamPoolFrame(m,GROUP_POOL_TRAVEL-1).playing,false);assert.equal(teamPoolFrame(m,GROUP_POOL_SECONDS-GROUP_POOL_TRAVEL).playing,false);
- const t=GROUP_POOL_TRAVEL+.1,frame=teamPoolFrame(m,t);assert.equal(players.filter(p=>teamPoolHand(m,t,p,{x:0,z:-1.355}).reach).length,1);assert.equal(teamPoolHand(m,t,frame.shot.player,{x:0,z:-1.355}).reach,true);
+ const t=GROUP_POOL_TRAVEL+110/m.shots.length*.52,frame=teamPoolFrame(m,t);assert.equal(players.filter(p=>teamPoolHand(m,t,p,{x:0,z:-1.355}).reach).length,1);assert.equal(teamPoolHand(m,t,frame.shot.player,{x:0,z:-1.355}).reach,true);
 });
 
 import {buildVenueStation,animateVenueStation} from '../../src/game/VenueArt';
@@ -50,4 +50,8 @@ test('real scene table displays all ten simulated balls at physical coordinates'
  animateVenueStation(table,151);assert.equal(balls.filter(b=>b.visible).length,8);
 });
 
-test('group cue aims at the white ball rather than table center',()=>{const match=makeTeamPool(players,42);let elapsed=20;const span=110/match.shots.length;for(const shot of match.shots){const hand=teamPoolHand(match,elapsed+span*.1,shot.player,{x:0,z:-1.355});assert.deepEqual(hand.aim,poolWorldPoint(shot.start[0]));assert.ok(hand.reach);assert.ok(Math.hypot(hand.x,hand.z+1.355)<=.951);elapsed+=span;}});
+test('group cue aims at the white ball rather than table center',()=>{const match=makeTeamPool(players,42);let elapsed=20;const span=110/match.shots.length;for(const shot of match.shots){const hand=teamPoolHand(match,elapsed+span*.52,shot.player,{x:0,z:-1.355});assert.deepEqual(hand.aim,poolWorldPoint(shot.start[0]));assert.ok(hand.reach);const axis=poolShotAxis(shot.angle);assert.ok(Math.abs((hand.aim.x-hand.x)*axis.z-(hand.aim.z-hand.z)*axis.x)<1e-8);assert.ok(Math.hypot(hand.x-hand.body.x,hand.z-hand.body.z)<.7);elapsed+=span;}});
+
+import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
+import {floorFor,placeObstacles} from '../../src/shared/locations';
+test('all four players rotate around the table along clear paths with separation',()=>{const st=stationById('venue','venue-billiards')!,obs=placeObstacles('venue'),floor=floorFor('venue');for(const seed of [1,42,99,777]){const m=makeTeamPool(players,seed);let previous:ReturnType<typeof teamPoolPosition>[]|undefined;for(let t=20;t<=134;t+=.05){const poses=players.map(id=>teamPoolPosition(m,t,id));for(let i=0;i<4;i++){const p=poses[i],world={x:st.center.x+p.x,z:st.center.z+p.z};assert.ok(pointIsClear(world,obs,floor));for(let j=i+1;j<4;j++)assert.ok(Math.hypot(p.x-poses[j].x,p.z-poses[j].z)>.85);if(previous){const v=previous[i];assert.ok(Math.hypot(p.x-v.x,p.z-v.z)<.13);assert.ok(segmentIsClear({x:st.center.x+v.x,z:st.center.z+v.z},world,obs,floor));}}previous=poses;}}});

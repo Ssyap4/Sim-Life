@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
-import {POOL_PALM,cueBridgePose,alignHeldCue} from '../../src/game/PoolGrip132';
+import {POOL_PALM,cueBridgePose,cueHandRotation,alignHeldCue} from '../../src/game/PoolGrip132';
 test('cue is aligned from actual palm through bridge toward ball, including rotated wrists',()=>{
  for(const yaw of [0,.5,Math.PI,-Math.PI/2]){
   const root=new THREE.Group(),wrist=new THREE.Group(),cue=new THREE.Group();
@@ -21,3 +21,5 @@ test('close or far cue target keeps the shaft in the rear palm',()=>{
  const line=new THREE.Line3(cue.localToWorld(new THREE.Vector3(0,0,-.22)),cue.localToWorld(new THREE.Vector3(0,0,.8225)));
  assert.ok(line.closestPointToPoint(palm,true,new THREE.Vector3()).distanceTo(palm)<1e-8);}
 });
+
+test('bridge palm normal points downward for all shot headings',()=>{for(const yaw of [0,.5,Math.PI,-Math.PI/2]){const fingers=new THREE.Vector3(Math.sin(yaw),-.06,Math.cos(yaw)).normalize(),q=cueHandRotation(fingers,new THREE.Vector3(0,-1,0));assert.ok(new THREE.Vector3(0,-1,0).applyQuaternion(q).distanceTo(fingers)<1e-8);assert.ok(new THREE.Vector3(0,0,1).applyQuaternion(q).y<-.99);}});

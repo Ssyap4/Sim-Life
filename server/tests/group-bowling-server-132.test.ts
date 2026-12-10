@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {applySocialPlan,advanceSocialPlan} from '../../src/shared/socialPlans130';
 import {clockAt,gameMinutes} from '../../src/shared/life';
-import {guestOutings,advanceGuestOuting,applyGuestOuting,groupBowlingReady,startOutingHockey,finishOutingHockey,outingGroupBowling,outingTeamPool,groupPoolSlot,groupBowlingGuestPose,outingSeat,GROUP_BOWLING_SECONDS} from '../../src/shared/guestOutings125';
+import {guestOutings,advanceGuestOuting,applyGuestOuting,groupBowlingReady,startOutingHockey,finishOutingHockey,outingGroupBowling,outingTeamPool,groupBowlingGuestPose,outingSeat,GROUP_BOWLING_SECONDS} from '../../src/shared/guestOutings125';
 import {validGuestVisits} from '../../src/shared/guestVisits125';
 import {approachFor,stationById} from '../../src/shared/locations';
 import {planTask,evaluateTask} from '../tasks';
@@ -151,8 +151,8 @@ test('team pool requires two residents and confirms the existing table price',()
 });
 
 test('team pool guest routes reach separate unobstructed positions and return',()=>{
- const s=fourCompany('venue-billiards');assert.ok(startOutingHockey(s,'vlad',42,true,'alina'));const a=s.guestVisits!.outing!,guests=guestOutings(s),start=a.venueMatch!.startedAt,st=stationById('venue','venue-billiards')!;
- for(let t=0;t<=75;t+=.5){const poses=guests.map(g=>groupBowlingGuestPose(s,g,start+t)!);assert.ok(poses.every(p=>p&&pointIsClear(p,placeObstacles('venue'),floorFor('venue'))));if(t>=10&&t<=65)for(let i=0;i<2;i++){const slot=groupPoolSlot(i+2);assert.ok(Math.hypot(poses[i].x-st.center.x-slot.x,poses[i].z-st.center.z-slot.z)<.03);}}
+ const s=fourCompany('venue-billiards');assert.ok(startOutingHockey(s,'vlad',42,true,'alina'));const a=s.guestVisits!.outing!,guests=guestOutings(s),start=a.venueMatch!.startedAt;
+ for(let t=0;t<=75;t+=.5){const poses=guests.map(g=>groupBowlingGuestPose(s,g,start+t)!);assert.ok(poses.every(p=>p&&pointIsClear(p,placeObstacles('venue'),floorFor('venue'))));if(t>=10&&t<=67)assert.ok(Math.hypot(poses[0].x-poses[1].x,poses[0].z-poses[1].z)>.85);}
  for(const g of guests){const p=groupBowlingGuestPose(s,g,start+75)!;const target=outingSeat(g).approach;assert.ok(Math.hypot(p.x-target.x,p.z-target.z)<.03);}
  assert.equal(outingTeamPool(s),outingTeamPool(structuredClone(s)));
 });
