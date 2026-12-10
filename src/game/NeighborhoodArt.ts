@@ -153,6 +153,18 @@ function shell(lot:Lot,glass:THREE.Material,detailed:boolean){
   for(const y of [.63,1.37])residenceBox(leaf,[.76,.42,.025],[.51,y,.068],accent,'ceramic',softCube);
   residenceBox(leaf,[.035,.13,.055],[.85,.99,.096],0xe2c082,'metal');
   group.add(leaf);
+  if(detailed&&lot.contact==='vityok'){
+    // Weathered exterior: irregular faded cladding and chipped lower trim.
+    for(let i=0;i<16;i++){
+      const side=i%2?1:-1,x=side*(.91+((i*37)%13)/13*(w*.5-1.25));
+      const y=.30+Math.floor(i/4)*.16;
+      residenceBox(group,[.12+(i%3)*.10,.032+(i%2)*.021,.003],[x,y,face+.033],i%3?0xa89878:0x95836b,'ceramic');
+    }
+    for(const side of [-1,1]){
+      const x=side*w*.29;
+      for(let j=0;j<4;j++)residenceBox(group,[.16,.012,.005],[x+side*.69,1.22+j*.13,face+.10],0x8c8067,'wood');
+    }
+  }
   const canopyWidth=residentialPorchWidth(lot.contact);
   residenceBox(group,[canopyWidth,.14,1.23],[0,2.22,face+.44],roofColor,'wood',softCube);
   residenceBox(group,[canopyWidth+.07,.11,1.14],[0,.040,face+.48],trim,'ceramic',softCube);
@@ -179,7 +191,10 @@ function yardPart(root:THREE.Group,lot:Lot,entry:THREE.Group,numberMap:THREE.Mat
     for(let i=0;i<9;i++){
       const x=lot.x+side*(1.08+i*(w*.5-1.17)/8);
       const height=style==='lounge'?.86:style==='utility'?.66:.75;
-      const p=residenceBox(root,[.087,height,.095],[x,height*.5,g],i%2?trim:wall,'wood',softCube);p.rotation.z=i===3&&style==='utility'?.08:0;
+      const worn=lot.contact==='vityok';
+      const ph=height*(worn&&i%4===0?.85:1);
+      const p=residenceBox(root,[.087,ph,.095],[x,ph*.5,g],worn?[0x9b9279,0xc0ad8e,0x827a62][i%3]:i%2?trim:wall,'wood',softCube);
+      p.rotation.z=worn&&i%3===0?(i%2?.13:-.09):0;
     }
     const length=w*.5-.86;
     for(const y of [.26,.54])residenceBox(root,[length,.075,.095],[lot.x+side*(.86+length*.5),y,g],style==='lounge'?roof:accent,'wood');
@@ -199,6 +214,7 @@ function yardPart(root:THREE.Group,lot:Lot,entry:THREE.Group,numberMap:THREE.Mat
     const x=lot.x+s*(w*.29);
     residenceBox(root,[1.51,.135,.58],[x,.085,f+1.30],style==='utility'?0x9c7e62:0xbba380,'ceramic',softCube);
     for(let i=0;i<6;i++){
+      if(lot.contact==='vityok'&&i%2===0)continue;
       const tx=x+(i-2.5)*.24,tz=f+1.30+Math.sin(i*7)*.14;
       residenceRod(root,[tx,.12,tz],[tx+.013,.31,tz],.024,0x668753);
       residenceBox(root,[.15,.12,.15],[tx,.32+(i%3)*.05,tz],[accent,0xe1bb63,0xe9a999][(i+lot.number)%3],'wood',orb);

@@ -361,10 +361,21 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
         }
       }
       plant(root,0,0,.115,0x6e925c,y);
-    }else if(kind==='sideTable')lamp(root,0,y,0,.38,glow);
+    }else if(kind==='sideTable'){
+      lamp(root,-w*.19,y,-d*.12,worn?.29:.38,glow);
+      if(worn){
+        const book=box(root,[.15,.027,.12],[w*.20,y+.016,d*.17],0x746e52,'wood');book.rotation.y=.18;
+      }
+    }
     else if(kind==='coffeeTable'){
       ceramic(root,[.24,.031,.18],[-.13,y+.015,0],accent);
-      cup(root,.16,y,.07,cream);
+      cup(root,.16,y,.07,worn?0x9c9885:cream);
+      if(worn&&m.id==='living-table'){
+        // Loose old newspaper and a scratched remote stay on the tabletop.
+        const paper=box(root,[.20,.005,.14],[-w*.20,y+.003,-d*.20],0xb8b09a,'ceramic');paper.rotation.y=.18;
+        for(let i=0;i<4;i++)box(root,[.13,.002,.006],[-w*.20,y+.007,-d*.28+i*.025],0x777566,'ceramic').rotation.y=.18;
+        const remote=box(root,[.047,.018,.13],[w*.32,y+.012,-d*.24],0x4b4c43,'ceramic',softCube);remote.rotation.y=-.23;
+      }
       if(m.id==='terrace-table'&&['pergola','deck'].includes(plan.style.yard)){
         cylinder(root,.145,.16,[.04,y+.081,-.09],0x567b78);
         rod(root,[.04,y+.08,-.09],[.04,y+.29,-.09],.036,brass,'metal');
