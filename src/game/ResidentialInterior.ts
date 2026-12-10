@@ -170,14 +170,17 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
   if(kind==='sofa'||kind==='bench'){
     legs(root,w,d,.23,wood);
     soft(root,[w,.22,d],[0,.27,0],mixer(cloth,wood,.28));
-    const back=soft(root,[w*.96,.49,.19],[0,.60,-d*.40],cloth);back.rotation.x=.10;
+    const tailored=plan.contact==='kuzya'||plan.contact==='vanya';
+    const plush=plan.contact==='alisa'||plan.contact==='sonya'||plan.contact==='alinaMom';
+    const back=soft(root,[w*.96,plush?.53:.45,tailored?.15:.19],[0,plush?.62:.59,-d*.40],cloth);back.rotation.x=tailored?.05:.10;
+    if(kind==='sofa'&&tailored)box(root,[w*.91,.038,d*.83],[0,.17,0],dark,'metal',softCube);
     const places=w>=2.4?3:2;
     for(let i=0;i<places;i++){
       const x=(i-(places-1)*.5)*w*.77/places;
       soft(root,[w*.76/places,.125,d*.73],[x,SEAT-.063,.04],mixer(cloth,cream,.07));
     }
     for(const x of [-w*.438,w*.438]){
-      soft(root,[.16,.31,d*.87],[x,.515,0],cloth);
+      soft(root,[plush?.21:.14,tailored?.23:.31,d*.87],[x,tailored?.475:.515,0],cloth);
       const p=soft(root,[.30,.28,.13],[x*.74,.594,-d*.24],x>0?accent:cream);p.rotation.z=Math.sign(x)*.24;p.rotation.x=.16;
     }
     if(kind==='sofa'&&['alisa','sonya','alinaMom'].includes(plan.contact)){
@@ -208,7 +211,13 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     if(kind==='dining'){
       soft(root,[w*.60,.012,.19],[0,y+.004,0],mixer(accent,cream,.38));
       for(const x of [-w*.32,w*.32]){
-        cylinder(root,.139,.014,[x,y+.009,0],cream);cup(root,x*.67,y,.17,accent);
+        cylinder(root,.139,.014,[x,y+.009,0],cream);cup(root,x,y,-.21,accent);
+      }
+      if(['yura','vanya','alinaMom'].includes(plan.contact)){
+        for(const x of [-w*.22,w*.22]){
+          cylinder(root,.139,.014,[x,y+.009, .23],cream);
+          cup(root,x,y,.005,accent);
+        }
       }
       plant(root,0,-.018,.23,0x6e925c,y);
     }else if(kind==='sideTable')lamp(root,0,y,0,.38,glow);
@@ -223,17 +232,24 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
       }
     }else{ceramic(root,[.24,.025,.11],[0,y+.016,0],cream);plant(root,.25,0,.24,0x6e925c,y);}
   }else if(kind==='chair'){
-    legs(root,w,d,SEAT-.065,wood);
+    const metalFrame=plan.contact==='kuzya'||plan.contact==='vanya';
+    legs(root,w,d,SEAT-.065,metalFrame?dark:wood);
     soft(root,[w,.095,d],[0,SEAT-.047,0],cloth);
-    soft(root,[w*.91,.37,.10],[0,.665,-d*.41],mixer(cloth,accent,.24)).rotation.x=.10;
+    if(plan.contact==='alinaMom'||plan.contact==='vityok'){
+      for(const x of [-w*.40,w*.40])box(root,[.046,.39,.048],[x,.64,-d*.40],wood,'wood',softCube);
+      for(const y of [.65,.78])box(root,[w*.86,.062,.060],[0,y,-d*.41],wood,'wood',softCube);
+    }else{
+      soft(root,[w*.91,metalFrame?.31:.37,.10],[0,.665,-d*.41],mixer(cloth,accent,.24)).rotation.x=.10;
+      if(plan.contact==='alisa'||plan.contact==='ksyusha')soft(root,[w*.63,.022,.015],[0,.69,-d*.35],mixer(cloth,cream,.30));
+    }
   }else if(kind==='kitchen'){
-    const body=mixer(wall,wood,.30);
+    const body=plan.contact==='kuzya'?0x485153:plan.contact==='vanya'?0x737b7a:plan.contact==='alinaMom'?0xc6c0a5:plan.contact==='ksyusha'?0xb1a3b8:mixer(wall,wood,.30);
     box(root,[w-.032,COUNTER-.075,d-.032],[0,(COUNTER-.075)*.5,0],body);
     box(root,[w-.14,.13,d-.09],[0,.065,0],wood);
     for(let i=0;i<4;i++){
       const x=(i-1.5)*w/4;
       ceramic(root,[w*.235,.60,.045],[x,.469,d*.485],i%2?mixer(body,cream,.21):body);
-      const pull=box(root,[.092,.021,.025],[x,.674,d*.535],brass,'metal',softCube);pull.rotation.z=i===1?Math.PI/2:0;
+      const pull=box(root,[.092,.021,.025],[x,.674,d*.535],['kuzya','vanya'].includes(plan.contact)?metal:brass,'metal',softCube);pull.rotation.z=i===1?Math.PI/2:0;
       ceramic(root,[w*.233,.124,.043],[x,.79,d*.486],body);
     }
     const sinkX=-w*.245,sinkW=.46;
@@ -351,7 +367,18 @@ function collectMeshes(from:THREE.Group,into:THREE.Group){
     into.add(mesh);
   });
 }
-function makeFinish(resources:LocationResources,wood:number,accent:number){
+// A house has its own material language, not just a tint on the same furniture.
+const finishProfiles:Record<Plan['contact'],{tile:readonly string[];rug:number;edge:number;path:number;deck:number;weave:'stripe'|'border'|'grid'|'diamond'}>={
+  kuzya:{tile:['#565e60','#686e70','#777e7c','#626b6c'],rug:0x626e70,edge:0xb39c77,path:0x8e9796,deck:0x77614e,weave:'grid'},
+  yura:{tile:['#d4c6b6','#c6bba9','#e2d7c6','#cfc5b5'],rug:0xd9ceb6,edge:0x7d9aab,path:0xb9a68e,deck:0x9d7958,weave:'border'},
+  vityok:{tile:['#a4a094','#b2ac9b','#9c988b','#bcb7a6'],rug:0x9a9677,edge:0x695e48,path:0xb1a692,deck:0xb5aa94,weave:'stripe'},
+  vanya:{tile:['#a5adae','#b9bec0','#ced0cc','#aeb6b7'],rug:0x9a9d9a,edge:0x454e54,path:0xa0a5a4,deck:0x80614a,weave:'grid'},
+  alisa:{tile:['#ead9d1','#e6d3cc','#f1e4dc','#dfc8c0'],rug:0xe4c3b9,edge:0xb27d83,path:0xd7b8ac,deck:0xb99478,weave:'border'},
+  alinaMom:{tile:['#c9bba5','#dfd1b9','#d5c6ae','#bfb49e'],rug:0xc9c3a6,edge:0x76876b,path:0xc2b295,deck:0xb28b66,weave:'diamond'},
+  ksyusha:{tile:['#c6c2ce','#d8d1dd','#bfb9c9','#e0d9e1'],rug:0xb5a6c5,edge:0x65577b,path:0xb7afc1,deck:0x9a8180,weave:'diamond'},
+  sonya:{tile:['#d7c6b2','#c9b49c','#e4d4bf','#d3c0a9'],rug:0xcda58d,edge:0x678276,path:0xc0ad95,deck:0x94775e,weave:'stripe'},
+};
+function makeFinish(resources:LocationResources,wood:number,accent:number,profile:typeof finishProfiles[Plan['contact']]){
   const floor=painted(resources,256,256,ctx=>{
     const seed=(i:number)=>((i*97+i*i*31+29)%137)/137;
     const pick=new THREE.Color(wood);
@@ -370,9 +397,9 @@ function makeFinish(resources:LocationResources,wood:number,accent:number){
   });
   const tile=painted(resources,128,128,ctx=>{
     for(let z=0;z<4;z++)for(let x=0;x<4;x++){
-      ctx.fillStyle=['#a0a9a0','#b3bab0','#c3c6b7','#d1d0bb'][(x+z*3)%4];
+      ctx.fillStyle=profile.tile[(x+z*3)%4];
       ctx.fillRect(x*32,z*32,31,31);
-      ctx.strokeStyle='#e2ddcb';ctx.strokeRect(x*32+.5,z*32+.5,30,30);
+      ctx.strokeStyle='#ffffff32';ctx.strokeRect(x*32+.5,z*32+.5,30,30);
     }
   });
   const shadow=painted(resources,64,64,ctx=>{
@@ -399,6 +426,7 @@ function paving(root:THREE.Group,material:THREE.Material,x:number,z:number,w:num
 function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinish>){
   const boundary=new THREE.Group(),slab=new THREE.Group(),wallBase=new THREE.Group(),pergola=new THREE.Group();
   const [wall,wood,cloth,accent]=plan.style.inside;
+  const profile=finishProfiles[plan.contact];
   const {width:w,depth:d,front}=plan;
   root.add(boundary,slab,wallBase,pergola);
   box(slab,[w+.04,.29,d+.10],[0,-.153,0],0xb1a087,'ceramic');
@@ -410,12 +438,26 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
   }
   for(const room of [plan.rooms.living,plan.rooms.bedroom,plan.rooms.studio]){
     const x=(room.minX+room.maxX)/2,z=(room.minZ+room.maxZ)/2;
-    const width=(room.maxX-room.minX)*.77,depth=Math.min(2.64,(room.maxZ-room.minZ)*.67);
-    soft(slab,[width,.014,depth],[x,.011,z],mixer(accent,cream,.48));
-    for(const s of [-1,1])for(let i=0;i<3;i++)
-      soft(slab,[width-.18,.012,.019],[x,.019,z+s*(depth/2-.12-i*.066)],i===0?wood:mixer(cloth,cream,.43));
+    const width=(room.maxX-room.minX)*(room.id==='studio'?.68:.79),depth=Math.min(2.64,(room.maxZ-room.minZ)*(room.id==='bedroom'?.60:.71));
+    const rug=room.id==='bedroom'?mixer(profile.rug,cream,.22):profile.rug;
+    soft(slab,[width,.014,depth],[x,.011,z],rug);
+    for(const s of [-1,1]){
+      soft(slab,[width-.10,.009,.038],[x,.022,z+s*(depth/2-.10)],profile.edge);
+      soft(slab,[.038,.009,depth-.20],[x+s*(width/2-.10),.022,z],profile.edge);
+      if(profile.weave==='border')soft(slab,[width-.30,.008,.024],[x,.023,z+s*(depth/2-.21)],mixer(profile.edge,cream,.45));
+    }
+    if(profile.weave==='stripe'||profile.weave==='grid'){
+      for(let i=1;i<7;i++)soft(slab,[width-.26,.006,.026],[x,.023,z-depth/2+i*depth/7],mixer(profile.edge,rug,.40));
+      if(profile.weave==='grid')for(let i=1;i<6;i++)soft(slab,[.022,.006,depth-.26],[x-width/2+i*width/6,.024,z],mixer(profile.edge,rug,.58));
+    }else if(profile.weave==='diamond'){
+      for(let i=-1;i<=1;i++){
+        const motif=box(slab,[.32,.006,.32],[x+i*width*.21,.023,z],mixer(profile.edge,rug,.23),'fabric');
+        motif.rotation.y=Math.PI/4;
+        const center=box(slab,[.14,.005,.14],[x+i*width*.21,.027,z],cream,'fabric');center.rotation.y=Math.PI/4;
+      }
+    }
   }
-  for(let i=0;i<7;i++)ceramic(slab,[1.31,.026,.441],[plan.entryX,.008,front+.60+i*.53],i%2?0xc5b39a:0xdfccb0);
+  for(let i=0;i<7;i++)ceramic(slab,[1.31,.026,.441],[plan.entryX,.008,front+.60+i*.53],i%2?profile.path:mixer(profile.path,cream,.24));
   const { yard }=plan.rooms;
   for(const sign of [-1,1]){
     const y=yard.maxZ-.15,x=sign*(w/2+.04);
@@ -430,7 +472,8 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
     plant(boundary,s*(w*.46),front+3.89,.59,0x78965c);
   }
   const bx=plan.items.find(m=>m.id==='terrace-bench')!.x;
-  box(boundary,[3.31,.05,2.42],[bx,.004,front+1.85],plan.style.yard==='utility'?0xbeb29a:wood,'wood',softCube);
+  box(boundary,[3.31,.05,2.42],[bx,.004,front+1.85],profile.deck,'wood',softCube);
+  if(plan.style.yard!=='utility')for(let i=0;i<8;i++)box(boundary,[3.12,.009,.018],[bx,.033,front+.80+i*.30],mixer(profile.deck,dark,.24),'wood');
   const posts=residentialDeckPosts(plan);
   if(posts.length){
     for(const {x,z} of posts)box(boundary,[.102,2.12,.103],[x,1.06,z],wood);
@@ -491,14 +534,14 @@ function architecture(root:THREE.Group,plan:Plan,mat:ReturnType<typeof makeFinis
 export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace,resources:LocationResources){
   const plan=residentialPlan(place),[,wood,,accent]=plan.style.inside;
   const stage=new THREE.Group();root.add(stage);
-  const mat=makeFinish(resources,wood,accent);
+  const mat=makeFinish(resources,wood,accent,finishProfiles[plan.contact]);
   const {walls,pergola}=architecture(stage,plan,mat);
   const staging=new THREE.Group(),fittings=new THREE.Group(),ceiling=new THREE.Group();
   stage.add(ceiling);
   for(const item of plan.items)furnish(staging,plan,item,mat.glow,mat.glass);
   for(const room of [plan.rooms.living,plan.rooms.kitchen,plan.rooms.bedroom,plan.rooms.bath,plan.rooms.studio,plan.rooms.hall]){
     const x=(room.minX+room.maxX)/2,z=(room.minZ+room.maxZ)/2;
-    const fixture=new THREE.Mesh(drum,mat.glow);fixture.scale.set(.37,.081,.37);fixture.position.set(x,2.46,z);ceiling.add(fixture);
+    const fixture=new THREE.Mesh(['kuzya','vanya'].includes(plan.contact)?cube:drum,mat.glow);fixture.scale.set(plan.contact==='vanya'?.65:.37,.081,plan.contact==='vanya'?.19:.37);fixture.position.set(x,2.46,z);ceiling.add(fixture);
     cylinder(ceiling,.43,.042,[x,2.514,z],brass);
   }
   batchRigidParts(ceiling,true);freezeLocalTransforms(ceiling);

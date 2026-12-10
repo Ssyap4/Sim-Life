@@ -1,0 +1,62 @@
+name: Stage 134 residential cloud QA
+on:
+  push:
+    branches: [feat/residential-homes-134]
+    paths:
+      - 'src/game/ResidentialInterior.ts'
+      - 'src/shared/residentialHomes.ts'
+      - 'server/tests/residential-134.test.ts'
+      - 'scripts/qa-residential-134.mjs'
+      - '.github/workflows/qa-residential-134.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: |
+          set -o pipefail
+          node --import tsx --test server/tests/residential-134.test.ts server/tests/neighborhood-018.test.ts server/tests/street-life-132.test.ts server/tests/townscape-131.test.ts server/tests/locations.test.ts 2>&1 | tee /tmp/residential-tests.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: residential-tests
+          path: /tmp/residential-tests.log
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        contact: [kuzya, yura, vityok, vanya, alisa, alinaMom, ksyusha, sonya]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/qa-residential-134.mjs
+        env:
+          RES_CONTACTS: ${{ matrix.contact }}
+          RES_FRAMES: full
+          RES_STREET: '1'
+          QA_OUT: /tmp/residential-134
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: residential-${{ matrix.contact }}
+          path: /tmp/residential-134
+          if-no-files-found: warn
