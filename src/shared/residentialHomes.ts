@@ -197,11 +197,21 @@ function buildPlan(contact:CloseContactId) {
     socket('dining-'+index,chair,0,0,RESIDENTIAL_SEAT_HEIGHT,['sit','eat','talk','coffee','tea'],
       sideOfSeat,approach==='behind'?-.585:0);
   }
-  for(const [index,end] of [-1,1].entries())
+  const familyTable=contact==='yura'||contact==='vanya'||contact==='alinaMom';
+  const crossTable=contact==='alisa'||contact==='ksyusha';
+  if(contact!=='sonya')for(const [index,end] of [-1,1].entries())
     diningChair(index+1,itemPoint(table,end*(table.w/2+.30),0),table,'aisle');
-  const seatSide=style.open||contact==='yura'?side:-side;
-  for(const [index,dz] of [-.29,.29].entries())
-    diningChair(index+3,{x:tableX+seatSide*(table.d/2+.27),z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
+  if(familyTable||contact==='sonya'){
+    for(const [i,dz] of [-.33,.33].entries())for(const [j,end] of [-1,1].entries())
+      diningChair((familyTable?3:1)+i*2+j,{x:tableX+end*(table.d/2+.27),z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
+  }else if(crossTable){
+    for(const [i,end] of [-1,1].entries())
+      diningChair(i+3,{x:tableX+end*(table.d/2+.27),z:tableZ},table,'behind');
+  }else{
+    // Compact closed kitchens keep the additional pair on the clear side.
+    for(const [i,dz] of [-.29,.29].entries())
+      diningChair(i+3,{x:tableX-side*(table.d/2+.27),z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
+  }
   kitchen.point={x:ko+side*1.27,z:front-2.03};
 
   const bedroom=rooms.bedroom,bx=(bedroom.minX+bedroom.maxX)*.5;

@@ -47,10 +47,23 @@ test('eight existing contacts have unique places, roofs, plots and stable socket
       assert.ok(g.maxX<=b.minX||g.minX>=b.maxX||g.maxZ<=b.minZ||g.minZ>=b.maxZ,place+' clear garden furniture');
     }
     const sockets=plan.sockets.filter(s=>s.id.startsWith('dining-'));
-    assert.equal(sockets.length,4);
+    assert.equal(sockets.length,['yura','vanya','alinaMom'].includes(plan.contact)?6:4,place+' dining capacity');
     assert.equal(plan.sockets.filter(s=>s.room==='yard'&&s.action.includes('sit')).length,4,place+' four terrace seats');
     assert.ok(plan.sockets.filter(s=>s.room==='living'&&s.action.includes('sit')).length>=4,place+' four living seats');
     const table=plan.items.find(i=>i.kind==='dining')!;
+    const chairs=plan.items.filter(i=>i.id.startsWith('dining-chair-'));
+    for(const chair of chairs){
+      const a=itemBounds(chair,0);
+      for(const other of plan.items.filter(m=>m.room==='kitchen'&&m!==chair)){
+        const b=itemBounds(other,0);
+        assert.ok(a.maxX<=b.minX+.005||a.minX>=b.maxX-.005||a.maxZ<=b.minZ+.005||a.minZ>=b.maxZ-.005,place+'/'+chair.id+' clear of '+other.id);
+      }
+    }
+    for(const room of ['living','yard','kitchen']){
+      const seats=plan.sockets.filter(s=>s.room===room&&s.action.includes('sit'));
+      for(let i=0;i<seats.length;i++)for(let j=i+1;j<seats.length;j++)
+        assert.ok(Math.hypot(seats[i].position.x-seats[j].position.x,seats[i].position.z-seats[j].position.z)>=.50,place+'/'+room+' independent seated space');
+    }
     for(const seat of sockets){
       const chair=plan.items.find(i=>i.id===seat.item)!;
       const towards=(table.x-chair.x)*Math.sin(chair.yaw)+(table.z-chair.z)*Math.cos(chair.yaw);

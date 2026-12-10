@@ -291,17 +291,24 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
     if(kind==='dining'){
       if(profile.dining==='farmhouse'||profile.dining==='trestle'||profile.dining==='capsule')
         soft(root,[w*.45,.012,.16],[0,y+.004,0],mixer(accent,cream,.38));
-      // Settings follow the actual four seats, expressed in table-local axes.
-      for(const end of [-1,1]){
-        cylinder(root,.075,.014,[end*w*.32,y+.009,0],cream);
-        cup(root,end*w*.25,y,-d*.20,accent);
+      // Derive every setting from the authored chair, including six-person
+      // tables and opposing-side seating. Keep cups away from plate centres.
+      const sin=Math.sin(m.yaw),cos=Math.cos(m.yaw);
+      for(const chair of plan.items.filter(item=>item.room==='kitchen'&&item.id.startsWith('dining-chair-'))){
+        const dx=chair.x-m.x,dz=chair.z-m.z;
+        const x=dx*cos-dz*sin,z=dx*sin+dz*cos;
+        if(Math.abs(x)>w/2){
+          const end=Math.sign(x);
+          cylinder(root,.075,.014,[end*w*.34,y+.009,0],cream);
+          cup(root,end*w*.29,y,-d*.22,accent);
+        }else{
+          const edge=Math.sign(z);
+          const cx=Math.max(-w*.26,Math.min(w*.26,x));
+          cylinder(root,.075,.014,[cx,y+.009,edge*d*.30],cream);
+          cup(root,cx+.085,y,edge*d*.115,accent);
+        }
       }
-      const settingSide=plan.style.open||plan.contact==='yura'?1:-1;
-      for(const x of [-w*.18,w*.18]){
-        cylinder(root,.075,.014,[x,y+.009,settingSide*d*.27],cream);
-        cup(root,x,y,settingSide*d*.05,accent);
-      }
-      plant(root,0,-d*.23,.16,0x6e925c,y);
+      plant(root,0,0,.115,0x6e925c,y);
     }else if(kind==='sideTable')lamp(root,0,y,0,.38,glow);
     else if(kind==='coffeeTable'){
       ceramic(root,[.24,.031,.18],[-.13,y+.015,0],accent);
