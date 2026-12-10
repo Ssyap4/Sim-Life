@@ -155,6 +155,13 @@ export class SimbaRig {
       // The skeletal cat uses actual IK targets for every new gesture.
       pawY+=(performance?.pawY[index]??0)-(performance?.y??0)+(performance?.flight??0);
       pawZ+=performance?.pawZ[index]??0;
+      // Follow the moving cheek in bone space, not a fixed arbitrary lift.
+      if(index===0&&performance&&performance.groomContact>0){
+        this.head.localToWorld(this.scratchTarget.set(-.075,-.075,.095));
+        limb.hip.parent!.worldToLocal(this.scratchTarget).sub(limb.hip.position);
+        pawY=THREE.MathUtils.lerp(pawY,this.scratchTarget.y,performance.groomContact);
+        pawZ=THREE.MathUtils.lerp(pawZ,this.scratchTarget.z,performance.groomContact);
+      }
       plantPaw(limb,pawY,pawZ,
         (lift*.8-wash*.52-(limb.front?.60*reach:0))*(1-settle)+(performance?.pawPitch[index]??0)*.35);
       // Opposite fore/knee folds create a recognizable cat loaf silhouette.

@@ -3148,8 +3148,8 @@ export class World {
       const body = neighbor.bodyPosition(this.otherBody);
       bodies.push({ position: { x: body.x, z: body.z }, clearance: RESIDENT_CLEARANCE, person:true, moving:neighbor.isWalking() });
     }
-    // Simba is pass-through for people, including ordinary movement.
-    // Verdell retains his existing avoidance outside gated tasks.
+    // Both pets are pass-through for people, including ordinary movement.
+    // Static furniture and walls still constrain pet routes.
     if (this.place === 'home'&&!this.gatedWalks.has(role)) for (const id of RESIDENT_BLOCKING_PETS) {
       const pet = this.pets[id].root;
       if (pet.visible && this.pets[id].isGroundTrafficBody()) bodies.push({
@@ -4608,11 +4608,11 @@ export class World {
           if(path)pet.yieldDoorway(path);
         }
       }
-      // The remaining pet still needs human collision avoidance while its
+      // Keep Simba soft avoidance while the dog stays pass-through and its
       // companion is walking, at the groomer or visiting the vet.
       if(!dog.root.visible||!cat.root.visible){
         dog.watchCompanion(cat.root.position,false);cat.watchCompanion(dog.root.position,false);
-        if(dog.root.visible)dog.update(dt,this.dogTravel,pace,{...geometry,blockers:people});
+        if(dog.root.visible)dog.update(dt,this.dogTravel,pace,{...geometry,blockers:[]});
         if(cat.root.visible)cat.update(dt,0,0,{...geometry,blockers:people});
       }else{
       // A rare mutual acknowledgment, only if both are free and have a
@@ -4624,10 +4624,10 @@ export class World {
       if(near&&clear&&dog.canGreetCompanion()&&cat.canGreetCompanion()){
         dog.greetCompanion(cat.root.position);cat.greetCompanion(dog.root.position);
       }
-      // The dog and cat use the *visible* coordinates of each other, plus
-      // the people nearby, rather than waiting for the next server snapshot.
+      // Both pets use the visible coordinates of each other; Simba also avoids
+      // nearby residents, rather than waiting for the next server snapshot.
       dog.update(dt, this.dogTravel, pace, {
-        ...geometry, blockers: [cat.root.position, ...people], otherPet: cat.root.position,
+        ...geometry, blockers: [cat.root.position], otherPet: cat.root.position,
       });
       cat.update(dt, 0, 0, {
         ...geometry, blockers: [dog.root.position, ...people], otherPet: dog.root.position,
@@ -4635,8 +4635,8 @@ export class World {
       let dogPosition: Point = { x: dog.root.position.x, z: dog.root.position.z };
       let catPosition: Point = { x: cat.root.position.x, z: cat.root.position.z };
       // Pets separate from one another only. We intentionally do NOT move
-      // an idle pet when a human comes near: Simba is pass-through and
-      // Verdell keeps his normal clearance. This prevents shoving animals
+      // an idle pet when a human comes near: both pets are pass-through and
+      // pet-to-pet clearance remains. This prevents shoving animals
       // across the yard, away from bowls, or out of an intended routine.
       [dogPosition, catPosition] = separatePetBodies(
         dogPosition, catPosition, geometry.obstacles, geometry.floor);

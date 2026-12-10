@@ -184,15 +184,15 @@ test('071 a lone home pet avoids people even when its companion is away',()=>{
  }
 });
 
-test('Simba is never included in resident blockers, Verdell retains clearance',()=>{
- const pets={simba:{x:0,z:0},verdell:{x:3,z:3}};
+test('Neither pet blocks resident movement, including a dog in the doorway',()=>{
+ const pets={simba:{x:-.4,z:0},verdell:{x:.4,z:0}};
  const bodies=RESIDENT_BLOCKING_PETS.map(id=>({position:pets[id],clearance:PET_PERSON_CLEARANCE}));
- assert.deepEqual(RESIDENT_BLOCKING_PETS,['verdell']);
- const actor=new Actor('vlad',[-1,0]);let arrived=0,closest=Infinity;
+ assert.deepEqual(RESIDENT_BLOCKING_PETS,[]);
+ const actor=new Actor('vlad',[-1,0]);let arrived=0,closest=Infinity,closestDog=Infinity;
  actor.walkPath([new Vector3(1,0,0)],()=>arrived++);
  for(let i=0;i<240&&!arrived;i++){
   actor.update(1/60,(from,target)=>residentStepAroundBodies(from,target,bodies,empty,area));
-  closest=Math.min(closest,petGap(actor.root.position,pets.simba));
+  closest=Math.min(closest,petGap(actor.root.position,pets.simba));closestDog=Math.min(closestDog,petGap(actor.root.position,pets.verdell));
  }
- assert.equal(arrived,1);assert.ok(closest<.06);
+ assert.equal(arrived,1);assert.ok(closest<.06);assert.ok(closestDog<.06);
 });

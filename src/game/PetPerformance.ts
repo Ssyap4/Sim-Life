@@ -6,26 +6,64 @@ import type {PetId} from '../shared/pets';
  * or world events. Four legs are ordered FL, HL, FR, HR. */
 export type PetPerformance={
  y:number;z:number;pitch:number;roll:number;flight:number;headPitch:number;headYaw:number;headRoll:number;
- headDrop:number;jaw:number;spine:number;tail:number;ear:number;eye:number;
+ headDrop:number;jaw:number;spine:number;tail:number;ear:number;eye:number;groomContact:number;
  pawY:number[];pawZ:number[];pawPitch:number[];knee:number[];
 };
 export const newPetPerformance=():PetPerformance=>({
- y:0,z:0,pitch:0,roll:0,flight:0,headPitch:0,headYaw:0,headRoll:0,headDrop:0,jaw:0,spine:0,tail:0,ear:0,eye:0,
+ y:0,z:0,pitch:0,roll:0,flight:0,headPitch:0,headYaw:0,headRoll:0,headDrop:0,jaw:0,spine:0,tail:0,ear:0,eye:0,groomContact:0,
  pawY:[0,0,0,0],pawZ:[0,0,0,0],pawPitch:[0,0,0,0],knee:[0,0,0,0],
 });
 export const PET_PERFORMANCES={
- verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap'],
- simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw'],
+ verdell:['shake','yawn','sitLook','backStretch','earScratch','pawLick','downRest','sniffSweep','lookBack','dogBounce','headTilt','pawOffer','dogPrance','scentCheck','dogPlayTap','dogDig','dogRearStretch'],
+ simba:['yawn','faceWash','arch','knead','stalk','earScratch','lookBack','sideStretch','pawLick','catBound','catBat','catListen','catLoaf','catReach','catPlayPaw','catChinRub','catRearStretch'],
 } as const satisfies Record<PetId,readonly PetIdleGesture[]>;
 const ease=(t:number,a:number,b:number)=>MathUtils.smoothstep(t,a,b);
 const window=(t:number,a:number,b:number,c:number,d:number)=>ease(t,a,b)*(1-ease(t,c,d));
 export function samplePetPerformance(p:PetPerformance,id:PetId,gesture:PetIdleGesture|null,t:number,w:number):PetPerformance{
- p.y=p.z=p.pitch=p.roll=p.flight=p.headPitch=p.headYaw=p.headRoll=p.headDrop=p.jaw=p.spine=p.tail=p.ear=p.eye=0;
+ p.y=p.z=p.pitch=p.roll=p.flight=p.headPitch=p.headYaw=p.headRoll=p.headDrop=p.jaw=p.spine=p.tail=p.ear=p.eye=p.groomContact=0;
  p.pawY.fill(0);p.pawZ.fill(0);p.pawPitch.fill(0);p.knee.fill(0);
  if(!gesture||w<=0)return p;
  const dog=id==='verdell',beat=Math.sin(t*7),front=[0,2],hind=[1,3];
  const fold=(legs:number[],v:number)=>{for(const i of legs){p.pawY[i]+=v*.11;p.knee[i]+=v*.58;p.pawPitch[i]-=v*.38;}};
  switch(gesture){
+ case 'dogDig': {
+  // Brace the hind legs, lower the shoulders, then alternate quick front scrapes.
+  const a=window(t,.12,.58,2.38,3.10)*w;
+  const dig=window(t,.55,.72,2.15,2.40);
+  p.y=-.078*a;p.pitch=.23*a;p.headPitch=.38*a;p.headDrop=.075*a;
+  for(const i of front){
+   const phase=t*12+(i===2?Math.PI:0);
+   const lift=Math.max(0,Math.sin(phase));
+   p.pawY[i]=a*dig*.085*lift;
+   p.pawZ[i]=a*(.06+.10*dig*Math.cos(phase));
+   p.pawPitch[i]=-.48*a*dig*lift;
+   p.knee[i]=.28*a*dig*lift;
+  }
+  p.tail=.34*a*Math.sin(t*9);break;
+ }
+ case 'dogRearStretch':case 'catRearStretch': {
+  // One hind leg reaches back, then returns before the opposite leg stretches.
+  const a=window(t,.15,.55,2.65,3.13)*w;
+  const left=window(t,.40,.85,1.30,1.60)*a;
+  const right=window(t,1.50,1.90,2.34,2.66)*a;
+  p.pitch=-.09*a;p.headPitch=-.11*a;p.spine=.10*a;
+  p.roll=.045*(left-right);
+  for(const [i,k] of [[1,left],[3,right]] as const){
+   p.pawZ[i]=-(dog?.16:.20)*k;p.pawY[i]=.035*k;
+   p.pawPitch[i]=.32*k;p.knee[i]=-.18*k;
+  }
+  p.tail=.14*a*Math.sin(t*3);break;
+ }
+ case 'catChinRub': {
+  // Grooming sequence: lift paw to cheek, brush under chin, lower and repeat.
+  const a=window(t,.20,.63,2.38,3.10)*w;
+  const rub=window(t,.63,.90,1.20,1.45)+window(t,1.48,1.77,2.05,2.32);
+  p.y=-.055*a;p.headPitch=.27*a+.12*a*rub;p.headDrop=.075*a;
+  p.headYaw=-.22*a;p.headRoll=.18*a*rub;p.eye=.65*a*rub;
+  p.groomContact=a*(.65+.35*rub);p.pawY[0]=.19*a;p.pawZ[0]=.14*a;
+  p.pawPitch[0]=-.75*a;p.knee[0]=.45*a;
+  p.tail=.14*a*Math.sin(t*3);break;
+ }
  case 'dogPlayTap':{
   const a=window(t,.08,.42,2.4,3.10)*w,k=Math.max(0,Math.sin(t*7));
   p.y=-.018*a;p.pitch=.05*a;p.headPitch=.14*a;p.headRoll=.10*a;

@@ -7,8 +7,8 @@ import {
 // Both pet bodies are a little wider than their feet.
 export const PET_PET_CLEARANCE = .82;
 export const PET_PERSON_CLEARANCE = .68;
-// Simba remains a fully interactive pet, but never obstructs a resident's route.
-export const RESIDENT_BLOCKING_PETS = ['verdell'] as const;
+// Both pets are interactive but never obstruct a human's route.
+export const RESIDENT_BLOCKING_PETS: readonly ('verdell'|'simba')[] = Object.freeze([]);
 const PET_TURNS=[-.35,-.7,-1.1,-1.55,-2.0,-2.6,Math.PI,.35,.7,1.1,1.55,2.0,2.6];
 
 export function petGap(a: FloorPoint, b: FloorPoint): number {
