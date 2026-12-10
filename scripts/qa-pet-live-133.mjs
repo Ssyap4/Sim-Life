@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path';
 import {chromium} from 'playwright';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
+import {stationById,approachFor} from '../src/shared/locations.ts';
 import {homeToysFor,homeToyApproach,PET_IDS} from '../src/shared/pets.ts';
 import {applyGuestVisit,advanceGuestVisits} from '../src/shared/guestVisits125.ts';
 import {resortTogetherTrip,lakeTogetherTrip,applyWorld} from '../server/locations.ts';
@@ -20,7 +21,7 @@ const mode=process.env.QA_PLACE??'home',errors=[],metrics={};
 let server,dir,page;
 try{
  let s=initialState();s.money=100000;s.autonomy={vlad:'off',alina:'off'};
- s.clock=clockAt(mode==='sea'?18*8:mode==='resort'?22*10:780);
+ s.clock=clockAt(mode==='sea'?18*44:mode==='resort'?22*34:780);
  for(const p of Object.values(s.pets))Object.assign(p,{satiety:95,energy:95,happiness:95,bladder:98,bond:80});
  if(mode==='home'){
   const v=applyGuestVisit(s,'vlad',{type:'guest_invite',contact:'kuzya'});assert.ok(v.ok);s=v.state;
@@ -40,6 +41,9 @@ try{
   const trip=snowTrip(s,'vlad',Object.keys(SNOW_PASSES)[0],true,false);assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
  }else if(mode==='park'){
   const trip=applyWorld(s,'vlad',{type:'travel',place:'park',dog:true});assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
+  // Server boot releases a saved leash outside the lake. Start at the actual
+  // dog station approach so the normal authenticated leash command succeeds.
+  Object.assign(s.characters.vlad,approachFor(stationById('park','park-dog'),'vlad'),{pose:'idle'});
  }else if(mode==='lake'){
   const trip=lakeTogetherTrip(s,'vlad','night',true);assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
  }else throw Error('Unknown mode '+mode);
@@ -58,7 +62,9 @@ try{
  await page.waitForFunction(place=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place===place,place,{timeout:60000});
  if(mode==='park'){
   await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'dog_leash'})));
-  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.dogWalker==='vlad'),undefined,{timeout:30000});
+  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.dogWalker==='vlad'||p.type==='error'),undefined,{timeout:30000});
+  const result=await page.evaluate(()=>window.__qaPackets.filter(p=>p.type==='error'||p.type==='snapshot'&&p.state.world.dogWalker==='vlad').at(-1));
+  assert.equal(result?.type,'snapshot',JSON.stringify(result));
  }
  const pets=mode==='park'||mode==='lake'?['verdell']:PET_IDS;
  await page.waitForFunction(count=>Object.values(JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets||{}).filter(x=>x.visible).length===count,pets.length,{timeout:60000});

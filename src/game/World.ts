@@ -1123,7 +1123,9 @@ export class World {
     const heldAngle=heldView?new THREE.Vector3(heldYard?.95:.42,heldSeated?.62:.36,heldYard?.24:1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const remoteRestAngle=!person&&this.remote&&['sleep','event'].includes(this.pets[subject].audioMotion().routine??'')
       ?new THREE.Vector3(.55,2.1,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
-    const angle = remoteRestAngle??heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
+    const homeToyAngle=!person&&this.place==='home'&&subject==='simba'&&this.pets[subject].audioMotion().routine==='toy'
+      ?new THREE.Vector3(.55,1.45,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
+    const angle = homeToyAngle??remoteRestAngle??heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
       ? new THREE.Vector3(
           perch.approach.x-perch.surface.x,.65,
           perch.approach.z-perch.surface.z)

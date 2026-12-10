@@ -59,3 +59,24 @@ jobs:
           name: pet133-${{ matrix.place }}
           path: /tmp/pet133-live
           if-no-files-found: warn
+
+  guest-care:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/qa-mom-dog-125.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pet133-guest-care
+          path: /tmp/simourhome-125-contacts
+          if-no-files-found: warn
