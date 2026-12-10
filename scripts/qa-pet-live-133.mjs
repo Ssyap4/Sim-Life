@@ -47,6 +47,7 @@ try{
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
  page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
  page.on('pageerror',e=>errors.push(e.message));
+ await page.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);window.__qaSocket=this;this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
  page.on('console',m=>{if(m.type()==='error'&&/Shader Error|GL_INVALID_OPERATION|THREE.WebGLProgram/i.test(m.text()))errors.push(m.text())});
  await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&petMotionQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
  await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
@@ -55,6 +56,10 @@ try{
  const place=mode==='sea'?'sea-breeze':mode==='snow'?'snow-valley':mode;
  const canvas=page.locator('#game-canvas');
  await page.waitForFunction(place=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place===place,place,{timeout:60000});
+ if(mode==='park'){
+  await page.evaluate(()=>window.__qaSocket.send(JSON.stringify({type:'dog_leash'})));
+  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='snapshot'&&p.state.world.dogWalker==='vlad'),undefined,{timeout:30000});
+ }
  const pets=mode==='park'||mode==='lake'?['verdell']:PET_IDS;
  await page.waitForFunction(count=>Object.values(JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets||{}).filter(x=>x.visible).length===count,pets.length,{timeout:60000});
  async function shot(name){
@@ -70,10 +75,18 @@ try{
 
   await page.waitForFunction(pet=>{const el=document.querySelector('#game-canvas'),p=JSON.parse(el.dataset.yardQA||'{}').pets?.[pet],c=JSON.parse(el.dataset.cameraPose||'{}');return p&&!p.motion.walking&&p.motion.settled>1.3&&!c.moving},pet,{timeout:90000});
   for(let j=0;j<3;j++){await shot(pet+'-'+j);await page.waitForTimeout(1000);}
+  if(mode==='park'||mode==='lake'){
+   await page.waitForFunction(()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.verdell;return p?.performance?.gesture&&p.performance.time>.15&&!p.motion.walking},undefined,{timeout:45000});
+   await shot('outdoor-gesture');
+  }
   const inspection=metrics[pet+'-0'].inspection;assert.ok(inspection?.subject===pet&&inspection.faceClear,JSON.stringify(inspection));
   await page.locator('#showcase-return').tap();
  }
  assert.deepEqual(errors,[]);console.log('LIVE PASS',mode);
+}catch(e){
+ if(page){await page.screenshot({path:join(out,'failure.jpg'),type:'jpeg',quality:90}).catch(()=>{});
+  metrics.failure=await page.locator('#game-canvas').evaluate(el=>({yard:JSON.parse(el.dataset.yardQA||'{}'),camera:JSON.parse(el.dataset.cameraPose||'{}')})).catch(()=>null);}
+ throw e;
 }finally{
  if(page&&errors.length)await page.screenshot({path:join(out,'error.jpg')}).catch(()=>{});
  if(page)writeFileSync(join(out,'metrics.json'),JSON.stringify({metrics,errors},null,2));
