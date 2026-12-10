@@ -50,7 +50,7 @@ test('real scene table displays all ten simulated balls at physical coordinates'
  animateVenueStation(table,151);assert.equal(balls.filter(b=>b.visible).length,8);
 });
 
-test('group cue aims at the white ball rather than table center',()=>{const match=makeTeamPool(players,42);let elapsed=20;const span=110/match.shots.length;for(const shot of match.shots){const hand=teamPoolHand(match,elapsed+span*.52,shot.player,{x:0,z:-1.355});assert.deepEqual(hand.aim,poolWorldPoint(shot.start[0]));assert.ok(hand.reach);const axis=poolShotAxis(shot.angle);assert.ok(Math.abs((hand.aim.x-hand.x)*axis.z-(hand.aim.z-hand.z)*axis.x)<1e-8);assert.ok(Math.hypot(hand.x-hand.body.x,hand.z-hand.body.z)<.7);elapsed+=span;}});
+test('group cue aims at the white ball rather than table center',()=>{const match=makeTeamPool(players,42);let elapsed=20;const span=110/match.shots.length;for(const shot of match.shots){const hand=teamPoolHand(match,elapsed+span*.52,shot.player,{x:0,z:-1.355});assert.deepEqual(hand.aim,poolWorldPoint(shot.start[0]));assert.ok(hand.reach);const axis=poolShotAxis(shot.angle);assert.ok(Math.abs((hand.aim.x-hand.x)*axis.z-(hand.aim.z-hand.z)*axis.x)<1e-8);assert.ok(Math.hypot(hand.x-hand.body.x,hand.z-hand.body.z)<.7);const lateral=(hand.aim.x-hand.body.x)*axis.z-(hand.aim.z-hand.body.z)*axis.x;assert.ok(Math.abs(lateral-.42)<1e-8,'cue line must be beside the torso');elapsed+=span;}});
 
 import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {floorFor,placeObstacles} from '../../src/shared/locations';

@@ -1770,7 +1770,7 @@ export class Actor {
         }
         case 'venueCue':
         case 'billiards': {
-          if(this.venueFrame?.groupHand&&!this.venueFrame.groupHand.reach){lean=.025;gaze=.14;leftY=rightY=-.56;leftZ=rightZ=.025;break;}lean=this.venueFrame?.groupHand?.aim?.72:.38+.10*Math.sin(a*1.5);if(this.venueFrame?.groupHand?.aim)crouch=.12;gaze=.28;leftY=-.39;leftZ=.53;rightY=-.42+.08*Math.sin(a*3);rightZ=.30;break;
+          if(this.venueFrame?.groupHand&&!this.venueFrame.groupHand.reach){lean=.025;gaze=.14;leftY=rightY=-.56;leftZ=rightZ=.025;break;}lean=this.venueFrame?.groupHand?.aim?.80:.38+.10*Math.sin(a*1.5);if(this.venueFrame?.groupHand?.aim)crouch=.075;gaze=.28;leftY=-.39;leftZ=.53;rightY=-.42+.08*Math.sin(a*3);rightZ=.30;break;
         }
         case 'chess': {
           const reach=Math.max(0,Math.sin(a*1.4));
