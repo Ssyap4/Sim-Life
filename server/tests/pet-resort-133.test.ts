@@ -24,6 +24,15 @@ test('all resort cues are real supported species gestures and all destinations h
   for(const stop of SEA_PET_STOPS[id])if(stop.gesture)assert.ok(valid.includes(stop.gesture),stop.gesture);
   assert.equal(SNOW_PET_GESTURES[id].length,SNOW_PET_IDLE[id].length);
   for(const cue of SNOW_PET_GESTURES[id])assert.ok(valid.includes(cue),cue);
+  const snowBlocks=placeObstacles('snow-valley'),snowFloor=floorFor('snow-valley');
+  let winterStart=nearestClearPoint(SNOW_PETS[id].bed,snowBlocks,snowFloor)!;
+  assert.ok(winterStart);
+  for(const point of SNOW_PET_IDLE[id]){
+   const goal=nearestClearPoint(point,snowBlocks,snowFloor);
+   assert.ok(goal);
+   assert.ok(findRoute(winterStart,goal,snowBlocks,snowFloor),JSON.stringify({id,point}));
+   winterStart=goal;
+  }
   const blocks=placeObstacles('resort').filter(b=>!(b.minX< -13&&b.maxX> -13&&b.minZ< -5&&b.maxZ> -5)),floor=floorFor('resort');
   let start=nearestClearPoint(RESORT_PET_ANCHORS[id].bed,blocks,floor)!;
   for(const stop of RESORT_PET_LEISURE[id]){
