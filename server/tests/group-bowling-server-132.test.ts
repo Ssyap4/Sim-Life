@@ -3,12 +3,12 @@ import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {applySocialPlan,advanceSocialPlan} from '../../src/shared/socialPlans130';
 import {clockAt,gameMinutes} from '../../src/shared/life';
-import {guestOutings,advanceGuestOuting,applyGuestOuting,groupBowlingReady,startOutingHockey,finishOutingHockey,outingGroupBowling,outingTeamPool,groupBowlingGuestPose,outingSeat,GROUP_BOWLING_SECONDS} from '../../src/shared/guestOutings125';
+import {guestOutings,advanceGuestOuting,applyGuestOuting,groupBowlingReady,startOutingHockey,finishOutingHockey,outingGroupBowling,outingTeamPool,outingGroupTable,groupBowlingGuestPose,outingSeat,GROUP_BOWLING_SECONDS} from '../../src/shared/guestOutings125';
 import {validGuestVisits} from '../../src/shared/guestVisits125';
 import {approachFor,stationById} from '../../src/shared/locations';
 import {planTask,evaluateTask} from '../tasks';
 const command={type:'local_activity',action:'guestVenueBowling',station:'venue-bowling',confirmedPrice:1200,groupBowling:true};
-function company(station:'venue-bowling'|'venue-billiards'='venue-bowling'){
+function company(station:'venue-bowling'|'venue-billiards'|'venue-uno'|'venue-jenga'='venue-bowling'){
  let s=initialState();s.clock.minute=900;s.money=100000;
  const p=applySocialPlan(s,'vlad',{type:'social_pub_plan',place:'venue',contacts:['kuzya','yura'],delay:30});assert.ok(p.ok);s=p.state;s.clock=clockAt(s.pubPlan!.startAt);s.world.places.vlad='venue';advanceSocialPlan(s,['vlad']);
  const advance=()=>{s.clock=clockAt(Math.max(...guestOutings(s).map(g=>g.arriveAt))+2);advanceGuestOuting(s,['vlad']);};advance();
@@ -23,7 +23,7 @@ function company(station:'venue-bowling'|'venue-billiards'='venue-bowling'){
 }
 test('group mode is explicit and uses the existing lane resource',()=>{
  const p=planTask(command)!;assert.ok(p);assert.equal(p.durationMs,GROUP_BOWLING_SECONDS*1000);assert.equal(p.resource,'venue:venueBowling');
- assert.equal(planTask({...command,confirmedPrice:1}),null);assert.equal(planTask({...command,action:'guestVenueUno',station:'venue-uno',confirmedPrice:450}),null);
+ assert.equal(planTask({...command,confirmedPrice:1}),null);assert.equal(planTask({...command,action:'guestVenueUno',station:'venue-uno',confirmedPrice:450})?.resource,'venue:venueUno');
  assert.equal(planTask({...command,groupBowling:undefined})?.durationMs,75000);
 });
 test('group bowling uses three distinct participants and settles once, with one fee and both memories',()=>{
@@ -77,7 +77,7 @@ test('real websocket group session starts on arrival, saves once and reports all
 });
 
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,validBowlingCompanyOffer} from '../../src/shared/bowlingCompanyConsent132';
-function fourCompany(station:'venue-bowling'|'venue-billiards'='venue-bowling'){const s=company(station);s.world.places.alina='venue';Object.assign(s.characters.alina,approachFor(stationById('venue',station)!,'alina'),{pose:'idle',energy:100,fun:20,social:20});s.autonomy={vlad:'off',alina:'off'};return s;}
+function fourCompany(station:'venue-bowling'|'venue-billiards'|'venue-uno'|'venue-jenga'='venue-bowling'){const s=company(station);s.world.places.alina='venue';Object.assign(s.characters.alina,approachFor(stationById('venue',station)!,'alina'),{pose:'idle',energy:100,fun:20,social:20});s.autonomy={vlad:'off',alina:'off'};return s;}
 test('four-person offer binds both guests, both player sequences and explicit partner consent',()=>{
  const s=fourCompany(),offer=makeBowlingCompanyOffer(s,'vlad',1000);assert.ok(offer&&validBowlingCompanyOffer(offer));
  assert.ok(bowlingCompanyConsent(s,offer,'alina',1000,2000));assert.equal(bowlingCompanyConsent(s,offer,'vlad',1000,2000),false);
@@ -156,3 +156,5 @@ test('team pool guest routes reach separate unobstructed positions and return',(
  for(const g of guests){const p=groupBowlingGuestPose(s,g,start+75)!;const target=outingSeat(g).approach;assert.ok(Math.hypot(p.x-target.x,p.z-target.z)<.03);}
  assert.equal(outingTeamPool(s),outingTeamPool(structuredClone(s)));
 });
+
+for(const station of ['venue-uno','venue-jenga'] as const){test(station+' group party settles once with 3 and 4 players',()=>{for(const joined of [false,true]){const s=joined?fourCompany(station):company(station);assert.ok(groupBowlingReady(s,'vlad',false,joined?'alina':undefined));const offer=joined?makeBowlingCompanyOffer(s,'vlad',1000):undefined;if(joined)assert.equal(offer?.station,station);assert.ok(startOutingHockey(s,'vlad',42,true,joined?'alina':undefined));assert.ok(validGuestVisits(s.guestVisits));const table=outingGroupTable(s)!;assert.equal(table.players.length,joined?4:3);assert.equal(table,outingGroupTable(structuredClone(s)));s.clock=clockAt(gameMinutes(s.clock)+75);const p=planTask({...command,station,action:station==='venue-uno'?'guestVenueUno':'guestVenueJenga',confirmedPrice:450})!;assert.equal(p.durationMs,150000);const r=evaluateTask(s,'vlad',p.command);assert.ok(r.ok);assert.equal(r.state.money,99550);assert.ok(finishOutingHockey(r.state,'vlad',42,true));assert.equal(finishOutingHockey(r.state,'vlad',42,true),undefined);for(const g of guestOutings(r.state))for(const role of joined?['vlad','alina'] as const:['vlad'] as const)assert.ok(r.state.closeContacts!.bonds[g.contact][role].memories?.some(m=>m.detail?.includes('компанией')));assert.ok(validGuestVisits(r.state.guestVisits));}});}
