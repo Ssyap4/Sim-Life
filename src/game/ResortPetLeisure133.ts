@@ -5,16 +5,16 @@ import type {FloorPoint} from './navigation';
 export type ResortPetLeisure={point:FloorPoint;gesture?:PetIdleGesture;groundRest?:boolean};
 export const RESORT_PET_LEISURE:Record<PetId,readonly ResortPetLeisure[]>={
  verdell:[
-  {point:{x:-12.6,z:-3.7},gesture:'dogNoseLick'},
+  {point:{x:-14.8,z:-7.1},gesture:'dogNoseLick'},
   {point:{x:-10.3,z:2.6},gesture:'scentCheck'},
   {point:{x:-11.5,z:4.7},groundRest:true},
   {point:{x:-10.3,z:2.6},gesture:'dogFrontStretch'},
  ],
  simba:[
-  {point:{x:-14.8,z:-4.3},gesture:'catChinRub'},
-  {point:{x:-11.3,z:-5.5},gesture:'catListen'},
-  {point:{x:-12.3,z:-3.5},groundRest:true},
-  {point:{x:-11.3,z:-5.5},gesture:'catPawInspect'},
+  {point:{x:-14.8,z:-6.6},gesture:'catChinRub'},
+  {point:{x:-10.3,z:-3.55},gesture:'catListen'},
+  {point:{x:-10.5,z:-6.9},groundRest:true},
+  {point:{x:-10.3,z:-3.55},gesture:'catPawInspect'},
  ],
 };
 export const SNOW_PET_GESTURES:Record<PetId,readonly PetIdleGesture[]>={

@@ -54,15 +54,17 @@ try{
  await page.waitForFunction(()=>Object.values(JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets||{}).filter(x=>x.visible).length===2,undefined,{timeout:60000});
  async function shot(name){
   await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
-  metrics[name]=await canvas.evaluate(el=>({yard:JSON.parse(el.dataset.yardQA||'{}'),camera:JSON.parse(el.dataset.cameraPose||'{}'),resources:JSON.parse(el.dataset.resourceReport||'{}')}));
+  metrics[name]=await canvas.evaluate(el=>({yard:JSON.parse(el.dataset.yardQA||'{}'),camera:JSON.parse(el.dataset.cameraPose||'{}'),resources:JSON.parse(el.dataset.resourceReport||'{}'),inspection:JSON.parse(el.dataset.petInspectionQA||'null')}));
   console.log('CAPTURE',name,JSON.stringify(metrics[name].yard.pets));
  }
  await shot('00-overview');
  for(const pet of PET_IDS){
+  await page.waitForFunction(pet=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.[pet];return p&&p.visible&&!p.motion.walking&&p.motion.settled>1.3},pet,{timeout:90000});
   await page.locator('#showcase-toggle').tap();await page.locator('[data-showcase='+pet+']').tap();
   await page.waitForFunction(pet=>{const c=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}');return c.inspected===pet&&!c.moving},pet,{timeout:60000});
-  await page.waitForFunction(pet=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.[pet];return p&&p.visible&&!p.motion.walking&&p.motion.settled>1.3},pet,{timeout:90000});
+
   for(let j=0;j<3;j++){await shot(pet+'-'+j);await page.waitForTimeout(1000);}
+  const inspection=metrics[pet+'-0'].inspection;assert.ok(inspection?.subject===pet&&inspection.faceClear,JSON.stringify(inspection));
   await page.locator('#showcase-return').tap();
  }
  assert.deepEqual(errors,[]);console.log('LIVE PASS',mode);

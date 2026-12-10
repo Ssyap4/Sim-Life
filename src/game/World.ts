@@ -1119,17 +1119,22 @@ export class World {
     this.cameraMove = frame(angle);
     // Held actions may sit down after the task starts. Check the actual
     // seated portrait and current furnishing transforms, not the walking pose.
+    const remotePetView=!person&&!!this.remote;
+    const remotePetOccluders=remotePetView&&this.remote
+      ? (this.remote.root.updateWorldMatrix(true,true),visibleOccluders([this.remote.root]).filter(o=>o instanceof THREE.Mesh&&
+        !(Array.isArray(o.material)?o.material.every(m=>m.transparent&&m.opacity<.65):o.material.transparent&&o.material.opacity<.65)))
+      : undefined;
     const heldOccluders=heldView&&this.place==='home'
       ? (this.scene.updateMatrixWorld(true),visibleOccluders([...this.homeViewOccluders,...this.furnishingModels.values()])):undefined;
-    const clear=(candidate:Frame,headOnly=false)=>this.canSeeCharacter(bounds,candidate,heldOccluders,headOnly);
-    if (this.place === 'home' && !perch && !clear(this.cameraMove)) {
+    const clear=(candidate:Frame,headOnly=false)=>this.canSeeCharacter(bounds,candidate,remotePetOccluders??heldOccluders,headOnly);
+    if ((this.place === 'home'||remotePetView) && !perch && !clear(this.cameraMove)) {
       // Both humans AND small pets need a clear line of sight. In particular,
       // a low Spitz behind the dining table otherwise shows just two ears.
       // Try alternate azimuths before a mildly raised view of the same model.
       const directions = heldView ? [[.95,.62,.24],[-.95,.62,.24],[.85,.85,.7],[-.85,.85,.7],[.20,.55,1],[-.38,.55,1],[.4,1.3,1],[-.4,1.3,1],[1,.85,-.35],[-1,.85,-.35],[.25,1.6,-1],[-.25,1.6,-1]].map(d=>new THREE.Vector3(...d).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y).toArray()) : bathView ? [[-1,1.4,-.16],[-.65,1.4,-.8],[.35,1.5,-1],[-1,1.8,.15]] : careView ? [[.32,1.05,1],[.25,1.2,-1],[-.15,1.3,-1],[.9,1.5,.4]] : person
         ? [[-.66,.20,1],[.98,.30,.50],[-1,.38,.31],[.50,.55,-1]]
         : [[-.92,.43,.24],[.90,.55,.35],[-.8,.65,-.7],[.7,.85,-.6],
-          [-.68,1.15,.3],[.45,1.30,1]];
+          [-.68,1.15,.3],[.45,1.30,1],[.2,2.4,-1],[-1,2.4,.15],[1,2.4,.15],[.4,2.4,1],[-.4,3.8,-1],[.4,3.8,1]];
       let selected=false;
       for (const direction of directions) {
         const alternative=frame(new THREE.Vector3(...direction));
@@ -1140,7 +1145,7 @@ export class World {
       }
       // A low table may legitimately cover the torso. At least preserve a
       // clear face instead of falling back to an entirely obstructed camera.
-      if(heldView&&!selected){
+      if((heldView||remotePetView)&&!selected){
         for(const direction of directions){
           const alternative=frame(new THREE.Vector3(...direction));
           if(!clear(alternative,true))continue;
@@ -1148,6 +1153,10 @@ export class World {
         }
       }
     }
+    if(this.cameraQA&&!person)this.canvas.dataset.petInspectionQA=JSON.stringify({
+      subject,place:this.place,clear:clear(this.cameraMove),faceClear:clear(this.cameraMove,true),
+      position:this.cameraMove.position.toArray(),target:this.cameraMove.target.toArray()
+    });
   }
 
   private canSeeCharacter(bounds: THREE.Box3, frame: Frame,heldOccluders?:THREE.Object3D[],headOnly=false): boolean {

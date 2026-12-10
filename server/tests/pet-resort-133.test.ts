@@ -39,6 +39,8 @@ test('all resort cues are real supported species gestures and all destinations h
    if(stop.gesture)assert.ok(valid.includes(stop.gesture),stop.gesture);
    const p=nearestClearPoint(stop.point,blocks,floor)!;
    assert.ok(p&&Math.hypot(p.x-stop.point.x,p.z-stop.point.z)<1.2);
+   for(const anchor of Object.values(RESORT_PET_ANCHORS).flatMap(a=>Object.values(a)))
+    assert.ok(Math.hypot(p.x-anchor.x,p.z-anchor.z)>=1.0,JSON.stringify({id,stop,anchor,p}));
    const path=findRoute(start,p,blocks,floor);assert.ok(path);
    for(const [i,q] of path.entries())assert.ok(segmentIsClear(i?path[i-1]:start,q,blocks,floor));
    start=p;
