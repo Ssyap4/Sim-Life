@@ -43,6 +43,7 @@ import type { FloorPoint } from './navigation';
 import { walkStrideLength, walkPelvisDrop, walkFootTarget, walkMotionTarget } from './WalkingGait';
 import { mealGesture } from './MealGesture';
 import { stableElbowPlane, conversationEyeLead, conversationExpression } from './ContactMotion';
+import type {VenueReaction} from '../shared/venueReactions132';
 import { NEED_REACTION_DURATION, needReactionWeight, pickNeedReaction, reactionAllowed,
   type NeedReaction, type ReactionNeeds } from './NeedReactions';
 import { expressiveDemeanor } from './CharacterDemeanor';
@@ -252,7 +253,7 @@ export class Actor {
   private partnerGesture: { motion:PairMotion; leads:boolean; target?:THREE.Vector3; partner?:Actor; time:number }|null=null;
   private activity: 'cook' | 'eat' | Exclude<PetAction, 'buyFood'> | DomesticMotion | null = null;
   private activityTime = 0;
-  private venueFrame?:{game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean;groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;table?:boolean;body?:{x:number;z:number;yaw:number;moving:boolean}}};
+  private venueFrame?:{reaction?:VenueReaction;game:VenueGame;center:FloorPoint;t:number;match:ConsoleMatch;guest?:boolean;groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;table?:boolean;body?:{x:number;z:number;yaw:number;moving:boolean}}};
   private venueProp?:THREE.Group;
   private fishing?:FishingProp;
   private resortPaddle?:THREE.Group;
@@ -367,7 +368,7 @@ export class Actor {
     props.mushroom.visible=f.cut&&f.found===f.index;props.knife.visible=!props.mushroom.visible;
   }
   private clearVenueProp(){this.campServing?.removeFromParent();this.campServing=undefined;this.clearGroveProps();this.clearResortPaddle();this.clearFishing();this.venueFrame=undefined;if(this.venueProp){this.venueProp.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==orb&&o.geometry!==drum)o.geometry.dispose();});this.venueProp.removeFromParent();this.venueProp=undefined;}}
-  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;table?:boolean;body?:{x:number;z:number;yaw:number;moving:boolean}}){this.venueFrame={game,center,t,match,guest,groupHand};if(game==='venueBilliards'&&groupHand?.body){const b=groupHand.body;this.updateWaterAnchor(new THREE.Vector3(center.x+b.x,0,center.z+b.z),b.yaw,b.moving);}if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
+  setVenueFrame(game:VenueGame,center:FloorPoint,t:number,match:ConsoleMatch,guest=false,groupHand?:{x:number;y:number;z:number;reach:boolean;aim?:{x:number;z:number};stroke?:number;bridgeBack?:number;table?:boolean;body?:{x:number;z:number;yaw:number;moving:boolean}},reaction?:VenueReaction){this.venueFrame={game,center,t,match,guest,groupHand,reaction};if(game==='venueBilliards'&&groupHand?.body){const b=groupHand.body;this.updateWaterAnchor(new THREE.Vector3(center.x+b.x,0,center.z+b.z),b.yaw,b.moving);}if(groupHand&&game==='venueBowling')this.poseOffset.set(center.x+groupHand.x-this.root.position.x,-this.root.position.y,center.z+4.22-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);if(guest&&game==='venueHockey'){const p=venueHandFrame(game,this.id,t,match);this.poseOffset.set(center.x+p.x*.75-this.root.position.x,-this.root.position.y,center.z+(this.id==='vlad'?-1:1)*1.51-this.root.position.z).applyAxisAngle(up,-this.root.rotation.y);}}
   private gymDumbbells?:THREE.Group[];
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;
@@ -1986,6 +1987,16 @@ export class Actor {
     }
 
     if(this.gladPose){const p=this.gladPose;const sway=(100-p.balance)/100;partnerRoll=Math.sin(t*4)*.13*sway;lean=-.10*sway;crouch+=p.fallen?0:.045;leftY+=.22;rightY+=p.move==='guard'?.39:.24;rightZ+=p.move==='bump'?.38:.20;leftZ+=.12;expression+=p.fallen?.28:.12;}
+    // Additive company emotions, never a new activity or a contact pose.
+    const vr=this.venueFrame?.reaction, vh=this.venueFrame?.groupHand;
+    const venueReaction=vr&&vh&&!vh.reach&&!vh.body?.moving&&motion<.08&&this.activity&&['venueBowl','venueCue','venueCards','venueJenga'].includes(this.activity)?vr:undefined;
+    this.root.userData.venueReaction132=venueReaction?.kind??null;
+    if(venueReaction){
+      gaze+=venueReaction.nod;partnerHead+=venueReaction.tilt;
+      expression=THREE.MathUtils.clamp(expression+venueReaction.smile,0,.78);
+      rightY+=.22*venueReaction.right;leftY+=.22*venueReaction.left;
+      rightZ+=.12*venueReaction.right;leftZ+=.12*venueReaction.left;
+    }
     // Continuous, small expressions across ordinary idle and walking.
     // Active cooking, seats, hugs and sleep keep their original authored poses.
     const moodWeight=this.needReaction?0:this.idleGesture?.35:1;

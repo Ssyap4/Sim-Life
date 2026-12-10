@@ -17,7 +17,8 @@ import WebSocket from 'ws';
 import {once} from 'node:events';
 import {groupTableView} from '../src/shared/groupTableView132.ts';
 import {GROUP_TABLE_SECONDS,GROUP_TABLE_TRAVEL} from '../src/shared/groupTable132.ts';
-import {teamPoolFrame,GROUP_POOL_SECONDS,GROUP_POOL_TRAVEL,POOL_CONTACT} from '../src/shared/teamPool132.ts';
+import {companyReaction} from '../src/shared/venueReactions132.ts';
+import {teamPoolFrame,GROUP_POOL_SECONDS,GROUP_POOL_TRAVEL,POOL_CONTACT,POOL_RESULT} from '../src/shared/teamPool132.ts';
 function company(station='venue-bowling'){
  let s=initialState();s.clock.minute=900;s.money=100000;
  const p=applySocialPlan(s,'vlad',{type:'social_pub_plan',place:'venue',contacts:['kuzya','yura'],delay:30});assert.ok(p.ok);s=p.state;s.clock=clockAt(s.pubPlan.startAt);s.world.places.vlad='venue';advanceSocialPlan(s,['vlad']);
@@ -65,5 +66,21 @@ try{
  };
  for(const id of group.teams.flat()){const i=group.shots.findIndex(r=>r.player===id);if(i<0)continue;const seconds=GROUP_POOL_TRAVEL+(i+.52)*span;await setFrame(seconds,id,true);if(id.startsWith('guest:'))await p.waitForFunction(id=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact===id.slice(6)&&v.cue),id,{timeout:15000});await gripCheck(id);await shot('03-pool-aim-'+id.replace(':','-'));await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing-side');await p.waitForTimeout(500);await shot('03-pool-grip-'+id.replace(':','-'));await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');}const shooter=group.shots[0].player;await setFrame(GROUP_POOL_TRAVEL+span*(POOL_CONTACT-.0001),shooter,true);await gripCheck(shooter,true);await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing-side');await p.waitForTimeout(500);await shot('04-pool-contact');await p.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='guest-outing');const seconds=GROUP_POOL_TRAVEL+span*.72;await setFrame(seconds);await shot('04-pool-motion');}else{const step=(GROUP_BOWL_DURATION-2*GROUP_BOWL_TRAVEL)/group.turns.length;
  for(const id of group.players){const i=group.turns.findIndex(r=>r.player===id),seconds=GROUP_BOWL_TRAVEL+(i+.15)*step;await setFrame(seconds,id,true);if(id.startsWith('guest:'))await p.waitForFunction(id=>JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact===id.slice(6)&&v.arenaReach),id,{timeout:15000});await shot('03-'+id.replace(':','-'));console.log('BOWLING132_FRAME',id,JSON.stringify(groupBowlingFrame(group,seconds)),await p.evaluate(()=>document.querySelector('#game-canvas').dataset.guestQA));}
- }assert.deepEqual(errors,[]);console.log(table?'TABLE132_BROWSER_OK':pool?'POOL132_BROWSER_OK':'BOWLING132_BROWSER_OK');
+ }
+ // Result-phase captures use the exact same deterministic match as the scene.
+ const participants=pool?group.teams.flat():group.players,turns=pool?group.shots:group.turns,span=110/turns.length,threshold=pool?POOL_RESULT:table?.65:.68;
+ const verifyReaction=async(t,name)=>{
+  await setFrame(t);
+  const expected=Object.fromEntries(participants.map(id=>[id,companyReaction(group,t,id)?.kind??null]));
+  await p.waitForFunction(expected=>{
+   const c=document.querySelector('#game-canvas'),a=JSON.parse(c.dataset.yardQA||'{}').actors,g=JSON.parse(c.dataset.guestQA||'[]');
+   return Object.entries(expected).every(([id,kind])=>(id.startsWith('guest:')?g.find(x=>x.contact===id.slice(6))?.venueReaction:a?.[id]?.venueReaction)===kind);
+  },expected,{timeout:15000});
+  console.log('COMPANY_REACTION132',name,JSON.stringify(expected));await shot(name);
+ };
+ const mid=turns.findIndex((turn,i)=>i>1&&i<turns.length-1&&(pool?turn.points>0&&!turn.scratch:table?process.env.QA_GAME==='jenga'?!turn.collapsed:typeof turn.card?.value==='string'||turn.calledUno:turn.pins===10));
+ if(mid>=0){await verifyReaction(20+(mid+(threshold+1)/2)*span,'05-reaction-turn');}
+ if(table&&process.env.QA_GAME==='jenga')await verifyReaction(20+(turns.length-1+.4)*span,'06-reaction-suspense');
+ await verifyReaction(20+(turns.length-1+(threshold+1)/2)*span,'07-reaction-final');
+ assert.deepEqual(errors,[]);console.log(table?'TABLE132_BROWSER_OK':pool?'POOL132_BROWSER_OK':'BOWLING132_BROWSER_OK');
 }finally{peer?.terminate();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
