@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import {cube,orb,drum} from './ArtKit';
-import {DISTRICT_SITES,DISTRICT_CORE_FLOOR,districtSite} from '../shared/district';
+import {DISTRICT_SITES,DISTRICT_CORE_FLOOR,DISTRICT_PARKING_LOTS,districtSite} from '../shared/district';
 import {floorFor,STATIONS,type PlaceId} from '../shared/locations';
 import type {LocationResources} from './LocationArt';
 import {seasonalMaterial} from './SeasonalPalette';
@@ -108,9 +108,14 @@ export function buildDistrictTownscape(resources:LocationResources){
   for(let i=2;i<6;i++){s.lamp(edge+side*.65,-24+i*10);s.planter(edge+side*.75,-20+i*10,1.35);}
   for(let i=2;i<5;i++){const bz=-22+i*12;s.building(edge+side*14.5,bz,7.8,8.2,3.7+(i%3)*.65,[0xb0a38f,0xa0aaa6,0xc1b59d][(i+(side===1?1:0))%3],i%2===0,-side*Math.PI/2);s.tree(edge+side*12,bz+5,3.1);}
  }
- const lots=[["pub",1,-1],["park",1,-13],["cafe",-1,0]] as const;
  const districtBays:Record<string,{family:{x:number;z:number};mini:{x:number;z:number}}>= {};
- for(const [place,side,pz] of lots){const x=side*(f.maxX+1+8.6);s.ground(x,pz,3.2,11.8,asphalt,-.12);s.ground(x-side*2.15,pz,2.4,11.8,asphalt,-.12);for(const dz of [-5.8,0,5.8])s.box(x,-.054,pz+dz,3.0,.018,.075,0xd8d5be);districtBays[place]={family:{x,z:pz-2.9},mini:{x,z:pz+2.9}};}
+ for(const {place,x,z} of DISTRICT_PARKING_LOTS){
+  s.ground(x,z,3.2,11.8,asphalt,-.12);
+  s.ground(x-Math.sign(x)*2.15,z,2.4,11.8,asphalt,-.12);
+  if(place==='park')s.ground(x-4.2,z,7.2,2.6,asphalt,-.118);
+  for(const dz of [-5.8,0,5.8])s.box(x,-.103,z+dz,3.0,.018,.075,0xd8d5be);
+  districtBays[place]={family:{x,z:z-2.9},mini:{x,z:z+2.9}};
+ }
  s.root.userData.districtBays=districtBays;
  s.root.userData.streetLane={x:f.maxX+5,z:11.0,length:43,axis:"z"};
  s.root.userData.streetWalk={x:-(f.maxX+1+7.65),z:-4,length:10,axis:"z"};

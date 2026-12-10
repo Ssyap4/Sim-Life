@@ -115,6 +115,11 @@ export const DISTRICT_TREES = [
 ] as const;
 
 export const DISTRICT_BENCH = { x: -8.65, z: -7.77, w: 2.02, d: .68 };
+export const DISTRICT_PARKING_LOTS = [
+  {place:'pub',x:38,z:-1},
+  {place:'park',x:42.2,z:-7.1},
+  {place:'cafe',x:-38,z:0},
+] as const;
 export const DISTRICT_LAMPS = [
   [-17.25,10.40],[-17.25,3.42],[-17.25,-3.8],[-17.25,-10.1],[-17.25,17.8],[-17.25,24.5],[-14.7,-1.7],
   [-4.13,-1.7],[-12.1,5.63],[-5.3,5.63],[.92,8.76],[8.4,8.76],[16.5,6.0],
@@ -141,6 +146,8 @@ export const DISTRICT_OBSTACLES: readonly FloorRect[] = [
   {minX:RESIDENTIAL_WING.edge,maxX:RESIDENTIAL_WING.limit,minZ:RESIDENTIAL_WING.south,maxZ:DISTRICT_FLOOR.maxZ},
   {minX:-RESIDENTIAL_WING.edge,maxX:RESIDENTIAL_WING.edge,minZ:RESIDENTIAL_WING.north,maxZ:HOME_YARD.gate.z-DISTRICT_OFFSET_Z+.23},
   ...residentialDistrictObstacles(),
+  // Keep the side-road parking footprints reserved even when cars are away.
+  ...DISTRICT_PARKING_LOTS.map(lot=>districtRect(lot.x,lot.z,3.2,11.8,.16)),
   ...DISTRICT_SITES.filter(site=>site.place !== 'park').map(site =>
     districtRect(site.x,site.z,Math.abs(site.turn)%2 ? site.d : site.w,Math.abs(site.turn)%2 ? site.w : site.d)),
   districtRect(20,-10.22,1.15,.35),districtRect(20,-6.88,1.15,.35),

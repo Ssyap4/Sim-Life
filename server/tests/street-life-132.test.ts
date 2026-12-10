@@ -1,3 +1,4 @@
+import {pointIsClear} from '../../src/game/navigation';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
@@ -5,7 +6,7 @@ import {StreetLife132,streetActivity} from '../../src/game/StreetLife132';
 import {buildDistrictTownscape,buildLocationTownscape} from '../../src/game/Townscape131';
 import {PrivateParking132} from '../../src/game/PrivateParking132';
 import {initialState} from '../../src/shared/protocol';
-import {DISTRICT_FLOOR,DISTRICT_OFFSET_Z} from '../../src/shared/district';
+import {DISTRICT_CORE_FLOOR,DISTRICT_FLOOR,DISTRICT_OBSTACLES,DISTRICT_OFFSET_Z} from '../../src/shared/district';
 const resources=()=>({textures:[] as THREE.Texture[],materials:[] as THREE.Material[]});
 test('street traffic varies with time, stays within five batches and follows the road',()=>{
  const scene=new THREE.Scene(),life=new StreetLife132(),data=buildLocationTownscape('pub',resources())!.root.userData;
@@ -25,7 +26,7 @@ test('street traffic varies with time, stays within five batches and follows the
 test('district bays lie outside active floor, display both cars with world offset, and never overlap',()=>{
  const data=buildDistrictTownscape(resources()).root.userData;
  const bays=data.districtBays;
- for(const p of ['pub','park','cafe']){assert.ok(Math.abs(bays[p].family.x)>DISTRICT_FLOOR.maxX+3);assert.ok(Math.abs(bays[p].family.z-bays[p].mini.z)>=5.79);}
+ for(const p of ['pub','park','cafe']){assert.ok(Math.abs(bays[p].family.x)>DISTRICT_CORE_FLOOR.maxX+3);assert.equal(pointIsClear(bays[p].family,DISTRICT_OBSTACLES,DISTRICT_FLOOR),false);assert.equal(pointIsClear(bays[p].mini,DISTRICT_OBSTACLES,DISTRICT_FLOOR),false);assert.ok(Math.abs(bays[p].family.z-bays[p].mini.z)>=5.79);}
  const s=initialState();s.world.carDriver='vlad';s.world.miniDriver='alina';s.world.carParkedAt='pub';s.world.miniParkedAt='pub';
  const scene=new THREE.Scene(),p=new PrivateParking132();
  p.update(scene,'district',s,undefined,Date.now(),bays);
