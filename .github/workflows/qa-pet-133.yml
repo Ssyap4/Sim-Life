@@ -25,7 +25,7 @@ jobs:
       - run: npm run check
       - run: |
           set -o pipefail
-          node --import tsx --test server/tests/pet-resort-133.test.ts server/tests/pet-life-133.test.ts server/tests/pet-chase-133.test.ts server/tests/cat-yard-133.test.ts server/tests/dog-rest-133.test.ts server/tests/pet-toy-life-133.test.ts server/tests/pet-guest-127.test.ts server/tests/petTraffic.test.ts server/tests/pet-performance-061.test.ts server/tests/sea-life-119.test.ts server/tests/snow-valley.test.ts server/tests/resort-070.test.ts 2>&1 | tee /tmp/pet133-tests.log
+          node --import tsx --test server/tests/pet-resort-133.test.ts server/tests/pet-life-133.test.ts server/tests/pet-chase-133.test.ts server/tests/cat-yard-133.test.ts server/tests/dog-rest-133.test.ts server/tests/pet-toy-life-133.test.ts server/tests/pet-guest-127.test.ts server/tests/petTraffic.test.ts server/tests/pet-performance-061.test.ts server/tests/sea-life-119.test.ts server/tests/snow-valley.test.ts server/tests/resort-070.test.ts server/tests/lake-054.test.ts server/tests/inspection.test.ts 2>&1 | tee /tmp/pet133-tests.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -38,7 +38,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        place: [home, sea, resort, snow]
+        place: [home, sea, resort, snow, park, lake]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

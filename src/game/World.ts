@@ -8,7 +8,7 @@ import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resort
 import type {ResortAction} from '../shared/resort';
 import {groveFrame} from '../shared/lakeGrove';
 import {seaPetStop} from '../shared/seaLife';
-import {RESORT_PET_LEISURE,SNOW_PET_GESTURES,keepPetLeisure} from './ResortPetLeisure133';
+import {RESORT_PET_LEISURE,SNOW_PET_GESTURES,keepPetLeisure,outdoorDogCue} from './ResortPetLeisure133';
 import {SEA_PLACE,SEA_PETS,SEA_SITES,isSeaAction,seaAction,seaTan,type SeaFacility} from '../shared/seaBreeze';
 import {seaMotion} from '../shared/seaMotion';
 import {SeaActivities} from './SeaActivities';
@@ -469,6 +469,10 @@ export class World {
   private readonly dirtyVisuals: Record<DishStation, THREE.Mesh[]> = { table: [], yardTable: [] };
   private readonly taskSequence = { vlad: 0, alina: 0 };
   private inspected: CharacterId | PetId | null = null;
+  private petInspectionArrival?:{id:PetId;x:number;z:number;routine:string|null;walking:boolean};
+  private manualPetInspection=false;
+  private nextOutdoorDogCue=0;
+  private nextLakeDogRetry=0;
   private activityFocused = false;
   private careReframe:CharacterId|null=null;
   private heldReframe:CharacterId|null=null;
@@ -705,6 +709,7 @@ export class World {
     const toyPoint=(e:PointerEvent)=>{const b=this.canvas.getBoundingClientRect();this.raycaster.setFromCamera(new THREE.Vector2((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1),this.camera);const p=this.raycaster.ray.intersectPlane(new THREE.Plane(THREE.Object3D.DEFAULT_UP,0),this.vector);if(p)this.navigation?.toyTap?.(p.x,p.z);};
     const releaseToy=(id:number)=>{if(toyPointer!==id)return false;toyPointer=null;if(this.canvas.hasPointerCapture(id))this.canvas.releasePointerCapture(id);return true;};
     this.canvas.addEventListener('pointerdown', event => {
+      this.manualPetInspection=true;
       this.heldReframe=null;
       if(this.place==='home'&&this.furnishingGhost&&!this.buildPan){if(event.isPrimary&&event.button===0){buildPointer=event.pointerId;this.canvas.setPointerCapture(event.pointerId);this.previewFurnitureAt(event.clientX,event.clientY);}event.stopImmediatePropagation();event.preventDefault();return;}
       if(this.place==='home'&&!this.furnishingGhost&&!this.buildBrowsing&&this.navigation?.toyDragActive?.()&&event.isPrimary&&event.button===0){toyPointer=event.pointerId;this.canvas.setPointerCapture(event.pointerId);toyPoint(event);event.stopImmediatePropagation();event.preventDefault();return;}
@@ -756,6 +761,7 @@ export class World {
     const cancel = (event: PointerEvent) => {if(buildPointer===event.pointerId)buildPointer=null;releaseToy(event.pointerId);gate.cancel(event.pointerId);};
     this.canvas.addEventListener('pointercancel', cancel, { capture: true });
     this.canvas.addEventListener('wheel', () => {
+      this.manualPetInspection=true;
       if (this.followingPlayer || this.followingPair || this.activityFocused) this.setFollowPlayer(false);
     }, { passive: true });
     this.canvas.addEventListener('lostpointercapture', cancel);
@@ -773,6 +779,7 @@ export class World {
     if(!this.manualCameraHeight && this.followingPair)this.manualPairAnchor.copy(this.pairCameraTarget);
     this.heldReframe=null;
     this.manualCameraHeight=true;
+    this.manualPetInspection=true;
     this.cameraMove=null;
     this.neighborhoodView=false;
     this.controls.maxPolarAngle=HEIGHT_MAX_POLAR;
@@ -1038,6 +1045,12 @@ export class World {
     if (this.followingPlayer) this.setFollowPlayer(false);
     this.neighborhoodView=false;
     this.inspected = subject;
+    this.manualPetInspection=false;
+    this.petInspectionArrival=undefined;
+    if(subject==='verdell'||subject==='simba'){
+      const pet=this.pets[subject],m=pet.audioMotion();
+      this.petInspectionArrival={id:subject,x:pet.root.position.x,z:pet.root.position.z,routine:m.routine,walking:m.walking};
+    }
     this.updateViewLens();
     this.controls.minDistance = subject ? 1.10 : 10;
     // Keep the full transition in range before applying the inspection limit.
@@ -1108,7 +1121,9 @@ export class World {
     const heldSeated=heldView&&person&&this.actors[subject].audioMotion().pose==='sit';
     const heldYard=heldSeated&&person&&this.actors[subject].bodyPosition(new THREE.Vector3()).z>HOME_PLACEMENTS.yardTable.z-.8;
     const heldAngle=heldView?new THREE.Vector3(heldYard?.95:.42,heldSeated?.62:.36,heldYard?.24:1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
-    const angle = heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
+    const remoteRestAngle=!person&&this.remote&&['sleep','event'].includes(this.pets[subject].audioMotion().routine??'')
+      ?new THREE.Vector3(.55,2.1,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
+    const angle = remoteRestAngle??heldAngle??loungeAngle??vanityAngle??bedAngle??coupleAngle??careAngle??handheldAngle??catalogAngle??(perch
       ? new THREE.Vector3(
           perch.approach.x-perch.surface.x,.65,
           perch.approach.z-perch.surface.z)
@@ -1134,7 +1149,7 @@ export class World {
       const directions = heldView ? [[.95,.62,.24],[-.95,.62,.24],[.85,.85,.7],[-.85,.85,.7],[.20,.55,1],[-.38,.55,1],[.4,1.3,1],[-.4,1.3,1],[1,.85,-.35],[-1,.85,-.35],[.25,1.6,-1],[-.25,1.6,-1]].map(d=>new THREE.Vector3(...d).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y).toArray()) : bathView ? [[-1,1.4,-.16],[-.65,1.4,-.8],[.35,1.5,-1],[-1,1.8,.15]] : careView ? [[.32,1.05,1],[.25,1.2,-1],[-.15,1.3,-1],[.9,1.5,.4]] : person
         ? [[-.66,.20,1],[.98,.30,.50],[-1,.38,.31],[.50,.55,-1]]
         : [[-.92,.43,.24],[.90,.55,.35],[-.8,.65,-.7],[.7,.85,-.6],
-          [-.68,1.15,.3],[.45,1.30,1],[.2,2.4,-1],[-1,2.4,.15],[1,2.4,.15],[.4,2.4,1],[-.4,3.8,-1],[.4,3.8,1]];
+          [-.68,1.15,.3],[.45,1.30,1],[.2,2.4,-1],[-1,2.4,.15],[1,2.4,.15],[.4,2.4,1],[-.4,3.8,-1],[.4,3.8,1],[.1,7,.2],[-.2,7,-.1],[.1,7,-.2]];
       let selected=false;
       for (const direction of directions) {
         const alternative=frame(new THREE.Vector3(...direction));
@@ -3476,7 +3491,7 @@ export class World {
     this.dogTrail = [];
     this.snowFocusRole=null;
     this.seaFocus=null;this.seaPetModes={};this.seaPetGoals={};this.seaPetRetry={};this.seaPetCue={};this.seaActivities.stopAll(this.actors);gameAudio.setSea();
-    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.resortPetModes={};this.resortPetGoals={};this.resortPetRetry={};this.resortPetCue={};this.snowPetCue={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
+    this.lastDogPoint = null;this.agilityOwner=undefined;this.agilityAction=undefined;this.agilityWaiting=undefined;this.agilityGatedRole=undefined;this.agilityResidentArrived=false;this.agilityCueOwner=undefined;this.parkDogUntil=0;this.parkDogToiletStamp=0;this.lakeDogMode='';this.nextOutdoorDogCue=0;this.nextLakeDogRetry=0;this.petInspectionArrival=undefined;this.resortPetModes={};this.resortPetGoals={};this.resortPetRetry={};this.resortPetCue={};this.snowPetCue={};this.snowPetModes={};this.snowPetGoals={};this.snowPetRetry={};this.snowSessions.clear();this.snowSportFrames={};
     for(const role of ['vlad','alina'] as const){
       const actor=this.actors[role];
       const ordinary=actor.root.userData.snowOrdinary as string|undefined;
@@ -4482,20 +4497,21 @@ export class World {
       const camp=Object.values(state.world.lake??{}).find(v=>v.pitch&&v.tent&&sleeper&&Math.hypot(this.actors[sleeper].root.position.x-stationById('lake',v.pitch)!.center.x,this.actors[sleeper].root.position.z-stationById('lake',v.pitch)!.center.z)<4);
       const eater=roles.find(r=>this.actors[r].root.visible&&this.actors[r].audioMotion().activity==='eat');
       const mode=camp&&sleeper?'sleep:'+camp.pitch:eater?'beg:'+eater:'';
-      if(mode!==this.lakeDogMode){
+      if(mode!==this.lakeDogMode&&this.visualSeconds>=this.nextLakeDogRetry){
         const prior=this.lakeDogMode;
+        this.nextLakeDogRetry=this.visualSeconds+1;
         if(this.lakeDogMode){dog.stop();this.dogTrail=[];this.lastDogPoint=null;}
         this.lakeDogMode=mode;
         if(camp?.tent&&camp.pitch&&sleeper){const station=stationById('lake',camp.pitch)!,p=lakeSleepAnchor(camp.tent,sleeper);
           const start=nearestClearPoint(dog.root.position,this.currentObstacles(),floorFor('lake'));
           const end=approachFor(station,sleeper);
           const route=start&&findRoute(start,end,this.currentObstacles(),floorFor('lake'));
-          if(route){dog.followRoute([...route.map(q=>new THREE.Vector3(q.x,0,q.z)),new THREE.Vector3(station.center.x,0,end.z),new THREE.Vector3(station.center.x,0,station.center.z+p.z+.13)],'sleep',Math.PI/2,undefined,undefined,true,.07);}
+          if(route){dog.followRoute([...route.map(q=>new THREE.Vector3(q.x,0,q.z)),new THREE.Vector3(station.center.x,0,end.z),new THREE.Vector3(station.center.x,0,station.center.z+p.z+.13)],'sleep',Math.PI/2,undefined,undefined,true,.07);}else this.lakeDogMode='';
         }else if(prior.startsWith('sleep:')){const station=stationById('lake',prior.slice(6));if(station){const end=approachFor(station,walker);dog.followRoute([new THREE.Vector3(station.center.x,0,end.z),new THREE.Vector3(end.x,0,end.z)],'wander');this.parkDogUntil=this.visualSeconds+5;this.lakeDogMode='';}}else if(eater){const actor=this.actors[eater],body=actor.bodyPosition(new THREE.Vector3());
           const goal=nearestClearPoint({x:body.x,z:body.z+.9},this.currentObstacles(),floorFor('lake'));
           const start=nearestClearPoint(dog.root.position,this.currentObstacles(),floorFor('lake'));
           const route=start&&goal&&findRoute(start,goal,this.currentObstacles(),floorFor('lake'));
-          if(route&&goal)dog.followRoute(route.map(q=>new THREE.Vector3(q.x,0,q.z)),'beg',Math.atan2(body.x-goal.x,body.z-goal.z));
+          if(route&&goal)dog.followRoute(route.map(q=>new THREE.Vector3(q.x,0,q.z)),'beg',Math.atan2(body.x-goal.x,body.z-goal.z));else this.lakeDogMode='';
         }
       }
     }
@@ -4539,6 +4555,14 @@ export class World {
           pace=petStepPace(moved,dt,1.8,1);
         }
       }
+    }
+    if(!this.paused&&walker&&dog.root.visible&&(this.place==='park'||this.place==='lake')&&
+      !this.lakeDogMode&&!this.agilityAction&&this.parkDogUntil<=this.visualSeconds&&pace<.04&&this.visualSeconds>=this.nextOutdoorDogCue){
+      this.nextOutdoorDogCue=this.visualSeconds+1.5;
+      const owner=this.actors[walker],m=dog.audioMotion();
+      const cue=outdoorDogCue(this.place,this.visualSeconds,owner.isWalking(),
+        Math.hypot(owner.root.position.x-dog.root.position.x,owner.root.position.z-dog.root.position.z),m.walking||!!m.reaction,dog.root.position,this.currentObstacles(),floorFor(this.place));
+      if(cue&&dog.seaIdle(cue))this.nextOutdoorDogCue=this.visualSeconds+11;
     }
     const vet=this.household?.world.vetVisit;
     if(vet&&this.place==='work-clinic'&&!this.vetTable&&this.remote?.root.userData.healthActions?.[vet.owner]?.station!=='service'){
@@ -4798,6 +4822,11 @@ export class World {
       const role=this.heldReframe,actor=this.actors[role];
       if(this.inspected!==role||!actor.hasHeldMotion()||this.manualCameraHeight)this.heldReframe=null;
       else if(actor.heldInspectionReady()){this.heldReframe=null;this.showcase(role);}
+    }
+    if(!this.paused&&!this.manualPetInspection&&!this.manualCameraHeight&&this.remote&&this.petInspectionArrival&&this.inspected===this.petInspectionArrival.id&&!this.cameraMove){
+      const a=this.petInspectionArrival,pet=this.pets[a.id],m=pet.audioMotion();
+      if(m.walking)a.walking=true;
+      else if(m.settled>=1.15&&(a.walking||a.routine!==m.routine||Math.hypot(pet.root.position.x-a.x,pet.root.position.z-a.z)>.65))this.showcase(a.id);
     }
     if (this.followSubject) {
       this.followSubject.getWorldPosition(this.followDelta);

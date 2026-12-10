@@ -274,7 +274,7 @@ export function snowBuildStage(elapsed:number,seconds:number,completed:boolean){
 }
 export const SNOW_PET_IDLE={
   verdell:[{x:-10.4,z:-3.65},{x:-8.15,z:-2.1},{x:-10.0,z:-5.75},{x:-12.8,z:-3.09}],
-  simba:[{x:-10.6,z:-2.95},{x:-9.75,z:-4.6},{x:-8.2,z:-6.15},{x:-11.65,z:-3.09}],
+  simba:[{x:-10.6,z:-2.95},{x:-9.75,z:-4.6},{x:-8.2,z:-6.15},{x:-10.4,z:-5.5}],
 } as const;
 export const SNOW_WALK_POINTS:readonly Point[]=[
   {x:-14.8,z:5.2},{x:-15.0,z:1.0},{x:-15.0,z:-5.5},{x:-15.0,z:-12.9},

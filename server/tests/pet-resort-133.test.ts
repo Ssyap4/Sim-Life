@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {PET_IDS} from '../../src/shared/pets';
-import {RESORT_PET_LEISURE,SNOW_PET_GESTURES,keepPetLeisure} from '../../src/game/ResortPetLeisure133';
+import {RESORT_PET_LEISURE,SNOW_PET_GESTURES,keepPetLeisure,outdoorDogCue,OUTDOOR_DOG_CUES} from '../../src/game/ResortPetLeisure133';
 import {SEA_PET_STOPS} from '../../src/shared/seaLife';
 import {SNOW_PET_IDLE,SNOW_PETS} from '../../src/shared/snowValley';
 import {RESORT_PET_ANCHORS} from '../../src/shared/resort';
@@ -48,4 +48,14 @@ test('all resort cues are real supported species gestures and all destinations h
   assert.ok(RESORT_PET_LEISURE[id].some(s=>s.groundRest));
  }
  assert.ok(SEA_PET_STOPS.simba.some(s=>s.groundRest));
+});
+test('outdoor dog leisure is bounded by owner and a clear ground envelope',()=>{
+ const floor={minX:-5,maxX:5,minZ:-5,maxZ:5},point={x:0,z:0};
+ for(const place of ['park','lake'] as const)for(let t=0;t<77;t+=11){
+  assert.ok(OUTDOOR_DOG_CUES.includes(outdoorDogCue(place,t,false,1,false,point,[],floor)!));
+  assert.equal(outdoorDogCue(place,t,true,1,false,point,[],floor),undefined);
+  assert.equal(outdoorDogCue(place,t,false,3,false,point,[],floor),undefined);
+  assert.equal(outdoorDogCue(place,t,false,1,true,point,[],floor),undefined);
+  assert.equal(outdoorDogCue(place,t,false,1,false,point,[{minX:.45,maxX:.9,minZ:-.2,maxZ:.2}],floor),undefined);
+ }
 });

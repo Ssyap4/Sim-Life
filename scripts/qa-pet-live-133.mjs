@@ -7,7 +7,7 @@ import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
 import {homeToysFor,homeToyApproach,PET_IDS} from '../src/shared/pets.ts';
 import {applyGuestVisit,advanceGuestVisits} from '../src/shared/guestVisits125.ts';
-import {resortTogetherTrip} from '../server/locations.ts';
+import {resortTogetherTrip,lakeTogetherTrip,applyWorld} from '../server/locations.ts';
 import {seaTrip,seaRent} from '../server/seaBreeze.ts';
 import {snowTrip} from '../server/snowValley.ts';
 import {SNOW_PASSES} from '../src/shared/snowValley.ts';
@@ -38,6 +38,10 @@ try{
   const trip=resortTogetherTrip(s,'vlad','night',true,false);assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
  }else if(mode==='snow'){
   const trip=snowTrip(s,'vlad',Object.keys(SNOW_PASSES)[0],true,false);assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
+ }else if(mode==='park'){
+  const trip=applyWorld(s,'vlad',{type:'travel',place:'park',dog:true});assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
+ }else if(mode==='lake'){
+  const trip=lakeTogetherTrip(s,'vlad','night',true);assert.ok(trip.ok,JSON.stringify(trip));s=trip.state;
  }else throw Error('Unknown mode '+mode);
  dir=mkdtempSync(join(tmpdir(),'pet133-live-'));openServerFiles(dir).save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:99999999,careCooldownMs:99999999,leisureCooldownMs:99999999}});
@@ -51,18 +55,20 @@ try{
  const place=mode==='sea'?'sea-breeze':mode==='snow'?'snow-valley':mode;
  const canvas=page.locator('#game-canvas');
  await page.waitForFunction(place=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}').place===place,place,{timeout:60000});
- await page.waitForFunction(()=>Object.values(JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets||{}).filter(x=>x.visible).length===2,undefined,{timeout:60000});
+ const pets=mode==='park'||mode==='lake'?['verdell']:PET_IDS;
+ await page.waitForFunction(count=>Object.values(JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets||{}).filter(x=>x.visible).length===count,pets.length,{timeout:60000});
  async function shot(name){
   await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
   metrics[name]=await canvas.evaluate(el=>({yard:JSON.parse(el.dataset.yardQA||'{}'),camera:JSON.parse(el.dataset.cameraPose||'{}'),resources:JSON.parse(el.dataset.resourceReport||'{}'),inspection:JSON.parse(el.dataset.petInspectionQA||'null')}));
   console.log('CAPTURE',name,JSON.stringify(metrics[name].yard.pets));
  }
  await shot('00-overview');
- for(const pet of PET_IDS){
+ for(const pet of pets){
   await page.waitForFunction(pet=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').pets?.[pet];return p&&p.visible&&!p.motion.walking&&p.motion.settled>1.3},pet,{timeout:90000});
   await page.locator('#showcase-toggle').tap();await page.locator('[data-showcase='+pet+']').tap();
   await page.waitForFunction(pet=>{const c=JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose||'{}');return c.inspected===pet&&!c.moving},pet,{timeout:60000});
 
+  await page.waitForFunction(pet=>{const el=document.querySelector('#game-canvas'),p=JSON.parse(el.dataset.yardQA||'{}').pets?.[pet],c=JSON.parse(el.dataset.cameraPose||'{}');return p&&!p.motion.walking&&p.motion.settled>1.3&&!c.moving},pet,{timeout:90000});
   for(let j=0;j<3;j++){await shot(pet+'-'+j);await page.waitForTimeout(1000);}
   const inspection=metrics[pet+'-0'].inspection;assert.ok(inspection?.subject===pet&&inspection.faceClear,JSON.stringify(inspection));
   await page.locator('#showcase-return').tap();
