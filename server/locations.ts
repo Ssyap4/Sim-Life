@@ -1,3 +1,4 @@
+import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT} from '../src/shared/residentialHomes';
 import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
 import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,taxiOnlyReturn,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
@@ -213,13 +214,19 @@ export function applyPairRide(source:GameState,role:CharacterId,c:Record<string,
  if(to==='home')next.world.tableBags=0;delete next.world.pairRideOffer;return done(next,'Приехали вдвоём · '+PLACES[to].name);
 }
 
-export function applyWorld(source: GameState, role: CharacterId, command: Record<string, unknown>, neighborOnline = false): Result {
+export function applyWorld(source: GameState, role: CharacterId, command: Record<string, unknown>, neighborOnline = false, residentialPreview = false): Result {
   if (source.activeShifts[role]) return fail('Сначала закончи смену');
   const career = source.careers.residents[role].shift;
   if (career && (command.type !== 'walk' || career.task && career.task.phase !== 'new')) return fail('Сейчас выполняется рабочее поручение');
   if(typeof command.type==='string'&&['pub_sit','pub_order','pub_consume','pub_leave','pub_invite','pub_dismiss','pub_talk','pub_take','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer'].includes(command.type))return applyPub(source,role,command,neighborOnline);
   if(source.pub?.seats[role]&&['walk','approach','travel','car_travel','taxi_travel','parked_car_return'].includes(String(command.type))){const v=source.pub.seats[role]!;if(command.type==='approach'&&command.place==='pub'&&command.station===v.table)return {ok:true,state:source,message:'',path:[],station:v.table};if(pubHasOutstanding(source,role))return fail('Сначала завершите заказ или подтвердите уход из-за стола');source=structuredClone(source);clearPubSeat(source,role);source.characters[role].pose='idle';}
   const place = source.world.places[role];
+  if(command.type==='travel'&&(isResidentialPlace(command.place)||isResidentialPlace(place))){
+    const entering=isResidentialPlace(command.place);
+    if(entering&&(!residentialPreview||place!=='district'||command.via!==residentialGate(residentialContact(command.place)!)||
+      source.world.dogWalker===role||command.dog===true))return fail('Этот вход доступен в разработческой сборке');
+    if(!entering&&(command.place!=='district'||command.via!==RESIDENTIAL_EXIT))return fail('Выйди через калитку');
+  }
   const neighbor = role === 'vlad' ? 'alina' : 'vlad';
   const neighborAt = (location: typeof place) => neighborOnline && source.world.places[neighbor] === location &&
     !source.activeShifts[neighbor] ? source.characters[neighbor] : undefined;

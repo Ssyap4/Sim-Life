@@ -1,3 +1,4 @@
+import {isResidentialPlace} from '../../src/shared/residentialHomes';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { mkdtempSync, rmSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
@@ -111,7 +112,7 @@ test('Home and district keep the physical gate and all street buildings across t
     assert.equal(inHomeGrounds(walk.state.characters[role]),false);
     state = walk.state;
     for (const station of DISTRICT_STATIONS) {
-      if (station.action.kind !== 'door'||station.action.destination==='home') continue;
+      if (station.action.kind !== 'door'||station.action.destination==='home'||isResidentialPlace(station.action.destination)) continue;
       const destination = station.action.destination;
       state = send(at(state, role, station.id), role, { type: 'travel', place: destination, via: station.id });
       assert.equal(state.world.places[role], destination);

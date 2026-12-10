@@ -1,0 +1,140 @@
+import assert from 'node:assert/strict';
+import {mkdirSync,writeFileSync,mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import {once} from 'node:events';
+import WebSocket from 'ws';
+import {initialState} from '../src/shared/protocol.ts';
+import {clockAt} from '../src/shared/life.ts';
+import {stationById,approachFor} from '../src/shared/locations.ts';
+import {RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace} from '../src/shared/residentialHomes.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+
+if(!process.env.CI)throw Error('Stage 134 browser runs belong in cloud');
+const {chromium}=await import(process.env.RES_PLAYWRIGHT??'playwright');
+const out=resolve(process.env.QA_OUT??'/tmp/residential-134');mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.RES_CHROMIUM,headless:true,
+  args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--disable-dev-shm-usage','--no-sandbox']});
+const choices=(process.env.RES_CONTACTS??RESIDENTIAL_LOTS.map(l=>l.contact).join(',')).split(',');
+const frameMode=process.env.RES_FRAMES??'full',errors=[],metrics={},checks=[];
+async function run(contact,n){
+  const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer;
+  const place=residentialPlace(contact),gate=residentialGate(contact);
+  try{
+    const state=initialState();
+    state.money=100000;state.autonomy={vlad:'off',alina:'off'};state.clock=clockAt(720);
+    state.world.places.vlad='district';
+    const approach=approachFor(stationById('district',gate),'vlad');
+    Object.assign(state.characters.vlad,approach,{pose:'idle'});
+    openServerFiles(dir).save(state);
+    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve(process.env.RES_DIST_DIR??'dist'),testNoCodes:true,
+      requireSoloArrival:true,lifeClock:{now:()=>0,tickMs:600000},autonomyTiming:{idleMs:9e8,careCooldownMs:9e8,leisureCooldownMs:9e8}});
+    page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+    page.on('pageerror',e=>errors.push(contact+': '+e.message));
+    page.on('console',m=>{if(m.type()==='error'&&/Shader Error|GL_INVALID_OPERATION|THREE.WebGL/i.test(m.text()))errors.push(contact+': '+m.text());});
+    await page.addInitScript(()=>{const Native=window.WebSocket;window.__resPackets=[];window.WebSocket=class extends Native{
+      constructor(...a){super(...a);if(!this.url.includes('/sync'))return;window.__resSocket=this;
+        this.addEventListener('message',e=>{window.__resPackets.push(JSON.parse(e.data));});}
+    };});
+    await page.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded',timeout:60000});
+    await page.waitForFunction(()=>!!document.querySelector('.enter-button')&&!document.querySelector('.enter-button').disabled,undefined,{timeout:60000});
+    await page.locator('[data-role=vlad]').first().tap();await page.locator('.enter-button').tap();
+    await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
+
+    const canvas=page.locator('#game-canvas');
+    async function where(where){
+      await page.waitForFunction(where=>{
+        const app=document.querySelector('#app'),canvas=document.querySelector('#game-canvas');
+        const r=JSON.parse(canvas.dataset.resourceReport||'null');
+        return app.dataset.place===where&&r?.place===where&&r.calls>0;
+      },where,{timeout:35000});
+    }
+    function report(){return canvas.evaluate(el=>{
+      const r=JSON.parse(el.dataset.resourceReport);
+      const {place,lightMinute,calls,triangles,geometries,textures,activeMaterials,lit,sceneSwitchMs,sceneSwitches,buffer,quality}=r;
+      return {place,lightMinute,calls,triangles,geometries,textures,activeMaterials,lit,sceneSwitchMs,sceneSwitches,buffer,quality};
+    });}
+    async function frame(name,view,minute=720){
+      await canvas.evaluate((el,[view,minute])=>{delete el.dataset.residentialFrame;el.dataset.residentialView=view;el.dataset.qaLightOverride=String(minute);},[view,minute]);
+      await page.waitForFunction(([view,minute])=>{
+        const el=document.querySelector('#game-canvas');
+        return el.dataset.residentialFrame===view&&JSON.parse(el.dataset.resourceReport||'null')?.lightMinute===minute;
+      },[view,minute],{timeout:25000});
+      await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+      // Dismiss hints through the real HUD so they do not obscure the capture.
+      for(let i=0;i<5;i++){
+        const close=page.locator('.notice-close:visible').first();
+        if(!(await close.count()))break;
+        await close.tap({timeout:4000}).catch(()=>{});
+      }
+      const path=(name.startsWith('street')?name:contact+'-'+name)+'.jpg';
+      await page.screenshot({path:join(out,path),type:'jpeg',quality:81});
+      metrics[path]=await report();
+    }
+    async function go(station,goal){
+      await page.locator('#map-btn').tap();
+      await page.locator('[data-residential-station="'+station+'"]').tap();
+      await where(goal);
+    }
+    await where('district');
+    if(process.env.RES_STREET&&n===0){
+      await frame('street','street');
+      await page.setViewportSize({width:1280,height:720});
+      await frame('street-wide','street-wide');
+      await page.setViewportSize({width:390,height:844});
+    }
+    await frame('exterior',place);
+    if(frameMode==='full'){
+      await frame('exterior-evening',place,1115);
+      await frame('exterior-night',place,1320);
+      await canvas.evaluate(el=>{el.dataset.qaLightOverride='720';});
+    }
+    const before=await report();
+    const packets=[];
+    if(process.env.RES_REPEAT&&n===0){
+      peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
+      peer.on('message',raw=>packets.push(JSON.parse(String(raw))));
+      await once(peer,'open');
+      peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
+    }
+    await go(gate,place);
+    const plan=residentialPlan(place),at=plan.rooms.hall.point;
+    await page.evaluate(p=>window.__resSocket.send(JSON.stringify({type:'walk',place:document.querySelector('#app').dataset.place,...p})),at);
+    await page.waitForFunction(([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.abs(p.state.characters.vlad.x-x)<.012&&Math.abs(p.state.characters.vlad.z-z)<.012),[at.x,at.z]);
+    await frame('plan','plan');
+    for(const view of frameMode==='full'?['living','kitchen','bedroom','bath','studio','yard','hall']:['living','studio'])await frame(view,view);
+    await frame('evening','living',1115);
+    await frame('night','plan',1320);
+    const repeat=[];
+    if(peer){
+      assert.ok(packets.some(p=>p.type==='snapshot'&&p.state.world.places.vlad===place&&p.state.world.places.alina==='home'));
+      for(let i=0;i<3;i++){
+        await go(RESIDENTIAL_EXIT,'district');
+        const street=await report();
+        await go(gate,place);
+        const inside=await report();repeat.push([street,inside]);
+      }
+    }
+    await go(RESIDENTIAL_EXIT,'district');
+    const after=await report();
+    assert.equal(after.place,'district');
+    checks.push({contact,entered:place,returned:'district',before,after,repeat});
+    console.log('Checked',contact,place,after.geometries,after.textures);
+  }catch(error){
+    if(page){
+      await page.screenshot({path:join(out,contact+'-failure.jpg')}).catch(()=>{});
+      console.error(await page.evaluate(()=>({place:document.querySelector('#app')?.dataset.place,scene:document.querySelector('#game-canvas')?.dataset.resourceReport,
+        packets:window.__resPackets?.filter(p=>!['snapshot','time_status','clock_sync'].includes(p.type)).slice(-10)})).catch(()=>null));
+    }
+    throw error;
+  }finally{peer?.close();await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}
+
+try{
+  for(const [n,contact] of choices.entries())await run(contact,n);
+  assert.deepEqual(errors,[]);
+}finally{
+  writeFileSync(join(out,'report.json'),JSON.stringify({metrics,errors,checks},null,2));
+  await browser.close();
+}

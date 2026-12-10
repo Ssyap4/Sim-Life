@@ -1,17 +1,19 @@
 import { NEIGHBOR_HOMES, REAR_WALK_Z, yardFeatures } from './neighborHomes';
+import { RESIDENTIAL_WING, isResidentialPlace, residentialContact, residentialDistrictObstacles, residentialLot } from './residentialHomes';
 import type { PlaceId, Point } from './locations';
 import type { CharacterId } from './protocol';
 import type { FloorRect } from '../game/navigation';
 import { HOME_FLOOR, HOME_YARD, HOUSE, YARD_EXPANSION } from './home';
 
-export const DISTRICT_FLOOR: FloorRect = { minX: -28.4, maxX: 28.4, minZ: -30.7, maxZ: 32.0 };
+export const DISTRICT_CORE_FLOOR: FloorRect = { minX: -28.4, maxX: 28.4, minZ: -30.7, maxZ: 32.0 };
+export const DISTRICT_FLOOR: FloorRect = {...DISTRICT_CORE_FLOOR,minX:-RESIDENTIAL_WING.limit,maxX:RESIDENTIAL_WING.limit,minZ:RESIDENTIAL_WING.north};
 export const DISTRICT_OFFSET_Z = 41.5+YARD_EXPANSION;
 export const HOME_WORLD_FLOOR: FloorRect = { ...DISTRICT_FLOOR,
   minZ: HOME_FLOOR.minZ, maxZ: DISTRICT_FLOOR.maxZ + DISTRICT_OFFSET_Z };
 export const inHomeGrounds = ({x,z}:Point) => x>=HOME_FLOOR.minX && x<=HOME_FLOOR.maxX &&
   z>=HOME_FLOOR.minZ && z<=HOME_YARD.gate.z;
 export const districtPoint = ({x,z}:Point):Point => ({x,z:z+DISTRICT_OFFSET_Z});
-export const DISTRICT_WORLD_FLOOR:FloorRect={minX:DISTRICT_FLOOR.minX,maxX:DISTRICT_FLOOR.maxX,minZ:HOME_YARD.gate.z+.38,maxZ:DISTRICT_FLOOR.maxZ+DISTRICT_OFFSET_Z};
+export const DISTRICT_WORLD_FLOOR:FloorRect={minX:DISTRICT_FLOOR.minX,maxX:DISTRICT_FLOOR.maxX,minZ:DISTRICT_FLOOR.minZ+DISTRICT_OFFSET_Z,maxZ:DISTRICT_FLOOR.maxZ+DISTRICT_OFFSET_Z};
 export const HOME_GATE_INSIDE={x:HOME_YARD.gate.x,z:HOME_YARD.gate.z-.78};
 export const HOME_GATE_APPROACH = { x:HOME_YARD.gate.x, z:HOME_YARD.gate.z+.66 };
 export const INDUSTRIAL_EXIT = {x:15.6,z:31.0};
@@ -45,6 +47,10 @@ export function sitePoint(site: DistrictSite, side: number, depth: number): Poin
 }
 
 export function districtArrival(place: PlaceId, role: CharacterId): Point {
+  if(isResidentialPlace(place)){
+    const lot=residentialLot(residentialContact(place)!);
+    return districtPoint({x:lot.x+(role==='vlad'?-.44:.44),z:lot.gateZ+1.14});
+  }
   if(place==='industrial')return districtPoint({x:INDUSTRIAL_EXIT.x+(role==='vlad'?-.45:.45),z:INDUSTRIAL_EXIT.z-1.0});
   const site = districtSite(place);
   return site ? districtPoint(sitePoint(site, role === 'vlad' ? -.59 : .59, site.d / 2 + 1.06))
@@ -119,10 +125,6 @@ export function districtRect(x: number, z: number, w: number, d: number, margin 
   return { minX:x-w/2-margin, maxX:x+w/2+margin, minZ:z-d/2-margin,maxZ:z+d/2+margin };
 }
 
-const yardFence = (x:number,z:number, w:number) => {
-  const halfGap = .74, side = w / 2 - halfGap;
-  return [-1,1].map(direction => districtRect(x + direction * (side / 2 + halfGap), z, side, .16));
-};
 const pondObstacles = (() => {
   const {x,z,radiusX,radiusZ}=DISTRICT_POND;
   const bands=7, depth=radiusZ*2/bands;
@@ -134,14 +136,17 @@ const pondObstacles = (() => {
   });
 })();
 export const DISTRICT_OBSTACLES: readonly FloorRect[] = [
+  // The wings are an extension of the residential street only.
+  {minX:-RESIDENTIAL_WING.limit,maxX:-RESIDENTIAL_WING.edge,minZ:RESIDENTIAL_WING.south,maxZ:DISTRICT_FLOOR.maxZ},
+  {minX:RESIDENTIAL_WING.edge,maxX:RESIDENTIAL_WING.limit,minZ:RESIDENTIAL_WING.south,maxZ:DISTRICT_FLOOR.maxZ},
+  {minX:-RESIDENTIAL_WING.edge,maxX:RESIDENTIAL_WING.edge,minZ:RESIDENTIAL_WING.north,maxZ:HOME_YARD.gate.z-DISTRICT_OFFSET_Z+.23},
+  ...residentialDistrictObstacles(),
   ...DISTRICT_SITES.filter(site=>site.place !== 'park').map(site =>
     districtRect(site.x,site.z,Math.abs(site.turn)%2 ? site.d : site.w,Math.abs(site.turn)%2 ? site.w : site.d)),
   districtRect(20,-10.22,1.15,.35),districtRect(20,-6.88,1.15,.35),
   ...NEIGHBOR_HOMES.flatMap((home,i)=>{
     const yard=yardFeatures(home,i);
     return [
-      districtRect(home.x,home.z,home.width+(i===3?1.1:.25),home.depth+.25),
-      ...yardFence(home.x,home.z+home.depth/2+4.35,home.width),
       // Reserve real solid objects while keeping the shared centre walkway
       // open. NPC seating is a controlled animation on its own bench surface.
       districtRect(yard.grill.x,yard.grill.z,.81,.57,.07),

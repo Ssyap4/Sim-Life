@@ -4,7 +4,7 @@ import {seasonalMaterial} from './SeasonalPalette';
 import * as THREE from 'three';
 import { batchRigidParts, colors as C, cube, plane, torus, type XYZ } from './ArtKit';
 import { lettering, painted, part, round, trim, type LocationResources } from './LocationArt';
-import { DISTRICT_FOUNTAIN, DISTRICT_OFFSET_Z, DISTRICT_WORLD_FLOOR, DISTRICT_PLAZA, DISTRICT_PATHS, DISTRICT_SITES,
+import { DISTRICT_FOUNTAIN, DISTRICT_OFFSET_Z, DISTRICT_WORLD_FLOOR,DISTRICT_CORE_FLOOR, DISTRICT_PLAZA, DISTRICT_PATHS, DISTRICT_SITES,
   DISTRICT_BEDS, DISTRICT_LAMPS, districtStation, districtYaw, sitePoint } from '../shared/district';
 import { buildDistrictFacade, buildRoofBillboard, distantDistrictFacade } from './DistrictBuildings';
 import { buildDistrictPlants, districtGroundPatches } from './DistrictPlants';
@@ -12,7 +12,6 @@ import { paintGround } from './LandscapeGround';
 import { districtTrailGeometry, districtTrailGravelGeometry } from './DistrictTrail';
 import { buildDistrictPond } from './DistrictPond';
 import { detailLimit } from './DistrictDetail';
-import { NEIGHBOR_HOMES } from '../shared/neighborHomes';
 import { buildNeighborhood } from './NeighborhoodArt';
 
 function planeSurface(root:THREE.Group,resources:LocationResources,texture:THREE.Texture|null,
@@ -57,7 +56,7 @@ function pavingPaint(resources:LocationResources) {
 
 function landscaping(root:THREE.Group,resources:LocationResources) {
   const stone=pavingPaint(resources);
-  const {minX,maxX,minZ,maxZ}=DISTRICT_WORLD_FLOOR;
+  const {minX,maxX}=DISTRICT_CORE_FLOOR,{maxZ}=DISTRICT_WORLD_FLOOR,minZ=DISTRICT_OFFSET_Z+DISTRICT_CORE_FLOOR.minZ;
   const w=maxX-minX+1.7,d=maxZ-minZ+1.7,z=(minZ+maxZ)/2-DISTRICT_OFFSET_Z;
   const turf=painted(resources,768,1024,ctx=>paintGround(ctx,{x:0,z,w,d},districtGroundPatches,7122));
   trim(root,[w+.7,.49,d+.7],[0,-.29,z],0x736853);
@@ -226,22 +225,7 @@ export function buildDistrict(root:THREE.Group,resources:LocationResources) {
   fixtures(terrain,resources,lantern);
   const cottageWindows=new THREE.MeshStandardMaterial({color:0xaac3bd,emissive:0xf4b67a,emissiveIntensity:0,roughness:.57});
   cottageWindows.userData.window=true;resources.materials.push(cottageWindows);
-  const cottages=buildNeighborhood(terrain,cottageWindows);
-  const distantCottages=NEIGHBOR_HOMES.map(home=>{
-    const model=new THREE.Group();model.position.set(home.x,0,home.z);
-    part(model,[home.width,2.68,home.depth],[0,1.34,0],home.plaster,cube,'ceramic');
-    for(const side of [-1,1]){
-      const angle=Math.atan2(.95,home.width/2);
-      const roof=part(model,[Math.hypot(home.width/2,.95)+.25,.17,home.depth+.40],
-        [side*home.width/4,3.16,0],home.roof,cube,'ceramic');
-      roof.rotation.z=-side*angle;
-      part(model,[1.02,.84,.09],[side*home.width*.29,1.56,home.depth/2+.06],0x92aaaa,cube,'ceramic');
-    }
-    part(model,[.94,1.71,.13],[0,.88,home.depth/2+.07],home.shutters,cube,'ceramic');
-    batchRigidParts(model,true);
-    terrain.add(model);model.visible=false;
-    return {model,detail:cottages.getObjectByName('Фоновый дом · '+home.id)!};
-  });
+  const residential=buildNeighborhood(terrain,resources,cottageWindows);
   const animateWater=fountain(terrain,resources);
   batchRigidParts(terrain,true);
   const animatePlants=buildDistrictPlants(terrain,resources.materials);
@@ -259,13 +243,13 @@ export function buildDistrict(root:THREE.Group,resources:LocationResources) {
     return {id:districtStation(site.place),building,model,detail};
   });
   const townscape=buildDistrictTownscape(resources);root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{districtBays:townscape.root.userData.districtBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});
-  const entries=new Map(facades.map(({id,building})=>[id,building]));
+  const entries=new Map([...facades.map(({id,building})=>[id,building] as const),...residential.entries]);
   const {minX,maxX,minZ,maxZ}=DISTRICT_WORLD_FLOOR;
   const bounds:XYZ[] = [[minX,0,minZ],[maxX,0,minZ],[minX,3,maxZ],[maxX,3,maxZ]];
   const cameraLocal=new THREE.Vector3();
   return {
-    entries,bounds,
-    setNight(night:boolean) { townscape.setNight(night);animatePond.setNight(night);
+    entries,bounds,residential,
+    setNight(night:boolean) { townscape.setNight(night);animatePond.setNight(night);residential.setNight(night);
       lantern.emissiveIntensity=night?1.00:.04;
       for(const material of resources.materials)if(material.userData.window&&material instanceof THREE.MeshStandardMaterial)
         material.emissiveIntensity=night?.39:0;
@@ -282,10 +266,10 @@ export function buildDistrict(root:THREE.Group,resources:LocationResources) {
           detailLimit('building',model.visible,compactLow);
         model.visible=far;detail.visible=!far;
       }
-      for(const {model,detail} of distantCottages){
+      for(const {model,house,yard} of residential.homes){
         const far=model.position.distanceTo(cameraLocal)>
           detailLimit('cottage',model.visible,compactLow);
-        model.visible=far;detail.visible=!far;
+        model.visible=far;house.visible=!far;yard.visible=!far;
       }
     },
   };

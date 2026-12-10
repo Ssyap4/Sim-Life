@@ -1,3 +1,5 @@
+import {isResidentialPlace} from '../shared/residentialHomes';
+import {buildResidentialInterior} from './ResidentialInterior';
 import {buildLocationTownscape} from './Townscape131';
 import {buildPubWaiter} from './PubWaiter129';
 import {buildPubTableServings} from './PubServingArt129';
@@ -724,6 +726,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const bulbs: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>[] = [];
   const outdoor = place === 'park';
   const floor = new THREE.Group();
+  const residentialArt=isResidentialPlace(place)?buildResidentialInterior(root,place,{textures,materials}):undefined;
+  for(const [id,model] of residentialArt?.stations??[])stations.set(id,model);
   let seaArt:ReturnType<typeof buildSeaBreeze>|undefined;
   let snowArt:ReturnType<typeof buildSnowValley>|undefined;
   let resortArt:ReturnType<typeof buildResort>|undefined;
@@ -735,7 +739,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   root.add(floor);
   const resources = { textures, materials };
   const animateWork = isCareerPlace(place) ? buildCareerPlace(place,floor,root,resources) : undefined;
-  if(place==='grooming'){animateCafe=buildGrooming(root,resources);const clerk=marketCashier(resources,{title:'Администратор',color:0x6da4a0,shirt:0xf5ebda,animated:true});clerk.position.set(-3.8,0,1.7);root.add(clerk);}
+  if(residentialArt){/* assembled from the navigable residential plan */}
+  else if(place==='grooming'){animateCafe=buildGrooming(root,resources);const clerk=marketCashier(resources,{title:'Администратор',color:0x6da4a0,shirt:0xf5ebda,animated:true});clerk.position.set(-3.8,0,1.7);root.add(clerk);}
   else if(place==='sea-breeze')seaArt=buildSeaBreeze(root,resources);
   else if(place==='snow-valley')snowArt=buildSnowValley(root,resources);
   else if(place==='resort'){
@@ -1061,6 +1066,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   if(place!=='garden-shop')batchRigidParts(floor, optimizeFloor||place === 'market' || place === 'education' || Boolean(animateWork),optimizeFloor);
   if(optimizeFloor)freezeLocalTransforms(floor);
   for (const station of STATIONS[place]) {
+    if(stations.has(station.id))continue;
     const custom = place==='sea-breeze'&&station.action.kind==='sea-breeze'?seaPickGroup(station,resources):place==='snow-valley'&&station.action.kind==='snow-valley'?snowPickGroup(station,resources):place==='dev-studio'?devStudioStation(station):place==='grooming'?groomingStation(station,resources):place==='resort'?resortStation(station,resources):place==='lake'?lakeStation(station,resources):place==='venue'&&station.action.kind==='arena-preview'?buildArenaWingZone(station.action.zone):place === 'venue'&&station.action.kind==='venue' ? buildVenueStation(station,textures,materials) : place === 'fitness' ? fitnessStation(station,textures,materials) : place === 'market' ? marketStation(station, resources)
         : place === 'education' ? educationStation(station, resources)
           : isCareerPlace(place)&&station.action.kind==='career' ? careerStation(station,careerAt(place),resources) : null;
@@ -1093,11 +1099,11 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   };
   // Large locations formerly walked the whole scene graph twice for the same bounds.
   const vertical = corners(new THREE.Box3().setFromObject(root));
-  const horizontal = (['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
+  const horizontal = (residentialArt||['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
-  const townscape=buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))});if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{privateBays:townscape.root.userData.privateBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});}
+  const townscape=residentialArt?undefined:buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))});if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{privateBays:townscape.root.userData.privateBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});}
   return {
-    root, stations, horizontal, vertical, snowArt, seaArt,
+    root, stations, horizontal, vertical, snowArt, seaArt,residentialArt,
     animate: place==='work-clinic'?(seconds:number)=>{const dummy=stations.get('service')?.getObjectByName('vet-training-patient');if(dummy)dummy.visible=!root.userData.healthVetVisit;animateWork?.(seconds);}:animateWork ?? animatePark ?? animateCafe,
     setNight(night: boolean) { townscape?.setNight(night);resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
     dispose() {

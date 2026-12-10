@@ -1293,7 +1293,8 @@ const net = new LiveConnection({
       connectionRetry.disabled=phase==='connecting'||phase==='offline';
     }
   },
-  onReady(role, household, players) {
+  onReady(role, household, players, residentialPreview) {
+    world?.setResidentialPreview(residentialPreview===true);
     diagnostics.event('ready');
     if(state&&household.householdGeneration&&state.householdGeneration!==household.householdGeneration){location.reload();return;}
     gameSettingsStatus={resetAvailable:false};

@@ -22,7 +22,7 @@ export type ConnectionPhase='connecting'|'offline'|'retrying'|'ready'|'stopped';
 
 export interface ConnectionCallbacks {
   onConnectionPhase?(phase:ConnectionPhase):void;
-  onReady(role: CharacterId, state: GameState, online: CharacterId[]): void;
+  onReady(role: CharacterId, state: GameState, online: CharacterId[], residentialPreview?: true): void;
   onSnapshot(state: GameState): void;
   onAlbumImage?(id:string,jpeg:string):void;
   onAlbumError?(reason:string,id?:string):void;
@@ -367,7 +367,7 @@ export class LiveConnection {
         this.armSilenceWatchdog();
         this.hasBeenReady = true;
         this.retryCount = 0;
-        this.callbacks.onReady(packet.role, packet.state, packet.online);
+        this.callbacks.onReady(packet.role, packet.state, packet.online, packet.residentialPreview);
         this.setPhase('ready');
         this.callbacks.onStatus('Синхронизация активна');
       } else if (packet.type === 'device_token' && this.authorized && packet.role === this.role) {

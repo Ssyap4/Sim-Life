@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import * as THREE from 'three';
+import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
+import {DISTRICT_SITES, districtPoint} from '../../src/shared/district';
+import {NEIGHBOR_HOMES, homeStops} from '../../src/shared/neighborHomes';
+import {RESIDENTIAL_PLACES,RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace,residentialSpawn,itemBounds} from '../../src/shared/residentialHomes';
+import {approachFor,doorwayArrival,floorFor,placeObstacles,stationById} from '../../src/shared/locations';
+import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
+import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
+import {initialState} from '../../src/shared/protocol';
+import {applyWorld,validWorld} from '../locations';
+import {openServerFiles} from '../storage';
+
+const roles=['vlad','alina'] as const;
+
+test('eight existing contacts have unique places, roofs, plots and stable sockets',()=>{
+  assert.deepEqual(RESIDENTIAL_LOTS.map(l=>l.contact),[...CLOSE_CONTACT_IDS]);
+  assert.equal(new Set(RESIDENTIAL_PLACES).size,8);
+  assert.equal(new Set(RESIDENTIAL_LOTS.map(l=>l.number)).size,8);
+  assert.equal(new Set(RESIDENTIAL_PLACES.map(p=>residentialPlan(p).style.roof)).size,8);
+  for(const place of RESIDENTIAL_PLACES){
+    const plan=residentialPlan(place);
+    assert.deepEqual(Object.keys(plan.rooms),['hall','living','kitchen','bedroom','studio','bath','yard']);
+    assert.equal(new Set(plan.items.map(i=>i.id)).size,plan.items.length);
+    assert.equal(new Set(plan.sockets.map(i=>i.reservationKey)).size,plan.sockets.length);
+    assert.ok(plan.sockets.every(s=>s.available&&Number.isFinite(s.yaw)&&s.position.y>=0&&s.position.y<=1));
+    for(const s of plan.sockets.filter(s=>s.item)){
+      const item=plan.items.find(m=>m.id===s.item);
+      assert.ok(item,place+'/'+s.id);
+      assert.ok(pointIsClear(s.position,[],itemBounds(item,.13)),place+'/'+s.id+' surface');
+    }
+    const sockets=plan.sockets.filter(s=>s.id.startsWith('dining-'));
+    assert.equal(sockets.length,['yura','vanya','alinaMom'].includes(plan.contact)?4:2);
+  }
+  assert.ok(residentialPlan('residence-alinaMom').sockets.some(s=>s.id==='verdell-care'));
+});
+
+test('both residents can navigate every room, furniture approach, gate and exit',()=>{
+  const road=floorFor('district'),blocks=placeObstacles('district');
+  for(const lot of RESIDENTIAL_LOTS)for(const role of roles){
+    const place=residentialPlace(lot.contact),plan=residentialPlan(place),at=residentialSpawn(place,role);
+    const gate=approachFor(stationById('district',residentialGate(lot.contact))!,role);
+    assert.ok(findRoute(doorwayArrival('district','home',role),gate,blocks,road),lot.contact+' district');
+    const door={x:lot.x,z:lot.front+.29};
+    assert.ok(findRoute(gate,districtPoint(door),blocks,road),lot.contact+' porch');
+    const stop=approachFor(stationById(place,RESIDENTIAL_EXIT)!,role);
+    assert.ok(findRoute(at,stop,plan.obstacles,plan.floor));
+    for(const r of [...plan.sockets.map(s=>({id:s.id,point:s.approach})),...Object.values(plan.rooms)]){
+      const path=findRoute(at,r.point,plan.obstacles,plan.floor);
+      assert.ok(path,place+'/'+role+'/'+r.id);
+      for(const [i,p] of path.entries())assert.ok(segmentIsClear(path[i-1]??at,p,plan.obstacles,plan.floor));
+    }
+  }
+  for(const site of DISTRICT_SITES)assert.ok(findRoute(doorwayArrival('district','home','vlad'),doorwayArrival('district',site.place,'vlad'),blocks,road),site.place);
+  for(const home of NEIGHBOR_HOMES){
+    const {sidewalk,gate}=homeStops(home);
+    assert.ok(findRoute(districtPoint(sidewalk),districtPoint(gate),blocks,road),home.id);
+  }
+});
+
+test('residential preview requires the correct station and affects one resident only',()=>{
+  const normal=initialState(),p='residence-alisa',q='residence-kuzya';
+  const state=structuredClone(normal);
+  state.world.places={vlad:'district',alina:'district'};
+  for(const [role,id] of [['vlad','alisa'],['alina','kuzya']] as const)
+    Object.assign(state.characters[role],approachFor(stationById('district',residentialGate(id))!,role));
+  const command={type:'travel',place:p,via:residentialGate('alisa')};
+  assert.equal(applyWorld(state,'vlad',command,true).ok,false);
+  assert.equal(applyWorld(state,'vlad',{...command,via:residentialGate('sonya')},true,true).ok,false);
+  assert.equal(applyWorld(state,'vlad',{...command,via:undefined},true,true).ok,false);
+  const a=applyWorld(state,'vlad',command,true,true);assert.ok(a.ok);
+  const b=applyWorld(a.state,'alina',{type:'travel',place:q,via:residentialGate('kuzya')},true,true);assert.ok(b.ok);
+  assert.deepEqual(b.state.world.places,{vlad:p,alina:q});
+  assert.equal(b.state.money,normal.money);assert.deepEqual(b.state.pets,normal.pets);
+  const leave={type:'travel',place:'district',via:RESIDENTIAL_EXIT};
+  assert.equal(applyWorld(b.state,'vlad',leave,true).ok,false);
+  const walked=applyWorld(b.state,'vlad',{type:'approach',place:p,station:RESIDENTIAL_EXIT},true);assert.ok(walked.ok);
+  const back=applyWorld(walked.state,'vlad',leave,true);assert.ok(back.ok);
+  assert.deepEqual(back.state.world.places,{vlad:'district',alina:q});
+  assert.equal(applyWorld(b.state,'vlad',{type:'travel',place:'market'},true,true).ok,false);
+  const dir=mkdtempSync(join(tmpdir(),'residential-save-'));
+  try{
+    const files=openServerFiles(dir);
+    files.save(normal);assert.ok(validWorld(files.load().world));
+    files.save(b.state);const restored=files.load();
+    assert.deepEqual(restored.world.places,b.state.world.places);
+    assert.deepEqual(restored.pets,b.state.pets);
+    assert.equal(restored.money,b.state.money);
+  }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('only the selected interior allocates, and disposal releases owned meshes and instance buffers',()=>{
+  const district=createHomeDistrict();
+  assert.equal(district.residential.homes.length,8);
+  assert.equal(district.residential.entries.size,8);
+  for(const home of NEIGHBOR_HOMES)assert.ok(district.root.getObjectByName('neighbor-door-'+home.id));
+  const allGeometries=new Set<THREE.BufferGeometry>();
+  for(const place of RESIDENTIAL_PLACES){
+    const scene=createLocation(place),art=scene.residentialArt!;
+    assert.equal(art.plan.place,place);
+    assert.equal(scene.stations.size,1);
+    const lights:THREE.PointLight[]=[];
+    const disposable=new Set<THREE.BufferGeometry>();
+    let instances=0;
+    scene.root.traverse(o=>{
+      if(o instanceof THREE.PointLight)lights.push(o);
+      if(o instanceof THREE.InstancedMesh)o.addEventListener('dispose',()=>{instances++;});
+      if(o instanceof THREE.Mesh&&(o.geometry.hasAttribute('color')||o.geometry.type==='PlaneGeometry')&&!(o instanceof THREE.InstancedMesh))
+        disposable.add(o.geometry);
+    });
+    assert.equal(lights.length,2);
+    assert.ok(lights.every(l=>!l.castShadow));
+    art.setLight(720);assert.ok(lights.every(l=>!l.visible));
+    art.setLight(1320);assert.ok(lights.every(l=>l.visible&&l.intensity>0));
+    let released=0;
+    for(const geometry of disposable){
+      assert.ok(!allGeometries.has(geometry));
+      allGeometries.add(geometry);geometry.addEventListener('dispose',()=>{released++;});
+    }
+    scene.dispose();
+    assert.equal(released,disposable.size);
+    assert.equal(instances,1);
+    assert.equal(scene.root.children.length,0);
+  }
+});

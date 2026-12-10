@@ -1,3 +1,4 @@
+import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
 import {applyGuestOuting,outingHostSeated,outingSeatReserved,outingJoinReady,startOutingBadminton,finishOutingBadminton,guestOuting,startOutingHockey,finishOutingHockey,isOutingVenueAction,groupBowlingReady,groupTableStation,outingVenueAction,outingVenueGame} from '../src/shared/guestOutings125';
@@ -1546,7 +1547,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(resetVote?.solo)clearResetVote();
         active.set(role, socket);
         lastIntent.set(role, pauseTimers.now());
-        packet(socket, { type: 'ready', role, state, online: online() });
+        packet(socket, { type: 'ready', role, state, online: online(), ...(previewNoCodes?{residentialPreview:true}:{}) });
         packet(socket,settingsPacket());
         if (state.world.places[role] === 'home') sendLeisure(socket);
         homeTasks.replay(socket);
@@ -2303,7 +2304,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         // Current clients open a station menu after walking. Do not treat
         // the saved route endpoint as proof that the avatar has arrived.
         const stationTransaction=['pub_sit','pub_order','pub_consume','pub_leave','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer','pub_take','pub_invite','pub_dismiss','pub_talk','store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
-        if(walking&&(String(message.type).startsWith('pub_')||winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||options.requireSoloArrival===true&&stationTransaction)&&
+        if(walking&&(String(message.type).startsWith('pub_')||winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||message.type==='travel'&&(isResidentialPlace(message.place)||isResidentialPlace(state.world.places[role]))||options.requireSoloArrival===true&&stationTransaction)&&
           pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/HOME_WALK_SPEED*1000-240){
           packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт к месту'});return;
         }
@@ -2321,7 +2322,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           Object.assign(travelSource.characters[role],sampleWalk(interrupted.route,distance).from,{pose:'idle'});
         }
         const from = travelSource.characters[role];
-        const result = applyWorld(travelSource, role, message, active.has(otherRole(role)));
+        const result = applyWorld(travelSource, role, message, active.has(otherRole(role)),previewNoCodes);
         if (!result.ok) { packet(socket, { type: 'error', reason: result.reason }); return; }
         const carJourney=message.type==='car_travel'||(message.type==='travel'&&isCarReturn(state,result.state,role));
         if(carJourney)recordCarRide(state,result.state,[role]);
@@ -2336,7 +2337,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           homeTasks.replay(socket);
         }
         if (result.path) {
-          if (options.requireSoloArrival===true||['home','district','garden-shop','pub','snow-valley',SEA_PLACE].includes(state.world.places[role])) walkingHome.set(role,{
+          if (options.requireSoloArrival===true||isResidentialPlace(state.world.places[role])||['home','district','garden-shop','pub','snow-valley',SEA_PLACE].includes(state.world.places[role])) walkingHome.set(role,{
             route:{from:{x:from.x,z:from.z},path:result.path},started:pauseTimers.now(),station:result.station,
           });
           if(state.world.places[role]==='home'&&result.station){

@@ -1,3 +1,4 @@
+import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS} from '../shared/residentialHomes';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
@@ -223,6 +224,19 @@ const SOLAR_KEYS = [
     ];
 
 export class World {
+  private residentialPreview=false;
+  get canPreviewResidential(){return this.residentialPreview;}
+  setResidentialPreview(on:boolean){
+    if(this.residentialPreview===on)return;
+    this.residentialPreview=on;
+    if(this.place!=='district'||!this.district)return;
+    this.remoteMeshes=this.remoteMeshes.filter(mesh=>!String(mesh.userData.station).startsWith('residential-gate-'));
+    if(on)for(const lot of RESIDENTIAL_LOTS){
+      const id=residentialGate(lot.contact),entry=this.district.entries.get(id);
+      if(entry)this.trackStation(this.remoteMeshes,id,entry);
+    }
+  }
+
   scene = new THREE.Scene();
   private readonly homeScene = this.scene;
   private readonly fieldsStarted=diagnostics.start();
@@ -2708,6 +2722,7 @@ export class World {
     const festiveKey=clock.day+':'+JSON.stringify(this.household?.familyLife?.dates??{})+':'+JSON.stringify(this.household?.familyLife?.decor?.installed??{});
     if(this.yard&&festiveKey!==this.festiveKey){this.festiveKey=festiveKey;this.festiveGarlands.update(clock.day,this.household??undefined);updateHolidayTree(this.festiveTree,this.household??undefined);this.yard.gardenPlants.visible=!this.festiveTree.visible;}
     if(this.place===SEA_PLACE)this.remote?.seaArt?.setTime(minute);
+    this.remote?.residentialArt?.setLight(minute);
     this.weather.setWeather(this.place==='snow-valley'||this.place===SEA_PLACE?'clear':current.kind,this.scene,this.place);
     applySeason(current,this.weather.visualKind);
     this.yardSnow=this.weather.visualKind==='snow'?Math.max(.75,current.snow):current.snow;
@@ -2776,6 +2791,14 @@ export class World {
     if(this.place===SEA_PLACE){
       this.ambient.groundColor.setHex(0xb69b77);this.sun.castShadow=false;
       if(this.scene.fog instanceof THREE.Fog){this.scene.fog.near=94;this.scene.fog.far=185;}
+    }
+    if(isResidentialPlace(this.place)){
+      const lamps=1-THREE.MathUtils.smoothstep(hour,320,480)*(1-THREE.MathUtils.smoothstep(hour,1085,1255));
+      this.ambient.intensity=Math.max(.82+lamps*.20,this.ambient.intensity);
+      this.ambient.color.lerp(new THREE.Color(0xf6e3cb),lamps*.51);
+      this.sun.intensity=Math.max(.40,this.sun.intensity);
+      this.sun.color.lerp(new THREE.Color(0xf7ba77),lamps*.44);
+      this.sun.castShadow=false;
     }
     if(this.place==='venue'||this.place==='spa'){
       (this.scene.background as THREE.Color).setHex(this.place==='venue'?0x899aa4:0xb8cdc8);
@@ -3521,7 +3544,8 @@ export class World {
       this.district??=createHomeDistrict();
       this.scene.add(this.district.root);
       this.neighbors.bindDoors(this.district.root);
-      for(const [id,group] of this.district.entries)this.trackStation(this.remoteMeshes,id,group);
+      for(const [id,group] of this.district.entries)if(this.residentialPreview||!id.startsWith('residential-gate-'))
+        this.trackStation(this.remoteMeshes,id,group);
     }
     // The same rigs are reparented; they never render in two scenes on one device.
     if(place==='district'||place==='home'||place==='cafe'||place==='park'||place==='venue'||place==='pub')this.scene.add(this.neighbors.group);
@@ -3562,11 +3586,11 @@ export class World {
     this.camera.far=place==='snow-valley'?160:place==='resort'||place===SEA_PLACE?230:place==='district'||place==='home'?180:110;
     this.camera.updateProjectionMatrix();
     this.controls.maxTargetRadius = place === 'district' ? 110 : place==='home'?23:place==='snow-valley'?32:place===SEA_PLACE?46:place==='resort'?42:place==='lake'?40:18;
-    this.controls.enablePan = place === 'home' || place==='district' || place === 'park' || place === 'industrial' || place === 'market' || place === 'education' || place==='venue'||place==='spa'||place==='lake'||place==='resort'||place===SEA_PLACE|| isCareerPlace(place);
+    this.controls.enablePan = isResidentialPlace(place)||place === 'home' || place==='district' || place === 'park' || place === 'industrial' || place === 'market' || place === 'education' || place==='venue'||place==='spa'||place==='lake'||place==='resort'||place===SEA_PLACE|| isCareerPlace(place);
     this.frameSun(place === 'home');
     this.controls.maxDistance = this.place === 'district' ? (this.districtWide ? 132 : 96) : this.place===SEA_PLACE?165:this.place==='home'||this.place==='resort'||this.place==='snow-valley'?120:(this.place==='fitness'||this.place==='venue'||this.place==='lake')?88:51;
-    this.controls.minDistance = 10;
-    this.controls.maxPolarAngle = 1.25;
+    this.controls.minDistance = isResidentialPlace(place)?3.6:10;
+    this.controls.maxPolarAngle = isResidentialPlace(place)?1.42:1.25;
     this.refreshViewport();
     const remembered=place==='district'?undefined:this.savedCameras.get(place);
     if(remembered){
@@ -4065,6 +4089,42 @@ export class World {
     }finally{stage(dispatchStarted,5,rays);}
   }
 
+  private applyResidentialView(view:string){
+    let target:THREE.Vector3,offset:THREE.Vector3;
+    if(this.place==='district'){
+      if(view==='street'||view==='street-wide'){
+        target=new THREE.Vector3(0,.72,DISTRICT_OFFSET_Z-22.2);
+        offset=view==='street-wide'?new THREE.Vector3(1,63,29):new THREE.Vector3(31,83,37);
+      }else{
+        const contact=residentialContact(view);
+        if(!contact)return;
+        const lot=residentialLot(contact);
+        target=new THREE.Vector3(lot.x,1.45,lot.front-.28+DISTRICT_OFFSET_Z);
+        offset=new THREE.Vector3(lot.x<0?4.1:-4.1,7.25,12.7);
+      }
+    }else if(isResidentialPlace(this.place)){
+      const plan=residentialPlan(this.place);
+      const room=Object.values(plan.rooms).find(r=>r.id===view);
+      if(!room&&view!=='plan')return;
+      if(room){
+        const x=(room.minX+room.maxX)*.5,z=(room.minZ+room.maxZ)*.5;
+        target=new THREE.Vector3(x,room.id==='bath'?.44:.64,z);
+        const zoom=room.id==='bath'?.75:room.id==='hall'?.84:1;
+        offset=new THREE.Vector3(room.id==='kitchen'&&plan.style.mirror?-2.2:2.2,4.35,5.75).multiplyScalar(zoom);
+      }else{
+        target=new THREE.Vector3(0,.3,1.65);offset=new THREE.Vector3(3.15,21,8.0);
+      }
+    }else return;
+    this.setFollowPlayer(false);this.followSubject=null;this.inspected=null;this.manualCameraHeight=false;
+    this.updateViewLens();
+    this.camera.fov=view==='street-wide'?52:view==='street'?92:view==='plan'?46:54;
+    this.camera.updateProjectionMatrix();
+    this.controls.minDistance=2.1;this.controls.maxDistance=160;
+    this.controls.target.copy(target);this.camera.position.copy(target).add(offset);
+    this.camera.lookAt(target);this.controls.update();this.cameraMove=null;
+    this.canvas.dataset.residentialFrame=view;
+  }
+
   private residentDistrictFrame(point:Point,compact:boolean):Frame {
     const target=new THREE.Vector3(point.x,.58,point.z);
     const axis=new THREE.Vector3(.38,1.17,1.14).normalize();
@@ -4083,6 +4143,8 @@ export class World {
       }
       return siteView;
     }
+    if(this.remote&&isResidentialPlace(this.place))return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,
+      this.remote.horizontal,this.remote.vertical,[.30,1.63,.88],48);
     if(this.place===SEA_PLACE){const target=new THREE.Vector3(0,.35,10);return {target,position:target.clone().add(new THREE.Vector3(3,62,-54))};}
     if(this.place==='snow-valley'){const target=new THREE.Vector3(-3.2,.65,2.1);return {target,position:target.clone().add(new THREE.Vector3(5,37,45))};}
     if(this.place==='resort'&&this.remote)return portraitHomeFrame(this.camera.fov,this.camera.aspect,band,this.remote.horizontal,this.remote.vertical,[.10,1.22,1.0],120);
@@ -5264,6 +5326,11 @@ export class World {
           this.gpuFrameProbe.begin(now,true,phase,this.quality==='low'?1:this.quality==='standard'?2:3,this.canvas.width*this.canvas.height);
         }else if(this.gpuFrameProbe){this.gpuFrameProbe.begin(now,false,0,0,0);this.gpuFrameProbe=undefined;}
         if(this.place==='home')this.gardenArt?.cutaway(this.camera.position);
+        if(this.cameraQA&&this.canvas.dataset.residentialView){
+          this.applyResidentialView(this.canvas.dataset.residentialView);
+          delete this.canvas.dataset.residentialView;
+        }
+        this.remote?.residentialArt?.cutaway(this.camera.position,this.controls.target);
         if(this.place===SEA_PLACE&&this.remote?.seaArt){
           const art=this.remote.seaArt;
           if(this.cameraQA&&this.canvas.dataset.seaView){
@@ -5424,7 +5491,9 @@ export class World {
           const row=submitted[kind]??={calls:0,triangles:0};row.calls+=passes;row.triangles+=Math.floor(count/3)*passes*(item.object instanceof THREE.InstancedMesh?item.object.count:1);
         }
       }
-      const report={place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,submitted,
+      const list=this.renderer.renderLists.get(this.scene,0);
+      const activeMaterials=new Set([...list.opaque,...list.transparent,...list.transmissive].map(entry=>entry.material)).size;
+      const report={activeMaterials,place:this.place,revision:this.household?.revision,lightMinute:this.qaLightMinute,devices,geometries:info.memory.geometries,textures:info.memory.textures,submitted,
         calls:info.render.calls,triangles:info.render.triangles,sceneSwitchMs:this.lastSceneSwitchMs,sceneSwitches:this.sceneSwitches,programs:info.programs?.length??0,models:[...this.furnishingModels].map(([id,m])=>[id,m.uuid]),
         lights,lit,homePoint:this.place==='home'?{position:this.roomGlow.position.toArray(),intensity:this.roomGlow.intensity,distance:this.roomGlow.distance,color:this.roomGlow.color.getHex()}:null,lightingExperiment:this.lightingExperiment,staticBatches:this.staticHomeBatches?.report??null,residentOverview:this.residentOverview?{vlad:this.residentOverview.vlad.report,alina:this.residentOverview.alina.report}:null,programDetails:info.programs?.map(p=>({id:p.id,name:p.name,usedTimes:p.usedTimes})),weather:this.weather.visualKind,quality:this.quality,buffer:[this.canvas.width,this.canvas.height],cpuFrameMs:qaEnd-now,renderAndChecksMs:qaEnd-qaDrawStarted};
       this.canvas.dataset.resourceReport=JSON.stringify(report);

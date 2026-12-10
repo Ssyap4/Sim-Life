@@ -1,3 +1,4 @@
+import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {validWorkCare} from '../src/shared/workContext';
 import {isGroomAction,GROOM_SERVICES} from '../src/shared/grooming';
 import {isHomeDrink} from '../src/shared/food';
@@ -348,7 +349,7 @@ function restoreResident(saved: CharacterState, role: CharacterId, place: PlaceI
     const point=nearestClearPoint(target,placeObstacles('district'),floorFor('district'))??spawn('district',role);
     return {...resident,...point,pose:'idle'};
   }
-  if (place === 'market'||place==='district') {
+  if (place === 'market'||place==='district'||isResidentialPlace(place)) {
     // Preserve saved positions except where a newly added solid occupies them.
     const point = nearestClearPoint(resident, placeObstacles(place), floorFor(place)) ?? spawn(place, role);
     return { ...resident, x: point.x, z: point.z };

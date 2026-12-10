@@ -1,3 +1,4 @@
+import {isResidentialPlace,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate} from './shared/residentialHomes';
 import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
 import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,pubGuestOrderDenial,pubHasOutstanding,isPubSharedItem,pubFriendTopics,pubExtendDenial,pubPairTopic,pairPending,type PubMenuId} from './shared/pubService129';
@@ -217,6 +218,22 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         map.append(element('small','map-note',free?'Выбери место. Персонаж подойдёт к машине, затем откроется выбранная поездка.':'Выбранная машина сейчас недоступна.'));
         map.append(travelCatalog(carDestinations(state,role,mapMini),mapFilter,filter=>{mapFilter=filter;drawMap();map.scrollTop=0;},id=>travelTile(id,()=>approachCar(mapMini,id),!free,CAR_LOCAL.includes(id)?'Можно и пешком':id==='grooming'||id==='work-clinic'?'С питомцем':'Только на машине')));
       }
+    }
+    if(getWorld().canPreviewResidential&&(location==='district'||isResidentialPlace(location))){
+      const panel=element('details','home-action-group');
+      panel.dataset.mapSection='residential-preview';
+      panel.open=expanded.get('residential-preview')??true;
+      panel.append(element('summary','','Тестовый осмотр жилых домов'));
+      const choices=location==='district'?RESIDENTIAL_LOTS.slice().sort((a,b)=>a.number-b.number).map(lot=>
+        [residentialGate(lot.contact),RESIDENTIAL_STYLES[lot.contact].title] as const):[[RESIDENTIAL_EXIT,'Выйти на жилую улицу']] as const;
+      for(const [station,name] of choices){
+        const control=button(name,()=>{
+          if(send({type:'approach',place:location,station})){entrance={station,dog:false};close();closeMap();}
+        },busy||state.world.dogWalker===role);
+        control.dataset.residentialStation=station;
+        panel.append(control);
+      }
+      heading.after(here,panel);
     }
     const settings=element('details','home-action-group map-account');settings.dataset.mapSection='account';settings.open=expanded.get('account')??false;settings.append(element('summary','','Устройство и выход'),button('Выйти и забыть устройство',signOut));map.append(settings);map.scrollTop=y;
   }

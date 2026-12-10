@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import * as THREE from 'three';
 import { NEIGHBOR_PATH, NEIGHBORS, neighborVisits, neighborDoorOpen, neighborPose } from '../../src/shared/neighbors';
 import { NeighborPeople } from '../../src/game/NeighborPeople';
-import { buildNeighborhood, NEIGHBOR_HOMES } from '../../src/game/NeighborhoodArt';
+import { buildNeighborhood } from '../../src/game/NeighborhoodArt';
+import { NEIGHBOR_HOMES } from '../../src/shared/neighborHomes';
 import { HOUSE, HOUSE_WING } from '../../src/shared/home';
 
 test('0.19: four distinct homes are all behind the family home and have individual yards',()=>{
@@ -22,25 +23,22 @@ test('0.19: four distinct homes are all behind the family home and have individu
  assert.ok(HOUSE_WING.maxX<sorted[3].x+sorted[3].width/2);
 });
 
-test('rear footpath and scenery are one batched noninteractive scene without shadow casting',()=>{
+test('residential scenery batches eight street lots and preserves four runtime courtyards',()=>{
  const scene=new THREE.Scene();
- buildNeighborhood(scene);
+ const s=buildNeighborhood(scene);
  assert.equal(scene.children.length,1);
- const root=scene.children[0];
- assert.match(root.name,/neighboring homes/i);
- const homes=root.children.filter(ch=>ch.name.startsWith('Фоновый дом'));
- assert.equal(homes.length,4);
+ assert.equal(s.homes.length,8);
+ assert.equal(s.homes.filter(h=>h.lot.old!==undefined).length,4);
  let meshes=0;
- root.traverse(object=>{
+ s.root.traverseVisible(object=>{
   if(!(object instanceof THREE.Mesh))return;
   meshes++;
   assert.equal(object.userData.interactable,undefined);
   assert.equal(object.castShadow,false);
  });
- assert.ok(meshes<75,'batching retains affordable draw calls: '+meshes);
- const box=new THREE.Box3().setFromObject(root);
- assert.ok(box.min.x < -24 && box.max.x > 24);
- assert.ok(box.min.z < -28);
+ assert.ok(meshes<255,'batching retains affordable base draw calls: '+meshes);
+ const box=new THREE.Box3().setFromObject(s.root);
+ assert.ok(box.min.x<-49&&box.max.x>49);
 });
 
 test('each real home opens its independent 3D hinge as a family NPC emerges and returns',()=>{

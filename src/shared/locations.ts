@@ -1,4 +1,5 @@
 import {PUB_NAME,PUB_FLOOR,PUB_TABLES,PUB_TABLE_IDS,PUB_BAR,pubSeats,isPubTable} from './pub129';
+import {RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,isResidentialPlace,residentialGate,residentialPlace,residentialPlan,residentialRecord,residentialSpawn} from './residentialHomes';
 import {SEA_FLOOR, SEA_SITES, SEA_WALLS, seaApproach, seaStation, type SeaFacility} from './seaBreeze';
 import {ARENA_ZONES,ARENA_ZONE_IDS} from './arena105';
 import {SNOW_FLOOR,SNOW_LAYOUT,SNOW_ICE,snowStation,type SnowFacility} from './snowValley';
@@ -18,6 +19,10 @@ import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './r
 import { GARDEN_BEDS, GARDEN_ENTRY, GARDEN_OBSTACLES, GARDEN_TAP, GARDEN_WATER, GREENHOUSE, GARDEN_SHOP_DISPLAY } from './garden';
 
 export const PLACES = {
+  ...residentialRecord((_place,contact)=>{
+    const s=RESIDENTIAL_STYLES[contact];
+    return {name:s.title,icon:'⌂',detail:s.feature};
+  }),
   'sea-breeze': { name: 'Морской бриз', icon: '🌊', detail: 'Песчаный пляж, серфинг, риф и яхта' },
   'snow-valley':{name:'Снежная долина',icon:'❄️',detail:'Горное шале, тюбинг, каток и горячая купель'},
   resort:{name:'Лазурный берег',icon:'🏝️',detail:'Премиальный загородный отдых'},
@@ -60,11 +65,12 @@ export const MARKET_FLOOR = { minX: -8.12, maxX: 8.12, minZ: -7.62, maxZ: 4.62 }
 export const WORLD_FLOOR = { minX: -5.62, maxX: 5.62, minZ: -4.62, maxZ: 4.62 };
 export const PARK_FLOOR={minX:-7.62,maxX:12.62,minZ:-6.62,maxZ:6.62};
 export const INDUSTRIAL_FLOOR={minX:-9.12,maxX:9.12,minZ:-6.12,maxZ:6.62};
-export const floorFor = (place: PlaceId) => place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='sea-breeze'?SEA_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:place==='pub'?PUB_FLOOR:place==='cafe'?CAFE_FLOOR:place==='market'?MARKET_FLOOR:WORLD_FLOOR;
+export const floorFor = (place: PlaceId) => isResidentialPlace(place)?residentialPlan(place).floor:place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='sea-breeze'?SEA_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:place==='pub'?PUB_FLOOR:place==='cafe'?CAFE_FLOOR:place==='market'?MARKET_FLOOR:WORLD_FLOOR;
 export function isPlace(value: unknown): value is PlaceId {
   return typeof value === 'string' && Object.hasOwn(PLACES, value);
 }
 export function spawn(place: PlaceId, role: CharacterId): Point {
+  if(isResidentialPlace(place))return residentialSpawn(place,role);
   if(place==='sea-breeze')return {x:-4+(role==='vlad'?-.44:.44),z:24.25};
   if(place==='snow-valley')return {x:-5.2+(role==='vlad'?-.44:.44),z:14.45};
   if(place==='resort')return {x:-14+(role==='vlad'?-.44:.44),z:15.46};
@@ -75,6 +81,10 @@ export function spawn(place: PlaceId, role: CharacterId): Point {
   return { x: role === 'vlad' ? .5 : 1.65, z: 4.10 };
 }
 export function meeting(place: PlaceId, role: CharacterId): Point {
+  if(isResidentialPlace(place)){
+    const plan=residentialPlan(place);
+    return {x:plan.entryX+(role==='vlad'?-.43:.43),z:plan.front-1.10};
+  }
   if(place==='sea-breeze')return {x:-4+(role==='vlad'?-.44:.44),z:16};
   if(place==='snow-valley')return {x:-4.6+(role==='vlad'?-.44:.44),z:6.25};
   if(place==='resort')return {x:-11+(role==='vlad'?-.42:.42),z:12.8};
@@ -192,6 +202,11 @@ export const HOME_STATIONS: readonly Station[] = [
 ];
 
 export const DISTRICT_STATIONS: readonly Station[] = [
+  ...RESIDENTIAL_LOTS.map(lot=>{
+    const at=districtPoint({x:lot.x,z:lot.gateZ+.55});
+    return site(residentialGate(lot.contact),RESIDENTIAL_STYLES[lot.contact].title,at.x,at.z,1.52,.23,
+      {kind:'door',destination:residentialPlace(lot.contact)},{blocks:false,approach:{x:at.x,z:at.z+.61}});
+  }),
   site('district-gate','Вернуться домой',HOME_YARD.gate.x,HOME_YARD.gate.z,1.46,.24,{kind:'door',destination:'home'},{blocks:false,approach:HOME_GATE_APPROACH}),
   ...DISTRICT_SITES.map(building => {
     const center = districtPoint(sitePoint(building, 0, building.d / 2 + .08));
@@ -205,6 +220,11 @@ export const DISTRICT_STATIONS: readonly Station[] = [
 ];
 
 export const STATIONS: Record<PlaceId, readonly Station[]> = {
+  ...residentialRecord(place=>{
+    const plan=residentialPlan(place),at=plan.sockets.find(s=>s.id==='exit')!.position;
+    return [site(RESIDENTIAL_EXIT,'Выйти на жилую улицу',at.x,plan.front+4.26,1.55,.20,{kind:'door',destination:'district'},
+      {blocks:false,approach:{x:at.x,z:at.z}})];
+  }),
   home: HOME_STATIONS,
   'garden-shop': [
     site('garden-seeds','Семена',-3.52,-2.62,2.95,.78,{kind:'garden-shop',section:'seeds'}),
@@ -458,6 +478,7 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
   'work-clinic': [...workStations('clinic'),door('vet-exit','Выход на улицу','district',0,4.6,true)],
 };
 export function doorwayArrival(destination:PlaceId, from:PlaceId, role:CharacterId):Point {
+  if(isResidentialPlace(destination))return residentialSpawn(destination,role);
   if(destination==='home')return {x:HOME_GATE_INSIDE.x+(role==='vlad'?-.27:.27),z:HOME_GATE_INSIDE.z};
   if(destination==='district')return districtArrival(from,role);
   if(from !== 'district' && from!=='home') return spawn(destination,role);
@@ -489,6 +510,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
   return { x: station.approach.x + (role === 'vlad' ? -0.40 : 0.40), z: station.approach.z };
 }
 export function placeObstacles(place: PlaceId, furnishing?: import('./furniture').FurnishingState, agilityPass?:DogAgilityAction, gardenInstalled = false) {
+  if(isResidentialPlace(place))return residentialPlan(place).obstacles;
   const obstacles = STATIONS[place].flatMap(({ blocks, center, width, depth }) => blocks ? [{
     minX: center.x - width / 2 - 0.26, maxX: center.x + width / 2 + 0.26,
     minZ: center.z - depth / 2 - 0.26, maxZ: center.z + depth / 2 + 0.26,

@@ -316,7 +316,7 @@ export type ServerPacket =
   | { type: 'delivery_arrived' }
   | { type: 'ready_food_spoiled'; message: string }
   | { type: 'billing_event'; messages: string[] }
-  | { type: 'ready'; role: CharacterId; state: GameState; online: CharacterId[] }
+  | { type: 'ready'; role: CharacterId; state: GameState; online: CharacterId[]; residentialPreview?:true }
   | { type: 'snapshot'; state: GameState }
   | { type: 'online'; online: CharacterId[] }
   | { type: 'action'; role: CharacterId; actionId: ActionId; message: string }
