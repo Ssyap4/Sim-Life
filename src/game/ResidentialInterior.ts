@@ -296,9 +296,10 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
         cylinder(root,.075,.014,[end*w*.32,y+.009,0],cream);
         cup(root,end*w*.25,y,-d*.20,accent);
       }
+      const settingSide=plan.style.open||plan.contact==='yura'?1:-1;
       for(const x of [-w*.18,w*.18]){
-        cylinder(root,.075,.014,[x,y+.009,d*.27],cream);
-        cup(root,x,y,d*.05,accent);
+        cylinder(root,.075,.014,[x,y+.009,settingSide*d*.27],cream);
+        cup(root,x,y,settingSide*d*.05,accent);
       }
       plant(root,0,-d*.23,.16,0x6e925c,y);
     }else if(kind==='sideTable')lamp(root,0,y,0,.38,glow);

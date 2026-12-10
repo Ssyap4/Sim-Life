@@ -199,8 +199,9 @@ function buildPlan(contact:CloseContactId) {
   }
   for(const [index,end] of [-1,1].entries())
     diningChair(index+1,itemPoint(table,end*(table.w/2+.30),0),table,'aisle');
+  const seatSide=style.open||contact==='yura'?side:-side;
   for(const [index,dz] of [-.29,.29].entries())
-    diningChair(index+3,{x:tableX+side*(table.d/2+.27),z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
+    diningChair(index+3,{x:tableX+seatSide*(table.d/2+.27),z:tableZ+dz},{x:tableX,z:tableZ+dz},'behind');
   kitchen.point={x:ko+side*1.27,z:front-2.03};
 
   const bedroom=rooms.bedroom,bx=(bedroom.minX+bedroom.maxX)*.5;
