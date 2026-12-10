@@ -7,6 +7,9 @@ Read this file and [HANDOFF_LATEST.md](HANDOFF_LATEST.md) at the start of EVERY 
 - GitHub Actions / authorized cloud execution only for builds, TypeScript, unit/integration tests, browser QA, screenshots, Blender and APK. Download cloud artifacts for visual inspection; do not generate substitute images. If cloud is unavailable, report the blocker; do not fall back to local compute.
 - On ALINA-PC only lightweight file inspection/editing, Git sync, safe release file transfer, hashes, small state/health checks and approved deployment/restart. Avoid scanning large directories. Production is not a QA environment.
 
+## Single reusable development checkout
+- Reuse D:/Sim-Life-Pets-133 for current and future stages via Git branches; planned stable name D:/SimOurHome-Dev after safe migration. No new stage-numbered folders, local build caches or loose root scripts. Preserve main/live independence and legacy dependencies. See docs/LOCAL_WORKSPACE.md. Do not delete or relocate existing folders until audited and cleanup explicitly approved.
+
 ## Work and quality
 - Owner (Vlad) sets direction/approves art and release; agent does actual implementation and tests. Russian, friendly informal conversation; professional technical work. Continue approved scope on "едем", "продолжаем", etc.; do not repeatedly ask for confirmation of routine steps.
 - Before proposing or editing a feature, inspect current implementation, UI/server commands, tests and relevant release notes. Do not duplicate existing systems or reopen accepted careers/art without request.
