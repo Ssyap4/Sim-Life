@@ -126,7 +126,7 @@ export const RESIDENTIAL_ROUTINES:Record<CloseContactId,readonly Step[]>={
 const labels:Record<RoutineKind,string>={sleep:'Спит',work:'На работе',away:'По своим делам',meal:'Дома · за столом',cook:'Дома · готовит',studio:'Дома · личные дела',rest:'Дома · отдыхает',yard:'Дома · во дворе'};
 type Presence='asleep'|'away'|'busy'|'home';
 type RoutineStatus={presence:Presence;label:string;step:Step;previous:Step;elapsed:number};
-type State=Pick<GameState,'clock'|'guestVisits'|'pub'|'world'>;
+type State=Pick<GameState,'clock'|'guestVisits'|'pub'|'world'|'coffeehouse'>;
 // The new work calendar replaces the old placeholder absence. Ordinary
 // domestic plans remain the fallback on free days. A single timeline drives pose and status.
 const dayStepCache=new Map<string,readonly Step[]>();

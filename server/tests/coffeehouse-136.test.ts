@@ -81,9 +81,9 @@ test('coffeehouse is a distinct district location with walkable entrance, statio
 });
 
 import {applyCoffeehouse,advanceCoffeehouse,coffeehouseResidentSeat,coffeehouseInviteDenial,validCoffeehouse} from '../../src/shared/coffeehouseService136';
-import {clockAt,gameMinutes} from '../../src/shared/life';
+import {clockAt} from '../../src/shared/life';
 import {applySocialPlan} from '../../src/shared/socialPlans130';
-import {CONTACT_INVITATIONS,acceptContactInvitation} from '../../src/shared/contactInvitations128';
+import {CONTACT_INVITATIONS} from '../../src/shared/contactInvitations128';
 test('coffeehouse purchases are confirmed, queued and credited once',()=>{
  let s=initialState();s.clock.minute=900;s.money=100000;s.world.places.vlad='coffeehouse';Object.assign(s.characters.vlad,coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle',energy:20});
  const send=(c:Record<string,unknown>)=>{const r=applyWorld(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;assert.ok(validCoffeehouse(s.coffeehouse));};
