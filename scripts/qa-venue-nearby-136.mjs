@@ -65,28 +65,31 @@ try{
     },active,{timeout:15000});
    };
    const capture=async(role,label)=>{
+    await v.locator('#game-canvas').evaluate((e,role)=>e.dataset.wallView='venue-sip-'+role,role);
+    for(let i=0;i<8;i++){const c=v.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
     await v.waitForFunction(role=>{
      const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA??'{}').actors;
-     return q?.[role]?.drink?.sip>=.9;
+     const other=role==='vlad'?'alina':'vlad';return q?.[role]?.drink?.sip>=.9&&q?.[role]?.drink?.rimGap<.07&&q?.[other]?.drink?.sip<.12;
     },role,{timeout:10000});
     const q=await readActors();
     console.log('VENUE_SIP',venue,label,JSON.stringify({vlad:q.vlad.drink,alina:q.alina.drink}));
     await v.screenshot({path:join(out,venue+'-sip-'+label+'.jpg'),type:'jpeg',quality:92});
    };
    await advanceTo(start+1);await capture('vlad','vlad');
-   await advanceTo(start+5);await checkSeated(true);
+   await advanceTo(start+5);await checkSeated(true);await v.locator('#game-canvas').evaluate((e,view)=>e.dataset.wallView=view,coffee?'coffeehouse-table':'pub-company');
    await v.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA??'{}').actors;return q?.vlad?.drink?.sip<.12&&q?.alina?.drink?.sip<.12;},undefined,{timeout:10000});
    const paused=await readActors();for(const role of roles){assert.ok(Number.isFinite(paused[role].drink.tableGap));assert.ok(paused[role].drink.tableGap>-.02,'drink below table in resting pose');}
    await v.screenshot({path:join(out,venue+'-sip-pause.jpg'),type:'jpeg',quality:92});
    // Reopen the occupied table without walking or cancelling either paid drink.
    await v.locator('#venue-table-btn').click();await v.locator('[data-table-nearby-talk='+venue+']').waitFor({timeout:15000});
    assert.deepEqual(files.load()[venue],s[venue]);await checkSeated(true);
+   await v.locator('#location-panel .close-actions').click();await v.locator('#location-panel').waitFor({state:'hidden',timeout:15000});
    // Reload the second player's browser against the same saved authoritative session.
    await a.reload({waitUntil:'domcontentloaded'});
    await a.locator('.enter-button:enabled').waitFor({timeout:90000});await a.locator('[data-role=alina]').click();await a.locator('.enter-button').click();await a.locator('#auth').waitFor({state:'hidden',timeout:30000});
    await checkSeated(true);assert.deepEqual(files.load()[venue],s[venue]);assert.equal(files.load().money,s.money);
    await advanceTo(start+9);await capture('alina','alina');
-   await advanceTo(end-1);await checkSeated(true);
+   await advanceTo(end-1);await checkSeated(true);await v.locator('#game-canvas').evaluate((e,view)=>e.dataset.wallView=view,coffee?'coffeehouse-table':'pub-company');
    const before=files.load();assert.equal(before.money,s.money);
    for(const role of roles){assert.deepEqual(before[venue].seats[role].orders,s[venue].seats[role].orders);}
    await advanceTo(end);await checkSeated(false);

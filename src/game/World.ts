@@ -1,7 +1,7 @@
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
 import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt,residentialTv,residentialDomesticActivity} from '../shared/residentialLife134';
 import {coffeehouseSeated,coffeehouseResidentSeat,coffeehouseGuestPose} from '../shared/coffeehouseService136';
-import {COFFEEHOUSE_SEAT_TOP,COFFEEHOUSE_TABLES,COFFEEHOUSE_TABLE_TOP,coffeehousePlatePoint} from '../shared/coffeehouseLayout136';
+import {COFFEEHOUSE_SEAT_TOP,COFFEEHOUSE_TABLE_TOP,coffeehousePlatePoint} from '../shared/coffeehouseLayout136';
 import {coffeehouseItem,coffeehouseDessertMotion} from '../shared/coffeehouse136';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
@@ -5254,6 +5254,13 @@ export class World {
       const v=this.canvas.dataset.wallView;
       const view=this.place==='coffeehouse'?(v==='coffeehouse-context'?{target:[-9,0,-2],eye:[16,36,32]}:v==='coffeehouse-overview'?{target:[0,.65,-.25],eye:[1.2,17.4,16.9]}:v==='coffeehouse-counter'?{target:[0,1.25,-3.35],eye:[1.2,4.7,7.8]}:v==='coffeehouse-table'?{target:[-2.42,.85,-.85],eye:[1.1,4.4,4.4]}:v==='coffeehouse-work'?{target:[-4.05,.82,3.24],eye:[-.8,3.3,6.8]}:undefined):this.place==='district'&&v==='coffeehouse-exterior'?{target:[21.1,1.2,26.8+DISTRICT_OFFSET_Z],eye:[13.9,10.6,14.4+DISTRICT_OFFSET_Z]}:this.place==='pub'?(v==='pub-overview'?{target:[0,.65,0],eye:[1.6,18.8,17.0]}:v==='pub-bar'?{target:[0,1.3,-3.9],eye:[1.3,4.9,10.5]}:v==='pub-company'?{target:[-3.12,.85,-.95],eye:[1.05,5.9,5.8]}:undefined):this.place==='district'&&v==='pub-exterior'?{target:[25.5,2.1,-4.65+DISTRICT_OFFSET_Z],eye:[16.5,6.7,-1.7+DISTRICT_OFFSET_Z]}:undefined;
       if(view){this.controls.target.set(...view.target as [number,number,number]);this.camera.position.set(...view.eye as [number,number,number]);this.camera.lookAt(this.controls.target);}
+      if(this.household&&(this.place==='coffeehouse'||this.place==='pub')&&(v==='venue-sip-vlad'||v==='venue-sip-alina')){
+        const role=v==='venue-sip-vlad'?'vlad':'alina';
+        const coffee=this.place==='coffeehouse',visit=coffee?coffeehouseSeated(this.household,role):pubSeated(this.household,role);
+        const cv=coffee?coffeehouseSeated(this.household,role):undefined,pv=!coffee?pubSeated(this.household,role):undefined;
+        const seat=cv?coffeehouseResidentSeat(cv.table,role):pv?pubResidentSeat(pv.table,role):undefined;
+        if(visit&&seat){const {x,z,yaw}=seat;this.controls.target.set(x+Math.sin(yaw)*.21,1.05,z+Math.cos(yaw)*.21);this.camera.position.set(x+Math.cos(yaw)*1.95+Math.sin(yaw)*.80,1.95,z-Math.sin(yaw)*1.95+Math.cos(yaw)*.80);this.camera.lookAt(this.controls.target);}
+      }
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){
       const v=this.canvas.dataset.wallView;
