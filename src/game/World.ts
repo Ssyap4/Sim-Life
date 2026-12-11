@@ -5305,12 +5305,28 @@ export class World {
       const ids=this.canvas.dataset.townFocus.split(',');
       const rows=[...townSceneGuests(this.household,this.place,this.neighborMinute).poses].filter(([id])=>ids.includes(id));
       if(rows.length){
-        const x=rows.reduce((n,[,p])=>n+p.x,0)/rows.length,z=rows.reduce((n,[,p])=>n+p.z,0)/rows.length;
+        const subjects=rows.map(([,p])=>p);
+        const companion=this.place==='district'&&this.canvas.dataset.townCompanionQA==='1';
+        if(companion){const actor=this.actors[this.localRole].root.position;subjects.push({...rows[0][1],x:actor.x,z:actor.z});}
+        const x=subjects.reduce((n,p)=>n+p.x,0)/subjects.length,z=subjects.reduce((n,p)=>n+p.z,0)/subjects.length;
         const floor=floorFor(this.place),clamp=THREE.MathUtils.clamp;
         const street=this.place==='district',dx=x>(floor.minX+floor.maxX)/2?-1:1;
-        const spread=Math.max(0,...rows.map(([,p])=>Math.hypot(p.x-x,p.z-z)));
+        const spread=Math.max(0,...subjects.map(p=>Math.hypot(p.x-x,p.z-z)));
         const zoom=1+Math.min(2,spread*.38);
-        if(this.place==='park'&&this.canvas.dataset.townSeatSide==='1'){
+        if(companion){
+          // Diagnostic camera only: find a clear street-side angle rather
+          // than placing the lens inside a cottage as the subjects move.
+          const obstacles=this.currentObstacles();
+          let eye:{x:number;z:number}|undefined;
+          for(const angle of [0,Math.PI/2,Math.PI,Math.PI*1.5,Math.PI/4,Math.PI*3/4,Math.PI*5/4,Math.PI*7/4]){
+            const p={x:clamp(x+Math.cos(angle)*4.3*zoom,floor.minX+.45,floor.maxX-.45),z:clamp(z+Math.sin(angle)*4.3*zoom,floor.minZ+.45,floor.maxZ-.45)};
+            if(pointIsClear(p,obstacles,floor)&&subjects.every(s=>segmentIsClear(p,s,obstacles,floor))){eye=p;break;}
+          }
+          this.controls.target.set(x,.85,z);
+          this.camera.position.set(eye?.x??x,eye?3.7*zoom:11*zoom,eye?.z??z+.15);
+          this.camera.lookAt(this.controls.target);
+          this.canvas.dataset.townCompanionGap=String(Math.hypot(subjects[0].x-subjects.at(-1)!.x,subjects[0].z-subjects.at(-1)!.z));
+        }else if(this.place==='park'&&this.canvas.dataset.townSeatSide==='1'){
           this.controls.target.set(x,.62,z);this.camera.position.set(clamp(x+2.9,floor.minX+.45,floor.maxX-.45),1.2,z+2.2);this.camera.lookAt(this.controls.target);
         }else{
         this.controls.target.set(x,.94,z);

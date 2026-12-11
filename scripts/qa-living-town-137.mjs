@@ -71,7 +71,7 @@ for(let at=0;at<1440*60&&fixtures.size<names.length;at++){
     Object.assign(trial.characters[role],position,{pose:'idle'});
     const session=townWalkSession(trial,p.id,role,at),first=session&&townWalkNext(trial,session,role,at);if(!first)continue;
     const length=first.path.reduce((sum,q,i)=>{const prev=first.path[i-1]??first.from;return sum+Math.hypot(q.x-prev.x,q.z-prev.z);},0);
-    Object.assign(trial.characters[role],first.path.at(-1));if(!townWalkNext(trial,session,role,at+length/TOWN_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND+.2))continue;
+    Object.assign(trial.characters[role],first.path.at(-1));if(![0,.05,.1,.2,.3].every(delay=>townWalkNext(trial,session,role,at+length/TOWN_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND+delay)))continue;
     add('walk-together','district',[p.id],role,{walk:true});Object.assign(fixtures.get('walk-together').s.characters[role],position,{pose:'idle'});break;
    }
    if(fixtures.has('walk-together'))break;
@@ -119,6 +119,7 @@ try{
    await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
    await page.locator('#game-canvas').evaluate((e,{ids,name})=>{
     if(ids.length&&!['morning','day','evening'].includes(name))e.dataset.townFocus=ids.join(',');
+    if(name==='walk-together')e.dataset.townCompanionQA='1';
     else e.dataset.wallView=name==='barista'?'coffeehouse-counter':['morning','evening'].includes(name)?'coffeehouse-exterior':'townscape-overview';
    },{ids:f.ids,name});
    const expected=name==='barista'?true:false;
@@ -171,6 +172,9 @@ try{
     assert.ok(clockStart,'Clock starts with actual outgoing walk command');await page.waitForTimeout(1200);
     await page.screenshot({path:join(out,'walk-together-motion.jpg'),type:'jpeg',quality:90});
     await page.waitForFunction(()=>window.townWalkCount>=2,undefined,{timeout:18000});
+    await page.waitForTimeout(500);
+    const gap=await page.locator('#game-canvas').evaluate(e=>Number(e.dataset.townCompanionGap));
+    assert.ok(Number.isFinite(gap)&&gap<3.0,'Rendered companion gap: '+gap);info.companionGap=gap;
     await page.screenshot({path:join(out,'walk-together-continuation.jpg'),type:'jpeg',quality:90});
    }
    if(f.interact){
