@@ -1,0 +1,42 @@
+name: Stage 136 sealed release candidate
+on:
+  push:
+    branches: [feat/coffeehouse-136]
+    paths: ['.github/workflows/package-release-136.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify allowed release metadata changes
+        run: |
+          git fetch --no-tags --depth=1 origin bc30a82c926cfadd6aeb78c86db076fc8c34d638
+          git diff --name-only bc30a82c926cfadd6aeb78c86db076fc8c34d638 HEAD
+          test -z "$(git diff --name-only bc30a82c926cfadd6aeb78c86db076fc8c34d638 HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/136-coffeehouse.md|.github/workflows/package-release-136.yml)$' || true)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal public artifact
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          mkdir -p /tmp/stage136-release
+          (cd dist && zip -q -r /tmp/stage136-release/public.zip .)
+          cd /tmp/stage136-release
+          sha256sum public.zip > public.sha256
+          cat public.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage136-public-sealed
+          path: /tmp/stage136-release/
+          if-no-files-found: error
+          retention-days: 7
