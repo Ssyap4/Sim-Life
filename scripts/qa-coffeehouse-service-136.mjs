@@ -21,16 +21,17 @@ const build=(scenario)=>{
   s.clock=clockAt(Math.max(...s.coffeehouse.guests.map(g=>g.arriveAt))+2);
   return s;
  }
- const item=scenario==='tea'?'jasmine':scenario==='pastry'?'tiramisu':'cappuccino';
+ const item=scenario==='tea'?'jasmine':scenario==='pastry'||scenario==='eating-spoon'?'tiramisu':scenario==='eating-hands'?'croissant':'cappuccino';
  s=send(s,'vlad',{type:'coffeehouse_order',item,confirmedPrice:coffeehouseItem(item).price});
  const o=s.coffeehouse.seats.vlad.orders[0],plan=coffeehouseStaffPlan(item,'coffeehouse-company');
  const phase=scenario==='coffee'?'extract':scenario==='tray'?'serve':scenario;
- if(scenario==='served')s.clock=clockAt(o.readyAt);
+ if(scenario.startsWith('eating-')){s.clock=clockAt(o.readyAt);s=send(s,'vlad',{type:'coffeehouse_consume',id:o.id});const order=s.coffeehouse.seats.vlad.orders[0];s.clock=clockAt(order.startedAt+Math.floor((order.until-order.startedAt)/2));}
+ else if(scenario==='served')s.clock=clockAt(o.readyAt);
  else {const step=plan.steps.find(p=>p.phase===phase);assert.ok(step);s.clock=clockAt(o.prepAt+step.start);}
  return s;
 };
 try{
- for(const scenario of ['coffee','tea','pastry','tray','served','party']){
+ for(const scenario of ['coffee','tea','pastry','tray','served','eating-hands','eating-spoon','party']){
   const dir=mkdtempSync(join(tmpdir(),'coffeehouse-service-'));let server,page,partner;const errors=[];
   try{
    const s=build(scenario);for(const role of ['vlad','alina'])s.contactInbox.lastAt[role]=gameMinutes(s.clock);
@@ -44,6 +45,7 @@ try{
    await page.locator('#game-canvas').evaluate((e,v)=>e.dataset.wallView=v,['coffee','tea','pastry'].includes(scenario)?'coffeehouse-counter':'coffeehouse-table');
    try{await page.waitForFunction(({scenario,expected})=>{const d=document.querySelector('#game-canvas').dataset,q=JSON.parse(d.coffeehouseBaristaQA??'null');if(!q?.ready||q.bones<10)return false;
      if(scenario==='party'){const g=JSON.parse(d.guestQA??'[]');return g.length===4&&g.every(v=>v.loaded&&v.visible&&v.seated>.99);}
+     if(scenario.startsWith('eating-')){const a=JSON.parse(d.yardQA??'{}').actors?.vlad;return a?.pose==='sit'&&a.activity==='eat'&&!a.drink.visible&&q.desserts?.length===1&&q.desserts[0].item===(scenario==='eating-spoon'?'tiramisu':'croissant')&&q.desserts[0].remaining<1&&q.desserts[0].remaining>0;}
      if(scenario==='served')return q.tableServings===1;
      return q.phase===expected&&Number.isFinite(q.contact)&&(scenario!=='tray'||q.tray);
    },{scenario,expected},{timeout:60000});}catch(e){console.log('COFFEEHOUSE_VISUAL_FAILURE',scenario,await page.locator('#game-canvas').evaluate(e=>({barista:e.dataset.coffeehouseBaristaQA,guests:e.dataset.guestQA,actors:e.dataset.yardQA})));await page.screenshot({path:join(out,'coffeehouse-failure-'+scenario+'.jpg'),type:'jpeg'});throw e;}

@@ -4,9 +4,9 @@ import {releaseSalonAsset} from './SalonNPC';
 import {solveCafeArm} from './CafeWaiter';
 import {coffeehouseOrders,coffeehouseResidentSeat} from '../shared/coffeehouseService136';
 import {coffeehousePastry} from './CoffeehouseCounter136';
-import {coffeehouseItem,type CoffeehouseItemId} from '../shared/coffeehouse136';
+import {coffeehouseItem,coffeehouseDessertRemaining,type CoffeehouseItemId} from '../shared/coffeehouse136';
 import {COFFEEHOUSE_BARISTA_BASE,coffeehouseStaffPlan,coffeehouseStaffFrame} from '../shared/coffeehouseStaff136';
-import {COFFEEHOUSE_TABLES,COFFEEHOUSE_TABLE_TOP,COFFEEHOUSE_WORKSPACE,coffeehouseSeats} from '../shared/coffeehouseLayout136';
+import {COFFEEHOUSE_TABLES,COFFEEHOUSE_TABLE_TOP,COFFEEHOUSE_WORKSPACE,coffeehouseSeats,coffeehousePlatePoint} from '../shared/coffeehouseLayout136';
 import {gameMinutes} from '../shared/life';
 import {drum,softCube,torus,orb,finish,batchRigidParts} from './ArtKit';
 import type {GameState} from '../shared/protocol';
@@ -15,7 +15,14 @@ const base=COFFEEHOUSE_BARISTA_BASE;
 function serving(id:CoffeehouseItemId){
  const group=new THREE.Group(),item=coffeehouseItem(id)!;
  const part=(geo:THREE.BufferGeometry,x:number,y:number,z:number,sx:number,sy:number,sz:number,c:number)=>{const m=new THREE.Mesh(geo,finish(c,'ceramic'));m.position.set(x,y,z);m.scale.set(sx,sy,sz);group.add(m);};
- if(item.group==='dessert'){coffeehousePastry(group,0,0,0,['croissant','almondCroissant','cheesecake','tiramisu','brownie','cinnamonRoll'].indexOf(id));}
+ if(item.group==='dessert'){
+  coffeehousePastry(group,0,0,0,['croissant','almondCroissant','cheesecake','tiramisu','brownie','cinnamonRoll'].indexOf(id));
+  const food=new THREE.Group();food.name='Coffeehouse dessert portion';
+  for(const child of group.children.slice(1))food.add(child);
+  group.add(food);const originals=food.children.slice();batchRigidParts(food,true);
+  for(const o of originals)if(o instanceof THREE.Mesh&&!o.parent&&o.geometry!==drum&&o.geometry!==softCube&&o.geometry!==torus&&o.geometry!==orb)o.geometry.dispose();
+  return group;
+ }
  else{part(drum,0,.012,0,.13,.024,.13,0xf5ebda);const radius=item.cup==='espresso'?.043:.064,height=item.cup==='latte'?.14:.095;part(drum,0,.024+height/2,0,radius,height,radius,0xf7eee0);part(drum,0,.027+height,0,radius*.85,.005,radius*.85,item.color);part(torus,radius,.024+height*.55,0,.029,.035,.01,0xf7eee0);}
  batchRigidParts(group,true);return group;
 }
@@ -34,10 +41,17 @@ export function buildCoffeehouseBarista(parent:THREE.Group){
   const jobs=state?coffeehouseOrders(state):[];
   const active=jobs.filter(j=>at>=j.order.prepAt&&at<j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0)).sort((a,b)=>a.order.prepAt-b.order.prepAt)[0];
   const wanted=new Set<number>();
-  for(const j of jobs){const o=j.order;if(at<o.readyAt||o.startedAt!==undefined&&at>=o.startedAt)continue;wanted.add(o.id);if(!tableItems.has(o.id)){
-   const t=COFFEEHOUSE_TABLES[j.table],guest=state?.coffeehouse?.guests.find(g=>g.order?.id===o.id),seat=guest?coffeehouseSeats(j.table)[guest.seat]:coffeehouseResidentSeat(j.table,j.role);
-   const v=serving(o.item);const x=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.x:THREE.MathUtils.clamp(seat.x,t.x-t.width*.35,t.x+t.width*.35),z=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.z:t.z+Math.sign(seat.z-t.z)*t.depth*.27;v.position.set(x,COFFEEHOUSE_TABLE_TOP+.005,z);parent.add(v);tableItems.set(o.id,v);
-  }}
+  for(const j of jobs){
+   const o=j.order,guest=state?.coffeehouse?.guests.find(g=>g.order?.id===o.id),dessert=coffeehouseItem(o.item)?.group==='dessert',consuming=o.startedAt!==undefined&&at>=o.startedAt;
+   if(at<o.readyAt||consuming&&(!dessert||guest)||o.until!==undefined&&at>=o.until)continue;
+   wanted.add(o.id);let v=tableItems.get(o.id);
+   if(!v){
+    const t=COFFEEHOUSE_TABLES[j.table],seat=guest?coffeehouseSeats(j.table)[guest.seat]:coffeehouseResidentSeat(j.table,j.role);
+    v=serving(o.item);const x=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.x:THREE.MathUtils.clamp(seat.x,t.x-t.width*.35,t.x+t.width*.35),z=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.z:t.z+Math.sign(seat.z-t.z)*t.depth*.27;
+    const p=dessert?coffeehousePlatePoint(j.table,seat):{x,y:COFFEEHOUSE_TABLE_TOP+.005,z};v.position.set(p.x,p.y,p.z);v.userData.item=o.item;parent.add(v);tableItems.set(o.id,v);
+   }
+   if(dessert){const portion=v.getObjectByName('Coffeehouse dessert portion');if(portion){const remaining=coffeehouseDessertRemaining(at,o.startedAt,o.until);portion.visible=remaining>0;portion.scale.set(Math.sqrt(remaining),1,Math.sqrt(remaining));v.userData.remaining=remaining;}}
+  }
   for(const [id,g] of tableItems)if(!wanted.has(id)){disposeServing(g);tableItems.delete(id);}
   if(lastOrder!==active?.order.id){lastOrder=active?.order.id;if(held)disposeServing(held);held=active?serving(active.order.item):undefined;if(held){held.position.y=.018;tray.add(held);}}
   const plan=active?coffeehouseStaffPlan(active.order.item,active.table):null;
@@ -52,5 +66,5 @@ export function buildCoffeehouseBarista(parent:THREE.Group){
   if(tray.visible){contact=Math.max(hand('L',root.localToWorld(new THREE.Vector3(-.16,1.045,.33))),hand('R',root.localToWorld(new THREE.Vector3(.16,1.045,.33))));}
   else if(reach&&!moving){reach.y+=Math.sin(seconds*5)*.018;contact=hand('R',reach);hand('L',root.localToWorld(new THREE.Vector3(-.22,1.06,.22)));}
  }
- return {update,snapshot:()=>({ready:!!model,phase,position:{...current},contact,bones:bones.size,order:lastOrder,tray:tray.visible,tableServings:tableItems.size}),dispose:()=>{disposed=true;if(model)releaseSalonAsset(model);for(const g of tableItems.values())disposeServing(g);if(held)disposeServing(held);root.removeFromParent();}};
+ return {update,snapshot:()=>({ready:!!model,phase,position:{...current},contact,bones:bones.size,order:lastOrder,tray:tray.visible,tableServings:tableItems.size,desserts:[...tableItems.values()].filter(g=>g.userData.remaining!==undefined).map(g=>({item:g.userData.item,remaining:g.userData.remaining,position:g.position.toArray()}))}),dispose:()=>{disposed=true;if(model)releaseSalonAsset(model);for(const g of tableItems.values())disposeServing(g);if(held)disposeServing(held);root.removeFromParent();}};
 }

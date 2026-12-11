@@ -25,6 +25,12 @@ export function coffeehouseSeats(id:CoffeehouseTableId){
   yaw:side>0?Math.PI:0,approach:{x:t.x+dx,z:t.z+side*(t.depth/2+.93)}
  })));
 }
+/** Shared visual serving anchor, used both by the visible plate and the resident's hand target. */
+export function coffeehousePlatePoint(id:CoffeehouseTableId,seat:{x:number;z:number}){
+ const t=COFFEEHOUSE_TABLES[id];
+ const clamp=(n:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,n));
+ return {x:id==='coffeehouse-work'?t.x+t.width/2-.16:clamp(seat.x,t.x-t.width/2+.17,t.x+t.width/2-.17),y:COFFEEHOUSE_TABLE_TOP+.005,z:id==='coffeehouse-work'?t.z:t.z+Math.sign(seat.z-t.z)*(t.depth/2-.16)};
+}
 function obstacle(t:{x:number;z:number;width:number;depth:number},margin=.22){
  return {minX:t.x-t.width/2-margin,maxX:t.x+t.width/2+margin,minZ:t.z-t.depth/2-margin,maxZ:t.z+t.depth/2+margin};
 }

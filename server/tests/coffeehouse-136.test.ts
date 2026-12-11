@@ -191,3 +191,29 @@ test('coffeehouse pair dialogue requires two online residents, accepts one reply
  const second=applyWorld(s,'vlad',{...q,sequence:s.world.sequence.vlad},true);assert.ok(second.ok);s=second.state;
  const leave=applyWorld(s,'alina',{type:'coffeehouse_leave',sequence:s.world.sequence.alina},true);assert.ok(leave.ok);assert.equal(leave.state.coffeehouse!.pairTalk!.closed,'expired');assert.ok(validCoffeehouse(leave.state.coffeehouse));
 });
+
+import {coffeehouseDessertMotion,coffeehouseDessertRemaining} from '../../src/shared/coffeehouse136';
+import {coffeehousePlatePoint,COFFEEHOUSE_TABLE_TOP} from '../../src/shared/coffeehouseLayout136';
+import {mealUtensil} from '../../src/game/CookingChoreography';
+test('every coffeehouse dessert keeps a matching personal plate anchor and utensil',()=>{
+ for(const id of COFFEEHOUSE_TABLE_IDS){
+  const t=COFFEEHOUSE_TABLES[id];
+  for(const seat of coffeehouseSeats(id)){
+   const p=coffeehousePlatePoint(id,seat);
+   assert.ok(Math.abs(p.x-t.x)<=t.width/2-.15+1e-8);
+   assert.ok(Math.abs(p.z-t.z)<=t.depth/2-.15+1e-8);
+   assert.equal(p.y,COFFEEHOUSE_TABLE_TOP+.005);
+   assert.ok(Math.hypot(p.x-seat.x,p.z-seat.z)<.65);
+  }
+ }
+ for(const id of Object.keys(COFFEEHOUSE_DESSERTS) as (keyof typeof COFFEEHOUSE_DESSERTS)[]){
+  const motion=coffeehouseDessertMotion(id);assert.ok(motion);
+  assert.equal(mealUtensil(motion),id==='cheesecake'||id==='tiramisu'?'spoon':'hands');
+ }
+ assert.equal(coffeehouseDessertMotion('espresso'),undefined);
+ assert.equal(coffeehouseDessertRemaining(99,100,115),1);
+ assert.equal(coffeehouseDessertRemaining(100,100,115),1);
+ assert.ok(coffeehouseDessertRemaining(108,100,115)<1);
+ assert.ok(coffeehouseDessertRemaining(114,100,115)>0);
+ assert.equal(coffeehouseDessertRemaining(115,100,115),0);
+});

@@ -45,7 +45,17 @@ export const COFFEEHOUSE_DESSERTS={
  brownie:{name:'Шоколадный брауни',price:250,grams:100,hunger:19,minutes:13,prep:2},
  cinnamonRoll:{name:'Булочка с корицей',price:230,grams:110,hunger:20,minutes:14,prep:2},
 } as const satisfies Record<string,Dessert>;
-export type CoffeehouseItemId=keyof typeof COFFEEHOUSE_COFFEE|keyof typeof COFFEEHOUSE_TEA|keyof typeof COFFEEHOUSE_DESSERTS;
+export type CoffeehouseDessertId=keyof typeof COFFEEHOUSE_DESSERTS;
+export type CoffeehouseItemId=keyof typeof COFFEEHOUSE_COFFEE|keyof typeof COFFEEHOUSE_TEA|CoffeehouseDessertId;
+/** Reuse the matching eating/utensil choreography without adding household recipes. */
+export const COFFEEHOUSE_DESSERT_MOTION={croissant:'butterCroissant',almondCroissant:'butterCroissant',cheesecake:'berryCheesecake',tiramisu:'tiramisu',brownie:'brownie',cinnamonRoll:'butterCroissant'} as const satisfies Record<CoffeehouseDessertId,import('./food').RecipeId>;
+export function coffeehouseDessertMotion(id:CoffeehouseItemId){return Object.hasOwn(COFFEEHOUSE_DESSERT_MOTION,id)?COFFEEHOUSE_DESSERT_MOTION[id as CoffeehouseDessertId]:undefined;}
+/** Step down the visible portion, leaving the plate itself at full scale. */
+export function coffeehouseDessertRemaining(at:number,startedAt?:number,until?:number):number{
+ if(startedAt===undefined||until===undefined||until<=startedAt)return 1;
+ if(at>=until)return 0;
+ return 1-.16*Math.min(4,Math.floor(Math.max(0,at-startedAt)/(until-startedAt)*5));
+}
 export function coffeehouseItem(id:unknown):({group:'coffee'|'tea'}&Drink)|({group:'dessert'}&Dessert)|undefined{
  if(typeof id!=='string')return;
  if(Object.hasOwn(COFFEEHOUSE_COFFEE,id))return {group:'coffee',...COFFEEHOUSE_COFFEE[id as keyof typeof COFFEEHOUSE_COFFEE]};
