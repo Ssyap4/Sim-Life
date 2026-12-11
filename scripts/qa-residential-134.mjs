@@ -227,9 +227,11 @@ async function run(contact,n){
     if(contact==='alinaMom'||contact==='vityok')for(const [room,key,view] of [['kitchen','dining-2','dining'],['yard','terrace-2','yard-detail']]){
       await page.locator('#map-btn').evaluate(b=>b.click());await page.getByText('Посидеть в гостях',{exact:true}).click();
       await page.locator('[data-residential-seat="'+place+'/'+key+'"]').click();
-      await until('visitor seated in '+room,key=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.pose==='sit'&&a.station===key;},place+'/'+key);
-      await until('host joins '+room,([id,hostSeat])=>{const el=document.querySelector('#game-canvas'),qa=JSON.parse(el.dataset.residentialOwnerQA||'null'),s=window.__resPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return qa?.pose?.seated===1&&s?.world.residentialGatherings?.[id]?.to===hostSeat;},[contact,room==='kitchen'?'dining-1':'terrace-1']);
-      await frame('visitor-'+room,view,1115);
+      const seat=plan.sockets.find(s=>s.id===key);assert.ok(seat);
+      await until('visitor seated in '+room,({key,seat})=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad,packets=window.__resPackets,task=packets.filter(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).at(-1),s=packets.filter(p=>p.type==='snapshot').at(-1)?.state.characters.vlad;return !!task&&packets.some(p=>p.type==='task_active'&&p.taskId===task.taskId)&&s?.pose==='sit'&&Math.hypot(s.x-seat.approach.x,s.z-seat.approach.z)<.15&&a?.pose==='sit'&&a.residentialSeat?.active&&a.residentialSeat.blend>.98&&Math.hypot(a.body[0]-seat.position.x,a.body[2]-seat.position.z)<.15;},{key:place+'/'+key,seat});
+      const host=plan.sockets.find(s=>s.id===(room==='kitchen'?'dining-1':'terrace-1'));assert.ok(host);
+      await until('host joins '+room,({id,host})=>{const el=document.querySelector('#game-canvas'),qa=JSON.parse(el.dataset.residentialOwnerQA||'null'),s=window.__resPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return qa?.pose?.seated===1&&Math.hypot(qa.pose.x-host.position.x,qa.pose.z-host.position.z)<.1&&s?.world.residentialGatherings?.[id]?.to===host.id;},{id:contact,host});
+      await page.locator('[data-focus-shared]').click();await frame('visitor-'+room,'owner-close',1115);
       await page.locator('[data-social-finish]').click();await until('visitor leaves '+room,()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle');
     }
 
