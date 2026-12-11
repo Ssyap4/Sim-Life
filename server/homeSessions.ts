@@ -137,7 +137,7 @@ const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&se
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
 import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering} from '../src/shared/residentialLife134';
-import {residentialVisitorSeat,residentialPlan,residentialRoute} from '../src/shared/residentialHomes';
+import {residentialVisitorSeat,residentialPlan,residentialRoute,residentialContact} from '../src/shared/residentialHomes';
 const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
 export function usesHomeSession(command: TimedCommand): boolean {
   if(residenceRest(command))return true;
@@ -593,14 +593,19 @@ export function createHomeSessions(hooks: Hooks) {
   function tickRest(session:Session){
     if(session.activeAt===null||!session.participants.length)return;
     const strength=restStrength(session),before=hooks.state(),next=structuredClone(before);
-    const members=session.participants.filter(p=>sessions.get(p.role)===session&&(p.restPaid??0)<strength);
-    if(members.length){
-      for(const member of members){accrueRest(next,session,member,strength);if(strength>=.75&&residenceRest(session.plan.command))creditResidentialCompany(next,member.role);}
-      next.revision++;
-      try{hooks.save(next);for(const member of members)member.restPaid=strength;broadcastSnapshot();}
-      catch{/* Retry the unpaid portion; never grant it twice. */}
+    const active=session.participants.filter(p=>sessions.get(p.role)===session),members=active.filter(p=>(p.restPaid??0)<strength);
+    const residence=residenceRest(session.plan.command);
+    let changed=members.length>0;
+    for(const member of members)accrueRest(next,session,member,strength);
+    if(residence)for(const member of active){
+      if(next.world.places[member.role]!==residence.place)continue;
+      const id=residentialContact(residence.place)!,old=residentialGathering(next,id);
+      joinResidentialGathering(next,member.role);
+      if(old!==residentialGathering(next,id))changed=true;
+      if(strength>=.75&&creditResidentialCompany(next,member.role))changed=true;
     }
-    if(session.participants.some(p=>(p.restPaid??0)<1))session.timer=schedule(()=>tickRest(session),Math.min(5000,Math.max(1000,session.duration-(now()-session.activeAt))));
+    if(changed){next.revision++;try{hooks.save(next);for(const member of members)member.restPaid=strength;broadcastSnapshot();}catch{/* Retry the unpaid portion; never grant it twice. */}}
+    if(active.length&&(residence||active.some(p=>(p.restPaid??0)<1)))session.timer=schedule(()=>tickRest(session),residence?5000:Math.min(5000,Math.max(1000,session.duration-(now()-session.activeAt))));
   }
   function mediaCommand(genre:MediaGenre,food?:MediaFood,selection?:MediaSelection):TimedCommand {
     return genre==='youtube'?{type:'youtube',food}:{type:'movie',genre,food,selection};
@@ -1231,6 +1236,8 @@ export function createHomeSessions(hooks: Hooks) {
     for (const session of new Set(sessions.values())) {
       const member = session.participants[0].role;
       const command=session.plan.command;
+      const residence=residenceRest(command);
+      if(residence){for(const participant of [...session.participants])if(hooks.state().world.places[participant.role]!==residence.place)cancel(participant.role,'Визит завершён');continue;}
       if(lakeRest(command)&&session.freeRest){for(const participant of [...session.participants])if(!lakeRestAccess(hooks.state(),participant.role,command))cancel(participant.role,'Костёр больше недоступен');continue;}
       if(seaRest(command)&&session.freeRest){for(const participant of [...session.participants])if(!seaRestAccess(hooks.state(),participant.role))cancel(participant.role,'Аренда завершена');continue;}
       if(snowSoloTub(command)||session.freeRest&&command.type==='together'&&snowPair(command.action)?.action==='snowHotTub'){

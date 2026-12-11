@@ -48,7 +48,7 @@ export function creditResidentialCompany(state:GameState,role:'vlad'|'alina'){
  const day=Math.floor(gameMinutes(state.clock)/1440),already=state.closeContacts?.bonds[company.id][role].memories?.some(m=>m.kind==='residentialRest'&&Math.floor(m.at/1440)===day);
  if(already)return;
  recordContactBond(state,company.id,role,'activity');recordContactMemory(state,company.id,role,'residentialRest',detail);
- const c=state.characters[role];c.social=Math.min(100,c.social+(company.together?8:5));
+ const c=state.characters[role];c.social=Math.min(100,c.social+(company.together?8:5));return true;
 }
 
 type RoutineKind='sleep'|'work'|'away'|'meal'|'studio'|'rest'|'yard';

@@ -1,4 +1,4 @@
-import {residentialVisitorSeat} from './shared/residentialHomes';
+import {residentialVisitorSeat,residentialContact} from './shared/residentialHomes';
 import {RESIDENTIAL_DRINKS} from './shared/residentialLife134';
 import {socialNotices} from './shared/socialNotices130';
 import {invitationText} from './shared/contactInvitations128';
@@ -597,6 +597,10 @@ function drawTaskPanel(): void {
           else net.world({type:'snow_rest_order',taskId:task.taskId,item:select.value as SnowMenuItem});
         };
         row.append(select,order);box.append(row);
+      }
+      if(task.residentialRest&&task.since!==null&&state){
+        const contact=residentialContact(state.world.places[role]);
+        if(contact){const talk=document.createElement('button');talk.type='button';talk.className='social-button';talk.dataset.residentialTalk='';talk.textContent='Поговорить с хозяином';talk.onclick=()=>phone.openGuest(contact);box.append(talk);}
       }
       if(task.freeRest&&task.resortDrinkMenu&&task.since!==null){
         const row=document.createElement('div');row.className='rest-drink-row';

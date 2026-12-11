@@ -63,6 +63,7 @@ test('residential seat sessions reserve, authenticate arrival, enable seated dia
   const secondTask=packets.filter(p=>p.type==='task_started'&&p.role==='alina').at(-1);assert.ok(secondTask?.type==='task_started'&&secondTask.arrivalGroup!==undefined);
   now+=10000;sessions.confirmArrival('alina',sockets.alina,secondTask.taskId,secondTask.arrivalGroup);
   assert.equal(sessions.residentialSeated('alina'),true);assert.equal(residentialCompany(state,'vlad')?.together,true);
+  sessions.recheckAccess();assert.equal(sessions.residentialSeated('vlad'),true);assert.equal(sessions.residentialSeated('alina'),true);
   const money=state.money,energy=state.characters.vlad.energy=30;
   sessions.social('vlad',sockets.alina,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
   sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'beer'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
