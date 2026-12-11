@@ -1,5 +1,5 @@
 import {contactProfile,isCloseContactId,recordContactMemory} from '../src/shared/closeContacts125';
-import {advanceTown,townGreeting} from '../src/shared/townLife137';
+import {advanceTown,townGreeting,townWalkRoute} from '../src/shared/townLife137';
 import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
@@ -1666,8 +1666,21 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),homeTasks.guestSofaBusy()||[...leisure.values()].some(t=>t.activity==='tv')||[...running.values()].some(t=>t.plan.resource==='tv'||t.plan.resource==='sofa'),homeTasks.reserved('kitchen')||[...running.values()].some(t=>t.plan.resource==='kitchen'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
       }
+      if(message.type==='town_walk'){
+        if(!isCloseContactId(message.contact))return;
+        if(isPaused||timeStatus().multiplier!==1||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role)||state.activeShifts[role]||state.careers.residents[role].shift){
+          packet(socket,{type:'error',reason:'Освободись от дел и включи обычную скорость времени'});return;
+        }
+        const route=townWalkRoute(state,message.contact,role);
+        if(!route){packet(socket,{type:'error',reason:'Подойди ближе к гуляющему знакомому'});return;}
+        const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
+        try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}
+        clearQueue(role);state=next;walkingHome.set(role,{route,started:pauseTimers.now()});
+        all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path});
+        packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
+      }
       if(message.type==='town_chat'){
-        if(!isCloseContactId(message.contact)||message.topic!=='hello'&&message.topic!=='plans'&&message.topic!=='day')return;
+        if(!isCloseContactId(message.contact)||message.topic!=='hello'&&message.topic!=='plans'&&message.topic!=='day'&&message.topic!=='goodbye')return;
         const walk=walkingHome.get(role);
         if(isPaused||running.has(role)||sleepers.has(role)||activeCarRide(state,role)||
           walk&&pauseTimers.now()<walk.started+pathLengthForTalk(walk.route)/HOME_WALK_SPEED*1000){
@@ -1677,7 +1690,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(!reply){packet(socket,{type:'error',reason:'Подойди поближе к знакомому'});return;}
         const contact=message.contact;
         const recorded=state.closeContacts?.bonds[contact][role].memories?.some(m=>m.kind==='townChat'&&Math.floor(m.at/1440)===state.clock.day-1);
-        if(message.topic!=='hello'&&!recorded){
+        if(message.topic!=='hello'&&message.topic!=='goodbye'&&!recorded){
           const next=structuredClone(state);recordContactMemory(next,contact,role,'townChat','Пересеклись по дороге');
           next.revision++;
           try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}

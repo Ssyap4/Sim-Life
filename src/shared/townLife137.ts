@@ -1,4 +1,5 @@
 import {planWalk, sampleWalk, type WalkRoute} from '../game/navigation';
+import {HOME_WALK_SPEED} from './home';
 import {CLOSE_CONTACT_IDS, contactProfile, isCloseContactId, residentialHomeOccupied, type CloseContactId} from './closeContacts125';
 import {COFFEEHOUSE_HOURS, coffeehouseItem, type CoffeehouseItemId} from './coffeehouse136';
 import {COFFEEHOUSE_TABLE_IDS, COFFEEHOUSE_SEAT_TOP, coffeehouseSeats, type CoffeehouseTableId} from './coffeehouseLayout136';
@@ -296,7 +297,36 @@ export function townLiveMeeting(s:TownState,id:CloseContactId,role:CharacterId,a
  if(!seats.some(seat=>seat.index===index)||townReservedSeats(s,place,table,at).includes(index)||seatBlocked(s,place,table,index))return;
  return {place,table,start:v.start,until};
 }
-export type TownTalk='hello'|'plans'|'day';
+/** Short shared walk uses the same server-owned route pipeline as ordinary movement. */
+export function townWalkReady(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)){
+ const v=s.townLife?.visits[id],p=townPose(s,id,at),c=s.characters[role],place=s.world.places[role];
+ return !!v&&!!p&&p.pose.moving&&p.place===place&&(place==='district'||place==='park')&&
+  (v.destination==='district'||v.destination==='park')&&c.pose==='idle'&&distance(p.pose,c)<=2.2;
+}
+export function townWalkRoute(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)):WalkRoute|undefined{
+ if(!townWalkReady(s,id,role,at))return;
+ const c=s.characters[role],place=s.world.places[role],from={x:c.x,z:c.z},other=role==='vlad'?'alina':'vlad';
+ for(const span of [4,3,2])for(const side of [1,-1]){
+  const points=[from];let possible=true;
+  for(let t=.5;t<=span;t+=.5){
+   const next=townPose(s,id,at+t);
+   if(!next||next.place!==place||!next.pose.moving){possible=false;break;}
+   points.push({x:next.pose.x+Math.cos(next.pose.yaw)*.82*side,z:next.pose.z-Math.sin(next.pose.yaw)*.82*side});
+  }
+  if(!possible)continue;
+  const candidate=combine(place,points);
+  if(!candidate||distance(candidate.path.at(-1)??from,points.at(-1)!)>.08)continue;
+  const meters=length(candidate),minutes=meters/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND;
+  if(minutes<1.6||minutes>5)continue;
+  for(let t=.25;t<=minutes+.001;t+=.25){
+   const next=townPose(s,id,at+t),player=sampleWalk(candidate,t/GAME_MINUTES_PER_REAL_SECOND*HOME_WALK_SPEED).from;
+   if(!next||next.place!==place||!next.pose.moving||distance(next.pose,player)>2.3||distance(next.pose,player)<.45||
+    s.world.places[other]===place&&distance(s.characters[other],player)<.65){possible=false;break;}
+  }
+  if(possible)return candidate;
+ }
+}
+export type TownTalk='hello'|'plans'|'day'|'goodbye';
 export function townJoinTable(s:TownState,id:CloseContactId,role:CharacterId){
  const active=townPose(s,id),table=s.townLife?.visits[id]?.seat?.table;
  if(!active||!table||active.pose.seated<.95||s.world.places[role]!==active.place||
@@ -305,16 +335,24 @@ export function townJoinTable(s:TownState,id:CloseContactId,role:CharacterId){
 }
 export function townGreeting(s:TownState,id:CloseContactId,role:CharacterId,topic:TownTalk='hello'){
  const active=townEncounter(s,id);if(!active||active.place!==s.world.places[role]||distance(active.pose,s.characters[role])>2.2)return;
+ if(topic==='goodbye')return id==='alinaMom'?'Берегите себя, передавай привет дома!':id==='vityok'?'Давай, брат, ещё пересечёмся!':'До встречи! Хорошего дня.';
  const work=npcWorkAt(id,gameMinutes(s.clock));
  if(work?.phase==='commuteOut')return topic==='hello'?'Привет! Извини, спешу на работу. Поболтаем позже!':'Сейчас иду на работу, вечером расскажу, как прошёл день.';
  if(work?.phase==='commuteHome')return topic==='hello'?'Привет! Только с работы. Как удачно встретились!':'Рабочий день закончился, сейчас возвращаюсь домой.';
  const visit=s.townLife?.visits[id],memory=s.townLife?.history[id]?.at(-1);
  if(!visit)return;
  if(topic==='hello'){
-  if(id==='alinaMom')return 'Здравствуй! Как у вас дома?';
-  if(id==='vityok')return 'О, привет! Давненько не пересекались.';
-  if(id==='alisa')return 'Привет! Вот это удачно встретились!';
-  return 'Привет! Как приятно встретиться!';
+  const greetings:Record<CloseContactId,readonly string[]>={
+   kuzya:['О, брат! Как разработка?','Здорово! Как у тебя с проектом?'],
+   yura:['Привет! Как семья?','О, привет! Давно спокойно не виделись.'],
+   vityok:['О, привет! Давненько не пересекались.','Здорово! Вот это встреча.'],
+   vanya:['Привет! Как у тебя дела?','Здорово! Случайно пересеклись, приятно.'],
+   alisa:['Привет! Вот это удачно встретились!','Ой, привет! Как настроение?'],
+   alinaMom:['Здравствуй! Как у вас дома?','Привет! Как там наш Верделл?'],
+   ksyusha:['Привет! Какие новости?','Ой, привет! Рада тебя видеть.'],
+   sonya:['Привет! Как ты сегодня?','Привет! Как приятно встретиться.'],
+  };
+  return greetings[id][hash(visit.start+CLOSE_CONTACT_IDS.indexOf(id))%2];
  }
  if(topic==='day'&&memory){
   const previous=memory.destination==='district'?'прогулка по району':PLACES[memory.destination].name;
@@ -328,7 +366,8 @@ export function townGreeting(s:TownState,id:CloseContactId,role:CharacterId,topi
  if(active.place==='pub'||active.place==='cafe')return active.pose.seated>.9?'Привет! Садись к нам, если есть свободный стул.':'Привет! Только пришли, сейчас устроимся.';
  if(active.place==='coffeehouse')return active.pose.seated>.9?'Привет! Можно посидеть рядом, если за столом есть место.':'Привет! Жду заказ у бариста.';
  if(active.place==='market')return 'Привет! Я за продуктами. Дальше — к кассе.';
- if(friend&&visit.destination==='district')return 'Привет! Недавно виделись с друзьями. Сегодня вышел немного пройтись.';
+ if(active.place==='park')return active.pose.seated>.9?'Отдыхаю на скамейке, приятно немного посидеть на воздухе.':'Немного гуляю по парку, никуда не спешу.';
+ if(friend&&visit.destination==='district')return 'Привет! Недавно виделись с друзьями. Сегодня выбрался немного пройтись.';
  return 'Привет! Хорошо, что встретились.';
 }
 
