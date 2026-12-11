@@ -1363,6 +1363,7 @@ const net = new LiveConnection({
     if(reconnecting){notifications.resolve('disconnect');notify('Связь восстановлена',{title:'Снова вместе',kind:'success',key:'reconnect'});}
     const unread=unreadMessages(household,role);if(unread.length)notify('Непрочитанных: '+unread.length,{title:'Семейная переписка',target:'messages',key:'family-message'});
     const contactUnread=unreadContacts(household,role),storyNews=readyLifeStoryNews(household,role);if(contactUnread.length||storyNews.length){const contact=contactUnread.length+storyNews.length===1?(contactUnread.length?{id:contactUnread[0].contact,channel:contactUnread[0].channel}:{id:storyNews[0].contact,channel:'sms' as const,storyId:storyNews[0].id}):undefined;notify('Сообщения и звонки: '+contactUnread.length+' · Новости друзей: '+storyNews.length,{title:'Близкие',target:'contacts',key:'contact-inbox',kind:'info',contact});}
+    const encounter=activeEncounterPrompt(household,role);if(encounter)notify(encounterContent(encounter).text,{title:contactProfile(encounter.contact).name+' · хочет поговорить',target:'contacts',kind:'info',key:'encounter:'+encounter.id,contact:{id:encounter.contact,channel:'visit'}});
     for(const channel of ['sms','mail'] as const){const unread=unreadWorkMessages(household,role,channel);if(unread.length)notify('Непрочитанных: '+unread.length,{title:channel==='sms'?'Рабочие СМС':'Рабочая почта',target:channel==='sms'?'workSms':'workMail',key:'work-message:'+channel});}
   },
   onAlbumImage(id,jpeg){phone.albumImage(id,jpeg);},
