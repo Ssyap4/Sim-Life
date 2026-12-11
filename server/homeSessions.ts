@@ -39,7 +39,7 @@ import { GAME_MINUTES_PER_REAL_SECOND } from '../src/shared/life';
 import type { StudyMaterial } from '../src/shared/education';
 import { MATERIAL_BY_ID, studyQuestion, studyQuestions } from '../src/shared/educationCatalog';
 import { answerMatches, awardActivity, completeStudy, saveBookMinutes, studyDenial, studyMinutes } from './education';
-import { planWalk, sampleWalk, type WalkRoute } from '../src/game/navigation';
+import { nearestClearPoint, planWalk, sampleWalk, type WalkRoute } from '../src/game/navigation';
 import { otherRole } from './social';
 import { electronicsModel } from "../src/shared/electronics";
 import { entertainmentReward, evaluateTask, planTask, type TaskPlan } from './tasks';
@@ -136,7 +136,7 @@ const seaTerraceEnd=(role:CharacterId)=>approachFor(stationById(SEA_PLACE,'sea-t
 const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&seaCottage(state);
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
-import {residentialVisitorSeat,residentialPlan} from '../src/shared/residentialHomes';
+import {residentialVisitorSeat,residentialPlan,residentialRoute} from '../src/shared/residentialHomes';
 const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
 export function usesHomeSession(command: TimedCommand): boolean {
   if(residenceRest(command))return true;
@@ -248,9 +248,9 @@ export function createHomeSessions(hooks: Hooks) {
     if(residence){
       if(hooks.state().world.places[role]!==residence.place)return null;
       const p=residentialPlan(residence.place),s=residence.seat;
-      const route=planWalk(from,s.approach,p.obstacles,p.floor);
-      if(!route||Math.hypot((route.path.at(-1)??route.from).x-s.approach.x,(route.path.at(-1)??route.from).z-s.approach.z)>.15)return null;
-      return {route,station:'furniture',furnitureSeat:true,furniturePose:{...s.position,yaw:s.yaw}};
+      const origin=nearestClearPoint(from,p.obstacles,p.floor),path=origin&&residentialRoute(residence.place,origin,s.approach);
+      if(!origin||!path)return null;
+      return {route:{from:origin,path},station:'furniture',furnitureSeat:true,furniturePose:{...s.position,yaw:s.yaw}};
     }
     if(command.type==='guest_greet'){const greeting=planGuestGreeting(hooks.state(),role,command.contact);return greeting?{route:greeting.hostRoute,station:'furniture',greeting}:null;}
     if(lakeRest(command)&&command.type==='local_activity'){const state=hooks.state(),station=stationById('lake',command.station)!;if(!lakeRestAccess(state,role,command))return null;const route=planWalk(from,approachFor(station,role),placeObstacles('lake'),floorFor('lake'));if(!route)return null;const side=role==='vlad'?-1:1;return {route,station:'furniture',furnitureSeat:true,furniturePose:{x:station.center.x+side*LAKE_FIRE_SEAT_OFFSET,y:-.09,z:station.center.z,yaw:side<0?Math.PI/2:-Math.PI/2}};}

@@ -1,6 +1,6 @@
 import { CLOSE_CONTACT_IDS, type CloseContactId } from './closeContacts125';
 import { NEIGHBOR_HOMES } from './neighborHomes';
-import type { FloorRect } from '../game/navigation';
+import {findRoute,type FloorRect} from '../game/navigation';
 
 export type ResidentialPlace = `residence-${CloseContactId}`;
 type Roof = 'gable'|'hip'|'shed'|'flat'|'cross'|'dutch'|'butterfly'|'saltbox';
@@ -294,6 +294,13 @@ export function residentialVisitorSeat(key:unknown){
 export function residentialSpawn(place:ResidentialPlace,role:'vlad'|'alina'):Point {
   const plan=residentialPlan(place);
   return {x:plan.entryX+(role==='vlad'?-.43:.43),z:plan.front+2.99};
+}
+export function residentialRoute(place:ResidentialPlace,from:Point,to:Point):Point[]|null{
+ const p=residentialPlan(place);
+ const direct=(a:Point,b:Point)=>{const forward=findRoute(a,b,p.obstacles,p.floor);if(forward)return forward;const reverse=findRoute(b,a,p.obstacles,p.floor);return reverse?[b,...reverse.slice(0,-1)].reverse():null;};
+ const path=direct(from,to);if(path)return path;
+ for(const anchor of [p.rooms.hall.point,residentialSpawn(place,'vlad'),residentialSpawn(place,'alina')]){const first=direct(from,anchor),second=direct(anchor,to);if(first&&second)return [...first,...second];}
+ return null;
 }
 export function residentialDeckPosts(plan:ResidentialPlan):Point[] {
   if(!['pergola','deck','reading','lounge'].includes(plan.style.yard))return [];

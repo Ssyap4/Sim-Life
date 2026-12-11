@@ -11,7 +11,7 @@ import {outingCanInvite} from '../../src/shared/guestOutings125';
 import {pubPlanBusy} from '../../src/shared/socialPlans130';
 import {DISTRICT_SITES, districtPoint} from '../../src/shared/district';
 import {NEIGHBOR_HOMES, homeStops} from '../../src/shared/neighborHomes';
-import {RESIDENTIAL_PLACES,RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace,residentialSpawn,itemBounds} from '../../src/shared/residentialHomes';
+import {RESIDENTIAL_PLACES,RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace,residentialSpawn,itemBounds,residentialRoute} from '../../src/shared/residentialHomes';
 import {approachFor,doorwayArrival,floorFor,placeObstacles,stationById} from '../../src/shared/locations';
 import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
@@ -149,6 +149,21 @@ test('both residents can navigate every room, furniture approach, gate and exit'
     const {sidewalk,gate}=homeStops(home);
     assert.ok(findRoute(districtPoint(sidewalk),districtPoint(gate),blocks,road),home.id);
   }
+});
+
+test('every residential visitor seat has a collision-free exit',()=>{
+ for(const place of RESIDENTIAL_PLACES){
+  const plan=residentialPlan(place);
+  for(const role of roles){
+   const exit=approachFor(stationById(place,RESIDENTIAL_EXIT)!,role);
+   for(const seat of residentialVisitorSeats(place)){
+    const path=residentialRoute(place,seat.approach,exit);assert.ok(path,seat.reservationKey+' exit');assert.deepEqual(path.at(-1),exit);
+    for(const [i,p] of path.entries())assert.ok(segmentIsClear(path[i-1]??seat.approach,p,plan.obstacles,plan.floor));
+    const state=initialState();state.world.places[role]=place;Object.assign(state.characters[role],seat.approach,{pose:'idle'});
+    assert.ok(applyWorld(state,role,{type:'approach',place,station:RESIDENTIAL_EXIT},true).ok,seat.reservationKey+' server exit');
+   }
+  }
+ }
 });
 
 test('residential preview requires the correct station and affects one resident only',()=>{

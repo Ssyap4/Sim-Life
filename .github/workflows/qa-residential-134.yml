@@ -16,6 +16,7 @@ on:
       - 'src/contactPhoneUI.ts'
       - 'server/server.ts'
       - 'server/homeSessions.ts'
+      - 'server/locations.ts'
       - 'server/tasks.ts'
       - 'src/game/NeighborhoodArt.ts'
       - 'src/game/World.ts'
@@ -53,7 +54,7 @@ jobs:
       fail-fast: false
       matrix:
         # Fast iteration on pushes; dispatch the full eight-home visual gate before release.
-        contact: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["kuzya","yura","vityok","vanya","alisa","alinaMom","ksyusha","sonya"]' || '["vityok","alinaMom"]') }}
+        contact: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["kuzya","yura","vityok","vanya","alisa","alinaMom","ksyusha","sonya"]' || '["kuzya","alisa"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

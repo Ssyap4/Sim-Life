@@ -1,4 +1,4 @@
-import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT} from '../src/shared/residentialHomes';
+import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT,residentialRoute} from '../src/shared/residentialHomes';
 import {residentialVisitDenial} from '../src/shared/residentialLife134';
 import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
 import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,taxiOnlyReturn,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
@@ -740,7 +740,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       : other && station ? unoccupiedDestination(requested,other,obstacles,floor) : requested;
     const origin = nearestClearPoint(source.characters[role], obstacles, floor);
     const path = origin && target && pointIsClear(target, obstacles, floor)
-      ? findRoute(origin, target, obstacles, floor) : null;
+      ? (isResidentialPlace(place)?residentialRoute(place,origin,target):findRoute(origin,target,obstacles,floor)) : null;
     if (!path || !target) return fail('Сюда нельзя пройти');
     const next = structuredClone(source);
     Object.assign(next.characters[role], target, { pose: 'idle' });
