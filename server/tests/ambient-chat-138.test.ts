@@ -35,3 +35,17 @@ test('ambient save validation rejects impossible speakers and stages',()=>{
  const s=fixture('pub');advanceAmbientChats(s,['vlad']);const item=s.contactMailbox!.ambientChats![0];
  assert.ok(validAmbientChats([item]));assert.equal(validAmbientChats([{...item,step:4}]),false);assert.equal(validAmbientChats([{...item,people:['kuzya','kuzya']}]),false);
 });
+
+test('two residents at one table see one shared conversation, then a different topic after cooldown',()=>{
+ let s=fixture('pub');s.world.places.alina='pub';
+ Object.assign(s.characters.alina,pubResidentSeat('pub-company-left','alina').approach,{pose:'idle'});
+ const seated=applyPub(s,'alina',{type:'pub_sit',table:'pub-company-left',sequence:s.world.sequence.alina});assert.ok(seated.ok);s=seated.state;
+ const at=gameMinutes(s.clock);advanceAmbientChats(s,['vlad','alina']);
+ assert.equal(s.contactMailbox!.ambientChats!.length,1);const first=ambientChatView(s,'vlad')!;assert.deepEqual(first,ambientChatView(s,'alina'));
+ s.clock=clockAt(at+4);advanceAmbientChats(s,['alina','vlad']);
+ assert.deepEqual(ambientChatView(s,'vlad'),ambientChatView(s,'alina'));
+ s.clock=clockAt(at+44);advanceAmbientChats(s,['alina','vlad']);assert.equal(s.contactMailbox!.ambientChats!.length,1);
+ s.clock=clockAt(at+45);advanceAmbientChats(s,['alina','vlad']);assert.equal(s.contactMailbox!.ambientChats!.length,2);
+ const second=ambientChatView(s,'vlad')!;assert.notEqual(first.title,second.title);assert.notEqual(first.lines[0].contact,second.lines[0].contact);
+ assert.deepEqual(second,ambientChatView(s,'alina'));assert.ok(validContactMailbox(s.contactMailbox));
+});

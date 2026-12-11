@@ -505,6 +505,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   clockSync.unref();
   // Only the authoritative server moves the clock. With nobody online the
   // household is paused; reconnects never drain the absent player's needs.
+  // Free seated rest is a social opportunity, not a blocking work task.
+  const friendConversationAvailable=(role:CharacterId)=>!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!homeTasks.conversationActive()&&(!homeTasks.busy(role)||homeTasks.residentialSeated(role)||homeTasks.guestRest(role,'pergola')||homeTasks.guestRest(role,'yardTable')||homeTasks.guestRest(role,'sofa'));
   const commitLife = (): boolean => {
     if (isPaused) return false;
     const now = pauseTimers.now();
@@ -525,8 +527,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const bondAvailable=online().filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
     const advanced=advanceLife(state, gameMinutes, online(),workEvents,bondAvailable);
     advanceTown(advanced);
-    advanceEncounterPrompts(advanced,bondAvailable);
-    advanceAmbientChats(advanced,bondAvailable);
+    const socialAvailable=online().filter(friendConversationAvailable);
+    advanceEncounterPrompts(advanced,socialAvailable);
+    advanceAmbientChats(advanced,socialAvailable);
     const winterStored=Object.keys(state.familyLife?.decor?.installed??{}).length-Object.keys(advanced.familyLife?.decor?.installed??{}).length;
     const gardenChange=advanceGarden(advanced.garden,clockMinutes(state.clock),clockMinutes(advanced.clock));
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
@@ -1712,7 +1715,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
       }
       if(message.type==='contact_encounter_answer'){
-        const available=!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role);
+        const available=friendConversationAvailable(role);
         const result=answerEncounterPrompt(state,role,message,available);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}

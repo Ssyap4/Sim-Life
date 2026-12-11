@@ -4,7 +4,7 @@ import {initialState} from '../../src/shared/protocol';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyPub,pubResidentSeat} from '../../src/shared/pubService129';
 import {applyCoffeehouse,coffeehouseResidentSeat} from '../../src/shared/coffeehouseService136';
-import {advanceEncounterPrompts,activeEncounterPrompt,answerEncounterPrompt,encounterContent,validEncounterPrompts} from '../../src/shared/encounterInitiative138';
+import {advanceEncounterPrompts,activeEncounterPrompt,answerEncounterPrompt,encounterContent,validEncounterPrompts,ENCOUNTER_REPLY_MINUTES} from '../../src/shared/encounterInitiative138';
 import {validContactMailbox} from '../../src/shared/contactPhone125';
 import {ENCOUNTER_TOPICS} from '../../src/shared/encounterTopics138';
 function fixture(place:'pub'|'coffeehouse'){
@@ -31,7 +31,9 @@ for(const place of ['pub','coffeehouse'] as const)test(place+' initiative respec
  assert.deepEqual(r.state.characters,before.characters);assert.equal(r.state.money,before.money);assert.deepEqual(r.state.closeContacts,before.closeContacts);
  assert.equal(answerEncounterPrompt(r.state,'vlad',{id:p.id,choice:0},true).ok,false);
  advanceEncounterPrompts(r.state,['vlad']);assert.equal(r.state.contactMailbox!.encounterPrompts!.vlad!.length,1);
- const expired=structuredClone(s);expired.clock=clockAt(gameMinutes(s.clock)+12);advanceEncounterPrompts(expired,['vlad']);assert.equal(activeEncounterPrompt(expired,'vlad'),undefined);
+ const legacy=structuredClone(s);legacy.contactMailbox!.encounterPrompts!.vlad![0].until=p.at+12;assert.ok(validContactMailbox(legacy.contactMailbox));
+ assert.equal(p.until-p.at,ENCOUNTER_REPLY_MINUTES);
+ const expired=structuredClone(s);expired.clock=clockAt(p.until);advanceEncounterPrompts(expired,['vlad']);assert.equal(activeEncounterPrompt(expired,'vlad'),undefined);
  assert.equal(answerEncounterPrompt(expired,'vlad',{id:p.id,choice:0},true).ok,false);
  const departed=structuredClone(s);departed.world.places.vlad='home';advanceEncounterPrompts(departed,['vlad']);assert.equal(activeEncounterPrompt(departed,'vlad'),undefined);
  assert.ok(validEncounterPrompts(departed.contactMailbox!.encounterPrompts));

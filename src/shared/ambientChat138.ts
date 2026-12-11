@@ -62,7 +62,7 @@ export function advanceAmbientChats(s:GameState,available:readonly CharacterId[]
  const mailbox=s.contactMailbox??={nextId:1,items:{vlad:[],alina:[]}},chats=mailbox.ambientChats??=[];
  for(const party of parties.values()){
   const last=chats.filter(x=>x.party===party.key).at(-1);
-  if(last&&now<last.until){
+  if(last&&now>=last.at&&now<last.until){
    last.step=Math.min(3,1+Math.floor((now-last.at)/2));continue;
   }
   if(last&&now-last.at<45)continue;
@@ -75,7 +75,7 @@ export function advanceAmbientChats(s:GameState,available:readonly CharacterId[]
 export function ambientChatView(s:GameState,role:CharacterId){
  const party=ambientParty(s,role);if(!party)return;
  const chat=s.contactMailbox?.ambientChats?.filter(x=>x.party===party.key&&x.people.join('|')===party.people.join('|')).at(-1);
- if(!chat||clock(s)>=chat.until)return;
+ if(!chat||clock(s)<chat.at||clock(s)>=chat.until)return;
  const topic=topics[chat.topic];
  return {title:topic.title,people:chat.people,lines:Array.from({length:chat.step},(_,i)=>{
   const contact=chat.people[(chat.first+i)%chat.people.length];

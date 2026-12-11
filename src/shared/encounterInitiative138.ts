@@ -11,12 +11,13 @@ import {ENCOUNTER_TOPICS} from './encounterTopics138';
 export type EncounterPrompt={id:string;contact:CloseContactId;at:number;until:number;place:string;topic:number;choice?:number;closed?:true};
 export type EncounterPrompts=Partial<Record<CharacterId,EncounterPrompt[]>>;
 export type EncounterCommand={type:'contact_encounter_answer';id:string;choice:number};
+export const ENCOUNTER_REPLY_MINUTES=30;
 const at=(s:GameState)=>Math.floor(gameMinutes(s.clock));
 const promptId=(p:Pick<EncounterPrompt,'contact'|'at'>)=>p.contact+'@'+p.at;
 export function validEncounterPrompts(value:unknown):value is EncounterPrompts{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  return Object.entries(value).every(([role,items])=>['vlad','alina'].includes(role)&&Array.isArray(items)&&items.length<=32&&items.every((p,i)=>{
-  if(!p||!isCloseContactId(p.contact)||!Number.isSafeInteger(p.at)||p.at<0||p.id!==promptId(p)||p.until!==p.at+12||typeof p.place!=='string'||p.place.length>60||!Number.isInteger(p.topic)||!ENCOUNTER_TOPICS[p.contact as CloseContactId][p.topic]||p.closed!==undefined&&p.closed!==true||p.choice!==undefined&&(!Number.isInteger(p.choice)||p.choice<0||p.choice>=6||p.closed!==true))return false;
+  if(!p||!isCloseContactId(p.contact)||!Number.isSafeInteger(p.at)||p.at<0||p.id!==promptId(p)||!Number.isSafeInteger(p.until)||![12,ENCOUNTER_REPLY_MINUTES].includes(p.until-p.at)||typeof p.place!=='string'||p.place.length>60||!Number.isInteger(p.topic)||!ENCOUNTER_TOPICS[p.contact as CloseContactId][p.topic]||p.closed!==undefined&&p.closed!==true||p.choice!==undefined&&(!Number.isInteger(p.choice)||p.choice<0||p.choice>=6||p.closed!==true))return false;
   return i===0||items[i-1].at<p.at;
  }));
 }
@@ -32,7 +33,7 @@ function near(s:GameState,role:CharacterId,id:CloseContactId){
 }
 export function activeEncounterPrompt(s:GameState,role:CharacterId){
  const p=s.contactMailbox?.encounterPrompts?.[role]?.at(-1);
- return p&&!p.closed&&at(s)<p.until&&s.world.places[role]===p.place&&near(s,role,p.contact)?p:undefined;
+ return p&&!p.closed&&at(s)>=p.at&&at(s)<p.until&&s.world.places[role]===p.place&&near(s,role,p.contact)?p:undefined;
 }
 export function encounterContent(p:EncounterPrompt){return ENCOUNTER_TOPICS[p.contact][p.topic];}
 // Only called after actual town update by the authoritative server. No tasks, rewards,
@@ -49,7 +50,7 @@ export function advanceEncounterPrompts(s:GameState,available:readonly Character
   const id=candidates.sort((a,b)=>(contactProfile(b).circle===role?1:0)-(contactProfile(a).circle===role?1:0)||(items.map(p=>p.contact).lastIndexOf(a)-items.map(p=>p.contact).lastIndexOf(b)))[0];
   if(!id)continue;
   const previous=items.filter(p=>p.contact===id).at(-1),topic=previous?(previous.topic+1)%ENCOUNTER_TOPICS[id].length:0;
-  const p:EncounterPrompt={id:id+'@'+now,contact:id,at:now,until:now+12,place:s.world.places[role],topic};
+  const p:EncounterPrompt={id:id+'@'+now,contact:id,at:now,until:now+ENCOUNTER_REPLY_MINUTES,place:s.world.places[role],topic};
   const mail=s.contactMailbox??={nextId:1,items:{vlad:[],alina:[]}};
   (mail.encounterPrompts??={})[role]=[...items,p].slice(-32);
  }
