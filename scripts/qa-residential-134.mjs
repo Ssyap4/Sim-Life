@@ -25,7 +25,7 @@ const frameMode=process.env.RES_FRAMES??'full',errors=[],metrics={},checks=[];
 async function run(contact,n){
   const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer,pairPage;
   const place=residentialPlace(contact),gate=residentialGate(contact);
-  const ownerMinute=contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
+  const ownerMinute=frameMode==='hospitality'?800:contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
   try{
     console.log('Starting',contact);
     const state=initialState();
@@ -120,6 +120,25 @@ async function run(contact,n){
       peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
     }
     await go(gate,place);
+    if(frameMode==='hospitality'){
+      await page.locator('#map-btn').evaluate(b=>b.click());
+      await page.getByText('Посидеть в гостях',{exact:true}).click();
+      const seatKey=place+'/dining-2';await page.locator('[data-residential-seat="'+seatKey+'"]').click();
+      await until('visitor seated at table',key=>{const packets=window.__resPackets,task=packets.filter(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).at(-1);return task&&packets.some(p=>p.type==='task_active'&&p.taskId===task.taskId)&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sit';},seatKey);
+      await until('host food menu enabled',()=>Array.from(document.querySelectorAll('[data-rest-drink-choice] option')).some(o=>o.value.startsWith('residentialMeal:')&&!o.disabled));
+      const item=await page.locator('[data-rest-drink-choice]').evaluate(e=>Array.from(e.options).find(o=>o.value.startsWith('residentialMeal:')&&!o.disabled).value);
+      await page.locator('[data-rest-drink-choice]').selectOption(item);await page.locator('[data-rest-drink-order]').click();
+      await until('meal started and host eats',([id,item])=>{const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.residentialOwnerQA||'null');return q?.domestic?.kind==='meal'&&q.actors?.some(a=>a.eating&&a.plateVisible)&&window.__resPackets.some(p=>p.type==='resort_rest_drink'&&p.drink===item&&p.remainingMs>0)&&window.__resPackets.some(p=>p.type==='snapshot'&&p.state.world.residentialGatherings?.[id]?.meal?.served.includes('vlad'));},[contact,item]);
+      await page.locator('[data-focus-shared]').click();await frame('hospitality-meal','owner-close',800);
+      await page.locator('[data-residential-talk]').click();await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
+      await page.locator('[data-contact-topic]').last().click();
+      await until('meal conversation recorded',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.some(e=>e.contact===id&&e.channel==='visit')),contact);
+      await page.screenshot({path:join(out,contact+'-hospitality-talk.jpg'),type:'jpeg',quality:81});
+      await page.locator('[data-phone-close]').click();
+      await page.locator('[data-social-finish]').click();
+      await until('meal seat released',()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle');
+      checks.push({contact,hospitality:true,item});return;
+    }
     if(frameMode==='domestic'){
       let selected;
       for(let day=1;day<=7&&!selected;day++){

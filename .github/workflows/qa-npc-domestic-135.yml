@@ -8,6 +8,8 @@ on:
       - 'src/shared/residentialHomes.ts'
       - 'src/game/NeighborPeople.ts'
       - 'src/game/World.ts'
+      - 'src/main.ts'
+      - 'server/homeSessions.ts'
       - 'scripts/qa-residential-134.mjs'
       - '.github/workflows/qa-npc-domestic-135.yml'
   workflow_dispatch:
@@ -21,6 +23,10 @@ jobs:
       fail-fast: false
       matrix:
         contact: [alinaMom, vityok, kuzya, yura, vanya, alisa, ksyusha, sonya]
+        mode: [domestic]
+        include:
+          - contact: alinaMom
+            mode: hospitality
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -34,11 +40,11 @@ jobs:
       - run: node --import tsx scripts/qa-residential-134.mjs
         env:
           RES_CONTACTS: ${{ matrix.contact }}
-          RES_FRAMES: domestic
+          RES_FRAMES: ${{ matrix.mode }}
           QA_OUT: /tmp/npc-domestic-135
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: npc-domestic-${{ matrix.contact }}
+          name: npc-${{ matrix.mode }}-${{ matrix.contact }}
           path: /tmp/npc-domestic-135
           if-no-files-found: warn

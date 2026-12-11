@@ -136,7 +136,8 @@ const seaTerraceEnd=(role:CharacterId)=>approachFor(stationById(SEA_PLACE,'sea-t
 const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&seaCottage(state);
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
-import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering,setResidentialTv,creditResidentialTv,clearResidentialTvIfEmpty} from '../src/shared/residentialLife134';
+import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering,setResidentialTv,creditResidentialTv,clearResidentialTvIfEmpty,serveResidentialMeal,finishResidentialMeal,residentialMealDenial} from '../src/shared/residentialLife134';
+import {residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem} from '../src/shared/npcDomestic135';
 import {residentialVisitorSeat,residentialPlan,residentialRoute,residentialContact} from '../src/shared/residentialHomes';
 const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
 export function usesHomeSession(command: TimedCommand): boolean {
@@ -1024,11 +1025,26 @@ export function createHomeSessions(hooks: Hooks) {
     const residence=command&&residenceRest(command);
     if(residence){
       if(!session?.freeRest||session.activeAt===null||!member||member.socket!==socket||hooks.socket(role)!==socket||hooks.state().world.places[role]!==residence.place)return error(socket,'Сначала сядьте в гостях');
-      if(!isResidentialDrink(message.drink))return error(socket,'Такого напитка нет');
-      if(member.restDrink)return error(socket,'Сначала допей текущий напиток');
+      if(member.restDrink)return error(socket,'Сначала закончи текущее угощение');
+      if(residentialMealRecipe(message.drink)){
+        const before=hooks.state(),next=structuredClone(before),reason=residentialMealDenial(next,role,message.drink);
+        if(reason)return error(socket,reason);
+        const meal=serveResidentialMeal(next,role,message.drink);if(!meal)return error(socket,'Хозяин пока не готов угостить');
+        const drink=message.drink as ResidentialMealItem,taskId=member.packet.taskId,duration=RESIDENTIAL_MEAL_SECONDS*1000*hooks.timeScale;
+        next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось подать угощение');}
+        const timer=schedule(()=>{
+          if(sessions.get(role)!==session||member.restDrink?.drink!==drink)return;
+          member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});
+          const before=hooks.state(),next=structuredClone(before);
+          if(!finishResidentialMeal(next,role,meal.id,meal.recipe))return;
+          next.revision++;try{hooks.save(next);}catch{return;}broadcastSnapshot();hooks.all({type:'need_gain',role,label:'Угощение в гостях',effects:gains(before,next,role)});
+        },duration);
+        member.restDrink={drink,until:now()+duration,timer};hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:duration});return;
+      }
+      if(!isResidentialDrink(message.drink))return error(socket,'Такого угощения нет');
       const drink=message.drink,d=RESIDENTIAL_DRINKS[drink],taskId=member.packet.taskId,duration=d.seconds*1000*hooks.timeScale;
       const next=structuredClone(hooks.state()),company=residentialCompany(next,role),g=company&&residentialGathering(next,company.id);
-      if(g&&drink!=='water'){g.drinkUntil=Math.ceil(hooks.gameTime()+d.seconds*GAME_MINUTES_PER_REAL_SECOND);next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось подать напитки');}}
+      if(g&&drink!=='water'&&!(g.meal&&hooks.gameTime()<g.meal.until)){g.drinkUntil=Math.ceil(hooks.gameTime()+d.seconds*GAME_MINUTES_PER_REAL_SECOND);next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось подать напитки');}}
       const timer=schedule(()=>{
         if(sessions.get(role)!==session||!member.restDrink)return;
         member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});

@@ -1,6 +1,6 @@
 import type {GameState} from './protocol';
 import {npcWorkDay,npcWorkAt,NPC_JOBS} from './npcWork135';
-import {npcHomeDish} from './npcDomestic135';
+import {npcHomeDish,npcHomeMenu,NPC_HOME_MENUS,residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem} from './npcDomestic135';
 import {RECIPES,type RecipeId} from './food';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
@@ -18,13 +18,15 @@ const TV_PREFERENCES:Record<CloseContactId,readonly ResidentialTvProgram[]>={kuz
 export const residentialPrograms=(id:CloseContactId)=>TV_PREFERENCES[id];
 export type ResidentialTv={program:ResidentialTvProgram;by:'vlad'|'alina';startedAt:number};
 export const RESIDENTIAL_TV_MINUTES=45;
-export type ResidentialGathering={from:string;to:string;startedAt:number;drinkUntil?:number;tv?:ResidentialTv};
+export type ResidentialHostMeal={recipe:RecipeId;startedAt:number;until:number;served:('vlad'|'alina')[];completed:('vlad'|'alina')[]};
+export type ResidentialGathering={from:string;to:string;startedAt:number;drinkUntil?:number;tv?:ResidentialTv;meal?:ResidentialHostMeal};
 export type ResidentialGatherings=Partial<Record<CloseContactId,ResidentialGathering>>;
 export function validResidentialGatherings(value:unknown):value is ResidentialGatherings{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  return Object.entries(value).every(([id,g])=>{
-  if(!isCloseContactId(id)||!g||typeof g!=='object'||!Object.keys(g).every(k=>['from','to','startedAt','drinkUntil','tv'].includes(k)))return false;
+  if(!isCloseContactId(id)||!g||typeof g!=='object'||!Object.keys(g).every(k=>['from','to','startedAt','drinkUntil','tv','meal'].includes(k)))return false;
   const p=residentialPlan(residentialPlace(id));
+  if(g.meal!==undefined){const m=g.meal;if(g.to!=='dining-1'||!m||typeof m!=='object'||!Object.keys(m).every(k=>['recipe','startedAt','until','served','completed'].includes(k))||!residentialMealRecipe('residentialMeal:'+m.recipe)||!Object.values(NPC_HOME_MENUS[id]).some(menu=>menu.includes(m.recipe))||!Number.isSafeInteger(m.startedAt)||m.startedAt<g.startedAt||!Number.isSafeInteger(m.until)||m.until<=m.startedAt||m.until-m.startedAt>60||!Array.isArray(m.served)||m.served.length<1||m.served.length>2||new Set(m.served).size!==m.served.length||!m.served.every(r=>r==='vlad'||r==='alina')||!Array.isArray(m.completed)||new Set(m.completed).size!==m.completed.length||!m.completed.every(r=>m.served.includes(r)))return false;}
   return typeof g.from==='string'&&p.sockets.some(s=>s.id===g.from)&&['sofa-1','dining-1','terrace-1'].includes(g.to)&&p.sockets.some(s=>s.id===g.to)&&Number.isSafeInteger(g.startedAt)&&g.startedAt>=0&&(g.drinkUntil===undefined||Number.isSafeInteger(g.drinkUntil)&&g.drinkUntil>=g.startedAt)&&(g.tv===undefined||g.to==='sofa-1'&&g.tv&&typeof g.tv==='object'&&Object.keys(g.tv).every(k=>['program','by','startedAt'].includes(k))&&TV_PREFERENCES[id].includes(g.tv.program)&&['vlad','alina'].includes(g.tv.by)&&Number.isSafeInteger(g.tv.startedAt)&&g.tv.startedAt>=g.startedAt);
  });
 }
@@ -178,7 +180,7 @@ export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinu
  const gathering=residentialGathering(state,id);
  if(gathering){
   const kind=gathering.to==='dining-1'?'meal':gathering.to==='terrace-1'?'yard':'rest';
-  return {...routine,presence:'home',label:'Дома · отдыхает с гостями',step:{minute:0,kind,socket:gathering.to},previous:{minute:0,kind:'rest',socket:gathering.from},elapsed:Math.max(0,at-gathering.startedAt)};
+  return {...routine,presence:'home',label:gathering.meal&&at<gathering.meal.until?'Дома · угощает гостей: '+RECIPES[gathering.meal.recipe].name:'Дома · отдыхает с гостями',step:{minute:0,kind,socket:gathering.to},previous:{minute:0,kind:'rest',socket:gathering.from},elapsed:Math.max(0,at-gathering.startedAt)};
  }
  if(residentialHomeOccupied(state,id)&&routine.presence!=='home'){
   // Keep the host present until the last visitor leaves; resume the clock
@@ -212,6 +214,8 @@ export function residentialTalkReady(state:GameState,role:'vlad'|'alina',id:Clos
  return Math.hypot(actor.x-pose.x,actor.z-pose.z)<=1.65&&segmentIsClear(actor,socket.approach,plan.obstacles,plan.floor);
 }
 export function residentialDomesticActivity(state:State,id:CloseContactId,at=gameMinutes(state.clock)){
+ const meal=residentialGathering(state,id)?.meal;
+ if(meal&&at>=meal.startedAt&&at<meal.until&&residentialOwnerPose(state,id,at)?.seated===1)return {kind:'meal' as const,recipe:meal.recipe};
  const status=residentialOwnerStatus(state,id,at);if(status.presence!=='home'||!status.step.recipe)return;
  const pose=residentialOwnerPose(state,id,at);if(!pose||pose.moving)return;
  const socket=residentialPlan(residentialPlace(id)).sockets.find(s=>s.id===status.step.socket);if(!socket)return;
@@ -255,4 +259,44 @@ export function residentialOwnerPose(state:State,id:CloseContactId,at=gameMinute
  }
  const sit=isSeat(to)?blend(elapsed-route.length*GAME_MINUTES_PER_REAL_SECOND/1.35):0;
  return seatPose(to,sit);
+}
+
+// Food is offered by the host, never withdrawn from the players' kitchen.
+// The serving memory reserves one portion per guest per friend per simulated day,
+// including interrupted servings, so leaving/re-entering cannot farm free food.
+export function residentialMealMenu(state:GameState,role:'vlad'|'alina'){
+ const id=residentialContact(state.world.places[role]);
+ if(!id||residentialSeatAt(state,role)?.room!=='kitchen')return [];
+ const at=gameMinutes(state.clock),meal=residentialGathering(state,id)?.meal;
+ const recipes=meal&&at<meal.until?[meal.recipe]:npcHomeMenu(id,state.clock.minute);
+ return recipes.map(recipe=>({item:('residentialMeal:'+recipe) as ResidentialMealItem,recipe,name:RECIPES[recipe].name}));
+}
+export function residentialMealDenial(state:GameState,role:'vlad'|'alina',item:unknown){
+ const recipe=residentialMealRecipe(item),company=residentialCompany(state,role);
+ if(!recipe||company?.room!=='kitchen')return 'Сначала сядьте за стол вместе с хозяином';
+ const g=residentialGathering(state,company.id),at=gameMinutes(state.clock);
+ if(!g||g.to!=='dining-1')return 'Хозяин ещё не сел за стол';
+ if(g.drinkUntil&&at<g.drinkUntil)return 'Хозяин пока допивает напиток';
+ if(!residentialMealMenu(state,role).some(m=>m.recipe===recipe))return 'Сегодня хозяин предлагает другие блюда';
+ const used=state.closeContacts?.bonds[company.id][role].memories?.some(m=>m.kind==='residentialMeal'&&Math.floor(m.at/1440)===Math.floor(at/1440));
+ if(used||g.meal&&at<g.meal.until&&g.meal.served.includes(role))return 'Сегодня хозяин уже угощал тебя едой';
+}
+export function serveResidentialMeal(state:GameState,role:'vlad'|'alina',item:unknown){
+ if(residentialMealDenial(state,role,item))return;
+ const recipe=residentialMealRecipe(item)!,id=residentialContact(state.world.places[role])!,g=residentialGathering(state,id)!;
+ const at=Math.floor(gameMinutes(state.clock)),until=at+Math.ceil(RESIDENTIAL_MEAL_SECONDS*GAME_MINUTES_PER_REAL_SECOND);
+ if(g.meal&&at<g.meal.until){g.meal.served.push(role);g.meal.until=Math.max(g.meal.until,until);}
+ else g.meal={recipe,startedAt:at,until,served:[role],completed:[]};
+ recordContactMemory(state,id,role,'residentialMeal',RECIPES[recipe].name);
+ return {id,recipe,startedAt:at};
+}
+export function finishResidentialMeal(state:GameState,role:'vlad'|'alina',id:CloseContactId,recipe:RecipeId){
+ if(state.world.places[role]!==residentialPlace(id)||residentialSeatAt(state,role)?.room!=='kitchen')return false;
+ const meal=residentialGathering(state,id)?.meal;
+ if(!meal||meal.recipe!==recipe||!meal.served.includes(role)||meal.completed.includes(role))return false;
+ meal.completed.push(role);
+ const actor=state.characters[role],dish=RECIPES[recipe];
+ actor.hunger=Math.min(100,actor.hunger+dish.hunger);actor.mood=Math.min(100,actor.mood+dish.mood);actor.social=Math.min(100,actor.social+5);
+ recordContactBond(state,id,role,'activity');
+ return true;
 }
