@@ -9,6 +9,13 @@ export type LifeStoryCommand={type:'contact_story_answer';id:string;node:string;
 const MINUTE=1440;
 const clock=(s:GameState)=>Math.floor(gameMinutes(s.clock));
 const defs=LIFE_STORIES_138;
+const FIRST_WAVE_SIZE=8;
+// Keep old event timing unchanged; later events are spaced out and do not interrupt a contact's current story.
+const unlockDay=(index:number)=>index<FIRST_WAVE_SIZE?index:12+2*(index-FIRST_WAVE_SIZE);
+const storyTitles:Record<string,string>={
+ vanya_console_138:'Перепродажа PS5',alisa_shift_138:'Дополнительная смена',kuzya_training_138:'Обучение специалистов',yura_family_weekend_138:'Семейный выходной',vityok_tools_138:'Заказ на ремонт',mom_recipe_138:'Домашний пирог',ksyusha_new_client_138:'Заказ зооняни',sonya_shift_swap_138:'Обмен сменами',
+ vanya_bike_offer_138:'Сделка с велосипедом',alisa_friend_evening_138:'Выходной и личные границы',kuzya_trip_demo_138:'Демонстрация дронов',yura_team_pressure_138:'Авралы в команде',vityok_cafe_trial_138:'Пробная смена на кухне',mom_old_photos_138:'Семейные фотографии',ksyusha_cleaning_scope_138:'Условия уборки',sonya_new_colleague_138:'Новая сотрудница'
+};
 const definition=(id:string)=>defs.find(d=>d.id===id);
 const owner=(contact:CloseContactId):CharacterId=>['kuzya','yura','vityok','vanya'].includes(contact)?'vlad':'alina';
 const runId=(id:string)=>'story138:'+id;
@@ -35,7 +42,8 @@ export function advanceLifeStoryBook(s:GameState){
  // At most one new event per simulated day even after a long pause/time jump.
  if(book.runs.some(r=>Math.floor(r.startedAt/MINUTE)===Math.floor(at/MINUTE)))return;
  for(const [index,d] of defs.entries()){
-  if(at<book.beganAt+index*MINUTE||book.runs.some(r=>r.story===d.id))continue;
+  if(at<book.beganAt+unlockDay(index)*MINUTE||book.runs.some(r=>r.story===d.id))continue;
+  if(book.runs.some(r=>definition(r.story)?.contact===d.contact&&(r.node!==null||at<r.readyAt+3*MINUTE)))continue;
   // Do not fabricate a missed story from a calendar jump.
   book.runs.push(startLifeStory(d,owner(d.contact),runId(d.id),at));break;
  }
@@ -59,7 +67,7 @@ export function contactLifeStories(s:GameState,role:CharacterId,id:CloseContactI
   if(!d||d.contact!==id||r.owner!==role)return [];
   const node=r.node!==null&&at>=r.readyAt&&at<r.readyAt+d.nodes[r.node].timeout?d.nodes[r.node]:undefined;
   const history=r.history.map(t=>({at:t.at,text:d.nodes[t.node].text,answer:t.actor==='player'?d.nodes[t.node].choices[t.choice].label:undefined,reply:d.nodes[t.node].choices[t.choice].reply}));
-  return [{id:r.id,nodeId:r.node,node,history,finished:r.node===null,waiting:r.node!==null&&!node}];
+  return [{id:r.id,title:storyTitles[d.id]??d.nodes[d.first].text.slice(0,60),nodeId:r.node,node,history,finished:r.node===null,waiting:r.node!==null&&!node}];
  });
 }
 

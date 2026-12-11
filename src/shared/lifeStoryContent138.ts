@@ -1,3 +1,4 @@
+import {EXTRA_LIFE_STORIES_138} from './lifeStoryMore138';
 import type {LifeStory,StoryChoice,StoryNode} from './lifeStories138';
 const c=(label:string,reply:string,next:string|null=null,delay=0):StoryChoice=>({label,reply,next,delay});
 const n=(text:string,choices:StoryChoice[],defaultChoice=0,timeout=1440):StoryNode=>({text,choices,defaultChoice,timeout});
@@ -291,4 +292,4 @@ const SONYA_STORY:LifeStory={id:'sonya_shift_swap_138',contact:'sonya',first:'of
  c('Хорошо, что не пришлось спешить.','Да, блин, давно такого не было.'),
  c('Хорошего тебе дня!','И тебе, обнимаю.')],0)
 }};
-export const LIFE_STORIES_138=[VANYA_CONSOLE_STORY,ALISA_SHIFT_STORY,KUZYA_STORY,YURA_STORY,VITYOK_STORY,MOM_STORY,KSYUSHA_STORY,SONYA_STORY] as const;
+export const LIFE_STORIES_138=[VANYA_CONSOLE_STORY,ALISA_SHIFT_STORY,KUZYA_STORY,YURA_STORY,VITYOK_STORY,MOM_STORY,KSYUSHA_STORY,SONYA_STORY,...EXTRA_LIFE_STORIES_138] as const;

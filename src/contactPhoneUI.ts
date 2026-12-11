@@ -166,7 +166,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const archive=el('details','','contact-reply-card');archive.dataset.contactFold='story-archive';archive.append(el('summary','Прошлые истории · '+stories.filter(x=>x.finished).length));
    for(const story of stories){
     const card=el('details','','contact-reply-card');card.dataset.lifeStory=story.id;
-    card.append(el('summary',story.finished?'Прошлая история':story.node?'Что нового · продолжить разговор':'Ждём новостей'));
+    card.append(el('summary',story.title+(story.finished?' · завершено':story.node?' · есть новости':' · ждём новостей')));
     if(story.finished||story.history.length>1){const past=el('details','','contact-context-topics');past.dataset.contactFold=story.id+':history';past.append(el('summary','История разговора · '+story.history.length));card.append(past);}
     for(const turn of story.history){
      const target=card.querySelector('details')??card;

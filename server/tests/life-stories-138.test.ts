@@ -35,6 +35,9 @@ test('unanswered story advances deterministically and cannot grant repeated turn
 
 test('all eight contacts have authored stories and all paths are replayable',()=>{
  assert.equal(new Set(LIFE_STORIES_138.map(s=>s.contact)).size,8);
+ assert.equal(LIFE_STORIES_138.length,16);
+ assert.equal(new Set(LIFE_STORIES_138.map(s=>s.id)).size,16);
+ for(const id of new Set(LIFE_STORIES_138.map(s=>s.contact)))assert.equal(LIFE_STORIES_138.filter(s=>s.contact===id).length,2);
  for(const d of LIFE_STORIES_138){
   const first=startLifeStory(d,'vlad','test:'+d.id,100);
   let leaves=0;
@@ -50,5 +53,13 @@ test('all eight contacts have authored stories and all paths are replayable',()=
   explore(first);assert.ok(leaves>=36);
   const end=advanceLifeStory(first,d,100+30*1440);
   assert.equal(end.node,null);assert.ok(validLifeStoryRun(end,d));
+ }
+});
+
+test('second wave offers distinct outcomes, not only different phrasing',()=>{
+ for(const story of LIFE_STORIES_138.slice(8)){
+  const endings=new Set<string>();
+  const walk=(key:string)=>{const node=story.nodes[key];for(const choice of node.choices){if(choice.next===null)endings.add(key);else walk(choice.next);}};
+  walk(story.first);assert.ok(endings.size>=2,story.id);
  }
 });

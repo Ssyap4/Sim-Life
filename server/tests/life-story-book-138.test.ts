@@ -35,7 +35,8 @@ test('unanswered stories progress without rewards and never repeat',()=>{
  s.clock=clockAt(at+1440);advanceLifeStoryBook(s);
  for(let day=2;day<=7;day++){s.clock=clockAt(at+day*1440);advanceLifeStoryBook(s);}
  assert.equal(s.contactMailbox!.lifeStories!.runs.length,8);
- s.clock=clockAt(at+20*1440);advanceLifeStoryBook(s);
+ for(let day=8;day<=40;day++){s.clock=clockAt(at+day*1440);advanceLifeStoryBook(s);}
+ assert.equal(s.contactMailbox!.lifeStories!.runs.length,16);
  assert.ok(s.contactMailbox!.lifeStories!.runs.every(r=>r.node===null));
  assert.ok(s.contactMailbox!.lifeStories!.runs.every(r=>r.history.every(t=>t.actor==='npc')));
  assert.equal(s.money,money);const before=structuredClone(s.contactMailbox!.lifeStories);
@@ -48,4 +49,25 @@ test('large time jump starts at most one new event, never a flood',()=>{
  s.clock=clockAt(at+40*1440);advanceLifeStoryBook(s);advanceLifeStoryBook(s);
  assert.equal(s.contactMailbox!.lifeStories!.runs.length,2);
  assert.equal(s.contactMailbox!.lifeStories!.runs[1].startedAt,at+40*1440);
+});
+
+test('second wave is spaced out and does not overlap stories per contact; old runs are preserved',()=>{
+ const s=initialState(),at=gameMinutes(s.clock);
+ for(let day=0;day<=11;day++){s.clock=clockAt(at+day*1440);advanceLifeStoryBook(s);}
+ assert.equal(s.contactMailbox!.lifeStories!.runs.length,8);
+ const saved=JSON.parse(JSON.stringify(s)) as typeof s;
+ const oldIds=saved.contactMailbox!.lifeStories!.runs.map(r=>r.id);
+ for(let day=12;day<=40;day++){
+  saved.clock=clockAt(at+day*1440);advanceLifeStoryBook(saved);advanceLifeStoryBook(saved);
+  const runs=saved.contactMailbox!.lifeStories!.runs;
+  for(const id of ['vanya','alisa','kuzya','yura','vityok','alinaMom','ksyusha','sonya'] as const){
+   const role=['vanya','kuzya','yura','vityok'].includes(id)?'vlad':'alina';
+   assert.ok(contactLifeStories(saved,role,id).filter(x=>!x.finished).length<=1);
+  }
+  assert.ok(validLifeStoryBook(saved.contactMailbox!.lifeStories));
+  assert.deepEqual(runs.slice(0,8).map(r=>r.id),oldIds);
+ }
+ const runs=saved.contactMailbox!.lifeStories!.runs;
+ assert.equal(runs.length,16);assert.equal(new Set(runs.map(r=>r.id)).size,16);
+ for(let i=8;i<runs.length;i++)assert.ok(runs[i].startedAt>=at+(12+2*(i-8))*1440);
 });

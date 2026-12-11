@@ -79,5 +79,43 @@ try{
    console.log('PASS',role,width,height,'compact sections, topic search, six choices, same history in call');
   }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
  }
+ // Second wave must not create another long visible history on a compact phone.
+ {
+  const dir=mkdtempSync(join(tmpdir(),'life138-archive-'));let server,page;
+  try{
+   const s=initialState();s.autonomy={vlad:'off',alina:'off'};s.money=100000;
+   const at=gameMinutes(s.clock);
+   for(let day=0;day<=12;day++){s.clock=clockAt(at+day*1440);advanceLifeStoryBook(s);}
+   assert.equal(s.contactMailbox.lifeStories.runs.filter(r=>r.story==='vanya_bike_offer_138').length,1);
+   const files=openServerFiles(dir);files.save(s);
+   server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
+   page=await browser.newPage({viewport:{width:320,height:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});
+   await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+   await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');
+   await page.locator('[data-contact-id=vanya]').click();
+   const archive=page.locator('[data-contact-fold="story-archive"]'),old=page.locator('[data-life-story="story138:vanya_console_138"]'),current=page.locator('[data-life-story="story138:vanya_bike_offer_138"]');
+   assert.equal(await archive.getAttribute('open'),null);
+   assert.equal(await old.isVisible(),false);assert.equal(await current.isVisible(),true);
+   assert.match(await current.locator(':scope > summary').textContent(),/Сделка с велосипедом/);
+   await page.screenshot({path:join(out,'vanya-story-archive-collapsed.png')});
+   await archive.locator(':scope > summary').click();await old.locator(':scope > summary').click();
+   const past=old.locator('[data-contact-fold]');await past.locator('summary').click();
+   assert.ok(await old.locator('.contact-bubble.theirs:visible').count()>0);
+   await page.screenshot({path:join(out,'vanya-story-archive-open.png')});
+   await archive.locator(':scope > summary').click();
+   await current.locator(':scope > summary').click();const choices=current.locator('[data-life-story-choice]');
+   assert.equal(await choices.count(),6);await choices.first().scrollIntoViewIfNeeded();
+   assert.ok(await page.locator('.close-contact-phone').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   await page.screenshot({path:join(out,'vanya-second-story-choices.png')});
+   await choices.nth(1).click();
+   await current.getByText('Друг расскажет, когда появятся новости.').waitFor();
+   const runs=files.load().contactMailbox.lifeStories.runs;
+   assert.equal(runs.find(r=>r.story==='vanya_bike_offer_138').history[0].choice,1);
+   assert.equal(runs.find(r=>r.story==='vanya_console_138').node,null);
+   console.log('PASS compact archive and new story');
+  }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+ }
  assert.deepEqual(errors,[]);
 }finally{await browser.close();}
