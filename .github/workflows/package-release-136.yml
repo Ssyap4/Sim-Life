@@ -14,9 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify allowed release metadata changes
         run: |
-          git fetch --no-tags --depth=1 origin bc30a82c926cfadd6aeb78c86db076fc8c34d638
-          git diff --name-only bc30a82c926cfadd6aeb78c86db076fc8c34d638 HEAD
-          test -z "$(git diff --name-only bc30a82c926cfadd6aeb78c86db076fc8c34d638 HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/136-coffeehouse.md|.github/workflows/package-release-136.yml)$' || true)"
+          git fetch --no-tags --depth=1 origin 2b1361a3a6d3bd7330387a20ffbf732dfddce088
+          git diff --name-only 2b1361a3a6d3bd7330387a20ffbf732dfddce088 HEAD
+          test -z "$(git diff --name-only 2b1361a3a6d3bd7330387a20ffbf732dfddce088 HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/136-coffeehouse.md|.github/workflows/package-release-136.yml)$' || true)"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'

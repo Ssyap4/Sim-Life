@@ -51,3 +51,6 @@
 
 ## Final QA camera fix (2026-12-11)
 - Release candidate 4cb7da1f: focused/visual run 48804183263 green, artifact 16534951125 reviewed; full regression on identical gameplay bc30a82c 2149 passed, 0 failed, 1 intentional private soundtrack skip. Sealed candidate artifact 16533695534 verified in cloud (210 files). Three close-up images still obstructed by a wall. Changed only the QA camera in World.ts: face the seated actor from the interior side, clamp eye to floor bounds with .55m clearance. No normal camera or gameplay changes. Fresh focused/visual run required, then reseal updated candidate; previous archive remains unchanged. Main/live untouched.
+
+## Final candidate resealing (2026-12-11)
+- QA camera commit 2b1361a3: focused run 48809854232 passed 82/82, build/layout/service including dessert scenes passed. Full dual-client close-up step still in progress at packaging preparation. Verified clean dev checkout; diff against 4cb7da1f contains only one QA-only World.ts line plus two documentation files. Full gameplay regression 2149 passed, 0 failed, 1 intentional skip on bc30a82c; no change to normal gameplay since that regression. Rebind strict sealed-package metadata diff gate to 2b1361a3; no promotion until fresh captures actually inspected and new archive verified. Main/live untouched.
