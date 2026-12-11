@@ -1,0 +1,51 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState} from '../../src/shared/protocol';
+import {applyContactExchange,validContactMailbox} from '../../src/shared/contactPhone125';
+import {applyGuestVisit,advanceGuestVisits} from '../../src/shared/guestVisits125';
+import {groupParty} from '../../src/shared/contactGroup128';
+import {applyWorld} from '../locations';
+import {clockAt} from '../../src/shared/life';
+import {pubResidentSeat,pubPresentGuests} from '../../src/shared/pubService129';
+import {coffeehouseResidentSeat,coffeehousePresent} from '../../src/shared/coffeehouseService136';
+import {groupThreadView,groupThreadParty} from '../../src/shared/groupThread138';
+
+test('two more group rounds at home, no repeated/stale answers or rewards',()=>{
+ let s=initialState();s.clock.minute=600;
+ for(const contact of ['kuzya','vityok']){const r=applyGuestVisit(s,'vlad',{type:'guest_invite',contact});assert.ok(r.ok);s=r.state;}
+ s.clock=clockAt(Math.max(...s.guestVisits!.items.map(g=>g.arriveAt))+2);advanceGuestVisits(s,['vlad']);
+ const p=groupParty(s,'vlad')!,context={key:p.key,people:p.guests.map(g=>g.contact).sort()};
+ const start=applyContactExchange(s,'vlad',{type:'contact_group_talk',contact:'kuzya',partyKey:p.key,topic:'group_weekend'},true);assert.ok(start.ok);s=start.state;
+ const t=groupThreadView(s,'vlad',context)!;assert.equal(t.choices.length,6);
+ const c={type:'contact_group_continue',contact:'kuzya',partyKey:p.key,id:t.id,step:0,choice:4};
+ assert.equal(applyContactExchange(s,'alina',c,true).ok,false);
+ assert.equal(applyContactExchange(s,'vlad',c,false).ok,false);
+ const r=applyContactExchange(s,'vlad',c,true);assert.ok(r.ok);
+ assert.deepEqual(r.state.characters,s.characters);assert.equal(r.state.money,s.money);assert.deepEqual(r.state.closeContacts,s.closeContacts);
+ assert.equal(applyContactExchange(r.state,'vlad',c,true).ok,false);
+ const view=groupThreadView(r.state,'vlad',context)!;assert.equal(view.history[0].replies.length,2);assert.equal(view.choices.length,6);
+ const second=applyContactExchange(r.state,'vlad',{...c,step:1,choice:5},true);assert.ok(second.ok);
+ assert.equal(groupThreadView(second.state,'vlad',context)!.choices.length,0);
+ assert.ok(validContactMailbox(JSON.parse(JSON.stringify(second.state.contactMailbox))));
+ const departed=applyGuestVisit(r.state,'vlad',{type:'guest_depart',contact:'vityok'});assert.ok(departed.ok);
+ assert.equal(applyContactExchange(departed.state,'vlad',{...c,step:1},true).ok,false);
+});
+for(const place of ['pub','coffeehouse'] as const)test(place+' group continuation uses current table and no extra reward',()=>{
+ let s=initialState();s.clock.minute=900;s.money=100000;s.world.places.vlad=place;
+ const table=place==='pub'?'pub-company-left':'coffeehouse-company';
+ Object.assign(s.characters.vlad,place==='pub'?pubResidentSeat('pub-company-left','vlad').approach:coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle'});
+ const send=(c:Record<string,unknown>)=>{const r=applyWorld(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;};
+ send({type:place+'_sit',table});
+ for(const contact of ['kuzya','vanya'])send({type:place+'_invite',contact});
+ s.clock=clockAt(Math.max(...(place==='pub'?s.pub!.guests!:s.coffeehouse!.guests).map(g=>g.arriveAt))+2);
+ send({type:place+'_talk',topic:'group_weekend'});
+ const visit=place==='pub'?s.pub!.seats.vlad!:s.coffeehouse!.seats.vlad!;
+ const guests=place==='pub'?pubPresentGuests(s,'pub-company-left'):coffeehousePresent(s,'coffeehouse-company');
+ const party=groupThreadParty(place+'|'+table+'|'+visit.since,guests);
+ const t=groupThreadView(s,'vlad',party)!;assert.equal(t.choices.length,6);
+ const before=structuredClone(s),c={type:place+'_group_continue',id:t.id,step:0,choice:3};
+ send(c);assert.equal(s.money,before.money);assert.deepEqual(s.characters,before.characters);assert.deepEqual(s.closeContacts,before.closeContacts);
+ assert.equal(applyWorld(s,'vlad',{...c,sequence:s.world.sequence.vlad}).ok,false);
+ send({...c,step:1,choice:4});assert.equal(groupThreadView(s,'vlad',party)!.choices.length,0);
+ assert.ok(validContactMailbox(s.contactMailbox));
+});

@@ -1,3 +1,4 @@
+import {groupThreadView} from './shared/groupThread138';
 import {townGreeting,townJoinTable,townLiveMeeting,townWalkReady} from './shared/townLife137';
 import {residentialOwnerStatus,residentialTalkReady} from './shared/residentialLife134';
 import {residentialPlace} from './shared/residentialHomes';
@@ -245,10 +246,19 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const followup=!pending&&!continued?pendingOutgoingFollowup(s,role,id,channel):undefined;
    if(followup){const card=el('section','','contact-reply-card');card.dataset.outgoingFollowup=String(followup.id);card.append(el('strong','Продолжить тему'));
     outgoingFollowups(id,followup.topic)!.forEach((branch,i)=>{const option=button(branch[0],()=>send({type:'contact_exchange_continue',contact:id,channel,id:followup.id,choice:i}));option.dataset.outgoingChoice=String(i);option.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));card.append(option);});panel.append(card);}
-   const party=channel==='visit'?groupParty(s,role):undefined;
+   const outsideParty=channel==='visit'?outingGroupParty(s,role):undefined;
+   const party=channel==='visit'?(groupParty(s,role)??(outsideParty?.ready?outsideParty:undefined)):undefined;
    if(party&&party.guests.some(v=>v.contact===id)){
     const card=el('details','','contact-reply-card');card.dataset.groupConversation='';card.append(el('summary','Общение всей компанией'),el('small',party.guests.map(v=>contactProfile(v.contact).name).join(' · ')+' · Сядьте рядом с гостями','contact-subtitle'));
     for(const topic of GROUP_TOPICS){const option=button(topic.question,()=>send({type:'contact_group_talk',contact:id,topic:topic.id,partyKey:party.key}));option.dataset.groupTopic=topic.id;card.append(option);}
+    const thread=groupThreadView(s,role,{key:party.key,people:party.guests.map(g=>g.contact).sort()});
+    if(thread){
+     const section=el('section','','contact-reply-card');section.dataset.groupThread=thread.id;
+     section.append(el('strong',thread.choices.length?'Продолжить разговор о выходных':'Обсуждение завершено'));
+     for(const turn of thread.history){section.append(el('div',turn.answer,'contact-bubble mine'));for(const reply of turn.replies)section.append(el('div',contactProfile(reply.contact).name+': '+reply.text,'contact-bubble theirs'));}
+     thread.choices.forEach((choice,i)=>{const b=button(choice,()=>send({type:'contact_group_continue',contact:id,partyKey:party.key,id:thread.id,step:thread.step,choice:i}));b.dataset.groupThreadChoice=String(i);section.append(b);});
+     card.append(section);
+    }
     panel.append(card);
    }
    const share=document.createElement('details');share.className='contact-context-topics';share.append(el('summary',bond.memories?.length?'Рассказать о дне или вспомнить встречу':'Рассказать о своём дне'));

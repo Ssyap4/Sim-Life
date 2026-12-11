@@ -1,0 +1,42 @@
+import {chromium} from 'playwright';
+import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {initialState} from '../src/shared/protocol.ts';
+import {applyPub,pubResidentSeat} from '../src/shared/pubService129.ts';
+import {applyCoffeehouse,coffeehouseResidentSeat} from '../src/shared/coffeehouseService136.ts';
+import {clockAt,gameMinutes} from '../src/shared/life.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+const out='/tmp/simourhome-life-138';mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+try{
+ for(const place of ['pub','coffeehouse']){
+  const dir=mkdtempSync(join(tmpdir(),'group138-'));let server,page;const errors=[];
+  try{
+   let s=initialState();s.clock.minute=900;s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.world.places.vlad=place;
+   const table=place==='pub'?'pub-company-left':'coffeehouse-company';
+   Object.assign(s.characters.vlad,(place==='pub'?pubResidentSeat(table,'vlad'):coffeehouseResidentSeat(table,'vlad')).approach,{pose:'idle'});
+   const send=c=>{const r=(place==='pub'?applyPub:applyCoffeehouse)(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;};
+   send({type:place+'_sit',table});for(const contact of ['kuzya','vanya'])send({type:place+'_invite',contact});
+   s.clock=clockAt(Math.max(...(place==='pub'?s.pub.guests:s.coffeehouse.guests).map(g=>g.arriveAt))+2);
+   s.contactInbox.lastAt.vlad=gameMinutes(s.clock);
+   const files=openServerFiles(dir);files.save(s);server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
+   page=await browser.newPage({viewport:{width:place==='pub'?390:320,height:place==='pub'?844:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});page.on('pageerror',e=>errors.push(e.message));
+   await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});
+   await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+   for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
+   await page.locator('#venue-table-btn').click({timeout:15000});
+   const talk=page.locator('details[data-location-section="'+place+'-talk"]');await talk.locator('summary').click();
+   await talk.getByText('Придумать планы на выходные',{exact:true}).click();
+   const choices=talk.locator('[data-group-thread-choice]');await choices.first().waitFor();assert.equal(await choices.count(),6);
+   await choices.first().scrollIntoViewIfNeeded();await page.screenshot({path:join(out,place+'-group-choices.png')});
+   await choices.nth(1).click();await page.waitForFunction(()=>document.querySelector('[data-group-thread-choice="0"]')?.textContent==='Главное, чтобы всем подошло время.');
+   await choices.first().scrollIntoViewIfNeeded();await page.screenshot({path:join(out,place+'-group-replies.png')});
+   await choices.last().click();await choices.first().waitFor({state:'hidden'});
+   assert.deepEqual(files.load().contactMailbox.groupThreads.vlad.choices,[1,5]);assert.equal(files.load().money,s.money);assert.deepEqual(errors,[]);
+   console.log('PASS group thread',place);
+  }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+ }
+}finally{await browser.close();}

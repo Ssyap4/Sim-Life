@@ -1,3 +1,4 @@
+import {startGroupThread,chooseGroupThread,validGroupThreads,type GroupThreads} from './groupThread138';
 import {validLifeStoryBook,type LifeStoryBook} from './lifeStoryBook138';
 import {dialogueLine,validDialogueMemory,type DialogueMemory} from './dialogueMemory138';
 import {EXTRA_CONTACT_TOPICS} from './dialogueContent138';
@@ -193,8 +194,8 @@ export const VISIT_TOPICS:Record<CloseContactId,readonly Topic[]>={
 export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return [...(channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id]),...NPC_PERSONAL_TOPICS[id],...EXTRA_CONTACT_TOPICS[id]];}
 
 export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;workEventAt?:number;workRecall?:NpcWorkRecall;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
-export type ContactMailbox={lifeStories?:LifeStoryBook;dialogueMemory?:DialogueMemory;nextId:number;items:Record<CharacterId,ContactExchange[]>};
-export type ContactCommand={type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
+export type ContactMailbox={groupThreads?:GroupThreads;lifeStories?:LifeStoryBook;dialogueMemory?:DialogueMemory;nextId:number;items:Record<CharacterId,ContactExchange[]>};
+export type ContactCommand={type:'contact_group_continue';contact:CloseContactId;partyKey:string;id:string;step:number;choice:number}|{type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
 export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
 export function contactMailbox(s:Pick<GameState,'contactMailbox'>){return s.contactMailbox??initialContactMailbox();}
@@ -209,6 +210,7 @@ function retiredContactTopic(id:CloseContactId,channel:ContactConversationChanne
 export function validContactMailbox(v:unknown):v is ContactMailbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactMailbox;
+ if(s.groupThreads!==undefined&&!validGroupThreads(s.groupThreads))return false;
  if(s.lifeStories!==undefined&&!validLifeStoryBook(s.lifeStories))return false;
  if(s.dialogueMemory!==undefined&&!validDialogueMemory(s.dialogueMemory))return false;
  if(!Number.isSafeInteger(s.nextId)||s.nextId<1||!s.items||Object.keys(s.items).sort().join(',')!=='alina,vlad')return false;
@@ -256,6 +258,7 @@ function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknow
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  mail.items[role].push({id:mail.nextId++,at,contact:a.contact,channel:'visit',topic:topic.id,question:topic.question,reply:dialogueLine(s,role,a.contact,topic.replies[a.contact]),group:{other:b.contact,reply:dialogueLine(s,role,b.contact,topic.replies[b.contact])}});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
+ startGroupThread(s,role,topic.id,{key:party.key,people:party.guests.map(v=>v.contact).sort()});
  for(const v of party.guests){recordContactBond(s,v.contact,role,'meeting');recordContactMemory(s,v.contact,role,'groupTalk',(outing?(outing.place==='cafe'?'Кафе':outing.place==='park'?'Парк':'PLAY ARENA')+' · ':'')+'Ещё в компании: '+contactProfile(party.guests.find(g=>g.contact!==v.contact)!.contact).name);}
  if(party.guests.some(v=>!history.some(e=>e.channel==='visit'&&(e.contact===v.contact||e.group?.other===v.contact)&&e.at>=(('firstArrival' in v?v.firstArrival:undefined)??v.arriveAt)))){
   const actor=s.characters[role];actor.social=Math.min(100,actor.social+4);actor.fun=Math.min(100,actor.fun+2);
@@ -264,6 +267,13 @@ function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknow
 }
 export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,confirmedOutingSeat=false,confirmedResidential=false){
  if(c.type==='contact_group_talk')return applyGroupTalk(source,role,c,confirmedGuestSeat);
+ if(c.type==='contact_group_continue'){
+  const outing=outingGroupParty(source,role),party=groupParty(source,role)??outing;
+  if(!party||!confirmedGuestSeat||outing&&!outing.ready||c.partyKey!==party.key||!party.guests.some(v=>v.contact===c.contact))return {ok:false as const,reason:'Состав компании изменился. Сядьте рядом с гостями'};
+  const s=structuredClone(source);
+  if(!chooseGroupThread(s,role,{key:party.key,people:party.guests.map(v=>v.contact).sort()},c))return {ok:false as const,reason:'Разговор уже изменился'};
+  s.revision++;return {ok:true as const,state:s};
+ }
  if((c.type!=='contact_exchange'&&c.type!=='contact_exchange_continue')||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
  const id=c.contact,channel=c.channel,context=isContextTopic(c.topic)?contextTopics(source,role,id).find(x=>x.id===c.topic):npcStory(id,c.topic)?npcWorkStoryTopics(source,id).find(x=>x.id===c.topic):undefined,t=context??topicsForContact(id,channel).find(x=>x.id===c.topic);
  const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&!guestAwayFromSeat(v,gameMinutes(source.clock))&&!v.overnight&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt)&&(!v.dogBath||gameMinutes(source.clock)>=v.dogBath.endAt));

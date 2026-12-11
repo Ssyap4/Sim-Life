@@ -1,3 +1,4 @@
+import {startGroupThread,chooseGroupThread,groupThreadParty} from './groupThread138';
 import {dialogueLine} from './dialogueMemory138';
 import {townReservedSeats} from './townLife137';
 import type {CharacterId,GameState} from './protocol';
@@ -18,7 +19,7 @@ export type CoffeehouseVisit={table:CoffeehouseTableId;seat:number;since?:number
 export type CoffeehouseGuest={contact:CloseContactId;host:CharacterId;table:CoffeehouseTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;order?:CoffeehouseOrder;leaving?:true;rise?:true};
 export type CoffeehousePairTalk={id:number;from:CharacterId;table:CoffeehouseTableId;at:number;topic:string;line:number;reply?:number;closed?:'declined'|'expired'};
 export type CoffeehouseState={pairTalk?:CoffeehousePairTalk;nextId:number;seats:Partial<Record<CharacterId,CoffeehouseVisit>>;guests:CoffeehouseGuest[];lastTalk?:{at:number;table:CoffeehouseTableId;question:string;replies:{contact:CloseContactId;text:string}[]}};
-export type CoffeehouseCommand={type:'coffeehouse_sit';table:CoffeehouseTableId;sequence:number}|{type:'coffeehouse_order';item:CoffeehouseItemId;confirmedPrice:number;sequence:number;contact?:CloseContactId;bean?:CoffeehouseBeanId}|{type:'coffeehouse_consume';id:number;sequence:number}|{type:'coffeehouse_leave';sequence:number;confirmed?:true}|{type:'coffeehouse_invite'|'coffeehouse_dismiss'|'coffeehouse_extend';contact:CloseContactId;sequence:number}|{type:'coffeehouse_talk'|'coffeehouse_pair_talk';topic:string;sequence:number}|{type:'coffeehouse_pair_answer';id:number;reply:number;sequence:number};
+export type CoffeehouseCommand={type:'coffeehouse_group_continue';id:string;step:number;choice:number;sequence:number}|{type:'coffeehouse_sit';table:CoffeehouseTableId;sequence:number}|{type:'coffeehouse_order';item:CoffeehouseItemId;confirmedPrice:number;sequence:number;contact?:CloseContactId;bean?:CoffeehouseBeanId}|{type:'coffeehouse_consume';id:number;sequence:number}|{type:'coffeehouse_leave';sequence:number;confirmed?:true}|{type:'coffeehouse_invite'|'coffeehouse_dismiss'|'coffeehouse_extend';contact:CloseContactId;sequence:number}|{type:'coffeehouse_talk'|'coffeehouse_pair_talk';topic:string;sequence:number}|{type:'coffeehouse_pair_answer';id:number;reply:number;sequence:number};
 export const coffeehouseRoles=['vlad','alina'] as const;
 export function coffeehouseResidentSeat(table:CoffeehouseTableId,role:CharacterId){const seats=coffeehouseSeats(table);return seats[role==='vlad'?Math.floor(seats.length/2):0];}
 export function coffeehouseSeated(s:GameState,role:CharacterId){
@@ -102,10 +103,14 @@ export function applyCoffeehouse(source:GameState,role:CharacterId,c:Record<stri
   const topic=coffeehousePairTopic(t.topic)!;
   if(c.reply===-1){t.closed='declined';message='Поговорим в другой раз';}
   else{if(typeof c.reply!=='number'||!Number.isSafeInteger(c.reply)||c.reply<0||c.reply>=topic.replies.length)return fail('Выберите ответ');t.reply=c.reply;creditBond(s,topic);for(const r of coffeehouseRoles)s.characters[r].social=Math.min(100,s.characters[r].social+3);message='Поговорили вдвоём';}
+ }else if(c.type==='coffeehouse_group_continue'){
+  if(!v||!chooseGroupThread(s,role,groupThreadParty('coffeehouse|'+v.table+'|'+(v.since??0),coffeehousePresent(s,v.table)),c))return fail('Разговор или состав компании изменился');
+  message='Продолжили разговор за кофе';
  }else if(c.type==='coffeehouse_talk'){
   const topic=coffeehouseTopic(c.topic)??groupTopic(c.topic),guests=v?coffeehousePresent(s,v.table):[];if(!v||!topic||!guests.length)return fail('Выберите тему разговора с друзьями');
   if(p.lastTalk&&at-p.lastTalk.at<2)return fail('Дайте собеседникам закончить мысль');
   const replies=guests.map(g=>({contact:g.contact,text:dialogueLine(s,role,g.contact,topic.replies[g.contact])}));p.lastTalk={at,table:v.table,question:topic.question,replies};
+  startGroupThread(s,role,topic.id,groupThreadParty('coffeehouse|'+v.table+'|'+(v.since??0),guests));
   for(const g of guests){recordContactBond(s,g.contact,role,'meeting');recordContactMemory(s,g.contact,role,'groupTalk','Кофейня · '+topic.question);}
   s.characters[role].social=Math.min(100,s.characters[role].social+2);message='Поговорили за кофе';
  }else if(c.type==='coffeehouse_order'){

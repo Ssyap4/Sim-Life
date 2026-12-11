@@ -1,3 +1,4 @@
+import {startGroupThread,chooseGroupThread,groupThreadParty} from './groupThread138';
 import {dialogueLine} from './dialogueMemory138';
 import {EXTRA_CONTACT_TOPICS} from './dialogueContent138';
 import {townReservedSeats} from './townLife137';
@@ -25,7 +26,7 @@ export type PubGuest={extended?:number;order?:PubGuestOrder;beerCount?:number;sn
 export type PubTalk={at:number;role:CharacterId;table:PubTableId;topic:string;contact?:CloseContactId;question:string;replies:{contact:CloseContactId;text:string}[]};
 export type PubPairTalk={id:number;from:CharacterId;table:PubTableId;at:number;topic:string;line:number;reply?:number;closed?:'declined'|'expired'};
 export type PubState={pairTalk?:PubPairTalk;nextId:number;seats:Partial<Record<CharacterId,PubSeatVisit>>;guests?:PubGuest[];talks?:PubTalk[];shared?:PubShared[]};
-export type PubCommand={type:'pub_extend';contact:CloseContactId;sequence:number}|{type:'pub_pair_talk';topic:string;sequence:number}|{type:'pub_pair_answer';id:number;reply:number;sequence:number}|{type:'pub_guest_order';contact:CloseContactId;item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_take';id:number;contact?:CloseContactId;sequence:number}|{type:'pub_invite'|'pub_dismiss';contact:CloseContactId;sequence:number}|{type:'pub_talk';topic:string;contact?:CloseContactId;sequence:number}|{type:'pub_sit';table:PubTableId;sequence:number}|{type:'pub_order';item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_consume';id:number;sequence:number}|{type:'pub_leave';sequence:number;confirmed?:true};
+export type PubCommand={type:'pub_group_continue';id:string;step:number;choice:number;sequence:number}|{type:'pub_extend';contact:CloseContactId;sequence:number}|{type:'pub_pair_talk';topic:string;sequence:number}|{type:'pub_pair_answer';id:number;reply:number;sequence:number}|{type:'pub_guest_order';contact:CloseContactId;item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_take';id:number;contact?:CloseContactId;sequence:number}|{type:'pub_invite'|'pub_dismiss';contact:CloseContactId;sequence:number}|{type:'pub_talk';topic:string;contact?:CloseContactId;sequence:number}|{type:'pub_sit';table:PubTableId;sequence:number}|{type:'pub_order';item:PubMenuId;confirmedPrice:number;sequence:number}|{type:'pub_consume';id:number;sequence:number}|{type:'pub_leave';sequence:number;confirmed?:true};
 const roles=['vlad','alina'] as const;
 export function pubResidentSeat(table:PubTableId,role:CharacterId){const t=PUB_TABLES[table];return pubSeats(table)[t.capacity===6?(role==='vlad'?3:5):(role==='vlad'?1:0)];}
 export function pubSeated(s:GameState,role:CharacterId){const v=s.pub?.seats[role];if(!v||s.world.places[role]!=='pub'||s.characters[role].pose!=='sit')return;const a=pubResidentSeat(v.table,role).approach,c=s.characters[role];return Math.hypot(a.x-c.x,a.z-c.z)<.35?v:undefined;}
@@ -61,11 +62,15 @@ export function applyPub(source:GameState,role:CharacterId,c:Record<string,unkno
   if(!isCloseContactId(c.contact)||!v)return fail('Сначала займите место за столом');const reason=pubInviteDenial(s,role,c.contact);if(reason)return fail(reason);
   const guests=p.guests??=[],seat=freeGuestSeat(s,v.table)!;const route=planWalk(spawn('pub',role),pubSeats(v.table)[seat].approach,placeObstacles('pub'),PUB_FLOOR);if(!route)return fail('Нет свободного маршрута');const startAt=Math.max(at+6,npcSocialWorkOffer(c.contact,at).readyAt,...guests.filter(g=>!g.leaving&&g.startAt>=at).map(g=>g.startAt+3));const arriveAt=startAt+pubTravelMinutes(route);guests.push({contact:c.contact,host:role,table:v.table,seat,startAt,arriveAt,endAt:Math.min(arriveAt+90,(Math.floor(at/1440)+1)*1440),route});message=contactProfile(c.contact).name+' идёт в паб';
  }else if(c.type==='pub_dismiss'){const g=p.guests?.find(g=>g.contact===c.contact&&g.host===role&&!g.leaving);if(!g)return fail('Это не ваш гость');if(g.order||g.snack)return fail('Сначала дождитесь окончания заказа друга');if(at<g.startAt)p.guests=p.guests!.filter(x=>x!==g);else departPubGuest(g,at);message='Встреча завершена';
+ }else if(c.type==='pub_group_continue'){
+  if(!v||!chooseGroupThread(s,role,groupThreadParty('pub|'+v.table+'|'+v.since,pubPresentGuests(s,v.table)),c))return fail('Разговор или состав компании изменился');
+  message='Продолжили разговор за столом';
  }else if(c.type==='pub_talk'){
   if(!v)return fail('Выберите тему за столом');const guests=pubPresentGuests(s,v.table),contact=c.contact;const selected=contact===undefined?undefined:isCloseContactId(contact)?guests.find(g=>g.contact===contact):undefined;if(contact!==undefined&&!selected)return fail('Друга нет за столом');
   const topic=selected?pubFriendTopics(selected.contact).find(t=>t.id===c.topic):groupTopic(c.topic);if(!topic||!guests.length)return fail('Выберите тему разговора');
   const history=p.talks??=[];if(history.some(t=>t.role===role&&at-t.at<2&&at>=t.at))return fail('Дайте собеседникам закончить мысль');
   const replies=selected?[{contact:selected.contact,text:dialogueLine(s,role,selected.contact,pubFriendTopics(selected.contact).find(t=>t.id===topic.id)!.replies)}]:guests.map(g=>({contact:g.contact,text:dialogueLine(s,role,g.contact,groupTopic(topic.id)!.replies[g.contact])}));
+  if(!selected)startGroupThread(s,role,topic.id,groupThreadParty('pub|'+v.table+'|'+v.since,guests));
   const first=!history.some(t=>t.role===role&&t.table===v.table&&t.at>=v.since&&t.topic===topic.id&&t.contact===selected?.contact);
   history.push({at,role,table:v.table,topic:topic.id,...(selected?{contact:selected.contact}:{}),question:topic.question,replies});if(history.length>24)history.shift();for(const r of replies){recordContactBond(s,r.contact,role,'meeting');recordContactMemory(s,r.contact,role,'groupTalk','Паб «Хмель и солод»');}if(first)s.characters[role].social=Math.min(100,s.characters[role].social+3);message='Разговор за столом';
  }else if(c.type==='pub_sit'){
