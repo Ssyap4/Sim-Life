@@ -64,7 +64,7 @@ export function proposeContactInvitation(s:GameState,role:CharacterId,id:CloseCo
 }
 export function proposeTownInvitation(s:GameState,role:CharacterId,id:CloseContactId):ContactInvitation|undefined{
  const at=Math.floor(gameMinutes(s.clock)),meeting=townLiveMeeting(s,id,role);
- if(!meeting||meeting.until-at<14||s.world.places[role]===meeting.place)return;
+ if(!meeting||!CONTACT_INVITATIONS[id][meeting.place]||meeting.until-at<14||s.world.places[role]===meeting.place)return;
  return {place:meeting.place,townVisitStart:meeting.start,expiresAt:Math.min(at+INVITATION_MINUTES,meeting.until),status:'offered'};
 }
 export function invitationText(id:CloseContactId,i:ContactInvitation){

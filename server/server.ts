@@ -1671,7 +1671,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(isPaused||timeStatus().multiplier!==1||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role)||state.activeShifts[role]||state.careers.residents[role].shift){
           packet(socket,{type:'error',reason:'Освободись от дел и включи обычную скорость времени'});return;
         }
-        const route=townWalkRoute(state,message.contact,role);
+        const route=townWalkRoute(state,message.contact,role,liveGameTime());
         if(!route){packet(socket,{type:'error',reason:'Подойди ближе к гуляющему знакомому'});return;}
         const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
         try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}

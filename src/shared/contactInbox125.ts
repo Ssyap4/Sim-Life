@@ -168,6 +168,7 @@ export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<
  if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply','contact_incoming_continue'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
  const old=contactInbox(source).items[role].find(e=>e.id===c.id);
  if(!old)return {ok:false as const,reason:'Разговор недоступен'};
+ if(old.invitation?.townVisitStart!==undefined&&(c.type==='contact_incoming_reply'||c.type==='contact_incoming_continue'))return {ok:false as const,reason:'Ответь на приглашение'};
  if(c.type==='contact_incoming_continue'){
   if(old.status!=='answered'||old.choice===2||old.continuation!==undefined||typeof c.choice!=='number'||!Number.isInteger(c.choice)||c.choice<0||c.choice>2)return {ok:false as const,reason:'Продолжение недоступно'};
   const s=structuredClone(source);s.contactInbox!.items[role].find(e=>e.id===old.id)!.continuation=c.choice;s.revision++;return {ok:true as const,state:s};

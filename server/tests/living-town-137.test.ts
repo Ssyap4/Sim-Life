@@ -3,14 +3,17 @@ import {test} from 'node:test';
 import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
+import {CLOSE_CONTACT_IDS,contactProfile} from '../../src/shared/closeContacts125';
 import {clockAt} from '../../src/shared/life';
 import {floorFor,placeObstacles,spawn} from '../../src/shared/locations';
 import {npcWorkAt} from '../../src/shared/npcWork135';
 import {initialState,type GameState} from '../../src/shared/protocol';
 import {residentialOwnerStatus} from '../../src/shared/residentialLife134';
-import {segmentIsClear} from '../../src/game/navigation';
-import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,validTownLife} from '../../src/shared/townLife137';
+import {segmentIsClear,sampleWalk,pointIsClear} from '../../src/game/navigation';
+import {HOME_WALK_SPEED} from '../../src/shared/home';
+import {advanceContactInbox,applyIncomingContact,validContactInbox} from '../../src/shared/contactInbox125';
+import {proposeTownInvitation,validContactInvitation} from '../../src/shared/contactInvitations128';
+import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,townLiveMeeting,townWalkReady,townWalkRoute,validTownLife} from '../../src/shared/townLife137';
 import {openServerFiles} from '../storage';
 
 function advance(s:ReturnType<typeof initialState>,minute:number){
@@ -229,4 +232,59 @@ test('retired pedestrians do not create invisible server movement obstacles in a
   }
  }
  assert.fail('Expected a historical pedestrian on reachable ground');
+});
+
+test('real ongoing meeting invitation is delivered once, accepted without spawning or charging, and expires with the original visit',()=>{
+ const s=until((q,at)=>at%1440>=570&&at%1440<1260&&CLOSE_CONTACT_IDS.some(id=>!!proposeTownInvitation(q,contactProfile(id).circle,id)));
+ const at=s.townLife!.minute,role=contactProfile(CLOSE_CONTACT_IDS.find(id=>!!proposeTownInvitation(s,contactProfile(id).circle,id))!).circle;
+ const money=s.money,visits=structuredClone(s.townLife),world=structuredClone(s.world);
+ advanceContactInbox(s,[role]);
+ const e=s.contactInbox!.items[role].find(e=>e.invitation?.townVisitStart!==undefined)!;
+ assert.ok(e);assert.equal(e.channel,'sms');assert.ok(validContactInbox(s.contactInbox));
+ const i=e.invitation!,meeting=townLiveMeeting(s,e.contact,role)!;
+ assert.equal(i.townVisitStart,meeting.start);assert.equal(i.expiresAt,meeting.until);
+ assert.equal(validContactInvitation({...i,townVisitStart:at+1},e.contact,at,role),false);
+ assert.equal(validContactInvitation({...i,planned:true},e.contact,at,role),false);
+ assert.equal(applyIncomingContact(s,role,{type:'contact_incoming_reply',id:e.id,choice:0}).ok,false);
+ assert.equal(applyIncomingContact(s,role==='vlad'?'alina':'vlad',{type:'contact_invitation_answer',id:e.id,accept:true}).ok,false);
+ const accepted=applyIncomingContact(s,role,{type:'contact_invitation_answer',id:e.id,accept:true});
+ assert.ok(accepted.ok);assert.equal(accepted.state.contactInbox!.items[role][0].invitation!.status,'accepted');
+ assert.deepEqual(accepted.state.townLife,visits);assert.deepEqual(accepted.state.world,world);assert.equal(accepted.state.money,money);
+ assert.deepEqual(accepted.state.coffeehouse,s.coffeehouse);assert.deepEqual(accepted.state.pub,s.pub);
+ assert.equal(applyIncomingContact(accepted.state,role,{type:'contact_invitation_answer',id:e.id,accept:true}).ok,false);
+ advanceContactInbox(s,[role]);assert.equal(s.contactInbox!.items[role].length,1);
+ const stale=structuredClone(s);delete stale.townLife!.visits[e.contact];
+ assert.equal(applyIncomingContact(stale,role,{type:'contact_invitation_answer',id:e.id,accept:true}).ok,false);
+ advanceContactInbox(stale,[role]);assert.equal(stale.contactInbox!.items[role][0].invitation!.status,'expired');
+ const late=structuredClone(s);late.clock=clockAt(i.expiresAt);
+ assert.equal(applyIncomingContact(late,role,{type:'contact_invitation_answer',id:e.id,accept:true}).ok,false);
+ const dir=mkdtempSync(join(tmpdir(),'town-invite-137-'));
+ try{const files=openServerFiles(dir);files.save(accepted.state);assert.deepEqual(files.load().contactInbox,accepted.state.contactInbox);}finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('short shared walks keep close to a real leisure route without mutating NPC, budgets or schedules',()=>{
+ let picked:typeof CLOSE_CONTACT_IDS[number]|undefined;
+ const s=until((q,at)=>{
+  for(const id of CLOSE_CONTACT_IDS){
+   const p=townPose(q,id,at);if(!p||p.place!=='district'||!p.pose.moving)continue;
+   q.world.places.vlad='district';
+   for(const side of [1,-1]){
+    const position={x:p.pose.x+Math.cos(p.pose.yaw)*.82*side,z:p.pose.z-Math.sin(p.pose.yaw)*.82*side};
+    if(!pointIsClear(position,placeObstacles('district'),floorFor('district')))continue;
+    Object.assign(q.characters.vlad,position,{pose:'idle'});
+    if(townWalkRoute(q,id,'vlad',at)){picked=id;return true;}
+   }
+  }
+  return false;
+ });
+ const id=picked!,at=s.townLife!.minute,before=structuredClone(s);
+ assert.ok(townWalkReady(s,id,'vlad',at));const r=townWalkRoute(s,id,'vlad',at)!;
+ let length=0;
+ for(const [index,p] of r.path.entries()){const prev=r.path[index-1]??r.from;assert.ok(segmentIsClear(prev,p,placeObstacles('district'),floorFor('district')));length+=Math.hypot(p.x-prev.x,p.z-prev.z);}
+ const minutes=length/HOME_WALK_SPEED*.5;assert.ok(minutes>=1.6&&minutes<=5);
+ for(let t=.25;t<=minutes;t+=.25){const p=sampleWalk(r,t*2*HOME_WALK_SPEED).from,n=townPose(s,id,at+t)!;assert.equal(n.place,'district');assert.ok(Math.hypot(p.x-n.pose.x,p.z-n.pose.z)<=2.3);}
+ assert.deepEqual(s,before);
+ assert.ok(townGreeting(s,id,'vlad','goodbye'));
+ s.characters.vlad.x+=10;assert.equal(townWalkRoute(s,id,'vlad'),undefined);
+ s.world.places.vlad='home';assert.equal(townWalkRoute(s,id,'vlad'),undefined);
 });
