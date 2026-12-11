@@ -1043,17 +1043,17 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
   for(const item of plan.items)furnish(staging,plan,item,mat.glow,mat.glass);
   const tv=plan.items.find(item=>item.kind==='tv')!,tvGroup=new THREE.Group(),w=tv.w,old=plan.contact==='vityok';
   tvGroup.position.set(tv.x,tv.y,tv.z);tvGroup.rotation.y=tv.yaw;stage.add(tvGroup);
-  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=144;
-  const ctx=canvas.getContext('2d')!,texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;resources.textures.push(texture);
-  const displayMat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});resources.materials.push(displayMat);
+  const canvas=typeof document==='undefined'?undefined:document.createElement('canvas');if(canvas){canvas.width=256;canvas.height=144;}
+  const ctx=canvas?.getContext('2d'),texture=ctx&&canvas?new THREE.CanvasTexture(canvas):null;if(texture){texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;resources.textures.push(texture);}
+  const displayMat=new THREE.MeshBasicMaterial({map:texture,color:texture?0xffffff:0x263b4e,toneMapped:false});resources.materials.push(displayMat);
   const display=new THREE.Mesh(new THREE.PlaneGeometry(w*(old?.53:.89),w*(old?.29:.46)),displayMat);display.position.set(old?-w*.029:0,.382+w*(old?.237:.256),old?.114:.042);tvGroup.add(display);display.visible=false;
   let lastFrame=-1,lastProgram:ResidentialTvProgram|undefined;
   const setTelevision=(program:ResidentialTvProgram|undefined,seconds=0)=>{
-    display.visible=!!program;if(!program){lastProgram=undefined;return;}
+    display.visible=!!program;if(!program){lastProgram=undefined;return;}if(!ctx||!texture)return;
     const tick=Math.floor(seconds*6);if(tick===lastFrame&&program===lastProgram)return;
     lastFrame=tick;lastProgram=program;const t=tick/6;
     const bg=ctx.createLinearGradient(0,0,0,144);bg.addColorStop(0,'#263b4e');bg.addColorStop(1,'#789b99');ctx.fillStyle=bg;ctx.fillRect(0,0,256,144);
-    drawTvProgramMoment(ctx,program,t);ctx.fillStyle='#192532';ctx.fillRect(0,118,256,26);ctx.fillStyle='#f6ead3';ctx.font='bold 11px system-ui';ctx.fillText(RESIDENTIAL_TV[program],8,134);texture.needsUpdate=true;
+    if(program==='broadcast'){ctx.fillStyle='#759ba8';ctx.fillRect(12,13,232,101);ctx.fillStyle='#254052';ctx.fillRect(20,21,216,85);ctx.fillStyle='#92c6ce';for(let i=0;i<5;i++)ctx.fillRect(32+i*39,84-(i%3)*13,25,12+(i%3)*13);ctx.fillStyle='#c9a88a';ctx.beginPath();ctx.arc(128,43,12,0,Math.PI*2);ctx.fill();ctx.fillStyle='#394b60';ctx.fillRect(110,55,36,39);ctx.fillStyle='#dfded4';ctx.fillRect(119,56,18,24);ctx.fillStyle='#192532';ctx.fillRect(68,79,120,21);ctx.fillStyle='#e7e8e1';ctx.font='bold 10px system-ui';ctx.fillText('ВЕЧЕРНИЙ ЭФИР',84,93);ctx.fillStyle='#d5ac71';ctx.fillRect(18+(t*22)%190,110,30,3);}else drawTvProgramMoment(ctx,program,t);ctx.fillStyle='#192532';ctx.fillRect(0,118,256,26);ctx.fillStyle='#f6ead3';ctx.font='bold 11px system-ui';ctx.fillText(RESIDENTIAL_TV[program],8,134);texture.needsUpdate=true;
   };
   const room=plan.rooms.living;
   lamp(staging,plan.style.mirror?room.maxX-.32:room.minX+.32,0,plan.front-.36,1.51,mat.glow,true);
