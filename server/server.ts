@@ -1,3 +1,4 @@
+import {advanceAmbientChats} from '../src/shared/ambientChat138';
 import {advanceEncounterPrompts,answerEncounterPrompt} from '../src/shared/encounterInitiative138';
 import {applyStreetDialogue} from '../src/shared/streetDialogue138';
 import {contactProfile,isCloseContactId} from '../src/shared/closeContacts125';
@@ -525,6 +526,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const advanced=advanceLife(state, gameMinutes, online(),workEvents,bondAvailable);
     advanceTown(advanced);
     advanceEncounterPrompts(advanced,bondAvailable);
+    advanceAmbientChats(advanced,bondAvailable);
     const winterStored=Object.keys(state.familyLife?.decor?.installed??{}).length-Object.keys(advanced.familyLife?.decor?.installed??{}).length;
     const gardenChange=advanceGarden(advanced.garden,clockMinutes(state.clock),clockMinutes(advanced.clock));
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));

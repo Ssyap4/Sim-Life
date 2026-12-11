@@ -1,3 +1,4 @@
+import {ambientChatView} from './shared/ambientChat138';
 import {activeEncounterPrompt,encounterContent} from './shared/encounterInitiative138';
 import {storyNearbyReady} from './shared/storyVisit138';
 import {groupThreadView} from './shared/groupThread138';
@@ -288,6 +289,13 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const followup=!pending&&!continued?pendingOutgoingFollowup(s,role,id,channel):undefined;
    if(followup){const card=el('section','','contact-reply-card');card.dataset.outgoingFollowup=String(followup.id);card.append(el('strong','Продолжить тему'));
     outgoingFollowups(id,followup.topic)!.forEach((branch,i)=>{const option=button(branch[0],()=>send({type:'contact_exchange_continue',contact:id,channel,id:followup.id,choice:i}));option.dataset.outgoingChoice=String(i);option.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));card.append(option);});panel.append(card);}
+   const ambient=channel==='visit'?ambientChatView(s,role):undefined;
+   if(ambient?.people.includes(id)){
+    const card=el('details','','contact-reply-card');card.dataset.contactFold='ambient-company';card.dataset.ambientChat='';
+    card.append(el('summary','Друзья беседуют · '+ambient.title));
+    for(const line of ambient.lines)card.append(el('div',contactProfile(line.contact).name+(line.to?' → '+contactProfile(line.to).name:'')+': '+line.text,'contact-bubble theirs'));
+    panel.append(card);
+   }
    const outsideParty=channel==='visit'?outingGroupParty(s,role):undefined;
    const party=channel==='visit'?(groupParty(s,role)??(outsideParty?.ready?outsideParty:undefined)):undefined;
    if(party&&party.guests.some(v=>v.contact===id)){

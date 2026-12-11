@@ -3,6 +3,7 @@ import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import {advanceAmbientChats,ambientChatView} from '../src/shared/ambientChat138.ts';
 import {advanceEncounterPrompts,activeEncounterPrompt} from '../src/shared/encounterInitiative138.ts';
 import {advanceLifeStoryBook} from '../src/shared/lifeStoryBook138.ts';
 import {initialState} from '../src/shared/protocol.ts';
@@ -25,6 +26,7 @@ try{
    s.clock=clockAt(Math.max(...(place==='pub'?s.pub.guests:s.coffeehouse.guests).map(g=>g.arriveAt))+2);
    s.contactInbox.lastAt.vlad=gameMinutes(s.clock);
    if(topic==='group_food'){advanceEncounterPrompts(s,['vlad']);assert.ok(activeEncounterPrompt(s,'vlad'));}
+   if(topic==='group_life'){advanceAmbientChats(s,['vlad']);s.clock=clockAt(gameMinutes(s.clock)+4);advanceAmbientChats(s,['vlad']);assert.equal(ambientChatView(s,'vlad')?.lines.length,3);}
    const files=openServerFiles(dir);files.save(s);server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
    page=await browser.newPage({viewport:{width:place==='pub'?390:320,height:place==='pub'?844:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});
@@ -42,6 +44,7 @@ try{
    }
    await page.locator('#venue-table-btn').click({timeout:15000});
    const talk=page.locator('details[data-location-section="'+place+'-talk"]');await talk.locator('summary').click();
+   if(topic==='group_life'){const ambient=talk.locator('[data-ambient-chat]');await ambient.locator('summary').click();await ambient.locator('small').first().waitFor();assert.equal(await ambient.locator('small').count(),3);assert.match(await ambient.locator('small').nth(1).textContent(),/→/);await ambient.scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'pub-ambient-company.png')});await ambient.locator('summary').click();}
    const label={group_weekend:'Придумать планы на выходные',group_life:'Поговорить о жизни и будущих планах',group_food:'Обсудить любимую еду и домашние посиделки'}[topic];
    await talk.getByText(label,{exact:true}).click();
    const choices=talk.locator('[data-group-thread-choice]');await choices.first().waitFor();assert.equal(await choices.count(),6);
