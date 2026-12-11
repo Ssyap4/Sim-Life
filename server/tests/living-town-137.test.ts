@@ -347,7 +347,7 @@ test('companion continuation preserves visit identity, limits and safe routes ac
 });
 
 
-test('manual street movement cancels an active companion walk for both clients', {timeout:30000}, async()=>{
+test('both clients receive automatic companion continuation and manual movement cancels it', {timeout:45000}, async()=>{
  const {startServer}=await import('../server');
  const {default:WebSocket}=await import('ws');
  const {applyWorld}=await import('../locations');
@@ -361,8 +361,11 @@ test('manual street movement cancels an active companion walk for both clients',
     const position={x:p.pose.x+Math.cos(p.pose.yaw)*.82*side,z:p.pose.z-Math.sin(p.pose.yaw)*.82*side};
     if(!pointIsClear(position,placeObstacles('district'),floorFor('district')))continue;
     Object.assign(q.characters.vlad,position,{pose:'idle'});
-    const r=townWalkRoute(q,id,'vlad',at);
-    if(!r)continue;
+    const session=townWalkSession(q,id,'vlad',at),r=session&&townWalkNext(q,session,'vlad',at);
+    if(!r||!session)continue;
+    const trial=structuredClone(q);Object.assign(trial.characters.vlad,r.path.at(-1));
+    const elapsed=r.path.reduce((sum,p,i)=>{const prev=r.path[i-1]??r.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0)/TOWN_WALK_SPEED*.5;
+    if(![0,.05,.1,.2,.3].every(delay=>townWalkNext(trial,session,'vlad',at+elapsed+delay)))continue;
     const target={x:position.x-Math.sin(p.pose.yaw)*2,z:position.z-Math.cos(p.pose.yaw)*2};
     const move=applyWorld(q,'vlad',{type:'walk',place:'district',...target});
     if(!move.ok||!move.path?.length)continue;
@@ -372,9 +375,10 @@ test('manual street movement cancels an active companion walk for both clients',
  });
  s.money=100_000;s.autonomy={vlad:'off',alina:'off'};
  const dir=mkdtempSync(join(tmpdir(),'town-follow-cancel-')),files=openServerFiles(dir);files.save(s);
- const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>0,tickMs:50}});
+ let clockStart=0;
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>clockStart?performance.now()-clockStart:0,tickMs:4000}});
  const sockets:InstanceType<typeof WebSocket>[]=[];
- type Received={type:string;role?:string;place?:string;path?:{x:number;z:number}[];reason?:string};
+ type Received={type:string;role?:string;place?:string;path?:{x:number;z:number}[];reason?:string;walkSpeed?:number};
  const connect=async(role:'vlad'|'alina')=>{
   const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);
   const packets:Received[]=[];
@@ -390,17 +394,20 @@ test('manual street movement cancels an active companion walk for both clients',
  try{
   const v=await connect('vlad'),a=await connect('alina');
   await Promise.all([waitFor(()=>v.packets.find(p=>p.type==='ready')),waitFor(()=>a.packets.find(p=>p.type==='ready'))]);
-  v.ws.send(JSON.stringify({type:'town_walk',contact:chosen}));
+  clockStart=performance.now();v.ws.send(JSON.stringify({type:'town_walk',contact:chosen}));
   const first=await waitFor(()=>paths(v)[0]);
-  assert.deepEqual((await waitFor(()=>paths(a)[0])).path,first.path);
+  assert.equal(first.walkSpeed,TOWN_WALK_SPEED);assert.deepEqual((await waitFor(()=>paths(a)[0])).path,first.path);
+  const continued=await waitFor(()=>paths(v)[1],13000);
+  assert.equal(continued.walkSpeed,TOWN_WALK_SPEED);assert.deepEqual((await waitFor(()=>paths(a)[1])).path,continued.path);
+  assert.notDeepEqual(continued.path,first.path);
   v.ws.send(JSON.stringify({type:'walk',place:'district',...manual}));
-  const next=await waitFor(()=>paths(v)[1]);
-  assert.deepEqual((await waitFor(()=>paths(a)[1])).path,next.path);
-  assert.notDeepEqual(next.path,first.path);
+  const next=await waitFor(()=>paths(v)[2]);
+  assert.deepEqual((await waitFor(()=>paths(a)[2])).path,next.path);
+  assert.equal(next.walkSpeed,undefined);assert.notDeepEqual(next.path,continued.path);
   // A retired follow session must never send a third route after the old
   // leg would have finished, even while the autonomous visit stays visible.
   await new Promise(r=>setTimeout(r,11500));
-  assert.equal(paths(v).length,2);assert.equal(paths(a).length,2);
+  assert.equal(paths(v).length,3);assert.equal(paths(a).length,3);
   assert.equal(files.load().money,100_000);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
 });
