@@ -317,6 +317,7 @@ export class World {
   private nearbyChat:{from:CharacterId;until:number;started:number}|null=null;
   nearbyConversation(from:CharacterId,remainingMs:number):void{
     this.nearbyChat=remainingMs>0?{from,started:this.visualSeconds,until:this.visualSeconds+remainingMs/1000}:null;
+    if(this.cameraQA)this.canvas.dataset.nearbyConversationQA=JSON.stringify(this.nearbyChat);
   }
   private readonly sleepingOffline = new Set<CharacterId>();
   private familyCar!: THREE.Group;

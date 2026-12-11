@@ -1,11 +1,16 @@
 import { HOME_WALLS,homeSeat } from './home';
+import {coffeehouseSeated,coffeehouseResidentSeat} from './coffeehouseService136';
+import {pubSeated,pubResidentSeat} from './pubService129';
 import type { Point } from './locations';
 import type { CharacterId, GameState } from './protocol';
 export const TALK_RANGE=2.6;
 /** Saves store the walk approach, not the visible seated body. */
 export function seatedTalkPoint(s:GameState,role:CharacterId):Point {
  const actor=s.characters[role];
- if(s.world.places[role]!=='home'||actor.pose!=='sit')return actor;
+ if(actor.pose!=='sit')return actor;
+ const coffee=coffeehouseSeated(s,role);if(coffee){const seat=coffeehouseResidentSeat(coffee.table,role);return {x:seat.x,z:seat.z};}
+ const pub=pubSeated(s,role);if(pub){const seat=pubResidentSeat(pub.table,role);return {x:seat.x,z:seat.z};}
+ if(s.world.places[role]!=='home')return actor;
  for(const id of ['table','yardTable','sofa','officeChair'] as const){
   if(id!=='yardTable'&&s.furnishing.soldFixtures?.includes(id))continue;
   const seat=homeSeat(id,role);

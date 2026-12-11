@@ -29,15 +29,15 @@ test('nearby dialogue excludes separation, solid walls and sleeping residents',(
  assert.ok(NEARBY_TALK_TOPICS.some(t=>t.group==='romance'));
  assert.ok(NEARBY_TALK_TOPICS.every(t=>t.seconds>=20&&t.seconds<=60));
 });
-function rig(){
- let state=fixture(),clock=1000,id=0,prepares=0;
+function rig(state=fixture()){
+ let clock=1000,id=0,prepares=0;
  const packets:ServerPacket[]=[];
  const timers=new Map<ReturnType<typeof setTimeout>,{at:number;cb:()=>void}>();
  const sockets={vlad:{readyState:WebSocket.OPEN} as WebSocket,alina:{readyState:WebSocket.OPEN} as WebSocket};
  const s=createHomeSessions({state:()=>state,save:next=>{state=next;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),
   socket:r=>sockets[r],busy:()=>false,prepare:()=>{prepares++;},nextId:()=>++id,timeScale:1,
   gameTime:()=>gameMinutes(state.clock),now:()=>clock,resourceBusy:()=>false,
-  conversationPosition:r=>state.characters[r],
+  conversationPosition:r=>seatedTalkPoint(state,r),
   schedule:(cb,ms)=>{const handle=++id as unknown as ReturnType<typeof setTimeout>;timers.set(handle,{at:clock+ms,cb});return handle;},
   clearTimer:h=>{timers.delete(h);}
  });
@@ -123,4 +123,28 @@ test('legacy tea action uses a real portion and refuses empty stock',()=>{
  assert.equal(teaBreakCommand(r.state,'vlad'),undefined);
  assert.equal(evaluateTask(r.state,'vlad',command).ok,false);
  s.furnishing.soldFixtures=['table'];assert.equal(teaBreakCommand(s,'vlad')?.drinkSeat,'yardTable');
+});
+
+import {applyWorld} from '../locations';
+import {coffeehouseResidentSeat} from '../../src/shared/coffeehouseService136';
+import {pubResidentSeat} from '../../src/shared/pubService129';
+import {clockAt} from '../../src/shared/life';
+for(const venue of ['coffeehouse','pub'] as const)test(venue+' nearby talk uses actual seats and preserves active drinks and purchases',()=>{
+ let s=fixture();s.clock.minute=900;s.money=100000;
+ const coffee=venue==='coffeehouse',table=coffee?'coffeehouse-company':'pub-pair-left';
+ const send=(role:typeof residents[number],c:Record<string,unknown>)=>{const r=applyWorld(s,role,{...c,sequence:s.world.sequence[role]});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;};
+ for(const role of residents){s.world.places[role]=venue;Object.assign(s.characters[role],coffee?coffeehouseResidentSeat('coffeehouse-company',role).approach:pubResidentSeat('pub-pair-left',role).approach,{pose:'idle'});send(role,{type:venue+'_sit',table});}
+ assert.ok(nearbyTalkDenial(s,'vlad',s.characters));
+ assert.equal(nearbyTalkDenial(s,'vlad',{vlad:seatedTalkPoint(s,'vlad'),alina:seatedTalkPoint(s,'alina')}),undefined);
+ send('vlad',{type:venue+'_order',item:coffee?'cappuccino':'zero',confirmedPrice:coffee?260:350});
+ const order=(coffee?s.coffeehouse:s.pub)!.seats.vlad!.orders[0];
+ s.clock=clockAt(order.readyAt);send('vlad',{type:venue+'_consume',id:order.id});
+ const r=rig(s);try{
+ const before=structuredClone(r.state());r.reply(r.propose(),0);
+ assert.equal(r.prepares(),0);assert.ok(r.packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
+ assert.deepEqual(r.state(),before);r.advance(31000);
+ const after=r.state();assert.equal(after.relationship.recent.at(-1)?.action,'nearTalk:day');
+ assert.deepEqual(after.coffeehouse,before.coffeehouse);assert.deepEqual(after.pub,before.pub);assert.equal(after.money,before.money);
+ for(const role of residents)for(const key of ['x','z','pose'] as const)assert.equal(after.characters[role][key],before.characters[role][key]);
+ }finally{r.s.dispose();}
 });

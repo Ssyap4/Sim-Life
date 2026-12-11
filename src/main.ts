@@ -43,6 +43,7 @@ import { isSleepBed,bedCapacity } from './shared/bedSleep';
 import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, sofaFacesTv, isDesktopHost, readyDrinkSeatDenial,diningLocation, type FurnitureUseAction } from './shared/furnitureUse';
 import { FURNITURE_BY_ID } from './shared/furniture';
 import {pubSeated} from './shared/pubService129';
+import {coffeehouseSeated} from './shared/coffeehouseService136';
 import { PLACES, stationById, cafeSeatAt, type PlaceId } from './shared/locations';
 import { formatRub } from './shared/economy';
 import {deliveryWasAccepted} from './core/deliveryAck';
@@ -1114,7 +1115,7 @@ const marketUI = createMarketUI(marketOverlay,orderDelivery,()=>phone.open('mobi
 const locationUI = createLocationUI(locationPanel, mapPanel, () => world, command => net.world(command),
   recipe => { net.food('cook', recipe); }, signOut,
   (room, exam) => openEducation(exam ? 'exam' : 'center', room),
-  station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on),()=>openComputer('desktop'),command=>net.career(command),()=>startPhotoMode());
+  station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on),()=>openComputer('desktop'),command=>net.career(command),()=>startPhotoMode(),()=>{if(!active)return false;return openNearbyTalk(otherPerson(active));});
 
 function signOut(): void {
   resetSceneTransition();
@@ -1714,16 +1715,18 @@ function appendWorkDrinkShortcut(target:CharacterId):void{
   };
   actionsEl.append(button);
 }
-function appendQuickTalk(target:CharacterId,returnTo?:()=>void){
-  if(!state||!active||!online.includes(target)||state.world.places[active]!==state.world.places[target]||[active,target].some(r=>state!.characters[r].pose==='sleep'||state!.activeShifts[r]||state!.careers.residents[r].shift))return;
-  const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.quickTalk='';b.textContent='💬 Разговор рядом · не прерывает занятие';
-  b.onclick=()=>{
-    if(!state||!active)return;
+function canOpenNearbyTalk(target:CharacterId){return !!state&&!!active&&online.includes(target)&&state.world.places[active]===state.world.places[target]&&![active,target].some(r=>state!.characters[r].pose==='sleep'||state!.activeShifts[r]||state!.careers.residents[r].shift);}
+function openNearbyTalk(target:CharacterId,returnTo?:()=>void):boolean{
+    if(!state||!active||!canOpenNearbyTalk(target)){notify('Партнёр должен быть в сети, рядом и свободен от работы и сна');return false;}
+    locationUI.close();
     const me=active;showActionMenu('💬 Разговор с партнёром');
     const hint=document.createElement('p');hint.className='food-empty';hint.textContent='Разговор не отменяет еду, напиток, отдых и другие совместимые действия. Нужно находиться рядом.';actionsEl.append(hint);
     const back=document.createElement('button');back.type='button';back.className='action-button';back.textContent=returnTo?'← Назад к предмету':'← Все совместные действия';back.onclick=returnTo??(()=>openSocialActions(target));actionsEl.append(back);
-    showNearbyTalkMenu(actionsEl,state,me,command=>net.social(command));
-  };actionsEl.append(b);
+    showNearbyTalkMenu(actionsEl,state,me,command=>net.social(command));return true;
+}
+function appendQuickTalk(target:CharacterId,returnTo?:()=>void){
+  if(!canOpenNearbyTalk(target))return;
+  const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.quickTalk='';b.textContent='💬 Разговор рядом · не прерывает занятие';b.onclick=()=>{openNearbyTalk(target,returnTo);};actionsEl.append(b);
 }
 function openSocialActions(target:CharacterId,group:SocialGroup='talk',action?:string,item?:string):void{
   if(!active||!state||!net.isReady()){notify('Сначала войди в дом');return;}
@@ -2402,6 +2405,8 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
           } else if (!shift) phone.open('career');
           return;
         }
+        const coffeeSeat=state&&world.place==='coffeehouse'?coffeehouseSeated(state,active):undefined;
+        if(coffeeSeat?.table===id){const station=stationById('coffeehouse',id);if(station){locationUI.visit(station);return;}}
         const pubSeat=state&&world.place==='pub'?pubSeated(state,active):undefined;
         if(pubSeat?.table===id){const station=stationById('pub',id);if(station){locationUI.visit(station);return;}}
         const seated=state&&cafeSeatAt(state,active);

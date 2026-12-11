@@ -76,3 +76,5 @@
 - Stage 136 f02dd3ec passed cloud 48790815494. Next candidate removes all patterned coffeehouse glazing and opaque window backs, adds dedicated non-interactive pond/shops/trail surroundings with shared district geometry, new context camera/test. Horizontal context scale 2.25, rotated to keep pond visible from window side. Visual and performance review pending; no main/live changes.
 
 - 136: e9659482 passed layout/focused; 4c22baf3 passed focused/layout and five real-browser service scenarios, party timed out due to omitted neighbor scene mount. Candidate fixes mount, staggered guest arrivals, adds actual bean selection and four consent-based pair dialogues, arrival-gated server transactions, focused tests and dual-client browser QA. Latest verification/visual review pending. Main/live untouched.
+
+- 136: 3b7ae453 cloud 48794007487 passed. Added existing independent nearby conversation shortcut to coffeehouse and pub table menus, actual seated distance correction, tests with paid drinks preserved, two-browser QA; guest dialogue unchanged. New verification pending. Main/live untouched.
