@@ -451,8 +451,8 @@ function furnish(parent:THREE.Group,plan:Plan,m:ResidentialItem,glow:THREE.Mater
       const ring=box(root,[.112,.112,.02],[heat+x,COUNTER+.02,z],0x9a8d7e,'metal',torus);ring.rotation.x=Math.PI/2;
     }
     if(plan.style.decor==='coffeeVanity'||plan.style.decor==='library'||plan.style.decor==='teaDog')appliance(root,w*.40,COUNTER,-.15,accent);
-    else{ceramic(root,[.21,.024,.22],[.055,COUNTER+.012,.15],0xc3a17d);
-      for(let i=0;i<3;i++)ball(root,.068,[.02+i*.068,COUNTER+.048,.13],i%2?0xc99c4e:0x929e62);}
+    else{ceramic(root,[.14,.024,.09],[w*.43,COUNTER+.012,-.18],0xc3a17d);
+      for(let i=0;i<2;i++)ball(root,.049,[w*.43-.032+i*.064,COUNTER+.041,-.18],i%2?0xc99c4e:0x929e62);}
     // Each kitchen has a separate upper-storage configuration.
     const backsplash=modern?0x8c9996:plan.contact==='alisa'?0xe9ddd5:plan.contact==='ksyusha'?0xc8bdcf:0xd9cbb4;
     for(let i=0;i<8;i++)for(let j=0;j<3;j++)

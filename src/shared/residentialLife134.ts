@@ -1,6 +1,6 @@
 import type {GameState} from './protocol';
 import {npcWorkDay,npcWorkAt,NPC_JOBS} from './npcWork135';
-import {npcHomeDish,npcHomeMenu,npcGrillDish,domesticPrepMode,NPC_HOME_MENUS,NPC_GRILL_MENUS,residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem} from './npcDomestic135';
+import {npcHomeDish,npcHomeMenu,npcGrillDish,domesticPrepMode,NPC_HOME_MENUS,NPC_GRILL_MENUS,residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem,type DomesticPrepMode} from './npcDomestic135';
 import {RECIPES,type RecipeId} from './food';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
@@ -101,7 +101,7 @@ export function creditResidentialCompany(state:GameState,role:'vlad'|'alina'){
 }
 
 type RoutineKind='sleep'|'work'|'away'|'meal'|'cook'|'studio'|'rest'|'yard';
-type Step={minute:number;kind:RoutineKind;socket?:string;label?:string;recipe?:RecipeId};
+type Step={minute:number;kind:RoutineKind;socket?:string;label?:string;recipe?:RecipeId;prepMode?:DomesticPrepMode};
 const step=(hour:number,kind:RoutineKind,socket?:string):Step=>({minute:Math.round(hour*60),kind,socket});
 const sleep=(h:number)=>step(h,'sleep');
 const work=(h:number)=>step(h,'work');
@@ -173,6 +173,13 @@ export function residentialRoutine(id:CloseContactId,at:number):RoutineStatus{
  const day=Math.floor(Math.max(0,at)/1440)+1,minute=Math.max(0,at)%1440,steps=stepsFor(id,day);
  let i=steps.length-1;while(i>0&&steps[i].minute>minute)i--;
  const current=steps[i],previous=i?steps[i-1]:stepsFor(id,Math.max(1,day-1)).at(-1)!;
+ const elapsed=minute-current.minute;
+ if(current.kind==='cook'&&current.recipe&&current.socket!=='grill'){
+  const mode=domesticPrepMode(current.recipe,elapsed),hot=domesticPrepMode(current.recipe,17)==='pan';
+  if(mode==='pan')return {presence:'home',label:'Дома · готовит на плите: '+RECIPES[current.recipe].name,step:{...current,socket:'cook-right',prepMode:mode},previous:current,elapsed:elapsed-12};
+  if(mode==='plate')return {presence:'home',label:'Дома · раскладывает по тарелкам',step:{...current,prepMode:mode},previous:hot?{...current,socket:'cook-right'}:current,elapsed:elapsed-21};
+  return {presence:'home',label:current.label??labels.cook,step:{...current,prepMode:mode},previous,elapsed};
+ }
  return {presence:current.kind==='sleep'?'asleep':current.kind==='work'||current.kind==='away'?'away':'home',label:current.label??labels[current.kind],step:current,previous,elapsed:minute-current.minute};
 }
 export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinutes(state.clock)):RoutineStatus{
@@ -228,7 +235,7 @@ export function residentialDomesticActivity(state:State,id:CloseContactId,at=gam
  const status=residentialOwnerStatus(state,id,at);if(status.presence!=='home'||!status.step.recipe)return;
  const pose=residentialOwnerPose(state,id,at);if(!pose||pose.moving)return;
  const socket=residentialPlan(residentialPlace(id)).sockets.find(s=>s.id===status.step.socket);if(!socket)return;
- if(status.step.kind==='cook'&&pose.seated===0)return {kind:'cook' as const,recipe:status.step.recipe,target:socket.position,mode:domesticPrepMode(status.step.recipe,status.elapsed,socket.id==='grill')};
+ if(status.step.kind==='cook'&&pose.seated===0)return {kind:'cook' as const,recipe:status.step.recipe,target:socket.position,mode:status.step.prepMode??domesticPrepMode(status.step.recipe,status.elapsed,socket.id==='grill')};
  if(status.step.kind==='meal'&&status.elapsed<30&&pose.seated>.99)return {kind:'meal' as const,recipe:status.step.recipe};
 }
 export function residentialOwnerLabel(state:State,id:CloseContactId){return contactProfile(id).name+' · '+residentialOwnerStatus(state,id).label;}

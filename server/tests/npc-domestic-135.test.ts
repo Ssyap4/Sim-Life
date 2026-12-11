@@ -27,7 +27,7 @@ test('all eight owners can cook at their real reachable counter and eat a matchi
     const meal=steps[i+1];assert.equal(meal.kind,'meal');assert.equal(meal.recipe,step.recipe);
     assert.equal(npcWorkOverlaps(id,base+step.minute,base+meal.minute),false);
     const at=base+step.minute+20,pose=residentialOwnerPose(s,id,at),a=residentialDomesticActivity(s,id,at);
-    const socket=plan.sockets.find(p=>p.id===step.socket)!;
+    const socket=plan.sockets.find(p=>p.id===residentialOwnerStatus(s,id,at).step.socket)!;
     assert.ok(pose,id+' cook route');assert.equal(pose.moving,false);assert.equal(pose.seated,0);
     assert.equal(a?.kind,'cook',id+' cook activity');assert.equal(a?.recipe,step.recipe);
     assert.ok(a?.kind==='cook'&&a.target===socket.position);
@@ -77,4 +77,22 @@ test('cooking choreography uses recipe-sensitive phases rather than one endless 
 
 test('Yura retains regular indoor cooking on non-barbecue days',()=>{
  assert.ok(Array.from({length:28},(_,i)=>residentialDaySteps('yura',i+1)).some(steps=>steps.some(s=>s.kind==='cook'&&s.socket==='cook-left')));
+});
+
+test('hot recipes walk from prep surface to burner and back to serving surface',()=>{
+ const s=initialState();
+ for(const id of CLOSE_CONTACT_IDS){
+  let seen=false;
+  for(let day=1;day<=28&&!seen;day++){
+   const step=residentialDaySteps(id,day).find(p=>p.kind==='cook'&&p.socket==='cook-left'&&p.recipe&&domesticPrepMode(p.recipe,17)==='pan');
+   if(!step)continue;seen=true;
+   const base=(day-1)*1440+step.minute,plan=residentialPlan(residentialPlace(id));
+   for(const [delta,key,mode] of [[10,'cook-left','chop'],[17,'cook-right','pan'],[23,'cook-left','plate']] as const){
+    const at=base+delta,a=residentialDomesticActivity(s,id,at),pose=residentialOwnerPose(s,id,at),socket=plan.sockets.find(p=>p.id===key)!;
+    assert.ok(a?.kind==='cook'&&a.mode===mode&&a.target===socket.position,id+' '+mode);
+    assert.ok(pose&&!pose.moving&&Math.hypot(pose.x-socket.approach.x,pose.z-socket.approach.z)<.01,id+' '+key);
+   }
+  }
+  assert.ok(seen,id+' hot recipe');
+ }
 });
