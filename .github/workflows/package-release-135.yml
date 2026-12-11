@@ -1,0 +1,42 @@
+name: Stage 135 sealed release candidate
+on:
+  push:
+    branches: [feat/npc-life-135]
+    paths: ['.github/workflows/package-release-135.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify allowed release metadata changes
+        run: |
+          git fetch --no-tags --depth=1 origin 5b83af7018aebc30337554819bf412edc20e6dcb
+          git diff --name-only 5b83af7018aebc30337554819bf412edc20e6dcb HEAD
+          test -z "$(git diff --name-only 5b83af7018aebc30337554819bf412edc20e6dcb HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/135-npc-life.md|.github/workflows/package-release-135.yml)$' || true)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal public artifact
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          mkdir -p /tmp/stage135-release
+          (cd dist && zip -q -r /tmp/stage135-release/public.zip .)
+          cd /tmp/stage135-release
+          sha256sum public.zip > public.sha256
+          cat public.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage135-public-sealed
+          path: /tmp/stage135-release/
+          if-no-files-found: error
+          retention-days: 7
