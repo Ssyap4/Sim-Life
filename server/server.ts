@@ -2388,6 +2388,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         catch { packet(socket, { type: 'error', reason: 'Не удалось сохранить действие в локации' }); return; }
         if(carJourney)lastIntent.set(role,pauseTimers.now()+Math.max(0,(result.state.world.carRides?.[role]?.endsAt??Date.now())-Date.now()));
         state = result.state;
+        if(interrupted?.town)walkingHome.delete(role); // A successful manual command always ends the shared walk, including in the park.
         all({ type: 'snapshot', state });
         if (message.type === 'travel'||message.type==='car_travel') {
           walkingHome.delete(role);
@@ -2581,6 +2582,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (role && active.get(role) === socket) {
         if(resetVote)clearResetVote();
         clearQueue(role);
+        const companion=walkingHome.get(role);
+        if(companion?.town){
+          const next=structuredClone(state);
+          Object.assign(next.characters[role],sampleWalk(companion.route,Math.max(0,pauseTimers.now()-companion.started)/1000*HOME_WALK_SPEED).from,{pose:'idle'});
+          next.revision++;
+          try{files.save(next);state=next;all({type:'snapshot',state});}catch{}
+        }
         walkingHome.delete(role);
         closeStorage(role);
         stopLeisure(role);
