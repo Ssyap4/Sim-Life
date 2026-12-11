@@ -66,3 +66,5 @@
 ## Stage 136 — coffeehouse (2026-12-11)
 - Owner selected separate cozy coffeehouse first, then autonomous town life; broad individual-hobby expansion rejected. Existing Vanya/Kuzya business/technical dialogues must not be duplicated. Guest beauty and Yura online team tournament are targeted future ideas. See docs/stages/136-coffeehouse.md.
 - New branch feat/coffeehouse-136 from released 2852f524. Initial independent catalogue, validation, focused tests and cloud workflow. No location/UI/server integration or visual changes yet. Main/live untouched. No local computation; cloud verification not yet completed.
+
+- Stage 136 update: owner replaced filter with lavender raf and iced latte with hot condensed-milk coffee, requested energy percentage. Added shared 0–100 energy reward helper with existing daily coffee counter (not wired to order completion yet), four-table/14-seat layout, focused route and energy tests. No renderer/map or service wiring yet; await cloud QA. Main/live untouched.

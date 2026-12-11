@@ -1,7 +1,8 @@
 /** Independent fictional coffeehouse menu. Prices in game rubles, times in game minutes. */
 export const COFFEEHOUSE_NAME='Кофейня «Зёрна и уют»';
 export const COFFEEHOUSE_HOURS={open:8*60,close:22*60} as const;
-export type CoffeehouseCup='espresso'|'ceramic'|'latte'|'tea'|'iced';
+// Energy values are percentage points of the existing 0–100 need meter.
+export type CoffeehouseCup='espresso'|'ceramic'|'latte'|'tea';
 type Drink={name:string;description:string;price:number;ml:number;energy:number;minutes:number;prep:number;cup:CoffeehouseCup;color:number};
 const drink=(name:string,description:string,price:number,ml:number,energy:number,minutes:number,prep:number,cup:CoffeehouseCup,color:number):Drink=>({name,description,price,ml,energy,minutes,prep,cup,color});
 export const COFFEEHOUSE_COFFEE={
@@ -13,10 +14,10 @@ export const COFFEEHOUSE_COFFEE={
  vanillaRaf:drink('Ванильный раф','Сливки, эспрессо и ваниль',340,300,18,18,5,'latte',0xe3c7a6),
  caramelRaf:drink('Карамельный раф','Сливочный кофе с карамелью',350,300,18,18,5,'latte',0xc3986b),
  mocha:drink('Мокка','Кофе, молоко и шоколад',330,300,18,18,5,'ceramic',0x946548),
- icedLatte:drink('Айс-латте','Эспрессо, холодное молоко и лёд',310,350,18,18,4,'iced',0xc4a17d),
- filter:drink('Фильтр-кофе','Чистый вкус выбранного зерна',230,250,20,16,4,'ceramic',0x603824),
+ condensedMilk:drink('Кофе со сгущёнкой','Горячий кофе со сладким сгущённым молоком',280,250,18,18,4,'ceramic',0xc19a73),
+ lavenderRaf:drink('Лавандовый раф','Эспрессо, сливки и нежный аромат лаванды',350,300,18,18,5,'latte',0xd1bad1),
 } as const satisfies Record<string,Drink>;
-// Available origins for filter and espresso; no fabricated caffeine differences.
+// Available origins for espresso-based drinks; no fabricated caffeine differences.
 export const COFFEEHOUSE_BEANS={
  brazil:{name:'Бразилия Сантос',description:'Орехи, какао, мягкий вкус'},
  colombia:{name:'Колумбия Супремо',description:'Карамель и фруктовые ноты'},
