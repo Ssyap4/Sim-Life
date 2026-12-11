@@ -16,7 +16,7 @@ const promptId=(p:Pick<EncounterPrompt,'contact'|'at'>)=>p.contact+'@'+p.at;
 export function validEncounterPrompts(value:unknown):value is EncounterPrompts{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  return Object.entries(value).every(([role,items])=>['vlad','alina'].includes(role)&&Array.isArray(items)&&items.length<=32&&items.every((p,i)=>{
-  if(!p||!isCloseContactId(p.contact)||!Number.isSafeInteger(p.at)||p.at<0||p.id!==promptId(p)||p.until!==p.at+12||typeof p.place!=='string'||p.place.length>60||!Number.isInteger(p.topic)||!ENCOUNTER_TOPICS[p.contact][p.topic]||p.closed!==undefined&&p.closed!==true||p.choice!==undefined&&(!Number.isInteger(p.choice)||p.choice<0||p.choice>=6||p.closed!==true))return false;
+  if(!p||!isCloseContactId(p.contact)||!Number.isSafeInteger(p.at)||p.at<0||p.id!==promptId(p)||p.until!==p.at+12||typeof p.place!=='string'||p.place.length>60||!Number.isInteger(p.topic)||!ENCOUNTER_TOPICS[p.contact as CloseContactId][p.topic]||p.closed!==undefined&&p.closed!==true||p.choice!==undefined&&(!Number.isInteger(p.choice)||p.choice<0||p.choice>=6||p.closed!==true))return false;
   return i===0||items[i-1].at<p.at;
  }));
 }
