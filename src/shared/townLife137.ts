@@ -305,13 +305,16 @@ export function townLiveMeeting(s:TownState,id:CloseContactId,role:CharacterId,a
  if(!seats.some(seat=>seat.index===index)||townReservedSeats(s,place,table,at).includes(index)||seatBlocked(s,place,table,index))return;
  return {place,table,start:v.start,until};
 }
-/** Short shared walk uses the same server-owned route pipeline as ordinary movement. */
+/** Shared walks use short verified legs on the normal server movement pipeline.
+ * Continuations retain the exact original visit and never follow a contact into a new scene. */
+export const TOWN_WALK_LIMIT=30;
+export type TownWalkSession={contact:CloseContactId;visitStart:number;place:PlaceId;until:number};
 export function townWalkReady(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)){
  const v=s.townLife?.visits[id],p=townPose(s,id,at),c=s.characters[role],place=s.world.places[role];
  return !!v&&!!p&&p.pose.moving&&p.place===place&&(place==='district'||place==='park')&&
   (v.destination==='district'||v.destination==='park')&&c.pose==='idle'&&distance(p.pose,c)<=2.2;
 }
-export function townWalkRoute(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)):WalkRoute|undefined{
+export function townWalkRoute(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock),until=Infinity):WalkRoute|undefined{
  if(!townWalkReady(s,id,role,at))return;
  const c=s.characters[role],place=s.world.places[role],from={x:c.x,z:c.z},other=role==='vlad'?'alina':'vlad';
  for(const span of [4,3,2])for(const side of [1,-1]){
@@ -325,7 +328,7 @@ export function townWalkRoute(s:TownState,id:CloseContactId,role:CharacterId,at=
   const candidate=combine(place,points);
   if(!candidate||distance(candidate.path.at(-1)??from,points.at(-1)!)>.08)continue;
   const meters=length(candidate),minutes=meters/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND;
-  if(minutes<1.6||minutes>5)continue;
+  if(minutes<1.6||minutes>5||at+minutes>until)continue;
   for(let t=.25;t<=minutes+.001;t+=.25){
    const next=townPose(s,id,at+t),player=sampleWalk(candidate,t/GAME_MINUTES_PER_REAL_SECOND*HOME_WALK_SPEED).from;
    if(!next||next.place!==place||!next.pose.moving||distance(next.pose,player)>2.3||distance(next.pose,player)<.45||
@@ -333,6 +336,15 @@ export function townWalkRoute(s:TownState,id:CloseContactId,role:CharacterId,at=
   }
   if(possible)return candidate;
  }
+}
+export function townWalkSession(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)):TownWalkSession|undefined{
+ const visit=s.townLife?.visits[id];
+ if(!visit||!townWalkReady(s,id,role,at))return;
+ return {contact:id,visitStart:visit.start,place:s.world.places[role],until:Math.min(visit.end,at+TOWN_WALK_LIMIT)};
+}
+export function townWalkNext(s:TownState,session:TownWalkSession,role:CharacterId,at=gameMinutes(s.clock)){
+ if(s.world.places[role]!==session.place||s.townLife?.visits[session.contact]?.start!==session.visitStart||at>=session.until)return;
+ return townWalkRoute(s,session.contact,role,at,session.until);
 }
 export type TownTalk='hello'|'plans'|'day'|'goodbye';
 export function townJoinTable(s:TownState,id:CloseContactId,role:CharacterId){

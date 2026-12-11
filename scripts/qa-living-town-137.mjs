@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
 import {CLOSE_CONTACT_IDS,contactProfile} from '../src/shared/closeContacts125.ts';
-import {advanceTown,townPose,townCoffeehouseOrders,townWalkRoute} from '../src/shared/townLife137.ts';
+import {advanceTown,townPose,townCoffeehouseOrders,townWalkRoute,townWalkSession,townWalkNext} from '../src/shared/townLife137.ts';
 import {weatherAt} from '../src/shared/weather.ts';
 import {spawn,placeObstacles,floorFor} from '../src/shared/locations.ts';
 import {pointIsClear} from '../src/game/navigation.ts';
@@ -69,7 +69,9 @@ for(let at=0;at<1440*60&&fixtures.size<names.length;at++){
     const position={x:p.pose.x+Math.cos(p.pose.yaw)*.82*side,z:p.pose.z-Math.sin(p.pose.yaw)*.82*side};
     if(!pointIsClear(position,placeObstacles('district'),floorFor('district')))continue;
     Object.assign(trial.characters[role],position,{pose:'idle'});
-    if(!townWalkRoute(trial,p.id,role,at))continue;
+    const session=townWalkSession(trial,p.id,role,at),first=session&&townWalkNext(trial,session,role,at);if(!first)continue;
+    const length=first.path.reduce((sum,q,i)=>{const prev=first.path[i-1]??first.from;return sum+Math.hypot(q.x-prev.x,q.z-prev.z);},0);
+    Object.assign(trial.characters[role],first.path.at(-1));if(!townWalkNext(trial,session,role,at+length/1.8*.5+.2))continue;
     add('walk-together','district',[p.id],role,{walk:true});Object.assign(fixtures.get('walk-together').s.characters[role],position,{pose:'idle'});break;
    }
    if(fixtures.has('walk-together'))break;
@@ -106,7 +108,7 @@ try{
    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>clockStart?Date.now()-clockStart:0,tickMs:350}});
    page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
    page.on('pageerror',e=>errors.push(e.message));
-   if(f.walk)await page.addInitScript(()=>{const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...a){super(...a);this.addEventListener('message',e=>{try{const p=JSON.parse(e.data);if(p.type==='world_path')window.townWalkPath=p;}catch{}});}};});
+   if(f.walk)await page.addInitScript(()=>{const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...a){super(...a);this.addEventListener('message',e=>{try{const p=JSON.parse(e.data);if(p.type==='world_path'){window.townWalkPath=p;window.townWalkCount=(window.townWalkCount??0)+1;}}catch{}});}};});
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1&perfQA=1',{waitUntil:'domcontentloaded'});
    await page.locator('.enter-button:enabled').waitFor({timeout:65000});
    await page.evaluate(role=>{
@@ -158,6 +160,8 @@ try{
     await page.waitForFunction(()=>window.townWalkPath?.path?.length>0,undefined,{timeout:10000});
     clockStart=Date.now();await page.waitForTimeout(1200);
     await page.screenshot({path:join(out,'walk-together-motion.jpg'),type:'jpeg',quality:90});
+    await page.waitForFunction(()=>window.townWalkCount>=2,undefined,{timeout:16000});
+    await page.screenshot({path:join(out,'walk-together-continuation.jpg'),type:'jpeg',quality:90});
    }
    if(f.interact){
     await page.locator('#game-canvas').click({position:{x:195,y:423}});

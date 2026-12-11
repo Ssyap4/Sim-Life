@@ -1,5 +1,5 @@
 import {contactProfile,isCloseContactId,recordContactMemory} from '../src/shared/closeContacts125';
-import {advanceTown,townGreeting,townWalkRoute} from '../src/shared/townLife137';
+import {advanceTown,townGreeting,townWalkSession,townWalkNext,type TownWalkSession} from '../src/shared/townLife137';
 import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
@@ -267,7 +267,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // Ephemeral habit memory: never alter saved household state or manual queues.
   const recentHomeHabits=new Map<CharacterId,import('../src/shared/protocol').ActionId[]>();
 
-  const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string }>();
+  const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string; town?:TownWalkSession }>();
   const stationMenuOpen = new Map<CharacterId, string>();
   interface RunningTask { sea?:{action:import('../src/shared/seaBreeze').SeaAction;started:number;duration:number;controls:SeaControl[]}; snow?:{action:import('../src/shared/snowValley').SnowAction;started:number;duration:number;hits:Set<number>}; agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; gardenWalk?:{route:WalkRoute;started:number}; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
@@ -647,8 +647,24 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const prev=walk.route.path[index-1]??walk.route.from;
         return distance+Math.hypot(point.x-prev.x,point.z-prev.z);
       },0);
-      // Leave a small grace period for mobile animation interpolation.
+      // Companion walks replan only at a completed leg. The same walkingHome
+      // entry is replaced by normal manual movement/task/travel/disconnect paths,
+      // so no separate follow timer can unexpectedly restart a cancelled walk.
       const arrival=walk.started+length/HOME_WALK_SPEED*1000;
+      if(walk.town&&now>=arrival){
+        const socket=active.get(role);
+        const route=socket&&timeStatus().multiplier===1&&!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!state.activeShifts[role]&&!state.careers.residents[role].shift
+          ?townWalkNext(state,walk.town,role,liveGameTime()):undefined;
+        if(route){
+          const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
+          let saved=false;try{files.save(next);saved=true;}catch{}
+          if(saved){state=next;walkingHome.set(role,{route,started:now,town:walk.town});all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path});continue;}
+        }
+        walkingHome.delete(role);lastIntent.set(role,now);
+        if(socket)packet(socket,{type:'town_reply',message:'Прогулка завершена. Можно продолжить свои дела.'});
+        continue;
+      }
+      // Leave a small grace period for ordinary mobile animation interpolation.
       if(now>=arrival+700){
         walkingHome.delete(role);
         lastIntent.set(role,Math.max(lastIntent.get(role)??0,arrival));
@@ -1671,11 +1687,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(isPaused||timeStatus().multiplier!==1||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role)||state.activeShifts[role]||state.careers.residents[role].shift){
           packet(socket,{type:'error',reason:'Освободись от дел и включи обычную скорость времени'});return;
         }
-        const route=townWalkRoute(state,message.contact,role,liveGameTime());
-        if(!route){packet(socket,{type:'error',reason:'Подойди ближе к гуляющему знакомому'});return;}
+        if(walkingHome.get(otherRole(role))?.town?.contact===message.contact){packet(socket,{type:'error',reason:'Этот знакомый уже гуляет с другим игроком'});return;}
+        const at=liveGameTime(),town=townWalkSession(state,message.contact,role,at);
+        const route=town&&townWalkNext(state,town,role,at);
+        if(!route||!town){packet(socket,{type:'error',reason:'Подойди ближе к гуляющему знакомому'});return;}
         const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
         try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}
-        clearQueue(role);state=next;walkingHome.set(role,{route,started:pauseTimers.now()});
+        clearQueue(role);state=next;walkingHome.set(role,{route,started:pauseTimers.now(),town});
         all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path});
         packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
       }

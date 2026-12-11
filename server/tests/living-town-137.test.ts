@@ -13,7 +13,7 @@ import {segmentIsClear,sampleWalk,pointIsClear} from '../../src/game/navigation'
 import {HOME_WALK_SPEED} from '../../src/shared/home';
 import {advanceContactInbox,applyIncomingContact,validContactInbox} from '../../src/shared/contactInbox125';
 import {proposeTownInvitation,validContactInvitation} from '../../src/shared/contactInvitations128';
-import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,townLiveMeeting,townWalkReady,townWalkRoute,validTownLife} from '../../src/shared/townLife137';
+import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,townLiveMeeting,townWalkReady,townWalkRoute,townWalkSession,townWalkNext,TOWN_WALK_LIMIT,validTownLife} from '../../src/shared/townLife137';
 import {openServerFiles} from '../storage';
 
 function advance(s:ReturnType<typeof initialState>,minute:number){
@@ -312,4 +312,37 @@ test('advance notice of a player meeting lets a seated contact leave along the n
  advance(s,cutoff);assert.equal(s.townLife!.visits[id],undefined);
  assert.ok(s.townLife!.history[id]?.some(h=>h.at===cutoff&&h.destination==='coffeehouse'));
  assert.equal(townPose(s,id),undefined);
+});
+
+
+test('companion continuation preserves visit identity, limits and safe routes across multiple legs',()=>{
+ let chosen:typeof CLOSE_CONTACT_IDS[number]|undefined;
+ const elapsed=(r:NonNullable<ReturnType<typeof townWalkRoute>>)=>r.path.reduce((sum,p,i)=>{const prev=r.path[i-1]??r.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0)/HOME_WALK_SPEED*.5;
+ const s=until((q,at)=>{
+  for(const id of CLOSE_CONTACT_IDS){
+   const p=townPose(q,id,at);if(!p||p.place!=='district'||!p.pose.moving)continue;
+   q.world.places.vlad='district';
+   for(const side of [1,-1]){
+    const pos={x:p.pose.x+Math.cos(p.pose.yaw)*.82*side,z:p.pose.z-Math.sin(p.pose.yaw)*.82*side};
+    if(!pointIsClear(pos,placeObstacles('district'),floorFor('district')))continue;
+    Object.assign(q.characters.vlad,pos,{pose:'idle'});
+    const session=townWalkSession(q,id,'vlad',at),first=session&&townWalkNext(q,session,'vlad',at);
+    if(!session||!first)continue;
+    const trial=structuredClone(q);Object.assign(trial.characters.vlad,first.path.at(-1));
+    if(townWalkNext(trial,session,'vlad',at+elapsed(first)+.15)){chosen=id;return true;}
+   }
+  }return false;
+ });
+ const id=chosen!,at=s.townLife!.minute,session=townWalkSession(s,id,'vlad',at)!;
+ assert.ok(session.until<=at+TOWN_WALK_LIMIT);
+ const original=structuredClone(s.townLife),money=s.money;
+ let now=at,legs=0;
+ while(legs<20){const route=townWalkNext(s,session,'vlad',now);if(!route)break;
+  for(const [i,p] of route.path.entries())assert.ok(segmentIsClear(route.path[i-1]??route.from,p,placeObstacles('district'),floorFor('district')));
+  Object.assign(s.characters.vlad,route.path.at(-1));now+=elapsed(route)+.15;legs++;
+ }
+ assert.ok(legs>=2);assert.ok(now<=session.until+.15);assert.deepEqual(s.townLife,original);assert.equal(s.money,money);
+ assert.equal(townWalkNext(s,session,'vlad',session.until),undefined);
+ const changed=structuredClone(s);changed.townLife!.visits[id]!.start++;assert.equal(townWalkNext(changed,session,'vlad',at),undefined);
+ s.world.places.vlad='home';assert.equal(townWalkNext(s,session,'vlad',at),undefined);
 });
