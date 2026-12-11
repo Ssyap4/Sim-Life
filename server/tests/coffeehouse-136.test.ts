@@ -168,3 +168,26 @@ test('coffeehouse has its own exterior with real pond, walk and clear unpainted 
   assert.equal(glass,3);scene.setNight(true);scene.animate?.(1);scene.setNight(false);
  }finally{scene.dispose();}
 });
+
+import {coffeehousePairPending} from '../../src/shared/coffeehouseService136';
+import {bondFor} from '../../src/shared/relationshipBond';
+test('bean selection is validated, stored and charged exactly once',()=>{
+ let s=initialState();s.clock.minute=900;s.money=100000;s.world.places.vlad='coffeehouse';Object.assign(s.characters.vlad,coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle'});
+ const seat=applyWorld(s,'vlad',{type:'coffeehouse_sit',table:'coffeehouse-company',sequence:s.world.sequence.vlad});assert.ok(seat.ok);s=seat.state;
+ const c={type:'coffeehouse_order',item:'cappuccino',confirmedPrice:260,sequence:s.world.sequence.vlad};
+ for(const bean of ['constructor','invalid',42])assert.equal(applyWorld(s,'vlad',{...c,bean}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{...c,item:'jasmine',confirmedPrice:240,bean:'brazil'}).ok,false);
+ const r=applyWorld(s,'vlad',{...c,bean:'ethiopia'});assert.ok(r.ok);assert.equal(r.state.money,s.money-260);assert.equal(r.state.coffeehouse!.seats.vlad!.orders[0].bean,'ethiopia');assert.ok(validCoffeehouse(r.state.coffeehouse));assert.equal(applyWorld(r.state,'vlad',{...c,bean:'ethiopia'}).ok,false);
+});
+test('coffeehouse pair dialogue requires two online residents, accepts one reply and expires on leaving',()=>{
+ let s=initialState();s.clock.minute=900;
+ for(const role of ['vlad','alina'] as const){s.world.places[role]='coffeehouse';Object.assign(s.characters[role],coffeehouseResidentSeat('coffeehouse-company',role).approach,{pose:'idle',social:40});const r=applyWorld(s,role,{type:'coffeehouse_sit',table:'coffeehouse-company',sequence:s.world.sequence[role]});assert.ok(r.ok);s=r.state;}
+ const q={type:'coffeehouse_pair_talk',topic:'coffeePairSlow',sequence:s.world.sequence.vlad};
+ assert.equal(applyWorld(s,'vlad',q,false).ok,false);
+ const before=bondFor(s).values.love,asked=applyWorld(s,'vlad',q,true);assert.ok(asked.ok);s=asked.state;const t=s.coffeehouse!.pairTalk!;assert.ok(coffeehousePairPending(s,t));assert.equal(bondFor(s).values.love,before);
+ const a={type:'coffeehouse_pair_answer',id:t.id,reply:0,sequence:s.world.sequence.alina};
+ assert.equal(applyWorld(s,'vlad',{...a,sequence:s.world.sequence.vlad},true).ok,false);assert.equal(applyWorld(s,'alina',a,false).ok,false);
+ const answer=applyWorld(s,'alina',a,true);assert.ok(answer.ok);s=answer.state;assert.equal(s.coffeehouse!.pairTalk!.reply,0);assert.ok(bondFor(s).values.love>before);assert.equal(s.characters.vlad.social,43);assert.equal(applyWorld(s,'alina',{...a,sequence:s.world.sequence.alina},true).ok,false);assert.ok(validCoffeehouse(s.coffeehouse));
+ const second=applyWorld(s,'vlad',{...q,sequence:s.world.sequence.vlad},true);assert.ok(second.ok);s=second.state;
+ const leave=applyWorld(s,'alina',{type:'coffeehouse_leave',sequence:s.world.sequence.alina},true);assert.ok(leave.ok);assert.equal(leave.state.coffeehouse!.pairTalk!.closed,'expired');assert.ok(validCoffeehouse(leave.state.coffeehouse));
+});

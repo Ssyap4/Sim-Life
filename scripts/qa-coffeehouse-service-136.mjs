@@ -31,7 +31,7 @@ const build=(scenario)=>{
 };
 try{
  for(const scenario of ['coffee','tea','pastry','tray','served','party']){
-  const dir=mkdtempSync(join(tmpdir(),'coffeehouse-service-'));let server,page;const errors=[];
+  const dir=mkdtempSync(join(tmpdir(),'coffeehouse-service-'));let server,page,partner;const errors=[];
   try{
    const s=build(scenario);for(const role of ['vlad','alina'])s.contactInbox.lastAt[role]=gameMinutes(s.clock);
    openServerFiles(dir).save(s);
@@ -39,18 +39,23 @@ try{
    page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
    await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role=vlad]').click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+   if(scenario==='party'){partner=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});partner.on('pageerror',e=>errors.push(e.message));await partner.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});await partner.locator('.enter-button:enabled').waitFor({timeout:90000});await partner.locator('[data-role=alina]').click();await partner.locator('.enter-button').click();await partner.locator('#auth').waitFor({state:'hidden',timeout:30000});}
    const expected=scenario==='coffee'?'extract':scenario==='tray'?'serve':scenario;
    await page.locator('#game-canvas').evaluate((e,v)=>e.dataset.wallView=v,['coffee','tea','pastry'].includes(scenario)?'coffeehouse-counter':'coffeehouse-table');
-   await page.waitForFunction(({scenario,expected})=>{const d=document.querySelector('#game-canvas').dataset,q=JSON.parse(d.coffeehouseBaristaQA??'null');if(!q?.ready||q.bones<10)return false;
+   try{await page.waitForFunction(({scenario,expected})=>{const d=document.querySelector('#game-canvas').dataset,q=JSON.parse(d.coffeehouseBaristaQA??'null');if(!q?.ready||q.bones<10)return false;
      if(scenario==='party'){const g=JSON.parse(d.guestQA??'[]');return g.length===4&&g.every(v=>v.loaded&&v.visible&&v.seated>.99);}
      if(scenario==='served')return q.tableServings===1;
      return q.phase===expected&&Number.isFinite(q.contact)&&(scenario!=='tray'||q.tray);
-   },{scenario,expected},{timeout:60000});
+   },{scenario,expected},{timeout:60000});}catch(e){console.log('COFFEEHOUSE_VISUAL_FAILURE',scenario,await page.locator('#game-canvas').evaluate(e=>({barista:e.dataset.coffeehouseBaristaQA,guests:e.dataset.guestQA,actors:e.dataset.yardQA})));await page.screenshot({path:join(out,'coffeehouse-failure-'+scenario+'.jpg'),type:'jpeg'});throw e;}
    for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
    const qa=await page.locator('#game-canvas').evaluate(e=>({barista:JSON.parse(e.dataset.coffeehouseBaristaQA??'null'),guests:JSON.parse(e.dataset.guestQA??'[]'),actors:JSON.parse(e.dataset.yardQA??'null')?.actors}));
    console.log('COFFEEHOUSE_SERVICE_'+scenario,JSON.stringify({barista:qa.barista,guests:qa.guests.map(g=>({contact:g.contact,visible:g.visible,seated:g.seated})),vlad:qa.actors?.vlad?.pose,alina:qa.actors?.alina?.pose}));
-   await page.screenshot({path:join(out,'coffeehouse-service-'+scenario+'.jpg'),type:'jpeg',quality:92});assert.deepEqual(errors,[]);
-  }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+   await page.screenshot({path:join(out,'coffeehouse-service-'+scenario+'.jpg'),type:'jpeg',quality:92});
+   if(partner){await partner.locator('#game-canvas').evaluate(e=>e.dataset.wallView='coffeehouse-table');await partner.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA??'[]');return q.length===4&&q.every(g=>g.loaded&&g.visible&&g.seated>.99);},undefined,{timeout:60000});
+    for(const p of [page,partner]){for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}const pt=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.coffeehouseTableScreen));await p.touchscreen.tap(...pt);await p.locator('#location-panel:not([hidden])').waitFor({timeout:15000});}
+    await page.locator('details[data-location-section="coffeehouse-pair-talk"] summary').click();await page.locator('[data-coffeehouse-pair-topic="coffeePairSlow"]').evaluate(e=>e.click());await partner.locator('[data-coffeehouse-pair-answer="0"]').waitFor({timeout:15000});await partner.screenshot({path:join(out,'coffeehouse-pair-question.jpg'),type:'jpeg',quality:92});await partner.locator('[data-coffeehouse-pair-answer="0"]').evaluate(e=>e.click());await page.waitForFunction(()=>document.querySelector('[data-location-section="coffeehouse-pair-talk"]')?.textContent.includes('Алина:'),undefined,{timeout:15000});assert.equal(openServerFiles(dir).load().coffeehouse.pairTalk.reply,0);await page.screenshot({path:join(out,'coffeehouse-pair-answer.jpg'),type:'jpeg',quality:92});}
+   assert.deepEqual(errors,[]);
+  }finally{await partner?.close();await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
  }
 }finally{await browser.close();}
 console.log('COFFEEHOUSE_REAL_BROWSER_SERVICE_OK');
