@@ -185,7 +185,7 @@ function buildPlan(contact:CloseContactId) {
   const kitchen=rooms.kitchen,ko=side<0?right:left,ki=side<0?rc:lc,ky=-ly;
   const length=contact==='alinaMom'?2.68:contact==='vityok'?1.84:2.28;
   const cabinet=item('kitchen-counter','kitchen','kitchen',ko+side*.42,front-1.83,length,.67,ky);
-  socket('cook-left',cabinet,-length*.24,.34,RESIDENTIAL_COUNTER_HEIGHT,['cook'], -length*.24,.83);
+  socket('cook-left',cabinet,-length*.24,.19,RESIDENTIAL_COUNTER_HEIGHT,['cook'], -length*.24,.72);
   socket('cook-right',cabinet,length*.24,.34,RESIDENTIAL_COUNTER_HEIGHT,['cook','coffee','tea'],length*.24,.83);
   item('kitchen-fridge','fridge','kitchen',ko+side*.42,kitchenSplit+.53,.60,.66,ky);
   const tableX=ki-side*.94,tableZ=front-1.67;

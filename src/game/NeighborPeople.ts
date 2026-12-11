@@ -4,7 +4,7 @@ import type {Actor} from './Actor';
 import type {GuestGreetingRun} from '../shared/guestGreeting128';
 import type {badmintonPlayer} from '../shared/badminton';
 import {CAFE_MENU,type CafeItem} from '../shared/locations';
-import {selectIndoorDish} from './MealArt';
+import {selectIndoorDish,type ServedDish} from './MealArt';
 import {LoungeHose} from './LoungeHose';
 import {LoungeSmoke,hookahPhase} from './LoungeSmoke';
 import {KITCHEN_WORK,LOUNGE_HOOKAH,HOME_PLACEMENTS} from '../shared/home';
@@ -203,7 +203,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{play?:{contact:CloseContactId;point:THREE.Vector3};catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean;group?:boolean;stroke?:number;bridgeBack?:number},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number;group?:boolean;table?:boolean},activityContact?:CloseContactId,reactionFor?:(id:CloseContactId)=>import('../shared/venueReactions132').VenueReaction|undefined):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{play?:{contact:CloseContactId;point:THREE.Vector3};catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean;group?:boolean;stroke?:number;bridgeBack?:number},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number;group?:boolean;table?:boolean},activityContact?:CloseContactId,reactionFor?:(id:CloseContactId)=>import('../shared/venueReactions132').VenueReaction|undefined,domestic?:{contact:CloseContactId;prepTarget?:THREE.Vector3;dish?:ServedDish}):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -219,7 +219,8 @@ export class NeighborPeople {
         const rig=entry.model;rig.root.visible=true;rig.root.rotation.z=0;rig.root.position.x=0;setFade(rig,1);rig.rightWrist.quaternion.identity();rig.leftElbow.children.find(c=>c.name==='WristL')?.quaternion.identity();
         const cafeItem=pose.seated>.99&&cafeOrder?.contact===visit.contact&&gameMinute>=cafeOrder.readyAt&&gameMinute<cafeOrder.until?cafeOrder.item:undefined;
         const drinking=pose.seated>.99&&(guestDrinking(visit,gameMinute)||!!cafeItem&&CAFE_MENU[cafeItem].group==='drinks');
-        const eating=pose.seated>.99&&(guestEating(visit,gameMinute)||!!cafeItem&&CAFE_MENU[cafeItem].group!=='drinks');
+        const homeDish=domestic?.contact===visit.contact?domestic.dish:undefined;
+        const eating=pose.seated>.99&&(guestEating(visit,gameMinute)||!!homeDish||!!cafeItem&&CAFE_MENU[cafeItem].group!=='drinks');
         const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
         const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
         const calling=!pose.moving&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
@@ -237,7 +238,7 @@ export class NeighborPeople {
           rig.rightElbow.rotation.x-=.28*vr.right;rig.leftElbow.rotation.x-=.28*vr.left;
           paintNeighborExpression(rig.face,0,THREE.MathUtils.clamp(.18+vr.smile,0,.78));
         }
-        if(eating&&cafeItem){let dish=rig.guestPlate.getObjectByName('cafeGuestDish') as THREE.Group|undefined;if(!dish){dish=new THREE.Group();dish.name='cafeGuestDish';dish.position.y=.035;rig.guestPlate.add(dish);}for(const child of rig.guestPlate.children)child.visible=child===dish||child===rig.guestPlate.children[0];if(dish.userData.item!==cafeItem){selectIndoorDish(dish,cafeItem);dish.scale.setScalar(.52);dish.userData.item=cafeItem;}}else for(const child of rig.guestPlate.children)child.visible=child.name!=='cafeGuestDish';
+        const servedDish=homeDish??cafeItem;if(eating&&servedDish){let dish=rig.guestPlate.getObjectByName('cafeGuestDish') as THREE.Group|undefined;if(!dish){dish=new THREE.Group();dish.name='cafeGuestDish';dish.position.y=.035;rig.guestPlate.add(dish);}for(const child of rig.guestPlate.children)child.visible=child===dish||child===rig.guestPlate.children[0];if(dish.userData.item!==servedDish){selectIndoorDish(dish,servedDish);dish.scale.setScalar(.52);dish.userData.item=servedDish;}}else for(const child of rig.guestPlate.children)child.visible=child.name!=='cafeGuestDish';
         const watching=pose.seated>.99&&!!visit.media&&guestStation(visit)==='sofa';if(watching){rig.head.rotation.y=0;rig.head.rotation.x=-.06;rig.torso.rotation.x=-.035;paintNeighborExpression(rig.face,0,.24+.14*Math.sin(gameMinute*.13+i));}entry.mounted.userData.guestWatching=watching;
         const playing=watching&&visit.media?.guest===visit.contact&&!!visit.media.game&&!drinking&&!eating;
         if(entry.pads)for(const p of Object.values(entry.pads))p.visible=false;
@@ -246,9 +247,9 @@ export class NeighborPeople {
         const sleeping=pose.sleeping??0;
         if(sleeping>0){rig.root.rotation.z=Math.PI/2*sleeping;rig.root.position.y=1.04*sleeping;rig.root.position.z=0;for(const arm of [rig.leftArm,rig.rightArm])arm.rotation.set(-.08,0,0);for(const elbow of [rig.leftElbow,rig.rightElbow])elbow.rotation.set(-.18,0,0);rig.head.rotation.set(0,0,0);paintNeighborExpression(rig.face,sleeping,.02);}
         entry.mounted.userData.guestSleeping=sleeping;
-        const k=visit.kitchen,preparing=!!k?.task&&!pose.moving&&pose.seated<.01&&gameMinute>=k.arriveAt&&gameMinute<k.returnAt;
+        const k=visit.kitchen,prepTarget=domestic?.contact===visit.contact?domestic.prepTarget:undefined,preparing=!pose.moving&&pose.seated<.01&&(!!prepTarget||!!k?.task&&gameMinute>=k.arriveAt&&gameMinute<k.returnAt);
         if(entry.prep){entry.prep.root.visible=false;entry.prep.spoon.visible=false;}
-        let prepGap:number|undefined;if(preparing){if(!entry.prep)entry.prep=this.makeGuestPrep(entry.mounted);entry.prep.root.visible=true;entry.prep.spoon.visible=true;prepGap=this.poseGuestPrep(rig,entry.prep,gameMinute/GAME_MINUTES_PER_REAL_SECOND);}
+        let prepGap:number|undefined;if(preparing){if(!entry.prep)entry.prep=this.makeGuestPrep(entry.mounted);entry.prep.root.visible=true;entry.prep.spoon.visible=true;prepGap=this.poseGuestPrep(rig,entry.prep,gameMinute/GAME_MINUTES_PER_REAL_SECOND,prepTarget);}
         entry.mounted.userData.guestPreparing=preparing;entry.mounted.userData.guestPrepGap=prepGap;
         const smoking=!!visit.hookah&&pose.seated>.99&&guestStation(visit)==='yardTable'&&!eating&&!drinking;let hookahGap:number|undefined;if(entry.hookah){entry.hookah.handle.visible=entry.hookah.hose.visible=entry.hookah.smoke.visible=false;}if(smoking&&visit.hookah){if(!entry.hookah)entry.hookah=this.makeGuestHookah(entry.mounted);hookahGap=this.poseGuestHookah(rig,entry.hookah,(gameMinute-visit.hookah.startedAt)/GAME_MINUTES_PER_REAL_SECOND,visit.slot);}
         entry.mounted.userData.guestHookah=smoking;entry.mounted.userData.guestHookahGap=hookahGap;
@@ -577,8 +578,8 @@ export class NeighborPeople {
     add(spoon,softCube,0x9a784f,[.026,.155,.023],[0,-.06,0]);add(spoon,orb,0x9a784f,[.023,.028,.012],[0,-.145,0]);
     return {root,spoon,food};
   }
-  private poseGuestPrep(rig:NeighborRig,art:NonNullable<Entry['prep']>,t:number){
-    const parent=rig.root.parent!,target=new THREE.Vector3().copy(KITCHEN_WORK.tidy.target);
+  private poseGuestPrep(rig:NeighborRig,art:NonNullable<Entry['prep']>,t:number,customTarget?:THREE.Vector3){
+    const parent=rig.root.parent!,target=customTarget?.clone()??new THREE.Vector3().copy(KITCHEN_WORK.tidy.target);
     const waist=new THREE.Vector3(0,rig.leftLeg.position.y-.061,0),lean=.28+.035*Math.sin(t*2.1);
     rig.torso.rotation.set(lean,0,0);rig.torso.position.copy(waist).sub(waist.clone().applyQuaternion(rig.torso.quaternion));rig.head.rotation.set(.16,0,.02*Math.sin(t));
     rig.root.updateWorldMatrix(true,true);

@@ -1,0 +1,44 @@
+name: Stage 135 NPC domestic visual QA
+on:
+  push:
+    branches: [feat/npc-life-135]
+    paths:
+      - 'src/shared/npcDomestic135.ts'
+      - 'src/shared/residentialLife134.ts'
+      - 'src/shared/residentialHomes.ts'
+      - 'src/game/NeighborPeople.ts'
+      - 'src/game/World.ts'
+      - 'scripts/qa-residential-134.mjs'
+      - '.github/workflows/qa-npc-domestic-135.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        contact: [alinaMom, vityok, kuzya, yura, vanya, alisa, ksyusha, sonya]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/qa-residential-134.mjs
+        env:
+          RES_CONTACTS: ${{ matrix.contact }}
+          RES_FRAMES: domestic
+          QA_OUT: /tmp/npc-domestic-135
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: npc-domestic-${{ matrix.contact }}
+          path: /tmp/npc-domestic-135
+          if-no-files-found: warn

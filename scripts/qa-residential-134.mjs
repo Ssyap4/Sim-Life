@@ -8,6 +8,7 @@ import WebSocket from 'ws';
 import * as THREE from 'three';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
+import {residentialDaySteps} from '../src/shared/residentialLife134.ts';
 import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {stationById,approachFor} from '../src/shared/locations.ts';
 import {RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace} from '../src/shared/residentialHomes.ts';
@@ -119,6 +120,24 @@ async function run(contact,n){
       peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
     }
     await go(gate,place);
+    if(frameMode==='domestic'){
+      let selected;
+      for(let day=1;day<=7&&!selected;day++){
+        const steps=residentialDaySteps(contact,day),index=steps.findIndex(s=>s.kind==='cook');
+        if(index>=0)selected={base:(day-1)*1440,cook:steps[index],meal:steps[index+1]};
+      }
+      assert.ok(selected,'missing domestic cooking slot');
+      const cookMinute=selected.base+selected.cook.minute+20;
+      await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},cookMinute);
+      await until('owner prepares real food at counter',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.kind==='cook'&&p.actors?.some(a=>a.loaded&&a.preparing&&a.prepGap<.15);},undefined,30000);
+      await frame('domestic-cooking','kitchen',720);
+      const mealMinute=selected.base+selected.meal.minute+18;
+      await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},mealMinute);
+      await until('owner eats at dining table',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.kind==='meal'&&p.actors?.some(a=>a.loaded&&a.eating&&a.plateVisible&&a.seated===1);},undefined,30000);
+      await frame('domestic-meal','dining',720);
+      checks.push({contact,domestic:true,recipe:selected.meal.recipe});
+      return;
+    }
     if(frameMode==='dining'){
       await frame('dining','dining');
       return;
