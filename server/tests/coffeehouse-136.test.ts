@@ -114,3 +114,20 @@ test('coffeehouse supports planned and direct invitations with unique contact te
  assert.equal(meeting.state.coffeehouse!.guests[0].contact,'vanya');assert.ok(validCoffeehouse(meeting.state.coffeehouse));
  assert.ok(coffeehouseInviteDenial(meeting.state,'vlad','vanya'));
 });
+
+import {coffeehouseStaffPlan,coffeehouseStaffFrame,COFFEEHOUSE_BARISTA_BASE} from '../../src/shared/coffeehouseStaff136';
+import {segmentIsClear} from '../../src/game/navigation';
+test('every one of 130 menu and table combinations has a collision-free staff round trip',()=>{
+ for(const id of [...Object.keys(COFFEEHOUSE_COFFEE),...Object.keys(COFFEEHOUSE_TEA),...Object.keys(COFFEEHOUSE_DESSERTS)])for(const table of COFFEEHOUSE_TABLE_IDS){
+  assert.ok(isCoffeehouseItem(id));const p=coffeehouseStaffPlan(id,table);assert.ok(p,id+' '+table);
+  assert.ok(p.ready<p.duration);
+  for(const [i,s] of p.steps.entries()){
+   assert.equal(s.start,i?p.steps[i-1].end:0);
+   assert.ok(s.end>s.start);
+   for(const [j,end] of s.route.path.entries())assert.ok(segmentIsClear(s.route.path[j-1]??s.route.from,end,COFFEEHOUSE_OBSTACLES,COFFEEHOUSE_FLOOR),JSON.stringify({id,table,s,end}));
+   const f=coffeehouseStaffFrame(p,(s.start+s.end)/2);assert.ok(pointIsClear(f.position,COFFEEHOUSE_OBSTACLES,COFFEEHOUSE_FLOOR));
+  }
+  assert.deepEqual(coffeehouseStaffFrame(p,p.duration).position,COFFEEHOUSE_BARISTA_BASE);
+  assert.equal(coffeehouseStaffFrame(p,p.ready-.5).phase,'serve');
+ }
+});

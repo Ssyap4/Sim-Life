@@ -4,6 +4,7 @@ import {initialState} from '../../src/shared/protocol';
 import {CLOSE_CONTACT_IDS,contactProfile} from '../../src/shared/closeContacts125';
 import {CONTACT_INVITATIONS,proposeContactInvitation,invitationText,INVITATION_MINUTES,type InvitationPlace} from '../../src/shared/contactInvitations128';
 import {advanceContactInbox,applyIncomingContact,validContactInbox} from '../../src/shared/contactInbox125';
+import {applyCoffeehouse,coffeehouseResidentSeat,validCoffeehouse} from '../../src/shared/coffeehouseService136';
 import {applyPub,pubResidentSeat,validPub} from '../../src/shared/pubService129';
 import {applyGuestVisit} from '../../src/shared/guestVisits125';
 import {gameMinutes,clockAt} from '../../src/shared/life';
@@ -14,6 +15,7 @@ import {tmpdir} from 'node:os';
 function offered(id:typeof CLOSE_CONTACT_IDS[number],place:InvitationPlace='home'){
  const role=contactProfile(id).circle;let s=initialState();s.clock.minute=place==='pub'?900:600;s.world.places[role]=place;
  if(place==='pub'){Object.assign(s.characters[role],pubResidentSeat('pub-company-left',role).approach,{pose:'idle'});const r=applyPub(s,role,{type:'pub_sit',table:'pub-company-left',sequence:s.world.sequence[role]});assert.ok(r.ok);s=r.state;}
+ if(place==='coffeehouse'){Object.assign(s.characters[role],coffeehouseResidentSeat('coffeehouse-company',role).approach,{pose:'idle'});const r=applyCoffeehouse(s,role,{type:'coffeehouse_sit',table:'coffeehouse-company',sequence:s.world.sequence[role]});assert.ok(r.ok);s=r.state;}
  const invitation=proposeContactInvitation(s,role,id,);assert.ok(invitation,id+' '+place);
  s.contactInbox!.items[role].push({id:1,at:gameMinutes(s.clock),contact:id,channel:'sms',scenario:0,status:'new',invitation});s.contactInbox!.nextId=2;return {s,role};
 }
@@ -25,8 +27,8 @@ test('all authored invitations use real visit or outing routes, no money or need
   assert.equal(applyIncomingContact(s,other,answer).ok,false);
   const r=applyIncomingContact(s,role,answer);assert.ok(r.ok,id+' '+place);
   assert.equal(r.state.contactInbox!.items[role][0].invitation!.status,'accepted');
-  if(place==='home')assert.equal(r.state.guestVisits!.items[0].contact,id);else if(place==='pub'){assert.equal(r.state.pub!.guests![0].contact,id);assert.ok(validPub(r.state.pub));}else assert.equal(r.state.guestVisits!.outing!.contact,id);
-  assert.equal(r.state.money,s.money);assert.deepEqual(r.state.characters,s.characters);assert.deepEqual(r.state.closeContacts,s.closeContacts);assert.deepEqual(r.state.relationship,s.relationship);if(place==='pub'){const expected=structuredClone(s.world);expected.sequence[role]++;assert.deepEqual(r.state.world,expected);}else assert.deepEqual(r.state.world,s.world);
+  if(place==='home')assert.equal(r.state.guestVisits!.items[0].contact,id);else if(place==='pub'){assert.equal(r.state.pub!.guests![0].contact,id);assert.ok(validPub(r.state.pub));}else if(place==='coffeehouse'){assert.equal(r.state.coffeehouse!.guests[0].contact,id);assert.ok(validCoffeehouse(r.state.coffeehouse));}else assert.equal(r.state.guestVisits!.outing!.contact,id);
+  assert.equal(r.state.money,s.money);assert.deepEqual(r.state.characters,s.characters);assert.deepEqual(r.state.closeContacts,s.closeContacts);assert.deepEqual(r.state.relationship,s.relationship);if(place==='pub'||place==='coffeehouse'){const expected=structuredClone(s.world);expected.sequence[role]++;assert.deepEqual(r.state.world,expected);}else assert.deepEqual(r.state.world,s.world);
   assert.ok(validContactInbox(r.state.contactInbox));assert.equal(applyIncomingContact(r.state,role,answer).ok,false);
  }
 });

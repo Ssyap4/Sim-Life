@@ -6,6 +6,7 @@ import {addLedger} from './economy';
 import {COFFEE_CUPS_PER_DAY,coffeeCupsToday} from './coffee';
 import {contactProfile,isCloseContactId,residentialHomeOccupied,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {npcSocialWorkOffer} from './npcWork135';
+import {coffeehouseStaffPlan} from './coffeehouseStaff136';
 import {coffeehouseTopic} from './coffeehouseTopics136';
 import {groupTopic} from './contactGroup128';
 import {planWalk,sampleWalk,type WalkRoute} from '../game/navigation';
@@ -49,8 +50,9 @@ export function coffeehouseOrderDenial(s:GameState,role:CharacterId,id:Coffeehou
  if(contact!==undefined&&(!guest||guest.order))return 'Друг ещё не пришёл или уже заказал';
  if(contact===undefined&&v.orders.length>=4)return 'Сначала закончите заказ';
  if(s.money<item.price)return 'Недостаточно денег';
- const now=atTime(s),start=Math.max(now,...coffeehouseOrders(s).map(j=>j.order.readyAt));
- if(start+item.prep+4+item.minutes>Math.min(endOfDay(now),guest?.endAt??Infinity))return 'Не хватит времени до завершения встречи';
+ const plan=coffeehouseStaffPlan(id,v.table);if(!plan)return 'Нет маршрута обслуживания';
+ const now=atTime(s),start=Math.max(now,...coffeehouseOrders(s).map(j=>j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0)));
+ if(start+plan.ready+item.minutes>Math.min(endOfDay(now),guest?.endAt??Infinity))return 'Не хватит времени до завершения встречи';
 }
 export function clearCoffeehouseSeat(s:GameState,role:CharacterId){if(s.coffeehouse){delete s.coffeehouse.seats[role];s.coffeehouse.guests=s.coffeehouse.guests.filter(g=>g.host!==role);}}
 export function applyCoffeehouse(source:GameState,role:CharacterId,c:Record<string,unknown>){
@@ -85,7 +87,8 @@ export function applyCoffeehouse(source:GameState,role:CharacterId,c:Record<stri
   const item=coffeehouseItem(c.item)!;if(c.confirmedPrice!==item.price)return fail('Подтвердите стоимость');
   const contact=c.contact as CloseContactId|undefined,denial=coffeehouseOrderDenial(s,role,c.item,contact);if(denial)return fail(denial);
   if(p.nextId>=Number.MAX_SAFE_INTEGER)return fail('Не удалось создать заказ');
-  const prepAt=Math.max(at,...coffeehouseOrders(s).map(j=>j.order.readyAt)),order={id:p.nextId++,item:c.item,prepAt,readyAt:prepAt+item.prep+4};
+  const plan=coffeehouseStaffPlan(c.item,v.table)!;
+  const prepAt=Math.max(at,...coffeehouseOrders(s).map(j=>j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0))),order={id:p.nextId++,item:c.item,prepAt,readyAt:prepAt+plan.ready};
   if(contact){const g=p.guests.find(g=>g.contact===contact)!;g.order={...order,startedAt:order.readyAt,until:order.readyAt+item.minutes};}else v.orders.push(order);
   s.money-=item.price;addLedger(s,role,'expense','services',item.price,'Зёрна и уют · '+item.name);message='Бариста принял заказ';
  }else if(c.type==='coffeehouse_consume'){
@@ -119,9 +122,9 @@ const integer=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger
 export function validCoffeehouse(value:unknown):value is CoffeehouseState{
  if(!obj(value)||!integer(value.nextId)||value.nextId<1||!obj(value.seats)||!Array.isArray(value.guests)||value.guests.length>4)return false;
  const seen=new Set<number>(),seats=new Set<string>(),contacts=new Set<string>();
- const validOrder=(o:unknown)=>{if(!obj(o)||!integer(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||!isCoffeehouseItem(o.item)||!integer(o.prepAt)||o.readyAt!==o.prepAt+coffeehouseItem(o.item)!.prep+4)return false;seen.add(o.id);return o.startedAt===undefined?o.until===undefined:integer(o.startedAt)&&o.startedAt>=(o.readyAt as number)&&o.until===o.startedAt+coffeehouseItem(o.item)!.minutes;};
- for(const [role,v] of Object.entries(value.seats)){if(!coffeehouseRoles.includes(role as CharacterId)||!obj(v)||!isCoffeehouseTable(v.table)||v.seat!==coffeehouseResidentSeat(v.table,role as CharacterId).index||!Array.isArray(v.orders)||v.orders.length>4||!v.orders.every(validOrder)||v.orders.filter(o=>o.startedAt!==undefined).length>1)return false;const key=v.table+':'+v.seat;if(seats.has(key))return false;seats.add(key);}
- for(const g of value.guests){if(!obj(g)||!isCloseContactId(g.contact)||contacts.has(g.contact)||!coffeehouseRoles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isCoffeehouseTable(g.table)||!integer(g.seat)||g.seat>=COFFEEHOUSE_TABLES[g.table].capacity||!integer(g.startAt)||!integer(g.arriveAt)||g.arriveAt<g.startAt||!integer(g.endAt)||g.endAt<=g.arriveAt||!obj(g.route)||!Array.isArray(g.route.path)||!obj(g.route.from)||g.route.path.length>128||![g.route.from,...g.route.path].every(p=>obj(p)&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.z==='number'&&Number.isFinite(p.z))||g.order!==undefined&&!validOrder(g.order))return false;const key=g.table+':'+g.seat;if(seats.has(key))return false;seats.add(key);contacts.add(g.contact);}
+ const validOrder=(o:unknown,table:CoffeehouseTableId)=>{if(!obj(o)||!integer(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||!isCoffeehouseItem(o.item)||!integer(o.prepAt)||o.readyAt!==o.prepAt+(coffeehouseStaffPlan(o.item,table)?.ready??-1))return false;seen.add(o.id);return o.startedAt===undefined?o.until===undefined:integer(o.startedAt)&&o.startedAt>=(o.readyAt as number)&&o.until===o.startedAt+coffeehouseItem(o.item)!.minutes;};
+ for(const [role,v] of Object.entries(value.seats)){if(!coffeehouseRoles.includes(role as CharacterId)||!obj(v)||!isCoffeehouseTable(v.table)||v.seat!==coffeehouseResidentSeat(v.table,role as CharacterId).index||!Array.isArray(v.orders)||v.orders.length>4||!v.orders.every(o=>validOrder(o,v.table as CoffeehouseTableId))||v.orders.filter(o=>o.startedAt!==undefined).length>1)return false;const key=v.table+':'+v.seat;if(seats.has(key))return false;seats.add(key);}
+ for(const g of value.guests){if(!obj(g)||!isCloseContactId(g.contact)||contacts.has(g.contact)||!coffeehouseRoles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isCoffeehouseTable(g.table)||!integer(g.seat)||g.seat>=COFFEEHOUSE_TABLES[g.table].capacity||!integer(g.startAt)||!integer(g.arriveAt)||g.arriveAt<g.startAt||!integer(g.endAt)||g.endAt<=g.arriveAt||!obj(g.route)||!Array.isArray(g.route.path)||!obj(g.route.from)||g.route.path.length>128||![g.route.from,...g.route.path].every(p=>obj(p)&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.z==='number'&&Number.isFinite(p.z))||g.order!==undefined&&!validOrder(g.order,g.table as CoffeehouseTableId))return false;const key=g.table+':'+g.seat;if(seats.has(key))return false;seats.add(key);contacts.add(g.contact);}
  if(value.lastTalk!==undefined){const t=value.lastTalk;if(!obj(t)||!integer(t.at)||!isCoffeehouseTable(t.table)||typeof t.question!=='string'||t.question.length>300||!Array.isArray(t.replies)||t.replies.length>4||!t.replies.every(r=>obj(r)&&isCloseContactId(r.contact)&&typeof r.text==='string'&&r.text.length<=500))return false;}
  return true;
 }

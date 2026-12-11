@@ -78,3 +78,13 @@ export function buildCoffeehouseStation(station:Station,r:LocationResources){
  }
  batchRigidParts(g);g.traverse(o=>{if(o instanceof THREE.Mesh)o.userData.station=station.id;});return g;
 }
+
+/** The cutaway entrance is deliberately low-profile: no freestanding wall in the camera view. */
+export function buildCoffeehouseExit(station:Station,r:LocationResources){
+ const g=new THREE.Group();g.name=station.id;g.position.set(station.center.x,0,station.center.z);g.userData.station=station.id;
+ part(g,[1.34,.045,.58],[0,.028,-.19],0xb29b80,softCube,'fabric');
+ for(const x of [-.50,.50])part(g,[.10,.08,.56],[x,.045,-.19],0xdac6a9,softCube,'wood');
+ const sign=new THREE.Group();sign.position.set(0,.055,-.19);sign.rotation.x=-Math.PI/2;g.add(sign);
+ lettering(sign,r,[0,0,.002],1.0,.38,'ВЫХОД',['#b29b80','#f8ecdc']);
+ g.traverse(o=>{if(o instanceof THREE.Mesh)o.userData.station=station.id;});return g;
+}
