@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
+import {INCOMING_CONTACTS} from '../src/shared/contactInbox125.ts';
 import {advanceLifeStoryBook,applyLifeStoryAnswer} from '../src/shared/lifeStoryBook138.ts';
 import {clockAt,gameMinutes} from '../src/shared/life.ts';
 import {openServerFiles} from '../server/storage.ts';
@@ -18,7 +19,7 @@ try{
   try{
    let s=initialState();s.autonomy={vlad:'off',alina:'off'};s.money=100000;
    const at=gameMinutes(s.clock);advanceLifeStoryBook(s);
-   if(role==='alina'){s.clock=clockAt(at+1440);advanceLifeStoryBook(s);}
+   if(role==='alina'){s.clock=clockAt(at+1440);advanceLifeStoryBook(s);s.contactInbox.items.alina.push({id:1,at:gameMinutes(s.clock),contact:id,channel:'sms',scenario:INCOMING_CONTACTS[id].length,status:'new'});s.contactInbox.nextId=2;}
    const files=openServerFiles(dir);files.save(s);
    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
    page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -39,6 +40,20 @@ try{
    await page.locator('[data-contact-channel=call]').click();
    const reopened=page.locator('[data-life-story]');if(!await reopened.locator('.contact-bubble.mine').isVisible())await reopened.locator('summary').click();
    assert.equal(await reopened.locator('.contact-bubble.mine').count(),1);
+   if(role==='alina'){
+    await page.locator('[data-contact-channel=sms]').click();
+    const incoming=page.locator('[data-incoming-contact]');
+    assert.equal(await incoming.locator('[data-contact-reply]').count(),6);
+    await incoming.locator('[data-contact-reply="4"]').scrollIntoViewIfNeeded();
+    await check();await page.screenshot({path:join(out,'alina-incoming-choices.png')});
+    await incoming.locator('[data-contact-reply="4"]').click();
+    const cont=page.locator('[data-contact-continue]');
+    await cont.last().waitFor();assert.equal(await cont.count(),6);
+    await cont.last().scrollIntoViewIfNeeded();await check();await page.screenshot({path:join(out,'alina-incoming-followups.png')});
+    await cont.last().click();await cont.last().waitFor({state:'hidden'});
+    assert.equal(files.load().contactInbox.items.alina[0].choice,4);
+    assert.equal(files.load().contactInbox.items.alina[0].continuation,5);
+   }
    console.log('PASS',role,width,height,'six choices, persisted sixth answer, same history in call');
   }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
  }

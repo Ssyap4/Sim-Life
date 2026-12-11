@@ -38,7 +38,7 @@ import {outgoingFollowups} from './shared/contactFollowups128';
 import {contactLifeStories} from './shared/lifeStoryBook138';
 import {topicsForContact,contactHistory,pendingOutgoingFollowup,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
-import {contactInbox,incomingContent,continuationContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
+import {contactInbox,incomingContent,continuationContent,canContinueIncoming,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
 import {clockAt,clockLabel,timeLabel,gameMinutes} from './shared/life';
 import {guestDogBathReady,guestDogFeedReady,guestAwayFromSeat,guestDogCareReady,guestDogTreatReady,guestDogAtMom,guestDogCalling,guestVisits,guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices,guestCanExtend,guestExtendUntil,guestStation,GUEST_DRINK_LIMIT,type GuestStation,type GuestVisitCommand} from './shared/guestVisits125';
 
@@ -141,7 +141,23 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     if(table)row.append(button('Подойти к столику',()=>walkToTownTable?.(table)));
     presence.append(row);
    }
-   panel.append(header,bondCard,presence);if(!residentialHere)panel.append(guestCard);
+   panel.append(header);
+   const stories=channel==='sms'||channel==='call'?contactLifeStories(s,role,id):[];
+   for(const story of stories){
+    const card=el('details','','contact-reply-card');card.dataset.lifeStory=story.id;
+    card.append(el('summary',story.finished?'Прошлая история':story.node?'Что нового · продолжить разговор':'Ждём новостей'));
+    for(const turn of story.history){
+     card.append(el('small',clockLabel(clockAt(turn.at)),'contact-time'),el('div',turn.text,'contact-bubble theirs'));
+     if(turn.answer&&turn.reply)card.append(el('div',turn.answer,'contact-bubble mine'),el('div',turn.reply,'contact-bubble theirs'));
+     else card.append(el('small','Самостоятельное решение','contact-subtitle'),el('div',turn.reply??'','contact-bubble theirs'));
+    }
+    if(story.node&&story.nodeId!==null){
+     const nodeId=story.nodeId;card.append(el('div',story.node.text,'contact-bubble theirs'));
+     story.node.choices.forEach((choice,i)=>{const b=button(choice.label,()=>send({type:'contact_story_answer',id:story.id,node:nodeId,choice:i}));b.dataset.lifeStoryChoice=String(i);card.append(b);});
+    }else if(story.waiting)card.append(el('small','Друг расскажет, когда появятся новости.','contact-subtitle'));
+    panel.append(card);
+   }
+   panel.append(bondCard,presence);if(!residentialHere)panel.append(guestCard);
    const idea=guestIdea(s,role,id);
    if(!residentialHere&&idea&&!dismissedIdeas.has(idea.key)){
     const card=el('section','','contact-reply-card');card.dataset.guestIdea=idea.kind;card.append(el('strong',p.name+' предлагает'),el('p',idea.text));
@@ -201,31 +217,17 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    history.setAttribute('role','log');
    const entries=contactHistory(s,role,id).filter(e=>e.channel===channel).slice(-20);
    const received=inbox.filter(e=>e.contact===id&&e.channel===channel).slice(-12);
-   if(!entries.length&&!received.length)history.append(el('p',channel==='sms'?'Начни переписку с выбранной темы.':'Выбери тему разговора.','contact-subtitle'));
+   if(!entries.length&&!received.length&&!stories.length)history.append(el('p',channel==='sms'?'Начни переписку с выбранной темы.':'Выбери тему разговора.','contact-subtitle'));
    const pending=received.find(e=>e.invitation?.townVisitStart===undefined&&(e.status==='new'||e.status==='read'||e.status==='missed'));
    const lastReceived=received.at(-1);
-   const continued=!pending&&lastReceived?.status==='answered'&&lastReceived.choice!==2&&lastReceived.continuation===undefined?lastReceived:undefined;
+   const continued=!pending&&lastReceived&&canContinueIncoming(lastReceived)?lastReceived:undefined;
    const timeline=[...entries.map(e=>({at:e.at,kind:'out' as const,e})),...received.map(e=>({at:e.at,kind:'in' as const,e}))].sort((a,b)=>Number(a.kind==='in'&&a.e.id===pending?.id)-Number(b.kind==='in'&&b.e.id===pending?.id)||a.at-b.at);
    for(const item of timeline){const e=item.e;if(item.kind==='out'){const out=item.e;history.append(el('div',out.question,'contact-bubble mine'));if(out.group){history.append(el('div',contactProfile(out.contact).name+': '+out.reply,'contact-bubble theirs'),el('div',contactProfile(out.group.other).name+': '+out.group.reply,'contact-bubble theirs'));}else history.append(el('div',out.reply,'contact-bubble theirs'));if(out.followup)history.append(el('div',out.followup.question,'contact-bubble mine'),el('div',out.followup.reply,'contact-bubble theirs'));history.append(el('small',clockLabel(clockAt(out.at)),'contact-time'));continue;}
     const incoming=item.e,prompt=incomingContent(incoming);history.append(el('div',incoming.invitation?.townVisitStart!==undefined?invitationText(incoming.contact,incoming.invitation):prompt.text,'contact-bubble theirs'),el('small',clockLabel(clockAt(e.at))+(incoming.status==='missed'?' · Пропущен':incoming.status==='new'?' · Новое':''),'contact-time'));
     if(incoming.status==='answered'&&incoming.choice!==undefined){const branch=prompt.branches[incoming.choice];history.append(el('div',branch[0],'contact-bubble mine'),el('div',branch[1],'contact-bubble theirs'));if(incoming.continuation!==undefined){const c=continuationContent(incoming)[incoming.continuation];history.append(el('div',c[0],'contact-bubble mine'),el('div',c[1],'contact-bubble theirs'));}}
     else if(incoming.status==='declined')history.append(el('small','Разговор завершён','contact-time'));
    }
-   panel.append(history);
-   if(channel==='sms'||channel==='call')for(const story of contactLifeStories(s,role,id)){
-    const card=el('details','','contact-reply-card');card.dataset.lifeStory=story.id;
-    card.append(el('summary',story.finished?'Прошлая история':story.node?'Что нового · продолжить разговор':'Ждём новостей'));
-    for(const turn of story.history){
-     card.append(el('small',clockLabel(clockAt(turn.at)),'contact-time'),el('div',turn.text,'contact-bubble theirs'));
-     if(turn.answer&&turn.reply)card.append(el('div',turn.answer,'contact-bubble mine'),el('div',turn.reply,'contact-bubble theirs'));
-     else card.append(el('small','Решил(а) самостоятельно','contact-subtitle'));
-    }
-    if(story.node&&story.nodeId!==null){
-     const nodeId=story.nodeId;card.append(el('div',story.node.text,'contact-bubble theirs'));
-     story.node.choices.forEach((choice,i)=>{const b=button(choice.label,()=>send({type:'contact_story_answer',id:story.id,node:nodeId,choice:i}));b.dataset.lifeStoryChoice=String(i);card.append(b);});
-    }else if(story.waiting)card.append(el('small','Друг расскажет, когда появятся новости.','contact-subtitle'));
-    panel.append(card);
-   }
+   if(entries.length||received.length||!stories.length)panel.append(history);
    const offer=received.filter(e=>e.invitation).at(-1);
    if(offer?.invitation){const i=offer.invitation,at=gameMinutes(s.clock),card=el('section','','contact-reply-card');card.dataset.contactInvitation=String(offer.id);card.append(el('strong','Предложение встретиться'),el('p',invitationText(id,i)));
     if(i.status==='offered'&&at<i.expiresAt){const reason=invitationDenial(s,role,id,i.place,i.planned,i.townVisitStart);card.append(el('small','Ответ до '+timeLabel(clockAt(i.expiresAt))+' · без автоматических покупок','contact-subtitle'));const accept=button(i.townVisitStart!==undefined?'Хорошо, подойду':i.planned?'Да, через час':i.place==='home'?'Да, приезжай':i.place==='pub'?'Присоединяйся к столу':'Договорились, встречаемся',()=>send({type:'contact_invitation_answer',id:offer.id,accept:true}));accept.dataset.invitationAccept='';accept.disabled=!!reason;card.append(accept,button('В другой раз',()=>send({type:'contact_invitation_answer',id:offer.id,accept:false})));if(reason)card.append(el('small',reason,'contact-subtitle'));}

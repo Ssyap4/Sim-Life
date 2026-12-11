@@ -58,7 +58,7 @@ export function contactLifeStories(s:GameState,role:CharacterId,id:CloseContactI
   const d=definition(r.story);
   if(!d||d.contact!==id||r.owner!==role)return [];
   const node=r.node!==null&&at>=r.readyAt&&at<r.readyAt+d.nodes[r.node].timeout?d.nodes[r.node]:undefined;
-  const history=r.history.map(t=>({at:t.at,text:d.nodes[t.node].text,answer:t.actor==='player'?d.nodes[t.node].choices[t.choice].label:undefined,reply:t.actor==='player'?d.nodes[t.node].choices[t.choice].reply:undefined}));
+  const history=r.history.map(t=>({at:t.at,text:d.nodes[t.node].text,answer:t.actor==='player'?d.nodes[t.node].choices[t.choice].label:undefined,reply:d.nodes[t.node].choices[t.choice].reply}));
   return [{id:r.id,nodeId:r.node,node,history,finished:r.node===null,waiting:r.node!==null&&!node}];
  });
 }
