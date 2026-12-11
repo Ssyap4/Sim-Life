@@ -1,0 +1,42 @@
+name: Stage 134 sealed release candidate
+on:
+  push:
+    branches: [feat/residential-homes-134]
+    paths: ['.github/workflows/package-release-134.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify tested gameplay and allowed changes
+        run: |
+          git fetch --no-tags --depth=1 origin 7d883692006b42e7410f68c281c28ec14ec0a7df
+          git diff --name-only 7d883692006b42e7410f68c281c28ec14ec0a7df HEAD
+          test -z "$(git diff --name-only 7d883692006b42e7410f68c281c28ec14ec0a7df HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/134-residential-homes.md|.github/workflows/package-release-134.yml|.github/workflows/qa-residential-134.yml|scripts/qa-residential-134.mjs)$' || true)"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - name: Seal public artifact
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          mkdir -p /tmp/stage134-release
+          (cd dist && zip -q -r /tmp/stage134-release/public.zip .)
+          cd /tmp/stage134-release
+          sha256sum public.zip > public.sha256
+          cat public.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage134-public-sealed
+          path: /tmp/stage134-release/
+          if-no-files-found: error
+          retention-days: 7
