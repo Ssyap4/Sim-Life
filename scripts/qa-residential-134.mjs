@@ -177,7 +177,11 @@ async function run(contact,n){
     await page.screenshot({path:join(out,contact+'-visitor-dialogue.jpg'),type:'jpeg',quality:81});
     await page.locator('[data-phone-close]').click();
     await page.locator('[data-phone-close]').waitFor({state:'hidden'});
-    await page.evaluate(taskId=>window.__resSocket.send(JSON.stringify({type:'cancel_task',taskId})),seatTask);
+    await page.locator('[data-rest-drink-choice]').selectOption('tea');
+    await page.locator('[data-rest-drink-order]').click();
+    await until('visitor drink started',id=>window.__resPackets.some(p=>p.type==='resort_rest_drink'&&p.taskId===id&&p.drink==='tea'&&p.remainingMs>0),seatTask);
+    await frame('visitor-tea','owner-close',1115);
+    await page.locator('[data-social-finish]').click();
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
     await frame('visitor-standing','owner-close',1115);
 

@@ -4,6 +4,11 @@ import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {residentialPlan,residentialPlace,residentialSpawn,residentialVisitorSeats,residentialRoute,type ResidentialPlan} from './residentialHomes';
 import {sampleWalk,segmentIsClear,type WalkRoute} from '../game/navigation';
 
+// A visit is hospitality, not a restaurant purchase. No household money is charged.
+export const RESIDENTIAL_DRINKS={water:{name:'Вода',price:0,seconds:30,energy:0,comfort:3,mood:1},tea:{name:'Чай',price:0,seconds:45,energy:2,comfort:5,mood:3},coffee:{name:'Кофе',price:0,seconds:50,energy:8,comfort:3,mood:3}} as const;
+export type ResidentialDrink=keyof typeof RESIDENTIAL_DRINKS;
+export const isResidentialDrink=(v:unknown):v is ResidentialDrink=>typeof v==='string'&&Object.hasOwn(RESIDENTIAL_DRINKS,v);
+
 type RoutineKind='sleep'|'work'|'away'|'meal'|'studio'|'rest'|'yard';
 type Step={minute:number;kind:RoutineKind;socket?:string};
 const step=(hour:number,kind:RoutineKind,socket?:string):Step=>({minute:Math.round(hour*60),kind,socket});

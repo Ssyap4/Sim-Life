@@ -21,6 +21,7 @@ on:
       - 'src/game/NeighborhoodArt.ts'
       - 'src/game/World.ts'
       - 'src/locationUI.ts'
+      - 'src/main.ts'
       - 'server/tests/residential-134.test.ts'
       - 'scripts/qa-residential-134.mjs'
       - '.github/workflows/qa-residential-134.yml'
