@@ -147,3 +147,24 @@ test('friends stand up, walk out and release the seat after departure',()=>{
  assert.ok(coffeehouseInviteDenial(s,'vlad','vanya'));
  s.clock=clockAt(g.arriveAt);advanceCoffeehouse(s,['vlad']);assert.equal(s.coffeehouse!.guests.length,0);
 });
+
+import * as THREE from 'three';
+import {createLocation} from '../../src/game/LocationScene';
+import {coffeehouseContextPoint,COFFEEHOUSE_CONTEXT_SCALE} from '../../src/game/CoffeehouseSurroundings136';
+import {DISTRICT_POND} from '../../src/shared/district';
+test('coffeehouse has its own exterior with real pond, walk and clear unpainted windows',()=>{
+ const scene=createLocation('coffeehouse');
+ try{
+  const context=scene.root.getObjectByName('Townscape 131 · decorative context')!;
+  assert.ok(context);assert.equal(context.userData.style,'coffeehouse-pond');
+  assert.ok(context.getObjectByName('Garden pond'));
+  assert.ok(context.getObjectByName('District pond walking loop'));
+  assert.ok(context.getObjectByName('ДомСтрой'));
+  const p=coffeehouseContextPoint(DISTRICT_POND.x,DISTRICT_POND.z);
+  assert.deepEqual({x:context.userData.pond.x,z:context.userData.pond.z},p);
+  assert.ok(p.x+DISTRICT_POND.radiusZ*COFFEEHOUSE_CONTEXT_SCALE<COFFEEHOUSE_FLOOR.minX);
+  assert.equal(scene.stations.has('Garden pond'),false);
+  let glass=0;scene.root.traverse(o=>{if(o.name==='Coffeehouse transparent window'&&o instanceof THREE.Mesh){const m=o.material as THREE.MeshStandardMaterial;assert.ok(m.transparent&&m.opacity<.2&&!m.map&&!m.depthWrite);glass++;}});
+  assert.equal(glass,3);scene.setNight(true);scene.animate?.(1);scene.setNight(false);
+ }finally{scene.dispose();}
+});

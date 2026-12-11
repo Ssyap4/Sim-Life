@@ -25,14 +25,22 @@ export function buildCoffeehouseInterior(g:THREE.Group,r:LocationResources){
  part(g,[9.8,.07,8.8],[0,-.035,0],oak);
  atlas(g,r,9.8,8.8,[0,.004,0],c=>{c.fillStyle='#b49a7b';c.fillRect(0,0,1024,512);for(let j=0;j<20;j++)for(let i=-1;i<7;i++){const x=i*176+(j%3)*58,y=j*26;c.fillStyle=['#c09b73','#c9a67d','#b78d65','#d1ad86','#c49b71'][(i+j*3+9)%5];c.fillRect(x+1,y+1,174,24);c.strokeStyle='#76533b24';for(let k=0;k<4;k++){c.beginPath();c.moveTo(x+3,y+4+k*5);c.bezierCurveTo(x+50,y+2+k*5,x+125,y+7+k*5,x+171,y+4+k*5);c.stroke();}}},true);
  part(g,[9.98,2.95,.18],[0,1.475,-4.47],cream);
- part(g,[.18,2.95,8.92],[-4.97,1.475,0],cream);
+ // True wall apertures and untextured transparent glass.
+ const windowZ=[-2.25,.25,2.75],half=.83,bottom=1.11,top=2.49;
+ part(g,[.18,bottom,8.92],[-4.97,bottom/2,0],cream);
+ part(g,[.18,2.95-top,8.92],[-4.97,(2.95+top)/2,0],cream);
+ let edge=-4.46;
+ for(const z of windowZ){const end=z-half;part(g,[.18,top-bottom,end-edge],[-4.97,(top+bottom)/2,(edge+end)/2],cream);edge=z+half;}
+ part(g,[.18,top-bottom,4.46-edge],[-4.97,(top+bottom)/2,(edge+4.46)/2],cream);
+ const clearGlass=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.10,roughness:.08,metalness:0,depthWrite:false,side:THREE.DoubleSide});
+ clearGlass.name='Coffeehouse clear glass';r.materials.push(clearGlass);
  atlas(g,r,9.78,2.88,[0,1.48,-4.365],c=>{c.fillStyle='#d5bcaa';c.fillRect(0,0,1024,512);for(let j=0;j<13;j++)for(let i=-1;i<19;i++){const x=i*58+(j%2)*29,y=j*40;c.fillStyle=['#eadbcb','#e1cfc0','#e8d6c5','#f0e2d4'][(i+j*3+8)%4];c.fillRect(x+2,y+2,54,36);c.fillStyle='#ffffff25';c.fillRect(x+4,y+3,50,2);}});
  for(const y of [.10,.86,2.91]){part(g,[9.84,.075,.09],[0,y,-4.31],walnut);part(g,[.09,.075,8.8],[-4.85,y,0],walnut);}
  part(g,[.055,.74,8.8],[-4.84,.43,0],sage);
  for(const z of [-2.25,.25,2.75]){
   const frame=new THREE.Group();frame.position.set(-4.81,1.80,z);frame.rotation.y=Math.PI/2;g.add(frame);
-  part(frame,[1.83,1.56,.10],[0,0,0],walnut);
-  atlas(frame,r,1.66,1.38,[0,0,.057],c=>{const grad=c.createLinearGradient(0,0,0,512);grad.addColorStop(0,'#b3d3de');grad.addColorStop(.7,'#e5e0bb');grad.addColorStop(1,'#78977a');c.fillStyle=grad;c.fillRect(0,0,1024,512);for(let i=0;i<9;i++){c.fillStyle=i%2?'#8aa383':'#a0b59b';c.beginPath();c.ellipse(i*127,450,75,125,0,0,Math.PI*2);c.fill();}});
+  const pane=new THREE.Mesh(plane,clearGlass);pane.name='Coffeehouse transparent window';pane.scale.set(1.66,1.38,1);pane.position.z=-.12;frame.add(pane);
+  // No opaque backing, artwork, curtain or emissive texture.
   for(const x of [-.87,0,.87])part(frame,[.055,1.52,.1],[x,0,.075],walnut);
   for(const y of [-.75,0,.75])part(frame,[1.82,.055,.10],[0,y,.075],walnut);
   part(frame,[1.94,.075,.23],[0,-.81,.12],oak);

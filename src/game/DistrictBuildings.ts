@@ -188,8 +188,28 @@ export function buildDistrictFacade(site:DistrictSite,resources:LocationResource
     for(const x of [-w*.43,w*.43]){box(group,[.12,2.62,.12],[x,1.37,face+.10],0x352c24);box(group,[.22,.28,.18],[x,2.34,face+.25],0xf1c981);}
   } else if(site.place==='coffeehouse'){
     wall(frame,3.37,0xe6d6c3,2.52);gable(frame,3.39,.68,0x94735e);
-    for(const x of [-1.28,1.28]){pane(frame,x,1.53,1.13,1.83,'curtain');box(group,[1.21,.12,.24],[x,.53,face+.08],0xb18b6e);}
-    entrance(frame,1.10,true);const awning=new THREE.Group();awning.position.set(0,2.65,face+.38);awning.rotation.x=.18;group.add(awning);for(let i=0;i<12;i++)box(awning,[(w-.18)/12,.075,.82],[(i-5.5)*(w-.18)/12,0,0],i%2?0xa2af90:0xf2e5d0);
+    const clear=new THREE.MeshStandardMaterial({color:0xffffff,transparent:true,opacity:.11,roughness:.08,depthWrite:false,side:THREE.DoubleSide});clear.name='Coffeehouse facade clear glass';resources.materials.push(clear);
+    const window=(x:number,y:number,width:number,height:number)=>{
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(width,height),clear);m.name='Coffeehouse facade transparent pane';m.position.set(x,y,face+.035);group.add(m);
+      for(const side of [-1,1]){box(group,[.065,height+.10,.12],[x+side*width/2,y,face+.045],ivory);box(group,[width+.10,.065,.12],[x,y+side*height/2,face+.045],ivory);}
+      box(group,[.045,height,.08],[x,y,face+.055],ivory);
+    };
+    box(group,[w-.40,.055,site.d-.35],[0,.205,0],0xd6b18a);
+    box(group,[w-.42,.78,.55],[0,.62,-face+.53],0xd7c8b3);
+    box(group,[w-.35,.08,.64],[0,1.05,-face+.53],0xf5ebda);
+    box(group,[.69,.36,.33],[-.65,1.27,-face+.52],0xc6c7c3);
+    box(group,[.58,.29,.28],[.70,1.25,-face+.52],0xe9ddd0);
+    for(const x of [-1.28,1.28]){
+      window(x,1.53,1.13,1.83);
+      box(group,[1.21,.12,.24],[x,.53,face+.08],0xb18b6e);
+      box(group,[.75,.045,.58],[x,.91,.23],0xd1ad82);
+      box(group,[.09,.70,.09],[x,.54,.23],0xa58361);
+      for(const z of [-.25,.70]){box(group,[.39,.09,.37],[x,.67,z],0x9aaa91);box(group,[.39,.33,.09],[x,.87,z+(z<0?-.16:.16)],0x9aaa91);for(const dx of [-.14,.14])box(group,[.045,.43,.045],[x+dx,.44,z],0xa58361);}
+    }
+    for(const x of [-.62,.62])box(group,[.10,2.38,.14],[x,1.39,face+.06],ivory);
+    box(group,[1.34,.08,.14],[0,2.59,face+.06],ivory);
+    window(0,1.39,1.10,2.22);box(group,[.035,.27,.12],[.08,1.25,face+.13],0xbda577);
+    box(group,[1.36,.10,.53],[0,.13,face+.25],0xc4b9a2);const awning=new THREE.Group();awning.position.set(0,2.65,face+.38);awning.rotation.x=.18;group.add(awning);for(let i=0;i<12;i++)box(awning,[(w-.18)/12,.075,.82],[(i-5.5)*(w-.18)/12,0,0],i%2?0xa2af90:0xf2e5d0);
     for(const x of [-1.45,1.45])pots(group,x,face+.40,0);
   } else if(site.place==='cafe') {
     wall(frame,3.57,0xcda78a,2.51);gable(frame,3.59,.79,0x80574e);

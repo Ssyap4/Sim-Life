@@ -1,6 +1,7 @@
 import {isResidentialPlace} from '../shared/residentialHomes';
 import {buildResidentialInterior} from './ResidentialInterior';
 import {buildLocationTownscape} from './Townscape131';
+import {buildCoffeehouseSurroundings} from './CoffeehouseSurroundings136';
 import {buildPubWaiter} from './PubWaiter129';
 import {buildPubTableServings} from './PubServingArt129';
 import {buildCoffeehouseBarista} from './CoffeehouseBarista136';
@@ -1107,10 +1108,11 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   const vertical = corners(new THREE.Box3().setFromObject(root));
   const horizontal = (residentialArt||['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','coffeehouse','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
-  const townscape=residentialArt?undefined:buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))});if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{privateBays:townscape.root.userData.privateBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});}
+  const coffeehouseContext=place==='coffeehouse'?buildCoffeehouseSurroundings(resources):undefined;
+  const townscape=coffeehouseContext??(residentialArt?undefined:buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))}));if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{privateBays:townscape.root.userData.privateBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});}
   return {
     root, stations, horizontal, vertical, snowArt, seaArt,residentialArt,
-    animate: place==='work-clinic'?(seconds:number)=>{const dummy=stations.get('service')?.getObjectByName('vet-training-patient');if(dummy)dummy.visible=!root.userData.healthVetVisit;animateWork?.(seconds);}:animateWork ?? animatePark ?? animateCafe,
+    animate: coffeehouseContext?(seconds:number)=>{coffeehouseContext.animate(seconds);animateCafe?.(seconds);}:place==='work-clinic'?(seconds:number)=>{const dummy=stations.get('service')?.getObjectByName('vet-training-patient');if(dummy)dummy.visible=!root.userData.healthVetVisit;animateWork?.(seconds);}:animateWork ?? animatePark ?? animateCafe,
     setNight(night: boolean) { townscape?.setNight(night);resortArt?.setNight(night);lakeArt?.setNight(night);if(parkWater)parkWater.uniforms.night.value=night?1:0;for (const bulb of bulbs) bulb.material.emissiveIntensity = night ? 1.2 : .02; },
     dispose() {
       disposeSalon?.();
