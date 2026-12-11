@@ -1,0 +1,17 @@
+name: Stage 138 focused dialogue core
+on:
+  push:
+    branches: [feat/life-stories-138]
+  workflow_dispatch:
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx tsx --test server/tests/life-stories-138.test.ts
