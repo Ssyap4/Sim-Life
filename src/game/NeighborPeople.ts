@@ -5,6 +5,7 @@ import type {GuestGreetingRun} from '../shared/guestGreeting128';
 import type {badmintonPlayer} from '../shared/badminton';
 import {CAFE_MENU,type CafeItem} from '../shared/locations';
 import {selectIndoorDish,type ServedDish} from './MealArt';
+import type {DomesticPrepMode} from '../shared/npcDomestic135';
 import {LoungeHose} from './LoungeHose';
 import {LoungeSmoke,hookahPhase} from './LoungeSmoke';
 import {KITCHEN_WORK,LOUNGE_HOOKAH,HOME_PLACEMENTS} from '../shared/home';
@@ -41,7 +42,7 @@ export function guestAsset(id:CloseContactId):string {
   return id==='alinaMom'?neighborAsset(APPROVED_MOM_RIG):new URL(`../assets/close-contacts/${id}.glb`,import.meta.url).href;
 }
 
-interface Entry {venueHeld?:THREE.Group;cue?:THREE.Group;racket?:THREE.Group;hookah?:{handle:THREE.Group;hose:LoungeHose;smoke:LoungeSmoke};prep?:{root:THREE.Group;spoon:THREE.Group;food:THREE.Mesh};pads?:Partial<Record<ConsoleSku,THREE.Group>>;dice?:ReturnType<typeof createGuestDiceArt>;model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
+interface Entry {venueHeld?:THREE.Group;cue?:THREE.Group;racket?:THREE.Group;hookah?:{handle:THREE.Group;hose:LoungeHose;smoke:LoungeSmoke};prep?:{root:THREE.Group;spoon:THREE.Group;food:THREE.Mesh;board:THREE.Group;pan:THREE.Group;knife:THREE.Group;turner:THREE.Group;plate:THREE.Group};pads?:Partial<Record<ConsoleSku,THREE.Group>>;dice?:ReturnType<typeof createGuestDiceArt>;model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
 
 function setFade(rig:NeighborRig,alpha:number):void {
   const transparent=alpha<.995;
@@ -203,7 +204,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{play?:{contact:CloseContactId;point:THREE.Vector3};catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean;group?:boolean;stroke?:number;bridgeBack?:number},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number;group?:boolean;table?:boolean},activityContact?:CloseContactId,reactionFor?:(id:CloseContactId)=>import('../shared/venueReactions132').VenueReaction|undefined,domestic?:{contact:CloseContactId;prepTarget?:THREE.Vector3;dish?:ServedDish}):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{play?:{contact:CloseContactId;point:THREE.Vector3};catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean;group?:boolean;stroke?:number;bridgeBack?:number},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number;group?:boolean;table?:boolean},activityContact?:CloseContactId,reactionFor?:(id:CloseContactId)=>import('../shared/venueReactions132').VenueReaction|undefined,domestic?:{contact:CloseContactId;prepTarget?:THREE.Vector3;dish?:ServedDish;prepMode?:DomesticPrepMode}):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -249,8 +250,8 @@ export class NeighborPeople {
         entry.mounted.userData.guestSleeping=sleeping;
         const k=visit.kitchen,prepTarget=domestic?.contact===visit.contact?domestic.prepTarget:undefined,preparing=!pose.moving&&pose.seated<.01&&(!!prepTarget||!!k?.task&&gameMinute>=k.arriveAt&&gameMinute<k.returnAt);
         if(entry.prep){entry.prep.root.visible=false;entry.prep.spoon.visible=false;}
-        let prepGap:number|undefined;if(preparing){if(!entry.prep)entry.prep=this.makeGuestPrep(entry.mounted);entry.prep.root.visible=true;entry.prep.spoon.visible=true;prepGap=this.poseGuestPrep(rig,entry.prep,gameMinute/GAME_MINUTES_PER_REAL_SECOND,prepTarget);}
-        entry.mounted.userData.guestPreparing=preparing;entry.mounted.userData.guestPrepGap=prepGap;
+        let prepGap:number|undefined;if(preparing){if(!entry.prep)entry.prep=this.makeGuestPrep(entry.mounted);entry.prep.root.visible=true;entry.prep.spoon.visible=true;prepGap=this.poseGuestPrep(rig,entry.prep,gameMinute/GAME_MINUTES_PER_REAL_SECOND,prepTarget,domestic?.contact===visit.contact?domestic.prepMode:undefined);}
+        entry.mounted.userData.guestPreparing=preparing;entry.mounted.userData.guestPrepGap=prepGap;entry.mounted.userData.guestPrepMode=preparing?(domestic?.prepMode??'mix'):undefined;
         const smoking=!!visit.hookah&&pose.seated>.99&&guestStation(visit)==='yardTable'&&!eating&&!drinking;let hookahGap:number|undefined;if(entry.hookah){entry.hookah.handle.visible=entry.hookah.hose.visible=entry.hookah.smoke.visible=false;}if(smoking&&visit.hookah){if(!entry.hookah)entry.hookah=this.makeGuestHookah(entry.mounted);hookahGap=this.poseGuestHookah(rig,entry.hookah,(gameMinute-visit.hookah.startedAt)/GAME_MINUTES_PER_REAL_SECOND,visit.slot);}
         entry.mounted.userData.guestHookah=smoking;entry.mounted.userData.guestHookahGap=hookahGap;
         const dice=visit.dice,round=dice?.rounds.at(-1),rolling=guestDiceRolling(visit,gameMinute);
@@ -299,7 +300,7 @@ export class NeighborPeople {
     return {target,eye};
   }
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,venueReaction:e?.mounted.userData.venueReaction132??null,racket:e?.mounted.userData.guestRacket===true,racketGap:e?.mounted.userData.guestRacketGap,racketHit:e?.mounted.userData.guestRacketHit,hockey:e?.mounted.userData.guestHockey===true,hockeyGap:e?.mounted.userData.guestHockeyGap,cue:e?.mounted.userData.guestCue===true,cueGap:e?.mounted.userData.guestCueGap,cueGrip:e?.cue?.visible?e.cue.userData.gripQA:undefined,arena:e?.mounted.userData.guestArena,arenaGap:e?.mounted.userData.guestArenaGap,arenaReach:e?.mounted.userData.guestArenaReach===true,swing:e?.mounted.userData.guestSwing===true,swingAngle:e?.mounted.rotation.x??0,asset:v.contact==='alinaMom'?'approved-mom':'individual',hookah:e?.mounted.userData.guestHookah===true,hookahGap:e?.mounted.userData.guestHookahGap,preparing:e?.mounted.userData.guestPreparing===true,prepGap:e?.mounted.userData.guestPrepGap,watching:e?.mounted.userData.guestWatching===true,playing:e?.mounted.userData.guestPlaying===true,padGap:e?.mounted.userData.guestPadGap,sleeping:e?.mounted.userData.guestSleeping??0,diceVisible:e?.dice?.root.visible===true,diceRolling:e?.mounted.userData.guestDiceRolling===true,callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,pelvisDrop:e?.model?-e.model.root.position.y:undefined,elbowFlex:e?.model?[Math.abs(e.model.leftElbow.rotation.x),Math.abs(e.model.rightElbow.rotation.x)]:undefined,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible&&!!this.group.parent,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,venueReaction:e?.mounted.userData.venueReaction132??null,racket:e?.mounted.userData.guestRacket===true,racketGap:e?.mounted.userData.guestRacketGap,racketHit:e?.mounted.userData.guestRacketHit,hockey:e?.mounted.userData.guestHockey===true,hockeyGap:e?.mounted.userData.guestHockeyGap,cue:e?.mounted.userData.guestCue===true,cueGap:e?.mounted.userData.guestCueGap,cueGrip:e?.cue?.visible?e.cue.userData.gripQA:undefined,arena:e?.mounted.userData.guestArena,arenaGap:e?.mounted.userData.guestArenaGap,arenaReach:e?.mounted.userData.guestArenaReach===true,swing:e?.mounted.userData.guestSwing===true,swingAngle:e?.mounted.rotation.x??0,asset:v.contact==='alinaMom'?'approved-mom':'individual',hookah:e?.mounted.userData.guestHookah===true,hookahGap:e?.mounted.userData.guestHookahGap,preparing:e?.mounted.userData.guestPreparing===true,prepMode:e?.mounted.userData.guestPrepMode,prepGap:e?.mounted.userData.guestPrepGap,watching:e?.mounted.userData.guestWatching===true,playing:e?.mounted.userData.guestPlaying===true,padGap:e?.mounted.userData.guestPadGap,sleeping:e?.mounted.userData.guestSleeping??0,diceVisible:e?.dice?.root.visible===true,diceRolling:e?.mounted.userData.guestDiceRolling===true,callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,pelvisDrop:e?.model?-e.model.root.position.y:undefined,elbowFlex:e?.model?[Math.abs(e.model.leftElbow.rotation.x),Math.abs(e.model.rightElbow.rotation.x)]:undefined,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible&&!!this.group.parent,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   courierMeshes():THREE.Object3D[]{
@@ -576,15 +577,39 @@ export class NeighborPeople {
     add(root,drum,0xf7f2e7,[.1175,.018,.1175],[0,.085,0]);
     const food=add(root,orb,0xdac6a0,[.093,.016,.092],[0,.097,0]);
     add(spoon,softCube,0x9a784f,[.026,.155,.023],[0,-.06,0]);add(spoon,orb,0x9a784f,[.023,.028,.012],[0,-.145,0]);
-    return {root,spoon,food};
+    const board=new THREE.Group(),pan=new THREE.Group(),knife=new THREE.Group(),turner=new THREE.Group(),plate=new THREE.Group();
+    root.add(board,pan,plate);spoon.add(knife,turner);
+    // All additional objects share the original preparation anchors and hand IK.
+    add(board,softCube,0xb68b56,[.32,.022,.23],[0,.013,0]);
+    for(let i=0;i<5;i++)add(board,softCube,i%2?0xd7b65a:0x7f9a53,[.032,.024,.044],[(i-2)*.048,.038,.015]);
+    add(pan,drum,0x353738,[.24,.055,.24],[0,.032,0]);
+    add(pan,drum,0x9b6b42,[.20,.024,.20],[0,.066,0]);
+    add(pan,softCube,0x353738,[.045,.04,.16],[-.10,.038,.13]);
+    for(let i=0;i<4;i++)add(pan,orb,i%2?0xcc9b52:0x79934d,[.038,.023,.032],[(i-1.5)*.045,.087,.015]);
+    add(plate,drum,0xf5ebd6,[.25,.025,.25],[0,.018,0]);
+    for(let i=0;i<4;i++)add(plate,orb,i%2?0xc99c62:0x75914c,[.068,.034,.05],[(i-1.5)*.042,.05,0]);
+    add(knife,softCube,0x805b3d,[.028,.105,.028],[0,-.038,0]);
+    add(knife,softCube,0xbcc4c5,[.028,.11,.056],[0,-.13,.013]);
+    add(turner,softCube,0x514b44,[.024,.15,.024],[0,-.06,0]);
+    add(turner,softCube,0x9aa3a2,[.065,.07,.015],[0,-.155,0]);
+    board.visible=pan.visible=plate.visible=knife.visible=turner.visible=false;
+    return {root,spoon,food,board,pan,knife,turner,plate};
   }
-  private poseGuestPrep(rig:NeighborRig,art:NonNullable<Entry['prep']>,t:number,customTarget?:THREE.Vector3){
+  private poseGuestPrep(rig:NeighborRig,art:NonNullable<Entry['prep']>,t:number,customTarget?:THREE.Vector3,mode:DomesticPrepMode='mix'){
     const parent=rig.root.parent!,target=customTarget?.clone()??new THREE.Vector3().copy(KITCHEN_WORK.tidy.target);
     const waist=new THREE.Vector3(0,rig.leftLeg.position.y-.061,0),lean=.28+.035*Math.sin(t*2.1);
     rig.torso.rotation.set(lean,0,0);rig.torso.position.copy(waist).sub(waist.clone().applyQuaternion(rig.torso.quaternion));rig.head.rotation.set(.16,0,.02*Math.sin(t));
     rig.root.updateWorldMatrix(true,true);
     art.root.position.copy(parent.worldToLocal(target.clone()));art.root.rotation.set(0,0,0);art.root.updateWorldMatrix(true,false);
-    const angle=t*3.4,goal=art.root.localToWorld(new THREE.Vector3(.055*Math.sin(angle),.24,.055*Math.cos(angle)));
+    const mix=mode==='mix';
+    for(const child of art.root.children)child.visible=child===art.board?mode==='chop':child===art.pan?mode==='pan':child===art.plate?mode==='plate':mix;
+    for(const child of art.spoon.children)child.visible=child===art.knife?mode==='chop':child===art.turner?!mix&&mode!=='chop':mix;
+    const angle=t*3.4;
+    const local=mode==='chop'?new THREE.Vector3(.045*Math.sin(t*.8),.19+.035*(1+Math.sin(angle)),.01):
+      mode==='grill'?new THREE.Vector3(.09*Math.sin(t*1.6),.21+.035*Math.sin(angle),.06*Math.cos(t*1.6)):
+      mode==='plate'?new THREE.Vector3(.085*Math.sin(t*1.4),.23,.04*Math.cos(angle)):
+      new THREE.Vector3(.055*Math.sin(angle),.24,.055*Math.cos(angle));
+    const goal=art.root.localToWorld(local);
     art.spoon.position.copy(parent.worldToLocal(goal.clone()));art.spoon.rotation.set(.18*Math.cos(angle),0,.23*Math.sin(angle));art.spoon.updateWorldMatrix(true,false);
     const solve=(arm:THREE.Bone,elbow:THREE.Bone,wrist:THREE.Object3D,goal:THREE.Vector3,world:THREE.Quaternion,side:number)=>{
       const local=arm.parent!.worldToLocal(goal.clone()).sub(arm.position),extent=local.length();
@@ -605,7 +630,7 @@ export class NeighborPeople {
     const q=parent.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,-1,0),new THREE.Vector3(0,-.65,1).normalize()));
     solve(rig.rightArm,rig.rightElbow,rig.rightWrist,goal,q,1);
     let gap=rig.rightWrist.getWorldPosition(new THREE.Vector3()).distanceTo(goal);
-    if(left){const hold=art.root.localToWorld(new THREE.Vector3(-.14,.135,.015));solve(rig.leftArm,rig.leftElbow,left,hold,q,-1);gap=Math.max(gap,left.getWorldPosition(new THREE.Vector3()).distanceTo(hold));}
+    if(left){const hold=art.root.localToWorld(mode==='grill'?new THREE.Vector3(-.17,.23,-.13):new THREE.Vector3(-.14,.135,.015));solve(rig.leftArm,rig.leftElbow,left,hold,q,-1);gap=Math.max(gap,left.getWorldPosition(new THREE.Vector3()).distanceTo(hold));}
     return gap;
   }
 

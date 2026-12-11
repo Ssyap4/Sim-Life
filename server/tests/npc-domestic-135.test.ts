@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
-import {NPC_HOME_MENUS,npcHomeDish} from '../../src/shared/npcDomestic135';
+import {NPC_HOME_MENUS,npcHomeDish,domesticPrepMode} from '../../src/shared/npcDomestic135';
 import {RECIPES,isGrillRecipe} from '../../src/shared/food';
 import {residentialDaySteps,residentialDomesticActivity,residentialOwnerPose,residentialOwnerStatus} from '../../src/shared/residentialLife134';
 import {npcWorkOverlaps} from '../../src/shared/npcWork135';
@@ -48,4 +48,29 @@ test('a guest gathering supersedes personal cooking, and NPC meals never charge 
  assert.equal(residentialDomesticActivity(s,id,at),undefined);
  assert.equal(residentialOwnerStatus(s,id,at).step.socket,'dining-1');
  assert.equal(s.money,copy.money);assert.deepEqual(s.pantry,copy.pantry);assert.deepEqual(s.meals,copy.meals);
+});
+
+test('weekend grills belong only to houses with actual grill stations and match the served dinner',()=>{
+ const s=initialState(),seen=new Set<string>();
+ for(const id of CLOSE_CONTACT_IDS)for(let day=1;day<=28;day++){
+  const steps=residentialDaySteps(id,day),base=(day-1)*1440;
+  for(const [i,step] of steps.entries()){
+   if(step.socket!=='grill')continue;seen.add(id);
+   assert.ok((day-1)%7>=5&&step.kind==='cook'&&step.recipe&&isGrillRecipe(step.recipe));
+   assert.ok(residentialPlan(residentialPlace(id)).sockets.some(p=>p.id==='grill'));
+   assert.equal(npcWorkOverlaps(id,base+step.minute,base+steps[i+1].minute),false);
+   assert.equal(steps[i+1].recipe,step.recipe);
+   const activity=residentialDomesticActivity(s,id,base+step.minute+20);
+   assert.ok(activity?.kind==='cook'&&activity.mode==='grill');
+  }
+ }
+ assert.deepEqual([...seen].sort(),['alinaMom','vityok','yura']);
+});
+
+test('cooking choreography uses recipe-sensitive phases rather than one endless stirring loop',()=>{
+ assert.equal(domesticPrepMode('salad',10),'chop');
+ assert.equal(domesticPrepMode('salad',16),'mix');
+ assert.equal(domesticPrepMode('chickenRice',16),'pan');
+ assert.equal(domesticPrepMode('chickenRice',23),'plate');
+ assert.equal(domesticPrepMode('grillChicken',16,true),'grill');
 });

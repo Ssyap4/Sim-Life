@@ -1,6 +1,6 @@
 import type {GameState} from './protocol';
 import {npcWorkDay,npcWorkAt,NPC_JOBS} from './npcWork135';
-import {npcHomeDish,npcHomeMenu,NPC_HOME_MENUS,residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem} from './npcDomestic135';
+import {npcHomeDish,npcHomeMenu,npcGrillDish,domesticPrepMode,NPC_HOME_MENUS,residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem} from './npcDomestic135';
 import {RECIPES,type RecipeId} from './food';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
@@ -153,11 +153,13 @@ export function residentialDaySteps(id:CloseContactId,day:number):readonly Step[
  const snapshot=[...result.values()].sort((a,b)=>a.minute-b.minute);
  for(const [i,s] of snapshot.entries()){
   if(s.kind!=='meal')continue;
-  const recipe=npcHomeDish(id,day,s.minute);
-  result.set(s.minute,{...s,recipe,label:'Дома · ест: '+RECIPES[recipe].name});
   const prior=snapshot[i-1],start=s.minute-25;
-  if(prior&&prior.minute<=start-12&&prior.kind!=='work'&&prior.kind!=='away'&&prior.kind!=='sleep'&&!blocks.some(b=>start<b.end+b.travel&&s.minute>b.start-b.travel)){
-   result.set(start,{minute:start,kind:'cook',socket:'cook-left',recipe,label:'Дома · готовит: '+RECIPES[recipe].name});
+  const canCook=!!prior&&prior.minute<=start-12&&prior.kind!=='work'&&prior.kind!=='away'&&prior.kind!=='sleep'&&!blocks.some(b=>start<b.end+b.travel&&s.minute>b.start-b.travel);
+  const grilled=canCook&&npcGrillDish(id,day,s.minute);
+  const recipe=grilled||npcHomeDish(id,day,s.minute);
+  result.set(s.minute,{...s,recipe,label:'Дома · ест: '+RECIPES[recipe].name});
+  if(canCook){
+   result.set(start,{minute:start,kind:'cook',socket:grilled?'grill':'cook-left',recipe,label:(grilled?'Во дворе · готовит на гриле: ':'Дома · готовит: ')+RECIPES[recipe].name});
   }
  }
  const ordered=[...result.values()].sort((a,b)=>a.minute-b.minute);
@@ -209,7 +211,7 @@ export function residentialTalkReady(state:GameState,role:'vlad'|'alina',id:Clos
  // A seated resident is stored at the collision-safe approach; use their actual seat for dialogue distance.
  if(actor.pose==='sit'){
   const seat=residentialVisitorSeats(place).find(s=>Math.hypot(actor.x-s.approach.x,actor.z-s.approach.z)<.15);
-  if(seat)return seat.room===socket.room&&Math.hypot(seat.position.x-pose.x,seat.position.z-pose.z)<=2.1;
+  if(seat)return seat.room===socket.room&&Math.hypot(seat.position.x-pose.x,seat.position.z-pose.z)<=(seat.room==='kitchen'&&socket.id==='dining-1'?2.4:2.1);
  }
  return Math.hypot(actor.x-pose.x,actor.z-pose.z)<=1.65&&segmentIsClear(actor,socket.approach,plan.obstacles,plan.floor);
 }
@@ -219,7 +221,7 @@ export function residentialDomesticActivity(state:State,id:CloseContactId,at=gam
  const status=residentialOwnerStatus(state,id,at);if(status.presence!=='home'||!status.step.recipe)return;
  const pose=residentialOwnerPose(state,id,at);if(!pose||pose.moving)return;
  const socket=residentialPlan(residentialPlace(id)).sockets.find(s=>s.id===status.step.socket);if(!socket)return;
- if(status.step.kind==='cook'&&pose.seated===0)return {kind:'cook' as const,recipe:status.step.recipe,target:socket.position};
+ if(status.step.kind==='cook'&&pose.seated===0)return {kind:'cook' as const,recipe:status.step.recipe,target:socket.position,mode:domesticPrepMode(status.step.recipe,status.elapsed,socket.id==='grill')};
  if(status.step.kind==='meal'&&status.elapsed<30&&pose.seated>.99)return {kind:'meal' as const,recipe:status.step.recipe};
 }
 export function residentialOwnerLabel(state:State,id:CloseContactId){return contactProfile(id).name+' · '+residentialOwnerStatus(state,id).label;}
@@ -238,7 +240,7 @@ function routeFor(id:CloseContactId,from:Socket|undefined,to:Socket){
 const isSeat=(s:Socket)=>s.action.includes('sit');
 const blend=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t);};
 function seatPose(s:Socket,t:number):ResidentialOwnerPose{
- return {x:s.approach.x+(s.position.x-s.approach.x)*t,z:s.approach.z+(s.position.z-s.approach.z)*t,yaw:s.action.includes('cook')?s.yaw+Math.PI:s.yaw,moving:false,seated:t,seatTop:s.position.y,sleeping:0};
+ return {x:s.approach.x+(s.position.x-s.approach.x)*t,z:s.approach.z+(s.position.z-s.approach.z)*t,yaw:s.action.some(a=>a==='cook'||a==='grill')?s.yaw+Math.PI:s.yaw,moving:false,seated:t,seatTop:s.position.y,sleeping:0};
 }
 export function residentialOwnerPose(state:State,id:CloseContactId,at=gameMinutes(state.clock)):ResidentialOwnerPose|null{
  const status=residentialOwnerStatus(state,id,at);

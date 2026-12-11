@@ -246,7 +246,7 @@ function buildPlan(contact:CloseContactId) {
   for(let i=0;i<4;i++){const x=(i-1.5)*.57;socket('terrace-'+(i+1),bench,x,0,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','terrace'],x,.65);}
   if(['family','utility','herbs'].includes(style.yard)){
     const grill=item('yard-grill','grill','yard',-side*width*.31,yardZ,.84,.57,Math.PI);
-    socket('grill',grill,0,.26,.88,['grill'],0,.71);
+    socket('grill',grill,0,.13,.895,['grill'],0,.71);
   }
   if(['pergola','deck','flowers','reading'].includes(style.yard)){
     const stand=item('terrace-table','coffeeTable','yard',side*width*.28,yardZ-1.25,.64,.48);

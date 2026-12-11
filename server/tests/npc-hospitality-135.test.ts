@@ -25,7 +25,7 @@ test('host offers personal menu to seated visitors and serves one shared dish wi
  assert.ok(menu.length>=3);assert.ok(menu.some(m=>m.recipe==='cabbageRolls'));
  assert.ok(residentialMealDenial(s,'vlad','residentialMeal:homemadePizza'));
  assert.ok(residentialMealDenial(s,'vlad','residentialMeal:beefWellington'));
- const item=menu[0].item,meal=serveResidentialMeal(s,'vlad',item)!;assert.ok(meal);
+ const item=menu[0].item;assert.equal(residentialMealDenial(s,'vlad',item),undefined);const meal=serveResidentialMeal(s,'vlad',item)!;assert.ok(meal);
  assert.equal(residentialDomesticActivity(s,id)?.recipe,meal.recipe);
  assert.equal(residentialMealMenu(s,'alina').length,1);assert.equal(residentialMealMenu(s,'alina')[0].item,item);
  assert.ok(serveResidentialMeal(s,'alina',item));assert.equal(serveResidentialMeal(s,'vlad',item),undefined);
@@ -60,7 +60,7 @@ test('seated task authenticates hospitality, finishes once and cancels without n
   s.clock=clockAt(1220);const item=residentialMealMenu(s,'vlad')[0].item;
   const command={type:'resort_rest_drink',taskId:packet.taskId,drink:item};
   sessions.social('vlad',sockets.alina,command);assert.equal(s.world.residentialGatherings?.[id]?.meal,undefined);
-  sessions.social('vlad',sockets.vlad,command);assert.ok(s.world.residentialGatherings?.[id]?.meal);
+  assert.equal(residentialMealDenial(s,'vlad',item),undefined);sessions.social('vlad',sockets.vlad,command);assert.ok(s.world.residentialGatherings?.[id]?.meal);
   const event=packets.filter(p=>p.type==='resort_rest_drink').at(-1);assert.ok(event?.type==='resort_rest_drink'&&event.remainingMs===60000);
   const timer=[...timers.values()].at(-1)!;sessions.social('vlad',sockets.vlad,command);assert.equal([...timers.values()].at(-1),timer);
   assert.equal(s.characters.vlad.hunger,20);

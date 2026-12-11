@@ -7,6 +7,7 @@ on:
       - 'src/shared/residentialLife134.ts'
       - 'src/shared/residentialHomes.ts'
       - 'src/game/NeighborPeople.ts'
+      - 'src/game/ResidentialInterior.ts'
       - 'src/game/World.ts'
       - 'src/main.ts'
       - 'server/homeSessions.ts'
@@ -27,6 +28,12 @@ jobs:
         include:
           - contact: alinaMom
             mode: hospitality
+          - contact: alinaMom
+            mode: grill
+          - contact: vityok
+            mode: grill
+          - contact: yura
+            mode: grill
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

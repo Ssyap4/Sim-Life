@@ -1040,7 +1040,31 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
   const mat=makeFinish(resources,wood,accent,finishProfiles[plan.contact],plan.contact==='vityok');
   const {walls,pergola}=architecture(stage,plan,mat);
   const staging=new THREE.Group(),fittings=new THREE.Group();
-  for(const item of plan.items)furnish(staging,plan,item,mat.glow,mat.glass);
+  const grillItem=plan.items.find(item=>item.kind==='grill'),grillLid=new THREE.Group(),grillFood=new THREE.Group(),grillVeg=new THREE.Group();
+  for(const item of plan.items)if(item.kind!=='grill')furnish(staging,plan,item,mat.glow,mat.glass);
+  if(grillItem){
+    const g=grillItem,{w,d}=g,grill=new THREE.Group();grill.position.set(g.x,g.y,g.z);grill.rotation.y=g.yaw;stage.add(grill);
+    const body=new THREE.Group();grill.add(body);legs(body,w,d,.71,dark);
+    ceramic(body,[w,.17,d],[0,.80,0],dark);
+    for(const x of [-w*.46,w*.46])cylinder(body,.094,.035,[x,.12,-d*.42],metal);
+    for(let i=0;i<9;i++)rod(body,[-w*.43,.89,-d*.40+i*d*.10],[w*.43,.89,-d*.40+i*d*.10],.018,metal,'metal');
+    batchRigidParts(body,true);freezeLocalTransforms(body);
+    grillLid.position.set(0,.895,-d*.45);grill.add(grillLid);
+    ceramic(grillLid,[w,.20,d],[0,.09,d*.45-.03],mixer(accent,dark,.40));
+    handles(grillLid,.24,.13,d*.90);
+    grill.add(grillFood,grillVeg);
+    for(let i=0;i<3;i++){
+      const piece=soft(grillFood,[.12,.035,.10],[(i-1)*.19,.915,-.03],0xb77b46);
+      piece.rotation.y=i*.4;
+      for(const z of [-.023,.024])box(grillFood,[.085,.006,.012],[(i-1)*.19,.936,z-.03],0x62412d,'ceramic');
+    }
+    for(let i=0;i<6;i++)soft(grillVeg,[.065,.033,.075],[(i%3-1)*.16,.915,(Math.floor(i/3)-.5)*.12],[0x9d7638,0x829e4a,0xc96a43][i%3]);
+    grillFood.visible=grillVeg.visible=false;
+  }
+  const setGrill=(active:boolean,vegetables=false)=>{
+    if(!grillItem)return;
+    grillLid.rotation.x=active?-1.35:0;grillFood.visible=active&&!vegetables;grillVeg.visible=active&&vegetables;
+  };
   const tv=plan.items.find(item=>item.kind==='tv')!,tvGroup=new THREE.Group(),w=tv.w,old=plan.contact==='vityok';
   tvGroup.position.set(tv.x,tv.y,tv.z);tvGroup.rotation.y=tv.yaw;stage.add(tvGroup);
   const canvas=typeof document==='undefined'?undefined:document.createElement('canvas');if(canvas){canvas.width=256;canvas.height=144;}
@@ -1085,7 +1109,7 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
     mat.glow.emissiveIntensity=.08+.84*night;
   };
   return {
-    stations,plan,setLight,setTelevision,
+    stations,plan,setLight,setTelevision,setGrill,
     cutaway(camera:THREE.Vector3,target:THREE.Vector3){
       pergola.visible=target.z>plan.front-.15;
       for(const {group,axis,fixed,exterior,midpoint} of walls){

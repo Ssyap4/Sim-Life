@@ -4449,9 +4449,10 @@ export class World {
         const pose=residentialOwnerPose(this.household,id,at);
         const gathering=residentialGathering(this.household,id),tv=residentialTv(this.household,id,at),domestic=residentialDomesticActivity(this.household,id,at);
         this.remote?.residentialArt?.setTelevision(tv?.program,tv?(at-tv.startedAt)/GAME_MINUTES_PER_REAL_SECOND:0);
+        this.remote?.residentialArt?.setGrill(domestic?.kind==='cook'&&domestic.mode==='grill',domestic?.recipe==='grillVegetables');
         const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,station:tv?'sofa':undefined,media:tv?{role:tv.by,taskId:0,kind:'tv'}:undefined,drink:domestic?.kind!=='meal'&&gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
         this.neighborBodies=this.neighbors.updateCourier(at,null);
-        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,domestic?{contact:id,prepTarget:domestic.kind==='cook'?new THREE.Vector3(domestic.target.x,domestic.target.y,domestic.target.z):undefined,dish:domestic.kind==='meal'?domestic.recipe:undefined}:undefined));
+        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,domestic?{contact:id,prepTarget:domestic.kind==='cook'?new THREE.Vector3(domestic.target.x,domestic.target.y,domestic.target.z):undefined,dish:domestic.kind==='meal'?domestic.recipe:undefined,prepMode:domestic.kind==='cook'?domestic.mode:undefined}:undefined));
         if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,domestic,tv:tv?.program??null,actors:this.neighbors.guestTelemetry(visits)});
       }
       else if(this.place==='district')this.neighborBodies=this.neighbors.update(this.neighborMinute,this.camera,visit?COURIER_INDEX:-1,visit??undefined);

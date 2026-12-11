@@ -139,17 +139,20 @@ async function run(contact,n){
       await until('meal seat released',()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle');
       checks.push({contact,hospitality:true,item});return;
     }
-    if(frameMode==='domestic'){
+    if(frameMode==='domestic'||frameMode==='grill'){
+      const grilling=frameMode==='grill';
       let selected;
-      for(let day=1;day<=7&&!selected;day++){
-        const steps=residentialDaySteps(contact,day),index=steps.findIndex(s=>s.kind==='cook');
+      for(let day=1;day<=28&&!selected;day++){
+        const steps=residentialDaySteps(contact,day),index=steps.findIndex(s=>s.kind==='cook'&&(s.socket==='grill')===grilling);
         if(index>=0)selected={base:(day-1)*1440,cook:steps[index],meal:steps[index+1]};
       }
       assert.ok(selected,'missing domestic cooking slot');
-      const cookMinute=selected.base+selected.cook.minute+20;
-      await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},cookMinute);
-      await until('owner prepares real food at counter',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.kind==='cook'&&p.actors?.some(a=>a.loaded&&a.preparing&&a.prepGap<.15);},undefined,30000);
-      await frame('domestic-cooking','kitchen',720);
+      for(const [name,elapsed] of grilling?[['grill',20]]:[['chop',10],['main',17],['plate',23]]){
+        const cookMinute=selected.base+selected.cook.minute+elapsed;
+        await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},cookMinute);
+        await until('owner cooking '+name,({name})=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.kind==='cook'&&(name==='main'?['pan','mix'].includes(p.domestic.mode):p.domestic.mode===name)&&p.actors?.some(a=>a.loaded&&a.preparing&&a.prepMode===p.domestic.mode&&a.prepGap<.15);},{name},30000);
+        await frame('domestic-'+name,grilling?'yard-detail':'kitchen',720);
+      }
       const mealMinute=selected.base+selected.meal.minute+18;
       await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},mealMinute);
       await until('owner eats at dining table',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.kind==='meal'&&p.actors?.some(a=>a.loaded&&a.eating&&a.plateVisible&&a.seated===1);},undefined,30000);
