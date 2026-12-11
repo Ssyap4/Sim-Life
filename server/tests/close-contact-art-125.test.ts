@@ -62,7 +62,7 @@ test('all eight actual GLBs have the expected identity, shared rig, stable seati
   const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);const scene=crowd.group.parent!;scene.remove(crowd.group);assert.equal(crowd.guestTelemetry([v])[0].visible,false,'detached guests must not be reported visible');scene.add(crowd.group);assert.equal(crowd.guestTelemetry([v])[0].visible,true);assert.equal(t.asset,original?'approved-mom':'individual');assert.equal(t.seated,1);
   assert.ok(Math.abs(t.hip![1]-(guestSeat(v.slot).seatTop+.113))<.035,id+' hip height');
   assert.equal(crowd.group.children.length,15);
-  crowd.update(v.arriveAt+2);assert.equal(crowd.guestTelemetry([v])[0].visible,false);
+  crowd.updateLegacyPreview(v.arriveAt+2);assert.equal(crowd.guestTelemetry([v])[0].visible,false);
   crowd.updateCourier(v.arriveAt+2,null);crowd.updateGuests(v.arriveAt+2,[]);assert.equal(crowd.group.children.length,14);
  }
 });

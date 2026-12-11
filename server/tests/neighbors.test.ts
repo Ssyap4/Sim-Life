@@ -476,7 +476,7 @@ test('four house owners use their own garden, bench and grill instead of decorat
     if(p.action==='sitRead'&&p.gestureBlend>.9)sample=minute;
   }
   assert.ok(sample,'Marina reads a real book in the yard');
-  cast.update(sample);
+  cast.updateLegacyPreview(sample);
   const root=cast.group.children[0];
   assert.ok(root.getObjectByName('Head'));
   assert.ok(root.position.y===0,'world avatar root stays grounded');
