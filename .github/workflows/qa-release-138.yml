@@ -3,6 +3,7 @@ on:
   push:
     branches: [feat/life-stories-138]
     paths: ['.github/workflows/qa-release-138.yml']
+  # Candidate 138: rerun after strict typing correction.
   workflow_dispatch:
 permissions:
   contents: read

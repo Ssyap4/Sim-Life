@@ -1715,7 +1715,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
       }
       if(message.type==='contact_encounter_answer'){
-        const available=friendConversationAvailable(role);
+        const available=!!friendConversationAvailable(role);
         const result=answerEncounterPrompt(state,role,message,available);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}
