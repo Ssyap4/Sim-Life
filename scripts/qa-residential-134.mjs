@@ -25,7 +25,7 @@ const frameMode=process.env.RES_FRAMES??'full',errors=[],metrics={},checks=[];
 async function run(contact,n){
   const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer,pairPage;
   const place=residentialPlace(contact),gate=residentialGate(contact);
-  const ownerMinute=frameMode==='hospitality'?800:contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
+  const ownerMinute=frameMode.startsWith('hospitality')?800:contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
   try{
     console.log('Starting',contact);
     const state=initialState();
@@ -120,12 +120,26 @@ async function run(contact,n){
       peer.send(JSON.stringify({type:'auth',role:'alina',code:'TEST-LOCAL-NO-CODES'}));
     }
     await go(gate,place);
-    if(frameMode==='hospitality'){
+    if(frameMode.startsWith('hospitality')){
       await page.locator('#map-btn').evaluate(b=>b.click());
       await page.getByText('Посидеть в гостях',{exact:true}).click();
       const seatKey=place+'/dining-2';await page.locator('[data-residential-seat="'+seatKey+'"]').click();
       await until('visitor seated at table',key=>{const packets=window.__resPackets,task=packets.filter(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).at(-1);return task&&packets.some(p=>p.type==='task_active'&&p.taskId===task.taskId)&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sit';},seatKey);
       await until('host food menu enabled',()=>Array.from(document.querySelectorAll('[data-rest-drink-choice] option')).some(o=>o.value.startsWith('residentialMeal:')&&!o.disabled));
+      if(frameMode==='hospitality-bbq'){
+        const button=page.locator('[data-residential-bbq-start]');
+        await until('host accepts barbecue',()=>{const b=document.querySelector('[data-residential-bbq-start]');return b&&!b.disabled;});
+        await button.click();
+        await until('barbecue accepted',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.world.residentialGatherings?.[id]?.barbecue),contact);
+        const bbq=await page.evaluate(id=>window.__resPackets.filter(p=>p.type==='snapshot').at(-1).state.world.residentialGatherings[id].barbecue,contact);
+        await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},bbq.startedAt+20);
+        await until('host grilling for visitors',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.mode==='grill'&&p.actors?.some(a=>a.preparing&&a.prepGap<.15);});
+        await frame('hospitality-bbq','grill-close',800);
+        await canvas.evaluate(el=>delete el.dataset.residentialOwnerMinute);
+        await page.locator('[data-social-finish]').click();
+        await until('guest can stand during cooking',()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle');
+        checks.push({contact,barbecue:true,recipe:bbq.recipe});return;
+      }
       const item=await page.locator('[data-rest-drink-choice]').evaluate(e=>Array.from(e.options).find(o=>o.value.startsWith('residentialMeal:')&&!o.disabled).value);
       await page.locator('[data-rest-drink-choice]').selectOption(item);await page.locator('[data-rest-drink-order]').click();
       await until('meal started and host eats',([id,item])=>{const el=document.querySelector('#game-canvas'),q=JSON.parse(el.dataset.residentialOwnerQA||'null');return q?.domestic?.kind==='meal'&&q.actors?.some(a=>a.eating&&a.plateVisible)&&window.__resPackets.some(p=>p.type==='resort_rest_drink'&&p.drink===item&&p.remainingMs>0)&&window.__resPackets.some(p=>p.type==='snapshot'&&p.state.world.residentialGatherings?.[id]?.meal?.served.includes('vlad'));},[contact,item]);
@@ -151,7 +165,7 @@ async function run(contact,n){
         const cookMinute=selected.base+selected.cook.minute+elapsed;
         await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},cookMinute);
         await until('owner cooking '+name,({name})=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.domestic?.kind==='cook'&&(name==='main'?['pan','mix'].includes(p.domestic.mode):p.domestic.mode===name)&&p.actors?.some(a=>a.loaded&&a.preparing&&a.prepMode===p.domestic.mode&&a.prepGap<.15);},{name},30000);
-        await frame('domestic-'+name,grilling?'yard-detail':'kitchen',720);
+        await frame('domestic-'+name,grilling?'grill-close':'kitchen',720);
       }
       const mealMinute=selected.base+selected.meal.minute+18;
       await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},mealMinute);

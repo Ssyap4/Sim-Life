@@ -23,7 +23,7 @@ const hostRecipes=new Set(Object.values(NPC_HOME_MENUS).flatMap(m=>[...m.breakfa
 export function residentialMealRecipe(value:unknown):RecipeId|undefined{
  if(typeof value!=='string'||!value.startsWith('residentialMeal:'))return;
  const id=value.slice('residentialMeal:'.length) as RecipeId;
- return hostRecipes.has(id)&&Object.hasOwn(RECIPES,id)?id:undefined;
+ return (hostRecipes.has(id)||Object.values(NPC_GRILL_MENUS).some(menu=>menu?.includes(id)))&&Object.hasOwn(RECIPES,id)?id:undefined;
 }
 export const RESIDENTIAL_MEAL_SECONDS=60;
 
@@ -33,7 +33,7 @@ export const NPC_GRILL_MENUS:Partial<Record<CloseContactId,readonly RecipeId[]>>
  alinaMom:['grillVegetables','grillChicken'],
 };
 export function npcGrillDish(id:CloseContactId,day:number,minute:number){
- const menu=NPC_GRILL_MENUS[id];return menu&&minute>=960&&(day-1)%7>=5?menu[Math.floor((day-1)/7)%menu.length]:undefined;
+ const menu=NPC_GRILL_MENUS[id];return menu&&minute>=960&&(day-1)%7===5?menu[Math.floor((day-1)/7)%menu.length]:undefined;
 }
 export type DomesticPrepMode='chop'|'mix'|'pan'|'plate'|'grill';
 const cold=new Set<RecipeId>(['salad','greekSalad','caprese','fruitSalad','sandwich','vinaigrette']);

@@ -250,6 +250,7 @@ export type SocialCommand =
   | {type:'social_reply';inviteId:number;choice:number|null}
   | {type:'social_withdraw';inviteId:number}
   | {type:'social_finish';taskId:number}
+  | {type:'residential_bbq';taskId:number;recipe:import('./food').RecipeId}
   | {type:'residential_tv';taskId:number;program:import('./residentialLife134').ResidentialTvProgram|'off'}
   | {type:'resort_rest_drink';taskId:number;drink:import('./lake').RestRefreshment};
 export interface SocialOffer { id:number; from:CharacterId; action:string; title:string; text:string; replies:readonly string[]; expiresAt:number; remainingMs?:number }

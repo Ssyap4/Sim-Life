@@ -56,7 +56,7 @@ test('weekend grills belong only to houses with actual grill stations and match 
   const steps=residentialDaySteps(id,day),base=(day-1)*1440;
   for(const [i,step] of steps.entries()){
    if(step.socket!=='grill')continue;seen.add(id);
-   assert.ok((day-1)%7>=5&&step.kind==='cook'&&step.recipe&&isGrillRecipe(step.recipe));
+   assert.ok((day-1)%7===5&&step.kind==='cook'&&step.recipe&&isGrillRecipe(step.recipe));
    assert.ok(residentialPlan(residentialPlace(id)).sockets.some(p=>p.id==='grill'));
    assert.equal(npcWorkOverlaps(id,base+step.minute,base+steps[i+1].minute),false);
    assert.equal(steps[i+1].recipe,step.recipe);
@@ -73,4 +73,8 @@ test('cooking choreography uses recipe-sensitive phases rather than one endless 
  assert.equal(domesticPrepMode('chickenRice',16),'pan');
  assert.equal(domesticPrepMode('chickenRice',23),'plate');
  assert.equal(domesticPrepMode('grillChicken',16,true),'grill');
+});
+
+test('Yura retains regular indoor cooking on non-barbecue days',()=>{
+ assert.ok(Array.from({length:28},(_,i)=>residentialDaySteps('yura',i+1)).some(steps=>steps.some(s=>s.kind==='cook'&&s.socket==='cook-left')));
 });

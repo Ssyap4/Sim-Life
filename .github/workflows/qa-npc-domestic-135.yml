@@ -11,6 +11,7 @@ on:
       - 'src/game/World.ts'
       - 'src/main.ts'
       - 'server/homeSessions.ts'
+      - 'server/server.ts'
       - 'scripts/qa-residential-134.mjs'
       - '.github/workflows/qa-npc-domestic-135.yml'
   workflow_dispatch:
@@ -28,6 +29,8 @@ jobs:
         include:
           - contact: alinaMom
             mode: hospitality
+          - contact: alinaMom
+            mode: hospitality-bbq
           - contact: alinaMom
             mode: grill
           - contact: vityok

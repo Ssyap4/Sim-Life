@@ -136,7 +136,7 @@ const seaTerraceEnd=(role:CharacterId)=>approachFor(stationById(SEA_PLACE,'sea-t
 const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&seaCottage(state);
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
-import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering,setResidentialTv,creditResidentialTv,clearResidentialTvIfEmpty,serveResidentialMeal,finishResidentialMeal,residentialMealDenial} from '../src/shared/residentialLife134';
+import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering,setResidentialTv,creditResidentialTv,clearResidentialTvIfEmpty,serveResidentialMeal,finishResidentialMeal,residentialMealDenial,startResidentialBarbecue} from '../src/shared/residentialLife134';
 import {residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem} from '../src/shared/npcDomestic135';
 import {residentialVisitorSeat,residentialPlan,residentialRoute,residentialContact} from '../src/shared/residentialHomes';
 const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
@@ -1131,6 +1131,12 @@ export function createHomeSessions(hooks: Hooks) {
   }
 
   function social(role:CharacterId,socket:WebSocket,message:Record<string,unknown>) {
+    if(message.type==='residential_bbq'){
+      const s=sessions.get(role),member=s?.participants.find(p=>p.role===role&&p.packet.taskId===message.taskId);
+      if(!s||s.activeAt===null||!residenceRest(s.plan.command)||!member||member.socket!==socket||hooks.socket(role)!==socket||member.restDrink)return error(socket,'Сначала сядьте за стол в гостях');
+      const next=structuredClone(hooks.state());if(!startResidentialBarbecue(next,role,message.recipe))return error(socket,'Хозяин пока не может приготовить гриль');
+      next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось начать готовку');}return;
+    }
     if(message.type==='residential_tv'){
       const s=sessions.get(role),member=s?.participants.find(p=>p.role===role&&p.packet.taskId===message.taskId);
       if(!s||s.activeAt===null||!residenceRest(s.plan.command)||!member||member.socket!==socket||hooks.socket(role)!==socket)return error(socket,'Сначала сядьте на диван в гостях');

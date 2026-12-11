@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {residentialVisitorSeat} from '../../src/shared/residentialHomes';
-import {residentialMealMenu,residentialMealDenial,serveResidentialMeal,finishResidentialMeal,residentialDomesticActivity,validResidentialGatherings,joinResidentialGathering} from '../../src/shared/residentialLife134';
+import {residentialMealMenu,residentialMealDenial,serveResidentialMeal,finishResidentialMeal,residentialDomesticActivity,validResidentialGatherings,joinResidentialGathering,startResidentialBarbecue,canStartResidentialBarbecue,residentialBarbecueOptions,residentialOwnerStatus,residentialOwnerPose} from '../../src/shared/residentialLife134';
 import {validCloseContacts} from '../../src/shared/closeContacts125';
 import {openServerFiles} from '../storage';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -69,4 +69,28 @@ test('seated task authenticates hospitality, finishes once and cancels without n
   s.clock=clockAt(1440+1220);s.characters.vlad.hunger=20;sessions.social('vlad',sockets.vlad,command);
   const cancelled=[...timers.values()].at(-1)!;assert.ok(sessions.cancel('vlad','Встать'));cancelled();assert.equal(s.characters.vlad.hunger,20);
  }finally{sessions.dispose();}
+});
+
+test('host barbecues on request using actual routes, then serves the prepared dish to both guests',()=>{
+ const s=setup(),before=structuredClone(s),recipe=residentialBarbecueOptions(s,'vlad')[0],at=gameMinutes(s.clock);
+ assert.ok(recipe&&canStartResidentialBarbecue(s,'vlad',recipe));
+ assert.equal(startResidentialBarbecue(s,'vlad','beefWellington'),false);
+ assert.equal(startResidentialBarbecue(s,'vlad',recipe),true);
+ assert.equal(startResidentialBarbecue(s,'alina',recipe),false);
+ assert.ok(validResidentialGatherings(s.world.residentialGatherings));
+ assert.equal(residentialOwnerStatus(s,id,at).step.socket,'grill');
+ const a=residentialDomesticActivity(s,id,at+20);
+ assert.ok(a?.kind==='cook'&&a.mode==='grill'&&a.recipe===recipe);
+ const item='residentialMeal:'+recipe;
+ s.clock=clockAt(at+20);assert.ok(residentialMealDenial(s,'vlad',item));
+ s.clock=clockAt(at+25);assert.equal(residentialOwnerStatus(s,id).step.socket,'dining-1');
+ s.clock=clockAt(at+40);
+ assert.equal(residentialOwnerPose(s,id)?.seated,1);
+ assert.ok(residentialMealMenu(s,'vlad').some(m=>m.recipe===recipe));
+ assert.equal(residentialMealDenial(s,'vlad',item),undefined);
+ assert.ok(serveResidentialMeal(s,'vlad',item));assert.ok(serveResidentialMeal(s,'alina',item));
+ assert.ok(validResidentialGatherings(s.world.residentialGatherings));
+ assert.ok(finishResidentialMeal(s,'vlad',id,recipe));assert.ok(finishResidentialMeal(s,'alina',id,recipe));
+ assert.equal(s.money,before.money);assert.deepEqual(s.pantry,before.pantry);
+ const invalid=structuredClone(s.world.residentialGatherings!);invalid[id]!.barbecue!.returnAt++;assert.equal(validResidentialGatherings(invalid),false);
 });

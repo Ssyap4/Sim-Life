@@ -4167,7 +4167,7 @@ export class World {
     }else if(isResidentialPlace(this.place)){
       const plan=residentialPlan(this.place);
       const room=Object.values(plan.rooms).find(r=>r.id===view);
-      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close'&&view!=='visitor-tv')return;
+      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close'&&view!=='visitor-tv'&&view!=='grill-close')return;
       if(view==='visitor-tv'){
         const frame=this.residentialTelevisionFrame(this.localRole,54);if(!frame)return;target=frame.target;offset=frame.position.clone().sub(target);
       }else if(view==='owner-close'){
@@ -4178,6 +4178,9 @@ export class World {
           target=new THREE.Vector3((seat.position.x+seat.approach.x)*.5,.9,(seat.position.z+seat.approach.z)*.5);
           offset=new THREE.Vector3(dx/n*3.1-dz/n*1.35,2.4,dz/n*3.1+dx/n*1.35);
         }
+      }else if(view==='grill-close'){
+        const grill=plan.items.find(item=>item.kind==='grill');if(!grill)return;
+        target=new THREE.Vector3(grill.x,.9,grill.z-.28);offset=new THREE.Vector3(grill.x<0?2.45:-2.45,3.2,-2.8);
       }else if(view==='dining'){
         const table=plan.items.find(item=>item.kind==='dining')!;
         target=new THREE.Vector3(table.x,.67,table.z);
