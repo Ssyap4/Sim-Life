@@ -1018,8 +1018,22 @@ export class World {
     direction.applyAxisAngle(new THREE.Vector3(0,1,0),seat.room==='living'?.12:.35).normalize();
     return {target,position:target.clone().addScaledVector(direction,distance)};
   }
+  private residentialTelevisionFrame(role:CharacterId,fov=this.camera.fov){
+    if(!isResidentialPlace(this.place)||!this.household)return;
+    const plan=residentialPlan(this.place),seat=residentialSeatAt(this.household,role),tv=plan.items.find(i=>i.kind==='tv');
+    if(!tv||seat?.room!=='living')return;
+    const sofa=plan.sockets.find(s=>s.id==='sofa-1')!,front=new THREE.Vector3(Math.sin(tv.yaw),0,Math.cos(tv.yaw));
+    const screen=new THREE.Vector3(tv.x,.382+tv.w*(plan.contact==='vityok'?.237:.256),tv.z).addScaledVector(front,.12);
+    const target=new THREE.Vector3((screen.x+sofa.position.x)/2,.66,(screen.z+sofa.position.z)/2);
+    const side=new THREE.Vector3(Math.cos(tv.yaw),0,-Math.sin(tv.yaw));if(side.z<0)side.negate();
+    const direction=side.addScaledVector(front,.50);direction.y=.72;direction.normalize();
+    const span=Math.hypot(screen.x-sofa.position.x,screen.z-sofa.position.z);
+    const distance=Math.max(6.3,(span+1.18)/(2*Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.35,this.camera.aspect))*1.12);
+    return {target,position:target.clone().addScaledVector(direction,distance)};
+  }
   focusResidentialCompany():boolean{
-    const frame=this.residentialCompanyFrame(this.localRole);if(!frame)return false;
+    const contact=residentialContact(this.place),tv=contact&&this.household&&residentialTv(this.household,contact);
+    const frame=(tv?this.residentialTelevisionFrame(this.localRole):undefined)??this.residentialCompanyFrame(this.localRole);if(!frame)return false;
     this.setFollowPlayer(false);this.inspected=null;this.followSubject=null;this.followingPair=false;this.neighborhoodView=false;this.manualCameraHeight=false;this.updateViewLens();
     this.controls.minDistance=2.1;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;this.cameraMove=frame;this.setActivityFocus(true);return true;
   }
@@ -4133,8 +4147,10 @@ export class World {
     }else if(isResidentialPlace(this.place)){
       const plan=residentialPlan(this.place);
       const room=Object.values(plan.rooms).find(r=>r.id===view);
-      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close')return;
-      if(view==='owner-close'){
+      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close'&&view!=='visitor-tv')return;
+      if(view==='visitor-tv'){
+        const frame=this.residentialTelevisionFrame(this.localRole,54);if(!frame)return;target=frame.target;offset=frame.position.clone().sub(target);
+      }else if(view==='owner-close'){
         const company=this.residentialCompanyFrame(this.localRole,54);
         if(company){target=company.target;offset=company.position.clone().sub(target);}else{
           const seat=plan.sockets.find(s=>s.id==='sofa-1')!;

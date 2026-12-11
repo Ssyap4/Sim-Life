@@ -203,7 +203,11 @@ async function run(contact,n){
     await page.locator('[data-phone-close]').waitFor({state:'hidden'});
     await page.locator('[data-residential-tv-start]').click();
     await until('shared TV visible',()=>!!JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.tv);
-    await frame('visitor-tv','living',1115);
+    await page.locator('[data-focus-shared]').click();
+    await frame('visitor-tv','visitor-tv',1115);
+    const tvView=await canvas.evaluate(el=>JSON.parse(el.dataset.cameraPose));
+    const tvCamera=new THREE.PerspectiveCamera(tvView.fov,tvView.aspect,.01,tvView.far);tvCamera.position.fromArray(tvView.eye);tvCamera.quaternion.fromArray(tvView.quaternion);tvCamera.updateMatrixWorld(true);
+    const tvItem=plan.items.find(i=>i.kind==='tv');const tvPoint=new THREE.Vector3(tvItem.x,.382+tvItem.w*.256,tvItem.z).project(tvCamera);assert.ok(Math.abs(tvPoint.x)<.85&&Math.abs(tvPoint.y)<.8,'TV screen inside portrait frame');
     await page.locator('[data-residential-tv-stop]').click();
     await until('shared TV switched off',()=>JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.tv===null);
     await page.locator('[data-rest-drink-choice]').selectOption('tea');
@@ -218,6 +222,16 @@ async function run(contact,n){
     await page.locator('[data-social-finish]').click();
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
     await frame('visitor-standing','owner-close',1115);
+
+    // Verify the same hospitality loop outside the living room, using actual travel and host motion.
+    if(contact==='alinaMom'||contact==='vityok')for(const [room,key,view] of [['kitchen','dining-2','dining'],['yard','terrace-2','yard-detail']]){
+      await page.locator('#map-btn').evaluate(b=>b.click());await page.getByText('Посидеть в гостях',{exact:true}).click();
+      await page.locator('[data-residential-seat="'+place+'/'+key+'"]').click();
+      await until('visitor seated in '+room,key=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.pose==='sit'&&a.station===key;},place+'/'+key);
+      await until('host joins '+room,([id,hostSeat])=>{const el=document.querySelector('#game-canvas'),qa=JSON.parse(el.dataset.residentialOwnerQA||'null'),s=window.__resPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return qa?.pose?.seated===1&&s?.world.residentialGatherings?.[id]?.to===hostSeat;},[contact,room==='kitchen'?'dining-1':'terrace-1']);
+      await frame('visitor-'+room,view,1115);
+      await page.locator('[data-social-finish]').click();await until('visitor leaves '+room,()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle');
+    }
 
     const repeat=[];
     if(peer){
