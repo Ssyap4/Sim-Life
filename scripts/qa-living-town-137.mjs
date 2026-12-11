@@ -7,6 +7,7 @@ import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
 import {CLOSE_CONTACT_IDS} from '../src/shared/closeContacts125.ts';
 import {advanceTown,townPose,townCoffeehouseOrders} from '../src/shared/townLife137.ts';
+import {weatherAt} from '../src/shared/weather.ts';
 import {spawn} from '../src/shared/locations.ts';
 import {coffeehouseResidentSeat,applyCoffeehouse} from '../src/shared/coffeehouseService136.ts';
 import {coffeehouseStaffPlan} from '../src/shared/coffeehouseStaff136.ts';
@@ -32,7 +33,7 @@ for(let at=0;at<1440*60&&fixtures.size<names.length;at++){
    s.world.places[role]=place;Object.assign(s.characters[role],spawn(place,role));
    fixtures.set(name,{s,ids,place,role,...extra});
  };
- if(street.length>=2&&minute<680)add('morning','district',street.map(p=>p.id));
+ if(street.length>=2&&minute<680&&weatherAt(seed.clock).kind!=='fog')add('morning','district',street.map(p=>p.id));
  if(street.length>=2&&minute>695&&minute<1050)add('day','district',street.map(p=>p.id));
  if(street.length>=2&&minute>1080&&minute<1260)add('evening','district',street.map(p=>p.id));
  if(minute===1390)add('night','district',[]);
@@ -81,11 +82,14 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1&perfQA=1',{waitUntil:'domcontentloaded'});
    await page.locator('.enter-button:enabled').waitFor({timeout:65000});
-   await page.locator('[data-role='+f.role+']').click();await page.locator('.enter-button').click();
+   await page.evaluate(role=>{
+     document.querySelector('[data-role='+role+']').click();
+     document.querySelector('.enter-button').click();
+   },f.role);
    await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
    await page.locator('#game-canvas').evaluate((e,{ids,name})=>{
-    if(ids.length)e.dataset.townFocus=ids.join(',');
-    else e.dataset.wallView=name==='barista'?'coffeehouse-counter':'townscape-overview';
+    if(ids.length&&!['morning','day','evening'].includes(name))e.dataset.townFocus=ids.join(',');
+    else e.dataset.wallView=name==='barista'?'coffeehouse-counter':['morning','evening'].includes(name)?'coffeehouse-exterior':'townscape-overview';
    },{ids:f.ids,name});
    const expected=name==='barista'?true:false;
    await page.waitForFunction(({ids,expected})=>{
@@ -93,7 +97,13 @@ try{
     const visible=JSON.parse(d.townQA??'[]').filter(v=>v.visible&&v.loaded);
     return (!!d.townQA&&ids.every(id=>visible.some(v=>v.contact===id)))&&(!expected||JSON.parse(d.coffeehouseBaristaQA??'null')?.phase==='serve');
    },{ids:f.ids,expected},{timeout:42000});
-   for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
+   await page.evaluate(()=>{
+     for(let i=0;i<8;i++){
+       const close=[...document.querySelectorAll('.notice-close')].find(e=>e.getClientRects().length);
+       if(!close)break;
+       close.click();
+     }
+   });
    const info=await page.locator('#game-canvas').evaluate(e=>{
     const d=e.dataset,r=JSON.parse(d.resourceReport??'{}');
     return {visible:JSON.parse(d.townQA??'[]').filter(v=>v.visible).map(v=>({contact:v.contact,seated:v.seated,drinking:v.drinking,phase:v.phase,position:v.position})),barista:JSON.parse(d.coffeehouseBaristaQA??'null')?.phase,

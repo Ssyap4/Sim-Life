@@ -1,0 +1,500 @@
+{
+  "coffee-friends": {
+    "visible": [
+      {
+        "contact": "alisa",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          2.83,
+          0,
+          -1.6800000000000002
+        ]
+      },
+      {
+        "contact": "sonya",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          2.83,
+          0,
+          -0.019999999999999907
+        ]
+      }
+    ],
+    "barista": "walk",
+    "calls": 68,
+    "triangles": 99506,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 3
+  },
+  "alisa-friends": {
+    "visible": [
+      {
+        "contact": "alisa",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          2.83,
+          0,
+          -1.6800000000000002
+        ]
+      },
+      {
+        "contact": "sonya",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          2.83,
+          0,
+          -0.019999999999999907
+        ]
+      }
+    ],
+    "barista": "walk",
+    "calls": 68,
+    "triangles": 99506,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 3.300000000046566
+  },
+  "market-shop": {
+    "visible": [
+      {
+        "contact": "alinaMom",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -6,
+          0,
+          -2.34
+        ]
+      }
+    ],
+    "calls": 34,
+    "triangles": 63022,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 1.3999999999068677
+  },
+  "park-friends": {
+    "visible": [
+      {
+        "contact": "alisa",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          3.27,
+          0,
+          -1.1099999999999999
+        ]
+      },
+      {
+        "contact": "ksyusha",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          4.11,
+          0,
+          -1.1099999999999999
+        ]
+      }
+    ],
+    "calls": 147,
+    "triangles": 228408,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 3.2000000001862645
+  },
+  "pub-friends": {
+    "visible": [
+      {
+        "contact": "kuzya",
+        "seated": 1,
+        "drinking": true,
+        "phase": "visiting",
+        "position": [
+          2.3000000000000003,
+          0,
+          -1.8599999999999999
+        ]
+      },
+      {
+        "contact": "yura",
+        "seated": 1,
+        "drinking": true,
+        "phase": "visiting",
+        "position": [
+          3.12,
+          0,
+          -1.8599999999999999
+        ]
+      }
+    ],
+    "calls": 76,
+    "triangles": 74540,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 5.199999999953434
+  },
+  "greeting": {
+    "visible": [
+      {
+        "contact": "vityok",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -43.607372676093014,
+          0,
+          24.698250903078094
+        ]
+      }
+    ],
+    "calls": 46,
+    "triangles": 142634,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 27.9000000001397
+  },
+  "join": {
+    "visible": [
+      {
+        "contact": "alisa",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          2.83,
+          0,
+          -1.6800000000000002
+        ]
+      },
+      {
+        "contact": "sonya",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          2.83,
+          0,
+          -0.019999999999999907
+        ]
+      }
+    ],
+    "barista": "walk",
+    "calls": 79,
+    "triangles": 163172,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 3.7999999998137355
+  },
+  "barista": {
+    "visible": [
+      {
+        "contact": "alisa",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          -2.42,
+          0,
+          -1.6800000000000002
+        ]
+      }
+    ],
+    "barista": "serve",
+    "calls": 104,
+    "triangles": 169520,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 11
+  },
+  "morning": {
+    "visible": [
+      {
+        "contact": "alinaMom",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -19.665405470990077,
+          0,
+          52.79213936803007
+        ]
+      },
+      {
+        "contact": "ksyusha",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -32.95533033666924,
+          0,
+          27.24930152783038
+        ]
+      }
+    ],
+    "calls": 87,
+    "triangles": 115504,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 2.800000000046566
+  },
+  "day": {
+    "visible": [
+      {
+        "contact": "vanya",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          43.81255497174729,
+          0,
+          25.94810973168216
+        ]
+      },
+      {
+        "contact": "ksyusha",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -17.907763177958422,
+          0,
+          30.718091202279954
+        ]
+      }
+    ],
+    "calls": 207,
+    "triangles": 183606,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 240.5
+  },
+  "evening": {
+    "visible": [
+      {
+        "contact": "kuzya",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -20.032613538267412,
+          0,
+          25.166148235701872
+        ]
+      },
+      {
+        "contact": "vityok",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -15.194009176420465,
+          0,
+          30.8096740518827
+        ]
+      }
+    ],
+    "calls": 88,
+    "triangles": 115520,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 2.800000000046566
+  },
+  "night": {
+    "visible": [],
+    "calls": 49,
+    "triangles": 147294,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 3.300000000046566
+  },
+  "depart": {
+    "visible": [
+      {
+        "contact": "vanya",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          16.063250559088058,
+          0,
+          41.68323702477515
+        ]
+      },
+      {
+        "contact": "ksyusha",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -32.755239961901594,
+          0,
+          25.125615050182862
+        ]
+      }
+    ],
+    "calls": 40,
+    "triangles": 88942,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 12
+  },
+  "return": {
+    "visible": [
+      {
+        "contact": "ksyusha",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -33.00965400284885,
+          0,
+          29.856858624846492
+        ]
+      }
+    ],
+    "calls": 42,
+    "triangles": 96840,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 19.800000000046566
+  },
+  "market-enter": {
+    "visible": [
+      {
+        "contact": "alinaMom",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -2.7634198624667765,
+          0,
+          3.842098570929863
+        ]
+      }
+    ],
+    "calls": 24,
+    "triangles": 36308,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 9.399999999906868
+  },
+  "mom-walk": {
+    "visible": [
+      {
+        "contact": "alinaMom",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          6.6678478336988585,
+          0,
+          25.386251401423475
+        ]
+      }
+    ],
+    "calls": 66,
+    "triangles": 122706,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 7.599999999860302
+  },
+  "crossing": {
+    "visible": [
+      {
+        "contact": "vityok",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -19.45,
+          0,
+          33.57256131761311
+        ]
+      },
+      {
+        "contact": "ksyusha",
+        "seated": 0,
+        "drinking": false,
+        "phase": "walking",
+        "position": [
+          -22.761481134779153,
+          0,
+          30.65552768599661
+        ]
+      }
+    ],
+    "calls": 72,
+    "triangles": 148048,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 3.7000000001862645
+  },
+  "cafe-meal": {
+    "visible": [
+      {
+        "contact": "sonya",
+        "seated": 1,
+        "drinking": false,
+        "phase": "visiting",
+        "position": [
+          0.4,
+          0,
+          -0.94
+        ]
+      }
+    ],
+    "calls": 72,
+    "triangles": 90320,
+    "buffer": [
+      390,
+      844
+    ],
+    "renderAndChecksMs": 2.3999999999068677
+  }
+}
