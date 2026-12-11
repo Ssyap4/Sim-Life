@@ -130,7 +130,7 @@ async function run(contact,n){
     await until('owner model seated',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.pose?.seated===1&&p.actors?.some(a=>a.loaded&&a.visible&&a.seated===1);});
     await frame('owner-living','living',1115);
     await canvas.evaluate(el=>{el.dataset.residentialOwnerMinute='120';});
-    await until('sleeping owner hidden',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='asleep'&&p.actors?.length===0;});
+    await until('host stays while visitor is present',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.actors?.some(a=>a.loaded&&a.visible);});
     await canvas.evaluate(el=>{delete el.dataset.residentialOwnerMinute;});
     const repeat=[];
     if(peer){

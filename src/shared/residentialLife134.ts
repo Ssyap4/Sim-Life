@@ -1,5 +1,5 @@
 import type {GameState} from './protocol';
-import {contactProfile,type CloseContactId} from './closeContacts125';
+import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {residentialPlan,residentialPlace,residentialSpawn,type ResidentialPlan} from './residentialHomes';
 import {findRoute,sampleWalk,type WalkRoute} from '../game/navigation';
@@ -30,7 +30,7 @@ export const RESIDENTIAL_ROUTINES:Record<CloseContactId,readonly Step[]>={
 const labels:Record<RoutineKind,string>={sleep:'Спит',work:'На работе',away:'По своим делам',meal:'Дома · за столом',studio:'Дома · личные дела',rest:'Дома · отдыхает',yard:'Дома · во дворе'};
 type Presence='asleep'|'away'|'busy'|'home';
 type RoutineStatus={presence:Presence;label:string;step:Step;previous:Step;elapsed:number};
-type State=Pick<GameState,'clock'|'guestVisits'|'pub'>;
+type State=Pick<GameState,'clock'|'guestVisits'|'pub'|'world'>;
 const stepsFor=(id:CloseContactId,day:number)=>RESIDENTIAL_ROUTINES[id].map(s=>s.kind==='work'&&(day%7===0||day%7===6)?{...s,kind:'studio' as const,socket:id==='yura'?'studio-work':'studio-seat'}:s);
 export function residentialRoutine(id:CloseContactId,at:number):RoutineStatus{
  const day=Math.floor(Math.max(0,at)/1440)+1,minute=Math.max(0,at)%1440,steps=stepsFor(id,day);
@@ -44,7 +44,19 @@ export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinu
  const visits=state.guestVisits;
  if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id&&at<v.endAt))
   return {...routine,presence:'busy',label:'На встрече'};
+ if(residentialHomeOccupied(state,id)&&routine.presence!=='home'){
+  // Keep the host present until the last visitor leaves; resume the clock
+  // schedule afterwards. Existing visits use no new persistent save fields.
+  return {...routine,presence:'home',label:'Дома · принимает гостей',step:rest(0),previous:routine.previous,elapsed:routine.elapsed+20};
+ }
  return routine;
+}
+export function residentialVisitDenial(state:GameState,role:'vlad'|'alina',id:CloseContactId){
+ if(state.world.dogWalker===role)return 'Сначала верни Верделла домой';
+ const visits=state.guestVisits;
+ if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id))return 'Хозяин сейчас на другой встрече';
+ const status=residentialOwnerStatus(state,id);
+ return status.presence==='home'?undefined:status.label+' · зайди позже';
 }
 export function residentialOwnerLabel(state:State,id:CloseContactId){return contactProfile(id).name+' · '+residentialOwnerStatus(state,id).label;}
 type Socket=ResidentialPlan['sockets'][number];

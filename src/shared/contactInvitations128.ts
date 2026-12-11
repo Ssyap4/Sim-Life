@@ -1,5 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
-import {contactProfile,type CloseContactId} from './closeContacts125';
+import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {applyGuestVisit,guestVisits} from './guestVisits125';
 import {applyGuestOuting,outingCanInvite,type OutingPlace} from './guestOutings125';
 import {gameMinutes} from './life';
@@ -39,6 +39,7 @@ export function proposePlannedOuting(s:GameState,role:CharacterId,id:CloseContac
  return place?{place,planned:true,expiresAt:Math.floor(gameMinutes(s.clock))+INVITATION_MINUTES,status:'offered'}:undefined;
 }
 export function invitationDenial(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace,planned?:true){
+ if(residentialHomeOccupied(s,id))return 'У друга сейчас гости';
  if(planned)return place!=='home'?plannedPubDenial(s,role,id,place):'Такое приглашение недоступно';
  if(contactProfile(id).circle!==role||!CONTACT_INVITATIONS[id][place])return 'Такое приглашение недоступно';
  if(s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Сначала освободитесь от дел';

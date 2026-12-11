@@ -9,7 +9,7 @@ import type {CharacterId,GameState} from './protocol';
 import {PET_SPEED,treatsRemaining,petApproach} from './pets';
 import {feedingStation,feedingOwnerPoint} from './petFeeders';
 import {DOG_BATH_OWNER,DOG_BATH_SURFACE,DOG_BATH_SECONDS} from './dogBath';
-import {HOME_GUEST_LIMIT,isCloseContactId,contactProfile,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
+import {HOME_GUEST_LIMIT,residentialHomeOccupied,isCloseContactId,contactProfile,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND,MINUTES_PER_DAY} from './life';
 import {HOME_FLOOR,HOME_PERGOLA_SEATS,HOUSE,HOUSE_WING,homeGuestSeats,homeSeat,HOME_PLACEMENTS,KITCHEN_WORK} from './home';
 import {HOME_GATE_INSIDE} from './district';
@@ -254,6 +254,7 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
  if(existing&&guestGreetingActive(existing,at)&&c.type!=='guest_depart'&&c.type!=='guest_extend')return {ok:false as const,reason:'Гость сейчас приветствует друга'};
+ if(c.type==='guest_invite'&&residentialHomeOccupied(s,id))return {ok:false as const,reason:'У друга сейчас гости'};
  if(c.type==='guest_invite'&&s.pub?.guests?.some(g=>g.contact===id))return {ok:false as const,reason:'Друг уже в пабе'};
  if(c.type==='guest_invite'&&(visits.outing?.contact===id||visits.secondOuting?.contact===id))return {ok:false as const,reason:'Вы уже договорились о встрече вне дома'};
  if(c.type==='guest_kitchen_cancel'){const k=existing?.kitchen;if(!existing||!k||k.role!==role||source.world.places[role]!=='home'||k.result||at<k.arriveAt||at>=k.returnAt)return {ok:false as const,reason:'Мама ещё в пути или уже возвращается'};delete k.task;k.result='cancelled';k.returnAt=at;k.endAt=at+duration(k.route)+1;

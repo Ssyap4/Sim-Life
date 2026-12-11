@@ -1,4 +1,5 @@
 import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT} from '../src/shared/residentialHomes';
+import {residentialVisitDenial} from '../src/shared/residentialLife134';
 import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
 import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,taxiOnlyReturn,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
@@ -223,8 +224,12 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
   const place = source.world.places[role];
   if(command.type==='travel'&&(isResidentialPlace(command.place)||isResidentialPlace(place))){
     const entering=isResidentialPlace(command.place);
-    if(entering&&(!residentialPreview||place!=='district'||command.via!==residentialGate(residentialContact(command.place)!)||
-      source.world.dogWalker===role||command.dog===true))return fail('Этот вход доступен в разработческой сборке');
+    if(entering){
+      const id=residentialContact(command.place)!;
+      if(place!=='district'||command.via!==residentialGate(id)||source.world.dogWalker===role||command.dog===true)return fail('Подойди к калитке нужного дома без питомца');
+      const reason=residentialVisitDenial(source,role,id);
+      if(reason&&!residentialPreview)return fail(reason);
+    }
     if(!entering&&(command.place!=='district'||command.via!==RESIDENTIAL_EXIT))return fail('Выйди через калитку');
   }
   const neighbor = role === 'vlad' ? 'alina' : 'vlad';

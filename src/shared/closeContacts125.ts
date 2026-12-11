@@ -29,6 +29,8 @@ export function contactRelation(id:CloseContactId,_role:CharacterId):'friendship
  return id==='alinaMom'?'family':'friendship';
 }
 export const HOME_GUEST_LIMIT=2;
+// A visit to a friend's home is represented by the existing authoritative place.
+export function residentialHomeOccupied(s:Pick<GameState,'world'>,id:CloseContactId){return Object.values(s.world.places).some(p=>p==='residence-'+id);}
 export type GuestDogCare='pet'|'play'|'feed'|'brush'|'treat'|'bathe';
 export const MOM_DOG_CARE=['pet','play','feed','brush','treat','bathe'] as const satisfies readonly GuestDogCare[];
 // Capability and need checks for the future visit scheduler, not an action executor.

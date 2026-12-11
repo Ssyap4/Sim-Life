@@ -232,7 +232,7 @@ export class World {
     this.residentialPreview=on;
     if(this.place!=='district'||!this.district)return;
     this.remoteMeshes=this.remoteMeshes.filter(mesh=>!String(mesh.userData.station).startsWith('residential-gate-'));
-    if(on)for(const lot of RESIDENTIAL_LOTS){
+    for(const lot of RESIDENTIAL_LOTS){
       const id=residentialGate(lot.contact),entry=this.district.entries.get(id);
       if(entry)this.trackStation(this.remoteMeshes,id,entry);
     }
@@ -3545,7 +3545,7 @@ export class World {
       this.district??=createHomeDistrict();
       this.scene.add(this.district.root);
       this.neighbors.bindDoors(this.district.root);
-      for(const [id,group] of this.district.entries)if(this.residentialPreview||!id.startsWith('residential-gate-'))
+      for(const [id,group] of this.district.entries)
         this.trackStation(this.remoteMeshes,id,group);
     }
     // The same rigs are reparented; they never render in two scenes on one device.

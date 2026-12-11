@@ -10,7 +10,7 @@ import {recordContactBond,recordContactMemory} from './closeContacts125';
 import {addLedger} from './economy';
 import {CAFE_MENU,isCafeItem,type CafeItem} from './locations';
 import type {CharacterId,GameState} from './protocol';
-import {contactProfile,isCloseContactId,type CloseContactId} from './closeContacts125';
+import {contactProfile,residentialHomeOccupied,isCloseContactId,type CloseContactId} from './closeContacts125';
 import {approachFor,cafeSeatAt,floorFor,placeObstacles,stationById,type Point} from './locations';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute} from '../game/navigation';
@@ -38,7 +38,7 @@ export const outingEntry={x:-2.75,z:4.15};
 export const guestOuting=(s:GameState)=>s.guestVisits?.outing;
 export const guestOutings=(s:GameState):GuestOuting[]=>[s.guestVisits?.outing,s.guestVisits?.secondOuting].filter((o):o is GuestOuting=>!!o);
 export function addSecondOuting(s:GameState,role:CharacterId,id:CloseContactId){
- const first=guestOuting(s);if(!first||first.role!==role||s.guestVisits?.secondOuting||first.contact===id||!outingLikes(id,first.place)||s.guestVisits?.items.some(v=>v.contact===id)||s.pub?.guests?.some(g=>g.contact===id))return false;
+ const first=guestOuting(s);if(residentialHomeOccupied(s,id)||!first||first.role!==role||s.guestVisits?.secondOuting||first.contact===id||!outingLikes(id,first.place)||s.guestVisits?.items.some(v=>v.contact===id)||s.pub?.guests?.some(g=>g.contact===id))return false;
  const place=first.place,other=opposite(role),at=gameMinutes(s.clock),choices=place==='venue'?[...OUTING_VENUE_STATIONS]:place==='cafe'?['cafe-left','cafe-right','cafe-center','cafe-window','cafe-date']:['park-bench','park-swing','park-pond-seat'];
  const near=outingSeat(first).approach;choices.sort((a,b)=>{const dist=(st:string)=>{const p=approachFor(stationById(place,st)!,other);return Math.hypot(p.x-near.x,p.z-near.z);};return dist(a)-dist(b);});
  for(const station of choices){if(station===first.station||station===first.transferFrom)continue;const p=approachFor(stationById(place,station)!,other);if(s.world.places[other]===place&&(Math.hypot(s.characters[other].x-p.x,s.characters[other].z-p.z)<.65||place==='cafe'&&s.world.cafe[other]?.table===station))continue;
@@ -109,7 +109,7 @@ function advanceOutingRelax(s:GameState,o:GuestOuting,at:number,online:readonly 
 }
 export function outingOrderEating(o:GuestOuting,at:number){return o.phase==='meeting'&&!!o.order&&at>=o.order.readyAt&&at<o.order.until;}
 export function outingSeatReserved(s:GameState,role:CharacterId,place:string,station:unknown){return guestOutings(s).some(o=>o.place===place&&(o.role!==role||o===s.guestVisits?.secondOuting)&&(o.station===station||o.phase==='walking'&&o.transferFrom===station));}
-export function outingCanInvite(s:GameState,id:CloseContactId,place:OutingPlace){return !guestOuting(s)&&!s.guestVisits?.items.some(v=>v.contact===id)&&outingLikes(id,place)&&s.clock.minute>=540&&s.clock.minute<1200;}
+export function outingCanInvite(s:GameState,id:CloseContactId,place:OutingPlace){return !residentialHomeOccupied(s,id)&&!guestOuting(s)&&!s.guestVisits?.items.some(v=>v.contact===id)&&outingLikes(id,place)&&s.clock.minute>=540&&s.clock.minute<1200;}
 export function outingVisualPose(o:GuestOuting,at:number){
  if(at<o.startAt||o.phase==='expected'||o.phase==='leaving'&&at>=o.arriveAt)return null;
  if(o.venueMatch&&o.phase==='meeting'){const st=stationById('venue',o.station)!,g=outingVenueGame(o.station)!,side=o.role==='alina'?-1:1,f=venueHandFrame(g,opposite(o.role),Math.max(0,(at-o.venueMatch.startedAt)/GAME_MINUTES_PER_REAL_SECOND),o.venueMatch.match);if(g==='venueBowling')return {x:st.center.x+side*.52,z:st.center.z+4.22,yaw:Math.PI,moving:false,seated:0,seatTop:0,sleeping:0};if(VENUE_GAMES[g].seated)return {x:st.center.x+(g==='venueUfc'?side*.65:0),z:st.center.z+(g==='venueUfc'?.99:side*.61),yaw:g==='venueUfc'||side>0?Math.PI:0,moving:false,seated:1,seatTop:.49,sleeping:0};return {x:st.center.x+(g==='venueHockey'?f.x*.75:0),z:st.center.z+side*(g==='venueHockey'?1.51:1.15),yaw:side<0?0:Math.PI,moving:false,seated:0,seatTop:0,sleeping:0};}

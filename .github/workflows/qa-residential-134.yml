@@ -6,6 +6,12 @@ on:
       - 'src/game/ResidentialInterior.ts'
       - 'src/shared/residentialHomes.ts'
       - 'src/shared/residentialLife134.ts'
+      - 'src/shared/closeContacts125.ts'
+      - 'src/shared/guestVisits125.ts'
+      - 'src/shared/guestOutings125.ts'
+      - 'src/shared/pubService129.ts'
+      - 'src/shared/socialPlans130.ts'
+      - 'src/shared/contactInvitations128.ts'
       - 'src/game/NeighborhoodArt.ts'
       - 'src/game/World.ts'
       - 'src/locationUI.ts'
@@ -29,7 +35,7 @@ jobs:
       - run: npm run check
       - run: |
           set -o pipefail
-          node --import tsx --test server/tests/residential-134.test.ts server/tests/neighborhood-018.test.ts server/tests/street-life-132.test.ts server/tests/townscape-131.test.ts server/tests/locations.test.ts 2>&1 | tee /tmp/residential-tests.log
+          node --import tsx --test server/tests/residential-134.test.ts server/tests/neighborhood-018.test.ts server/tests/street-life-132.test.ts server/tests/townscape-131.test.ts server/tests/locations.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-outings-125.test.ts server/tests/contact-invitations-128.test.ts 2>&1 | tee /tmp/residential-tests.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

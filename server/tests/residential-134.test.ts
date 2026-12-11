@@ -4,7 +4,10 @@ import {mkdtempSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import * as THREE from 'three';
-import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
+import {CLOSE_CONTACT_IDS,residentialHomeOccupied} from '../../src/shared/closeContacts125';
+import {applyGuestVisit} from '../../src/shared/guestVisits125';
+import {outingCanInvite} from '../../src/shared/guestOutings125';
+import {pubPlanBusy} from '../../src/shared/socialPlans130';
 import {DISTRICT_SITES, districtPoint} from '../../src/shared/district';
 import {NEIGHBOR_HOMES, homeStops} from '../../src/shared/neighborHomes';
 import {RESIDENTIAL_PLACES,RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace,residentialSpawn,itemBounds} from '../../src/shared/residentialHomes';
@@ -13,7 +16,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
-import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine} from '../../src/shared/residentialLife134';
+import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 const roles=['vlad','alina'] as const;
@@ -115,7 +118,9 @@ test('residential preview requires the correct station and affects one resident 
   for(const [role,id] of [['vlad','alisa'],['alina','kuzya']] as const)
     Object.assign(state.characters[role],approachFor(stationById('district',residentialGate(id))!,role));
   const command={type:'travel',place:p,via:residentialGate('alisa')};
-  assert.equal(applyWorld(state,'vlad',command,true).ok,false);
+  const sleeping=structuredClone(state);sleeping.clock.minute=120;
+  assert.equal(applyWorld(sleeping,'vlad',command,true).ok,false);
+  assert.ok(applyWorld(state,'vlad',command,true).ok);
   assert.equal(applyWorld(state,'vlad',{...command,via:residentialGate('sonya')},true,true).ok,false);
   assert.equal(applyWorld(state,'vlad',{...command,via:undefined},true,true).ok,false);
   const a=applyWorld(state,'vlad',command,true,true);assert.ok(a.ok);
@@ -137,6 +142,41 @@ test('residential preview requires the correct station and affects one resident 
     assert.deepEqual(restored.pets,b.state.pets);
     assert.equal(restored.money,b.state.money);
   }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('normal visits require an available owner and a reached gate, keep the host home and release on exit',()=>{
+ const s=initialState(),id='alisa',p=residentialPlace(id),gate=residentialGate(id);
+ s.clock.minute=16*60;s.world.places={vlad:'district',alina:'district'};
+ for(const role of roles)Object.assign(s.characters[role],approachFor(stationById('district',gate)!,role));
+ const command={type:'travel',place:p,via:gate};
+ const far=structuredClone(s);Object.assign(far.characters.vlad,{x:0,z:0});
+ assert.equal(applyWorld(far,'vlad',command,true).ok,false);
+ assert.equal(applyWorld(s,'vlad',{...command,dog:true},true).ok,false);
+ const busy=structuredClone(s);busy.guestVisits={version:1,items:[{contact:id,host:'alina',slot:0,phase:'expected',route:{from:{x:0,z:0},path:[]},startAt:970,arriveAt:980,endAt:1080}]};
+ assert.ok(residentialVisitDenial(busy,'vlad',id));
+ assert.equal(applyWorld(busy,'vlad',command,true).ok,false);
+ const a=applyWorld(s,'vlad',command,true);assert.ok(a.ok);
+ assert.ok(residentialHomeOccupied(a.state,id));
+ const b=applyWorld(a.state,'alina',command,true);assert.ok(b.ok);
+ assert.equal(b.state.world.places.alina,p);
+ assert.ok(Math.hypot(b.state.characters.vlad.x-b.state.characters.alina.x,b.state.characters.vlad.z-b.state.characters.alina.z)>=.65);
+ assert.equal(b.state.money,s.money);
+ assert.equal(pubPlanBusy(b.state,id),true);
+ assert.equal(outingCanInvite(b.state,id,'cafe'),false);
+ assert.equal(applyGuestVisit(b.state,'alina',{type:'guest_invite',contact:id}).ok,false);
+ b.state.clock.minute=120;
+ assert.equal(residentialOwnerStatus(b.state,id).presence,'home');
+ assert.ok(residentialOwnerPose(b.state,id));
+ let next=b.state;
+ for(const role of roles){
+   const walk=applyWorld(next,role,{type:'approach',place:p,station:RESIDENTIAL_EXIT},true);assert.ok(walk.ok);
+   const exit=applyWorld(walk.state,role,{type:'travel',place:'district',via:RESIDENTIAL_EXIT},true);assert.ok(exit.ok);
+   next=exit.state;
+   assert.equal(residentialHomeOccupied(next,id),role==='vlad');
+ }
+ assert.equal(residentialOwnerStatus(next,id).presence,'asleep');
+ assert.equal(residentialOwnerPose(next,id),null);
+ assert.ok(validWorld(next.world));
 });
 
 test('owner routines are individualized, follow reachable routes and use actual seat surfaces',()=>{
