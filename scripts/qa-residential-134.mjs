@@ -182,7 +182,9 @@ async function run(contact,n){
     await page.locator('[data-rest-drink-order]').click();
     await until('visitor drink started',id=>window.__resPackets.some(p=>p.type==='resort_rest_drink'&&p.taskId===id&&p.drink==='tea'&&p.remainingMs>0),seatTask);
     await until('host joins tea',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.world.residentialGatherings?.[id]?.drinkUntil>0),contact);
+    await until('resident holds ceramic mug',()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.drink?.glass==='ceramicMug'&&a.drink.glassVisible&&a.drink.sip>.85;},undefined,25000);
     await frame('visitor-tea','owner-close',1115);
+    metrics[contact+'-seat-contact']=await canvas.evaluate(el=>JSON.parse(el.dataset.yardQA).actors.vlad.residentialSeat);
     await until('host drinking animation',()=>JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.actors?.some(a=>a.drinking===true),undefined,15000);
     await page.locator('[data-social-finish]').click();
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);

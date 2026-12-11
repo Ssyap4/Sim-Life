@@ -4,6 +4,8 @@ on:
     branches: [feat/residential-homes-134]
     paths:
       - 'src/game/ResidentialInterior.ts'
+      - 'src/game/Actor.ts'
+      - 'src/game/Drinkware.ts'
       - 'src/shared/residentialHomes.ts'
       - 'src/shared/residentialLife134.ts'
       - 'src/shared/locations.ts'

@@ -160,6 +160,10 @@ export class Actor {
   playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playPubDrink(color:number,kind:GlassKind,foamColor?:number){this.playActivity('eat',undefined,'mintLemonade',true);this.resortDrinkTint=color;this.drinkware=buildDrinkware(kind,color,foamColor);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
+  playResidentialDrink(color:number,drink:ResortDrink){
+    const hot=drink==='tea'||drink==='coffee';this.playActivity('eat',undefined,hot?'blackTeaCup':'mintLemonade',true);
+    this.drinkware=buildDrinkware(hot?'ceramicMug':'highball',color);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();
+  }
   finishRestDrink(){if(this.resortRestDrink)this.finishActivity();}
   playResortDrink(color:number,hot:boolean,drink?:ResortDrink){
     this.playActivity('eat',undefined,hot?'blackTeaCup':'mintLemonade',true);this.resortDrinkTint=color;
@@ -655,6 +659,8 @@ export class Actor {
 
   private readonly poseOffset = new THREE.Vector3();
   private seatBlend = 0;
+  private residentialFloorSeat=false;
+  residentialSeatQA(){return {active:this.residentialFloorSeat,ankles:this.rig.ankles.map(a=>a.getWorldPosition(new THREE.Vector3()).y),offset:this.figureBase.y,blend:this.seatBlend};}
   private keys: HandTargets | undefined;
   private pan: THREE.Vector3 | undefined;
   private gestureTarget: THREE.Vector3 | undefined;
@@ -804,6 +810,7 @@ export class Actor {
     this.callback = null;
     if(this.pose!==pose)this.restTime=0;
     this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;this.tubeSpill=0;
+    this.residentialFloorSeat=false;
     this.pose = pose;this.swingHinge=null;this.swingAngle=0;this.badmintonFrame=null;this.badmintonTravel=0;this.racket.visible=false;this.paddle.visible=false;this.tennisTarget=null;this.tennisHit=0;
     this.gesture = null;
     this.partnerGesture = null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;this.arenaTargetPose=undefined;
@@ -859,6 +866,7 @@ export class Actor {
 
   /** Submerged seat uses the actual rig pelvis height, not the standing offset. */
   setSpaSeat(x:number,z:number,seatTop:number,yaw:number){this.setFurniturePose("sit",new THREE.Vector3(x,seatTop-(this.rig.waistY-.035),z),yaw);}
+  setResidentialSeat(x:number,z:number,seatTop:number,yaw:number){this.setSpaSeat(x,z,seatTop,yaw);this.residentialFloorSeat=true;}
   private authoredWaterAnchor=false;
   private poolStepTravel=0;
   updateWaterAnchor(worldAnchor:THREE.Vector3,yaw:number,stepping=false):void{
@@ -2336,7 +2344,7 @@ export class Actor {
         foot.z+=this.seatBlend*seatForward-weightTransfer*.036;
         // A very tall seat cannot support ground contact with a bent knee.
         // Let the shins hang naturally instead of extending both legs rigidly.
-        const highSeat=THREE.MathUtils.smoothstep(this.figureBase.y,-.13,.025)*this.seatBlend;
+        const highSeat=this.residentialFloorSeat?0:THREE.MathUtils.smoothstep(this.figureBase.y,-.13,.025)*this.seatBlend;
         foot.y=THREE.MathUtils.lerp(foot.y,Math.max(foot.y,-data.shinLength-.09),highSeat);
         foot.toePitch*=1-this.seatBlend;
       }
