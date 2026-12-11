@@ -4,7 +4,7 @@ import {gameMinutes} from './life';
 import {npcWorkDay,npcWorkAt,type NpcJob} from './npcWork135';
 import {npcShiftOutcome} from './npcWorkJournal135';
 
-type Group=NpcJob|'trip'|'tripReturn'|'searchV'|'searchK'|('paused_'+Exclude<CloseContactId,'alinaMom'>);
+type Group=NpcJob|'trip'|'tripReturn'|'searchV'|'searchK'|`paused_${Exclude<CloseContactId,'alinaMom'>}`;
 type Branch=readonly [string,string];
 type Story={id:string;group:Group;text:string;branches:readonly [Branch,Branch,Branch]};
 const row=(group:Group,key:string,text:string,a:string,ar:string,b:string,br:string):Story=>({id:'npc135_'+group+'_'+key,group,text,branches:[[a,ar],[b,br],['Поговорим позже','Хорошо, ещё расскажу при случае.']]});
