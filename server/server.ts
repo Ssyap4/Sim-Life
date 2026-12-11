@@ -1,3 +1,5 @@
+import {contactProfile,isCloseContactId,recordContactMemory} from '../src/shared/closeContacts125';
+import {advanceTown,townGreeting} from '../src/shared/townLife137';
 import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
@@ -518,6 +520,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const workEvents:WorkBreakEvent[]=[];
     const bondAvailable=online().filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
     const advanced=advanceLife(state, gameMinutes, online(),workEvents,bondAvailable);
+    advanceTown(advanced);
     const winterStored=Object.keys(state.familyLife?.decor?.installed??{}).length-Object.keys(advanced.familyLife?.decor?.installed??{}).length;
     const gardenChange=advanceGarden(advanced.garden,clockMinutes(state.clock),clockMinutes(advanced.clock));
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
@@ -1662,6 +1665,26 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(message.type==='guest_invite'||message.type==='guest_depart'||message.type==='guest_drink'||message.type==='guest_coffee'||message.type==='guest_meal'||message.type==='guest_extend'||message.type==='guest_alcohol'||message.type==='guest_move'||message.type==='guest_dice_start'||message.type==='guest_dice_roll'||message.type==='guest_dice_cancel'||message.type==='guest_overnight'||message.type==='guest_kitchen'||message.type==='guest_kitchen_cancel'){
         const result=applyGuestVisit(state,role,message,!isPaused&&homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola'),homeTasks.guestSofaBusy()||[...leisure.values()].some(t=>t.activity==='tv')||[...running.values()].some(t=>t.plan.resource==='tv'||t.plan.resource==='sofa'),homeTasks.reserved('kitchen')||[...running.values()].some(t=>t.plan.resource==='kitchen'));if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить визит'});return;}state=result.state;all({type:'snapshot',state});return;
+      }
+      if(message.type==='town_chat'){
+        if(!isCloseContactId(message.contact)||message.topic!=='hello'&&message.topic!=='plans'&&message.topic!=='day')return;
+        const walk=walkingHome.get(role);
+        if(isPaused||running.has(role)||sleepers.has(role)||activeCarRide(state,role)||
+          walk&&pauseTimers.now()<walk.started+pathLengthForTalk(walk.route)/HOME_WALK_SPEED*1000){
+          packet(socket,{type:'error',reason:'Остановись рядом со знакомым'});return;
+        }
+        const reply=townGreeting(state,message.contact,role,message.topic);
+        if(!reply){packet(socket,{type:'error',reason:'Подойди поближе к знакомому'});return;}
+        const contact=message.contact;
+        const recorded=state.closeContacts?.bonds[contact][role].memories?.some(m=>m.kind==='townChat'&&Math.floor(m.at/1440)===state.clock.day-1);
+        if(message.topic!=='hello'&&!recorded){
+          const next=structuredClone(state);recordContactMemory(next,contact,role,'townChat','Пересеклись по дороге');
+          next.revision++;
+          try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}
+          state=next;all({type:'snapshot',state});
+        }
+        packet(socket,{type:'town_reply',message:contactProfile(contact).name+' · '+reply});
+        return;
       }
       if(message.type==='contact_group_talk'||message.type==='contact_exchange'||message.type==='contact_exchange_continue'){
         const outsideGroup=message.type==='contact_group_talk'&&state.world.places[role]!=='home'&&!running.has(role)&&!walkingHome.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role);

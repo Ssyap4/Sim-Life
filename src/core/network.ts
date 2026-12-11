@@ -33,6 +33,7 @@ export interface ConnectionCallbacks {
   onStudyProgress(role: CharacterId, taskId: number, elapsed: number, total: number): void;
   onEducationFeedback(taskId: number, correct: boolean, message: string, question?: string): void;
   onEducationNotice(message: string): void;
+  onTownReply?(message:string):void;
   onDisconnect(): void;
   onAction(role: CharacterId, actionId: ActionId, message: string): void;
   onFoodEvent(role: CharacterId, action: 'buy' | 'cook' | 'eat', message: string): void;
@@ -394,6 +395,8 @@ export class LiveConnection {
         this.callbacks.onStudyProgress(packet.role, packet.taskId, packet.elapsed, packet.total);
       } else if (packet.type === 'education_feedback' && this.authorized) {
         this.callbacks.onEducationFeedback(packet.taskId, packet.correct, packet.message, packet.question);
+      } else if (packet.type === 'town_reply' && this.authorized) {
+        this.callbacks.onTownReply?.(packet.message);
       } else if (packet.type === 'education_notice' && this.authorized) {
         this.callbacks.onEducationNotice(packet.message);
       } else if (packet.type === 'clock_sync' && this.authorized) {

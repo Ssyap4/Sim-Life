@@ -1,3 +1,7 @@
+import {residentialLot} from '../shared/residentialHomes';
+import {districtPoint} from '../shared/district';
+import {coffeehousePastry} from './CoffeehouseCounter136';
+import {COFFEEHOUSE_DESSERTS} from '../shared/coffeehouse136';
 import {POOL_PALM,cueBridgePose,cueHandRotation,alignHeldCue,heldCueMetrics} from './PoolGrip132';
 import {poseGuestGreeting} from './GuestGreetingPose128';
 import type {Actor} from './Actor';
@@ -66,6 +70,7 @@ export class NeighborPeople {
   });
   private readonly guestEntries=new Map<CloseContactId,Entry>();
   private doors:THREE.Group[]=[];
+  private townDoors=new Map<CloseContactId,THREE.Object3D>();
   private pending=0;
 
   constructor(private readonly offset=DISTRICT_OFFSET_Z) {
@@ -76,11 +81,24 @@ export class NeighborPeople {
   }
 
   bindDoors(scene:THREE.Object3D):void {
+    this.townDoors.clear();
+    for(const id of Object.keys(GUEST_RIGS) as CloseContactId[]){
+      const lot=residentialLot(id),door=scene.getObjectByName('neighbor-door-'+(lot.old!==undefined?NEIGHBOR_HOMES[lot.old].id:id));
+      if(door)this.townDoors.set(id,door);
+    }
     this.doors=NEIGHBOR_HOMES.map(home=>{
       const door=scene.getObjectByName('neighbor-door-'+home.id);
       if(!(door instanceof THREE.Group))throw new Error('Missing neighbor door '+home.id);
       return door;
     });
+  }
+
+  swingTownDoors(poses:ReadonlyMap<CloseContactId,{x:number;z:number}>):void{
+    for(const [id,door] of this.townDoors){
+      const pose=poses.get(id),lot=residentialLot(id),entry=districtPoint({x:lot.x,z:lot.front+.24});
+      const weight=pose?1-THREE.MathUtils.smoothstep(Math.hypot(pose.x-entry.x,pose.z-entry.z),.65,2.1):0;
+      door.rotation.y=-1.08*weight;
+    }
   }
 
   private request(index:number,entry:Entry):void {
@@ -104,12 +122,13 @@ export class NeighborPeople {
     entry.model=model;
   }
 
-  update(gameMinute:number,camera?:THREE.Camera,excluded=-1,delivery?:CourierVisit):TrafficBody[] {
+  update(gameMinute:number,camera?:THREE.Camera,excluded=-1,delivery?:CourierVisit,town=false):TrafficBody[] {
     this.hideGuests();this.group.visible=true;
     this.group.position.z=this.offset;
     const seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     const traffic:TrafficBody[]=[];
     for(const [i,entry] of this.entries.entries()) {
+      if(town&&Object.values(GUEST_RIGS).includes(i)&&i!==COURIER_INDEX){entry.mounted.visible=false;continue;}
       if(i===excluded&&delivery?.place!=='district'){entry.mounted.visible=false;continue;}
       const pose=i===COURIER_INDEX&&delivery?.place==='district'?
         {x:delivery.x,z:delivery.z-this.offset,yaw:delivery.yaw,visible:true,opacity:1,action:'walk' as const,gestureBlend:0,gait:1,carrying:delivery.carrying,seat:0,lookYaw:0}:
@@ -239,7 +258,16 @@ export class NeighborPeople {
           rig.rightElbow.rotation.x-=.28*vr.right;rig.leftElbow.rotation.x-=.28*vr.left;
           paintNeighborExpression(rig.face,0,THREE.MathUtils.clamp(.18+vr.smile,0,.78));
         }
-        const servedDish=homeDish??cafeItem;if(eating&&servedDish){let dish=rig.guestPlate.getObjectByName('cafeGuestDish') as THREE.Group|undefined;if(!dish){dish=new THREE.Group();dish.name='cafeGuestDish';dish.position.y=.035;rig.guestPlate.add(dish);}for(const child of rig.guestPlate.children)child.visible=child===dish||child===rig.guestPlate.children[0];if(dish.userData.item!==servedDish){selectIndoorDish(dish,servedDish);dish.userData.item=servedDish;}dish.scale.setScalar(homeDish ? .82 : .52);}else for(const child of rig.guestPlate.children)child.visible=child.name!=='cafeGuestDish';
+        const servedDish=homeDish??cafeItem??('meal' in pose?pose.meal as ServedDish|undefined:undefined);if(eating&&servedDish){let dish=rig.guestPlate.getObjectByName('cafeGuestDish') as THREE.Group|undefined;if(!dish){dish=new THREE.Group();dish.name='cafeGuestDish';dish.position.y=.035;rig.guestPlate.add(dish);}for(const child of rig.guestPlate.children)child.visible=child===dish||child===rig.guestPlate.children[0];if(dish.userData.item!==servedDish){selectIndoorDish(dish,servedDish);dish.userData.item=servedDish;}dish.scale.setScalar(homeDish ? .82 : .52);}else for(const child of rig.guestPlate.children)child.visible=child.name!=='cafeGuestDish';
+        if('basket' in pose&&pose.basket===true)rig.basket.visible=true;
+        const pastry='pastry' in pose?pose.pastry:undefined;
+        let pastryProp=rig.guestPlate.getObjectByName('townCoffeehousePastry');
+        if(eating&&pastry){
+          if(!pastryProp){pastryProp=new THREE.Group();pastryProp.name='townCoffeehousePastry';
+            coffeehousePastry(pastryProp as THREE.Group,0,.026,0,Object.keys(COFFEEHOUSE_DESSERTS).indexOf(String(pastry)));
+            pastryProp.scale.setScalar(.68);rig.guestPlate.add(pastryProp);}
+          for(const part of rig.guestPlate.children)part.visible=part===pastryProp||part===rig.guestPlate.children[0];
+        }else if(pastryProp)pastryProp.visible=false;
         const watching=pose.seated>.99&&!!visit.media&&guestStation(visit)==='sofa';if(watching){rig.head.rotation.y=0;rig.head.rotation.x=-.06;rig.torso.rotation.x=-.035;paintNeighborExpression(rig.face,0,.24+.14*Math.sin(gameMinute*.13+i));}entry.mounted.userData.guestWatching=watching;
         const playing=watching&&visit.media?.guest===visit.contact&&!!visit.media.game&&!drinking&&!eating;
         if(entry.pads)for(const p of Object.values(entry.pads))p.visible=false;
@@ -280,7 +308,7 @@ export class NeighborPeople {
         entry.mounted.userData.guestBathing=bathing;
         rig.guestBrush.visible=care==='brush'&&handGap!==undefined;rig.guestFeedScoop.visible=!!feeding&&handGap!==undefined;entry.mounted.userData.guestFeeding=!!feeding;
         entry.mounted.userData.guestCare=care;entry.mounted.userData.guestHandGap=handGap;entry.mounted.userData.careWeight=weight;
-        if(drinking&&visit.drink?.alcohol){rig.cup.visible=false;rig.guestGlass.visible=true;}
+        if(drinking&&(visit.drink?.alcohol||'pubDrink' in pose&&pose.pubDrink)){rig.cup.visible=false;rig.guestGlass.visible=true;}
         entry.mounted.userData.guestSeated=pose.seated;
         entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;entry.mounted.userData.guestCallingDog=calling;entry.mounted.userData.guestDogTreat=treating;
         traffic.push({position:{x:pose.x,z:pose.z},clearance:.65,person:true,moving:pose.moving});

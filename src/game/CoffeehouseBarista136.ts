@@ -1,3 +1,4 @@
+import {townCoffeehouseOrders} from '../shared/townLife137';
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {releaseSalonAsset} from './SalonNPC';
@@ -38,15 +39,16 @@ export function buildCoffeehouseBarista(parent:THREE.Group){
  function update(seconds:number,state?:GameState,visualMinute?:number){
   if(!model){if(!loading&&!failed){loading=true;void new GLTFLoader().loadAsync(asset).then(a=>{if(disposed){releaseSalonAsset(a.scene);return;}model=a.scene;root.add(model);model.traverse(o=>{if(o instanceof THREE.Bone)bones.set(o.name,o);if(o instanceof THREE.SkinnedMesh){o.castShadow=false;o.receiveShadow=true;o.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.8);if(!Array.isArray(o.material)&&o.material.name.startsWith('Neighbor cloth')){const c=o.geometry.getAttribute('color'),p=o.geometry.getAttribute('position');if(c){for(let i=0;i<c.count;i++){const light=.2126*c.getX(i)+.7152*c.getY(i)+.0722*c.getZ(i),t=new THREE.Color(p.getY(i)>.94?0xe8e0d1:0x687a62).multiplyScalar(THREE.MathUtils.clamp(.65+light*1.35,.65,1.15));c.setXYZ(i,t.r,t.g,t.b);}c.needsUpdate=true;}}}});}).catch(()=>{failed=true;}).finally(()=>loading=false);}return;}
   const at=state?gameMinutes(state.clock):0;
-  const jobs=state?coffeehouseOrders(state):[];
-  const active=jobs.filter(j=>at>=j.order.prepAt&&at<j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0)).sort((a,b)=>a.order.prepAt-b.order.prepAt)[0];
+  const playerJobs=state?coffeehouseOrders(state):[],background=state?townCoffeehouseOrders(state):[];
+  const jobs=[...playerJobs,...background];
+  const active=jobs.filter(j=>at>=j.order.prepAt&&at<j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0)).sort((a,b)=>Number(a.order.id<0)-Number(b.order.id<0)||a.order.prepAt-b.order.prepAt)[0];
   const wanted=new Set<number>();
   for(const j of jobs){
    const o=j.order,guest=state?.coffeehouse?.guests.find(g=>g.order?.id===o.id),dessert=coffeehouseItem(o.item)?.group==='dessert',consuming=o.startedAt!==undefined&&at>=o.startedAt;
-   if(at<o.readyAt||consuming&&(!dessert||guest)||o.until!==undefined&&at>=o.until)continue;
+   if(at<o.readyAt||consuming&&(!dessert||guest||o.id<0)||o.until!==undefined&&at>=o.until)continue;
    wanted.add(o.id);let v=tableItems.get(o.id);
    if(!v){
-    const t=COFFEEHOUSE_TABLES[j.table],seat=guest?coffeehouseSeats(j.table)[guest.seat]:coffeehouseResidentSeat(j.table,j.role);
+    const t=COFFEEHOUSE_TABLES[j.table],backgroundSeat=background.find(job=>job.order.id===o.id)?.seat,seat=backgroundSeat!==undefined?coffeehouseSeats(j.table)[backgroundSeat]:guest?coffeehouseSeats(j.table)[guest.seat]:coffeehouseResidentSeat(j.table,j.role);
     v=serving(o.item);const x=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.x:THREE.MathUtils.clamp(seat.x,t.x-t.width*.35,t.x+t.width*.35),z=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.z:t.z+Math.sign(seat.z-t.z)*t.depth*.27;
     const p=dessert?coffeehousePlatePoint(j.table,seat):{x,y:COFFEEHOUSE_TABLE_TOP+.005,z};v.position.set(p.x,p.y,p.z);v.userData.item=o.item;parent.add(v);tableItems.set(o.id,v);
    }

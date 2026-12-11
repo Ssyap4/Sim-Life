@@ -1,3 +1,4 @@
+import {townReservedSeats} from './townLife137';
 import type {CharacterId,GameState} from './protocol';
 import {npcSocialWorkOffer} from './npcWork135';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
@@ -106,7 +107,7 @@ export function advancePub(s:GameState,online:readonly CharacterId[]){
 
 const pubTravelMinutes=(r:WalkRoute)=>Math.max(1,Math.ceil(r.path.reduce((sum,p,i)=>{const a=r.path[i-1]??r.from;return sum+Math.hypot(p.x-a.x,p.z-a.z);},0)*GAME_MINUTES_PER_REAL_SECOND/1.6));
 export function pubPresentGuests(s:GameState,table:PubTableId){const at=gameMinutes(s.clock);return (s.pub?.guests??[]).filter(g=>g.table===table&&pubSeated(s,g.host)?.table===table&&!g.leaving&&at>=g.arriveAt+1&&at<g.endAt);}
-function freeGuestSeat(s:GameState,table:PubTableId){const used=new Set([pubResidentSeat(table,'vlad').index,pubResidentSeat(table,'alina').index,...(s.pub?.guests??[]).filter(g=>g.table===table).map(g=>g.seat)]);return pubSeats(table).find(x=>!used.has(x.index))?.index;}
+function freeGuestSeat(s:GameState,table:PubTableId){const used=new Set([pubResidentSeat(table,'vlad').index,pubResidentSeat(table,'alina').index,...(s.pub?.guests??[]).filter(g=>g.table===table).map(g=>g.seat)]);const reserved=townReservedSeats(s,'pub',table),eligible=pubSeats(table).filter(x=>!used.has(x.index));return (eligible.find(x=>!reserved.includes(x.index))??eligible[0])?.index;}
 export function pubInviteDenial(s:GameState,role:CharacterId,id:CloseContactId){
  if(npcSocialWorkOffer(id,gameMinutes(s.clock)).kind==='away')return 'Друг в командировке';
  const v=pubSeated(s,role),at=gameMinutes(s.clock);if(!v||!pubOpen(s)||s.clock.minute>22*60+15)return 'Сначала займите столик, пока паб открыт';

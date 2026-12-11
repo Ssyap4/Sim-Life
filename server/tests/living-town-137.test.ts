@@ -1,0 +1,168 @@
+import assert from 'node:assert/strict';
+import {test} from 'node:test';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {CLOSE_CONTACT_IDS} from '../../src/shared/closeContacts125';
+import {clockAt} from '../../src/shared/life';
+import {floorFor,placeObstacles,spawn} from '../../src/shared/locations';
+import {npcWorkAt} from '../../src/shared/npcWork135';
+import {initialState,type GameState} from '../../src/shared/protocol';
+import {residentialOwnerStatus} from '../../src/shared/residentialLife134';
+import {segmentIsClear} from '../../src/game/navigation';
+import {advanceTown,townCoffeehouseOrders,townGreeting,townPose,townReservedSeats,townSceneGuests,validTownLife} from '../../src/shared/townLife137';
+import {openServerFiles} from '../storage';
+
+function advance(s:ReturnType<typeof initialState>,minute:number){
+ s.clock=clockAt(minute);
+ advanceTown(s,minute);
+}
+function until(check:(s:ReturnType<typeof initialState>,minute:number)=>boolean){
+ const s=initialState();
+ for(let at=0;at<1440*21;at++){
+  advance(s,at);
+  if(check(s,at))return s;
+ }
+ throw Error('Expected to encounter a reachable town scenario');
+}
+test('four weeks of reproducible schedules preserve work, trips, venue hours and budget',()=>{
+ const s=initialState(),copy=initialState();
+ s.money=copy.money=100_000;
+ const destinations=new Set<string>(),profiles=new Map(CLOSE_CONTACT_IDS.map(id=>[id,new Set<string>()]));
+ let meetings=0;
+ for(let at=0;at<28*1440;at+=3){
+  advance(s,at);advance(copy,at);
+  assert.deepEqual(s.townLife,copy.townLife);
+  assert.equal(s.money,100_000);assert.ok(validTownLife(s.townLife));
+  const reserved=new Set<string>();
+  for(const id of CLOSE_CONTACT_IDS){
+   const visit:NonNullable<GameState['townLife']>['visits'][typeof id]=s.townLife!.visits[id];
+   const active=townPose(s,id,at);
+   if(visit?.seat){
+    const seat:string=visit.destination+'/'+visit.seat.table+'/'+visit.seat.index;
+    assert.equal(reserved.has(seat),false);
+    reserved.add(seat);
+   }
+   if(!active)continue;
+   assert.equal(npcWorkAt(id,at),undefined);
+   assert.equal(residentialOwnerStatus(s,id).presence,'away');
+   if(id==='alinaMom')assert.ok(at%1440<1220);
+   if(active.place==='coffeehouse')assert.ok(at%1440>=480&&at%1440<1320);
+   if(active.place==='pub')assert.ok(at%1440>=720);
+   assert.ok(Number.isFinite(active.pose.x)&&Number.isFinite(active.pose.z)&&Number.isFinite(active.pose.yaw));
+   destinations.add(active.place);profiles.get(id)!.add(active.place);
+   meetings+=Number(visit?.party!==undefined&&active.pose.seated>.9);
+  }
+  assert.ok(townSceneGuests(s,'district',at).visits.every(v=>v.contact!=='kuzya'||npcWorkAt('kuzya',at)?.phase!=='trip'));
+ }
+ assert.ok(destinations.size>=8);assert.ok(meetings>8);
+ assert.ok([...profiles.values()].every(p=>p.size>=3));
+ assert.notDeepEqual([...profiles.get('alinaMom')!].sort(),[...profiles.get('vityok')!].sort());
+});
+test('district travel and market aisles stay outside static obstacles and lead back outside',()=>{
+ const s=until((q,at)=>CLOSE_CONTACT_IDS.some(id=>townPose(q,id,at)?.place==='market'));
+ const id=CLOSE_CONTACT_IDS.find(id=>townPose(s,id)?.place==='market')!;
+ const v=s.townLife!.visits[id]!;
+ const places=new Set();
+ for(let at=v.start;at<v.end-.1;at+=.12){
+  const a=townPose(s,id,at),b=townPose(s,id,at+.03);
+  if(!a||!b)continue;
+  places.add(a.place);
+  if(a.place===b.place&&a.pose.moving&&b.pose.moving)
+   assert.ok(segmentIsClear(a.pose,b.pose,placeObstacles(a.place),floorFor(a.place)));
+ }
+ assert.deepEqual([...places],['district','market']);
+ assert.equal(townPose(s,id,v.end-.05)?.place,'district');
+ assert.equal(townPose(s,id,v.end),undefined);
+});
+test('a seated coffee party has distinct seats, barista tickets and free resident chairs',()=>{
+ const s=until((q,at)=>townSceneGuests(q,'coffeehouse',at).visits.filter(v=>q.townLife!.visits[v.contact]?.party!==undefined&&townPose(q,v.contact)?.pose.seated===1).length>=2);
+ const guests=townSceneGuests(s,'coffeehouse',s.townLife!.minute).visits;
+ assert.equal(new Set(guests.map(g=>g.contact)).size,guests.length);
+ const principal=guests.find(g=>s.townLife!.visits[g.contact]!.party!==undefined)!;
+ const seat=s.townLife!.visits[principal.contact]!.seat!;
+ assert.ok(townReservedSeats(s,'coffeehouse',seat.table).includes(seat.index));
+ assert.ok(townCoffeehouseOrders(s).length>0);
+ const role='alina';
+ const pose=townPose(s,principal.contact)!.pose;
+ s.world.places[role]='coffeehouse';
+ Object.assign(s.characters[role],spawn('coffeehouse',role));
+ assert.equal(townGreeting(s,principal.contact,role),undefined);
+ Object.assign(s.characters[role],pose);
+ assert.match(townGreeting(s,principal.contact,role,'plans')!,/место/);
+ const money=s.money;
+ for(let i=0;i<20;i++)townGreeting(s,principal.contact,role,'hello');
+ assert.equal(s.money,money);
+});
+test('accepted player plan has priority and cancellation releases the NPC and seat',()=>{
+ const s=until(q=>CLOSE_CONTACT_IDS.some(id=>townPose(q,id)?.place==='coffeehouse'));
+ const id=CLOSE_CONTACT_IDS.find(id=>townPose(s,id)?.place==='coffeehouse')!;
+ const at=s.townLife!.minute,v=s.townLife!.visits[id]!;
+ s.pubPlan={host:'vlad',contacts:[id],place:'coffeehouse',startAt:at+10,expiresAt:at+40};
+ assert.equal(townPose(s,id),undefined);
+ assert.ok(!townReservedSeats(s,'coffeehouse',v.seat!.table).includes(v.seat!.index));
+ advance(s,at+1);
+ assert.equal(s.townLife!.visits[id],undefined);
+ delete s.pubPlan;
+ for(let minute=at+2;minute<at+1440*5;minute++){
+  advance(s,minute);
+  if(s.townLife!.visits[id])return;
+ }
+ assert.fail('Invitation cancellation must allow later autonomous visits');
+});
+test('active route survives roundtrip and legacy saves stay optional',()=>{
+ const s=until(q=>CLOSE_CONTACT_IDS.some(id=>townPose(q,id)?.place==='district'));
+ const dir=mkdtempSync(join(tmpdir(),'town-137-'));
+ try{
+  const files=openServerFiles(dir);
+  const old=initialState();files.save(old);
+  assert.equal(files.load().townLife,undefined);
+  files.save(s);
+  const restored=files.load();
+  assert.deepEqual(restored.townLife,s.townLife);
+  for(const id of CLOSE_CONTACT_IDS)assert.deepEqual(townPose(restored,id),townPose(s,id));
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+
+test('two live clients see the same NPC leave the street and arrive in the coffeehouse',async()=>{
+ const {startServer}=await import('../server');
+ const {default:WebSocket}=await import('ws');
+ const s=until((q,at)=>CLOSE_CONTACT_IDS.some(id=>q.townLife?.visits[id]?.destination==='coffeehouse'&&
+  townPose(q,id,at)?.place==='district'&&townPose(q,id,at+1)?.place==='coffeehouse'));
+ const at=s.townLife!.minute,id=CLOSE_CONTACT_IDS.find(id=>townPose(s,id,at)?.place==='district'&&townPose(s,id,at+1)?.place==='coffeehouse')!;
+ s.world.places={vlad:'district',alina:'coffeehouse'};
+ Object.assign(s.characters.vlad,spawn('district','vlad'));
+ Object.assign(s.characters.alina,spawn('coffeehouse','alina'));
+ s.money=100_000;s.autonomy={vlad:'off',alina:'off'};
+ const dir=mkdtempSync(join(tmpdir(),'town-network-137-')),files=openServerFiles(dir);
+ files.save(s);
+ let monotonic=0;
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>monotonic,tickMs:30}});
+ const sockets:InstanceType<typeof WebSocket>[]=[];
+ const connect=(role:'vlad'|'alina')=>new Promise<{state:GameState;after:Promise<GameState>}>((resolve,reject)=>{
+  const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);
+  const timeout=setTimeout(()=>reject(Error('Missing ready '+role)),5000);
+  let snapshot:(v:GameState)=>void=()=>{};
+  const after=new Promise<GameState>(finish=>{snapshot=finish;});
+  ws.once('error',reject);ws.once('open',()=>ws.send(JSON.stringify({type:'auth',role,code:files.access[role]})));
+  ws.on('message',raw=>{
+   const p=JSON.parse(raw.toString());
+   if(p.type==='ready'){clearTimeout(timeout);resolve({state:p.state,after});}
+   if(p.type==='snapshot'&&p.state.townLife?.minute===at+1)snapshot(p.state);
+  });
+ });
+ try{
+  const [vlad,alina]=await Promise.all([connect('vlad'),connect('alina')]);
+  assert.equal(townPose(vlad.state,id)?.place,'district');
+  assert.equal(townPose(alina.state,id)?.place,'district');
+  monotonic=2100;
+  let timeout:ReturnType<typeof setTimeout>|undefined;
+  const [v,a]=await Promise.race([Promise.all([vlad.after,alina.after]),
+   new Promise<never>((_,reject)=>{timeout=setTimeout(()=>reject(Error('Missing town snapshot')),5000);})]).finally(()=>clearTimeout(timeout));
+  assert.deepEqual(v.townLife,a.townLife);
+  assert.equal(townPose(v,id)?.place,'coffeehouse');
+  assert.equal(townSceneGuests(v,'district',at+1).poses.has(id),false);
+  assert.equal(townSceneGuests(a,'coffeehouse',at+1).poses.has(id),true);
+  assert.equal(files.load().money,100_000);
+ }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});

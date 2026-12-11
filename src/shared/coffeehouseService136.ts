@@ -1,3 +1,4 @@
+import {townReservedSeats} from './townLife137';
 import type {CharacterId,GameState} from './protocol';
 import {coffeehouseItem,coffeehouseResidentMinutes,isCoffeehouseItem,coffeehouseOpen,isCoffeehouseBean,COFFEEHOUSE_BEANS,type CoffeehouseBeanId,type CoffeehouseItemId} from './coffeehouse136';
 import {COFFEEHOUSE_SEAT_TOP,COFFEEHOUSE_TABLES,COFFEEHOUSE_FLOOR,COFFEEHOUSE_OBSTACLES,coffeehouseSpawn,coffeehouseSeats,isCoffeehouseTable,type CoffeehouseTableId} from './coffeehouseLayout136';
@@ -35,7 +36,9 @@ export function coffeehousePresent(s:GameState,table:CoffeehouseTableId){const a
 function freeGuestSeat(s:GameState,table:CoffeehouseTableId){
  const reserved=new Set(coffeehouseRoles.map(r=>coffeehouseResidentSeat(table,r).index));
  for(const g of s.coffeehouse?.guests??[])if(g.table===table)reserved.add(g.seat);
- return coffeehouseSeats(table).find(seat=>!reserved.has(seat.index));
+ const background=townReservedSeats(s,'coffeehouse',table);
+ const eligible=coffeehouseSeats(table).filter(seat=>!reserved.has(seat.index));
+ return eligible.find(seat=>!background.includes(seat.index))??eligible[0];
 }
 export function coffeehouseInviteDenial(s:GameState,role:CharacterId,id:CloseContactId){
  const v=coffeehouseSeated(s,role),at=atTime(s);

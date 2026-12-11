@@ -1,3 +1,4 @@
+import {townLabel} from './townLife137';
 import type {GameState} from './protocol';
 import {npcWorkDay,npcWorkAt,NPC_JOBS} from './npcWork135';
 import {npcHomeDish,npcHomeMenu,npcGrillDish,domesticPrepMode,NPC_HOME_MENUS,NPC_GRILL_MENUS,residentialMealRecipe,RESIDENTIAL_MEAL_SECONDS,type ResidentialMealItem,type DomesticPrepMode} from './npcDomestic135';
@@ -126,7 +127,7 @@ export const RESIDENTIAL_ROUTINES:Record<CloseContactId,readonly Step[]>={
 const labels:Record<RoutineKind,string>={sleep:'Спит',work:'На работе',away:'По своим делам',meal:'Дома · за столом',cook:'Дома · готовит',studio:'Дома · личные дела',rest:'Дома · отдыхает',yard:'Дома · во дворе'};
 type Presence='asleep'|'away'|'busy'|'home';
 type RoutineStatus={presence:Presence;label:string;step:Step;previous:Step;elapsed:number};
-type State=Pick<GameState,'clock'|'guestVisits'|'pub'|'world'|'coffeehouse'>;
+type State=Pick<GameState,'clock'|'guestVisits'|'pub'|'world'|'coffeehouse'|'characters'|'pubPlan'|'townLife'>;
 // The new work calendar replaces the old placeholder absence. Ordinary
 // domestic plans remain the fallback on free days. A single timeline drives pose and status.
 const dayStepCache=new Map<string,readonly Step[]>();
@@ -203,7 +204,8 @@ export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinu
   // schedule afterwards. Existing visits use no new persistent save fields.
   return {...routine,presence:'home',label:'Дома · принимает гостей',step:rest(0),previous:routine.previous,elapsed:routine.elapsed+20};
  }
- return routine;
+ const town=townLabel(state,id,at);
+ return town?{...routine,presence:'away',label:town}:routine;
 }
 export function residentialVisitDenial(state:GameState,role:'vlad'|'alina',id:CloseContactId){
  if(state.world.dogWalker===role)return 'Сначала верни Верделла домой';

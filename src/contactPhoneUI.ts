@@ -1,3 +1,4 @@
+import {townGreeting,townJoinTable} from './shared/townLife137';
 import {residentialOwnerStatus,residentialTalkReady} from './shared/residentialLife134';
 import {residentialPlace} from './shared/residentialHomes';
 import {residentialHomeOccupied} from './shared/closeContacts125';
@@ -40,7 +41,7 @@ import {contactInbox,incomingContent,continuationContent,unreadContacts,type Inc
 import {clockAt,clockLabel,timeLabel,gameMinutes} from './shared/life';
 import {guestDogBathReady,guestDogFeedReady,guestAwayFromSeat,guestDogCareReady,guestDogTreatReady,guestDogAtMom,guestDogCalling,guestVisits,guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices,guestCanExtend,guestExtendUntil,guestStation,GUEST_DRINK_LIMIT,type GuestStation,type GuestVisitCommand} from './shared/guestVisits125';
 
-export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:(station:GuestStation)=>void){
+export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:(station:GuestStation)=>void,walkToTownTable?:(station:string)=>void){
  let selected:CloseContactId|undefined,channel:ContactConversationChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='',loanConfirm:number|undefined,outingConfirm:{contact:CloseContactId;item:CafeItem}|undefined,venueConfirm:{id:CloseContactId;station:string;group?:true}|undefined;
  const panel=document.createElement('section');panel.className='close-contact-phone';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
@@ -128,6 +129,15 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    if(visit&&guestGreetingKind(role,id)){const kind=guestGreetingKind(role,id),b=button(visit.greeted?'Уже поприветствовали':visit.greeting?'Приветствие идёт':kind==='handshake'?'Пожать руку':'По-дружески обняться',()=>send({type:'guest_greet',contact:id}));b.dataset.guestGreeting=kind;b.disabled=!guestGreetingReady(s,role,id);guestCard.append(b);}
    const presence=el('section','','contact-reply-card');presence.append(el('strong',residentialOwnerStatus(s,id).label),el('small',residentialHere?(residentialReady?(s.characters[role].pose==='sit'?'Можно беседовать сидя':'Можно поговорить лично'):'Подойди ближе к хозяину, когда он остановится'):'Посетить дом можно через карту района','contact-subtitle'));
    if(residentialHere){const personal=button('Поговорить лично',()=>{channel='visit';key='';draw();});personal.disabled=!residentialReady;presence.append(personal);}
+   if(townGreeting(s,id,role)){
+    const row=el('section','','contact-reply-card');row.append(el('strong','Встретились в городе'));
+    for(const [topic,label] of [['hello','Поздороваться'],['plans','Спросить о планах'],['day','Как прошёл день?']] as const){
+     row.append(button(label,()=>send({type:'town_chat',contact:id,topic})));
+    }
+    const table=townJoinTable(s,id,role);
+    if(table)row.append(button('Подойти к столику',()=>walkToTownTable?.(table)));
+    presence.append(row);
+   }
    panel.append(header,bondCard,presence);if(!residentialHere)panel.append(guestCard);
    const idea=guestIdea(s,role,id);
    if(!residentialHere&&idea&&!dismissedIdeas.has(idea.key)){

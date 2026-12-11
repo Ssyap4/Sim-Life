@@ -110,6 +110,7 @@ export interface GameState {
   closeContacts?:CloseContactState;
   contactMailbox?:ContactMailbox;
   contactInbox?:ContactInbox;
+  townLife?:import('./townLife137').TownLife;
   npcWorkJournal?:import('./npcWorkJournal135').NpcWorkJournal;
   pubPlan?:import('./socialPlans130').PubPlan;
   guestVisits?:GuestVisits;
@@ -306,6 +307,7 @@ export type ServerPacket =
   | {type:'album_error';reason:string;id?:string}
   | { type: 'study_progress'; role: CharacterId; taskId: number; elapsed: number; total: number }
   | { type: 'education_feedback'; taskId: number; correct: boolean; message: string; question?: string }
+  | {type:'town_reply';message:string}
   | { type: 'education_notice'; role: CharacterId; message: string }
   | { type: 'time_status'; status: import('./timeControl').TimeStatus }
   | { type: 'clock_sync'; sample: ClockSample }

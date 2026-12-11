@@ -1,0 +1,120 @@
+const {chromium}=await import(process.env.TOWN_PLAYWRIGHT_MODULE??'playwright');
+import {mkdtempSync,mkdirSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {initialState} from '../src/shared/protocol.ts';
+import {clockAt} from '../src/shared/life.ts';
+import {CLOSE_CONTACT_IDS} from '../src/shared/closeContacts125.ts';
+import {advanceTown,townPose,townCoffeehouseOrders} from '../src/shared/townLife137.ts';
+import {spawn} from '../src/shared/locations.ts';
+import {coffeehouseResidentSeat,applyCoffeehouse} from '../src/shared/coffeehouseService136.ts';
+import {coffeehouseStaffPlan} from '../src/shared/coffeehouseStaff136.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+const names=['morning','day','evening','night','depart','return','market-enter','market-shop','crossing','cafe-meal','park-friends','coffee-friends','barista','pub-friends','alisa-friends','mom-walk','greeting','join'];
+const fixtures=new Map(),seed=initialState();
+for(let at=0;at<1440*60&&fixtures.size<names.length;at++){
+ seed.clock=clockAt(at);advanceTown(seed,at);
+ const minute=at%1440;
+ const actual=CLOSE_CONTACT_IDS.flatMap(id=>{const p=townPose(seed,id,at);return p?[{...p,id,v:seed.townLife.visits[id]}]:[]});
+ const street=actual.filter(p=>p.place==='district'&&p.pose.moving);
+ const pair=street.flatMap((a,i)=>street.slice(i+1).map(b=>[a,b])).find(([a,b])=>Math.hypot(a.pose.x-b.pose.x,a.pose.z-b.pose.z)<5);
+ const cafe=actual.find(p=>p.place==='cafe'&&p.pose.seated>.99&&at-p.v.start>24);
+ const coffee=actual.filter(p=>p.place==='coffeehouse'&&p.pose.seated>.99&&p.v.party!==undefined);
+ const park=actual.filter(p=>p.place==='park'&&p.pose.seated>.99&&p.v.party!==undefined);
+ const pub=actual.filter(p=>p.place==='pub'&&p.pose.seated>.99&&p.v.party!==undefined);
+ const staff=townCoffeehouseOrders(seed).find(job=>{const plan=coffeehouseStaffPlan(job.order.item,job.table);return plan?.steps.some(step=>step.phase==='serve'&&at>=job.order.prepAt+step.start&&at<job.order.prepAt+step.end);});
+ const add=(name,place,ids,role='vlad',extra={})=>{
+   if(fixtures.has(name))return;
+   const s=structuredClone(seed);s.money=100000;s.autonomy={vlad:'off',alina:'off'};
+   for(const r of ['vlad','alina'])s.contactInbox.lastAt[r]=at;
+   s.world.places[role]=place;Object.assign(s.characters[role],spawn(place,role));
+   fixtures.set(name,{s,ids,place,role,...extra});
+ };
+ if(street.length>=2&&minute<680)add('morning','district',street.map(p=>p.id));
+ if(street.length>=2&&minute>695&&minute<1050)add('day','district',street.map(p=>p.id));
+ if(street.length>=2&&minute>1080&&minute<1260)add('evening','district',street.map(p=>p.id));
+ if(minute===1390)add('night','district',[]);
+ const out=street.find(p=>p.pose.moving&&at===p.v.start&&p.id!=='alinaMom');
+ if(out)add('depart','district',[out.id]);
+ const back=street.find(p=>p.v.end-at<=2);if(back)add('return','district',[back.id]);
+ const entering=actual.find(p=>p.place==='market'&&p.pose.moving&&!p.pose.basket);
+ if(entering)add('market-enter','market',[entering.id]);
+ const shopper=actual.find(p=>p.place==='market'&&p.pose.moving&&p.pose.basket);
+ if(shopper)add('market-shop','market',[shopper.id]);
+ if(pair)add('crossing','district',pair.map(p=>p.id));
+ if(cafe)add('cafe-meal','cafe',[cafe.id]);
+ if(park.length>=2)add('park-friends','park',park.map(p=>p.id));
+ if(coffee.length>=2)add('coffee-friends','coffeehouse',coffee.map(p=>p.id));
+ if(staff)add('barista','coffeehouse',[]);
+ if(pub.length>=2)add('pub-friends','pub',pub.map(p=>p.id));
+ if(coffee.length>=2&&coffee.some(p=>p.id==='alisa'))add('alisa-friends','coffeehouse',coffee.map(p=>p.id),'alina');
+ if(street.some(p=>p.id==='alinaMom'))add('mom-walk','district',['alinaMom']);
+ const friend=street.find(p=>['kuzya','yura','vanya','vityok'].includes(p.id));
+ if(friend&&minute>570&&!fixtures.has('greeting')){
+  add('greeting','district',[friend.id],'vlad',{interact:true});
+  Object.assign(fixtures.get('greeting').s.characters.vlad,{x:friend.pose.x+.76,z:friend.pose.z+.50});
+ }
+ if(coffee.length>=2&&!fixtures.has('join')){
+   const table=coffee[0].v.seat.table;
+   add('join','coffeehouse',coffee.map(p=>p.id),'alina');
+   const f=fixtures.get('join'),seat=coffeehouseResidentSeat(table,'alina');
+   Object.assign(f.s.characters.alina,seat.approach,{pose:'idle'});
+   const result=applyCoffeehouse(f.s,'alina',{type:'coffeehouse_sit',table,sequence:f.s.world.sequence.alina});
+   if(result.ok)f.s=result.state;else fixtures.delete('join');
+ }
+}
+console.log('FIXTURES',JSON.stringify([...fixtures].map(([n,f])=>[n,f.s.clock,f.ids])));
+const out=process.env.TOWN_CAPTURE_DIR??join(tmpdir(),'simourhome-town-137');mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({executablePath:process.env.TOWN_CHROMIUM_PATH,headless:true,
+ args:['--no-sandbox','--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+const results={};
+try{
+ for(const name of (process.argv.slice(2).length?process.argv.slice(2):names)){
+  const f=fixtures.get(name);if(!f){results[name]={error:'No deterministic fixture found'};continue;}
+  const dir=mkdtempSync(join(tmpdir(),'town137-'));let server,page;const errors=[];
+  try{
+   openServerFiles(dir).save(f.s);
+   server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:350}});
+   page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1&perfQA=1',{waitUntil:'domcontentloaded'});
+   await page.locator('.enter-button:enabled').waitFor({timeout:65000});
+   await page.locator('[data-role='+f.role+']').click();await page.locator('.enter-button').click();
+   await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
+   await page.locator('#game-canvas').evaluate((e,{ids,name})=>{
+    if(ids.length)e.dataset.townFocus=ids.join(',');
+    else e.dataset.wallView=name==='barista'?'coffeehouse-counter':'townscape-overview';
+   },{ids:f.ids,name});
+   const expected=name==='barista'?true:false;
+   await page.waitForFunction(({ids,expected})=>{
+    const d=document.querySelector('#game-canvas').dataset;
+    const visible=JSON.parse(d.townQA??'[]').filter(v=>v.visible&&v.loaded);
+    return (!!d.townQA&&ids.every(id=>visible.some(v=>v.contact===id)))&&(!expected||JSON.parse(d.coffeehouseBaristaQA??'null')?.phase==='serve');
+   },{ids:f.ids,expected},{timeout:42000});
+   for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
+   const info=await page.locator('#game-canvas').evaluate(e=>{
+    const d=e.dataset,r=JSON.parse(d.resourceReport??'{}');
+    return {visible:JSON.parse(d.townQA??'[]').filter(v=>v.visible).map(v=>({contact:v.contact,seated:v.seated,drinking:v.drinking,phase:v.phase,position:v.position})),barista:JSON.parse(d.coffeehouseBaristaQA??'null')?.phase,
+     calls:r.calls,triangles:r.triangles,buffer:r.buffer,renderAndChecksMs:r.renderAndChecksMs};
+   });
+   assert.equal(new Set(info.visible.map(v=>v.contact)).size,info.visible.length);
+   await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
+   if(f.interact){
+    await page.locator('#game-canvas').click({position:{x:195,y:423}});
+    const option=page.getByRole('button',{name:'Спросить о планах',exact:true});
+    await option.waitFor({timeout:12000});
+    await page.screenshot({path:join(out,'phone.jpg'),type:'jpeg',quality:90});
+    await option.click();
+    await page.locator('#message').getByText(/Сейчас иду по делам|возвращаюсь домой|Хорошо, что встретились/).waitFor({timeout:10000});
+   }
+   assert.deepEqual(errors,[]);
+   results[name]=info;
+   console.log('PASS',name,JSON.stringify(info));
+  }catch(e){results[name]={error:String(e),pages:errors};console.log('FAIL',name,String(e));if(page)await page.screenshot({path:join(out,name+'-error.jpg')}).catch(()=>{});}
+  finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+ }
+}finally{await browser.close();writeFileSync(join(out,'results.json'),JSON.stringify(results,null,2));}
+
+if(Object.values(results).some(r=>r.error))process.exitCode=1;

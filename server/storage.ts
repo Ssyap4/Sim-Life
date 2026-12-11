@@ -1,3 +1,4 @@
+import {validTownLife} from '../src/shared/townLife137';
 import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {validWorkCare} from '../src/shared/workContext';
 import {isGroomAction,GROOM_SERVICES} from '../src/shared/grooming';
@@ -135,6 +136,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.closeContacts!==undefined&&!validCloseContacts(state.closeContacts))return false;
   if(state.contactMailbox!==undefined&&!validContactMailbox(state.contactMailbox))return false;
   if(state.contactInbox!==undefined&&!validContactInbox(state.contactInbox))return false;
+  if(state.townLife!==undefined&&!validTownLife(state.townLife))return false;
   if(state.npcWorkJournal!==undefined&&!validNpcWorkJournal(state.npcWorkJournal))return false;
   if(state.guestVisits!==undefined&&!validGuestVisits(state.guestVisits))return false;
   if(state.coffeehouse!==undefined&&!validCoffeehouse(state.coffeehouse))return false;
@@ -635,6 +637,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         closeContacts:data.closeContacts??initialCloseContacts(),
         contactMailbox:data.contactMailbox??initialContactMailbox(),
         contactInbox:data.contactInbox??initialContactInbox(),
+        ...(data.townLife!==undefined?{townLife:data.townLife}:{}),
         ...(data.npcWorkJournal!==undefined?{npcWorkJournal:data.npcWorkJournal}:{}),
         guestVisits:data.guestVisits??initialGuestVisits(),
         savings: restoreFamilyBudget(data.savings, { ...INITIAL_CLOCK,...data.clock }, data.ledger ?? []),
