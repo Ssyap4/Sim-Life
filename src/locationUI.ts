@@ -1,5 +1,5 @@
 import {isResidentialPlace,residentialContact,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate,residentialPlace,residentialVisitorSeats} from './shared/residentialHomes';
-import {residentialOwnerStatus,residentialVisitDenial} from './shared/residentialLife134';
+import {residentialOwnerStatus,residentialVisitDenial,residentialSeatAt,residentialCompany} from './shared/residentialLife134';
 import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
 import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,pubGuestOrderDenial,pubHasOutstanding,isPubSharedItem,pubFriendTopics,pubExtendDenial,pubPairTopic,pairPending,type PubMenuId} from './shared/pubService129';
@@ -164,7 +164,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     if (pending !== null || !state) return;
     if (send(operation)) { pending = state.world.sequence[role]; pendingMarketStation=operation.type==='store_pay'?current:null;pendingMarketProduct=operation.type==='store_pay'?operation.lines[0]?.id:undefined; draw(); }
   }
-  function mapStateKey(){return state?JSON.stringify([location,role,mapMode,mapFilter,mapMini,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.carParkedAt,state.world.miniParkedAt,taxiOnlyReturn(state,role),pubDrivingDenied(state,role),state.world.dogWalker,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet,RESIDENTIAL_LOTS.map(l=>[residentialOwnerStatus(state!,l.contact).label,residentialVisitDenial(state!,role,l.contact)])]):'';}
+  function mapStateKey(){return state?JSON.stringify([location,role,mapMode,mapFilter,mapMini,travelBusy(state,role),state.world.carDriver,state.world.miniDriver,state.world.carParkedAt,state.world.miniParkedAt,taxiOnlyReturn(state,role),pubDrivingDenied(state,role),state.world.dogWalker,state.world.places,isResidentialPlace(location)?(['vlad','alina'] as const).map(r=>residentialSeatAt(state!,r)?.reservationKey):null,!!state.flagship.vlad.studio,state.world.vetVisit?.pet,state.world.groomVisit?.pet,RESIDENTIAL_LOTS.map(l=>[residentialOwnerStatus(state!,l.contact).label,residentialVisitDenial(state!,role,l.contact)])]):'';}
   function travelName(id:PlaceId){return id==='dev-studio'&&state?.flagship.vlad.studio?state.flagship.vlad.studio.name:TRAVEL_SHORT_NAMES[id]??PLACES[id].name;}
   function travelCatalog(available:readonly PlaceId[],filter:TravelFilter,setFilter:(filter:TravelFilter)=>void,make:(id:PlaceId)=>HTMLElement){
     const wrapper=element('div','travel113-catalog'),groups=travelGroups(available);
@@ -229,12 +229,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(isResidentialPlace(location))panel.append(element('small','map-note',residentialOwnerStatus(state,residentialContact(location)!).label));
       if(isResidentialPlace(location)){
         const seats=element('details','home-action-group');seats.append(element('summary','','Посидеть в гостях'));
-        seats.append(element('small','map-note','Места хозяина оставлены свободными. Занятое другим игроком место недоступно.'));
+        const other=role==='vlad'?'alina':'vlad',occupied=residentialSeatAt(state,other)?.reservationKey,mine=residentialSeatAt(state,role)?.reservationKey;
+        const company=residentialCompany(state,role);
+        seats.append(element('small','map-note',company?.together?'Вы отдыхаете вместе с хозяином':company?'Хозяин рядом · можно общаться':'Выберите комнату. Хозяин присоединится, если свободен.'));
         for(const [room,label] of [['living','Гостиная'],['kitchen','Столовая'],['yard','Терраса']] as const){
           seats.append(element('strong','',label));
           for(const seat of residentialVisitorSeats(location).filter(s=>s.room===room)){
             const name=seat.id.startsWith('sofa-')?'Диван':seat.id.startsWith('armchair-')?'Кресло':room==='kitchen'?'Стул':'Скамья';
-            const b=button(name+' · '+seat.id.split('-').at(-1),()=>{if(send({type:'local_activity',action:'rest',station:seat.reservationKey}))closeMap();},busy);
+            const b=button(name+' · '+seat.id.split('-').at(-1)+(seat.reservationKey===occupied?' · занято':seat.reservationKey===mine?' · ваше место':''),()=>{if(send({type:'local_activity',action:'rest',station:seat.reservationKey}))closeMap();},busy||seat.reservationKey===occupied||seat.reservationKey===mine);
             b.dataset.residentialSeat=seat.reservationKey;seats.append(b);
           }
         }

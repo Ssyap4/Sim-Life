@@ -17,7 +17,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
-import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady} from '../../src/shared/residentialLife134';
+import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 import {residentialVisitorSeats,residentialVisitorSeat} from '../../src/shared/residentialHomes';
@@ -60,11 +60,22 @@ test('residential seat sessions reserve, authenticate arrival, enable seated dia
   const money=state.money,energy=state.characters.vlad.energy=30;
   sessions.social('vlad',sockets.alina,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
   sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'beer'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
-  sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});const drink=packets.findLast(p=>p.type==='resort_rest_drink');assert.ok(drink?.type==='resort_rest_drink'&&drink.remainingMs===50000);
+  sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});const drink=packets.filter(p=>p.type==='resort_rest_drink').at(-1);assert.ok(drink?.type==='resort_rest_drink'&&drink.remainingMs===50000);
   const drinkTimer=[...timers.values()].at(-1)!;sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'tea'});assert.equal([...timers.values()].at(-1),drinkTimer);
   now+=50000;drinkTimer();assert.equal(state.money,money);assert.equal(state.characters.vlad.energy,energy+8);assert.equal(state.characters.vlad.pose,'sit');
   sessions.social('vlad',sockets.vlad,{type:'social_finish',taskId:started.taskId});assert.equal(state.characters.vlad.pose,'idle');assert.equal(sessions.residentialSeated('vlad'),false);assert.ok(sessions.start(['alina'],plan,sockets.alina));
  }finally{sessions.dispose();}
+});
+
+test('host joins visitors by a real route and shared company is credited once per day',()=>{
+ const state=initialState(),place='residence-kuzya';state.clock=clockAt(1310);state.world.places={vlad:place,alina:place};
+ const p=residentialPlan(place),seat=residentialVisitorSeat(place+'/terrace-2')!.seat,other=residentialVisitorSeat(place+'/terrace-3')!.seat;
+ Object.assign(state.characters.vlad,seat.approach,{pose:'sit'});Object.assign(state.characters.alina,other.approach,{pose:'sit'});
+ assert.ok(joinResidentialGathering(state,'vlad'));assert.ok(validResidentialGatherings(state.world.residentialGatherings));assert.equal(residentialOwnerStatus(state,'kuzya').step.socket,'terrace-1');
+ const start=residentialOwnerPose(state,'kuzya',1310)!;assert.ok(Math.hypot(start.x-p.sockets.find(s=>s.id==='sofa-1')!.position.x,start.z-p.sockets.find(s=>s.id==='sofa-1')!.position.z)<.01);
+ state.clock=clockAt(1340);assert.equal(residentialCompany(state,'vlad')?.together,true);assert.equal(residentialCompany(state,'alina')?.together,true);
+ state.characters.vlad.social=30;creditResidentialCompany(state,'vlad');creditResidentialCompany(state,'vlad');assert.equal(state.characters.vlad.social,38);assert.equal(state.closeContacts?.bonds.kuzya.vlad.memories?.filter(m=>m.kind==='residentialRest').length,1);
+ assert.ok(validWorld(state.world));assert.equal(validResidentialGatherings({kuzya:{from:'fake',to:'terrace-1',startedAt:0}}),false);
 });
 
 test('eight existing contacts have unique places, roofs, plots and stable sockets',()=>{

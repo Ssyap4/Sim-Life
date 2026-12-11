@@ -1,5 +1,5 @@
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
-import {residentialOwnerPose,residentialOwnerStatus} from '../shared/residentialLife134';
+import {residentialOwnerPose,residentialOwnerStatus,residentialGathering} from '../shared/residentialLife134';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
@@ -4385,7 +4385,8 @@ export class World {
         const override=this.cameraQA?Number(this.canvas.dataset.residentialOwnerMinute):NaN;
         const at=Number.isFinite(override)?override:this.neighborMinute;
         const pose=residentialOwnerPose(this.household,id,at);
-        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER}]:[];
+        const gathering=residentialGathering(this.household,id);
+        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,drink:gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
         this.neighborBodies=this.neighbors.updateCourier(at,null);
         this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose));
         if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,actors:this.neighbors.guestTelemetry(visits)});

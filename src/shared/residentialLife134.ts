@@ -1,13 +1,54 @@
 import type {GameState} from './protocol';
-import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
+import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
-import {residentialPlan,residentialPlace,residentialSpawn,residentialVisitorSeats,residentialRoute,type ResidentialPlan} from './residentialHomes';
+import {residentialPlan,residentialPlace,residentialSpawn,residentialVisitorSeats,residentialRoute,residentialContact,isResidentialPlace,type ResidentialPlan} from './residentialHomes';
 import {sampleWalk,segmentIsClear,type WalkRoute} from '../game/navigation';
 
 // A visit is hospitality, not a restaurant purchase. No household money is charged.
 export const RESIDENTIAL_DRINKS={water:{name:'Вода',price:0,seconds:30,energy:0,comfort:3,mood:1},tea:{name:'Чай',price:0,seconds:45,energy:2,comfort:5,mood:3},coffee:{name:'Кофе',price:0,seconds:50,energy:8,comfort:3,mood:3}} as const;
 export type ResidentialDrink=keyof typeof RESIDENTIAL_DRINKS;
 export const isResidentialDrink=(v:unknown):v is ResidentialDrink=>typeof v==='string'&&Object.hasOwn(RESIDENTIAL_DRINKS,v);
+
+export type ResidentialGathering={from:string;to:string;startedAt:number;drinkUntil?:number};
+export type ResidentialGatherings=Partial<Record<CloseContactId,ResidentialGathering>>;
+export function validResidentialGatherings(value:unknown):value is ResidentialGatherings{
+ if(!value||typeof value!=='object'||Array.isArray(value))return false;
+ return Object.entries(value).every(([id,g])=>{
+  if(!isCloseContactId(id)||!g||typeof g!=='object'||!Object.keys(g).every(k=>['from','to','startedAt','drinkUntil'].includes(k)))return false;
+  const p=residentialPlan(residentialPlace(id));
+  return typeof g.from==='string'&&p.sockets.some(s=>s.id===g.from)&&['sofa-1','dining-1','terrace-1'].includes(g.to)&&p.sockets.some(s=>s.id===g.to)&&Number.isSafeInteger(g.startedAt)&&g.startedAt>=0&&(g.drinkUntil===undefined||Number.isSafeInteger(g.drinkUntil)&&g.drinkUntil>=g.startedAt);
+ });
+}
+export function residentialSeatAt(state:GameState,role:'vlad'|'alina'){
+ const place=state.world.places[role],actor=state.characters[role];if(!isResidentialPlace(place)||actor.pose!=='sit')return;
+ return residentialVisitorSeats(place).find(s=>Math.hypot(actor.x-s.approach.x,actor.z-s.approach.z)<.15);
+}
+export function residentialGathering(state:State,id:CloseContactId){return residentialHomeOccupied(state,id)?state.world.residentialGatherings?.[id]:undefined;}
+export function joinResidentialGathering(state:GameState,role:'vlad'|'alina'){
+ const place=state.world.places[role];if(!isResidentialPlace(place))return false;
+ const seat=residentialSeatAt(state,role),id=residentialContact(place)!,other=role==='vlad'?'alina':'vlad';if(!seat)return false;
+ const status=residentialOwnerStatus(state,id),pose=residentialOwnerPose(state,id),plan=residentialPlan(place);
+ const to=seat.room==='living'?'sofa-1':seat.room==='kitchen'?'dining-1':'terrace-1';
+ const existing=residentialGathering(state,id);
+ if(existing?.to===to)return true;
+ if(existing&&state.world.places[other]===place&&residentialSeatAt(state,other)?.room===plan.sockets.find(s=>s.id===existing.to)?.room)return false;
+ const from=plan.sockets.find(s=>s.id===status.step.socket);if(!from||!pose||pose.moving||from.action.includes('sit')&&pose.seated<.99)return false;
+ (state.world.residentialGatherings??={})[id]={from:from.id,to,startedAt:Math.floor(gameMinutes(state.clock))};return true;
+}
+export function residentialCompany(state:GameState,role:'vlad'|'alina'){
+ const place=state.world.places[role];if(!isResidentialPlace(place))return;
+ const id=residentialContact(place)!,seat=residentialSeatAt(state,role),other=role==='vlad'?'alina':'vlad';
+ if(!seat||!residentialTalkReady(state,role,id))return;
+ return {id,room:seat.room,together:state.world.places[other]===place&&residentialSeatAt(state,other)?.room===seat.room&&residentialTalkReady(state,other,id)};
+}
+export function creditResidentialCompany(state:GameState,role:'vlad'|'alina'){
+ const company=residentialCompany(state,role);if(!company)return;
+ const detail='В гостях · '+({living:'гостиная',kitchen:'за столом',yard:'терраса'} as Record<string,string>)[company.room];
+ const day=Math.floor(gameMinutes(state.clock)/1440),already=state.closeContacts?.bonds[company.id][role].memories?.some(m=>m.kind==='residentialRest'&&Math.floor(m.at/1440)===day);
+ if(already)return;
+ recordContactBond(state,company.id,role,'activity');recordContactMemory(state,company.id,role,'residentialRest',detail);
+ const c=state.characters[role];c.social=Math.min(100,c.social+(company.together?8:5));
+}
 
 type RoutineKind='sleep'|'work'|'away'|'meal'|'studio'|'rest'|'yard';
 type Step={minute:number;kind:RoutineKind;socket?:string};
@@ -49,6 +90,11 @@ export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinu
  const visits=state.guestVisits;
  if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id&&at<v.endAt))
   return {...routine,presence:'busy',label:'На встрече'};
+ const gathering=residentialGathering(state,id);
+ if(gathering){
+  const kind=gathering.to==='dining-1'?'meal':gathering.to==='terrace-1'?'yard':'rest';
+  return {...routine,presence:'home',label:'Дома · отдыхает с гостями',step:{minute:0,kind,socket:gathering.to},previous:{minute:0,kind:'rest',socket:gathering.from},elapsed:Math.max(0,at-gathering.startedAt)};
+ }
  if(residentialHomeOccupied(state,id)&&routine.presence!=='home'){
   // Keep the host present until the last visitor leaves; resume the clock
   // schedule afterwards. Existing visits use no new persistent save fields.

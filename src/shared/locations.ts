@@ -629,6 +629,7 @@ export interface Delivery { id: string; role: CharacterId; lines: BasketLine[]; 
 export interface CafeOrder { item: CafeItem; readyAt: number; pickedUp: boolean; table?: string; orderedAt?: number; courses?: CafeItem[] }
 export interface WorldState {
   districtLayout?: 1 | 2 | 3 | 4;
+  residentialGatherings?:import('./residentialLife134').ResidentialGatherings;
   places: Record<CharacterId, PlaceId>;
   sequence: Record<CharacterId, number>;
   bags: Record<CharacterId, number>;

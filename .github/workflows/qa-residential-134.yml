@@ -6,6 +6,7 @@ on:
       - 'src/game/ResidentialInterior.ts'
       - 'src/shared/residentialHomes.ts'
       - 'src/shared/residentialLife134.ts'
+      - 'src/shared/locations.ts'
       - 'src/shared/closeContacts125.ts'
       - 'src/shared/guestVisits125.ts'
       - 'src/shared/guestOutings125.ts'

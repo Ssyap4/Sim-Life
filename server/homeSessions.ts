@@ -136,7 +136,7 @@ const seaTerraceEnd=(role:CharacterId)=>approachFor(stationById(SEA_PLACE,'sea-t
 const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&seaCottage(state);
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
-import {RESIDENTIAL_DRINKS,isResidentialDrink} from '../src/shared/residentialLife134';
+import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering} from '../src/shared/residentialLife134';
 import {residentialVisitorSeat,residentialPlan,residentialRoute} from '../src/shared/residentialHomes';
 const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
 export function usesHomeSession(command: TimedCommand): boolean {
@@ -595,7 +595,7 @@ export function createHomeSessions(hooks: Hooks) {
     const strength=restStrength(session),before=hooks.state(),next=structuredClone(before);
     const members=session.participants.filter(p=>sessions.get(p.role)===session&&(p.restPaid??0)<strength);
     if(members.length){
-      for(const member of members)accrueRest(next,session,member,strength);
+      for(const member of members){accrueRest(next,session,member,strength);if(strength>=.75&&residenceRest(session.plan.command))creditResidentialCompany(next,member.role);}
       next.revision++;
       try{hooks.save(next);for(const member of members)member.restPaid=strength;broadcastSnapshot();}
       catch{/* Retry the unpaid portion; never grant it twice. */}
@@ -782,7 +782,7 @@ export function createHomeSessions(hooks: Hooks) {
         if(command.type==='guest_greet'){const member=participants[0],g=member.packet.home?.greeting,next=structuredClone(hooks.state());if(!g||!beginGuestGreeting(next,g,member.packet.taskId)){end(session,'cancelled','Гость или место встречи изменились');return;}next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{end(session,'failed','Не удалось начать приветствие');return;}}
         if(residence){
           const member=participants[0],next=structuredClone(hooks.state()),route=member.packet.home!.route;
-          Object.assign(next.characters[member.role],route.path.at(-1)??route.from,{pose:'sit'});next.revision++;
+          Object.assign(next.characters[member.role],route.path.at(-1)??route.from,{pose:'sit'});joinResidentialGathering(next,member.role);next.revision++;
           try{hooks.save(next);}catch{end(session,'failed','Не удалось занять место');return;}
         }
         clearTimer(session.timer);
@@ -1020,6 +1020,8 @@ export function createHomeSessions(hooks: Hooks) {
       if(!isResidentialDrink(message.drink))return error(socket,'Такого напитка нет');
       if(member.restDrink)return error(socket,'Сначала допей текущий напиток');
       const drink=message.drink,d=RESIDENTIAL_DRINKS[drink],taskId=member.packet.taskId,duration=d.seconds*1000*hooks.timeScale;
+      const next=structuredClone(hooks.state()),company=residentialCompany(next,role),g=company&&residentialGathering(next,company.id);
+      if(g&&drink!=='water'){g.drinkUntil=Math.ceil(gameMinutes(next.clock)+d.seconds*GAME_MINUTES_PER_REAL_SECOND);next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось подать напитки');}}
       const timer=schedule(()=>{
         if(sessions.get(role)!==session||!member.restDrink)return;
         member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});

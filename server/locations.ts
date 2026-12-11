@@ -1,5 +1,5 @@
 import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT,residentialRoute} from '../src/shared/residentialHomes';
-import {residentialVisitDenial} from '../src/shared/residentialLife134';
+import {residentialVisitDenial,validResidentialGatherings} from '../src/shared/residentialLife134';
 import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
 import {isTaxiPlace,isParkedPlace,taxiFare,taxiDenial,taxiOnlyReturn,drivingOwnCar,parkedCar,parkedReturnDenial,pubDrivingDenied} from '../src/shared/taxi130';
 import {applyPub,clearPubSeat,pubHasOutstanding} from '../src/shared/pubService129';
@@ -86,6 +86,7 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
+    (w.residentialGatherings===undefined||validResidentialGatherings(w.residentialGatherings)) &&
     (w.pairRideOffer===undefined||validPairRide(w.pairRideOffer)) &&
     (w.carParkedAt===undefined||isParkedPlace(w.carParkedAt)&&!!w.carDriver&&ROLES.includes(w.carDriver)) &&
     (w.miniParkedAt===undefined||isParkedPlace(w.miniParkedAt)&&w.miniDriver==='alina'&&w.miniParkedAt!=='venue') &&
@@ -696,6 +697,8 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(command.place==='clinic')return fail('До клиники можно доехать на машине');
     if(command.place==='fitness')return fail('До PULSE Fitness можно доехать на машине');
     next.world.places[role] = command.place;
+    if(isResidentialPlace(place)&&next.world.places[neighbor]!==place&&next.world.residentialGatherings)delete next.world.residentialGatherings[residentialContact(place)!];
+    if(isResidentialPlace(command.place)&&source.world.places[neighbor]!==command.place&&next.world.residentialGatherings)delete next.world.residentialGatherings[residentialContact(command.place)!];
     if (command.dog === true) {
       pausePetRoutine(next, 'verdell', clockMinutes(next.clock));
       next.world.dogWalker = role;
