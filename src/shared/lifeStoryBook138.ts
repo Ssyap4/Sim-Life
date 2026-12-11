@@ -62,3 +62,16 @@ export function contactLifeStories(s:GameState,role:CharacterId,id:CloseContactI
   return [{id:r.id,nodeId:r.node,node,history,finished:r.node===null,waiting:r.node!==null&&!node}];
  });
 }
+
+export function readyLifeStoryNews(s:GameState,role:CharacterId){
+ const at=clock(s);
+ return (s.contactMailbox?.lifeStories?.runs??[]).flatMap(r=>{
+  const d=definition(r.story);
+  if(!d||r.owner!==role||r.node===null||at<r.readyAt||at>=r.readyAt+d.nodes[r.node].timeout)return [];
+  return [{id:r.id,contact:d.contact,node:r.node,key:'contact-story:'+r.id+':'+r.node,text:d.nodes[r.node].text}];
+ });
+}
+export function newLifeStoryNews(before:GameState|undefined,after:GameState,role:CharacterId){
+ const seen=new Set(before?readyLifeStoryNews(before,role).map(n=>n.key):[]);
+ return readyLifeStoryNews(after,role).filter(n=>!seen.has(n.key));
+}

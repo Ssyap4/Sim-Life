@@ -26,8 +26,29 @@ try{
    page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});
    await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
-   await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');
+   if(role==='vlad'){
+    await page.locator('#notice-bell').click();
+    const digest=page.locator('#notice-history .notice-card').filter({hasText:'Новости друзей: 1'});
+    await digest.locator('.notice-link').click();
+    await page.locator('[data-life-story][open]').waitFor();
+    assert.equal(await page.locator('[data-contact-channel=sms]').getAttribute('aria-pressed'),'true');
+    await page.screenshot({path:join(out,'vlad-notification-deep-link.png')});
+    await page.locator('.contact-header button').click();
+   }else{await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');}
+   await page.locator('.contact-people-list').waitFor();
+   assert.equal(await page.locator('[data-contact-id]').count(),8);
+   assert.equal(await page.locator('[data-contact-fold="utilities"]').getAttribute('open'),null);
+   await page.screenshot({path:join(out,role+'-compact-contacts.png')});
    await page.locator('[data-contact-id='+id+']').click();
+   const topics=page.locator('[data-contact-fold="topics"]');
+   assert.equal(await topics.getAttribute('open'),null);
+   assert.equal(await page.locator('[data-contact-fold="meeting-actions"]').getAttribute('open'),null);
+   await page.screenshot({path:join(out,role+'-compact-profile.png')});
+   await topics.locator('summary').click();
+   const search=topics.locator('input');await search.fill('zzzz-no-match');
+   assert.equal(await topics.locator('[data-contact-topic]:visible').count(),0);
+   await search.fill('');assert.ok(await topics.locator('[data-contact-topic]:visible').count()>0);
+   await topics.locator('summary').click();
    const card=page.locator('[data-life-story]');await card.locator('summary').click();
    const options=card.locator('[data-life-story-choice]');assert.equal(await options.count(),6);
    for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}
@@ -54,7 +75,7 @@ try{
     assert.equal(files.load().contactInbox.items.alina[0].choice,4);
     assert.equal(files.load().contactInbox.items.alina[0].continuation,5);
    }
-   console.log('PASS',role,width,height,'six choices, persisted sixth answer, same history in call');
+   console.log('PASS',role,width,height,'compact sections, topic search, six choices, same history in call');
   }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
  }
  assert.deepEqual(errors,[]);

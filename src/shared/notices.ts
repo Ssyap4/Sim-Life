@@ -1,7 +1,9 @@
+import type {CloseContactId} from './closeContacts125';
+export type ContactNoticeLink={id:CloseContactId;channel:'sms'|'call';storyId?:string};
 export type NoticeKind='info'|'success'|'warning'|'urgent';
 export type NoticeTarget='finance'|'health'|'pets'|'needs'|'events'|'holidays'|'delivery'|'autonomy'|'messages'|'contacts'|'workSms'|'workMail'|'skills'|'education'|'career'|'map';
-export type NoticeInput={message:string;title?:string;kind?:NoticeKind;target?:NoticeTarget;key?:string;important?:boolean};
-export type Notice=Required<Pick<NoticeInput,'message'|'title'|'kind'|'key'>>&{id:number;time:number;target?:NoticeTarget;important?:boolean};
+export type NoticeInput={message:string;title?:string;kind?:NoticeKind;target?:NoticeTarget;contact?:ContactNoticeLink;key?:string;important?:boolean};
+export type Notice=Required<Pick<NoticeInput,'message'|'title'|'kind'|'key'>>&{id:number;time:number;target?:NoticeTarget;contact?:ContactNoticeLink;important?:boolean};
 const priority=(n:Notice)=>n.kind==='urgent'?4:n.kind==='warning'?3:n.important?2:n.kind==='success'?1:0;
 export const noticeDuration=(n:Notice)=>Math.max(n.kind==='urgent'?12000:n.kind==='warning'?8500:n.important?8500:5500,Math.min(16000,n.message.length*52));
 export function classifyNotice(message:string):Pick<Notice,'title'|'kind'|'target'>{

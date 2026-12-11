@@ -97,6 +97,7 @@ import './family-life.css';
 import './mobile-refinement-062.css';
 import './phone-launcher.css';
 import './contact-phone.css';
+import {readyLifeStoryNews,newLifeStoryNews} from './shared/lifeStoryBook138';
 import {unreadContacts,incomingContent} from './shared/contactInbox125';
 import {contactProfile} from './shared/closeContacts125';
 import './mobile-ui-readability.css';
@@ -326,9 +327,9 @@ const taskPanelEl = document.querySelector<HTMLDivElement>('#task-panel')!;
 const timePanelEl = document.querySelector<HTMLDivElement>('#time-panel')!;
 const statusEl = document.querySelector<HTMLDivElement>('#status')!;
 const messageEl = document.querySelector<HTMLDivElement>('#message')!;
-const notifications=createNotifications(messageEl,document.querySelector<HTMLElement>('#notice-history')!,document.querySelector<HTMLButtonElement>('#notice-bell')!,target=>{
+const notifications=createNotifications(messageEl,document.querySelector<HTMLElement>('#notice-history')!,document.querySelector<HTMLButtonElement>('#notice-bell')!,(target,contact)=>{
   actionsEl.hidden=true;locationUI.close();computer.close();phone.close();skillsPanel.close();furnishing.close();toggleNeeds(false);
-  if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else if(target==='skills')skillsPanel.open();else if(target==='map')locationUI.openMap();else phone.open(target);
+  if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else if(target==='skills')skillsPanel.open();else if(target==='map')locationUI.openMap();else if(target==='contacts'&&contact)phone.openContact(contact);else phone.open(target);
 });
 const noticeQuietOverlays = ['#phone-overlay', '#computer-overlay', '#needs-panel', '#skills-overlay', '#map-panel', '#location-panel', '#actions']
   .map(selector => document.querySelector<HTMLElement>(selector)!);
@@ -1359,7 +1360,7 @@ const net = new LiveConnection({
     render(true);showToday(household);
     if(reconnecting){notifications.resolve('disconnect');notify('Связь восстановлена',{title:'Снова вместе',kind:'success',key:'reconnect'});}
     const unread=unreadMessages(household,role);if(unread.length)notify('Непрочитанных: '+unread.length,{title:'Семейная переписка',target:'messages',key:'family-message'});
-    const contactUnread=unreadContacts(household,role);if(contactUnread.length)notify('Новых сообщений и звонков: '+contactUnread.length,{title:'Близкие',target:'contacts',key:'contact-inbox'});
+    const contactUnread=unreadContacts(household,role),storyNews=readyLifeStoryNews(household,role);if(contactUnread.length||storyNews.length){const contact=contactUnread.length+storyNews.length===1?(contactUnread.length?{id:contactUnread[0].contact,channel:contactUnread[0].channel}:{id:storyNews[0].contact,channel:'sms' as const,storyId:storyNews[0].id}):undefined;notify('Сообщения и звонки: '+contactUnread.length+' · Новости друзей: '+storyNews.length,{title:'Близкие',target:'contacts',key:'contact-inbox',kind:'info',contact});}
     for(const channel of ['sms','mail'] as const){const unread=unreadWorkMessages(household,role,channel);if(unread.length)notify('Непрочитанных: '+unread.length,{title:channel==='sms'?'Рабочие СМС':'Рабочая почта',target:channel==='sms'?'workSms':'workMail',key:'work-message:'+channel});}
   },
   onAlbumImage(id,jpeg){phone.albumImage(id,jpeg);},
@@ -1382,12 +1383,15 @@ const net = new LiveConnection({
       if(state&&active){const before=humanHealth(state,active).illness,after=humanHealth(household,active).illness;if(!before&&after)healthMessages.push('Недомогание · открой «Добрый доктор»');else if(before&&!after)healthMessages.push('Ты выздоровел(а)!');for(const id of PET_IDS){const old=petHealth(state,id).illness,next=petHealth(household,id).illness;if(!old&&next)healthMessages.push(PETS[id].name+' плохо себя чувствует');else if(old&&!next)healthMessages.push(PETS[id].name+' выздоровел');}}
       const incoming=active?unreadMessages(household,active).filter(x=>x.id>=(state?.familyMessages?.nextId??1)):[];
       const contactIncoming=active?unreadContacts(household,active).filter(e=>e.id>=(state?.contactInbox?.nextId??1)):[];
+      const storyIncoming=active?newLifeStoryNews(state??undefined,household,active):[];
+      if(state&&active){const current=new Set(readyLifeStoryNews(household,active).map(n=>n.key));for(const n of readyLifeStoryNews(state,active))if(!current.has(n.key))notifications.resolve(n.key);const unreadIds=new Set(unreadContacts(household,active).map(e=>e.id));for(const e of unreadContacts(state,active))if(!unreadIds.has(e.id))notifications.resolve('contact-incoming:'+e.id);}
       const workIncoming=active?unreadWorkMessages(household,active).filter(m=>m.id>=(state?workMailbox(state,active!).nextId:1)):[];
       state = household;
       if(active&&household.world.places[active]!=='home')closeCatPlay();
       render();
       if(incoming.length&&!phone.messagingOpen()){const last=incoming.at(-1)!;notify(last.text.slice(0,100),{title:'Сообщение · '+names[last.from],target:'messages',key:'family-message:'+last.id});}
-      for(const e of contactIncoming)if(!phone.contactsOpen())notify(e.invitation?.status==='offered'?invitationText(e.contact,e.invitation):incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id});
+      for(const e of contactIncoming)notify(e.invitation?.status==='offered'?invitationText(e.contact,e.invitation):incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id,kind:'info',contact:{id:e.contact,channel:e.channel}});
+      for(const n of storyIncoming)notify(n.text,{title:contactProfile(n.contact).name+' · новости',target:'contacts',key:n.key,kind:'info',contact:{id:n.contact,channel:'sms',storyId:n.id}});
       for(const m of workIncoming)if(!phone.workMessagingOpen())notify(workContent(m)[0],{title:m.name,target:m.channel==='sms'?'workSms':'workMail',key:'work-message:'+m.channel+':'+m.id});
       for(const notice of [...achievements,...purchases,...meetings])notifications.push(notice);
       if(partnerRide)notifications.push(partnerRide);

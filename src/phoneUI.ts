@@ -626,6 +626,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
   });
   for(const section of [delivery,jobs]) observer.observe(section,{attributes:true,attributeFilter:['hidden']});
   return { open(next: App | null = null) {launcher.reset();show(next);closeButton.focus();},
+    openContact(link:import('./shared/notices').ContactNoticeLink){if(root.hidden)launcher.reset();show('contacts');contactPhone.select(link.id,link.channel,link.storyId);},
     openGuest(id:import('./shared/closeContacts125').CloseContactId){if(root.hidden)launcher.reset();show('contacts');contactPhone.select(id,'visit');},
     openSpeaker(id:number){if(root.hidden)launcher.reset();show('speakers');info.querySelector('[data-speaker-id="'+id+'"]')?.scrollIntoView({block:'start'});},
     openAutonomyHistory(){
