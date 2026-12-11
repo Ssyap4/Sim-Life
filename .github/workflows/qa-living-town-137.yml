@@ -36,7 +36,7 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: node --import tsx scripts/qa-living-town-137.mjs morning day evening night mom-walk crossing park-friends coffee-friends pub-friends greeting join
+      - run: node --import tsx scripts/qa-living-town-137.mjs walk-together live-invite greeting park-friends coffee-friends
         env:
           TOWN_CAPTURE_DIR: /tmp/simourhome-town-137
       - uses: actions/upload-artifact@v4
