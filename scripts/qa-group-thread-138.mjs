@@ -43,7 +43,7 @@ try{
     await page.locator('[data-phone-close]').click();
    }
    await page.locator('#venue-table-btn').click({timeout:15000});
-   const talk=page.locator('details[data-location-section="'+place+'-talk"]');await talk.locator('summary').click();
+   const talk=page.locator('details[data-location-section="'+place+'-talk"]');await talk.locator(':scope > summary').click();
    if(topic==='group_life'){const ambient=talk.locator('[data-ambient-chat]');await ambient.locator('summary').click();await ambient.locator('small').first().waitFor();assert.equal(await ambient.locator('small').count(),3);assert.match(await ambient.locator('small').nth(1).textContent(),/→/);await ambient.scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'pub-ambient-company.png')});await ambient.locator('summary').click();}
    const label={group_weekend:'Придумать планы на выходные',group_life:'Поговорить о жизни и будущих планах',group_food:'Обсудить любимую еду и домашние посиделки'}[topic];
    await talk.getByText(label,{exact:true}).click();
