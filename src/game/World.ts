@@ -1,4 +1,4 @@
-import {townCafeOrders,townPose,townSceneGuests} from '../shared/townLife137';
+import {townCafeOrders,townEncounter,townSceneGuests} from '../shared/townLife137';
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
 import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt,residentialTv,residentialDomesticActivity} from '../shared/residentialLife134';
 import {coffeehouseSeated,coffeehouseResidentSeat,coffeehouseGuestPose} from '../shared/coffeehouseService136';
@@ -4125,7 +4125,7 @@ export class World {
       let nearest=hit?.distance??Infinity;
       let contact:import('../shared/closeContacts125').CloseContactId|undefined;
       for(const [id,p] of town.poses){
-        if(!townPose(this.household,id,this.neighborMinute))continue;
+        if(!townEncounter(this.household,id,this.neighborMinute))continue;
         sphere.center.set(p.x,p.seated>.5?.77:.95,p.z);
         if(!this.raycaster.ray.intersectSphere(sphere,point))continue;
         const distance=this.raycaster.ray.origin.distanceTo(point);
@@ -4488,7 +4488,7 @@ export class World {
           const town=townSceneGuests(this.household,this.place,this.neighborMinute);
           this.neighbors.swingTownDoors(town.poses);
           this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,town.visits,undefined,v=>town.poses.get(v.contact)??null));
-          if(this.cameraQA)this.canvas.dataset.townQA=JSON.stringify(this.neighbors.guestTelemetry(town.visits));
+          if(this.cameraQA){this.canvas.dataset.townQA=JSON.stringify(this.neighbors.guestTelemetry(town.visits));this.canvas.dataset.townAmbientQA=JSON.stringify(this.neighbors.legacyVisibleIndices());}
         }
       }
       else if(this.place==='coffeehouse'){const guests=this.household.coffeehouse?.guests??[];this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,null);const town=townSceneGuests(this.household,this.place,this.neighborMinute);const visits:GuestVisit[]=guests.map(g=>({contact:g.contact,host:g.host,slot:0,phase:g.leaving?'leaving':this.neighborMinute>=g.arriveAt?'visiting':'walking',route:g.route,startAt:g.startAt,arriveAt:g.arriveAt,endAt:g.endAt,drink:g.order&&this.neighborMinute>=g.order.readyAt&&g.order.until!==undefined&&coffeehouseItem(g.order.item)?.group!=='dessert'?{item:'blackTeaCup',until:g.order.until,count:1}:undefined,meal:g.order&&this.neighborMinute>=g.order.readyAt&&g.order.until!==undefined&&coffeehouseItem(g.order.item)?.group==='dessert'?{kind:'meal',item:'berryCheesecake',until:g.order.until}:undefined}));visits.push(...town.visits);this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,visits,undefined,(v,at)=>{const g=guests.find(g=>g.contact===v.contact);return g?coffeehouseGuestPose(g,at):town.poses.get(v.contact)??null;}));if(this.cameraQA)this.canvas.dataset.townQA=JSON.stringify(this.neighbors.guestTelemetry(town.visits));if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(visits));}
@@ -5302,9 +5302,11 @@ export class World {
         const x=rows.reduce((n,[,p])=>n+p.x,0)/rows.length,z=rows.reduce((n,[,p])=>n+p.z,0)/rows.length;
         const floor=floorFor(this.place),clamp=THREE.MathUtils.clamp;
         const street=this.place==='district',dx=x>(floor.minX+floor.maxX)/2?-1:1;
+        const spread=Math.max(0,...rows.map(([,p])=>Math.hypot(p.x-x,p.z-z)));
+        const zoom=1+Math.min(2,spread*.38);
         this.controls.target.set(x,.94,z);
-        this.camera.position.set(clamp(x+dx*(street?3.5:2.4),floor.minX+.45,floor.maxX-.45),
-          street?4.7:3.1,clamp(z+(street?5.7:4.15),floor.minZ+.45,floor.maxZ-.45));
+        this.camera.position.set(clamp(x+dx*(street?3.5:2.4)*zoom,floor.minX+.45,floor.maxX-.45),
+          (street?4.7:3.1)*zoom,clamp(z+(street?5.7:4.15)*zoom,floor.minZ+.45,floor.maxZ-.45));
         this.camera.lookAt(this.controls.target);
       }
     }

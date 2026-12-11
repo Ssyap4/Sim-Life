@@ -1,4 +1,4 @@
-import {residentialLot} from '../shared/residentialHomes';
+import {RESIDENTIAL_LOTS,residentialLot} from '../shared/residentialHomes';
 import {districtPoint} from '../shared/district';
 import {coffeehousePastry} from './CoffeehouseCounter136';
 import {COFFEEHOUSE_DESSERTS} from '../shared/coffeehouse136';
@@ -128,7 +128,8 @@ export class NeighborPeople {
     const seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     const traffic:TrafficBody[]=[];
     for(const [i,entry] of this.entries.entries()) {
-      if(town&&Object.values(GUEST_RIGS).includes(i)&&i!==COURIER_INDEX){entry.mounted.visible=false;continue;}
+      // The four legacy cottage owners are not the motion-profile indices of the named friends.
+      if(town&&i!==COURIER_INDEX&&(RESIDENTIAL_LOTS.some(lot=>lot.old===i)||Object.values(GUEST_RIGS).includes(i))){entry.mounted.visible=false;continue;}
       if(i===excluded&&delivery?.place!=='district'){entry.mounted.visible=false;continue;}
       const pose=i===COURIER_INDEX&&delivery?.place==='district'?
         {x:delivery.x,z:delivery.z-this.offset,yaw:delivery.yaw,visible:true,opacity:1,action:'walk' as const,gestureBlend:0,gait:1,carrying:delivery.carrying,seat:0,lookYaw:0}:
@@ -202,6 +203,8 @@ export class NeighborPeople {
     }
     return [{position:{x:visit.x,z:visit.z},clearance:.68,person:true,moving:visit.walking}];
   }
+
+  legacyVisibleIndices():number[]{return this.entries.flatMap((entry,i)=>entry.mounted.visible&&entry.model?.root.visible?[i]:[]);}
 
   private hideGuests(){for(const entry of this.guestEntries.values())entry.mounted.visible=false;}
 

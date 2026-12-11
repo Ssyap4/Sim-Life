@@ -276,6 +276,13 @@ export function townLabel(s:TownState,id:CloseContactId,at=gameMinutes(s.clock))
   at>=visit.end-pathFor(id,visit)!.street?'Идёт домой':'В пути по делам';
  return visit.destination==='market'||['electronics','clothing','petshop','buildshop'].includes(visit.destination)?'За покупками':'Отдыхает вне дома';
 }
+/** The visible work commute is also a real encounter, not a second resident. */
+export function townEncounter(s:TownState,id:CloseContactId,at=gameMinutes(s.clock)){
+ const active=townPose(s,id,at);
+ if(active)return active;
+ const commute=townCommute(s,id,at);
+ return commute?{place:'district' as const,pose:commute}:undefined;
+}
 export type TownTalk='hello'|'plans'|'day';
 export function townJoinTable(s:TownState,id:CloseContactId,role:CharacterId){
  const active=townPose(s,id),table=s.townLife?.visits[id]?.seat?.table;
@@ -284,8 +291,12 @@ export function townJoinTable(s:TownState,id:CloseContactId,role:CharacterId){
  return table;
 }
 export function townGreeting(s:TownState,id:CloseContactId,role:CharacterId,topic:TownTalk='hello'){
- const active=townPose(s,id);if(!active||active.place!==s.world.places[role]||distance(active.pose,s.characters[role])>2.2)return;
- const visit=s.townLife!.visits[id]!,memory=s.townLife?.history[id]?.at(-1);
+ const active=townEncounter(s,id);if(!active||active.place!==s.world.places[role]||distance(active.pose,s.characters[role])>2.2)return;
+ const work=npcWorkAt(id,gameMinutes(s.clock));
+ if(work?.phase==='commuteOut')return topic==='hello'?'Привет! Извини, спешу на работу. Поболтаем позже!':'Сейчас иду на работу, вечером расскажу, как прошёл день.';
+ if(work?.phase==='commuteHome')return topic==='hello'?'Привет! Только с работы. Как удачно встретились!':'Рабочий день закончился, сейчас возвращаюсь домой.';
+ const visit=s.townLife?.visits[id],memory=s.townLife?.history[id]?.at(-1);
+ if(!visit)return;
  if(topic==='hello'){
   if(id==='alinaMom')return 'Здравствуй! Как у вас дома?';
   if(id==='vityok')return 'О, привет! Давненько не пересекались.';

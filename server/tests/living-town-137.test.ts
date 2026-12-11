@@ -10,7 +10,7 @@ import {npcWorkAt} from '../../src/shared/npcWork135';
 import {initialState,type GameState} from '../../src/shared/protocol';
 import {residentialOwnerStatus} from '../../src/shared/residentialLife134';
 import {segmentIsClear} from '../../src/game/navigation';
-import {advanceTown,townCoffeehouseOrders,townGreeting,townPose,townReservedSeats,townSceneGuests,validTownLife} from '../../src/shared/townLife137';
+import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,validTownLife} from '../../src/shared/townLife137';
 import {openServerFiles} from '../storage';
 
 function advance(s:ReturnType<typeof initialState>,minute:number){
@@ -165,4 +165,24 @@ test('two live clients see the same NPC leave the street and arrive in the coffe
   assert.equal(townSceneGuests(a,'coffeehouse',at+1).poses.has(id),true);
   assert.equal(files.load().money,100_000);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('visible work commutes support nearby conversation without creating a town visit or changing money',()=>{
+ const s=until((q,at)=>CLOSE_CONTACT_IDS.some(id=>npcWorkAt(id,at)?.phase==='commuteOut'&&townEncounter(q,id,at)?.place==='district'));
+ const at=s.townLife!.minute,id=CLOSE_CONTACT_IDS.find(id=>npcWorkAt(id,at)?.phase==='commuteOut'&&townEncounter(s,id,at)?.place==='district')!;
+ const encounter=townEncounter(s,id,at)!;
+ assert.equal(townPose(s,id,at),undefined);
+ assert.ok(townSceneGuests(s,'district',at).poses.has(id));
+ assert.equal(s.townLife!.visits[id],undefined);
+ s.world.places.vlad='home';
+ Object.assign(s.characters.vlad,encounter.pose);
+ assert.equal(townGreeting(s,id,'vlad'),undefined);
+ s.world.places.vlad='district';
+ const before=structuredClone(s.townLife),money=s.money;
+ assert.match(townGreeting(s,id,'vlad','hello')!,/спешу на работу/);
+ assert.match(townGreeting(s,id,'vlad','plans')!,/иду на работу/);
+ s.characters.vlad.x+=5;
+ assert.equal(townGreeting(s,id,'vlad','hello'),undefined);
+ assert.deepEqual(s.townLife,before);
+ assert.equal(s.money,money);
 });

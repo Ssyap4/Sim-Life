@@ -106,10 +106,11 @@ try{
    });
    const info=await page.locator('#game-canvas').evaluate(e=>{
     const d=e.dataset,r=JSON.parse(d.resourceReport??'{}');
-    return {visible:JSON.parse(d.townQA??'[]').filter(v=>v.visible).map(v=>({contact:v.contact,seated:v.seated,drinking:v.drinking,phase:v.phase,position:v.position})),barista:JSON.parse(d.coffeehouseBaristaQA??'null')?.phase,
+    return {ambient:JSON.parse(d.townAmbientQA??'[]'),visible:JSON.parse(d.townQA??'[]').filter(v=>v.visible).map(v=>({contact:v.contact,seated:v.seated,drinking:v.drinking,phase:v.phase,position:v.position})),barista:JSON.parse(d.coffeehouseBaristaQA??'null')?.phase,
      calls:r.calls,triangles:r.triangles,buffer:r.buffer,renderAndChecksMs:r.renderAndChecksMs};
    });
    assert.equal(new Set(info.visible.map(v=>v.contact)).size,info.visible.length);
+   if(f.place==='district')assert.ok(info.ambient.every(i=>i>=4),'Legacy cottage owner must not share a named contact house');
    await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
    if(f.interact){
     await page.locator('#game-canvas').click({position:{x:195,y:423}});
