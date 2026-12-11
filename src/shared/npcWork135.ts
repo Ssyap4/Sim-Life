@@ -24,7 +24,7 @@ export function npcWorkDay(id:CloseContactId,day:number):readonly NpcWorkBlock[]
  const w=weekDay(day),cycle=(day-1)%21;
  switch(id){
  case 'kuzya':
-  if(cycle>=15&&cycle<=17)return [shift('drone','trip',0,1440,0)];
+  if((day-1)%42>=15&&(day-1)%42<=17)return [shift('drone','trip',0,1440,0)];
   return weekday(day)?[remote('drone',510,1050)]:[];
  case 'yura':{
   if(!weekday(day))return [];
@@ -67,4 +67,24 @@ export function npcWorkOverlaps(id:CloseContactId,start:number,end:number):boole
   if(npcWorkDay(id,day).some(b=>start<base+b.end+b.travel&&end>base+b.start-b.travel))return true;
  }
  return false;
+}
+
+// Work is background flavour, never a routine hard lock on social gameplay.
+// The existing authoritative guest/outing session must own the NPC once accepted.
+// Return a suggestion, not a second reservation or a mutation of household state.
+export type NpcSocialWorkOffer={kind:'free'|'interrupt'|'finishSoon'|'away'|'alreadyTogether';readyAt:number};
+export function npcSocialWorkOffer(id:CloseContactId,at:number,alreadyTogether=false):NpcSocialWorkOffer{
+ if(alreadyTogether)return {kind:'alreadyTogether',readyAt:at};
+ const work=npcWorkAt(id,at);
+ if(!work)return {kind:'free',readyAt:at};
+ if(work.phase==='trip'){
+  let readyAt=(Math.floor(at/1440)+1)*1440;
+  while(npcWorkAt(id,readyAt)?.phase==='trip')readyAt+=1440;
+  return {kind:'away',readyAt};
+ }
+ if(work.block.mode==='remote'||work.block.mode==='search')return {kind:'interrupt',readyAt:at};
+ // Ordinary local jobs can make room for a meeting without forcing a full-shift wait.
+ // This is availability to start a social journey, not instantaneous arrival.
+ const remaining=work.block.end+work.block.travel-(at%1440);
+ return {kind:'finishSoon',readyAt:at+Math.min(15,Math.max(0,remaining))};
 }

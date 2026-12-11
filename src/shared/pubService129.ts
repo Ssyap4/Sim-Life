@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {npcSocialWorkOffer} from './npcWork135';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {groupTopic} from './contactGroup128';
@@ -54,7 +55,7 @@ export function applyPub(source:GameState,role:CharacterId,c:Record<string,unkno
  }else if(c.type==='pub_pair_answer'){const t=p.pairTalk;if(!t||t.id!==c.id||t.from===role||!neighborOnline||!pairPending(s,t))return fail('Разговор уже завершён');const topic=pubPairTopic(t.topic)!;if(c.reply===-1){t.closed='declined';message='Поговорим в другой раз';}else{if(!count(c.reply)||c.reply>=topic.replies.length)return fail('Выберите ответ');t.reply=c.reply;creditBond(s,topic);for(const r of roles)s.characters[r].social=Math.min(100,s.characters[r].social+3);message='Поговорили вдвоём';}
  }else if(c.type==='pub_invite'){
   if(!isCloseContactId(c.contact)||!v)return fail('Сначала займите место за столом');const reason=pubInviteDenial(s,role,c.contact);if(reason)return fail(reason);
-  const guests=p.guests??=[],seat=freeGuestSeat(s,v.table)!;const route=planWalk(spawn('pub',role),pubSeats(v.table)[seat].approach,placeObstacles('pub'),PUB_FLOOR);if(!route)return fail('Нет свободного маршрута');const startAt=Math.max(at+6,...guests.filter(g=>!g.leaving&&g.startAt>=at).map(g=>g.startAt+3));const arriveAt=startAt+pubTravelMinutes(route);guests.push({contact:c.contact,host:role,table:v.table,seat,startAt,arriveAt,endAt:Math.min(arriveAt+90,(Math.floor(at/1440)+1)*1440),route});message=contactProfile(c.contact).name+' идёт в паб';
+  const guests=p.guests??=[],seat=freeGuestSeat(s,v.table)!;const route=planWalk(spawn('pub',role),pubSeats(v.table)[seat].approach,placeObstacles('pub'),PUB_FLOOR);if(!route)return fail('Нет свободного маршрута');const startAt=Math.max(at+6,npcSocialWorkOffer(c.contact,at).readyAt,...guests.filter(g=>!g.leaving&&g.startAt>=at).map(g=>g.startAt+3));const arriveAt=startAt+pubTravelMinutes(route);guests.push({contact:c.contact,host:role,table:v.table,seat,startAt,arriveAt,endAt:Math.min(arriveAt+90,(Math.floor(at/1440)+1)*1440),route});message=contactProfile(c.contact).name+' идёт в паб';
  }else if(c.type==='pub_dismiss'){const g=p.guests?.find(g=>g.contact===c.contact&&g.host===role&&!g.leaving);if(!g)return fail('Это не ваш гость');if(g.order||g.snack)return fail('Сначала дождитесь окончания заказа друга');if(at<g.startAt)p.guests=p.guests!.filter(x=>x!==g);else departPubGuest(g,at);message='Встреча завершена';
  }else if(c.type==='pub_talk'){
   if(!v)return fail('Выберите тему за столом');const guests=pubPresentGuests(s,v.table),contact=c.contact;const selected=contact===undefined?undefined:isCloseContactId(contact)?guests.find(g=>g.contact===contact):undefined;if(contact!==undefined&&!selected)return fail('Друга нет за столом');
@@ -106,6 +107,7 @@ const pubTravelMinutes=(r:WalkRoute)=>Math.max(1,Math.ceil(r.path.reduce((sum,p,
 export function pubPresentGuests(s:GameState,table:PubTableId){const at=gameMinutes(s.clock);return (s.pub?.guests??[]).filter(g=>g.table===table&&pubSeated(s,g.host)?.table===table&&!g.leaving&&at>=g.arriveAt+1&&at<g.endAt);}
 function freeGuestSeat(s:GameState,table:PubTableId){const used=new Set([pubResidentSeat(table,'vlad').index,pubResidentSeat(table,'alina').index,...(s.pub?.guests??[]).filter(g=>g.table===table).map(g=>g.seat)]);return pubSeats(table).find(x=>!used.has(x.index))?.index;}
 export function pubInviteDenial(s:GameState,role:CharacterId,id:CloseContactId){
+ if(npcSocialWorkOffer(id,gameMinutes(s.clock)).kind==='away')return 'Друг в командировке';
  const v=pubSeated(s,role),at=gameMinutes(s.clock);if(!v||!pubOpen(s)||s.clock.minute>22*60+15)return 'Сначала займите столик, пока паб открыт';
  if(contactProfile(id).circle!==role)return 'Приглашает владелец контакта';
  if(residentialHomeOccupied(s,id))return 'У друга сейчас гости';

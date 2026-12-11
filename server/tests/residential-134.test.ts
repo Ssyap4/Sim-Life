@@ -17,7 +17,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
-import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings,residentialSeatBesidePartner,residentialTv,setResidentialTv,creditResidentialTv} from '../../src/shared/residentialLife134';
+import {residentialDaySteps,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings,residentialSeatBesidePartner,residentialTv,setResidentialTv,creditResidentialTv} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 import {residentialVisitorSeats,residentialVisitorSeat} from '../../src/shared/residentialHomes';
@@ -294,7 +294,7 @@ test('owner routines are individualized, follow reachable routes and use actual 
    const plan=residentialPlan(residentialPlace(id));
    for(const day of [1,6]){
      const base=(day-1)*1440;
-     const times=RESIDENTIAL_ROUTINES[id].map(p=>p.minute);
+     const times=residentialDaySteps(id,day).map(p=>p.minute);
      assert.equal(times[0],0);
      assert.ok(times.every((n,i)=>i===0||n>times[i-1]));
      for(const minute of times){
@@ -314,7 +314,8 @@ test('owner routines are individualized, follow reachable routes and use actual 
      }
    }
  }
- assert.equal(residentialOwnerStatus(s,'kuzya',600).presence,'away');
+ assert.equal(residentialOwnerStatus(s,'kuzya',600).presence,'home');
+ assert.equal(residentialOwnerStatus(s,'yura',600).presence,'away');
  assert.equal(residentialOwnerStatus(s,'vityok',690).presence,'home');
  assert.equal(residentialOwnerStatus(s,'alisa',120).presence,'asleep');
  assert.equal(residentialOwnerStatus(s,'kuzya',5*1440+600).presence,'home');

@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {npcSocialWorkOffer} from './npcWork135';
 import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {applyGuestVisit,guestVisits} from './guestVisits125';
 import {applyGuestOuting,outingCanInvite,type OutingPlace} from './guestOutings125';
@@ -39,6 +40,7 @@ export function proposePlannedOuting(s:GameState,role:CharacterId,id:CloseContac
  return place?{place,planned:true,expiresAt:Math.floor(gameMinutes(s.clock))+INVITATION_MINUTES,status:'offered'}:undefined;
 }
 export function invitationDenial(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace,planned?:true){
+ if(npcSocialWorkOffer(id,gameMinutes(s.clock)).kind==='away')return 'Друг в командировке';
  if(residentialHomeOccupied(s,id))return 'У друга сейчас гости';
  if(planned)return place!=='home'?plannedPubDenial(s,role,id,place):'Такое приглашение недоступно';
  if(contactProfile(id).circle!==role||!CONTACT_INVITATIONS[id][place])return 'Такое приглашение недоступно';

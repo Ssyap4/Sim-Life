@@ -1,4 +1,5 @@
 import type {GameState} from './protocol';
+import {npcWorkDay,npcWorkAt,NPC_JOBS} from './npcWork135';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {residentialPlan,residentialPlace,residentialSpawn,residentialVisitorSeats,residentialRoute,residentialContact,isResidentialPlace,type ResidentialPlan} from './residentialHomes';
@@ -94,7 +95,7 @@ export function creditResidentialCompany(state:GameState,role:'vlad'|'alina'){
 }
 
 type RoutineKind='sleep'|'work'|'away'|'meal'|'studio'|'rest'|'yard';
-type Step={minute:number;kind:RoutineKind;socket?:string};
+type Step={minute:number;kind:RoutineKind;socket?:string;label?:string};
 const step=(hour:number,kind:RoutineKind,socket?:string):Step=>({minute:Math.round(hour*60),kind,socket});
 const sleep=(h:number)=>step(h,'sleep');
 const work=(h:number)=>step(h,'work');
@@ -120,12 +121,39 @@ const labels:Record<RoutineKind,string>={sleep:'Спит',work:'На работ�
 type Presence='asleep'|'away'|'busy'|'home';
 type RoutineStatus={presence:Presence;label:string;step:Step;previous:Step;elapsed:number};
 type State=Pick<GameState,'clock'|'guestVisits'|'pub'|'world'>;
-const stepsFor=(id:CloseContactId,day:number)=>RESIDENTIAL_ROUTINES[id].map(s=>s.kind==='work'&&(day%7===0||day%7===6)?{...s,kind:'studio' as const,socket:id==='yura'?'studio-work':'studio-seat'}:s);
+// The new work calendar replaces the old placeholder absence. Ordinary
+// domestic plans remain the fallback on free days. A single timeline drives pose and status.
+const dayStepCache=new Map<string,readonly Step[]>();
+export function residentialDaySteps(id:CloseContactId,day:number):readonly Step[]{
+ const key=id+'/'+day,cached=dayStepCache.get(key);if(cached)return cached;
+ const base=RESIDENTIAL_ROUTINES[id].map(s=>s.kind==='work'?{...s,kind:'studio' as const,socket:id==='yura'?'studio-work':'studio-seat'}:s.kind==='away'&&id!=='alinaMom'?{...s,kind:'rest' as const,socket:'sofa-1'}:s);
+ const blocks=npcWorkDay(id,day);
+ const result=new Map<number,Step>(base.filter(s=>!blocks.some(b=>s.minute>=b.start-b.travel&&s.minute<b.end+b.travel)).map(s=>[s.minute,s]));
+ for(const b of blocks){
+  const job=NPC_JOBS[b.job],begin=b.start-b.travel,end=b.end+b.travel;
+  const put=(minute:number,kind:RoutineKind,label:string,socket?:string)=>result.set(minute,{minute,kind,label,socket});
+  if(b.mode==='trip'){put(begin,'work','В командировке · '+job);continue;}
+  if(b.mode==='onsite'){
+   if(b.travel)put(begin,'work','Едет на работу');
+   put(b.start,'work','На работе · '+job);
+   if(b.breakStart!==undefined&&b.breakEnd!==undefined){put(b.breakStart,'work','Перерыв на работе');put(b.breakEnd,'work','На работе · '+job);}
+   if(b.travel)put(b.end,'work','Возвращается с работы');
+  }else{
+   put(b.start,'studio',b.mode==='search'?'Дома · ищет подработку':'Дома · '+job,'studio-seat');
+   if(b.breakStart!==undefined&&b.breakEnd!==undefined){put(b.breakStart,'meal','Дома · обеденный перерыв','dining-1');put(b.breakEnd,'studio','Дома · '+job,'studio-seat');}
+  }
+  if(end<1440&&!result.has(end)){const fallback=base.filter(s=>s.minute<=end).at(-1)!;result.set(end,{...fallback,minute:end});}
+ }
+ const ordered=[...result.values()].sort((a,b)=>a.minute-b.minute);
+ if(dayStepCache.size>=64)dayStepCache.clear();
+ dayStepCache.set(key,ordered);return ordered;
+}
+const stepsFor=residentialDaySteps;
 export function residentialRoutine(id:CloseContactId,at:number):RoutineStatus{
  const day=Math.floor(Math.max(0,at)/1440)+1,minute=Math.max(0,at)%1440,steps=stepsFor(id,day);
  let i=steps.length-1;while(i>0&&steps[i].minute>minute)i--;
  const current=steps[i],previous=i?steps[i-1]:stepsFor(id,Math.max(1,day-1)).at(-1)!;
- return {presence:current.kind==='sleep'?'asleep':current.kind==='work'||current.kind==='away'?'away':'home',label:labels[current.kind],step:current,previous,elapsed:minute-current.minute};
+ return {presence:current.kind==='sleep'?'asleep':current.kind==='work'||current.kind==='away'?'away':'home',label:current.label??labels[current.kind],step:current,previous,elapsed:minute-current.minute};
 }
 export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinutes(state.clock)):RoutineStatus{
  const routine=residentialRoutine(id,at);
@@ -150,7 +178,10 @@ export function residentialVisitDenial(state:GameState,role:'vlad'|'alina',id:Cl
  const visits=state.guestVisits;
  if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id))return 'Хозяин сейчас на другой встрече';
  const status=residentialOwnerStatus(state,id);
- return status.presence==='home'?undefined:status.label+' · зайди позже';
+ // Local work is flexible: a player who has reached the gate may visit.
+ // The existing residential occupancy then holds the owner here, not at work.
+ const work=npcWorkAt(id,gameMinutes(state.clock));
+ return status.presence==='home'||status.presence==='away'&&work&&work.block.mode!=='trip'?undefined:status.label+' · зайди позже';
 }
 export function residentialTalkReady(state:GameState,role:'vlad'|'alina',id:CloseContactId){
  const place=residentialPlace(id),actor=state.characters[role];

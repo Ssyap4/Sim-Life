@@ -48,3 +48,39 @@ test('unstable jobs, secondary resale and store shifts are individualized',()=>{
  for(const job of ['cleaning','petSitting','jobSearch'] as const)assert.ok(jobs('ksyusha').has(job));
  assert.deepEqual(npcWorkDay('alisa',2),npcWorkDay('alisa',2));
 });
+
+test('social work policy is relaxed, with no ordinary shift hard lock',async()=>{
+ const {npcSocialWorkOffer}=await import('../../src/shared/npcWork135');
+ assert.equal(npcSocialWorkOffer('kuzya',600).kind,'interrupt');
+ assert.equal(npcSocialWorkOffer('vityok',700).readyAt,700);
+ assert.deepEqual(npcSocialWorkOffer('yura',600),{kind:'finishSoon',readyAt:615});
+ assert.deepEqual(npcSocialWorkOffer('yura',1027),{kind:'finishSoon',readyAt:1030});
+ assert.equal(npcSocialWorkOffer('yura',600,true).kind,'alreadyTogether');
+ assert.deepEqual(npcSocialWorkOffer('kuzya',15*1440+600),{kind:'away',readyAt:18*1440});
+ assert.equal(npcSocialWorkOffer('kuzya',36*1440+600).kind,'interrupt');
+ for(const id of CLOSE_CONTACT_IDS)for(let day=1;day<=84;day++)for(const minute of [480,720,960,1200]){
+  const at=(day-1)*1440+minute,offer=npcSocialWorkOffer(id,at);
+  if(offer.kind!=='away')assert.ok(offer.readyAt>=at&&offer.readyAt<=at+15);
+ }
+});
+
+test('actual home visits remain possible during ordinary jobs but not regional trips',async()=>{
+ const {initialState}=await import('../../src/shared/protocol');
+ const {applyGuestVisit}=await import('../../src/shared/guestVisits125');
+ const {residentialOwnerStatus,residentialVisitDenial}=await import('../../src/shared/residentialLife134');
+ const {residentialPlace}=await import('../../src/shared/residentialHomes');
+ const state=initialState();state.clock={day:1,minute:600};
+ assert.equal(residentialOwnerStatus(state,'yura').presence,'away');
+ assert.equal(residentialVisitDenial(state,'vlad','yura'),undefined);
+ const visit=applyGuestVisit(state,'vlad',{type:'guest_invite',contact:'yura'});
+ assert.ok(visit.ok);
+ assert.equal(visit.state.guestVisits!.items[0].startAt,615);
+ assert.equal(residentialOwnerStatus(visit.state,'yura').presence,'busy');
+ assert.equal(visit.state.money,state.money);
+ state.world.places.vlad=residentialPlace('yura');
+ assert.equal(residentialOwnerStatus(state,'yura').presence,'home');
+ state.world.places.vlad='home';state.clock={day:16,minute:600};
+ assert.equal(residentialOwnerStatus(state,'kuzya').presence,'away');
+ assert.ok(residentialVisitDenial(state,'vlad','kuzya'));
+ assert.equal(applyGuestVisit(state,'vlad',{type:'guest_invite',contact:'kuzya'}).ok,false);
+});

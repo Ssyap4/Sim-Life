@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {npcSocialWorkOffer} from './npcWork135';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,type CloseContactId} from './closeContacts125';
 import {gameMinutes} from './life';
 import {applyPub,pubSeated} from './pubService129';
@@ -36,7 +37,7 @@ export function validPubPlan(v:unknown):v is PubPlan{
  &&integer(p.startAt)&&(planPlace(p)==='pub'?p.startAt%1440>=720&&p.startAt%1440<=1335:socialPlanTime(planPlace(p),p.startAt))&&p.expiresAt===p.startAt+PUB_PLAN_GRACE;
 }
 export function pubPlanBusy(s:GameState,id:CloseContactId){
- return residentialHomeOccupied(s,id)||!!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.guestVisits?.secondOuting?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
+ return npcSocialWorkOffer(id,gameMinutes(s.clock)).kind==='away'||residentialHomeOccupied(s,id)||!!(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.guestVisits?.secondOuting?.contact===id||s.pub?.guests?.some(g=>g.contact===id));
 }
 export function advanceSocialPlan(s:GameState,online:readonly CharacterId[]){
  const p=s.pubPlan,at=now(s);if(!p)return;if(at>=p.expiresAt){delete s.pubPlan;return;}if(at<p.startAt||!online.includes(p.host))return;

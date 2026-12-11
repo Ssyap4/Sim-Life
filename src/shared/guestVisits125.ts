@@ -1,4 +1,5 @@
 import {validVenueCup,type VenueCup} from './venueCup132';
+import {npcSocialWorkOffer} from './npcWork135';
 import {validBowlingCompanyOffer,type BowlingCompanyOffer} from './bowlingCompanyConsent132';
 import {validGuestOuting,type GuestOuting,type GuestOutingCommand} from './guestOutings125';
 import {recipeAvailability} from './recipeAvailability';
@@ -254,6 +255,7 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);
  if(existing&&guestGreetingActive(existing,at)&&c.type!=='guest_depart'&&c.type!=='guest_extend')return {ok:false as const,reason:'Гость сейчас приветствует друга'};
+ if(c.type==='guest_invite'&&npcSocialWorkOffer(id,at).kind==='away')return {ok:false as const,reason:'Друг в командировке, пока можно написать или позвонить'};
  if(c.type==='guest_invite'&&residentialHomeOccupied(s,id))return {ok:false as const,reason:'У друга сейчас гости'};
  if(c.type==='guest_invite'&&s.pub?.guests?.some(g=>g.contact===id))return {ok:false as const,reason:'Друг уже в пабе'};
  if(c.type==='guest_invite'&&(visits.outing?.contact===id||visits.secondOuting?.contact===id))return {ok:false as const,reason:'Вы уже договорились о встрече вне дома'};
@@ -338,7 +340,7 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
   const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to));
   const route=segments.every(r=>r!==null)?{from:HOME_GATE_INSIDE,path:segments.flatMap(r=>r!.path)}:null;
   if(!route)return {ok:false as const,reason:'Нет свободного маршрута к перголе'};
-  const startAt=Math.max(at+8,...visits.items.filter(v=>v.phase==='expected'||v.phase==='walking').map(v=>v.startAt+4)),arriveAt=startAt+duration(route);
+  const startAt=Math.max(at+8,npcSocialWorkOffer(id,at).readyAt,...visits.items.filter(v=>v.phase==='expected'||v.phase==='walking').map(v=>v.startAt+4)),arriveAt=startAt+duration(route);
   visits.items.push({contact:id,host:role,slot,phase:'expected',route,startAt,arriveAt,endAt:arriveAt+GUEST_STAY_MINUTES});
  }
  s.revision++;return {ok:true as const,state:s};
