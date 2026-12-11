@@ -231,8 +231,10 @@ async function run(contact,n){
       await until('visitor seated in '+room,({key,seat})=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad,packets=window.__resPackets,task=packets.filter(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).at(-1),s=packets.filter(p=>p.type==='snapshot').at(-1)?.state.characters.vlad;return !!task&&packets.some(p=>p.type==='task_active'&&p.taskId===task.taskId)&&s?.pose==='sit'&&Math.hypot(s.x-seat.approach.x,s.z-seat.approach.z)<.15&&a?.pose==='sit'&&a.residentialSeat?.active&&a.residentialSeat.blend>.98&&Math.hypot(a.body[0]-seat.position.x,a.body[2]-seat.position.z)<.15;},{key:place+'/'+key,seat});
       const host=plan.sockets.find(s=>s.id===(room==='kitchen'?'dining-1':'terrace-1'));assert.ok(host);
       await until('host joins '+room,({id,host})=>{const el=document.querySelector('#game-canvas'),qa=JSON.parse(el.dataset.residentialOwnerQA||'null'),s=window.__resPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return qa?.pose?.seated===1&&Math.hypot(qa.pose.x-host.position.x,qa.pose.z-host.position.z)<.1&&s?.world.residentialGatherings?.[id]?.to===host.id;},{id:contact,host});
-      await page.locator('[data-focus-shared]').click();await frame('visitor-'+room,'owner-close',1115);
-      const view=await canvas.evaluate(el=>JSON.parse(el.dataset.cameraPose));
+      await page.locator('[data-focus-shared]').click();
+      await until('actual company camera settles',({seat,host})=>{const el=document.querySelector('#game-canvas'),v=JSON.parse(el.dataset.residentialCamera||'null');return v&&!v.moving&&Math.hypot(v.target[0]-(seat.position.x+host.position.x)/2,v.target[2]-(seat.position.z+host.position.z)/2)<.18;},{seat,host},15000);
+      const view=await canvas.evaluate(el=>JSON.parse(el.dataset.residentialCamera));
+      await page.screenshot({path:join(out,contact+'-visitor-'+room+'.jpg'),type:'jpeg',quality:81});
       if(room==='yard')assert.ok(view.eye[2]>plan.front+.35,'Terrace camera stays outside the house');
       const cam=new THREE.PerspectiveCamera(view.fov,view.aspect,.01,view.far);cam.position.fromArray(view.eye);cam.quaternion.fromArray(view.quaternion);cam.updateMatrixWorld(true);
       for(const s of [seat,host]){const p=new THREE.Vector3(s.position.x,.95,s.position.z).project(cam);assert.ok(Math.abs(p.x)<.88&&Math.abs(p.y)<.8,'Room guest visible in frame: '+p.toArray());}

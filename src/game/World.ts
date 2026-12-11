@@ -1022,10 +1022,10 @@ export class World {
     }
     if(seat.room==='kitchen'){
       // Frame the dining table from the kitchen side, not through the hallway.
-      const side=plan.style.mirror?-1:1,axis=new THREE.Vector3(side,.70,.52).normalize();
+      const side=plan.style.mirror?-1:1,axis=new THREE.Vector3(side,1.05,.72).normalize();
       const horizontal=new THREE.Vector3(axis.z,0,-axis.x).normalize();
       const projected=points.map(p=>p.x*horizontal.x+p.z*horizontal.z),width=Math.max(...projected)-Math.min(...projected);
-      const range=Math.max(4.5,(width+1.05)/(2*halfWidth)*1.13);
+      const range=Math.max(5.2,(width+1.35)/(2*halfWidth)*1.24);
       return {target,position:target.clone().addScaledVector(axis,range)};
     }
     const direction=new THREE.Vector3(Math.sin(seat.yaw),.48,Math.cos(seat.yaw));
@@ -4298,6 +4298,8 @@ export class World {
     // on narrow screens. Keep the existing limit whenever it already fits.
     this.controls.maxDistance=overviewZoomLimit(this.controls.maxDistance,nextFrame);
     if (this.cameraMove) {
+      // A HUD resize or adaptive resolution change must not replace an explicit visit close-up.
+      if(isResidentialPlace(this.place)&&this.activityFocused)return;
       this.cameraMove = nextFrame;
     } else if (this.neighborhoodView || !current ||
         (this.camera.position.distanceTo(current.position) < 0.07 &&
@@ -5419,6 +5421,7 @@ export class World {
           this.applyResidentialView(this.canvas.dataset.residentialView);
           delete this.canvas.dataset.residentialView;
         }
+        if(this.cameraQA&&isResidentialPlace(this.place))this.canvas.dataset.residentialCamera=JSON.stringify({eye:this.camera.position.toArray(),target:this.controls.target.toArray(),fov:this.camera.fov,aspect:this.camera.aspect,far:this.camera.far,quaternion:this.camera.quaternion.toArray(),moving:!!this.cameraMove});
         this.remote?.residentialArt?.cutaway(this.camera.position,this.controls.target);
         if(this.place===SEA_PLACE&&this.remote?.seaArt){
           const art=this.remote.seaArt;
