@@ -165,6 +165,16 @@ async function run(contact,n){
     const seatTask=await page.evaluate(key=>window.__resPackets.findLast(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).taskId,seatKey);
     await until('visitor seated after actual arrival',id=>window.__resPackets.some(p=>p.type==='task_active'&&p.taskId===id)&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sit',seatTask);
     await frame('visitor-seated','owner-close',1115);
+    await page.locator('#phone-btn').evaluate(b=>b.click());
+    await page.locator('[data-phone-search]').fill('контакты');
+    await openPhoneApp(page,'contacts','click');
+    await page.locator('[data-contact-id="'+contact+'"]').click();
+    await page.locator('[data-contact-channel=visit]').click();
+    await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
+    const countBefore=await page.evaluate(id=>window.__resPackets.filter(p=>p.type==='snapshot').at(-1).state.contactMailbox.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length,contact);
+    await page.locator('[data-contact-topic]').last().click();
+    await until('seated personal reply recorded',([id,count])=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length>count),[contact,countBefore]);
+    await page.locator('#phone-btn').evaluate(b=>b.click());
     await page.evaluate(taskId=>window.__resSocket.send(JSON.stringify({type:'cancel_task',taskId})),seatTask);
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
     await frame('visitor-standing','owner-close',1115);

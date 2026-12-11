@@ -1276,6 +1276,10 @@ export class World {
     }
     if (safe) this.actors[id].root.position.set(safe.x, 0, safe.z);
     if (this.place !== 'home') {
+      if(isResidentialPlace(this.place)&&pose==='sit'){
+        const seat=residentialPlan(this.place).sockets.find(s=>s.action.includes('sit')&&Math.hypot(x-s.approach.x,z-s.approach.z)<.15);
+        if(seat){this.actors[id].setSpaSeat(seat.position.x,seat.position.z,seat.position.y,seat.yaw);return;}
+      }
       if(this.place==='pub'&&pose==='sit'&&this.household){const visit=pubSeated(this.household,id);if(visit){const seat=pubResidentSeat(visit.table,id);this.actors[id].setSpaSeat(seat.x,seat.z,PUB_SEAT_TOP,seat.yaw);return;}}
       const seat = [...(this.place==='district'?this.district?.entries.keys()??[]:this.remote?.stations.keys()??[])].map(key => stationById(this.place, key)!)
         .find(s => {

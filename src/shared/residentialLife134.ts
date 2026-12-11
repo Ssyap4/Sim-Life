@@ -1,7 +1,7 @@
 import type {GameState} from './protocol';
 import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
-import {residentialPlan,residentialPlace,residentialSpawn,type ResidentialPlan} from './residentialHomes';
+import {residentialPlan,residentialPlace,residentialSpawn,residentialVisitorSeats,type ResidentialPlan} from './residentialHomes';
 import {findRoute,sampleWalk,segmentIsClear,type WalkRoute} from '../game/navigation';
 
 type RoutineKind='sleep'|'work'|'away'|'meal'|'studio'|'rest'|'yard';
@@ -62,10 +62,15 @@ export function residentialTalkReady(state:GameState,role:'vlad'|'alina',id:Clos
  const place=residentialPlace(id),actor=state.characters[role];
  if(state.world.places[role]!==place||actor.pose==='sleep'||actor.pose==='work'||state.activeShifts[role]||state.careers.residents[role].shift)return false;
  const status=residentialOwnerStatus(state,id),pose=residentialOwnerPose(state,id);
- if(!pose||pose.moving||Math.hypot(actor.x-pose.x,actor.z-pose.z)>1.65)return false;
+ if(!pose||pose.moving)return false;
  const plan=residentialPlan(place),socket=plan.sockets.find(s=>s.id===status.step.socket);
  if(!socket||socket.action.includes('sit')&&pose.seated<.99)return false;
- return segmentIsClear(actor,socket.approach,plan.obstacles,plan.floor);
+ // A seated resident is stored at the collision-safe approach; use their actual seat for dialogue distance.
+ if(actor.pose==='sit'){
+  const seat=residentialVisitorSeats(place).find(s=>Math.hypot(actor.x-s.approach.x,actor.z-s.approach.z)<.15);
+  if(seat)return seat.room===socket.room&&Math.hypot(seat.position.x-pose.x,seat.position.z-pose.z)<=2.1;
+ }
+ return Math.hypot(actor.x-pose.x,actor.z-pose.z)<=1.65&&segmentIsClear(actor,socket.approach,plan.obstacles,plan.floor);
 }
 export function residentialOwnerLabel(state:State,id:CloseContactId){return contactProfile(id).name+' · '+residentialOwnerStatus(state,id).label;}
 type Socket=ResidentialPlan['sockets'][number];

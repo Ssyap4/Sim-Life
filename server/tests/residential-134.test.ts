@@ -22,7 +22,10 @@ import {openServerFiles} from '../storage';
 
 import {residentialVisitorSeats,residentialVisitorSeat} from '../../src/shared/residentialHomes';
 import {planTask} from '../tasks';
-import {usesHomeSession} from '../homeSessions';
+import {createHomeSessions,usesHomeSession} from '../homeSessions';
+import WebSocket from 'ws';
+import type {ServerPacket} from '../../src/shared/protocol';
+import {clockAt,gameMinutes} from '../../src/shared/life';
 const roles=['vlad','alina'] as const;
 
 test('residential visitor seats use exclusive house-qualified resources and reserve host seats',()=>{
@@ -36,6 +39,26 @@ test('residential visitor seats use exclusive house-qualified resources and rese
   assert.equal(planTask({type:'local_activity',action:'dine',station:seats[0].reservationKey}),null);
  }
  assert.equal(planTask({type:'local_activity',action:'rest',station:'residence-fake/sofa-2'}),null);
+});
+
+test('residential seat sessions reserve, authenticate arrival, enable seated dialogue and release',()=>{
+ let state=initialState(),now=0,seq=0;const place='residence-kuzya',seat=residentialVisitorSeat(place+'/sofa-2')!.seat;
+ state.clock=clockAt(1290);state.world.places.vlad=place;state.world.places.alina=place;
+ Object.assign(state.characters.vlad,seat.approach,{pose:'idle'});Object.assign(state.characters.alina,seat.approach,{pose:'idle'});
+ const sockets={vlad:{readyState:WebSocket.OPEN} as WebSocket,alina:{readyState:WebSocket.OPEN} as WebSocket};
+ const packets:ServerPacket[]=[],timers=new Map<ReturnType<typeof setTimeout>,()=>void>();
+ const sessions=createHomeSessions({state:()=>state,save:s=>{state=s;},all:p=>packets.push(p),send:(_,p)=>packets.push(p),socket:r=>sockets[r],busy:()=>false,prepare:()=>{},nextId:()=>++seq,timeScale:1,gameTime:()=>gameMinutes(state.clock),now:()=>now,resourceBusy:()=>false,schedule:(cb)=>{const h=++seq as unknown as ReturnType<typeof setTimeout>;timers.set(h,cb);return h;},clearTimer:h=>{timers.delete(h);}});
+ const plan=planTask({type:'local_activity',action:'rest',station:seat.reservationKey})!;
+ try{
+  assert.ok(sessions.start(['vlad'],plan,sockets.vlad));
+  const started=packets.find(p=>p.type==='task_started');assert.ok(started?.type==='task_started'&&started.arrivalGroup!==undefined);
+  assert.equal(sessions.residentialSeated('vlad'),false);assert.equal(sessions.start(['alina'],plan,sockets.alina),undefined);
+  sessions.confirmArrival('vlad',sockets.alina,started.taskId,started.arrivalGroup);assert.equal(sessions.residentialSeated('vlad'),false);
+  now=10000;sessions.confirmArrival('vlad',sockets.vlad,started.taskId,started.arrivalGroup);
+  assert.equal(sessions.residentialSeated('vlad'),true);assert.equal(state.characters.vlad.pose,'sit');assert.equal(residentialTalkReady(state,'vlad','kuzya'),true);
+  const topic=topicsForContact('kuzya','visit')[0];const reply=applyContactExchange(state,'vlad',{type:'contact_exchange',contact:'kuzya',channel:'visit',topic:topic.id},false,false,sessions.residentialSeated('vlad'));assert.ok(reply.ok);
+  assert.ok(sessions.cancel('vlad','Встать'));assert.equal(state.characters.vlad.pose,'idle');assert.equal(sessions.residentialSeated('vlad'),false);assert.ok(sessions.start(['alina'],plan,sockets.alina));
+ }finally{sessions.dispose();}
 });
 
 test('eight existing contacts have unique places, roofs, plots and stable sockets',()=>{

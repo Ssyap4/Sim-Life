@@ -15,6 +15,8 @@ on:
       - 'src/shared/contactPhone125.ts'
       - 'src/contactPhoneUI.ts'
       - 'server/server.ts'
+      - 'server/homeSessions.ts'
+      - 'server/tasks.ts'
       - 'src/game/NeighborhoodArt.ts'
       - 'src/game/World.ts'
       - 'src/locationUI.ts'
@@ -50,7 +52,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        contact: [kuzya, yura, vityok, vanya, alisa, alinaMom, ksyusha, sonya]
+        # Fast iteration on pushes; dispatch the full eight-home visual gate before release.
+        contact: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["kuzya","yura","vityok","vanya","alisa","alinaMom","ksyusha","sonya"]' || '["vityok","alinaMom"]') }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -64,7 +67,7 @@ jobs:
       - run: node --import tsx scripts/qa-residential-134.mjs
         env:
           RES_CONTACTS: ${{ matrix.contact }}
-          RES_FRAMES: full
+          RES_FRAMES: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'short' }}
           RES_STREET: '1'
           QA_OUT: /tmp/residential-134
       - uses: actions/upload-artifact@v4

@@ -1669,7 +1669,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         // travel-time gate even if the housekeeping ticker has not reaped a walk.
         const residenceWalk=walkingHome.get(role);
         const residenceArrived=!residenceWalk||pauseTimers.now()>=residenceWalk.started+pathLengthForTalk(residenceWalk.route)/HOME_WALK_SPEED*1000;
-        const result=applyContactExchange(state,role,message,!isPaused&&(outsideGroup||homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola')),!isPaused&&outingHostSeated(state,role,message.contact),!isPaused&&!running.has(role)&&residenceArrived&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
+        const result=applyContactExchange(state,role,message,!isPaused&&(outsideGroup||homeTasks.guestRest(role,state.guestVisits?.items.find(v=>v.contact===message.contact)?.station??'pergola')),!isPaused&&outingHostSeated(state,role,message.contact),!isPaused&&!running.has(role)&&residenceArrived&&(!homeTasks.busy(role)||homeTasks.residentialSeated(role))&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}state=result.state;all({type:'snapshot',state});}
         return;
