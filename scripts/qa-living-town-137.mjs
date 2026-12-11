@@ -4,7 +4,8 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
-import {clockAt} from '../src/shared/life.ts';
+import {clockAt,GAME_MINUTES_PER_REAL_SECOND} from '../src/shared/life.ts';
+import {HOME_WALK_SPEED} from '../src/shared/home.ts';
 import {CLOSE_CONTACT_IDS,contactProfile} from '../src/shared/closeContacts125.ts';
 import {advanceTown,townPose,townCoffeehouseOrders,townWalkRoute,townWalkSession,townWalkNext} from '../src/shared/townLife137.ts';
 import {weatherAt} from '../src/shared/weather.ts';
@@ -71,7 +72,7 @@ for(let at=0;at<1440*60&&fixtures.size<names.length;at++){
     Object.assign(trial.characters[role],position,{pose:'idle'});
     const session=townWalkSession(trial,p.id,role,at),first=session&&townWalkNext(trial,session,role,at);if(!first)continue;
     const length=first.path.reduce((sum,q,i)=>{const prev=first.path[i-1]??first.from;return sum+Math.hypot(q.x-prev.x,q.z-prev.z);},0);
-    Object.assign(trial.characters[role],first.path.at(-1));if(!townWalkNext(trial,session,role,at+length/1.8*.5+.2))continue;
+    Object.assign(trial.characters[role],first.path.at(-1));if(!townWalkNext(trial,session,role,at+length/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND+.2))continue;
     add('walk-together','district',[p.id],role,{walk:true});Object.assign(fixtures.get('walk-together').s.characters[role],position,{pose:'idle'});break;
    }
    if(fixtures.has('walk-together'))break;
@@ -135,12 +136,19 @@ try{
    });
    const info=await page.locator('#game-canvas').evaluate(e=>{
     const d=e.dataset,r=JSON.parse(d.resourceReport??'{}');
-    return {ambient:JSON.parse(d.townAmbientQA??'[]'),visible:JSON.parse(d.townQA??'[]').filter(v=>v.visible).map(v=>({contact:v.contact,seated:v.seated,drinking:v.drinking,phase:v.phase,position:v.position})),barista:JSON.parse(d.coffeehouseBaristaQA??'null')?.phase,
+    return {ambient:JSON.parse(d.townAmbientQA??'[]'),visible:JSON.parse(d.townQA??'[]').filter(v=>v.visible).map(v=>({contact:v.contact,seated:v.seated,drinking:v.drinking,phase:v.phase,position:v.position,footHeights:v.footHeights,hip:v.hip})),barista:JSON.parse(d.coffeehouseBaristaQA??'null')?.phase,
      calls:r.calls,triangles:r.triangles,buffer:r.buffer,renderAndChecksMs:r.renderAndChecksMs};
    });
    assert.equal(new Set(info.visible.map(v=>v.contact)).size,info.visible.length);
    if(f.place==='district'||f.place==='park')assert.deepEqual(info.ambient,[],'No ambient pedestrians in live district or park without a delivery');
    await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
+   if(name==='park-friends'){
+    const seated=info.visible.filter(v=>v.seated>.99);
+    assert.ok(seated.length>=2);
+    for(const v of seated){assert.ok(v.footHeights?.every(y=>Number.isFinite(y)&&y>=.035&&y<=.13),'Park ankle height: '+v.contact+' '+JSON.stringify(v.footHeights));}
+    await page.locator('#game-canvas').evaluate(e=>e.dataset.townSeatSide='1');
+    await page.waitForTimeout(500);await page.screenshot({path:join(out,'park-friends-side.jpg'),type:'jpeg',quality:90});
+   }
    if(f.invite){
     await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');
     await page.locator('[data-contact-id='+f.invite+']').click();
@@ -153,8 +161,10 @@ try{
     const saved=openServerFiles(dir).load();assert.equal(saved.contactInbox.items[f.role].find(e=>e.contact===f.invite).invitation.status,'accepted');assert.deepEqual(saved.townLife,f.s.townLife);assert.equal(saved.money,f.s.money);
    }
    if(f.walk){
-    await page.locator('#game-canvas').click({position:{x:195,y:423}});
-    const option=page.getByRole('button',{name:'Пройтись вместе',exact:true});await option.waitFor({timeout:12000});
+    // Use real contact UI rather than clicking a possibly occluded projection.
+    await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');
+    await page.locator('[data-contact-id='+f.ids[0]+']').click();
+    const option=page.getByRole('button',{name:'Пройтись вместе',exact:true});await option.scrollIntoViewIfNeeded({timeout:12000});
     await page.screenshot({path:join(out,'walk-together-menu.jpg'),type:'jpeg',quality:90});
     await option.click();
     await page.waitForFunction(()=>window.townWalkPath?.path?.length>0,undefined,{timeout:10000});

@@ -5298,10 +5298,14 @@ export class World {
         const street=this.place==='district',dx=x>(floor.minX+floor.maxX)/2?-1:1;
         const spread=Math.max(0,...rows.map(([,p])=>Math.hypot(p.x-x,p.z-z)));
         const zoom=1+Math.min(2,spread*.38);
+        if(this.place==='park'&&this.canvas.dataset.townSeatSide==='1'){
+          this.controls.target.set(x,.62,z);this.camera.position.set(clamp(x+2.9,floor.minX+.45,floor.maxX-.45),1.2,z+2.2);this.camera.lookAt(this.controls.target);
+        }else{
         this.controls.target.set(x,.94,z);
         this.camera.position.set(clamp(x+dx*(street?3.5:2.4)*zoom,floor.minX+.45,floor.maxX-.45),
           (street?4.7:3.1)*zoom,clamp(z+(street?5.7:4.15)*zoom,floor.minZ+.45,floor.maxZ-.45));
         this.camera.lookAt(this.controls.target);
+        }
       }
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){

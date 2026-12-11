@@ -1,4 +1,5 @@
 import {residentialLot} from '../shared/residentialHomes';
+import {PARK_BENCH_TOP} from '../shared/park';
 import {districtPoint} from '../shared/district';
 import {coffeehousePastry} from './CoffeehouseCounter136';
 import {COFFEEHOUSE_DESSERTS} from '../shared/coffeehouse136';
@@ -685,8 +686,12 @@ export class NeighborPeople {
     const shin=Math.abs(rig.leftFoot.position.y);
     const footHeight=hipHeight-thigh-shin;
     const sofa=seatTop===.849;
-    const hipAngle=sofa?-1.48:-Math.acos(THREE.MathUtils.clamp((seatedHip-footHeight-shin*.98)/thigh,.02,.82));
-    const shinAngle=sofa?.035:Math.acos(THREE.MathUtils.clamp((seatedHip-footHeight-thigh*Math.cos(hipAngle))/shin,0,1));
+    const park=seatTop===PARK_BENCH_TOP;
+    // On the park bench the knee is slightly forward of the ankle, with
+    // the shoe flat on the ground. Derive angles from each rig's leg length.
+    const shinTilt=park?-.09:0;
+    const hipAngle=sofa?-1.48:-Math.acos(THREE.MathUtils.clamp((seatedHip-footHeight-shin*(park?Math.cos(shinTilt):.98))/thigh,park?0:.02,park?1:.82));
+    const shinAngle=sofa?.035:park?shinTilt:Math.acos(THREE.MathUtils.clamp((seatedHip-footHeight-thigh*Math.cos(hipAngle))/shin,0,1));
     const kneeAngle=shinAngle-hipAngle;
     rig.root.position.y=(seatedHip-hipHeight)*seated;
     rig.root.position.z=(seatTop===NEIGHBOR_BENCH_TOP?.09:0)*seated;
