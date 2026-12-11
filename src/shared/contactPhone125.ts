@@ -1,5 +1,6 @@
+import {storyNearbyReady} from './storyVisit138';
 import {startGroupThread,chooseGroupThread,validGroupThreads,type GroupThreads} from './groupThread138';
-import {validLifeStoryBook,type LifeStoryBook} from './lifeStoryBook138';
+import {validLifeStoryBook,applyLifeStoryAnswer,type LifeStoryBook} from './lifeStoryBook138';
 import {dialogueLine,validDialogueMemory,type DialogueMemory} from './dialogueMemory138';
 import {EXTRA_CONTACT_TOPICS} from './dialogueContent138';
 import {guestAwayFromSeat} from './guestVisits125';
@@ -195,7 +196,7 @@ export function topicsForContact(id:CloseContactId,channel:ContactConversationCh
 
 export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;workEventAt?:number;workRecall?:NpcWorkRecall;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
 export type ContactMailbox={groupThreads?:GroupThreads;lifeStories?:LifeStoryBook;dialogueMemory?:DialogueMemory;nextId:number;items:Record<CharacterId,ContactExchange[]>};
-export type ContactCommand={type:'contact_group_continue';contact:CloseContactId;partyKey:string;id:string;step:number;choice:number}|{type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
+export type ContactCommand={type:'contact_story_visit';contact:CloseContactId;channel:'visit';id:string;node:string;choice:number}|{type:'contact_group_continue';contact:CloseContactId;partyKey:string;id:string;step:number;choice:number}|{type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
 export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
 export function contactMailbox(s:Pick<GameState,'contactMailbox'>){return s.contactMailbox??initialContactMailbox();}
@@ -265,7 +266,7 @@ function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknow
  }
  s.revision++;return {ok:true as const,state:s};
 }
-export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,confirmedOutingSeat=false,confirmedResidential=false){
+export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,confirmedOutingSeat=false,confirmedResidential=false,confirmedNearby=false){
  if(c.type==='contact_group_talk')return applyGroupTalk(source,role,c,confirmedGuestSeat);
  if(c.type==='contact_group_continue'){
   const outing=outingGroupParty(source,role),party=groupParty(source,role)??outing;
@@ -274,11 +275,15 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
   if(!chooseGroupThread(s,role,{key:party.key,people:party.guests.map(v=>v.contact).sort()},c))return {ok:false as const,reason:'Разговор уже изменился'};
   s.revision++;return {ok:true as const,state:s};
  }
- if((c.type!=='contact_exchange'&&c.type!=='contact_exchange_continue')||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
+ if((c.type!=='contact_exchange'&&c.type!=='contact_exchange_continue'&&c.type!=='contact_story_visit')||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
  const id=c.contact,channel=c.channel,context=isContextTopic(c.topic)?contextTopics(source,role,id).find(x=>x.id===c.topic):npcStory(id,c.topic)?npcWorkStoryTopics(source,id).find(x=>x.id===c.topic):undefined,t=context??topicsForContact(id,channel).find(x=>x.id===c.topic);
  const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&!guestAwayFromSeat(v,gameMinutes(source.clock))&&!v.overnight&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt)&&(!v.dogBath||gameMinutes(source.clock)>=v.dogBath.endAt));
  const outing=confirmedOutingSeat&&outingHostSeated(source,role,id)?guestOuting(source):undefined;
  const residential=confirmedResidential&&residentialTalkReady(source,role,id);
+ if(c.type==='contact_story_visit'){
+  if(channel!=='visit'||!residential&&!outing&&!(confirmedGuestSeat&&source.world.places[role]==='home'&&atVisit)&&!(confirmedNearby&&storyNearbyReady(source,role,id)))return {ok:false as const,reason:'Сначала подойди к другу или сядь рядом'};
+  return applyLifeStoryAnswer(source,role,c);
+ }
  if(channel==='visit'&&!residential&&!outing&&(!confirmedGuestSeat||source.world.places[role]!=='home'||!atVisit))return {ok:false as const,reason:'Сначала подойди к хозяину или сядь рядом с гостем'};
  if(c.type==='contact_exchange_continue'){
   const previous=pendingOutgoingFollowup(source,role,id,channel);

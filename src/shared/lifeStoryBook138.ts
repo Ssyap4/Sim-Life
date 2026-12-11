@@ -44,7 +44,7 @@ export function applyLifeStoryAnswer(source:GameState,role:CharacterId,c:Record<
  const fail=(reason:string)=>({ok:false as const,reason});
  if(typeof c.id!=='string'||typeof c.node!=='string'||typeof c.choice!=='number')return fail('Выберите ответ');
  const r=source.contactMailbox?.lifeStories?.runs.find(r=>r.id===c.id&&r.owner===role),d=r&&definition(r.story);
- if(!r||!d)return fail('Разговор недоступен');
+ if(!r||!d||c.type==='contact_story_visit'&&c.contact!==d.contact)return fail('Разговор недоступен');
  const updated=chooseLifeStory(r,d,role,c.node,c.choice,clock(source));
  if(!updated)return fail('Тема изменилась или ответ уже принят');
  const s=structuredClone(source),runs=s.contactMailbox!.lifeStories!.runs;

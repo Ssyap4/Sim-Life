@@ -14,7 +14,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: npx tsx --test server/tests/story-notices-138.test.ts server/tests/notices-0592.test.ts server/tests/social-notices-130.test.ts server/tests/group-thread-138.test.ts server/tests/incoming-threads-138.test.ts server/tests/life-stories-138.test.ts server/tests/life-story-book-138.test.ts server/tests/dialogue-memory-138.test.ts server/tests/contact-phone-125.test.ts server/tests/contact-group-128.test.ts server/tests/contact-inbox-125.test.ts server/tests/contact-followups-128.test.ts server/tests/contact-context-128.test.ts server/tests/contact-legacy-128.test.ts server/tests/contact-memory-128.test.ts server/tests/npc-work-stories-135.test.ts server/tests/npc-work-journal-135.test.ts server/tests/pub-service-129.test.ts server/tests/coffeehouse-136.test.ts
+      - run: npx tsx --test server/tests/story-visit-138.test.ts server/tests/story-notices-138.test.ts server/tests/notices-0592.test.ts server/tests/social-notices-130.test.ts server/tests/group-thread-138.test.ts server/tests/incoming-threads-138.test.ts server/tests/life-stories-138.test.ts server/tests/life-story-book-138.test.ts server/tests/dialogue-memory-138.test.ts server/tests/contact-phone-125.test.ts server/tests/contact-group-128.test.ts server/tests/contact-inbox-125.test.ts server/tests/contact-followups-128.test.ts server/tests/contact-context-128.test.ts server/tests/contact-legacy-128.test.ts server/tests/contact-memory-128.test.ts server/tests/npc-work-stories-135.test.ts server/tests/npc-work-journal-135.test.ts server/tests/pub-service-129.test.ts server/tests/coffeehouse-136.test.ts
 
   visual:
     runs-on: ubuntu-24.04
@@ -31,10 +31,13 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-life-stories-138.mjs
       - run: node --import tsx scripts/qa-group-thread-138.mjs
+      - run: node --import tsx scripts/qa-contact-phone-125.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: life-stories-138-mobile
-          path: /tmp/simourhome-life-138
+          path: |
+            /tmp/simourhome-life-138
+            /tmp/simourhome-125-contacts
           if-no-files-found: warn
           retention-days: 7

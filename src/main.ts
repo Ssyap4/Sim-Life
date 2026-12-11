@@ -330,6 +330,7 @@ const messageEl = document.querySelector<HTMLDivElement>('#message')!;
 const notifications=createNotifications(messageEl,document.querySelector<HTMLElement>('#notice-history')!,document.querySelector<HTMLButtonElement>('#notice-bell')!,(target,contact)=>{
   actionsEl.hidden=true;locationUI.close();computer.close();phone.close();skillsPanel.close();furnishing.close();toggleNeeds(false);
   if(target==='needs')toggleNeeds(true);else if(target==='pets')openPetActions();else if(target==='skills')skillsPanel.open();else if(target==='map')locationUI.openMap();else if(target==='contacts'&&contact)phone.openContact(contact);else phone.open(target);
+  syncNoticeQuiet();
 });
 const noticeQuietOverlays = ['#phone-overlay', '#computer-overlay', '#needs-panel', '#skills-overlay', '#map-panel', '#location-panel', '#actions']
   .map(selector => document.querySelector<HTMLElement>(selector)!);
@@ -1120,7 +1121,7 @@ const marketUI = createMarketUI(marketOverlay,orderDelivery,()=>phone.open('mobi
 const locationUI = createLocationUI(locationPanel, mapPanel, () => world, command => net.world(command),
   recipe => { net.food('cook', recipe); }, signOut,
   (room, exam) => openEducation(exam ? 'exam' : 'center', room),
-  station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on),()=>openComputer('desktop'),command=>net.career(command),()=>startPhotoMode(),()=>{if(!active)return false;return openNearbyTalk(otherPerson(active));});
+  station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on),()=>openComputer('desktop'),command=>net.career(command),()=>startPhotoMode(),()=>{if(!active)return false;return openNearbyTalk(otherPerson(active));},id=>phone.openGuest(id));
 
 document.querySelector<HTMLButtonElement>('#venue-table-btn')!.addEventListener('click',()=>{
   if(!state||!active||!world)return;

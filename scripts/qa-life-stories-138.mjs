@@ -32,6 +32,7 @@ try{
     await digest.locator('.notice-link').click();
     await page.locator('[data-life-story][open]').waitFor();
     assert.equal(await page.locator('[data-contact-channel=sms]').getAttribute('aria-pressed'),'true');
+    await page.waitForFunction(()=>!document.querySelector('#message .notice-card[data-kind="info"],#message .notice-card[data-kind="success"]'));
     await page.screenshot({path:join(out,'vlad-notification-deep-link.png')});
     await page.locator('.contact-header button').click();
    }else{await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');}

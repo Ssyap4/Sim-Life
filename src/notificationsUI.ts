@@ -2,11 +2,15 @@ import {NoticeQueue,noticeDuration,type Notice,type NoticeInput,type NoticeTarge
 const icons={info:'ℹ',success:'✓',warning:'!',urgent:'!'};
 export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HTMLButtonElement,navigate:(target:NoticeTarget,contact?:ContactNoticeLink)=>void){
  const queue=new NoticeQueue();
- let current:Notice|undefined,timer:number|undefined,suspended=false,quiet=false;
+ let current:Notice|undefined,timer:number|undefined,suspended=false,quiet=false,navigating=false;
  const cancelTimer=()=>{window.clearTimeout(timer);timer=undefined;};
  const refreshBell=()=>{bell.querySelector('small')!.textContent=queue.unread>9?'9+':String(queue.unread);bell.querySelector('small')!.hidden=!queue.unread;};
  const button=(label:string,action:()=>void)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=action;return b;};
- const go=(target:NoticeTarget,live:boolean,contact?:ContactNoticeLink)=>{close();if(live)dismiss();navigate(target,contact);};
+ const go=(target:NoticeTarget,live:boolean,key:string,contact?:ContactNoticeLink)=>{
+  navigating=true;
+  try{queue.resolve(key);close();if(live||current?.key===key)dismiss();navigate(target,contact);}
+  finally{navigating=false;pump();}
+ };
  function card(n:Notice,live:boolean){
   const el=document.createElement('article');el.className='notice-card';el.dataset.kind=n.kind;if(n.important)el.dataset.important='true';
   const symbol=document.createElement('span');symbol.className='notice-symbol';symbol.textContent=icons[n.kind];
@@ -15,7 +19,7 @@ export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HT
   const detail=document.createElement('p');detail.textContent=n.message;detail.title=n.message;
   body.append(title,detail);
   if(!live){const time=document.createElement('small');time.textContent=new Date(n.time).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'});body.append(time);}
-  if(n.target){el.dataset.action='true';const target=n.target;const b=button(n.contact?'Открыть разговор':({finance:'К платежам',health:'Здоровье',pets:'К питомцам',needs:'Потребности',events:'К событиям',holidays:'К праздникам',delivery:'К доставке',autonomy:'К желаниям',messages:'К переписке',contacts:'К контактам',workSms:'К рабочим СМС',workMail:'К почте',skills:'К навыкам',education:'К обучению',career:'К карьере',map:'К карте'})[target],()=>go(target,live,n.contact));b.className='notice-link';body.append(b);}
+  if(n.target){el.dataset.action='true';const target=n.target;const b=button(n.contact?'Открыть разговор':({finance:'К платежам',health:'Здоровье',pets:'К питомцам',needs:'Потребности',events:'К событиям',holidays:'К праздникам',delivery:'К доставке',autonomy:'К желаниям',messages:'К переписке',contacts:'К контактам',workSms:'К рабочим СМС',workMail:'К почте',skills:'К навыкам',education:'К обучению',career:'К карьере',map:'К карте'})[target],()=>go(target,live,n.key,n.contact));b.className='notice-link';body.append(b);}
   el.append(symbol,body);
   if(live){const x=button('×',dismiss);x.className='notice-close';x.setAttribute('aria-label','Закрыть уведомление');el.append(x);}
   return el;
@@ -27,7 +31,7 @@ export function createNotifications(root:HTMLElement,history:HTMLElement,bell:HT
  }
  function schedule(){cancelTimer();if(current&&!suspended&&!document.hidden&&history.hidden)timer=window.setTimeout(dismiss,noticeDuration(current));}
  const routine=(n:Notice)=>!n.important&&(n.kind==='info'||n.kind==='success');
- function pump(){if(current||suspended||document.hidden||!history.hidden||quiet&&queue.pending[0]&&routine(queue.pending[0]))return;current=queue.take();root.replaceChildren();if(!current)return;root.append(card(current,true));schedule();}
+ function pump(){if(current||suspended||navigating||document.hidden||!history.hidden||quiet&&queue.pending[0]&&routine(queue.pending[0]))return;current=queue.take();root.replaceChildren();if(!current)return;root.append(card(current,true));schedule();}
  function dismiss(){cancelTimer();current=undefined;root.replaceChildren();pump();}
  function close(){history.hidden=true;root.hidden=false;bell.setAttribute('aria-expanded','false');schedule();pump();}
  function open(){history.hidden=false;root.hidden=true;bell.setAttribute('aria-expanded','true');queue.read();refreshBell();cancelTimer();renderHistory();}

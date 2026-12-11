@@ -3,6 +3,7 @@ import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import {advanceLifeStoryBook} from '../src/shared/lifeStoryBook138.ts';
 import {initialState} from '../src/shared/protocol.ts';
 import {applyPub,pubResidentSeat} from '../src/shared/pubService129.ts';
 import {applyCoffeehouse,coffeehouseResidentSeat} from '../src/shared/coffeehouseService136.ts';
@@ -15,7 +16,7 @@ try{
  for(const place of ['pub','coffeehouse']){
   const dir=mkdtempSync(join(tmpdir(),'group138-'));let server,page;const errors=[];
   try{
-   let s=initialState();s.clock.minute=900;s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.world.places.vlad=place;
+   let s=initialState();s.clock.minute=900;advanceLifeStoryBook(s);s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.world.places.vlad=place;
    const table=place==='pub'?'pub-company-left':'coffeehouse-company';
    Object.assign(s.characters.vlad,(place==='pub'?pubResidentSeat(table,'vlad'):coffeehouseResidentSeat(table,'vlad')).approach,{pose:'idle'});
    const send=c=>{const r=(place==='pub'?applyPub:applyCoffeehouse)(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;};
@@ -36,7 +37,21 @@ try{
    await choices.first().scrollIntoViewIfNeeded();await page.screenshot({path:join(out,place+'-group-replies.png')});
    await choices.last().click();await choices.first().waitFor({state:'hidden'});
    assert.deepEqual(files.load().contactMailbox.groupThreads.vlad.choices,[1,5]);assert.equal(files.load().money,s.money);assert.deepEqual(errors,[]);
-   console.log('PASS group thread',place);
+   await page.locator('[data-venue-story="vanya"]').click();
+   await page.locator('[data-contact-channel=visit][aria-pressed=true]').waitFor();
+   const story=page.locator('[data-life-story]');
+   await story.locator('summary').click();
+   const answers=story.locator('[data-life-story-choice]');
+   assert.equal(await answers.count(),6);
+   await answers.first().scrollIntoViewIfNeeded();
+   await page.screenshot({path:join(out,place+'-personal-story.png')});
+   await answers.first().click();
+   await story.getByText('Друг расскажет, когда появятся новости.').waitFor();
+   assert.equal(files.load().contactMailbox.lifeStories.runs.find(r=>r.owner==='vlad').history[0].choice,0);
+   await page.locator('[data-contact-channel=sms]').click();
+   if(!await story.locator('.contact-bubble.mine').isVisible())await story.locator('summary').click();
+   assert.equal(await story.locator('.contact-bubble.mine').count(),1);
+   console.log('PASS group thread and shared personal story',place);
   }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
  }
 }finally{await browser.close();}
