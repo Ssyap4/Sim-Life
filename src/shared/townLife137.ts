@@ -283,6 +283,19 @@ export function townEncounter(s:TownState,id:CloseContactId,at=gameMinutes(s.clo
  const commute=townCommute(s,id,at);
  return commute?{place:'district' as const,pose:commute}:undefined;
 }
+/** Meeting identity stays tied to the already active visit, never spawns another guest. */
+export function townLiveMeeting(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)){
+ const v=s.townLife?.visits[id],active=townPose(s,id,at);
+ if(!v?.seat||!active||active.pose.seated<.95||contactProfile(id).circle!==role||
+  active.place!=='coffeehouse'&&active.place!=='pub')return;
+ const r=pathFor(id,v);if(!r)return;
+ const until=leavingAt(r,v)-1;
+ if(until<=at)return;
+ const table=v.seat.table,place=active.place,seats=tableSeats(place,table);
+ const index=place==='coffeehouse'?(role==='vlad'?Math.floor(seats.length/2):0):seats.length===6?(role==='vlad'?3:5):(role==='vlad'?1:0);
+ if(!seats.some(seat=>seat.index===index)||townReservedSeats(s,place,table,at).includes(index)||seatBlocked(s,place,table,index))return;
+ return {place,table,start:v.start,until};
+}
 export type TownTalk='hello'|'plans'|'day';
 export function townJoinTable(s:TownState,id:CloseContactId,role:CharacterId){
  const active=townPose(s,id),table=s.townLife?.visits[id]?.seat?.table;
