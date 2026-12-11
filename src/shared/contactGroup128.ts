@@ -1,12 +1,13 @@
+import {EXTRA_GROUP_TOPICS,GROUP_VARIANTS} from './dialogueContent138';
 import type {CharacterId,GameState} from './protocol';
 import {type CloseContactId} from './closeContacts125';
 import {guestStation,guestAwayFromSeat,guestDiceActive,guestDogCalling,guestVisits} from './guestVisits125';
 import {gameMinutes} from './life';
 import {guestOutings,outingSeat} from './guestOutings125';
 import {activeCarRide} from './carRide';
-type Replies=readonly [string,string];
+type Replies=readonly string[];
 type GroupTopic={id:string;question:string;replies:Record<CloseContactId,Replies>};
-export const GROUP_TOPICS=[
+const BASE_GROUP_TOPICS=[
  {id:'group_day',question:'Обсудить, как у всех прошёл день',replies:{
  kuzya:['У меня после работы голова ещё в тестах дронов. Хорошо хоть сейчас можно переключиться.','Сегодня хочется поговорить не только о работе.'],yura:['У нас дома опять целая история с игрушками. А как у вас?','После семейных дел приятно просто посидеть.'],vityok:['Брат, мой день — отдельный сериал. Потом расскажу, будете ржать.','У меня всё по плану: опять никакого плана.'],vanya:['День обычный, зато есть время обсудить новые идеи заработка.','Хорошо, что собрались. Можно наконец спокойно поговорить.'],alisa:['Давайте сначала хорошие новости, а потом всё остальное!','Ой, мне уже интересно, что у кого случилось.'],alinaMom:['Расскажите, как у вас дела. Надеюсь, не слишком устали.','Хорошо, что нашли время посидеть вместе.'],ksyusha:['У кого сегодня что получилось? Даже маленькая победа считается.','Предлагаю на время забыть про список дел.'],sonya:['Давайте вспомним хотя бы что-нибудь приятное за сегодня.','Хочется просто поболтать без спешки.']}},
  {id:'group_funny',question:'Обменяться смешными историями',replies:{
@@ -18,6 +19,7 @@ export const GROUP_TOPICS=[
  {id:'group_food',question:'Обсудить любимую еду и домашние посиделки',replies:{
  kuzya:['Мне нравится простая еда, после которой можно спокойно посидеть и поговорить.','Главное, чтобы готовка не заняла весь вечер.'],yura:['Семейный ужин — хороший способ собраться вместе.','Можно придумать блюдо, которое понравится всем.'],vityok:['Брат, главное не забыть вкусняшки, а то одними разговорами не наешься!','Я за простую еду и нормальную компанию.'],vanya:['Я бы выбрал что-нибудь вкусное без лишних расходов.','Можно сравнить, что выгоднее приготовить дома, а что заказать.'],alisa:['Ой, давайте придумаем уютное меню для следующей встречи!','Мне нравится, когда можно сидеть за столом и болтать.'],alinaMom:['Можно сначала посмотреть, какие продукты есть дома, а потом выбрать рецепт.','Я с удовольствием помогу приготовить что-нибудь при следующей встрече.'],ksyusha:['Интересно, какие блюда у всех любимые.','Можно придумать меню без сложной готовки.'],sonya:['Тёплый домашний ужин и разговоры — уже хороший вечер.','Я за что-нибудь простое, чтобы осталось время на общение.']}}
 ] as const satisfies readonly GroupTopic[];
+export const GROUP_TOPICS:readonly GroupTopic[]=[...BASE_GROUP_TOPICS.map(t=>({...t,replies:Object.fromEntries(Object.entries(t.replies).map(([id,lines])=>[id,[...lines,...(GROUP_VARIANTS[t.id]?.[id as CloseContactId]??[])]])) as Record<CloseContactId,Replies>})),...EXTRA_GROUP_TOPICS];
 export function groupTopic(id:unknown){return GROUP_TOPICS.find(t=>t.id===id);}
 export const OUTING_GROUP_RANGE=3.8;
 export function outingGroupParty(s:GameState,role:CharacterId){

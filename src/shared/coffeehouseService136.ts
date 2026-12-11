@@ -1,3 +1,4 @@
+import {dialogueLine} from './dialogueMemory138';
 import {townReservedSeats} from './townLife137';
 import type {CharacterId,GameState} from './protocol';
 import {coffeehouseItem,coffeehouseResidentMinutes,isCoffeehouseItem,coffeehouseOpen,isCoffeehouseBean,COFFEEHOUSE_BEANS,type CoffeehouseBeanId,type CoffeehouseItemId} from './coffeehouse136';
@@ -104,7 +105,7 @@ export function applyCoffeehouse(source:GameState,role:CharacterId,c:Record<stri
  }else if(c.type==='coffeehouse_talk'){
   const topic=coffeehouseTopic(c.topic)??groupTopic(c.topic),guests=v?coffeehousePresent(s,v.table):[];if(!v||!topic||!guests.length)return fail('Выберите тему разговора с друзьями');
   if(p.lastTalk&&at-p.lastTalk.at<2)return fail('Дайте собеседникам закончить мысль');
-  const replies=guests.map(g=>({contact:g.contact,text:topic.replies[g.contact][at%2]}));p.lastTalk={at,table:v.table,question:topic.question,replies};
+  const replies=guests.map(g=>({contact:g.contact,text:dialogueLine(s,role,g.contact,topic.replies[g.contact])}));p.lastTalk={at,table:v.table,question:topic.question,replies};
   for(const g of guests){recordContactBond(s,g.contact,role,'meeting');recordContactMemory(s,g.contact,role,'groupTalk','Кофейня · '+topic.question);}
   s.characters[role].social=Math.min(100,s.characters[role].social+2);message='Поговорили за кофе';
  }else if(c.type==='coffeehouse_order'){

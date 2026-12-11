@@ -1,3 +1,5 @@
+import {dialogueLine,validDialogueMemory,type DialogueMemory} from './dialogueMemory138';
+import {EXTRA_CONTACT_TOPICS} from './dialogueContent138';
 import {guestAwayFromSeat} from './guestVisits125';
 import {npcStory,npcWorkStoryTopics} from './npcWorkStories135';
 import {npcWorkRecall,npcRecallPrefix,validNpcWorkRecall,type NpcWorkRecall} from './npcWorkRecall135';
@@ -11,7 +13,7 @@ import type {CharacterId,GameState} from './protocol';
 import {gameMinutes} from './life';
 import {CLOSE_CONTACT_IDS,contactProfile,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 
-type Topic={id:string;question:string;replies:readonly [string,string,string]};
+type Topic={id:string;question:string;replies:readonly string[]};
 const topic=(id:string,question:string,...replies:[string,string,string]):Topic=>({id,question,replies});
 export const CONTACT_TOPICS:Record<CloseContactId,readonly Topic[]>={
  kuzya:[
@@ -187,10 +189,10 @@ export const VISIT_TOPICS:Record<CloseContactId,readonly Topic[]>={
  topic("cozy_meal","Обсудить уютный ужин","Мне нравится, когда можно спокойно поесть и поговорить.","Не обязательно устраивать праздник, чтобы вечер был хорошим.","Простой домашний стол иногда самый душевный."),
  topic("small_joy","Вспомнить приятные моменты дня","Иногда одна хорошая мелочь меняет весь день.","Давай вспомним, над чем сегодня улыбнулись.","Хочется замечать такие моменты чаще.")]
 };
-export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return [...(channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id]),...NPC_PERSONAL_TOPICS[id]];}
+export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return [...(channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id]),...NPC_PERSONAL_TOPICS[id],...EXTRA_CONTACT_TOPICS[id]];}
 
 export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;workEventAt?:number;workRecall?:NpcWorkRecall;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
-export type ContactMailbox={nextId:number;items:Record<CharacterId,ContactExchange[]>};
+export type ContactMailbox={dialogueMemory?:DialogueMemory;nextId:number;items:Record<CharacterId,ContactExchange[]>};
 export type ContactCommand={type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
 export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
@@ -206,6 +208,7 @@ function retiredContactTopic(id:CloseContactId,channel:ContactConversationChanne
 export function validContactMailbox(v:unknown):v is ContactMailbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactMailbox;
+ if(s.dialogueMemory!==undefined&&!validDialogueMemory(s.dialogueMemory))return false;
  if(!Number.isSafeInteger(s.nextId)||s.nextId<1||!s.items||Object.keys(s.items).sort().join(',')!=='alina,vlad')return false;
  const ids=new Set<number>();
  return (['vlad','alina'] as const).every(role=>{
@@ -219,8 +222,8 @@ export function validContactMailbox(v:unknown):v is ContactMailbox{
   });
  });
 }
-function replyFor(s:GameState,id:CloseContactId,t:Topic,index:number,role:CharacterId,channel:ContactConversationChannel){
- let reply=t.replies[index%t.replies.length];
+function replyFor(s:GameState,id:CloseContactId,t:Topic,role:CharacterId,channel:ContactConversationChannel){
+ let reply=dialogueLine(s,role,id,t.replies);
  if(id==='alinaMom'&&t.id==='dog'){
   const d=s.pets.verdell;
   reply=d.satiety<35?'Ой, он проголодался? Проверь, пожалуйста, его миску.':(d.cleanliness??100)<50?(channel==='visit'?'Нашего Куборя надо будет искупать.':'Как приеду, надо будет нашего Куборя искупать.'):reply;
@@ -248,9 +251,8 @@ function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknow
  if(outing&&history.some(e=>e.group&&e.topic===topic.id&&e.at>=Math.max(...outing.guests.map(g=>g.arriveAt))&&[e.contact,e.group.other].includes(a.contact)&&[e.contact,e.group.other].includes(b.contact)))return {ok:true as const,state:source};
  if(outing&&history.some(e=>e.group&&e.at>at-3&&[e.contact,e.group.other].includes(a.contact)&&[e.contact,e.group.other].includes(b.contact)))return {ok:false as const,reason:'Дайте друзьям договорить'};
  if(latest?.group&&latest.at===at&&latest.topic===topic.id&&latest.contact===a.contact&&latest.group.other===b.contact)return {ok:true as const,state:source};
- const count=history.filter(e=>e.topic===topic.id&&e.group&&[e.contact,e.group.other].includes(a.contact)&&[e.contact,e.group.other].includes(b.contact)).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
- mail.items[role].push({id:mail.nextId++,at,contact:a.contact,channel:'visit',topic:topic.id,question:topic.question,reply:topic.replies[a.contact][count%2],group:{other:b.contact,reply:topic.replies[b.contact][count%2]}});
+ mail.items[role].push({id:mail.nextId++,at,contact:a.contact,channel:'visit',topic:topic.id,question:topic.question,reply:dialogueLine(s,role,a.contact,topic.replies[a.contact]),group:{other:b.contact,reply:dialogueLine(s,role,b.contact,topic.replies[b.contact])}});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
  for(const v of party.guests){recordContactBond(s,v.contact,role,'meeting');recordContactMemory(s,v.contact,role,'groupTalk',(outing?(outing.place==='cafe'?'Кафе':outing.place==='park'?'Парк':'PLAY ARENA')+' · ':'')+'Ещё в компании: '+contactProfile(party.guests.find(g=>g.contact!==v.contact)!.contact).name);}
  if(party.guests.some(v=>!history.some(e=>e.channel==='visit'&&(e.contact===v.contact||e.group?.other===v.contact)&&e.at>=(('firstArrival' in v?v.firstArrival:undefined)??v.arriveAt)))){
@@ -281,10 +283,9 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  const latest=history.at(-1),eventAt=context&&'eventAt' in context?context.eventAt:undefined;
  if(eventAt!==undefined&&history.some(e=>e.contact===id&&e.topic===t.id&&e.channel===channel&&e.workEventAt===eventAt))return {ok:true as const,state:source};
  if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel&&(!context||latest.question===context.question))return {ok:true as const,state:source};
- const count=history.filter(e=>e.topic===t.id&&e.channel===channel&&(!context||e.question===context.question)).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
  const workRecall=eventAt!==undefined?npcWorkRecall(source,role,id,eventAt):undefined;
- mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:npcRecallPrefix(id,workRecall)+replyFor(s,id,t,count,role,channel),...(eventAt!==undefined?{workEventAt:eventAt}:{}),...(workRecall?{workRecall}:{})});
+ mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:npcRecallPrefix(id,workRecall)+replyFor(s,id,t,role,channel),...(eventAt!==undefined?{workEventAt:eventAt}:{}),...(workRecall?{workRecall}:{})});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
  const bond=source.closeContacts?.bonds[id][role];
  const metToday=bond?.lastContact!==undefined&&Math.floor(bond.lastContact/1440)===Math.floor(at/1440)&&(bond.dailyCredit??1)>=2;

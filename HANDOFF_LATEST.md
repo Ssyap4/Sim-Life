@@ -147,3 +147,7 @@
 
 ## Stage 138 started (2026-12-11)
 Owner approved evolving NPC life stories, 5-6 distinct answers and deeper follow-up conversations. Feature branch feat/life-stories-138 from post-release docs 3b231d79. First isolated graph engine and two six-choice pilot stories (Vanya/Alisa), tests and focused cloud workflow added; not yet integrated with live game state, phone or in-person dialogue. See docs/stages/138-life-stories.md. Main/live untouched. No local builds/tests.
+
+## Stage 138 dialogue variety (2026-12-11)
+## Блок 2: разнообразие повседневных разговоров
+Владелец уточнил: все семь друзей могут употреблять мат естественно по ситуации и характеру, мама Алины — без мата. Контент первого блока (24 индивидуальные темы по 6 реплик, 3 новые групповые темы по 3 реплики на каждого и расширение 2 старых групповых тем до 6) добавляет 280 авторских реплик. Все старые идентификаторы сохранены. Выбор из пула теперь отдаёт приоритет не звучавшей реплике, затем давно звучавшей; до 96 недавних различных строк на связку игрок/знакомый, память сохраняется в необязательном поле contactMailbox. Подключены исходящие SMS, звонки, очные беседы через телефон контактов, домашние/выездные групповые разговоры, паб и кофейня. Старый inbox, случайные встречи на улице, полноценные групповые ветвления и подключение сюжетных графов ещё впереди. Пулы конечные: гарантия отсутствия повторов навсегда не заявляется. Первый core CI 48846573316 успешно завершён. Новый блок ожидает профильную облачную проверку; визуальная проверка UI не выполнена. Main/live untouched.
