@@ -118,8 +118,8 @@ try{
    },f.role);
    await page.locator('#auth').waitFor({state:'hidden',timeout:45000});
    await page.locator('#game-canvas').evaluate((e,{ids,name})=>{
-    if(ids.length&&!['morning','day','evening'].includes(name))e.dataset.townFocus=ids.join(',');
     if(name==='walk-together')e.dataset.townCompanionQA='1';
+    if(ids.length&&!['morning','day','evening'].includes(name))e.dataset.townFocus=ids.join(',');
     else e.dataset.wallView=name==='barista'?'coffeehouse-counter':['morning','evening'].includes(name)?'coffeehouse-exterior':'townscape-overview';
    },{ids:f.ids,name});
    const expected=name==='barista'?true:false;
