@@ -1021,7 +1021,7 @@ export function createHomeSessions(hooks: Hooks) {
       if(member.restDrink)return error(socket,'Сначала допей текущий напиток');
       const drink=message.drink,d=RESIDENTIAL_DRINKS[drink],taskId=member.packet.taskId,duration=d.seconds*1000*hooks.timeScale;
       const next=structuredClone(hooks.state()),company=residentialCompany(next,role),g=company&&residentialGathering(next,company.id);
-      if(g&&drink!=='water'){g.drinkUntil=Math.ceil(gameMinutes(next.clock)+d.seconds*GAME_MINUTES_PER_REAL_SECOND);next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось подать напитки');}}
+      if(g&&drink!=='water'){g.drinkUntil=Math.ceil(hooks.gameTime()+d.seconds*GAME_MINUTES_PER_REAL_SECOND);next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось подать напитки');}}
       const timer=schedule(()=>{
         if(sessions.get(role)!==session||!member.restDrink)return;
         member.restDrink=undefined;hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});
