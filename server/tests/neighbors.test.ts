@@ -103,7 +103,7 @@ test('all fourteen visual avatars render individually without interaction hitbox
   const crowd=new NeighborPeople();
   crowd.bindDoors(scene);
   assert.equal(crowd.group.children.length,NEIGHBORS.length);
-  crowd.update(12*60+14);
+  crowd.updateLegacyPreview(12*60+14);
   let shown=0;
   for(const person of crowd.group.children){
     if(!person.visible)continue;
@@ -215,7 +215,7 @@ test('smooth human-shaped NPCs walk with natural knees, eyes, head movement and 
   const crowd=await fullCast();
   let samples=0,raisedKnee=false,tiltedHead=false,blinkSeen=false;
   for(let minute=455;minute<1280;minute+=.22) {
-    crowd.update(minute);
+    crowd.updateLegacyPreview(minute);
     for(let i=0;i<NEIGHBORS.length;i++) {
       const pose=neighborPose(i,minute);
       if(!pose.visible||pose.opacity<.85)continue;
@@ -260,7 +260,7 @@ test('NPCs perform legible chores and gestures with deterministic rig motion on 
     }
     assert.ok(found,action+' must be visible in a real daily event');
     const {minute,index}=found;
-    crowd.update(minute);
+    crowd.updateLegacyPreview(minute);
     const root=crowd.group.children[index];
     const head=root.getObjectByName('Head') as THREE.Group;
     const leftArm=root.getObjectByName('ArmL') as THREE.Group;
@@ -275,7 +275,7 @@ test('NPCs perform legible chores and gestures with deterministic rig motion on 
     if(action==='mail')assert.ok(rightElbow.rotation.x<-.6);
     if(action==='adjust')assert.ok(leftArm.rotation.z>.2);
     const first=[leftArm.rotation.x,rightArm.rotation.z,rightElbow.rotation.x,head.rotation.y];
-    crowd.update(minute);
+    crowd.updateLegacyPreview(minute);
     const second=[leftArm.rotation.x,rightArm.rotation.z,rightElbow.rotation.x,head.rotation.y];
     assert.deepEqual(second,first,'both players see the same gestures');
   }
@@ -292,12 +292,12 @@ test('neighbor animations blend smoothly across idle, conversation and chores', 
     });
     for(const index of visible) {
       const root=crowd.group.children[index];
-      crowd.update(minute);
+      crowd.updateLegacyPreview(minute);
       const arm=root.getObjectByName('ArmR') as THREE.Group;
       const knee=root.getObjectByName('KneeL') as THREE.Group;
       const head=root.getObjectByName('Head') as THREE.Group;
       const before=[arm.rotation.x,arm.rotation.z,knee.rotation.x,head.rotation.x,head.rotation.y];
-      crowd.update(minute+frame);
+      crowd.updateLegacyPreview(minute+frame);
       const after=[arm.rotation.x,arm.rotation.z,knee.rotation.x,head.rotation.x,head.rotation.y];
       const delta=Math.max(...before.map((v,i)=>Math.abs(v-after[i])));
       assert.ok(delta<.24,'one-frame joint snap '+delta);
@@ -423,7 +423,7 @@ test('the actual skinned neighbor rigs keep hips ON the wooden slats and shoes n
           pose.action.startsWith('sit')&&pose.gestureBlend>.9){seatedMinute=sample;break;}
       }
     assert.ok(seatedMinute!==undefined,'must film each owner truly seated at home');
-    crowd.update(seatedMinute);
+    crowd.updateLegacyPreview(seatedMinute);
     crowd.group.updateMatrixWorld(true);
     const owner=crowd.group.children[home];
     const hip=owner.getObjectByName('ThighL')!.getWorldPosition(new THREE.Vector3());
@@ -500,14 +500,14 @@ test('the park interior has reusable live walkers, conversation and a quiet visi
   assert.ok(chat>80,'park friends chat for more than 20 game minutes');
   assert.ok(admire>60,'a visitor has a real quiet sightseeing stop');
   const crowd=new NeighborPeople();
-  crowd.updatePark(12*60+15);
+  crowd.updateLegacyParkPreview(12*60+15);
   assert.ok(crowd.group.children.filter(child=>child.visible).length>=1);
   // At one arbitrarily chosen minute the only visible visitor might still
   // be translucent. Find a genuinely occupied interval before expecting a
   // collision body; invisible/fading pedestrians must not block players.
-  let parkTraffic:ReturnType<typeof crowd.updatePark>=[];
+  let parkTraffic:ReturnType<typeof crowd.updateLegacyParkPreview>=[];
   for(let minute=530;minute<1000;minute+=2){
-    parkTraffic=crowd.updatePark(minute);
+    parkTraffic=crowd.updateLegacyParkPreview(minute);
     if(parkTraffic.length)break;
   }
   assert.ok(parkTraffic.length>=1,'park walkers should be visible to player collision avoidance');
@@ -528,7 +528,7 @@ test('pedestrians fade independently instead of changing shared apartment materi
     }
   }
   assert.ok(picked!==undefined,'must find two different fade phases');
-  crowd.update(picked);
+  crowd.updateLegacyPreview(picked);
   const material=(index:number) => {
     let first:THREE.MeshStandardMaterial|undefined;
     crowd.group.children[index].traverse(obj=>{

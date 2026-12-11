@@ -40,9 +40,9 @@ import {applyFavoriteMeal} from '../src/shared/foodTastes';
 import { cookingQuality, foodQualityEffect, qualityLabel } from '../src/shared/foodQuality';
 import { ELECTRONICS,initialElectronics,validElectronics,isElectronicsId,installedElectronics } from '../src/shared/electronics';
 import { defaultWardrobe, isPreviewLook, outfitPrice, validWardrobe, PREVIEW_LOOKS, OUTFIT_CONTEXTS, WARDROBE_SLOTS, isOwnedWardrobePiece, currentWardrobePieces, type OutfitContext, type WardrobeSlot } from '../src/shared/previewWardrobe';
-import { courierVisit, COURIER_NAME, COURIER_INDEX } from '../src/shared/courier';
-import { districtPoint, inHomeGrounds } from '../src/shared/district';
-import { NEIGHBORS, neighborPose } from '../src/shared/neighbors';
+import { courierVisit, COURIER_NAME } from '../src/shared/courier';
+import { inHomeGrounds } from '../src/shared/district';
+import {townSceneGuests} from '../src/shared/townLife137';
 import { serviceAvailable, SERVICE_MESSAGES } from '../src/shared/services';
 import {
   CAFE_MENU, isCafeCoffee, isCafeWine, cafeCounterItem, CAFE_MINUTES, CAFE_MAX_COURSES, CAFE_NEXT_COURSE_MINUTES, DELIVERY_FEE, DELIVERY_MINUTES, PLACES, floorFor,
@@ -737,8 +737,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     const courier=courierVisit(source.world,clockMinutes(source.clock));
     const body = other && Math.hypot(other.x-requested.x,other.z-requested.z)<1.05 ? other
       : courier?.place===place&&Math.hypot(courier.x-requested.x,courier.z-requested.z)<.82?courier
-      : place === 'district' ? NEIGHBORS.flatMap((_,index)=>index===COURIER_INDEX&&courier?[]:[neighborPose(index,clockMinutes(source.clock))])
-        .filter(person=>person.visible && person.opacity>.35).map(districtPoint)
+      : place==='district'||place==='park' ? [...townSceneGuests(source,place,clockMinutes(source.clock)).poses.values()]
         .find(person=>Math.hypot(person.x-requested.x,person.z-requested.z)<.82)
         : undefined;
     const target = body && !station && pointIsClear(requested, obstacles, floor)

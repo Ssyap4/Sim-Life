@@ -54,12 +54,12 @@ test('each real home opens its independent 3D hinge as a family NPC emerges and 
    const first=events.find(e=>e.home===home)!;
    const door=scene.getObjectByName('neighbor-door-'+NEIGHBOR_HOMES[home].id) as THREE.Group;
    assert.ok(door && door.children.length>=1);
-   crowd.update(first.start);
+   crowd.updateLegacyPreview(first.start);
    assert.ok(door.rotation.y<-.9);
    assert.ok(neighborDoorOpen(home,first.start,NEIGHBORS.length)>.85);
-   crowd.update(first.end-1.3);
+   crowd.updateLegacyPreview(first.end-1.3);
    assert.ok(door.rotation.y<-.55);
-   crowd.update(first.end+8);
+   crowd.updateLegacyPreview(first.end+8);
    assert.ok(Math.abs(door.rotation.y)<.001);
  }
 });

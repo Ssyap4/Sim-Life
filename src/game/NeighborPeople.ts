@@ -1,4 +1,4 @@
-import {RESIDENTIAL_LOTS,residentialLot} from '../shared/residentialHomes';
+import {residentialLot} from '../shared/residentialHomes';
 import {districtPoint} from '../shared/district';
 import {coffeehousePastry} from './CoffeehouseCounter136';
 import {COFFEEHOUSE_DESSERTS} from '../shared/coffeehouse136';
@@ -122,14 +122,13 @@ export class NeighborPeople {
     entry.model=model;
   }
 
-  update(gameMinute:number,camera?:THREE.Camera,excluded=-1,delivery?:CourierVisit,town=false):TrafficBody[] {
+  /** Historical rig and animation regression fixtures only. Never called by live scenes. */
+  updateLegacyPreview(gameMinute:number,camera?:THREE.Camera,excluded=-1,delivery?:CourierVisit):TrafficBody[] {
     this.hideGuests();this.group.visible=true;
     this.group.position.z=this.offset;
     const seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     const traffic:TrafficBody[]=[];
     for(const [i,entry] of this.entries.entries()) {
-      // The four legacy cottage owners are not the motion-profile indices of the named friends.
-      if(town&&i!==COURIER_INDEX&&(RESIDENTIAL_LOTS.some(lot=>lot.old===i)||Object.values(GUEST_RIGS).includes(i))){entry.mounted.visible=false;continue;}
       if(i===excluded&&delivery?.place!=='district'){entry.mounted.visible=false;continue;}
       const pose=i===COURIER_INDEX&&delivery?.place==='district'?
         {x:delivery.x,z:delivery.z-this.offset,yaw:delivery.yaw,visible:true,opacity:1,action:'walk' as const,gestureBlend:0,gait:1,carrying:delivery.carrying,seat:0,lookYaw:0}:
@@ -160,9 +159,8 @@ export class NeighborPeople {
     return traffic;
   }
 
-  /** Four background park walkers when players enter the separate park
-   * interior. The SAME GLB rigs are moved between scenes, never duplicated. */
-  updatePark(gameMinute:number,camera?:THREE.Camera,excluded=-1):TrafficBody[] {
+  /** Historical park animation fixture only. No ambient walkers in live gameplay. */
+  updateLegacyParkPreview(gameMinute:number,camera?:THREE.Camera,excluded=-1):TrafficBody[] {
     this.hideGuests();this.group.visible=true;
     const seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     const traffic:TrafficBody[]=[];
@@ -190,10 +188,11 @@ export class NeighborPeople {
     return traffic;
   }
 
-  updateCourier(gameMinute:number,visit:CourierVisit|null):TrafficBody[]{
-    this.hideGuests();this.group.visible=visit?.place==='home';this.group.position.z=0;
-    for(const [i,entry] of this.entries.entries())entry.mounted.visible=visit?.place==='home'&&i===COURIER_INDEX;
-    if(!visit||visit.place!=='home')return [];
+  /** Only a real delivery may activate the service rig; coordinates are already world-relative. */
+  updateCourier(gameMinute:number,visit:CourierVisit|null,place:'home'|'district'='home'):TrafficBody[]{
+    this.hideGuests();this.group.visible=visit?.place===place;this.group.position.z=0;
+    for(const [i,entry] of this.entries.entries())entry.mounted.visible=visit?.place===place&&i===COURIER_INDEX;
+    if(!visit||visit.place!==place)return [];
     const entry=this.entries[COURIER_INDEX],seconds=gameMinute/GAME_MINUTES_PER_REAL_SECOND;
     entry.mounted.position.set(visit.x,0,visit.z);entry.mounted.rotation.y=visit.yaw;
     if(!entry.model)this.request(COURIER_INDEX,entry);
