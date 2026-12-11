@@ -896,7 +896,7 @@ export function createHomeSessions(hooks: Hooks) {
     const next = structuredClone(hooks.state());
     checkpoint(next, session);
     if(cmd.type==='guest_greet')for(const member of members)cancelGuestGreeting(next,member.role,member.packet.taskId);
-    if(session.freeRest&&session.activeAt!==null)for(const member of members)accrueRest(next,session,member,restStrength(session));
+    if(session.freeRest&&session.activeAt!==null)for(const member of members){const strength=restStrength(session);accrueRest(next,session,member,strength);if(strength>=.75&&residenceRest(cmd))creditResidentialCompany(next,member.role);}
     for (const {role,packet} of members) {
       const elapsed = participantElapsed(session,role);
       const home=packet.home!;

@@ -57,13 +57,21 @@ test('residential seat sessions reserve, authenticate arrival, enable seated dia
   now=10000;sessions.confirmArrival('vlad',sockets.vlad,started.taskId,started.arrivalGroup);
   assert.equal(sessions.residentialSeated('vlad'),true);assert.equal(state.characters.vlad.pose,'sit');assert.equal(residentialTalkReady(state,'vlad','kuzya'),true);
   const topic=topicsForContact('kuzya','visit')[0];const reply=applyContactExchange(state,'vlad',{type:'contact_exchange',contact:'kuzya',channel:'visit',topic:topic.id},false,false,sessions.residentialSeated('vlad'));assert.ok(reply.ok);
+  const second=residentialVisitorSeat(place+'/sofa-3')!.seat;
+  Object.assign(state.characters.alina,second.approach,{pose:'idle'});
+  assert.ok(sessions.start(['alina'],planTask({type:'local_activity',action:'rest',station:second.reservationKey})!,sockets.alina));
+  const secondTask=packets.filter(p=>p.type==='task_started'&&p.role==='alina').at(-1);assert.ok(secondTask?.type==='task_started'&&secondTask.arrivalGroup!==undefined);
+  now+=10000;sessions.confirmArrival('alina',sockets.alina,secondTask.taskId,secondTask.arrivalGroup);
+  assert.equal(sessions.residentialSeated('alina'),true);assert.equal(residentialCompany(state,'vlad')?.together,true);
   const money=state.money,energy=state.characters.vlad.energy=30;
   sessions.social('vlad',sockets.alina,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
   sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'beer'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
   sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});const drink=packets.filter(p=>p.type==='resort_rest_drink').at(-1);assert.ok(drink?.type==='resort_rest_drink'&&drink.remainingMs===50000);
   const drinkTimer=[...timers.values()].at(-1)!;sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'tea'});assert.equal([...timers.values()].at(-1),drinkTimer);
   now+=50000;drinkTimer();assert.equal(state.money,money);assert.equal(state.characters.vlad.energy,energy+8);assert.equal(state.characters.vlad.pose,'sit');
-  sessions.social('vlad',sockets.vlad,{type:'social_finish',taskId:started.taskId});assert.equal(state.characters.vlad.pose,'idle');assert.equal(sessions.residentialSeated('vlad'),false);assert.ok(sessions.start(['alina'],plan,sockets.alina));
+  sessions.social('vlad',sockets.vlad,{type:'social_finish',taskId:started.taskId});assert.equal(state.characters.vlad.pose,'idle');assert.equal(sessions.residentialSeated('vlad'),false);assert.equal(sessions.residentialSeated('alina'),true);assert.equal(state.characters.alina.pose,'sit');
+  assert.ok(sessions.start(['vlad'],plan,sockets.vlad));
+  assert.ok(sessions.cancel('alina','Встать'));assert.equal(state.characters.alina.pose,'idle');
  }finally{sessions.dispose();}
 });
 

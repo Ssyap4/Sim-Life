@@ -154,7 +154,8 @@ async function run(contact,n){
     await until('personal reply recorded',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.some(e=>e.contact===id&&e.channel==='visit')),contact);
     await page.locator('.contact-bubble.theirs').last().scrollIntoViewIfNeeded();
     await page.screenshot({path:join(out,contact+'-owner-talk.jpg'),type:'jpeg',quality:81});
-    await page.locator('#phone-btn').evaluate(b=>b.click());
+    await page.locator('[data-phone-close]').click();
+    await page.locator('[data-phone-close]').waitFor({state:'hidden'});
 
     // Exercise the real map controls, client arrival gate and standing cancellation.
     await page.locator('#map-btn').evaluate(b=>b.click());
@@ -180,7 +181,9 @@ async function run(contact,n){
     await page.locator('[data-rest-drink-choice]').selectOption('tea');
     await page.locator('[data-rest-drink-order]').click();
     await until('visitor drink started',id=>window.__resPackets.some(p=>p.type==='resort_rest_drink'&&p.taskId===id&&p.drink==='tea'&&p.remainingMs>0),seatTask);
+    await until('host joins tea',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.world.residentialGatherings?.[id]?.drinkUntil>0),contact);
     await frame('visitor-tea','owner-close',1115);
+    await until('host drinking animation',()=>JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.actors?.some(a=>a.drinking===true),undefined,15000);
     await page.locator('[data-social-finish]').click();
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
     await frame('visitor-standing','owner-close',1115);

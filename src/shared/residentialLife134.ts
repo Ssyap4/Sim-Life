@@ -31,6 +31,7 @@ export function joinResidentialGathering(state:GameState,role:'vlad'|'alina'){
  const to=seat.room==='living'?'sofa-1':seat.room==='kitchen'?'dining-1':'terrace-1';
  const existing=residentialGathering(state,id);
  if(existing?.to===to)return true;
+ if(!existing&&status.step.socket===to&&pose?.seated===1){(state.world.residentialGatherings??={})[id]={from:to,to,startedAt:Math.floor(gameMinutes(state.clock))};return true;}
  if(existing&&state.world.places[other]===place&&residentialSeatAt(state,other)?.room===plan.sockets.find(s=>s.id===existing.to)?.room)return false;
  const from=plan.sockets.find(s=>s.id===status.step.socket);if(!from||!pose||pose.moving||from.action.includes('sit')&&pose.seated<.99)return false;
  (state.world.residentialGatherings??={})[id]={from:from.id,to,startedAt:Math.floor(gameMinutes(state.clock))};return true;

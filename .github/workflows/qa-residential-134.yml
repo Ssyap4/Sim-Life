@@ -14,6 +14,7 @@ on:
       - 'src/shared/socialPlans130.ts'
       - 'src/shared/contactInvitations128.ts'
       - 'src/shared/contactPhone125.ts'
+      - 'src/shared/contactContext128.ts'
       - 'src/contactPhoneUI.ts'
       - 'server/server.ts'
       - 'server/homeSessions.ts'
