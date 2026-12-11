@@ -1,4 +1,4 @@
-import {isResidentialPlace,residentialContact,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate,residentialPlace} from './shared/residentialHomes';
+import {isResidentialPlace,residentialContact,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate,residentialPlace,residentialVisitorSeats} from './shared/residentialHomes';
 import {residentialOwnerStatus,residentialVisitDenial} from './shared/residentialLife134';
 import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
@@ -228,6 +228,17 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       panel.append(element('summary','','В гости к друзьям и семье'));
       if(isResidentialPlace(location))panel.append(element('small','map-note',residentialOwnerStatus(state,residentialContact(location)!).label));
       if(isResidentialPlace(location)){
+        const seats=element('details','home-action-group');seats.append(element('summary','','Посидеть в гостях'));
+        seats.append(element('small','map-note','Места хозяина оставлены свободными. Занятое другим игроком место недоступно.'));
+        for(const [room,label] of [['living','Гостиная'],['kitchen','Столовая'],['yard','Терраса']] as const){
+          seats.append(element('strong','',label));
+          for(const seat of residentialVisitorSeats(location).filter(s=>s.room===room)){
+            const name=seat.id.startsWith('sofa-')?'Диван':seat.id.startsWith('armchair-')?'Кресло':room==='kitchen'?'Стул':'Скамья';
+            const b=button(name+' · '+seat.id.split('-').at(-1),()=>{if(send({type:'local_activity',action:'rest',station:seat.reservationKey}))closeMap();},busy);
+            b.dataset.residentialSeat=seat.reservationKey;seats.append(b);
+          }
+        }
+        panel.append(seats);
         const control=button('Выйти на жилую улицу',()=>go('district'),busy);
         control.dataset.residentialStation=RESIDENTIAL_EXIT;panel.append(control);
       }else for(const lot of RESIDENTIAL_LOTS.slice().sort((a,b)=>a.number-b.number)){

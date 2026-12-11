@@ -136,7 +136,10 @@ const seaTerraceEnd=(role:CharacterId)=>approachFor(stationById(SEA_PLACE,'sea-t
 const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&seaCottage(state);
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
+import {residentialVisitorSeat,residentialPlan} from '../src/shared/residentialHomes';
+const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
 export function usesHomeSession(command: TimedCommand): boolean {
+  if(residenceRest(command))return true;
   return command.type==='guest_greet'||lakeRest(command)||seaSoloRest(command)||snowSoloTub(command)||!!resortSoloRest(command)||command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
     command.type === 'eat' || command.type === 'eat_takeout' || command.type === 'act' &&
     (Object.hasOwn(BATH_ACTIONS, command.actionId) ||
@@ -241,6 +244,14 @@ export function createHomeSessions(hooks: Hooks) {
   function presentation(role: CharacterId, command: TimedCommand): HomePresentation | null {
     const { x, z } = hooks.state().characters[role];
     const from = { x, z };
+    const residence=residenceRest(command);
+    if(residence){
+      if(hooks.state().world.places[role]!==residence.place)return null;
+      const p=residentialPlan(residence.place),s=residence.seat;
+      const route=planWalk(from,s.approach,p.obstacles,p.floor);
+      if(!route||Math.hypot((route.path.at(-1)??route.from).x-s.approach.x,(route.path.at(-1)??route.from).z-s.approach.z)>.15)return null;
+      return {route,station:'furniture',furnitureSeat:true,furniturePose:{...s.position,yaw:s.yaw}};
+    }
     if(command.type==='guest_greet'){const greeting=planGuestGreeting(hooks.state(),role,command.contact);return greeting?{route:greeting.hostRoute,station:'furniture',greeting}:null;}
     if(lakeRest(command)&&command.type==='local_activity'){const state=hooks.state(),station=stationById('lake',command.station)!;if(!lakeRestAccess(state,role,command))return null;const route=planWalk(from,approachFor(station,role),placeObstacles('lake'),floorFor('lake'));if(!route)return null;const side=role==='vlad'?-1:1;return {route,station:'furniture',furnitureSeat:true,furniturePose:{x:station.center.x+side*LAKE_FIRE_SEAT_OFFSET,y:-.09,z:station.center.z,yaw:side<0?Math.PI/2:-Math.PI/2}};}
     if(seaSoloRest(command)){
@@ -453,6 +464,13 @@ export function createHomeSessions(hooks: Hooks) {
       end(session, 'cancelled', 'Просмотр или занятие прервано'); return;
     }
     if(session.cooperation){completeSocial(session);return;}
+    if(residenceRest(session.plan.command)){
+      const member=session.participants[0],next=structuredClone(hooks.state()),route=member.packet.home!.route;
+      if(next.world.places[member.role]!==residenceRest(session.plan.command)!.place){end(session,'cancelled','Визит завершён');return;}
+      Object.assign(next.characters[member.role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
+      try{hooks.save(next);}catch{end(session,'failed','Не удалось сохранить отдых');return;}
+      sessions.delete(member.role);broadcastSnapshot();hooks.all({type:'task_ended',role:member.role,taskId:member.packet.taskId,outcome:'completed',message:'Посиделки завершены'});return;
+    }
     if(session.plan.command.type==='guest_greet'){const member=session.participants[0],before=hooks.state(),next=structuredClone(before);if(!finishGuestGreeting(next,member.role,member.packet.taskId)){cancel(member.role,'Приветствие не завершено');return;}const h=member.packet.home!;Object.assign(next.characters[member.role],h.route.path.at(-1)??h.route.from,{pose:'idle'});next.revision++;try{hooks.save(next);}catch{end(session,'failed','Не удалось сохранить приветствие');return;}sessions.delete(member.role);broadcastSnapshot();hooks.all({type:'task_ended',role:member.role,taskId:member.packet.taskId,outcome:'completed',message:'Дружеское приветствие',effects:gains(before,next,member.role)});return;}
     if((session.plan.command.type==='serve_work_coffee'||session.plan.command.type==='serve_work_drink')&&hooks.socket(otherResident(session.participants[0].role))?.readyState!==WebSocket.OPEN){end(session,'cancelled','Партнёр вышел из игры');return;}
     const before = hooks.state();
@@ -610,6 +628,8 @@ export function createHomeSessions(hooks: Hooks) {
   }
   function start(roles: CharacterId[], plan: TaskPlan, initiator: WebSocket, automatic = false, cooperation?:Cooperation) {
     const command = plan.command;
+    const residence=residenceRest(command);
+    if(residence&&(automatic||roles.length!==1||hooks.state().world.places[roles[0]]!==residence.place)){if(!automatic)error(initiator,'Сначала приди в этот дом');return;}
     if(command.type==='guest_greet'&&(automatic||roles.length!==1||!planGuestGreeting(hooks.state(),roles[0],command.contact))){if(!automatic)error(initiator,'Друг пока не готов к приветствию');return;}
     if(command.type==='act'&&command.guest&&(automatic||roles.length!==1||!guestHookahReady(hooks.state(),roles[0],command.guest))){if(!automatic)error(initiator,'Гость ещё не готов к посиделкам на веранде');return;}
     if(guestKitchenReserved(hooks.state())&&plan.resource==='kitchen'&&!(command.type==='cook'&&command.withMom&&roles.length===1&&guestKitchenCanCook(hooks.state(),roles[0],command.recipe))){if(!automatic)error(initiator,'Мама сейчас готовит на кухне');return;}
@@ -636,7 +656,7 @@ export function createHomeSessions(hooks: Hooks) {
       if (!automatic) error(initiator, 'Это место сейчас занято вторым игроком');
       return;
     }
-    if (roles.some(role => !available(role) || !material && !cooperation && (lakeRest(command)?!lakeRestAccess(hooks.state(),role,command):seaSoloRest(command)?!seaRestAccess(hooks.state(),role):snowSoloTub(command)?!snowAccess(hooks.state(),role):resortSoloRest(command)?!resortAccess(hooks.state(),role):hooks.state().world.places[role] !== 'home'))) {
+    if (roles.some(role => !available(role) || !material && !cooperation && (residence?hooks.state().world.places[role]!==residence.place:lakeRest(command)?!lakeRestAccess(hooks.state(),role,command):seaSoloRest(command)?!seaRestAccess(hooks.state(),role):snowSoloTub(command)?!snowAccess(hooks.state(),role):resortSoloRest(command)?!resortAccess(hooks.state(),role):hooks.state().world.places[role] !== 'home'))) {
       if (!automatic) error(initiator, 'Для занятия нужно быть свободным и находиться в нужной локации'); return;
     }
     // Reject impossible pair routes before touching ongoing leisure or pet routines.
@@ -702,7 +722,7 @@ export function createHomeSessions(hooks: Hooks) {
         if(!automatic)error(initiator,'Это место уже занято другим персонажем');return;
       }
       if(guestSofaReserved(hooks.state())&&(home.station==='sofa'||home.pair?.seat==='sofa')){if(!automatic)error(initiator,'Диван занят гостем');return;}
-      const catReason=catHomeSeatError(hooks.state(),role,home);
+      const catReason=residence?undefined:catHomeSeatError(hooks.state(),role,home);
       if(catReason){if(!automatic)error(initiator,catReason);return;}
       if(command.type==='movie'&&command.selection){home.mediaSelection=command.selection;home.mediaOffset=mediaOffset;}
       if(food){home.food=food;home.foodMs=Math.min(duration,TV_FOOD_SECONDS*1000*hooks.timeScale);if(command.type==='youtube')home.program='vlog';}
@@ -711,7 +731,7 @@ export function createHomeSessions(hooks: Hooks) {
       // Resort rest is routed by this session. Validate the destination, not the pre-walk position.
       const validation=resortSoloRest(command)||snowSoloTub(command)||seaSoloRest(command)||lakeRest(command)?structuredClone(before):before;
       if(validation!==before)Object.assign(validation.characters[role],home.route.path.at(-1)??home.route.from);
-      const result = material || cooperation || command.type==='guest_greet' ? undefined : evaluateTask(validation, role, command, roles.length === 2);
+      const result = material || cooperation || residence || command.type==='guest_greet' ? undefined : evaluateTask(validation, role, command, roles.length === 2);
       if (result && !result.ok) { if (!automatic) error(initiator, result.reason); return; }
       const effects = !result ? undefined : isEntertainment(command) ? entertainmentReward(command, roles.length === 2,electronicsModel(before,role,"tv").bonus,electronicsModel(before,role,"tv").comfort)
         : command.type === 'act' && command.actionId === 'bathTeeth' ? {hygiene:20}
@@ -738,7 +758,7 @@ export function createHomeSessions(hooks: Hooks) {
     if(freeRest)for(const p of participants){p.packet.durationMs=restDuration;p.packet.effects=freeRestReward(restAction(command,p.packet.home));}
     const snow=command.type==='together'&&!!snowPair(command.action)||snowSoloTub(command);
     const sea=seaSoloRest(command)||command.type==='together'&&!!seaPair(command.action);
-    const gate=command.type==='guest_greet'||sea||snow||lakeRest(command)||command.type==='together'&&(isResortMassage(resortPairRest(command.action)?.action)||command.action==='resortFloatingBreakfastTogether')||command.type==='together'&&command.action==='lakeGatherTogether'||(participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true);
+    const gate=!!residence||command.type==='guest_greet'||sea||snow||lakeRest(command)||command.type==='together'&&(isResortMassage(resortPairRest(command.action)?.action)||command.action==='resortFloatingBreakfastTogether')||command.type==='together'&&command.action==='lakeGatherTogether'||(participants.length===2?hooks.requirePairArrival===true:hooks.requireSoloArrival===true);
     if(gate)for(const p of participants)p.packet.arrivalGroup=participants.length===1?-p.packet.taskId:participants[0].packet.taskId;
     const activate=()=>{
         if(session.activeAt!==null||participants.some(p=>sessions.get(p.role)!==session||hooks.socket(p.role)!==p.socket||p.socket.readyState!==WebSocket.OPEN))return;
@@ -746,6 +766,11 @@ export function createHomeSessions(hooks: Hooks) {
         if(cooperation&&command.type==='together'){
           const reason=cooperationDenial(hooks.state(),cooperation.from,command);
           if(reason){cancel(cooperation.from,reason);return;}
+        }
+        if(residence){
+          if(hooks.state().world.places[roles[0]]!==residence.place){cancel(roles[0],'Визит завершён');return;}
+          const wait=travel*hooks.timeScale-(now()-session.started);
+          if(wait>40){clearTimer(session.timer);session.timer=schedule(activate,Math.ceil(wait));return;}
         }
         if((sea||snow)&&now()-session.started<travel-40){
           clearTimer(session.timer);session.timer=schedule(activate,Math.ceil(travel-(now()-session.started)));return;

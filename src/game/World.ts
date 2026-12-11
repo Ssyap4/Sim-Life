@@ -1,4 +1,4 @@
-import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS} from '../shared/residentialHomes';
+import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
 import {residentialOwnerPose,residentialOwnerStatus} from '../shared/residentialLife134';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
@@ -1489,7 +1489,8 @@ export class World {
   private startHomeTask(role: CharacterId, command: TimedCommand, home: HomePresentation): boolean {
     const inCenter = home.station === 'classroom' || home.station === 'lab' || home.station === 'workshop';
     const atLake=command.type==='local_activity'&&lakeCampRest(command.action)&&command.station.startsWith('lake-fire-');
-    if (this.place !== (atLake?'lake':inCenter ? 'education' : 'home')) return true;
+    const residence=command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
+    if (this.place !== (residence?.place??(atLake?'lake':inCenter ? 'education' : 'home'))) return true;
     this.clearHomeTask(role);
     this.preparations.delete(role);
     this.homeTasks.set(role,home);
@@ -1504,6 +1505,7 @@ export class World {
       if (!current()) return;
       this.homeArrived.add(role);
       this.sanitaryArrivals.delete(role);
+      if(residence){const s=residence.seat;actor.setSpaSeat(s.position.x,s.position.z,s.position.y,s.yaw);return;}
       if(home.greeting){actor.setPose('idle');actor.faceTowards(new THREE.Vector3(home.greeting.guest.x,0,home.greeting.guest.z));return;}
       if(home.food)actor.hideFoodContainer();
       if (station === 'classroom' || station === 'lab' || station === 'workshop') {
@@ -2543,7 +2545,7 @@ export class World {
     const home = this.homeTasks.get(role);
     this.clearHomeTask(role);
     this.actors[role].finishActivity();
-    if(this.place==='lake')this.actors[role].setPose('idle');
+    if(this.place==='lake'||isResidentialPlace(this.place))this.actors[role].setPose('idle');
     if(home?.furnitureId!==undefined&&this.household?.furnishing.placed.some(i=>i.id===home.furnitureId&&['oasis-pool','oasis-terrace'].includes(i.sku)))this.actors[role].setPose('idle');
     if(home?.station==='yardTable'&&this.household?.characters[role].pose==='idle')this.actors[role].setPose('idle');
     if(home?.pair?.motion==='stroll'||home?.pair?.motion==='bedRest'||home?.pair?.motion==='breakfastReceive')this.actors[role].setPose('idle');

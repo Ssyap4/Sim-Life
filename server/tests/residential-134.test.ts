@@ -20,7 +20,23 @@ import {applyWorld,validWorld} from '../locations';
 import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
+import {residentialVisitorSeats,residentialVisitorSeat} from '../../src/shared/residentialHomes';
+import {planTask} from '../tasks';
+import {usesHomeSession} from '../homeSessions';
 const roles=['vlad','alina'] as const;
+
+test('residential visitor seats use exclusive house-qualified resources and reserve host seats',()=>{
+ const keys=new Set<string>();
+ for(const place of RESIDENTIAL_PLACES){
+  const seats=residentialVisitorSeats(place);
+  for(const id of ['sofa-1','dining-1','terrace-1'])assert.equal(residentialVisitorSeat(place+'/'+id),undefined);
+  for(const room of ['living','kitchen','yard'])assert.ok(seats.filter(s=>s.room===room).length>=2);
+  for(const s of seats){assert.ok(!keys.has(s.reservationKey));keys.add(s.reservationKey);const p=planTask({type:'local_activity',action:'rest',station:s.reservationKey});assert.ok(p&&p.resource===s.reservationKey&&usesHomeSession(p.command));}
+  assert.equal(planTask({type:'local_activity',action:'rest',station:place+'/sofa-1'}),null);
+  assert.equal(planTask({type:'local_activity',action:'dine',station:seats[0].reservationKey}),null);
+ }
+ assert.equal(planTask({type:'local_activity',action:'rest',station:'residence-fake/sofa-2'}),null);
+});
 
 test('eight existing contacts have unique places, roofs, plots and stable sockets',()=>{
   assert.deepEqual(RESIDENTIAL_LOTS.map(l=>l.contact),[...CLOSE_CONTACT_IDS]);

@@ -156,6 +156,19 @@ async function run(contact,n){
     await page.screenshot({path:join(out,contact+'-owner-talk.jpg'),type:'jpeg',quality:81});
     await page.locator('#phone-btn').evaluate(b=>b.click());
 
+    // Exercise the real map controls, client arrival gate and standing cancellation.
+    await page.locator('#map-btn').evaluate(b=>b.click());
+    await page.getByText('Посидеть в гостях',{exact:true}).click();
+    const seatKey=place+'/sofa-2';
+    await page.locator('[data-residential-seat="'+seatKey+'"]').click();
+    await until('visitor seat reserved',key=>window.__resPackets.some(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key),seatKey);
+    const seatTask=await page.evaluate(key=>window.__resPackets.findLast(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).taskId,seatKey);
+    await until('visitor seated after actual arrival',id=>window.__resPackets.some(p=>p.type==='task_active'&&p.taskId===id)&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sit',seatTask);
+    await frame('visitor-seated','owner-close',1115);
+    await page.evaluate(taskId=>window.__resSocket.send(JSON.stringify({type:'cancel_task',taskId})),seatTask);
+    await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
+    await frame('visitor-standing','owner-close',1115);
+
     const repeat=[];
     if(peer){
       assert.ok(packets.some(p=>p.type==='snapshot'&&p.state.world.places.vlad===place&&p.state.world.places.alina==='home'));

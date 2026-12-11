@@ -90,7 +90,13 @@ const own = (obj: object, key: string): boolean => Object.prototype.hasOwnProper
 import {CONSOLE_GAMES,isConsoleGame} from '../src/shared/consoleCatalog';
 import { GARDEN_LABELS, parseGardenWork } from '../src/shared/garden';
 import { finishGardenWork, gardenTaskResource, gardenTaskTime } from './garden';
+import {residentialVisitorSeat} from '../src/shared/residentialHomes';
 export function planTask(command: Record<string, unknown>): TaskPlan | null {
+  if(command.type==='local_activity'&&typeof command.station==='string'&&command.station.startsWith('residence-')){
+    const seat=residentialVisitorSeat(command.station);
+    if(command.action!=='rest'||!seat)return null;
+    return {command:{type:'local_activity',action:'rest',station:seat.seat.reservationKey},label:'Посидеть в гостях',durationMs:120000,resource:seat.seat.reservationKey};
+  }
   if(command.type==='guest_greet'&&isCloseContactId(command.contact))return {command:{type:'guest_greet',contact:command.contact},label:'Дружеское приветствие',durationMs:16000,resource:'guestGreeting'};
   if (command.type === 'garden_work') {
     const work = parseGardenWork(command);

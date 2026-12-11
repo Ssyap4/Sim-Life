@@ -164,7 +164,7 @@ function buildPlan(contact:CloseContactId) {
   const numberOfSeats=sofaWidth>=2.4?3:2;
   for(let i=0;i<numberOfSeats;i++){
     const x=(i-(numberOfSeats-1)/2)*(numberOfSeats===3?.62:.72);
-    socket('sofa-'+(i+1),sofa,x,.04,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television','console'],
+    socket('sofa-'+(i+1),sofa,x,.17,RESIDENTIAL_SEAT_HEIGHT,['sit','talk','television','console'],
       contact==='vityok'&&i===0?x-.22:x,.80);
   }
   item('television','tv','living',inner+side*.31,lz+.12,furniture.mediaWidth,.38,-ly);
@@ -279,6 +279,17 @@ export function residentialPlan(place:ResidentialPlace):ResidentialPlan {
   let plan=plans.get(place);
   if(!plan){plan=buildPlan(residentialContact(place)!);plans.set(place,plan);}
   return plan;
+}
+// Hosts always use the first seat in each zone. Reserve those seats even while the host moves.
+export function residentialVisitorSeats(place:ResidentialPlace):ResidentialSocket[]{
+ return residentialPlan(place).sockets.filter(s=>s.available&&s.action.includes('sit')&&['living','kitchen','yard'].includes(s.room)&&!['sofa-1','dining-1','terrace-1'].includes(s.id));
+}
+export function residentialVisitorSeat(key:unknown){
+ if(typeof key!=='string')return;
+ const slash=key.indexOf('/'),place=key.slice(0,slash);
+ if(slash<0||!isResidentialPlace(place))return;
+ const seat=residentialVisitorSeats(place).find(s=>s.reservationKey===key);
+ return seat?{place,seat}:undefined;
 }
 export function residentialSpawn(place:ResidentialPlace,role:'vlad'|'alina'):Point {
   const plan=residentialPlan(place);
