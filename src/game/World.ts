@@ -5259,7 +5259,7 @@ export class World {
         const coffee=this.place==='coffeehouse',visit=coffee?coffeehouseSeated(this.household,role):pubSeated(this.household,role);
         const cv=coffee?coffeehouseSeated(this.household,role):undefined,pv=!coffee?pubSeated(this.household,role):undefined;
         const seat=cv?coffeehouseResidentSeat(cv.table,role):pv?pubResidentSeat(pv.table,role):undefined;
-        if(visit&&seat){const {x,z,yaw}=seat;this.controls.target.set(x+Math.sin(yaw)*.21,1.05,z+Math.cos(yaw)*.21);this.camera.position.set(x+Math.cos(yaw)*1.95+Math.sin(yaw)*.80,1.95,z-Math.sin(yaw)*1.95+Math.cos(yaw)*.80);this.camera.lookAt(this.controls.target);}
+        if(visit&&seat){const {x,z,yaw}=seat,f=floorFor(this.place);const inward=x<0?1:-1;this.controls.target.set(x+Math.sin(yaw)*.24,1.05,z+Math.cos(yaw)*.24);this.camera.position.set(THREE.MathUtils.clamp(x+inward*1.35+Math.sin(yaw)*.95,f.minX+.55,f.maxX-.55),1.85,THREE.MathUtils.clamp(z+Math.cos(yaw)*.95,f.minZ+.55,f.maxZ-.55));this.camera.lookAt(this.controls.target);}
       }
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sideWallsQA')==='1'){
