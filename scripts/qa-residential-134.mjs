@@ -21,7 +21,7 @@ const browser=await chromium.launch({executablePath:process.env.RES_CHROMIUM,hea
 const choices=(process.env.RES_CONTACTS??RESIDENTIAL_LOTS.map(l=>l.contact).join(',')).split(',');
 const frameMode=process.env.RES_FRAMES??'full',errors=[],metrics={},checks=[];
 async function run(contact,n){
-  const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer;
+  const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer,pairPage;
   const place=residentialPlace(contact),gate=residentialGate(contact);
   const ownerMinute=contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
   try{
@@ -29,6 +29,8 @@ async function run(contact,n){
     const state=initialState();
     state.money=100000;state.autonomy={vlad:'off',alina:'off'};state.clock=clockAt(ownerMinute);
     state.world.places.vlad='district';
+    const pairTest=process.env.RES_PAIR==='1'&&contact==='kuzya';
+    if(pairTest){state.world.places.alina='district';Object.assign(state.characters.alina,approachFor(stationById('district',gate),'alina'),{pose:'idle'});}
     const approach=approachFor(stationById('district',gate),'vlad');
     Object.assign(state.characters.vlad,approach,{pose:'idle'});
     openServerFiles(dir).save(state);
@@ -109,7 +111,7 @@ async function run(contact,n){
     if(frameMode==='roof')return;
     const before=await report();
     const packets=[];
-    if(process.env.RES_REPEAT&&n===0){
+    if(process.env.RES_REPEAT&&n===0&&!pairTest){
       peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');
       peer.on('message',raw=>packets.push(JSON.parse(String(raw))));
       await once(peer,'open');
@@ -166,11 +168,27 @@ async function run(contact,n){
     const seatTask=await page.evaluate(key=>window.__resPackets.findLast(p=>p.type==='task_started'&&p.role==='vlad'&&p.command.station===key).taskId,seatKey);
     await until('visitor seated after actual arrival',id=>window.__resPackets.some(p=>p.type==='task_active'&&p.taskId===id)&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sit',seatTask);
     await frame('visitor-seated','owner-close',1115);
-    await page.locator('#phone-btn').evaluate(b=>b.click());
-    await page.locator('[data-phone-search]').fill('контакты');
-    await openPhoneApp(page,'contacts','click');
-    await page.locator('[data-contact-id="'+contact+'"]').click();
-    await page.locator('[data-contact-channel=visit]').click();
+    if(pairTest){
+      pairPage=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});pairPage.setDefaultTimeout(75000);
+      pairPage.on('pageerror',e=>errors.push(contact+' peer: '+e.message));
+      await pairPage.goto('http://127.0.0.1:'+server.port+'/?cameraQA=1&perfQA=1',{waitUntil:'domcontentloaded'});
+      await pairPage.locator('.enter-button:enabled').waitFor({state:'visible'});
+      await pairPage.locator('#auth [data-role=alina]').first().click();await pairPage.locator('.enter-button').click();
+      await pairPage.locator('#auth').waitFor({state:'hidden'});
+      await pairPage.locator('#app[data-place=district]').waitFor({state:'attached'});
+      await pairPage.locator('#map-btn').evaluate(b=>b.click());await pairPage.locator('[data-residential-station="'+gate+'"]').click();
+      await pairPage.locator('#app[data-place="'+place+'"]').waitFor({state:'attached'});
+      await pairPage.locator('#map-btn').evaluate(b=>b.click());await pairPage.getByText('Посидеть в гостях',{exact:true}).click();
+      assert.equal(await pairPage.locator('[data-residential-seat="'+seatKey+'"]').isDisabled(),true);
+      await pairPage.locator('[data-residential-join-partner]').click();
+      await until('two seated residents',()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.pose==='sit'&&a?.alina?.pose==='sit';});
+      await frame('company','owner-close',1115);
+      await pairPage.locator('[data-social-finish]').click();
+      await until('partner stands independently',()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.pose==='sit'&&a?.alina?.pose==='idle';});
+      await pairPage.locator('#map-btn').evaluate(b=>b.click());await pairPage.locator('[data-residential-station="'+RESIDENTIAL_EXIT+'"]').click();await pairPage.locator('#app[data-place=district]').waitFor({state:'attached'});
+      await pairPage.close();pairPage=undefined;
+    }
+    await page.locator('[data-residential-talk]').click();
     await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
     const countBefore=await page.evaluate(id=>window.__resPackets.filter(p=>p.type==='snapshot').at(-1).state.contactMailbox.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length,contact);
     await page.locator('[data-contact-topic]').last().click();
@@ -214,7 +232,7 @@ async function run(contact,n){
         packets:window.__resPackets?.filter(p=>!['snapshot','time_status','clock_sync'].includes(p.type)).slice(-10)})).catch(()=>null));
     }
     throw error;
-  }finally{peer?.close();await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+  }finally{peer?.close();await pairPage?.close();await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
 }
 
 try{

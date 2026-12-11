@@ -36,6 +36,16 @@ export function joinResidentialGathering(state:GameState,role:'vlad'|'alina'){
  const from=plan.sockets.find(s=>s.id===status.step.socket);if(!from||!pose||pose.moving||from.action.includes('sit')&&pose.seated<.99)return false;
  (state.world.residentialGatherings??={})[id]={from:from.id,to,startedAt:Math.floor(gameMinutes(state.clock))};return true;
 }
+// Choose the nearest available seat next to the partner, with a proven route.
+export function residentialSeatBesidePartner(state:GameState,role:'vlad'|'alina'){
+ const place=state.world.places[role],other=role==='vlad'?'alina':'vlad';
+ if(!isResidentialPlace(place)||state.world.places[other]!==place||residentialSeatAt(state,role))return;
+ const partner=residentialSeatAt(state,other);if(!partner)return;
+ const actor=state.characters[role];
+ return residentialVisitorSeats(place).filter(s=>s.room===partner.room&&s.id!==partner.id)
+ .sort((a,b)=>Math.hypot(a.position.x-partner.position.x,a.position.z-partner.position.z)-Math.hypot(b.position.x-partner.position.x,b.position.z-partner.position.z))
+ .find(s=>residentialRoute(place,actor,s.approach)!==null);
+}
 export function residentialCompany(state:GameState,role:'vlad'|'alina'){
  const place=state.world.places[role];if(!isResidentialPlace(place))return;
  const id=residentialContact(place)!,seat=residentialSeatAt(state,role),other=role==='vlad'?'alina':'vlad';

@@ -17,7 +17,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
-import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings} from '../../src/shared/residentialLife134';
+import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings,residentialSeatBesidePartner} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 import {residentialVisitorSeats,residentialVisitorSeat} from '../../src/shared/residentialHomes';
@@ -57,7 +57,7 @@ test('residential seat sessions reserve, authenticate arrival, enable seated dia
   now=10000;sessions.confirmArrival('vlad',sockets.vlad,started.taskId,started.arrivalGroup);
   assert.equal(sessions.residentialSeated('vlad'),true);assert.equal(state.characters.vlad.pose,'sit');assert.equal(residentialTalkReady(state,'vlad','kuzya'),true);
   const topic=topicsForContact('kuzya','visit')[0];const reply=applyContactExchange(state,'vlad',{type:'contact_exchange',contact:'kuzya',channel:'visit',topic:topic.id},false,false,sessions.residentialSeated('vlad'));assert.ok(reply.ok);
-  const second=residentialVisitorSeat(place+'/sofa-3')!.seat;
+  const second=residentialSeatBesidePartner(state,'alina');assert.ok(second&&second.id!=='sofa-2'&&second.room==='living');
   Object.assign(state.characters.alina,second.approach,{pose:'idle'});
   assert.ok(sessions.start(['alina'],planTask({type:'local_activity',action:'rest',station:second.reservationKey})!,sockets.alina));
   const secondTask=packets.filter(p=>p.type==='task_started'&&p.role==='alina').at(-1);assert.ok(secondTask?.type==='task_started'&&secondTask.arrivalGroup!==undefined);

@@ -75,6 +75,7 @@ jobs:
           RES_CONTACTS: ${{ matrix.contact }}
           RES_FRAMES: ${{ github.event_name == 'workflow_dispatch' && 'full' || 'short' }}
           RES_STREET: '1'
+          RES_PAIR: '1'
           QA_OUT: /tmp/residential-134
       - uses: actions/upload-artifact@v4
         if: always()

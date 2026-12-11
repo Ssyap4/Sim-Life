@@ -1,5 +1,5 @@
-import {isResidentialPlace,residentialContact,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate,residentialPlace,residentialVisitorSeats} from './shared/residentialHomes';
-import {residentialOwnerStatus,residentialVisitDenial,residentialSeatAt,residentialCompany} from './shared/residentialLife134';
+import {isResidentialPlace,residentialContact,RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,residentialGate,residentialPlace,residentialVisitorSeats,residentialPlan} from './shared/residentialHomes';
+import {residentialOwnerStatus,residentialVisitDenial,residentialSeatAt,residentialCompany,residentialSeatBesidePartner} from './shared/residentialLife134';
 import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
 import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,pubGuestOrderDenial,pubHasOutstanding,isPubSharedItem,pubFriendTopics,pubExtendDenial,pubPairTopic,pairPending,type PubMenuId} from './shared/pubService129';
@@ -230,7 +230,8 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
       if(isResidentialPlace(location)){
         const seats=element('details','home-action-group');seats.append(element('summary','','Посидеть в гостях'));
         const other=role==='vlad'?'alina':'vlad',occupied=residentialSeatAt(state,other)?.reservationKey,mine=residentialSeatAt(state,role)?.reservationKey;
-        const company=residentialCompany(state,role);
+        const company=residentialCompany(state,role),beside=residentialSeatBesidePartner(state,role);
+        if(beside){const join=button(role==='vlad'?'Сесть рядом с Алиной':'Сесть рядом с Владом',()=>{if(send({type:'local_activity',action:'rest',station:beside.reservationKey}))closeMap();},busy);join.dataset.residentialJoinPartner='';seats.append(join);}
         seats.append(element('small','map-note',company?.together?'Вы отдыхаете вместе с хозяином':company?'Хозяин рядом · можно общаться':'Выберите комнату. Хозяин присоединится, если свободен.'));
         for(const [room,label] of [['living','Гостиная'],['kitchen','Столовая'],['yard','Терраса']] as const){
           seats.append(element('strong','',label));
@@ -241,6 +242,9 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
           }
         }
         panel.append(seats);
+        const ownerStatus=residentialOwnerStatus(state,residentialContact(location)!);
+        const hostSocket=residentialPlan(location).sockets.find(s=>s.id===ownerStatus.step.socket);
+        if(hostSocket&&ownerStatus.presence==='home'){const approach=button('Подойти к хозяину',()=>{if(send({type:'walk',place:location,x:hostSocket.approach.x,z:hostSocket.approach.z}))closeMap();},busy||!!mine);approach.dataset.residentialApproachOwner='';panel.append(approach);}
         const control=button('Выйти на жилую улицу',()=>go('district'),busy);
         control.dataset.residentialStation=RESIDENTIAL_EXIT;panel.append(control);
       }else for(const lot of RESIDENTIAL_LOTS.slice().sort((a,b)=>a.number-b.number)){
