@@ -137,7 +137,9 @@ async function run(contact,n){
     const near=plan.sockets.find(s=>s.id==='sofa-1').approach;
     await page.evaluate(p=>window.__resSocket.send(JSON.stringify({type:'walk',place:document.querySelector('#app').dataset.place,...p})),near);
     await until('visitor reaches owner',([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.hypot(p.state.characters.vlad.x-x,p.state.characters.vlad.z-z)<.03),[near.x,near.z]);
-    await delay(1200);
+    const path=await page.evaluate(()=>window.__resPackets.filter(p=>p.type==='world_path'&&p.role==='vlad').at(-1)?.path??[]);
+    const length=path.reduce((sum,p,i)=>sum+Math.hypot(p.x-(path[i-1]??at).x,p.z-(path[i-1]??at).z),0);
+    await delay(Math.ceil(length/1.3*1000)+1200);
     await page.locator('#phone-btn').evaluate(b=>b.click());
     await page.locator('[data-phone-search]').fill('контакты');
     await openPhoneApp(page,'contacts','click');
