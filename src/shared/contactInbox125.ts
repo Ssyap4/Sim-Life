@@ -1,4 +1,5 @@
 import {npcStory,npcWorkStoryTopics,npcStoryContinuation} from './npcWorkStories135';
+import {npcWorkRecall,npcRecallPrefix,validNpcWorkRecall,type NpcWorkRecall} from './npcWorkRecall135';
 import {proposePlannedOuting,proposeContactInvitation,acceptContactInvitation,validContactInvitation,type ContactInvitation} from './contactInvitations128';
 import {offerContactLoan,advanceContactLoans,applyContactLoan,type ContactLoanCommand} from './closeContacts125';
 
@@ -100,14 +101,14 @@ const SCENARIO_CONTINUATIONS:Partial<Record<CloseContactId,Record<number,readonl
 };
 export function continuationContent(e:IncomingContact){return (e.workStory?npcStoryContinuation(e.contact,e.workStory):undefined)??SCENARIO_CONTINUATIONS[e.contact]?.[e.scenario]??CONTACT_CONTINUATIONS[e.contact];}
 
-export type IncomingContact={workStory?:string;workEventAt?:number;invitation?:ContactInvitation;id:number;at:number;contact:CloseContactId;channel:ContactChannel;scenario:number;status:'new'|'read'|'answered'|'declined'|'missed';choice?:number;continuation?:number};
+export type IncomingContact={workStory?:string;workEventAt?:number;workRecall?:NpcWorkRecall;invitation?:ContactInvitation;id:number;at:number;contact:CloseContactId;channel:ContactChannel;scenario:number;status:'new'|'read'|'answered'|'declined'|'missed';choice?:number;continuation?:number};
 export type ContactInbox={nextId:number;items:Record<CharacterId,IncomingContact[]>;lastAt:Partial<Record<CharacterId,number>>};
 export function initialContactInbox():ContactInbox{return {nextId:1,items:{vlad:[],alina:[]},lastAt:{}};}
 export function contactInbox(s:Pick<GameState,'contactInbox'>){return s.contactInbox??initialContactInbox();}
 export function unreadContacts(s:GameState,role:CharacterId){return contactInbox(s).items[role].filter(e=>e.status==='new'||e.status==='missed');}
 export function incomingContent(e:IncomingContact){const story=e.workStory?npcStory(e.contact,e.workStory):undefined;if(!story)return INCOMING_CONTACTS[e.contact][e.scenario];
  const text=e.workEventAt!==undefined&&Math.floor(e.workEventAt/1440)<Math.floor(e.at/1440)?story.text.replace(/Сегодня/g,'В тот день').replace(/сегодня/g,'в тот день'):story.text;
- return {...story,text};}
+ return {...story,text:npcRecallPrefix(e.contact,e.workRecall)+text};}
 export type IncomingContactCommand=import('./pairRide130').PairRideCommand|import('./taxi130').TaxiCommand|import('./socialPlans130').SocialPlanCommand|ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
@@ -117,6 +118,7 @@ export function validContactInbox(v:unknown):v is ContactInbox{
  return (['vlad','alina'] as const).every(role=>{let prev=0;return Array.isArray(s.items[role])&&s.items[role].length<=80&&s.items[role].every(e=>{
  if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call'].includes(e.channel)||!Number.isInteger(e.scenario)||!INCOMING_CONTACTS[e.contact][e.scenario]||!['new','read','answered','declined','missed'].includes(e.status)||(e.status==='missed'&&e.channel!=='call')||(e.status==='answered'?!(Number.isInteger(e.choice)&&e.choice!>=0&&e.choice!<3):e.choice!==undefined))return false;
  if(e.workStory!==undefined&&(!npcStory(e.contact,e.workStory)||e.invitation!==undefined||!Number.isSafeInteger(e.workEventAt)||e.workEventAt!<0||e.workEventAt!>e.at)||e.workStory===undefined&&e.workEventAt!==undefined)return false;
+ if(e.workRecall!==undefined&&(e.workEventAt===undefined||!validNpcWorkRecall(e.workRecall,e.contact,e.workEventAt)))return false;
  if(!validContactInvitation(e.invitation,e.contact,e.at,role))return false;
  if(e.continuation!==undefined&&(e.status!=='answered'||e.choice===2||!Number.isInteger(e.continuation)||e.continuation<0||e.continuation>2))return false;
  prev=e.id;ids.add(e.id);return true;
@@ -148,9 +150,9 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
   });
   const id=ranked[0];if(!id)continue;
   const previous=list.filter(e=>e.contact===id),scenario=previous.filter(e=>!e.workStory).length%INCOMING_CONTACTS[id].length;
-  let workStory=npcWorkStoryTopics(s,id).find(t=>!previous.some(e=>e.workStory===t.id&&e.at>=t.eventAt)&&!s.contactMailbox?.items[role].some(e=>e.contact===id&&e.topic===t.id&&e.at>=t.eventAt));
+  let workStory=npcWorkStoryTopics(s,id).find(t=>!previous.some(e=>e.workStory===t.id&&(e.workEventAt??e.at)===t.eventAt)&&!s.contactMailbox?.items[role].some(e=>e.contact===id&&e.topic===t.id&&(e.workEventAt??e.at)===t.eventAt));
   const channel:ContactChannel=workStory?.id.startsWith('npc135_trip_')?'sms':(day+today.length+order.indexOf(id))%3===0?'call':'sms';
-  const messageId=m.nextId++;const reserveAfternoon=day%2===0&&s.world.places[role]==='home'&&minute<720&&id!=='alinaMom';const invitation=!reserveAfternoon&&!today.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?(proposePlannedOuting(s,role,id)??proposeContactInvitation(s,role,id)):undefined;if(invitation)workStory=undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(workStory?{workStory:workStory.id,workEventAt:workStory.eventAt}:{}),...(invitation?{invitation}:{})});if(!workStory)offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
+  const messageId=m.nextId++;const reserveAfternoon=day%2===0&&s.world.places[role]==='home'&&minute<720&&id!=='alinaMom';const invitation=!reserveAfternoon&&!today.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?(proposePlannedOuting(s,role,id)??proposeContactInvitation(s,role,id)):undefined;if(invitation)workStory=undefined;const workRecall=workStory?npcWorkRecall(s,role,id,workStory.eventAt):undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(workStory?{workStory:workStory.id,workEventAt:workStory.eventAt}:{}),...(workRecall?{workRecall}:{}),...(invitation?{invitation}:{})});if(!workStory)offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){

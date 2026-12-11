@@ -19,6 +19,7 @@ import {validContactMailbox,initialContactMailbox} from '../src/shared/contactPh
 import {validPub} from '../src/shared/pubService129';
 import {validPubPlan} from '../src/shared/socialPlans130';
 import {validContactInbox,initialContactInbox} from '../src/shared/contactInbox125';
+import {validNpcWorkJournal} from '../src/shared/npcWorkJournal135';
 import {validGuestVisits,initialGuestVisits} from '../src/shared/guestVisits125';
 import {validMealPlan,initialMealPlan} from '../src/shared/mealPlanning';
 import {validWeekendState,initialWeekends} from "../src/shared/weekends";
@@ -133,6 +134,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.closeContacts!==undefined&&!validCloseContacts(state.closeContacts))return false;
   if(state.contactMailbox!==undefined&&!validContactMailbox(state.contactMailbox))return false;
   if(state.contactInbox!==undefined&&!validContactInbox(state.contactInbox))return false;
+  if(state.npcWorkJournal!==undefined&&!validNpcWorkJournal(state.npcWorkJournal))return false;
   if(state.guestVisits!==undefined&&!validGuestVisits(state.guestVisits))return false;
   if(state.pub!==undefined&&!validPub(state.pub))return false;
   if(state.pubPlan!==undefined&&!validPubPlan(state.pubPlan))return false;
@@ -631,6 +633,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         closeContacts:data.closeContacts??initialCloseContacts(),
         contactMailbox:data.contactMailbox??initialContactMailbox(),
         contactInbox:data.contactInbox??initialContactInbox(),
+        npcWorkJournal:data.npcWorkJournal,
         guestVisits:data.guestVisits??initialGuestVisits(),
         savings: restoreFamilyBudget(data.savings, { ...INITIAL_CLOCK,...data.clock }, data.ledger ?? []),
         shiftDays: Object.assign({ vlad: 0, alina: 0 }, data.shiftDays),

@@ -8,6 +8,7 @@ import type {WorkBreakEvent} from '../src/shared/workContext';
 import {careBonuses} from '../src/shared/vanity';
 import {advanceWorkMessages} from '../src/shared/workMessages';
 import {advanceContactInbox} from '../src/shared/contactInbox125';
+import {advanceNpcWorkJournal} from '../src/shared/npcWorkJournal135';
 import {advanceGuestVisits} from '../src/shared/guestVisits125';
 import {advanceSalonInbox} from '../src/shared/salonInbox';
 import {advanceSalonStaff} from '../src/shared/salonStaff';
@@ -40,6 +41,7 @@ export function advanceLife(source: GameState, gameMinutes: number,
   const total = state.clock.minute + gameMinutes;
   state.clock.day += Math.floor(total / 1440);
   state.clock.minute = total % 1440;
+  advanceNpcWorkJournal(state,source);
   // Spend caps refresh at the exact start of each ten-day household period,
   // even when nobody opens the Finance app or buys anything that day.
   for(const role of online)advanceFitness(state,role,gameMinutes,source.clock.day);

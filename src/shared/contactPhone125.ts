@@ -1,5 +1,6 @@
 import {guestAwayFromSeat} from './guestVisits125';
 import {npcStory,npcWorkStoryTopics} from './npcWorkStories135';
+import {npcWorkRecall,npcRecallPrefix,validNpcWorkRecall,type NpcWorkRecall} from './npcWorkRecall135';
 import {NPC_PERSONAL_TOPICS} from './npcPersonalTopics135';
 import {residentialTalkReady} from './residentialLife134';
 import {groupParty,groupTopic,outingGroupParty} from './contactGroup128';
@@ -188,7 +189,7 @@ export const VISIT_TOPICS:Record<CloseContactId,readonly Topic[]>={
 };
 export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return [...(channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id]),...NPC_PERSONAL_TOPICS[id]];}
 
-export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
+export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;workEventAt?:number;workRecall?:NpcWorkRecall;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
 export type ContactMailbox={nextId:number;items:Record<CharacterId,ContactExchange[]>};
 export type ContactCommand={type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
 export const CONTACT_HISTORY_LIMIT=160;
@@ -211,6 +212,7 @@ export function validContactMailbox(v:unknown):v is ContactMailbox{
   let prev=0;const items=s.items[role];
   return Array.isArray(items)&&items.length<=CONTACT_HISTORY_LIMIT&&items.every(e=>{
    if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||(!groupTopic(e.topic)&&!isContextTopic(e.topic)&&!npcStory(e.contact,e.topic)&&!retiredContactTopic(e.contact,e.channel,e.topic)&&!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic))||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
+   if(e.workEventAt!==undefined&&(!npcStory(e.contact,e.topic)||!Number.isSafeInteger(e.workEventAt)||e.workEventAt<0||e.workEventAt>e.at)||e.workRecall!==undefined&&(e.workEventAt===undefined||!validNpcWorkRecall(e.workRecall,e.contact,e.workEventAt)))return false;
    if(groupTopic(e.topic)){if(e.channel!=='visit'||!e.group||!isCloseContactId(e.group.other)||e.group.other===e.contact||typeof e.group.reply!=='string'||e.group.reply.length>500||e.followup!==undefined)return false;}else if(e.group!==undefined)return false;
    if(e.followup!==undefined){const f=e.followup;if(!f||typeof f!=='object'||!outgoingFollowups(e.contact,e.topic)||![0,1,2].includes(f.choice)||typeof f.question!=='string'||f.question.length>300||typeof f.reply!=='string'||f.reply.length>500)return false;}
    prev=e.id;ids.add(e.id);return true;
@@ -276,11 +278,13 @@ export function applyContactExchange(source:GameState,role:CharacterId,c:Record<
  if(context&&c.contextKey!==context.key)return {ok:false as const,reason:'Ситуация изменилась. Выберите тему ещё раз'};
  const m=contactMailbox(source),at=Math.floor(gameMinutes(source.clock)),history=contactHistory(source,role,id);
  if(m.nextId>=Number.MAX_SAFE_INTEGER)return {ok:false as const,reason:'История заполнена'};
- const latest=history.at(-1);
+ const latest=history.at(-1),eventAt=context&&'eventAt' in context?context.eventAt:undefined;
+ if(eventAt!==undefined&&history.some(e=>e.contact===id&&e.topic===t.id&&e.channel===channel&&e.workEventAt===eventAt))return {ok:true as const,state:source};
  if(latest?.at===at&&latest.topic===t.id&&latest.channel===channel&&(!context||latest.question===context.question))return {ok:true as const,state:source};
  const count=history.filter(e=>e.topic===t.id&&e.channel===channel&&(!context||e.question===context.question)).length;
  const s=structuredClone(source),mail=s.contactMailbox??=initialContactMailbox();
- mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:replyFor(s,id,t,count,role,channel)});
+ const workRecall=eventAt!==undefined?npcWorkRecall(source,role,id,eventAt):undefined;
+ mail.items[role].push({id:mail.nextId++,at,contact:id,channel,topic:t.id,question:t.question,reply:npcRecallPrefix(id,workRecall)+replyFor(s,id,t,count,role,channel),...(eventAt!==undefined?{workEventAt:eventAt}:{}),...(workRecall?{workRecall}:{})});
  mail.items[role]=mail.items[role].slice(-CONTACT_HISTORY_LIMIT);
  const bond=source.closeContacts?.bonds[id][role];
  const metToday=bond?.lastContact!==undefined&&Math.floor(bond.lastContact/1440)===Math.floor(at/1440)&&(bond.dailyCredit??1)>=2;

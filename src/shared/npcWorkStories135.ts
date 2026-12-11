@@ -2,13 +2,21 @@ import type {CloseContactId} from './closeContacts125';
 import type {GameState} from './protocol';
 import {gameMinutes} from './life';
 import {npcWorkDay,npcWorkAt,type NpcJob} from './npcWork135';
+import {npcShiftOutcome} from './npcWorkJournal135';
 
-type Group=NpcJob|'trip'|'tripReturn'|'searchV'|'searchK';
+type Group=NpcJob|'trip'|'tripReturn'|'searchV'|'searchK'|('paused_'+Exclude<CloseContactId,'alinaMom'>);
 type Branch=readonly [string,string];
 type Story={id:string;group:Group;text:string;branches:readonly [Branch,Branch,Branch]};
 const row=(group:Group,key:string,text:string,a:string,ar:string,b:string,br:string):Story=>({id:'npc135_'+group+'_'+key,group,text,branches:[[a,ar],[b,br],['Поговорим позже','Хорошо, ещё расскажу при случае.']]});
 // Fictional game stories only. Stable IDs are persisted in existing conversation history.
 export const NPC_WORK_STORIES:readonly Story[]=[
+ row("paused_kuzya","day","Сдвинул часть рабочих дел, чтобы нормально пообщаться. Учебные материалы никуда не денутся, разберусь с ними позже.","Хорошо, что нашёл время","Да, работу тоже надо уметь откладывать.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
+ row("paused_yura","day","Сегодня пришлось немного перестроить рабочие планы. Зато получилось нормально увидеться, остальное уже отдельно улажу.","Спасибо, что выбрался","Да, иногда стоит оставить место для встречи.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
+ row("paused_vityok","day","Брат, сегодня рабочие планы опять поменялись. Ладно, разберусь с подработками позже, хоть нормально поболтали.","Не забрасывай поиск совсем","Да, ещё посмотрю варианты, без паники.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
+ row("paused_vanya","day","Поменял рабочий график, некоторые дела перенёс. Ничего страшного, главное потом не забыть их закрыть.","Запиши, что осталось","Да, так не придётся держать всё в голове.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
+ row("paused_alisa","day","Сегодня некоторые дела перенесла, зато получилось нормально пообщаться. Не хочу, чтобы весь день состоял только из работы.","Правильно, иногда надо выдохнуть","Вот именно, ещё успею разобраться с делами.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
+ row("paused_ksyusha","day","Рабочие планы немного сдвинулись, решила оставить время на общение. Потом спокойно разберусь с оставшимися делами.","Хорошо, что не загоняешь себя","Да, не хочется всё делать в спешке.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
+ row("paused_sonya","day","Сегодня часть рабочих дел пришлось перенести. Ничего, зато было время спокойно побыть с близкими.","Отдохнуть тоже важно","Да, иногда это именно то, что нужно.","Расскажешь, как дальше пойдёт?","Да, когда будут новости, расскажу."),
  row('tripReturn','results','Брат, вернулся из командировки. Группа закончила обучение, собрали отзывы. Теперь надо обновить программу по тому, что заметили на месте.','Как ученики справились?','Очень по-разному, но многие заметно прибавили уверенности.','Давай отдохнём после поездки','Вот это отличная идея, надо переключиться.'),
  row('tripReturn','plans','Наконец дома. После командировки записал кучу идей по организации обучения, но сперва хочется нормально выспаться.','Сначала отдых','Согласен, на свежую голову разберу записи.','Что понравилось в поездке?','Общение с людьми, у каждого свой опыт и вопросы.'),
  row("drone","lesson","Брат, сегодня готовил занятие для новой группы. Один ученик наконец перестал паниковать перед практикой. Приятно видеть, как люди растут.","Круто, когда видно прогресс","Вот именно. Гораздо приятнее, чем просто закрыть очередную задачу.","Что самое сложное в обучении?","Объяснить одну вещь людям с совершенно разным опытом."),
@@ -52,14 +60,15 @@ export const NPC_WORK_STORIES:readonly Story[]=[
  row("searchK","lead","Нашла интересное объявление о зооняне. Пока только переписываемся, посмотрим, договоримся ли.","Спроси про привычки питомца","Да, хочу заранее понять, какой уход нужен.","Надеюсь, всё получится!","Спасибо, буду держать в курсе."),
 ];
 const GROUPS:Record<CloseContactId,readonly Group[]>={kuzya:['drone','trip','tripReturn'],yura:['sberEngineer','sberManager','sberSupport'],vityok:['renovation','kitchenHelper','searchV'],vanya:['detailing','resale'],alisa:['cafeAdmin','barista','beautyGig'],sonya:['kb','bristol','winlab'],ksyusha:['cleaning','petSitting','searchK'],alinaMom:[]};
-export function npcStory(id:CloseContactId,key:unknown){return typeof key==='string'?NPC_WORK_STORIES.find(t=>t.id===key&&GROUPS[id].includes(t.group)):undefined;}
+const belongs=(id:CloseContactId,group:Group)=>GROUPS[id].includes(group)||id!=='alinaMom'&&group==='paused_'+id;
+export function npcStory(id:CloseContactId,key:unknown){return typeof key==='string'?NPC_WORK_STORIES.find(t=>t.id===key&&belongs(id,t.group)):undefined;}
 export function npcStoryFollowups(id:CloseContactId,key:string){return npcStory(id,key)?.branches;}
 export function npcStoryContinuation(id:CloseContactId,key:string){
  const story=npcStory(id,key);if(!story)return;
  const endings:Record<CloseContactId,string>={kuzya:'Потом расскажу, что решили с командой.',yura:'Посмотрим, как пройдёт следующая смена.',vityok:'Как что-то изменится, напишу, брат.',vanya:'Потом расскажу, что из этого вышло.',alisa:'Обязательно расскажу тебе за кофе!',ksyusha:'Буду держать тебя в курсе.',sonya:'Напишу, когда появятся новости.',alinaMom:'Потом созвонимся.'};
  return [['Держи меня в курсе',endings[id]],['Давай при встрече поговорим подробнее','Договорились, вживую удобнее.'],['Хорошего тебе дня!','Спасибо, и вам хорошего дня!']] as const;
 }
-function pick(id:CloseContactId,group:Group,day:number){const list=NPC_WORK_STORIES.filter(t=>t.group===group&&GROUPS[id].includes(group));return list[(day-1)%list.length];}
+function pick(id:CloseContactId,group:Group,day:number){const list=NPC_WORK_STORIES.filter(t=>t.group===group&&belongs(id,t.group));return list[(day-1)%list.length];}
 export function npcWorkStoryTopics(s:GameState,id:CloseContactId){
  const at=Math.floor(gameMinutes(s.clock)),day=Math.floor(at/1440)+1;
  const result:{id:string;key:string;question:string;replies:readonly [string,string,string];eventAt:number}[]=[];
@@ -73,6 +82,14 @@ export function npcWorkStoryTopics(s:GameState,id:CloseContactId){
  for(let d=day;d>=Math.max(1,day-2);d--)for(const block of [...npcWorkDay(id,d)].reverse()){
   const end=(d-1)*1440+block.end+block.travel;
   if(end>at)continue;
+  const outcome=npcShiftOutcome(s,id,d,block);
+  // A tracked interrupted shift is never narrated as a successful completed job.
+  // For pre-journal saves only, retain the previous simulated-calendar flavour.
+  if(outcome==='interrupted'){
+   if(id!=='alinaMom')add('paused_'+id as Group,d,end,'Как изменились планы?'+(d===day?' · сегодня':' · недавно'));
+   if(result.length>=3)return result;continue;
+  }
+  if(outcome==='unobserved'&&s.npcWorkJournal)continue;
   if(occupied&&d===day&&[...(s.guestVisits?.items??[]),s.guestVisits?.outing,s.guestVisits?.secondOuting,...(s.pub?.guests??[])].some(v=>v?.contact===id&&v.startAt<end&&v.endAt>(d-1)*1440+block.start))continue;
   if(block.mode==='trip'){if(npcWorkDay(id,d+1).some(b=>b.mode==='trip'))continue;add('tripReturn',d,end,'Как прошла командировка?');if(result.length>=3)return result;continue;}
   const group:Group=block.job==='jobSearch'?(id==='vityok'?'searchV':'searchK'):block.job;

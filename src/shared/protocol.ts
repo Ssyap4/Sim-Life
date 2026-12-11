@@ -109,6 +109,7 @@ export interface GameState {
   closeContacts?:CloseContactState;
   contactMailbox?:ContactMailbox;
   contactInbox?:ContactInbox;
+  npcWorkJournal?:import('./npcWorkJournal135').NpcWorkJournal;
   pubPlan?:import('./socialPlans130').PubPlan;
   guestVisits?:GuestVisits;
   shiftDays: Record<CharacterId, number>;
