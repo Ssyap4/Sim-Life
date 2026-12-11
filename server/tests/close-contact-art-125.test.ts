@@ -3,6 +3,7 @@ import {startOutingHockey} from '../../src/shared/guestOutings125';
 import {badmintonPlayer} from '../../src/shared/badminton';
 import {startOutingBadminton} from '../../src/shared/guestOutings125';
 import {approachFor,stationById} from '../../src/shared/locations';
+import {PARK_BENCH_TOP} from '../../src/shared/park';
 import {applyGuestOuting,advanceGuestOuting,outingVisualPose} from '../../src/shared/guestOutings125';
 import type {GuestVisit} from '../../src/shared/guestVisits125';
 import test from 'node:test';
@@ -122,7 +123,7 @@ test('park bench feet remain grounded for every approved contact model',async()=
   const s=initialState();s.clock.minute=600;const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:id,place:'park'});assert.ok(r.ok);
   const a=r.state,o=a.guestVisits!.outing!,at=o.arriveAt+2;a.clock=clockAt(at);advanceGuestOuting(a,['alina']);
   const v:GuestVisit={contact:id,host:o.role,slot:0,phase:'visiting',route:o.route,startAt:o.startAt,arriveAt:o.arriveAt,endAt:o.endAt};
-  for(let i=0;i<5;i++){crowd.updateCourier(at+i*.1,null);crowd.updateGuests(at+i*.1,[v],undefined,()=>outingVisualPose(o,at+i*.1));const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);assert.equal(t.seated,1);assert.ok(Math.abs(t.hip![1]-.673)<.025,id+' bench contact');for(const h of t.footHeights!)assert.ok(Math.abs(h-.079)<.025,id+' ankle '+h);}
+  for(let i=0;i<5;i++){crowd.updateCourier(at+i*.1,null);crowd.updateGuests(at+i*.1,[v],undefined,()=>outingVisualPose(o,at+i*.1));const t=crowd.guestTelemetry([v])[0];assert.ok(t.loaded&&t.visible);assert.equal(t.seated,1);assert.ok(Math.abs(t.hip![1]-(PARK_BENCH_TOP+.113))<.025,id+' bench contact '+t.hip![1]);for(const h of t.footHeights!)assert.ok(Math.abs(h-.079)<.025,id+' ankle '+h);}
   crowd.updateGuests(at+2,[]);
  }
 });

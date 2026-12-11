@@ -900,6 +900,7 @@ export class Actor {
   isSleeping(): boolean { return this.pose==='sleep'; }
   audioMotion(){return {activity:this.activity,pose:this.pose,walking:this.gaitBlend>.18,activityTime:this.activityTime,gesture:this.gesture,gestureTime:this.gestureTime,partner:this.partnerGesture?{motion:this.partnerGesture.motion,leads:this.partnerGesture.leads,time:this.partnerGesture.time}:null};}
   isWalking(): boolean { return this.waypoints.length > 0; }
+  isCompanionWalking():boolean{return this.isWalking()&&this.pathSpeed<HOME_WALK_SPEED;}
   walkingTarget(): Readonly<THREE.Vector3>|undefined { return this.waypoints[0]; }
   walkingDestination():Readonly<THREE.Vector3>|undefined{return this.waypoints.at(-1);}
   /** Emergency arrival for the current route phase; preserve carried props and invoke its callback once. */

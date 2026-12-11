@@ -3,6 +3,7 @@ on:
   push:
     branches: [feat/living-town-137]
     paths: ['.github/workflows/qa-release-137.yml']
+  # Explicit release-gate workflow; rerun on candidate changes via dispatch.
   workflow_dispatch:
 permissions:
   contents: read
