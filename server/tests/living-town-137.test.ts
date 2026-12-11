@@ -1,3 +1,5 @@
+import {applyStreetDialogue,streetDialoguePool,STREET_LINES_138} from '../../src/shared/streetDialogue138';
+import {validContactMailbox} from '../../src/shared/contactPhone125';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mkdtempSync,rmSync} from 'node:fs';
@@ -410,4 +412,28 @@ test('both clients receive automatic companion continuation and manual movement 
   assert.equal(paths(v).length,3);assert.equal(paths(a).length,3);
   assert.equal(files.load().money,100_000);
  }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
+
+test('street greetings and farewells rotate in saved per-player memory without changing needs or money',()=>{
+ let s=until((q,at)=>CLOSE_CONTACT_IDS.some(id=>townEncounter(q,id,at)?.place==='district'&&!['commuteOut','commuteHome'].includes(npcWorkAt(id,at)?.phase??'')));
+ const id=CLOSE_CONTACT_IDS.find(id=>townEncounter(s,id)?.place==='district'&&!['commuteOut','commuteHome'].includes(npcWorkAt(id,s.townLife!.minute)?.phase??''))!;
+ s.world.places.vlad='district';Object.assign(s.characters.vlad,townEncounter(s,id)!.pose);
+ const initial=structuredClone(s);
+ assert.equal(streetDialoguePool(s,'vlad',id,'hello')!.length,8);
+ assert.deepEqual(s,initial);
+ const heard=new Set<string>();
+ for(let i=0;i<8;i++){
+  const r=applyStreetDialogue(s,'vlad',id,'hello');assert.ok(r);assert.ok(!heard.has(r.reply));heard.add(r.reply);s=r.state;
+  s=JSON.parse(JSON.stringify(s));assert.ok(validContactMailbox(s.contactMailbox));
+ }
+ const next=applyStreetDialogue(s,'vlad',id,'hello')!;assert.equal(next.reply,[...heard][0]);
+ assert.deepEqual(s.characters,initial.characters);assert.equal(s.money,initial.money);assert.deepEqual(s.townLife,initial.townLife);
+ assert.equal(s.contactMailbox!.dialogueMemory!.alina,undefined);
+ const plan=applyStreetDialogue(s,'vlad',id,'plans')!;assert.ok(plan.reply.startsWith(townGreeting(s,id,'vlad','plans')!));
+ const again=applyStreetDialogue(plan.state,'vlad',id,'plans')!;assert.notEqual(plan.reply,again.reply);assert.deepEqual(plan.state.closeContacts,again.state.closeContacts);
+ s.characters.vlad.x+=100;assert.equal(applyStreetDialogue(s,'vlad',id,'hello'),undefined);
+});
+test('all established contacts have distinct street lines; mother never swears',()=>{
+ for(const id of CLOSE_CONTACT_IDS){const p=STREET_LINES_138[id];assert.equal(new Set(p.hello).size,8);assert.equal(new Set(p.goodbye).size,6);assert.equal(new Set(p.aside).size,6);}
+ assert.doesNotMatch(Object.values(STREET_LINES_138.alinaMom).flat().join(' '),/бля|пизд|ху[йея]|нахер|сука|блин/i);
 });

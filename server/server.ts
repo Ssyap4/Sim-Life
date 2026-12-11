@@ -1,5 +1,6 @@
-import {contactProfile,isCloseContactId,recordContactMemory} from '../src/shared/closeContacts125';
-import {advanceTown,townGreeting,townWalkSession,townWalkNext,TOWN_WALK_SPEED,type TownWalkSession} from '../src/shared/townLife137';
+import {applyStreetDialogue} from '../src/shared/streetDialogue138';
+import {contactProfile,isCloseContactId} from '../src/shared/closeContacts125';
+import {advanceTown,townWalkSession,townWalkNext,TOWN_WALK_SPEED,type TownWalkSession} from '../src/shared/townLife137';
 import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
@@ -1713,17 +1714,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           walk&&pauseTimers.now()<walk.started+pathLengthForTalk(walk.route)/movementSpeed(walk)*1000){
           packet(socket,{type:'error',reason:'Остановись рядом со знакомым'});return;
         }
-        const reply=townGreeting(state,message.contact,role,message.topic);
-        if(!reply){packet(socket,{type:'error',reason:'Подойди поближе к знакомому'});return;}
-        const contact=message.contact;
-        const recorded=state.closeContacts?.bonds[contact][role].memories?.some(m=>m.kind==='townChat'&&Math.floor(m.at/1440)===state.clock.day-1);
-        if(message.topic!=='hello'&&message.topic!=='goodbye'&&!recorded){
-          const next=structuredClone(state);recordContactMemory(next,contact,role,'townChat','Пересеклись по дороге');
-          next.revision++;
-          try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}
-          state=next;all({type:'snapshot',state});
-        }
-        packet(socket,{type:'town_reply',message:contactProfile(contact).name+' · '+reply});
+        const contact=message.contact,result=applyStreetDialogue(state,role,contact,message.topic);
+        if(!result){packet(socket,{type:'error',reason:'Подойди поближе к знакомому'});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить разговор'});return;}
+        state=result.state;all({type:'snapshot',state});
+        packet(socket,{type:'town_reply',message:contactProfile(contact).name+' · '+result.reply});
         return;
       }
       if(message.type==='contact_group_talk'||message.type==='contact_group_continue'||message.type==='contact_exchange'||message.type==='contact_exchange_continue'||message.type==='contact_story_visit'){
