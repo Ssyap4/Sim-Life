@@ -187,9 +187,9 @@ export function buildDistrictFacade(site:DistrictSite,resources:LocationResource
     entrance(frame,1.10,true);ledge(frame,w-.28,2.64,.52,0x34493c);
     for(const x of [-w*.43,w*.43]){box(group,[.12,2.62,.12],[x,1.37,face+.10],0x352c24);box(group,[.22,.28,.18],[x,2.34,face+.25],0xf1c981);}
   } else if(site.place==='coffeehouse'){
-    wall(frame,3.37,0xcbb29c,2.52);gable(frame,3.39,.68,0x775947);
-    for(const x of [-1.12,1.12]){pane(frame,x,1.53,.91,1.63,'curtain');box(group,[1.02,.12,.24],[x,.63,face+.08],0x9c7959);}
-    entrance(frame,1.10,true);ledge(frame,w-.22,2.65,.58,0x72836b);
+    wall(frame,3.37,0xe6d6c3,2.52);gable(frame,3.39,.68,0x94735e);
+    for(const x of [-1.28,1.28]){pane(frame,x,1.53,1.13,1.83,'curtain');box(group,[1.21,.12,.24],[x,.53,face+.08],0xb18b6e);}
+    entrance(frame,1.10,true);const awning=new THREE.Group();awning.position.set(0,2.65,face+.38);awning.rotation.x=.18;group.add(awning);for(let i=0;i<12;i++)box(awning,[(w-.18)/12,.075,.82],[(i-5.5)*(w-.18)/12,0,0],i%2?0xa2af90:0xf2e5d0);
     for(const x of [-1.45,1.45])pots(group,x,face+.40,0);
   } else if(site.place==='cafe') {
     wall(frame,3.57,0xcda78a,2.51);gable(frame,3.59,.79,0x80574e);

@@ -257,7 +257,7 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
  if(existing&&guestGreetingActive(existing,at)&&c.type!=='guest_depart'&&c.type!=='guest_extend')return {ok:false as const,reason:'Гость сейчас приветствует друга'};
  if(c.type==='guest_invite'&&npcSocialWorkOffer(id,at).kind==='away')return {ok:false as const,reason:'Друг в командировке, пока можно написать или позвонить'};
  if(c.type==='guest_invite'&&residentialHomeOccupied(s,id))return {ok:false as const,reason:'У друга сейчас гости'};
- if(c.type==='guest_invite'&&s.pub?.guests?.some(g=>g.contact===id))return {ok:false as const,reason:'Друг уже в пабе'};
+ if(c.type==='guest_invite'&&(s.pub?.guests?.some(g=>g.contact===id)||s.coffeehouse?.guests.some(g=>g.contact===id)))return {ok:false as const,reason:'Друг уже в пабе'};
  if(c.type==='guest_invite'&&(visits.outing?.contact===id||visits.secondOuting?.contact===id))return {ok:false as const,reason:'Вы уже договорились о встрече вне дома'};
  if(c.type==='guest_kitchen_cancel'){const k=existing?.kitchen;if(!existing||!k||k.role!==role||source.world.places[role]!=='home'||k.result||at<k.arriveAt||at>=k.returnAt)return {ok:false as const,reason:'Мама ещё в пути или уже возвращается'};delete k.task;k.result='cancelled';k.returnAt=at;k.endAt=at+duration(k.route)+1;
  }else if(c.type==='guest_kitchen'){

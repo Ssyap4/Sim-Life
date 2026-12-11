@@ -4,7 +4,10 @@ import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
 import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,pubGuestOrderDenial,pubHasOutstanding,isPubSharedItem,pubFriendTopics,pubExtendDenial,pubPairTopic,pairPending,type PubMenuId} from './shared/pubService129';
 import {PUB_BEERS,PUB_FOOD,PUB_WATER,PUB_TABLES,isPubTable,pubItem} from './shared/pub129';
-import {COFFEEHOUSE_COFFEE,COFFEEHOUSE_TEA,COFFEEHOUSE_DESSERTS} from './shared/coffeehouse136';
+import {COFFEEHOUSE_TOPICS} from './shared/coffeehouseTopics136';
+import {coffeehouseSeated,coffeehouseInviteDenial,coffeehouseOrderDenial,coffeehouseOutstanding,coffeehousePresent} from './shared/coffeehouseService136';
+import {COFFEEHOUSE_TABLES,isCoffeehouseTable} from './shared/coffeehouseLayout136';
+import {coffeehouseOpen,coffeehouseItem,type CoffeehouseItemId,COFFEEHOUSE_COFFEE,COFFEEHOUSE_TEA,COFFEEHOUSE_DESSERTS} from './shared/coffeehouse136';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import {GROVE_GOODS,MUSHROOMS,MUSHROOM_IDS,emptyGrove,grovePurchaseDenial,groveRecipeDenial,type GroveGood} from './shared/lakeGrove';
 import {SEA_ACTIONS,SEA_COTTAGE_PRICE,seaEntryPrice,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
@@ -105,7 +108,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let pendingMarketProduct:string|undefined;let trolleyMode=false;
   let marketFilter:'all'|'favorites'|'needed'='all';let marketSearch='';let marketKey='';
   const cafeDrinkAction=(item:CafeItem)=>['drinks','wine'].includes(CAFE_MENU[item].group)?'Выпить напиток':'Съесть блюдо';
-  let pubChoice:PubMenuId|undefined;let pubGuestChoice:import('./shared/closeContacts125').CloseContactId|undefined;let pubLeaveConfirm=false;
+  let pubChoice:PubMenuId|undefined;let pubGuestChoice:import('./shared/closeContacts125').CloseContactId|undefined;let pubLeaveConfirm=false;let coffeeChoice:CoffeehouseItemId|undefined,coffeeGuest:import('./shared/closeContacts125').CloseContactId|undefined,coffeeLeave=false;
   let cafeChoice: CafeItem | null = null;
   let cafeDraft:CafeItem[]=[];
   let cafeTopicsOpen=false;
@@ -131,7 +134,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   const showCart = (product?:string) => getWorld().setCart(list().reduce((count, line) => count + line.quantity, 0),current??undefined,product,list());
 
   function close() {
-    cancelWellnessPurchase();pubChoice=undefined;pubGuestChoice=undefined;pubLeaveConfirm=false;
+    cancelWellnessPurchase();pubChoice=undefined;pubGuestChoice=undefined;pubLeaveConfirm=false;coffeeChoice=undefined;coffeeGuest=undefined;coffeeLeave=false;
     salonKey='';devStudioKey='';studioNameDraft=undefined;salonSearch='';salonPage=0;portfolioSearch='';portfolioPage=0;delete panel.dataset.salonDraw;salonCompare=undefined;getWorld()?.previewSalonResult();
       if(current?.action.kind==='renovation-home'){getWorld()?.previewRenovation();panel.classList.remove('renovation-panel','renovation-active');renovationPreview=undefined;renovationKey='';}
     if(current?.action.kind==='fitting'||current?.action.kind==='wardrobe'){getWorld()?.fittingCamera(null);panel.classList.remove('clothes-fitting-panel');document.querySelector('#app')?.classList.remove('fitting-open');}
@@ -1330,10 +1333,20 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         options.append(row);
       }
     } else if (kind === 'coffeehouse') {
-      options.append(element('strong','','Кофейня «Зёрна и уют»'),element('small','','08:00–22:00 · Меню кофейни (обслуживание в разработке)'));
-      for(const [title,items] of [['Кофе',COFFEEHOUSE_COFFEE],['Чай',COFFEEHOUSE_TEA],['Десерты',COFFEEHOUSE_DESSERTS]] as const){
-        const section=fold('coffeehouse-menu-'+title,title);for(const item of Object.values(items)){const row=element('div','salon-case');row.append(element('strong','',item.name+' · '+item.price+' ₽'),element('small','','energy' in item?item.ml+' мл · энергия +'+item.energy+'% · '+item.description:item.grams+' г · сытость +'+item.hunger+'%'));section.append(row);}
+      const visit=coffeehouseSeated(place,role),seated=visit?.table===station.id,seq=place.world.sequence[role],at=(place.clock.day-1)*1440+place.clock.minute;
+      options.append(element('strong','','Кофейня «Зёрна и уют»'),element('small','','08:00–22:00 · Бариста принесёт заказ к столу.'));
+      if(isCoffeehouseTable(station.id)){const table=station.id;options.append(element('small','',COFFEEHOUSE_TABLES[table].name+' · '+COFFEEHOUSE_TABLES[table].capacity+' мест'));if(!seated)options.append(button('Занять место',()=>transaction({type:'coffeehouse_sit',table,sequence:seq}),pending!==null||!coffeehouseOpen(place.clock.minute)));if(table==='coffeehouse-work')options.append(element('small','','Тихое место с розеткой. Работа со своим ноутбуком — в будущем обновлении.'));}
+      if(seated&&visit){
+        for(const o of visit.orders){const item=coffeehouseItem(o.item)!;const row=element('div','salon-case');row.append(element('strong','',item.name),element('small','',o.until!==undefined?'Осталось '+Math.max(0,o.until-at)+' мин':at<o.prepAt?'В очереди':at<o.readyAt?'Готовится · '+(o.readyAt-at)+' мин':'Подано к столу'));if(o.startedAt===undefined)row.append(button(item.group==='dessert'?'Поесть':'Выпить',()=>transaction({type:'coffeehouse_consume',id:o.id,sequence:seq}),pending!==null||at<o.readyAt||visit.orders.some(x=>x.startedAt!==undefined)));options.append(row);}
+        const party=fold('coffeehouse-party','Компания за столом');for(const g of (place.coffeehouse?.guests??[]).filter(g=>g.table===visit.table)){party.append(element('strong','',contactProfile(g.contact).name+' · '+(at<g.arriveAt?'Придёт через '+(g.arriveAt-at)+' мин':'За столом')));if(g.order)party.append(element('small','',coffeehouseItem(g.order.item)!.name+' · '+(at<g.order.readyAt?'Готовится':'Подано')));if(g.host===role){if(at>=g.arriveAt&&!g.order)party.append(button('Угостить: '+contactProfile(g.contact).name,()=>{coffeeGuest=g.contact;coffeeChoice=undefined;draw();}));party.append(button('Остаться ещё на 30 мин',()=>transaction({type:'coffeehouse_extend',contact:g.contact,sequence:seq}),pending!==null||at<g.arriveAt),button('Завершить встречу',()=>transaction({type:'coffeehouse_dismiss',contact:g.contact,sequence:seq}),pending!==null||!!g.order));}}
+        for(const id of CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle===role)){const reason=coffeehouseInviteDenial(place,role,id);if(!reason)party.append(button('Пригласить: '+contactProfile(id).name,()=>transaction({type:'coffeehouse_invite',contact:id,sequence:seq}),pending!==null));}
+        if(coffeehousePresent(place,visit.table).length){const talk=fold('coffeehouse-talk','Поговорить за кофе');for(const topic of [...COFFEEHOUSE_TOPICS,...GROUP_TOPICS])talk.append(button(topic.question,()=>transaction({type:'coffeehouse_talk',topic:topic.id,sequence:seq}),pending!==null));const last=place.coffeehouse?.lastTalk;if(last?.table===visit.table){talk.append(element('strong','',last.question));for(const r of last.replies)talk.append(element('small','',contactProfile(r.contact).name+': '+r.text));}}
+        if(coffeeLeave)options.append(element('small','','Заказ останется в кофейне без возврата оплаты.'),button('Подтвердить уход',()=>{coffeeLeave=false;transaction({type:'coffeehouse_leave',confirmed:true,sequence:seq});}),button('Остаться',()=>{coffeeLeave=false;draw();}));
+        else options.append(button('Встать из-за стола',()=>{if(coffeehouseOutstanding(place,role)){coffeeLeave=true;draw();}else transaction({type:'coffeehouse_leave',sequence:seq});}));
       }
+      if(coffeeGuest&&seated)options.append(element('strong','','Заказ для: '+contactProfile(coffeeGuest).name),button('Вернуться к своему меню',()=>{coffeeGuest=undefined;coffeeChoice=undefined;draw();}));
+      if(coffeeChoice&&seated){const id=coffeeChoice,item=coffeehouseItem(id)!;options.append(element('strong','',item.name+' · '+formatRub(item.price)),button('Подтвердить заказ · '+formatRub(item.price),()=>{const contact=coffeeGuest;coffeeChoice=undefined;coffeeGuest=undefined;transaction({type:'coffeehouse_order',item:id,confirmedPrice:item.price,sequence:seq,...(contact?{contact}:{})});},pending!==null||!!coffeehouseOrderDenial(place,role,id,coffeeGuest)),button('Назад к меню',()=>{coffeeChoice=undefined;draw();}));}
+      else for(const [title,items] of [['Кофе',COFFEEHOUSE_COFFEE],['Чай',COFFEEHOUSE_TEA],['Десерты',COFFEEHOUSE_DESSERTS]] as const){const section=fold('coffeehouse-menu-'+title,title);for(const [key,item] of Object.entries(items)){const id=key as CoffeehouseItemId;const detail=item.name+' · '+formatRub(item.price)+('energy' in item?' · '+item.ml+' мл · энергия +'+item.energy+'%':' · '+item.grams+' г · сытость +'+item.hunger+'%');section.append(button(detail,()=>{coffeeChoice=id;draw();},!seated||pending!==null||!!coffeehouseOrderDenial(place,role,id,coffeeGuest)));if('description' in item)section.append(element('small','',item.description));}}
     } else if (kind === 'pub') {
       const visit=pubSeated(place,role),other=pubSeated(place,role==='vlad'?'alina':'vlad'),seated=visit?.table===station.id;
       const seq=place.world.sequence[role];const atPub=(place.clock.day-1)*1440+place.clock.minute;

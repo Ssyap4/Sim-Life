@@ -23,7 +23,7 @@ for(const place of ['coffeehouse','district']){
   await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
   await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=vlad]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
   await p.waitForFunction(place=>JSON.parse(document.querySelector('#game-canvas').dataset.cameraPose??'null')?.place===place,place,{timeout:45000});
-  for(const view of place==='coffeehouse'?['coffeehouse-overview','coffeehouse-counter','coffeehouse-table']:['coffeehouse-exterior']){
+  for(const view of place==='coffeehouse'?['coffeehouse-overview','coffeehouse-counter','coffeehouse-table','coffeehouse-work']:['coffeehouse-exterior']){
    await p.locator('#game-canvas').evaluate((e,v)=>e.dataset.wallView=v,view);await p.waitForTimeout(1400);
    for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
    await p.screenshot({path:join(out,view+'.jpg'),type:'jpeg',quality:92});

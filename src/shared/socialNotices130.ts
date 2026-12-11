@@ -10,6 +10,7 @@ export type MeetingGuestStatus={contact:CloseContactId;place:keyof typeof SOCIAL
 export function meetingGuests(s:GameState,role:CharacterId):MeetingGuestStatus[]{
  const at=gameMinutes(s.clock);
  return [
+ ...(s.coffeehouse?.guests??[]).filter(g=>g.host===role).map(g=>({contact:g.contact,place:'coffeehouse' as const,host:g.host,startAt:g.startAt,arriveAt:g.arriveAt,endAt:g.endAt,status:at>=g.arriveAt?'present' as const:at>=g.startAt?'walking' as const:'expected' as const})),
  ...(s.pub?.guests??[]).filter(g=>g.host===role).map(g=>({contact:g.contact,place:'pub' as const,host:g.host,startAt:g.startAt,arriveAt:g.arriveAt,endAt:g.endAt,status:g.leaving?'leaving' as const:at>=g.arriveAt?'present' as const:at>=g.startAt?'walking' as const:'expected' as const})),
  ...guestOutings(s).filter(g=>g.role===role).map(g=>({contact:g.contact,place:g.place,host:g.role,startAt:g.startAt,arriveAt:g.arriveAt,endAt:g.endAt,status:g.phase==='meeting'?'present' as const:g.phase})),
  ];

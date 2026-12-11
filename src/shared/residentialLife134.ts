@@ -186,7 +186,7 @@ export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinu
  const routine=residentialRoutine(id,at);
  // Existing guest sessions take precedence, so the owner isn't duplicated.
  const visits=state.guestVisits;
- if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id&&at<v.endAt))
+ if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[]),...(state.coffeehouse?.guests??[])].some(v=>v?.contact===id&&at<v.endAt))
   return {...routine,presence:'busy',label:'На встрече'};
  const gathering=residentialGathering(state,id);
  if(gathering){
@@ -208,7 +208,7 @@ export function residentialOwnerStatus(state:State,id:CloseContactId,at=gameMinu
 export function residentialVisitDenial(state:GameState,role:'vlad'|'alina',id:CloseContactId){
  if(state.world.dogWalker===role)return 'Сначала верни Верделла домой';
  const visits=state.guestVisits;
- if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id))return 'Хозяин сейчас на другой встрече';
+ if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[]),...(state.coffeehouse?.guests??[])].some(v=>v?.contact===id))return 'Хозяин сейчас на другой встрече';
  const status=residentialOwnerStatus(state,id);
  // Local work is flexible: a player who has reached the gate may visit.
  // The existing residential occupancy then holds the owner here, not at work.

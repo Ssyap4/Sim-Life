@@ -132,7 +132,7 @@ export function advanceGuestOuting(s:GameState,online:readonly CharacterId[]){
 export function applyGuestOuting(source:GameState,role:CharacterId,c:Record<string,unknown>){
  if(!isCloseContactId(c.contact))return {ok:false as const,reason:'Неизвестный контакт'};
  const s=structuredClone(source),at=gameMinutes(s.clock),id=c.contact;
- if(c.type==='guest_outing_invite'&&s.pub?.guests?.some(g=>g.contact===id))return {ok:false as const,reason:'Друг уже в пабе'};
+ if(c.type==='guest_outing_invite'&&(s.pub?.guests?.some(g=>g.contact===id)||s.coffeehouse?.guests.some(g=>g.contact===id)))return {ok:false as const,reason:'Друг уже в пабе'};
  s.guestVisits??={version:1,items:[]};
  if(c.type==='guest_outing_switch'){if(!outingCanSwitch(s,role)||s.guestVisits.secondOuting?.contact!==id)return {ok:false as const,reason:'Сначала завершите текущее занятие'};const a=s.guestVisits.outing!;delete a.order;s.guestVisits.outing=s.guestVisits.secondOuting; s.guestVisits.secondOuting=a;s.revision++;return {ok:true as const,state:s};}
  if(c.type==='guest_outing_end'&&s.guestVisits.secondOuting?.contact===id){const b=s.guestVisits.secondOuting;if(b.role!==role)return {ok:false as const,reason:'Это не ваша встреча'};if(s.guestVisits.outing?.venueMatch?.groupGuest===b.contact)delete s.guestVisits.outing.venueMatch;if(!depart(b,at))delete s.guestVisits.secondOuting;s.revision++;return {ok:true as const,state:s};}

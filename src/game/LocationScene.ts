@@ -3,6 +3,7 @@ import {buildResidentialInterior} from './ResidentialInterior';
 import {buildLocationTownscape} from './Townscape131';
 import {buildPubWaiter} from './PubWaiter129';
 import {buildPubTableServings} from './PubServingArt129';
+import {buildCoffeehouseBarista} from './CoffeehouseBarista136';
 import {buildCoffeehouseInterior,buildCoffeehouseStation} from './CoffeehouseArt136';
 import {buildPubInterior,buildPubStation} from './PubArt129';
 import {buildImpulseDemos} from './ImpulseDemo107';
@@ -952,6 +953,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     animateCafe=(seconds)=>{const motion=cashier.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.y=Math.sin(seconds*.48)*.13;motion.arms.forEach((a,i)=>a.rotation.x=Math.sin(seconds*.7+i)*.055);};
   } else if(place==='coffeehouse'){
     buildCoffeehouseInterior(floor,resources);
+    const barista=buildCoffeehouseBarista(root);disposeSalon=barista.dispose;animateCafe=seconds=>{barista.update(seconds,root.userData.coffeehouseHousehold);root.userData.coffeehouseBaristaQA=barista.snapshot();};
   } else if(place==='pub'){
     const waiter=buildPubWaiter(root),servings=buildPubTableServings(root,waiter.isServed);disposeSalon=()=>{waiter.dispose();servings.dispose();};animateCafe=seconds=>{waiter.update(seconds,root.userData.pubHousehold);servings.update(root.userData.pubHousehold);root.userData.pubWaiterQA={...waiter.snapshot(),tableServings:servings.count()};};
     buildPubInterior(floor,resources);

@@ -72,6 +72,7 @@ import {initialDust,type HomeDust,type DustRoomId} from './homeDust';
 import { initialGarden } from './garden';
 
 export interface GameState {
+  coffeehouse?:import('./coffeehouseService136').CoffeehouseState;
   pub?:import('./pubService129').PubState;
   garden?: import('./garden').GardenState;
   needsFrozen?:boolean;

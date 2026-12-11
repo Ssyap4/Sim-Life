@@ -16,6 +16,7 @@ import {validDailyHistory} from '../src/shared/dailyRoutine';
 import {validFamilyLife,initialFamilyLife} from '../src/shared/familyLife';
 import {validCloseContacts,initialCloseContacts} from '../src/shared/closeContacts125';
 import {validContactMailbox,initialContactMailbox} from '../src/shared/contactPhone125';
+import {validCoffeehouse} from '../src/shared/coffeehouseService136';
 import {validPub} from '../src/shared/pubService129';
 import {validPubPlan} from '../src/shared/socialPlans130';
 import {validContactInbox,initialContactInbox} from '../src/shared/contactInbox125';
@@ -136,6 +137,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.contactInbox!==undefined&&!validContactInbox(state.contactInbox))return false;
   if(state.npcWorkJournal!==undefined&&!validNpcWorkJournal(state.npcWorkJournal))return false;
   if(state.guestVisits!==undefined&&!validGuestVisits(state.guestVisits))return false;
+  if(state.coffeehouse!==undefined&&!validCoffeehouse(state.coffeehouse))return false;
   if(state.pub!==undefined&&!validPub(state.pub))return false;
   if(state.pubPlan!==undefined&&!validPubPlan(state.pubPlan))return false;
   if(state.speakers!==undefined&&!validSpeakers(state.speakers))return false;

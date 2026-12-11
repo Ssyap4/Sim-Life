@@ -33,7 +33,7 @@ import {COFFEEHOUSE_FLOOR,COFFEEHOUSE_TABLE_IDS,COFFEEHOUSE_TABLES,COFFEEHOUSE_O
 import {findRoute,pointIsClear} from '../../src/game/navigation';
 import {initialState} from '../../src/shared/protocol';
 import {applyCoffeehouseServing} from '../coffeehouse136';
-test('four tables have fourteen unique seats and clear approaches from both entrances',()=>{
+test('five tables have fifteen unique seats and clear approaches from both entrances',()=>{
  const seats=COFFEEHOUSE_TABLE_IDS.flatMap(id=>{
   const all=coffeehouseSeats(id);assert.equal(all.length,COFFEEHOUSE_TABLES[id].capacity);
   for(const s of all){
@@ -42,7 +42,7 @@ test('four tables have fourteen unique seats and clear approaches from both entr
   }
   return all;
  });
- assert.equal(seats.length,14);
+ assert.equal(seats.length,15);
  for(const [i,a] of seats.entries())for(const b of seats.slice(i+1))assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>=.6,'seat overlap');
 });
 test('serving adds catalogue energy points and shares the existing daily coffee limit',()=>{
@@ -78,4 +78,39 @@ test('coffeehouse is a distinct district location with walkable entrance, statio
   const back=applyWorld(r.state,role,{type:'travel',place:'district',via:exit.id});assert.ok(back.ok,back.ok?'':back.reason);assert.equal(back.state.world.places[role],'district');
   assert.ok(pointIsClear(spawn('coffeehouse',role),placeObstacles('coffeehouse'),COFFEEHOUSE_FLOOR));
  }
+});
+
+import {applyCoffeehouse,advanceCoffeehouse,coffeehouseResidentSeat,coffeehouseInviteDenial,validCoffeehouse} from '../../src/shared/coffeehouseService136';
+import {clockAt,gameMinutes} from '../../src/shared/life';
+import {applySocialPlan} from '../../src/shared/socialPlans130';
+import {CONTACT_INVITATIONS,acceptContactInvitation} from '../../src/shared/contactInvitations128';
+test('coffeehouse purchases are confirmed, queued and credited once',()=>{
+ let s=initialState();s.clock.minute=900;s.money=100000;s.world.places.vlad='coffeehouse';Object.assign(s.characters.vlad,coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle',energy:20});
+ const send=(c:Record<string,unknown>)=>{const r=applyWorld(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;assert.ok(validCoffeehouse(s.coffeehouse));};
+ send({type:'coffeehouse_sit',table:'coffeehouse-company'});
+ const before=s.money;assert.equal(applyWorld(s,'vlad',{type:'coffeehouse_order',item:'lavenderRaf',confirmedPrice:1,sequence:s.world.sequence.vlad}).ok,false);
+ send({type:'coffeehouse_order',item:'lavenderRaf',confirmedPrice:350});
+ assert.equal(s.money,before-350);
+ const o=s.coffeehouse!.seats.vlad!.orders[0];
+ assert.equal(applyCoffeehouse(s,'vlad',{type:'coffeehouse_consume',id:o.id,sequence:s.world.sequence.vlad}).ok,false);
+ s.clock=clockAt(o.readyAt);send({type:'coffeehouse_consume',id:o.id});
+ s.clock=clockAt(s.coffeehouse!.seats.vlad!.orders[0].until!);advanceCoffeehouse(s,['vlad']);assert.equal(s.characters.vlad.energy,38);
+ advanceCoffeehouse(s,['vlad']);assert.equal(s.characters.vlad.energy,38);assert.equal(s.coffeehouse!.seats.vlad!.orders.length,0);
+});
+test('workspace reserved for one resident and supports both roles without shared seats',()=>{
+ let s=initialState();s.clock.minute=900;
+ for(const role of ['vlad','alina'] as const){s.world.places[role]='coffeehouse';Object.assign(s.characters[role],coffeehouseResidentSeat('coffeehouse-work',role).approach,{pose:'idle'});}
+ const r=applyCoffeehouse(s,'vlad',{type:'coffeehouse_sit',table:'coffeehouse-work',sequence:s.world.sequence.vlad});assert.ok(r.ok);s=r.state;
+ assert.equal(applyCoffeehouse(s,'alina',{type:'coffeehouse_sit',table:'coffeehouse-work',sequence:s.world.sequence.alina}).ok,false);
+ assert.ok(coffeehouseInviteDenial(s,'vlad','vanya'));
+});
+test('coffeehouse supports planned and direct invitations with unique contact text',()=>{
+ const s=initialState();s.clock.minute=900;s.money=100000;
+ assert.equal(new Set(Object.values(CONTACT_INVITATIONS).map(x=>x.coffeehouse)).size,8);
+ const r=applySocialPlan(s,'vlad',{type:'social_pub_plan',contacts:['vanya'],delay:60,place:'coffeehouse'});assert.ok(r.ok,r.ok?'':r.reason);
+ let next=r.state;next.clock=clockAt(r.state.pubPlan!.startAt);next.world.places.vlad='coffeehouse';Object.assign(next.characters.vlad,coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle'});
+ const seat=applyCoffeehouse(next,'vlad',{type:'coffeehouse_sit',table:'coffeehouse-company',sequence:next.world.sequence.vlad});assert.ok(seat.ok);next=seat.state;
+ const meeting=applySocialPlan(next,'vlad',{type:'social_pub_start',startAt:next.pubPlan!.startAt});assert.ok(meeting.ok,meeting.ok?'':meeting.reason);
+ assert.equal(meeting.state.coffeehouse!.guests[0].contact,'vanya');assert.ok(validCoffeehouse(meeting.state.coffeehouse));
+ assert.ok(coffeehouseInviteDenial(meeting.state,'vlad','vanya'));
 });

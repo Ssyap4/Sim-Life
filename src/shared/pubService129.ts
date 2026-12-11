@@ -111,6 +111,7 @@ export function pubInviteDenial(s:GameState,role:CharacterId,id:CloseContactId){
  if(npcSocialWorkOffer(id,gameMinutes(s.clock)).kind==='away')return 'Друг в командировке';
  const v=pubSeated(s,role),at=gameMinutes(s.clock);if(!v||!pubOpen(s)||s.clock.minute>22*60+15)return 'Сначала займите столик, пока паб открыт';
  if(contactProfile(id).circle!==role)return 'Приглашает владелец контакта';
+ if(s.coffeehouse?.guests.some(g=>g.contact===id))return 'Друг уже в кофейне';
  if(residentialHomeOccupied(s,id))return 'У друга сейчас гости';
  if(s.guestVisits?.items.some(g=>g.contact===id)||s.guestVisits?.outing?.contact===id||s.guestVisits?.secondOuting?.contact===id||s.pub?.guests?.some(g=>g.contact===id))return 'Друг уже на встрече или в пути';
  if(freeGuestSeat(s,v.table)===undefined)return 'Нет свободного места для друга';
