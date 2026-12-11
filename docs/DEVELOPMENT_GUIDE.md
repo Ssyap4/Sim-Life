@@ -10,6 +10,7 @@ Private non-public cooperative 3D life simulator for Vlad and Alina, with Verdel
 - Pet systems: needs, species-specific motion, toys and preferences, grooming/vet, bed/furniture, walking, training, care, household events and guest interactions. Stage 133 extends these, see stages/133-pet-life.md.
 
 ## Design rules
+- Stage 137: no anonymous background walkers in the district or park; only the eight actual contacts and functional service NPCs. Future additional residents must have individual identities, homes, routines and interactions, subject to owner approval. Do not revive the legacy crowd planner for gameplay.
 - Preserve approved faces, body proportions, pet rigs, wardrobe and existing behavior unless owner requests changes. No glasses on named NPCs unless changed explicitly. Real contact/IK, no mesh penetrations as a goal; verify actual frames.
 - Avoid grind; needs, rewards, purchases, inventory and career progression must follow real game actions and cancellation rules. Russian ruble economy appropriate to Moscow region; do not arbitrarily rebalance existing prices.
 - Mobile-first, preserve performance and readability. Separate location scenes, release previous GPU resources; share authoritative state, not rendered scenes. Future houses for friends are deferred, do not simulate all interiors at once.

@@ -22,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/living-town-137.test.ts server/tests/npc-work-135.test.ts server/tests/residential-134.test.ts server/tests/coffeehouse-136.test.ts server/tests/pub-service-129.test.ts server/tests/contact-invitations-128.test.ts server/tests/guest-outings-125.test.ts
+      - run: node --import tsx --test server/tests/living-town-137.test.ts server/tests/npc-work-135.test.ts server/tests/residential-134.test.ts server/tests/coffeehouse-136.test.ts server/tests/pub-service-129.test.ts server/tests/contact-invitations-128.test.ts server/tests/guest-outings-125.test.ts server/tests/separated-district-029.test.ts server/tests/neighbors.test.ts server/tests/neighborhood-018.test.ts
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
@@ -36,7 +36,7 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: node --import tsx scripts/qa-living-town-137.mjs mom-walk crossing park-friends coffee-friends pub-friends greeting join
+      - run: node --import tsx scripts/qa-living-town-137.mjs morning day evening night mom-walk crossing park-friends coffee-friends pub-friends greeting join
         env:
           TOWN_CAPTURE_DIR: /tmp/simourhome-town-137
       - uses: actions/upload-artifact@v4

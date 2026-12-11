@@ -110,7 +110,7 @@ try{
      calls:r.calls,triangles:r.triangles,buffer:r.buffer,renderAndChecksMs:r.renderAndChecksMs};
    });
    assert.equal(new Set(info.visible.map(v=>v.contact)).size,info.visible.length);
-   if(f.place==='district')assert.ok(info.ambient.every(i=>i>=4),'Legacy cottage owner must not share a named contact house');
+   if(f.place==='district'||f.place==='park')assert.deepEqual(info.ambient,[],'No ambient pedestrians in live district or park without a delivery');
    await page.screenshot({path:join(out,name+'.jpg'),type:'jpeg',quality:90});
    if(f.interact){
     await page.locator('#game-canvas').click({position:{x:195,y:423}});

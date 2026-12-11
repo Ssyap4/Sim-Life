@@ -186,3 +186,47 @@ test('visible work commutes support nearby conversation without creating a town 
  assert.deepEqual(s.townLife,before);
  assert.equal(s.money,money);
 });
+
+test('live street and park renderer never enables old residents; service courier only during deliveries',async()=>{
+ const {NeighborPeople}=await import('../../src/game/NeighborPeople');
+ const {COURIER_INDEX}=await import('../../src/shared/courier');
+ const crowd=new NeighborPeople();
+ for(const minute of [480,720,1100,1390]){
+  assert.deepEqual(crowd.updateCourier(minute,null,'district'),[]);
+  assert.equal(crowd.group.children.some(child=>child.visible),false);
+  assert.deepEqual(crowd.updateCourier(minute,null),[]);
+  assert.equal(crowd.group.children.some(child=>child.visible),false);
+ }
+ const delivery={place:'district' as const,x:4,z:28,yaw:.7,walking:true,carrying:true,waiting:false};
+ const traffic=crowd.updateCourier(600,delivery,'district');
+ assert.equal(traffic.length,1);
+ assert.deepEqual(traffic[0].position,{x:4,z:28});
+ assert.equal(crowd.group.position.z,0);
+ assert.equal(crowd.group.children.filter(child=>child.visible).length,1);
+ assert.equal(crowd.group.children[COURIER_INDEX].visible,true);
+ assert.deepEqual(crowd.group.children[COURIER_INDEX].position.toArray(),[4,0,28]);
+ assert.deepEqual(crowd.updateCourier(601,delivery),[]);
+ assert.equal(crowd.group.children.some(child=>child.visible),false);
+});
+test('retired pedestrians do not create invisible server movement obstacles in an old save',async()=>{
+ const {applyWorld}=await import('../locations');
+ const {NEIGHBORS,neighborPose}=await import('../../src/shared/neighbors');
+ const {districtPoint}=await import('../../src/shared/district');
+ const {pointIsClear,findRoute}=await import('../../src/game/navigation');
+ const s=initialState();s.world.places.vlad='district';
+ Object.assign(s.characters.vlad,spawn('district','vlad'));
+ const obstacles=placeObstacles('district',s.furnishing,undefined,s.garden?.installed),floor=floorFor('district');
+ for(let minute=480;minute<1320;minute++){
+  for(let i=0;i<NEIGHBORS.length;i++){
+   const pose=neighborPose(i,minute);if(!pose.visible||pose.opacity<.9)continue;
+   const p=districtPoint(pose),target={x:Math.round(p.x*100)/100,z:Math.round(p.z*100)/100};
+   if(!pointIsClear(target,obstacles,floor)||!findRoute(s.characters.vlad,target,obstacles,floor))continue;
+   s.clock=clockAt(minute);
+   const result=applyWorld(s,'vlad',{type:'walk',place:'district',...target});
+   assert.ok(result.ok,result.ok?'':result.reason);
+   assert.deepEqual({x:result.state.characters.vlad.x,z:result.state.characters.vlad.z},target);
+   return;
+  }
+ }
+ assert.fail('Expected a historical pedestrian on reachable ground');
+});
