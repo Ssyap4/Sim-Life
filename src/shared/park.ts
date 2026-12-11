@@ -1,5 +1,7 @@
 import type { IngredientId } from './food';
 export const PICNIC_SECONDS=90;
+// One physical seat height for park geometry, residents and guests.
+export const PARK_BENCH_TOP=.49;
 export const CAMP_RECIPES={
  campPotato:{name:'Картофель в фольге на углях',ingredients:{potato:2,butter:1,herbs:1},hunger:70,mood:12},
  campBread:{name:'Хрустящий хлеб на костре с сыром',ingredients:{bread:2,cheese:1,butter:1},hunger:65,mood:12},

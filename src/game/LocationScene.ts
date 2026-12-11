@@ -60,7 +60,7 @@ import {VACUUM_MODELS,type VacuumSku} from '../shared/vacuumCatalog';
 import { buildElectronicsModel } from './ElectronicsArt';
 import { ELECTRONICS,electronicsFor } from '../shared/electronics';
 import {DOG_AGILITY,AGILITY_ACTIONS} from '../shared/dogAgility';
-import { PARK_TREES } from '../shared/park';
+import { PARK_TREES, PARK_BENCH_TOP } from '../shared/park';
 import { buildFurnishingModel } from './FurnishingArt';
 import { batchRigidParts, colors as C, cube, drum, finish, orb, panel, plane, softCube, torus, type XYZ } from './ArtKit';
 import { STATIONS, HOME_STATIONS, DISTRICT_STATIONS, type PlaceId, type Station } from '../shared/locations';
@@ -152,13 +152,14 @@ function parkLandscaping(parent: THREE.Group, resources: {textures:THREE.Texture
   return (seconds:number)=>{grass.wind.value=seconds;};
 }
 
-function bench(parent: THREE.Group, width: number) {
-  shape(parent, [width, 0.12, 0.57], [0, 0.50, 0.055], C.oak, softCube, true);
+function bench(parent: THREE.Group, width: number, seatTop=.56) {
+  const delta=seatTop-.56;
+  shape(parent, [width, 0.12, 0.57], [0, seatTop-.06, 0.055], C.oak, softCube, true);
   for (const x of [-width * 0.40, width * 0.40]) {
-    shape(parent, [.09, .53, .44], [x, .26, .03], C.ink, cube);
-    shape(parent, [.07, .73, .09], [x, .53, -.22], C.ink, cube);
+    shape(parent, [.09, .53+delta, .44], [x, .26+delta/2, .03], C.ink, cube);
+    shape(parent, [.07, .73, .09], [x, .53+delta, -.22], C.ink, cube);
   }
-  for (const y of [.72, .92]) shape(parent, [width, .12, .075], [0, y, -.23], C.oak);
+  for (const y of [.72, .92]) shape(parent, [width, .12, .075], [0, y+delta, -.23], C.oak);
 }
 function facade(parent: THREE.Group, color: number) {
   shape(parent, [1.21, 2.24, .24], [0, 1.12, 0], C.walnut);
@@ -561,7 +562,7 @@ function buildStation(station: Station, textures: THREE.Texture[], materials: TH
       for(let i=0;i<3;i++){const flower=shape(root,[.065,.070,.062],[.12+Math.cos(i*2.4)*.045,1.23+(i%2)*.03,-.29+Math.sin(i*2.4)*.04],i%2?0xe2bdaf:0xc88180,orb);flower.rotation.z=.2;}
     }
   } else if (kind === 'rest') {
-    bench(root, station.width);
+    bench(root, station.width,station.id==='park-bench'||station.id==='park-pond-seat'?PARK_BENCH_TOP:.56);
   } else if (kind === 'terminal' || kind === 'pickup') {
     shape(root, [station.width, .94, station.depth], [0, .47, 0], kind === 'pickup' ? C.clay : C.pine, softCube, true);
     shape(root, [station.width + .04, .10, station.depth + .03], [0, .98, 0], C.oat);

@@ -1,3 +1,4 @@
+import {PARK_BENCH_TOP} from './park';
 import {planWalk, sampleWalk, type WalkRoute} from '../game/navigation';
 import {HOME_WALK_SPEED} from './home';
 import {CLOSE_CONTACT_IDS, contactProfile, isCloseContactId, residentialHomeOccupied, type CloseContactId} from './closeContacts125';
@@ -187,7 +188,7 @@ export function townPose(s:TownState,id:CloseContactId,at=gameMinutes(s.clock)){
   if(seat){
    const blend=Math.max(0,Math.min(1,at-settleAt,leave-at));
    pose={...stay(seat.approach.x+(seat.x-seat.approach.x)*blend,seat.approach.z+(seat.z-seat.approach.z)*blend,seat.yaw),
-    seated:blend,seatTop:v.destination==='coffeehouse'?COFFEEHOUSE_SEAT_TOP:v.destination==='pub'?PUB_SEAT_TOP:.56};
+    seated:blend,seatTop:v.destination==='coffeehouse'?COFFEEHOUSE_SEAT_TOP:v.destination==='pub'?PUB_SEAT_TOP:v.destination==='park'?PARK_BENCH_TOP:.56};
   }else if(end)pose=walk(end,duration(end),duration(end));
   else pose=stay(0,0);
  }
@@ -217,7 +218,7 @@ function allocate(s:TownState,ids:readonly CloseContactId[],place:TownDestinatio
   const start=at+index*2;
   const end=start+r.full+(place==='market'?24:place==='district'?10:29)+seed%17;
   if(end-r.street>at-minute+close||end>(Math.floor(at/1440)*1440+(id==='alinaMom'?1220:id==='yura'?1290:1370))||
-   npcWorkOverlaps(id,at,end))return false;
+   npcWorkOverlaps(id,at,end)||s.pubPlan?.contacts.includes(id)&&s.pubPlan.expiresAt>at&&end>s.pubPlan.startAt-30)return false;
   changes.push({destination:place,start,end,...(seat?{seat}:{}),...(party!==undefined?{party,with:ids.find(other=>other!==id)}:{}),
    ...(place==='cafe'?{cafeMeal:id==='alisa'?'cafeBruschetta':id==='ksyusha'?'caesar':'cafeRisotto'}:{}) as Partial<TownVisit>,
    ...(place==='pub'?{pubDrink:id==='yura'?'zero':id==='kuzya'?'helles':'paleAle',...(seed%2===0?{pubMeal:'fries'}:{})}:{}) as Partial<TownVisit>,
@@ -242,11 +243,18 @@ export function advanceTown(s:TownState,at=Math.floor(gameMinutes(s.clock))){
   const cancelling=new Set<number>();
   for(const id of CLOSE_CONTACT_IDS){
    const v=t.visits[id];if(!v)continue;
-   if(townCommitment(s,id,minute)||npcWorkAt(id,minute)||v.seat&&seatBlocked(s,v.destination,v.seat.table,v.seat.index)){
-    if(v.party!==undefined)cancelling.add(v.party);
-    delete t.visits[id];
-   }else if(minute>=v.end){
+   // A future reservation shortens leisure only while there is time to finish
+   // the normal route, rise from the seat and reach home before its priority window.
+   const plan=s.pubPlan,cutoff=plan?.contacts.includes(id)&&plan.expiresAt>minute?plan.startAt-30:undefined;
+   if(cutoff!==undefined&&minute<cutoff&&cutoff<v.end){
+    const r=pathFor(id,v);
+    if(r&&leavingAt(r,{...v,end:cutoff})>=Math.max(minute+2,seatedAt(r,v)+2))v.end=cutoff;
+   }
+   if(minute>=v.end){
     t.history[id]=[...(t.history[id]??[]),{destination:v.destination,at:v.end,...(v.with?{with:v.with}:{})}].slice(-5);
+    delete t.visits[id];
+   }else if(townCommitment(s,id,minute)||npcWorkAt(id,minute)||v.seat&&seatBlocked(s,v.destination,v.seat.table,v.seat.index)){
+    if(v.party!==undefined)cancelling.add(v.party);
     delete t.visits[id];
    }
   }

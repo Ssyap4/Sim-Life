@@ -288,3 +288,28 @@ test('short shared walks keep close to a real leisure route without mutating NPC
  s.characters.vlad.x+=10;assert.equal(townWalkRoute(s,id,'vlad'),undefined);
  s.world.places.vlad='home';assert.equal(townWalkRoute(s,id,'vlad'),undefined);
 });
+
+
+test('advance notice of a player meeting lets a seated contact leave along the normal route',()=>{
+ const s=until((q,at)=>CLOSE_CONTACT_IDS.some(id=>townPose(q,id,at)?.place==='coffeehouse'&&townPose(q,id,at)?.pose.seated===1));
+ const id=CLOSE_CONTACT_IDS.find(id=>townPose(s,id)?.place==='coffeehouse'&&townPose(s,id)?.pose.seated===1)!;
+ const at=s.townLife!.minute,v=s.townLife!.visits[id]!,oldEnd=v.end,cutoff=oldEnd-5;
+ assert.ok(cutoff>at+5);
+ const before=townPose(s,id,at+1);
+ s.pubPlan={host:'vlad',contacts:[id],place:'coffeehouse',startAt:cutoff+30,expiresAt:cutoff+60};
+ advance(s,at+1);
+ assert.equal(s.townLife!.visits[id]?.end,cutoff);
+ assert.deepEqual(townPose(s,id,at+1),before);
+ let rose=false,walked=false,street=false;
+ for(let t=at+1;t<cutoff;t++){
+  advance(s,t);
+  const p=townPose(s,id,t);assert.ok(p);
+  if(p.place==='coffeehouse'&&p.pose.seated<1)rose=true;
+  if(p.place==='coffeehouse'&&p.pose.moving)walked=true;
+  if(p.place==='district')street=true;
+ }
+ assert.ok(rose&&walked&&street);
+ advance(s,cutoff);assert.equal(s.townLife!.visits[id],undefined);
+ assert.ok(s.townLife!.history[id]?.some(h=>h.at===cutoff&&h.destination==='coffeehouse'));
+ assert.equal(townPose(s,id),undefined);
+});

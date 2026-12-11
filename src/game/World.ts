@@ -95,7 +95,7 @@ import { GAME_BY_ID } from '../shared/computerGames';
 import { tennisPlayer,tennisBall } from '../shared/tableTennis';
 import { badmintonPlayer,badmintonShuttle } from '../shared/badminton';
 import {DOG_AGILITY,isDogAgility,agilityPath} from '../shared/dogAgility';
-import { PICNIC_SECONDS,isCampRecipe,isParkDogAction } from '../shared/park';
+import { PICNIC_SECONDS,isCampRecipe,isParkDogAction,PARK_BENCH_TOP } from '../shared/park';
 import { isLeisureAction } from '../shared/leisure';
 import {floatBob,poolSwimFrame,poolEntryFrame,POOL_ENTRY_SECONDS,POOL_MOUNT_SECONDS} from '../shared/oasisPool';
 import { picnicPortions } from '../shared/picnic';
@@ -3330,7 +3330,7 @@ export class World {
       return;
     }
     const cafe = station.action.kind === 'dine';
-    if(this.place==='park'&&station.action.kind==='rest'){actor.setSpaSeat(approachFor(station,role).x,station.center.z+.12,.56,0);return;}
+    if(this.place==='park'&&station.action.kind==='rest'){actor.setSpaSeat(approachFor(station,role).x,station.center.z+.12,PARK_BENCH_TOP,0);return;}
     actor.setFurniturePose('sit', new THREE.Vector3(approachFor(station, role).x,
       role === 'vlad' ? -.24 : -.19, station.center.z + (cafe ? .51 : .12)), cafe ? Math.PI : 0);
   }
