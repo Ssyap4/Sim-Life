@@ -2,7 +2,7 @@ import type {GameState} from './protocol';
 import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {residentialPlan,residentialPlace,residentialSpawn,type ResidentialPlan} from './residentialHomes';
-import {findRoute,sampleWalk,type WalkRoute} from '../game/navigation';
+import {findRoute,sampleWalk,segmentIsClear,type WalkRoute} from '../game/navigation';
 
 type RoutineKind='sleep'|'work'|'away'|'meal'|'studio'|'rest'|'yard';
 type Step={minute:number;kind:RoutineKind;socket?:string};
@@ -57,6 +57,15 @@ export function residentialVisitDenial(state:GameState,role:'vlad'|'alina',id:Cl
  if([...(visits?.items??[]),visits?.outing,visits?.secondOuting,...(state.pub?.guests??[])].some(v=>v?.contact===id))return 'Хозяин сейчас на другой встрече';
  const status=residentialOwnerStatus(state,id);
  return status.presence==='home'?undefined:status.label+' · зайди позже';
+}
+export function residentialTalkReady(state:GameState,role:'vlad'|'alina',id:CloseContactId){
+ const place=residentialPlace(id),actor=state.characters[role];
+ if(state.world.places[role]!==place||actor.pose==='sleep'||actor.pose==='work'||state.activeShifts[role]||state.careers.residents[role].shift)return false;
+ const status=residentialOwnerStatus(state,id),pose=residentialOwnerPose(state,id);
+ if(!pose||pose.moving||Math.hypot(actor.x-pose.x,actor.z-pose.z)>1.65)return false;
+ const plan=residentialPlan(place),socket=plan.sockets.find(s=>s.id===status.step.socket);
+ if(!socket||socket.action.includes('sit')&&pose.seated<.99)return false;
+ return segmentIsClear(actor,socket.approach,plan.obstacles,plan.floor);
 }
 export function residentialOwnerLabel(state:State,id:CloseContactId){return contactProfile(id).name+' · '+residentialOwnerStatus(state,id).label;}
 type Socket=ResidentialPlan['sockets'][number];

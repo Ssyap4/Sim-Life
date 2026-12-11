@@ -12,6 +12,9 @@ on:
       - 'src/shared/pubService129.ts'
       - 'src/shared/socialPlans130.ts'
       - 'src/shared/contactInvitations128.ts'
+      - 'src/shared/contactPhone125.ts'
+      - 'src/contactPhoneUI.ts'
+      - 'server/server.ts'
       - 'src/game/NeighborhoodArt.ts'
       - 'src/game/World.ts'
       - 'src/locationUI.ts'
@@ -35,7 +38,7 @@ jobs:
       - run: npm run check
       - run: |
           set -o pipefail
-          node --import tsx --test server/tests/residential-134.test.ts server/tests/neighborhood-018.test.ts server/tests/street-life-132.test.ts server/tests/townscape-131.test.ts server/tests/locations.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-outings-125.test.ts server/tests/contact-invitations-128.test.ts 2>&1 | tee /tmp/residential-tests.log
+          node --import tsx --test server/tests/residential-134.test.ts server/tests/neighborhood-018.test.ts server/tests/street-life-132.test.ts server/tests/townscape-131.test.ts server/tests/locations.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-outings-125.test.ts server/tests/contact-invitations-128.test.ts server/tests/contact-phone-125.test.ts server/tests/contact-context-128.test.ts server/tests/contact-followups-128.test.ts 2>&1 | tee /tmp/residential-tests.log
       - uses: actions/upload-artifact@v4
         if: always()
         with:

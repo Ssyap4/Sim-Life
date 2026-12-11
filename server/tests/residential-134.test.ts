@@ -5,6 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import * as THREE from 'three';
 import {CLOSE_CONTACT_IDS,residentialHomeOccupied} from '../../src/shared/closeContacts125';
+import {applyContactExchange,topicsForContact} from '../../src/shared/contactPhone125';
 import {applyGuestVisit} from '../../src/shared/guestVisits125';
 import {outingCanInvite} from '../../src/shared/guestOutings125';
 import {pubPlanBusy} from '../../src/shared/socialPlans130';
@@ -16,7 +17,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
-import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial} from '../../src/shared/residentialLife134';
+import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 const roles=['vlad','alina'] as const;
@@ -177,6 +178,29 @@ test('normal visits require an available owner and a reached gate, keep the host
  assert.equal(residentialOwnerStatus(next,id).presence,'asleep');
  assert.equal(residentialOwnerPose(next,id),null);
  assert.ok(validWorld(next.world));
+});
+
+test('personal conversations at a residential home require proximity and cannot be farmed',()=>{
+ const s=initialState(),id='alisa',p=residentialPlace(id),plan=residentialPlan(p);
+ s.clock.minute=16*60+20;s.world.places.alina=p;
+ const topic=topicsForContact(id,'visit')[0].id,cmd={type:'contact_exchange',contact:id,channel:'visit',topic};
+ Object.assign(s.characters.alina,residentialSpawn(p,'alina'),{pose:'idle',social:40,fun:40});
+ assert.equal(residentialTalkReady(s,'alina',id),false);
+ assert.equal(applyContactExchange(s,'alina',cmd,false,false,true).ok,false);
+ Object.assign(s.characters.alina,plan.sockets.find(s=>s.id==='sofa-1')!.approach);
+ assert.equal(residentialTalkReady(s,'alina',id),true);
+ assert.equal(applyContactExchange(s,'alina',cmd).ok,false);
+ const first=applyContactExchange(s,'alina',cmd,false,false,true);assert.ok(first.ok);
+ assert.equal(first.state.characters.alina.social,44);
+ assert.equal(first.state.characters.alina.fun,42);
+ first.state.clock.minute++;
+ const second=applyContactExchange(first.state,'alina',{...cmd,topic:topicsForContact(id,'visit')[1].id},false,false,true);assert.ok(second.ok);
+ assert.equal(second.state.characters.alina.social,44);
+ assert.equal(second.state.characters.alina.fun,42);
+ assert.equal(second.state.contactMailbox?.items.alina.length,2);
+ assert.equal(second.state.closeContacts?.bonds[id].alina.closeness,first.state.closeContacts?.bonds[id].alina.closeness);
+ second.state.world.places.alina='district';
+ assert.equal(applyContactExchange(second.state,'alina',cmd,false,false,true).ok,false);
 });
 
 test('owner routines are individualized, follow reachable routes and use actual seat surfaces',()=>{

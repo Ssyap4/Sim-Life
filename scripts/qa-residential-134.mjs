@@ -7,6 +7,7 @@ import {setTimeout as delay} from 'node:timers/promises';
 import WebSocket from 'ws';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
+import {openPhoneApp} from './qa-phone-navigation.mjs';
 import {stationById,approachFor} from '../src/shared/locations.ts';
 import {RESIDENTIAL_LOTS,RESIDENTIAL_EXIT,residentialGate,residentialPlan,residentialPlace} from '../src/shared/residentialHomes.ts';
 import {openServerFiles} from '../server/storage.ts';
@@ -22,10 +23,11 @@ const frameMode=process.env.RES_FRAMES??'full',errors=[],metrics={},checks=[];
 async function run(contact,n){
   const dir=mkdtempSync(join(tmpdir(),'residential-134-'));let server,page,peer;
   const place=residentialPlace(contact),gate=residentialGate(contact);
+  const ownerMinute=contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
   try{
     console.log('Starting',contact);
     const state=initialState();
-    state.money=100000;state.autonomy={vlad:'off',alina:'off'};state.clock=clockAt(720);
+    state.money=100000;state.autonomy={vlad:'off',alina:'off'};state.clock=clockAt(ownerMinute);
     state.world.places.vlad='district';
     const approach=approachFor(stationById('district',gate),'vlad');
     Object.assign(state.characters.vlad,approach,{pose:'idle'});
@@ -125,13 +127,30 @@ async function run(contact,n){
     for(const view of frameMode==='full'?['living','kitchen','dining','bedroom','bath','studio','yard','yard-detail','hall']:['living','studio','yard'])await frame(view,view);
     await frame('evening','living',1115);
     await frame('night','plan',1320);
-    const ownerMinute=contact==='alinaMom'?1200:contact==='vityok'?1350:contact==='yura'?1270:contact==='vanya'?1320:contact==='kuzya'?1290:contact==='alisa'?1320:1240;
     await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},ownerMinute);
     await until('owner model seated',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.pose?.seated===1&&p.actors?.some(a=>a.loaded&&a.visible&&a.seated===1);});
     await frame('owner-living','living',1115);
     await canvas.evaluate(el=>{el.dataset.residentialOwnerMinute='120';});
     await until('host stays while visitor is present',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.actors?.some(a=>a.loaded&&a.visible);});
     await canvas.evaluate(el=>{delete el.dataset.residentialOwnerMinute;});
+    // Real client walks to the owner, opens the existing phone and speaks in person.
+    const near=plan.sockets.find(s=>s.id==='sofa-1').approach;
+    await page.evaluate(p=>window.__resSocket.send(JSON.stringify({type:'walk',place:document.querySelector('#app').dataset.place,...p})),near);
+    await until('visitor reaches owner',([x,z])=>window.__resPackets.some(p=>p.type==='snapshot'&&Math.hypot(p.state.characters.vlad.x-x,p.state.characters.vlad.z-z)<.03),[near.x,near.z]);
+    await delay(1200);
+    await page.locator('#phone-btn').evaluate(b=>b.click());
+    await page.locator('[data-phone-search]').fill('контакты');
+    await openPhoneApp(page,'contacts','click');
+    await page.locator('[data-contact-id="'+contact+'"]').click();
+    await page.locator('[data-contact-channel=visit]').click();
+    const topic=page.locator('[data-contact-topic]').first();
+    await topic.scrollIntoViewIfNeeded();
+    await topic.click();
+    await until('personal reply recorded',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.some(e=>e.contact===id&&e.channel==='visit')),contact);
+    await page.locator('.contact-bubble.theirs').last().scrollIntoViewIfNeeded();
+    await page.screenshot({path:join(out,contact+'-owner-talk.jpg'),type:'jpeg',quality:81});
+    await page.locator('#phone-btn').evaluate(b=>b.click());
+
     const repeat=[];
     if(peer){
       assert.ok(packets.some(p=>p.type==='snapshot'&&p.state.world.places.vlad===place&&p.state.world.places.alina==='home'));
