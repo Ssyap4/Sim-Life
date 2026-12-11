@@ -1,4 +1,5 @@
 import type {CloseContactId} from './closeContacts125';
+import {npcStoryFollowups} from './npcWorkStories135';
 
 type Branch=readonly [answer:string,reply:string];
 type Branches=readonly [Branch,Branch,Branch];
@@ -46,4 +47,4 @@ const FOLLOWUPS:Record<CloseContactId,Record<string,Branches>>={
   gratitude:b(['Мне с тобой легко общаться','Мне тоже. Здорово, когда не нужно ничего изображать.'],['Давай чаще находить время на встречи','Когда получится, без обязательств и спешки.'],['Спасибо за этот вечер','И тебе спасибо, было очень приятно посидеть.'])
  }
 };
-export function outgoingFollowups(contact:CloseContactId,topic:string):Branches|undefined{return Object.hasOwn(FOLLOWUPS[contact],topic)?FOLLOWUPS[contact][topic]:undefined;}
+export function outgoingFollowups(contact:CloseContactId,topic:string):Branches|undefined{return Object.hasOwn(FOLLOWUPS[contact],topic)?FOLLOWUPS[contact][topic]:npcStoryFollowups(contact,topic);}

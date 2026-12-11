@@ -297,16 +297,17 @@ test('owner routines are individualized, follow reachable routes and use actual 
      const times=residentialDaySteps(id,day).map(p=>p.minute);
      assert.equal(times[0],0);
      assert.ok(times.every((n,i)=>i===0||n>times[i-1]));
-     for(const minute of times){
-       const at=base+minute+20,st=residentialRoutine(id,at);
+     for(const [index,minute] of times.entries()){
+       const span=(times[index+1]??1440)-minute,sample=Math.min(20,span-.25);
+       const at=base+minute+sample,st=residentialRoutine(id,at);
        const pose=residentialOwnerPose(s,id,at);
        if(st.presence!=='home'){assert.equal(pose,null);continue;}
        const socket=plan.sockets.find(p=>p.id===st.step.socket)!;
        assert.ok(socket,id+' '+st.step.socket);
        assert.ok(pose,id+' '+st.step.socket+' has route');
-       assert.equal(pose.seated,socket.action.includes('sit')?1:0);
+       assert.equal(pose.seated,socket.action.includes('sit')?1:0,id+' day '+day+' minute '+minute+' socket '+socket.id);
        assert.equal(pose.seatTop,socket.position.y);
-       for(let elapsed=0;elapsed<20;elapsed+=.25){
+       for(let elapsed=0;elapsed<sample;elapsed+=.25){
          const frame=residentialOwnerPose(s,id,base+minute+elapsed);
          assert.ok(frame,id+' routine pose '+minute+'+'+elapsed);
          if(frame.moving)assert.ok(pointIsClear(frame,plan.obstacles,plan.floor),id+' unobstructed owner route');

@@ -4,7 +4,7 @@ import type {CloseContactId} from './closeContacts125';
 // Pure clock-derived baseline: identical on reconnect, reload and both clients.
 export type NpcJob='drone'|'sberEngineer'|'sberManager'|'sberSupport'|'renovation'|'kitchenHelper'|'detailing'|'resale'|'cafeAdmin'|'barista'|'beautyGig'|'kb'|'bristol'|'winlab'|'cleaning'|'petSitting'|'jobSearch';
 export const NPC_JOBS:Record<NpcJob,string>={
- drone:'Разработка и тестирование дронов',sberEngineer:'Инженер Сбербанка',sberManager:'Менеджер Сбербанка',sberSupport:'Оператор поддержки Сбербанка',
+ drone:'Ведущий специалист · разработка, тестирование и обучение управлению дронами',sberEngineer:'Инженер Сбербанка',sberManager:'Менеджер Сбербанка',sberSupport:'Оператор поддержки Сбербанка',
  renovation:'Ремонт квартир и домов',kitchenHelper:'Помощник повара',detailing:'Администратор детейлинг-центра',resale:'Перепродажа вещей',
  cafeAdmin:'Администратор кафе',barista:'Бариста',beautyGig:'Подработка в салоне красоты',kb:'Красное и Белое',bristol:'Бристоль',winlab:'ВинЛаб',cleaning:'Клининг',petSitting:'Зооняня',jobSearch:'Поиск работы',
 };

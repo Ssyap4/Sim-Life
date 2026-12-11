@@ -1,4 +1,6 @@
 import {guestAwayFromSeat} from './guestVisits125';
+import {npcStory,npcWorkStoryTopics} from './npcWorkStories135';
+import {NPC_PERSONAL_TOPICS} from './npcPersonalTopics135';
 import {residentialTalkReady} from './residentialLife134';
 import {groupParty,groupTopic,outingGroupParty} from './contactGroup128';
 import {contextTopics,isContextTopic} from './contactContext128';
@@ -184,7 +186,7 @@ export const VISIT_TOPICS:Record<CloseContactId,readonly Topic[]>={
  topic("cozy_meal","Обсудить уютный ужин","Мне нравится, когда можно спокойно поесть и поговорить.","Не обязательно устраивать праздник, чтобы вечер был хорошим.","Простой домашний стол иногда самый душевный."),
  topic("small_joy","Вспомнить приятные моменты дня","Иногда одна хорошая мелочь меняет весь день.","Давай вспомним, над чем сегодня улыбнулись.","Хочется замечать такие моменты чаще.")]
 };
-export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id];}
+export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return [...(channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id]),...NPC_PERSONAL_TOPICS[id]];}
 
 export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
 export type ContactMailbox={nextId:number;items:Record<CharacterId,ContactExchange[]>};
@@ -208,7 +210,7 @@ export function validContactMailbox(v:unknown):v is ContactMailbox{
  return (['vlad','alina'] as const).every(role=>{
   let prev=0;const items=s.items[role];
   return Array.isArray(items)&&items.length<=CONTACT_HISTORY_LIMIT&&items.every(e=>{
-   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||(!groupTopic(e.topic)&&!isContextTopic(e.topic)&&!retiredContactTopic(e.contact,e.channel,e.topic)&&!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic))||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
+   if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call','visit'].includes(e.channel)||(!groupTopic(e.topic)&&!isContextTopic(e.topic)&&!npcStory(e.contact,e.topic)&&!retiredContactTopic(e.contact,e.channel,e.topic)&&!topicsForContact(e.contact,e.channel).some(t=>t.id===e.topic))||typeof e.question!=='string'||e.question.length>300||typeof e.reply!=='string'||e.reply.length>500)return false;
    if(groupTopic(e.topic)){if(e.channel!=='visit'||!e.group||!isCloseContactId(e.group.other)||e.group.other===e.contact||typeof e.group.reply!=='string'||e.group.reply.length>500||e.followup!==undefined)return false;}else if(e.group!==undefined)return false;
    if(e.followup!==undefined){const f=e.followup;if(!f||typeof f!=='object'||!outgoingFollowups(e.contact,e.topic)||![0,1,2].includes(f.choice)||typeof f.question!=='string'||f.question.length>300||typeof f.reply!=='string'||f.reply.length>500)return false;}
    prev=e.id;ids.add(e.id);return true;
@@ -228,7 +230,7 @@ function replyFor(s:GameState,id:CloseContactId,t:Topic,index:number,role:Charac
 export function pendingOutgoingFollowup(s:GameState,role:CharacterId,id:CloseContactId,channel:ContactConversationChannel){
  const latest=contactHistory(s,role,id).filter(e=>e.channel===channel).at(-1);
  if(!latest||latest.followup||!outgoingFollowups(id,latest.topic))return undefined;
- if(channel==='visit'){
+ if(channel==='visit'&&!residentialTalkReady(s,role,id)){
   const at=gameMinutes(s.clock),v=s.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&at>=v.arriveAt+1&&at<v.endAt&&!v.overnight),o=guestOuting(s);
   const start=o?.contact===id&&o.role===role&&o.phase==='meeting'&&outingHostSeated(s,role,id)?o.arriveAt:v?.firstArrival??v?.arriveAt;
   if(start===undefined||latest.at<start)return undefined;
@@ -257,7 +259,7 @@ function applyGroupTalk(source:GameState,role:CharacterId,c:Record<string,unknow
 export function applyContactExchange(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,confirmedOutingSeat=false,confirmedResidential=false){
  if(c.type==='contact_group_talk')return applyGroupTalk(source,role,c,confirmedGuestSeat);
  if((c.type!=='contact_exchange'&&c.type!=='contact_exchange_continue')||!isCloseContactId(c.contact)||!(c.channel==='sms'||c.channel==='call'||c.channel==='visit'))return {ok:false as const,reason:'Неизвестный контакт или способ общения'};
- const id=c.contact,channel=c.channel,context=isContextTopic(c.topic)?contextTopics(source,role,id).find(x=>x.id===c.topic):undefined,t=context??topicsForContact(id,channel).find(x=>x.id===c.topic);
+ const id=c.contact,channel=c.channel,context=isContextTopic(c.topic)?contextTopics(source,role,id).find(x=>x.id===c.topic):npcStory(id,c.topic)?npcWorkStoryTopics(source,id).find(x=>x.id===c.topic):undefined,t=context??topicsForContact(id,channel).find(x=>x.id===c.topic);
  const atVisit=source.guestVisits?.items.find(v=>v.contact===id&&v.phase==='visiting'&&gameMinutes(source.clock)>=v.arriveAt+1&&gameMinutes(source.clock)<v.endAt&&!guestAwayFromSeat(v,gameMinutes(source.clock))&&!v.overnight&&(!v.dogMeet||gameMinutes(source.clock)>=v.dogMeet.endAt)&&(!v.dogFeed||gameMinutes(source.clock)>=v.dogFeed.endAt)&&(!v.dogBath||gameMinutes(source.clock)>=v.dogBath.endAt));
  const outing=confirmedOutingSeat&&outingHostSeated(source,role,id)?guestOuting(source):undefined;
  const residential=confirmedResidential&&residentialTalkReady(source,role,id);

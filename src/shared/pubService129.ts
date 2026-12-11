@@ -4,6 +4,7 @@ import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND} from './life';
 import {contactProfile,residentialHomeOccupied,isCloseContactId,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {groupTopic} from './contactGroup128';
 import {CONTACT_TOPICS,VISIT_TOPICS} from './contactPhone125';
+import {NPC_PERSONAL_TOPICS} from './npcPersonalTopics135';
 import {CAFE_TALK_TOPICS} from './socialLife';
 import {creditBond} from './relationshipBond';
 import {placeObstacles,spawn} from './locations';
@@ -160,7 +161,7 @@ export function pubGuestOrderDenial(s:GameState,role:CharacterId,id:CloseContact
  if(s.money<d.price)return 'Недостаточно денег';
 }
 
-export function pubFriendTopics(id:CloseContactId){return [...CONTACT_TOPICS[id].map(t=>({...t,id:'phone:'+t.id})),...VISIT_TOPICS[id].filter(t=>t.id!=='welcome').map(t=>({...t,id:'visit:'+t.id}))];}
+export function pubFriendTopics(id:CloseContactId){return [...CONTACT_TOPICS[id].map(t=>({...t,id:'phone:'+t.id})),...VISIT_TOPICS[id].filter(t=>t.id!=='welcome').map(t=>({...t,id:'visit:'+t.id})),...NPC_PERSONAL_TOPICS[id].map(t=>({...t,id:'visit:'+t.id}))];}
 export function pubExtendDenial(s:GameState,role:CharacterId,id:CloseContactId){const v=pubSeated(s,role),g=s.pub?.guests?.find(g=>g.contact===id&&g.host===role),at=gameMinutes(s.clock);if(!v||!g||g.table!==v.table||g.leaving||at<g.arriveAt+1||at>=g.endAt)return 'Друг пока не за столом';if((g.extended??0)>=90)return 'Встреча уже продлена на 90 минут';if(g.endAt+30>(Math.floor(at/1440)+1)*1440)return 'Скоро закрытие';}
 export const pubPairTopic=(id:unknown)=>CAFE_TALK_TOPICS.find(t=>t.id===id);
 export function pubPairAt(s:GameState,table:PubTableId){return roles.every(r=>pubSeated(s,r)?.table===table);}

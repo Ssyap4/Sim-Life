@@ -32,6 +32,7 @@ import {formatRub} from './shared/economy';
 import {contactProfile,initialCloseContacts,contactBondLabel,contactMemoryLabel,type CloseContactId} from './shared/closeContacts125';
 import {GROUP_TOPICS,groupParty,outingGroupParty} from './shared/contactGroup128';
 import {contextTopics} from './shared/contactContext128';
+import {npcWorkStoryTopics} from './shared/npcWorkStories135';
 import {outgoingFollowups} from './shared/contactFollowups128';
 import {topicsForContact,contactHistory,pendingOutgoingFollowup,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
@@ -220,6 +221,10 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const share=document.createElement('details');share.className='contact-context-topics';share.append(el('summary',bond.memories?.length?'Рассказать о дне или вспомнить встречу':'Рассказать о своём дне'));
    for(const topic of contextTopics(s,role,id)){const option=button(topic.question,()=>send({type:'contact_exchange',contact:id,channel,topic:topic.id,contextKey:topic.key}));option.dataset.contextTopic=topic.id;option.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));share.append(option);}
    panel.append(share);
+   const workTopics=npcWorkStoryTopics(s,id);
+   if(workTopics.length){const workCard=el('details','','contact-reply-card');workCard.append(el('summary','Новости работы · '+workTopics.length));
+    for(const t of workTopics){const option=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id,contextKey:t.key}));option.dataset.npcWorkTopic=t.id;option.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));workCard.append(option);}
+    panel.append(workCard);}
    panel.append(el('h4','О чём поговорим?'));
    const options=el('div','','contact-topics');
    for(const t of topicsForContact(id,channel)){const b=button(t.question,()=>send({type:'contact_exchange',contact:id,channel,topic:t.id}));b.disabled=channel==='visit'&&!meeting&&(!canVisit||!!visit&&guestAwayFromSeat(visit,gameMinutes(s.clock)));b.dataset.contactTopic=t.id;options.append(b);}
