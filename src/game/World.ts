@@ -1008,8 +1008,12 @@ export class World {
     if(!seat)return;
     const points=[seat.position],other=role==='vlad'?'alina':'vlad',partner=residentialSeatAt(this.household,other);
     if(partner?.room===seat.room&&this.actors[other].root.visible)points.push(partner.position);
-    const owner=residentialOwnerPose(this.household,plan.contact),status=residentialOwnerStatus(this.household,plan.contact),host=plan.sockets.find(s=>s.id===status.step.socket);
-    if(owner&&host?.room===seat.room&&!owner.moving)points.push({x:owner.x,y:0,z:owner.z});
+    // The host's reserved destination is stable while their visual walk catches up
+    // to the server clock. Frame that seat, not a stale sampled position.
+    const gathering=residentialGathering(this.household,plan.contact);
+    const status=residentialOwnerStatus(this.household,plan.contact,this.neighborMinute);
+    const host=plan.sockets.find(s=>s.id===(gathering?.to??status.step.socket));
+    if(host?.room===seat.room&&host.action.includes('sit'))points.push(host.position);
     const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x)),minZ=Math.min(...points.map(p=>p.z)),maxZ=Math.max(...points.map(p=>p.z));
     const target=new THREE.Vector3((minX+maxX)/2,.81,(minZ+maxZ)/2);
     const span=Math.hypot(maxX-minX,maxZ-minZ),halfWidth=Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.35,this.camera.aspect);
@@ -1047,9 +1051,11 @@ export class World {
   }
   focusResidentialCompany():boolean{
     const contact=residentialContact(this.place),tv=contact&&this.household&&residentialTv(this.household,contact);
-    const frame=(tv?this.residentialTelevisionFrame(this.localRole):undefined)??this.residentialCompanyFrame(this.localRole);if(!frame)return false;
+    if(!contact||!this.household||!residentialSeatAt(this.household,this.localRole))return false;
     this.setFollowPlayer(false);this.inspected=null;this.followSubject=null;this.followingPair=false;this.neighborhoodView=false;this.manualCameraHeight=false;this.updateViewLens();
-    this.controls.minDistance=2.1;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;this.cameraMove=frame;this.setActivityFocus(true);return true;
+    const frame=(tv?this.residentialTelevisionFrame(this.localRole):undefined)??this.residentialCompanyFrame(this.localRole);if(!frame)return false;
+    this.controls.minDistance=2.1;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;
+    this.cameraMove=null;this.controls.target.copy(frame.target);this.camera.position.copy(frame.position);this.camera.lookAt(frame.target);this.controls.update();this.setActivityFocus(true);return true;
   }
   focusSoloLounge():boolean{
     if(this.place!=='home'||this.homeTasks.get(this.localRole)?.station!=='yardTable')return false;

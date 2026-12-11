@@ -232,7 +232,7 @@ async function run(contact,n){
       const host=plan.sockets.find(s=>s.id===(room==='kitchen'?'dining-1':'terrace-1'));assert.ok(host);
       await until('host joins '+room,({id,host})=>{const el=document.querySelector('#game-canvas'),qa=JSON.parse(el.dataset.residentialOwnerQA||'null'),s=window.__resPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return qa?.pose?.seated===1&&Math.hypot(qa.pose.x-host.position.x,qa.pose.z-host.position.z)<.1&&s?.world.residentialGatherings?.[id]?.to===host.id;},{id:contact,host});
       await page.locator('[data-focus-shared]').click();
-      await until('actual company camera settles',({seat,host})=>{const el=document.querySelector('#game-canvas'),v=JSON.parse(el.dataset.residentialCamera||'null');return v&&!v.moving&&Math.hypot(v.target[0]-(seat.position.x+host.position.x)/2,v.target[2]-(seat.position.z+host.position.z)/2)<.18;},{seat,host},15000);
+      try{await until('actual company camera settles',({seat,host})=>{const el=document.querySelector('#game-canvas'),v=JSON.parse(el.dataset.residentialCamera||'null');return v&&!v.moving&&Math.hypot(v.target[0]-(seat.position.x+host.position.x)/2,v.target[2]-(seat.position.z+host.position.z)/2)<.18;},{seat,host},15000);}catch(e){console.error('Company camera mismatch',room,seat.position,host.position,await canvas.evaluate(el=>el.dataset.residentialCamera));await page.screenshot({path:join(out,contact+'-camera-failure-'+room+'.jpg'),type:'jpeg',quality:81});throw e;}
       const view=await canvas.evaluate(el=>JSON.parse(el.dataset.residentialCamera));
       await page.screenshot({path:join(out,contact+'-visitor-'+room+'.jpg'),type:'jpeg',quality:81});
       if(room==='yard')assert.ok(view.eye[2]>plan.front+.35,'Terrace camera stays outside the house');
