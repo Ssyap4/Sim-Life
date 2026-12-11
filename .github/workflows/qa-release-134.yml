@@ -2,7 +2,7 @@ name: Stage 134 release regression
 on:
   push:
     branches: [feat/residential-homes-134]
-    paths: ['.github/workflows/qa-release-134.yml']
+    paths: ['.github/workflows/qa-release-134.yml','src/game/World.ts']
   workflow_dispatch:
 permissions:
   contents: read

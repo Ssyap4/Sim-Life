@@ -232,6 +232,10 @@ async function run(contact,n){
       const host=plan.sockets.find(s=>s.id===(room==='kitchen'?'dining-1':'terrace-1'));assert.ok(host);
       await until('host joins '+room,({id,host})=>{const el=document.querySelector('#game-canvas'),qa=JSON.parse(el.dataset.residentialOwnerQA||'null'),s=window.__resPackets.filter(p=>p.type==='snapshot').at(-1)?.state;return qa?.pose?.seated===1&&Math.hypot(qa.pose.x-host.position.x,qa.pose.z-host.position.z)<.1&&s?.world.residentialGatherings?.[id]?.to===host.id;},{id:contact,host});
       await page.locator('[data-focus-shared]').click();await frame('visitor-'+room,'owner-close',1115);
+      const view=await canvas.evaluate(el=>JSON.parse(el.dataset.cameraPose));
+      if(room==='yard')assert.ok(view.eye[2]>plan.front+.35,'Terrace camera stays outside the house');
+      const cam=new THREE.PerspectiveCamera(view.fov,view.aspect,.01,view.far);cam.position.fromArray(view.eye);cam.quaternion.fromArray(view.quaternion);cam.updateMatrixWorld(true);
+      for(const s of [seat,host]){const p=new THREE.Vector3(s.position.x,.95,s.position.z).project(cam);assert.ok(Math.abs(p.x)<.88&&Math.abs(p.y)<.8,'Room guest visible in frame: '+p.toArray());}
       await page.locator('[data-social-finish]').click();await until('visitor leaves '+room,()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle');
     }
 

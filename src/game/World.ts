@@ -1014,8 +1014,22 @@ export class World {
     const target=new THREE.Vector3((minX+maxX)/2,.81,(minZ+maxZ)/2);
     const span=Math.hypot(maxX-minX,maxZ-minZ),halfWidth=Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.35,this.camera.aspect);
     const distance=Math.max(4.35,(span+.92)/(2*halfWidth)*1.25);
-    const direction=new THREE.Vector3(Math.sin(seat.yaw),seat.room==='living'?.48:.76,Math.cos(seat.yaw));
-    direction.applyAxisAngle(new THREE.Vector3(0,1,0),seat.room==='living'?.12:.35).normalize();
+    if(seat.room==='yard'){
+      // Stay outside the front wall, even when the bench faces the house.
+      const side=seat.position.x<plan.entryX?1:-1;
+      const eye=new THREE.Vector3(target.x+side*Math.max(3.2,distance*.79),target.y+2.35,Math.max(plan.front+.55,target.z-1.45));
+      return {target,position:eye};
+    }
+    if(seat.room==='kitchen'){
+      // Frame the dining table from the kitchen side, not through the hallway.
+      const side=plan.style.mirror?-1:1,axis=new THREE.Vector3(side,.70,.52).normalize();
+      const horizontal=new THREE.Vector3(axis.z,0,-axis.x).normalize();
+      const projected=points.map(p=>p.x*horizontal.x+p.z*horizontal.z),width=Math.max(...projected)-Math.min(...projected);
+      const range=Math.max(4.5,(width+1.05)/(2*halfWidth)*1.13);
+      return {target,position:target.clone().addScaledVector(axis,range)};
+    }
+    const direction=new THREE.Vector3(Math.sin(seat.yaw),.48,Math.cos(seat.yaw));
+    direction.applyAxisAngle(new THREE.Vector3(0,1,0),.12).normalize();
     return {target,position:target.clone().addScaledVector(direction,distance)};
   }
   private residentialTelevisionFrame(role:CharacterId,fov=this.camera.fov){
