@@ -52,6 +52,8 @@ export function coffeehouseItem(id:unknown):({group:'coffee'|'tea'}&Drink)|({gro
  if(Object.hasOwn(COFFEEHOUSE_TEA,id))return {group:'tea',...COFFEEHOUSE_TEA[id as keyof typeof COFFEEHOUSE_TEA]};
  if(Object.hasOwn(COFFEEHOUSE_DESSERTS,id))return {group:'dessert',...COFFEEHOUSE_DESSERTS[id as keyof typeof COFFEEHOUSE_DESSERTS]};
 }
+/** Resident leisure drinks last 120–180 real seconds at the normal game clock. NPC orders retain the original catalogue duration. */
+export function coffeehouseResidentMinutes(id:CoffeehouseItemId):number{const item=coffeehouseItem(id)!;return item.group==='dessert'?item.minutes:item.group==='tea'?90:id==='espresso'?60:75;}
 export const isCoffeehouseItem=(id:unknown):id is CoffeehouseItemId=>coffeehouseItem(id)!==undefined;
 export const isCoffeehouseBean=(id:unknown):id is CoffeehouseBeanId=>typeof id==='string'&&Object.hasOwn(COFFEEHOUSE_BEANS,id);
 export const coffeehouseOpen=(minute:number)=>Number.isInteger(minute)&&minute>=COFFEEHOUSE_HOURS.open&&minute<COFFEEHOUSE_HOURS.close;

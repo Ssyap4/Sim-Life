@@ -10,6 +10,7 @@ import type {CafeItem} from '../shared/locations';
 import {snowBallFrame} from '../shared/snowValley';
 import { buildGardenProp, disposeGardenInstances, GARDEN_SOIL_Y } from './GardenArt';
 import type { CropId, GardenWork } from '../shared/garden';
+import {venueSipFrame} from '../shared/venueDrink136';
 import {advanceActiveVisualClock,type ActiveVisualClock} from './FrameTiming';
 import {deskHandRotation} from './DeskHandPose';
 import {buildDrinkware,disposeDrinkware,glassKind,type GlassKind} from './Drinkware';
@@ -135,6 +136,8 @@ export class Actor {
     // Frame the face, forearms and held prop instead of the full standing figure.
     return new THREE.Box3(head.clone().add(new THREE.Vector3(-.39,-.72,-.39)),head.clone().add(new THREE.Vector3(.39,.32,.39)));
   }
+  private venueDrinkTime:number|undefined;
+  setVenueDrinkElapsed(seconds:number){this.venueDrinkTime=Math.max(0,seconds);}
   private glassSip=0;
   private cupSip=0;
   private glassGap=0;
@@ -149,7 +152,7 @@ export class Actor {
   private readonly heldOffset=new THREE.Vector3();
   private readonly heldMouth=new THREE.Vector3();
   private readonly heldPoint=new THREE.Vector3();
-  private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;}
+  private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;this.venueDrinkTime=undefined;}
   private resortRestDrink=false;
   private campServing?:THREE.Group;
   playPubTableMeal(plate:THREE.Vector3,dish?:RecipeId|TakeoutId){this.playActivity('eat',plate,dish,true);this.resortRestDrink=true;}
@@ -184,7 +187,7 @@ export class Actor {
   }
   private animateGlass(time:number){
     const glass=this.drinkware;if(!glass)return;
-    const phase=time%7.5,sip=THREE.MathUtils.smoothstep(phase,1.3,2.7)*(1-THREE.MathUtils.smoothstep(phase,3.8,5.25));this.glassSip=sip;
+    const phase=time%7.5,sip=this.venueDrinkTime!==undefined?venueSipFrame(this.venueDrinkTime,this.id):THREE.MathUtils.smoothstep(phase,1.3,2.7)*(1-THREE.MathUtils.smoothstep(phase,3.8,5.25));this.glassSip=sip;
     this.heldYaw.setFromAxisAngle(up,this.root.rotation.y);
     this.heldRotation.setFromAxisAngle(this.heldPoint.set(1,0,0),-.47*sip).premultiply(this.heldYaw);
     this.rig.head.localToWorld(this.heldMouth.set(.012,-.132,.158));
@@ -2267,7 +2270,7 @@ export class Actor {
       }
     }
 
-    if(this.conversationYaw!==null&&this.conversationSpeaking&&!asleep&&!this.activity&&!this.gesture&&!this.partnerGesture&&!this.carryingBook&&!this.idleGesture&&!this.needReaction&&motion<.08&&this.pose!=='work'){
+    if(this.conversationYaw!==null&&this.conversationSpeaking&&!asleep&&(!this.activity||this.venueDrinkTime!==undefined&&venueSipFrame(this.venueDrinkTime,this.id)<.12)&&!this.gesture&&!this.partnerGesture&&!this.carryingBook&&!this.idleGesture&&!this.needReaction&&motion<.08&&this.pose!=='work'){
       const wave=Math.max(0,Math.sin(t*2.8))*.09;
       leftY+=wave;leftZ+=wave*.6;
     }
@@ -2901,7 +2904,7 @@ export class Actor {
     if(this.teaCup.visible){const liquid=this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>;const recipe=this.carriedDrink??(drinking?this.diningDish as RecipeId:undefined),cold=['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(recipe??'');this.teaCup.getObjectByName('Cold glass')!.visible=cold;this.teaCup.getObjectByName('Drink handle')!.visible=!cold;this.teaCup.getObjectByName('Drink vessel')!.visible=!cold;liquid.position.y=cold?.062:.0415;liquid.material.color.setHex(drinking&&this.resortDrinkTint!==undefined?this.resortDrinkTint:recipe?HOME_DRINK_COLORS[recipe]??0x9b6332:0x9b6332);}
     if(drinking&&this.drinkware)this.animateGlass(a);
     this.cupSip=0;
-    if(drinking&&!this.drinkware){const phase=a%7,sip=THREE.MathUtils.smoothstep(phase,1.3,2.4)*(1-THREE.MathUtils.smoothstep(phase,3.8,5));this.cupSip=sip;this.bodyPosition(this.cupCenter).add(this.cupHandleOffset.set(.15,.80,.29).applyAxisAngle(up,this.root.rotation.y));const mouth=this.rig.head.localToWorld(this.cupGripDirection.set(.025,-.18,.19));this.gripCup(this.cupCenter.lerp(mouth,sip),1);}
+    if(drinking&&!this.drinkware){const phase=a%7,sip=this.venueDrinkTime!==undefined?venueSipFrame(this.venueDrinkTime,this.id):THREE.MathUtils.smoothstep(phase,1.3,2.4)*(1-THREE.MathUtils.smoothstep(phase,3.8,5));this.cupSip=sip;this.bodyPosition(this.cupCenter).add(this.cupHandleOffset.set(.15,.80,.29).applyAxisAngle(up,this.root.rotation.y));const mouth=this.rig.head.localToWorld(this.cupGripDirection.set(.025,-.18,.19));this.gripCup(this.cupCenter.lerp(mouth,sip),1);}
     if(this.teaCup.visible&&pair){
       const phase=(pair.time+(pair.leads?0:2.4))%8;
       const sip=THREE.MathUtils.smoothstep(phase,2,3.2)*(1-THREE.MathUtils.smoothstep(phase,4.2,5.5));

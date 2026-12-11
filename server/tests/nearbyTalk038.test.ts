@@ -148,3 +148,37 @@ for(const venue of ['coffeehouse','pub'] as const)test(venue+' nearby talk uses 
  for(const role of residents)for(const key of ['x','z','pose'] as const)assert.equal(after.characters[role][key],before.characters[role][key]);
  }finally{r.s.dispose();}
 });
+
+import {coffeehouseItem,coffeehouseResidentMinutes,COFFEEHOUSE_COFFEE,COFFEEHOUSE_TEA,COFFEEHOUSE_DESSERTS,type CoffeehouseItemId} from '../../src/shared/coffeehouse136';
+import {pubItem,pubResidentMinutes,PUB_BEERS,PUB_FOOD,type PubItemId} from '../../src/shared/pub129';
+import {validCoffeehouse,advanceCoffeehouse} from '../../src/shared/coffeehouseService136';
+import {validPub,advancePub} from '../../src/shared/pubService129';
+import {GAME_MINUTES_PER_REAL_SECOND} from '../../src/shared/life';
+import {venueSipFrame} from '../../src/shared/venueDrink136';
+test('resident beverages last 120–180 real seconds, food and NPC catalogue remain unchanged',()=>{
+ for(const id of [...Object.keys(COFFEEHOUSE_COFFEE),...Object.keys(COFFEEHOUSE_TEA)] as CoffeehouseItemId[]){
+  const seconds=coffeehouseResidentMinutes(id)/GAME_MINUTES_PER_REAL_SECOND;assert.ok(seconds>=120&&seconds<=180);
+  assert.ok(coffeehouseItem(id)!.minutes<coffeehouseResidentMinutes(id));
+ }
+ for(const id of Object.keys(PUB_BEERS) as PubItemId[])assert.equal(pubResidentMinutes(id)/GAME_MINUTES_PER_REAL_SECOND,180);
+ for(const id of Object.keys(COFFEEHOUSE_DESSERTS) as CoffeehouseItemId[])assert.equal(coffeehouseResidentMinutes(id),coffeehouseItem(id)!.minutes);
+ for(const id of Object.keys(PUB_FOOD) as PubItemId[])assert.equal(pubResidentMinutes(id),pubItem(id)!.minutes);
+ assert.equal(venueSipFrame(3,'vlad'),1);assert.equal(venueSipFrame(3,'alina'),0);
+ assert.equal(venueSipFrame(12,'vlad'),0);
+ for(const role of residents){let sipping=0;for(let i=0;i<1800;i++)if(venueSipFrame(i/10,role)>.1)sipping++;assert.ok(sipping>100&&sipping<450);}
+});
+for(const venue of ['coffeehouse','pub'] as const)test(venue+' long drinks survive save validation and only finish after their full duration',()=>{
+ let s=fixture();s.clock.minute=900;s.money=100000;
+ const coffee=venue==='coffeehouse',table=coffee?'coffeehouse-company':'pub-pair-left',item=coffee?'cappuccino':'zero';
+ const send=(c:Record<string,unknown>)=>{const r=applyWorld(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;};
+ s.world.places.vlad=venue;Object.assign(s.characters.vlad,coffee?coffeehouseResidentSeat('coffeehouse-company','vlad').approach:pubResidentSeat('pub-pair-left','vlad').approach,{pose:'idle'});
+ send({type:venue+'_sit',table});send({type:venue+'_order',item,confirmedPrice:coffee?260:350});
+ const orders=()=>s[venue]!.seats.vlad!.orders;
+ s.clock=clockAt(orders()[0].readyAt);send({type:venue+'_consume',id:orders()[0].id});
+ const o=orders()[0],start=o.startedAt!,end=o.until!,balance=s.money;assert.equal(end-start,coffee?75:90);
+ const validate=()=>coffee?validCoffeehouse(s.coffeehouse):validPub(s.pub);assert.ok(validate());
+ const legacy=structuredClone(s);legacy[venue]!.seats.vlad!.orders[0].until=start+(coffee?coffeehouseItem(item)!.minutes:pubItem(item)!.minutes);assert.ok(coffee?validCoffeehouse(legacy.coffeehouse):validPub(legacy.pub));
+ const advance=()=>coffee?advanceCoffeehouse(s,['vlad']):advancePub(s,['vlad']);
+ s.clock=clockAt(start+30);advance();assert.equal(orders().length,1);s.clock=clockAt(end-1);advance();assert.equal(orders().length,1);s.clock=clockAt(end);advance();assert.equal(orders().length,0);assert.equal(s.money,balance);
+ const after=structuredClone(s);advance();assert.deepEqual(s,after);
+});

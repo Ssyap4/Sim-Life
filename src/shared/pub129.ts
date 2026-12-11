@@ -48,4 +48,6 @@ export type PubBeerId=keyof typeof PUB_BEERS;
 export type PubFoodId=keyof typeof PUB_FOOD;
 export type PubItemId=PubBeerId|PubFoodId;
 export const PUB_WATER={name:'Минеральная вода',price:180,ml:500,abv:0,minutes:10} as const;
+/** Long resident drinks, without changing guest orders or food. */
+export function pubResidentMinutes(id:PubItemId|'water'):number{const item=pubItem(id)!;return id==='water'?60:Object.hasOwn(PUB_BEERS,id)?90:item.minutes;}
 export function pubItem(id:unknown){if(typeof id!=='string')return;return Object.hasOwn(PUB_BEERS,id)?PUB_BEERS[id as PubBeerId]:Object.hasOwn(PUB_FOOD,id)?PUB_FOOD[id as PubFoodId]:id==='water'?PUB_WATER:undefined;}

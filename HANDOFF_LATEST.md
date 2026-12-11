@@ -78,3 +78,5 @@
 - 136: e9659482 passed layout/focused; 4c22baf3 passed focused/layout and five real-browser service scenarios, party timed out due to omitted neighbor scene mount. Candidate fixes mount, staggered guest arrivals, adds actual bean selection and four consent-based pair dialogues, arrival-gated server transactions, focused tests and dual-client browser QA. Latest verification/visual review pending. Main/live untouched.
 
 - 136: 3b7ae453 cloud 48794007487 passed. Added existing independent nearby conversation shortcut to coffeehouse and pub table menus, actual seated distance correction, tests with paid drinks preserved, two-browser QA; guest dialogue unchanged. New verification pending. Main/live untouched.
+
+- 136: 3d1fabda focused green, new nearby browser timed out on seated visual pose; candidate adds visual seated/course reconciliation, longer resident beverage durations (120–180 real seconds), staggered sips with pauses, old-save compatibility, tests; NPC and food times unchanged. Cloud/visual verification pending; no main/live changes.

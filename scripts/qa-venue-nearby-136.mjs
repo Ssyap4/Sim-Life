@@ -33,7 +33,7 @@ try{
    v=await login(server,'vlad',errors);a=await login(server,'alina',errors);
    for(const p of [v,a]){
     await p.locator('#game-canvas').evaluate((e,view)=>e.dataset.wallView=view,coffee?'coffeehouse-table':'pub-company');
-    await p.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA??'{}').actors;return q?.vlad?.pose==='sit'&&q?.alina?.pose==='sit';},undefined,{timeout:30000});
+    try{await p.waitForFunction(()=>{const q=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA??'{}').actors;return q?.vlad?.pose==='sit'&&q?.alina?.pose==='sit'&&q?.vlad?.drink?.visible;},undefined,{timeout:30000});}catch(e){console.log('VENUE_POSE_FAILURE',venue,await p.locator('#game-canvas').evaluate(e=>e.dataset.yardQA));await p.screenshot({path:join(out,venue+'-nearby-failure.jpg'),type:'jpeg'});throw e;}
     for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
    }
    const pt=await v.locator('#game-canvas').evaluate((e,k)=>JSON.parse(e.dataset[k]),coffee?'coffeehouseTableScreen':'pubTableScreen');await v.touchscreen.tap(...pt);

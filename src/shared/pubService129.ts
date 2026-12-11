@@ -12,7 +12,7 @@ import {planWalk,sampleWalk,segmentIsClear,type WalkRoute} from '../game/navigat
 import {PUB_FLOOR,PUB_SEAT_TOP} from './pub129';
 import {addLedger} from './economy';
 import {homeAlcoholCount} from './homeConsumables';
-import {PUB_BEERS,PUB_FOOD,PUB_TABLES,PUB_HOURS,pubItem,pubSeats,isPubTable,type PubTableId,type PubItemId} from './pub129';
+import {PUB_BEERS,PUB_FOOD,PUB_TABLES,PUB_HOURS,pubItem,pubResidentMinutes,pubSeats,isPubTable,type PubTableId,type PubItemId} from './pub129';
 export type PubMenuId=PubItemId|'water';
 export type PubOrder={id:number;item:PubMenuId;orderedAt:number;readyAt:number;startedAt?:number;until?:number;sharedFrom?:number};
 export type PubSeatVisit={table:PubTableId;seat:number;since:number;orders:PubOrder[]};
@@ -41,7 +41,7 @@ export function validPub(value:unknown):value is PubState{
  if(value.shared!==undefined){if(!Array.isArray(value.shared)||value.shared.length>8)return false;const tables=new Set<string>();for(const o of value.shared){if(!record(o)||!count(o.id)||o.id<1||o.id>=value.nextId||seen.has(o.id)||!isPubTable(o.table)||!roles.includes(o.payer as CharacterId)||!isPubSharedItem(o.item)||!count(o.orderedAt)||o.readyAt!==o.orderedAt+7||!count(o.remaining)||o.remaining<1||o.remaining>PUB_FOOD[o.item].servings||tables.has(o.table+':'+o.item)||Object.keys(o).some(k=>!['id','item','table','payer','remaining','orderedAt','readyAt'].includes(k)))return false;seen.add(o.id);tables.add(o.table+':'+o.item);}}
  return Object.entries(value.seats).every(([role,v])=>{if(!roles.includes(role as CharacterId)||!record(v)||!isPubTable(v.table)||v.seat!==pubResidentSeat(v.table,role as CharacterId).index||!count(v.since)||!Array.isArray(v.orders)||v.orders.length>4||Object.keys(v).some(k=>!['table','seat','since','orders'].includes(k)))return false;
  let consuming=0;
- return v.orders.every((o:unknown)=>{if(!record(o)||!count(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||typeof o.item!=='string'||!pubItem(o.item)||!count(o.orderedAt)||o.orderedAt<(v.since as number)||!count(o.readyAt)||o.readyAt!==o.orderedAt+(o.sharedFrom!==undefined?0:food(o.item as PubMenuId)?7:3)||o.sharedFrom!==undefined&&(!count(o.sharedFrom)||o.sharedFrom<1||o.sharedFrom>=o.id||!isPubSharedItem(o.item)||o.startedAt===undefined)||Object.keys(o).some(k=>!['id','item','orderedAt','readyAt','startedAt','until','sharedFrom'].includes(k)))return false;seen.add(o.id);if(o.startedAt===undefined)return o.until===undefined;consuming++;return consuming===1&&count(o.startedAt)&&o.startedAt>=o.readyAt&&count(o.until)&&o.until===o.startedAt+pubItem(o.item)!.minutes;});
+ return v.orders.every((o:unknown)=>{if(!record(o)||!count(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||typeof o.item!=='string'||!pubItem(o.item)||!count(o.orderedAt)||o.orderedAt<(v.since as number)||!count(o.readyAt)||o.readyAt!==o.orderedAt+(o.sharedFrom!==undefined?0:food(o.item as PubMenuId)?7:3)||o.sharedFrom!==undefined&&(!count(o.sharedFrom)||o.sharedFrom<1||o.sharedFrom>=o.id||!isPubSharedItem(o.item)||o.startedAt===undefined)||Object.keys(o).some(k=>!['id','item','orderedAt','readyAt','startedAt','until','sharedFrom'].includes(k)))return false;seen.add(o.id);if(o.startedAt===undefined)return o.until===undefined;consuming++;return consuming===1&&count(o.startedAt)&&o.startedAt>=o.readyAt&&count(o.until)&&(o.until===o.startedAt+pubItem(o.item)!.minutes||o.until===o.startedAt+pubResidentMinutes(o.item as PubMenuId));});
  });
 }
 export function pubOrderDenial(s:GameState,role:CharacterId,id:PubMenuId){const item=pubItem(id),v=pubSeated(s,role);if(!item||!v)return 'Сначала займите место за столом';if(!pubOpen(s))return 'Паб закрыт';if(isPubSharedItem(id)){if(s.pub?.shared?.some(o=>o.table===v.table&&o.item===id))return 'Такое блюдо уже есть на столе';if(pubPresentGuests(s,v.table).length+(roles.every(r=>pubSeated(s,r)?.table===v.table)?2:1)<2)return 'Общие блюда доступны для компании от двух человек';}if(!isPubSharedItem(id)&&v.orders.length>=4)return 'Сначала закончите текущий заказ';if(s.money<item.price)return 'Недостаточно денег';const b=pubBeer(id);if(b?.abv&&homeAlcoholCount(s,role)+v.orders.filter(o=>(pubBeer(o.item)?.abv??0)>0&&o.startedAt===undefined).length>=3)return 'Дневной лимит алкогольных напитков';return undefined;}
@@ -87,7 +87,7 @@ export function applyPub(source:GameState,role:CharacterId,c:Record<string,unkno
  }else if(c.type==='pub_consume'){
   const o=v?.orders.find(o=>o.id===c.id);if(!o||o.readyAt>at||o.startedAt!==undefined||v!.orders.some(o=>o.startedAt!==undefined))return fail('Дождитесь подачи и закончите текущую порцию');
   if(pubBeer(o.item)?.abv){const used=homeAlcoholCount(s,role);if(used>=3)return fail('Дневной лимит алкогольных напитков');(s.dailyAlcohol??={})[role]={day:s.clock.day,count:used+1};(s.world.pubLastAlcoholAt??={})[role]=Math.floor(gameMinutes(s.clock));}
-  o.startedAt=at;o.until=at+pubItem(o.item)!.minutes;message='Приятного аппетита';
+  o.startedAt=at;o.until=at+pubResidentMinutes(o.item);message='Приятного аппетита';
  }else return fail('Неизвестное действие');
  s.world.sequence[role]++;s.revision++;return {ok:true as const,state:s,message};
 }
