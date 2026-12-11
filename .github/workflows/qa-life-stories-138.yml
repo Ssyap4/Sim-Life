@@ -15,3 +15,25 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npx tsx --test server/tests/life-stories-138.test.ts server/tests/life-story-book-138.test.ts server/tests/dialogue-memory-138.test.ts server/tests/contact-phone-125.test.ts server/tests/contact-group-128.test.ts server/tests/contact-inbox-125.test.ts server/tests/contact-followups-128.test.ts server/tests/contact-context-128.test.ts server/tests/contact-legacy-128.test.ts server/tests/contact-memory-128.test.ts server/tests/npc-work-stories-135.test.ts server/tests/npc-work-journal-135.test.ts server/tests/pub-service-129.test.ts server/tests/coffeehouse-136.test.ts
+
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-life-stories-138.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: life-stories-138-mobile
+          path: /tmp/simourhome-life-138
+          if-no-files-found: warn
+          retention-days: 7

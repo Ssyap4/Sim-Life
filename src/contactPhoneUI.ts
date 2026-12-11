@@ -54,7 +54,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
  let taxiConfirm:TaxiPlace|undefined;
  let pairDestination:TaxiPlace|undefined;
  const dismissedIdeas=new Set<string>();
- const detailsKey=(d:Element)=>d.querySelector('summary')?.textContent??'';
+ const detailsKey=(d:Element)=>d.getAttribute('data-life-story')??d.querySelector('summary')?.textContent??'';
  const draw=()=>{
   if(!state)return;
   const s=state,bonds=(s.closeContacts??initialCloseContacts()).bonds,inbox=contactInbox(s).items[role],unread=unreadContacts(s,role);

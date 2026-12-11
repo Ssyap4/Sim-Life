@@ -33,10 +33,19 @@ test('legacy saves get optional book and one canonical story per contact, no par
 test('unanswered stories progress without rewards and never repeat',()=>{
  const s=initialState(),money=s.money,at=gameMinutes(s.clock);advanceLifeStoryBook(s);
  s.clock=clockAt(at+1440);advanceLifeStoryBook(s);
+ for(let day=2;day<=7;day++){s.clock=clockAt(at+day*1440);advanceLifeStoryBook(s);}
+ assert.equal(s.contactMailbox!.lifeStories!.runs.length,8);
  s.clock=clockAt(at+20*1440);advanceLifeStoryBook(s);
  assert.ok(s.contactMailbox!.lifeStories!.runs.every(r=>r.node===null));
  assert.ok(s.contactMailbox!.lifeStories!.runs.every(r=>r.history.every(t=>t.actor==='npc')));
  assert.equal(s.money,money);const before=structuredClone(s.contactMailbox!.lifeStories);
  s.clock=clockAt(at+60*1440);advanceLifeStoryBook(s);
  assert.deepEqual(s.contactMailbox!.lifeStories,before);
+});
+
+test('large time jump starts at most one new event, never a flood',()=>{
+ const s=initialState(),at=gameMinutes(s.clock);advanceLifeStoryBook(s);
+ s.clock=clockAt(at+40*1440);advanceLifeStoryBook(s);advanceLifeStoryBook(s);
+ assert.equal(s.contactMailbox!.lifeStories!.runs.length,2);
+ assert.equal(s.contactMailbox!.lifeStories!.runs[1].startedAt,at+40*1440);
 });

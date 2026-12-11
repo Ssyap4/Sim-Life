@@ -32,10 +32,12 @@ export function advanceLifeStoryBook(s:GameState){
  const book=mail.lifeStories??={version:1,beganAt:at,runs:[]};
  if(at<book.beganAt)return;
  book.runs=book.runs.map(r=>{const d=definition(r.story);return d?advanceLifeStory(r,d,at):r;});
+ // At most one new event per simulated day even after a long pause/time jump.
+ if(book.runs.some(r=>Math.floor(r.startedAt/MINUTE)===Math.floor(at/MINUTE)))return;
  for(const [index,d] of defs.entries()){
   if(at<book.beganAt+index*MINUTE||book.runs.some(r=>r.story===d.id))continue;
   // Do not fabricate a missed story from a calendar jump.
-  book.runs.push(startLifeStory(d,owner(d.contact),runId(d.id),at));
+  book.runs.push(startLifeStory(d,owner(d.contact),runId(d.id),at));break;
  }
 }
 export function applyLifeStoryAnswer(source:GameState,role:CharacterId,c:Record<string,unknown>){

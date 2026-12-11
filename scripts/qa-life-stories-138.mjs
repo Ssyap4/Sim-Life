@@ -1,0 +1,46 @@
+import {chromium} from 'playwright';
+import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join,resolve} from 'node:path';
+import assert from 'node:assert/strict';
+import {initialState} from '../src/shared/protocol.ts';
+import {advanceLifeStoryBook,applyLifeStoryAnswer} from '../src/shared/lifeStoryBook138.ts';
+import {clockAt,gameMinutes} from '../src/shared/life.ts';
+import {openServerFiles} from '../server/storage.ts';
+import {startServer} from '../server/server.ts';
+import {openPhoneApp} from './qa-phone-navigation.mjs';
+const out='/tmp/simourhome-life-138';mkdirSync(out,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
+const errors=[];
+try{
+ for(const [role,id,width,height] of [['vlad','vanya',390,844],['alina','alisa',320,568]]){
+  const dir=mkdtempSync(join(tmpdir(),'life138-'));let server,page;
+  try{
+   let s=initialState();s.autonomy={vlad:'off',alina:'off'};s.money=100000;
+   const at=gameMinutes(s.clock);advanceLifeStoryBook(s);
+   if(role==='alina'){s.clock=clockAt(at+1440);advanceLifeStoryBook(s);}
+   const files=openServerFiles(dir);files.save(s);
+   server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
+   page=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});
+   page.on('pageerror',e=>errors.push(e.message));
+   await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});
+   await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role='+role+']').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
+   await page.locator('#phone-btn').click();await page.locator('[data-phone-search]').fill('контакты');await openPhoneApp(page,'contacts','click');
+   await page.locator('[data-contact-id='+id+']').click();
+   const card=page.locator('[data-life-story]');await card.locator('summary').click();
+   const options=card.locator('[data-life-story-choice]');assert.equal(await options.count(),6);
+   for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}
+   const check=async()=>assert.ok(await page.locator('.close-contact-phone').evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+   await options.first().scrollIntoViewIfNeeded();await check();await page.screenshot({path:join(out,role+'-choices-top.png')});
+   await options.last().scrollIntoViewIfNeeded();await check();await page.screenshot({path:join(out,role+'-choices-bottom.png')});
+   await options.last().click();await card.getByText('Друг расскажет, когда появятся новости.').waitFor();
+   assert.equal(files.load().contactMailbox.lifeStories.runs.find(r=>r.owner===role).history[0].choice,5);
+   await card.locator('.contact-bubble.mine').scrollIntoViewIfNeeded();await check();await page.screenshot({path:join(out,role+'-answer.png')});
+   await page.locator('[data-contact-channel=call]').click();
+   const reopened=page.locator('[data-life-story]');if(!await reopened.locator('.contact-bubble.mine').isVisible())await reopened.locator('summary').click();
+   assert.equal(await reopened.locator('.contact-bubble.mine').count(),1);
+   console.log('PASS',role,width,height,'six choices, persisted sixth answer, same history in call');
+  }finally{await page?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+ }
+ assert.deepEqual(errors,[]);
+}finally{await browser.close();}

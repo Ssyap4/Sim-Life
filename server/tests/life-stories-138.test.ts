@@ -32,3 +32,23 @@ test('unanswered story advances deterministically and cannot grant repeated turn
  assert.ok(validLifeStoryRun(done,story));assert.deepEqual(done,advanceLifeStory(initial,story,20000));
  assert.equal(validLifeStoryRun({...done,history:done.history.map((t,i)=>i===0?{...t,choice:0}:t)},story),false);
 });
+
+test('all eight contacts have authored stories and all paths are replayable',()=>{
+ assert.equal(new Set(LIFE_STORIES_138.map(s=>s.contact)).size,8);
+ for(const d of LIFE_STORIES_138){
+  const first=startLifeStory(d,'vlad','test:'+d.id,100);
+  let leaves=0;
+  const explore=(r:typeof first)=>{
+   assert.ok(validLifeStoryRun(r,d),d.id);
+   if(r.node===null){leaves++;return;}
+   const node=d.nodes[r.node];assert.equal(node.choices.length,6);
+   for(let i=0;i<node.choices.length;i++){
+    const next=chooseLifeStory(r,d,'vlad',r.node,i,r.readyAt);
+    assert.ok(next);explore(next);
+   }
+  };
+  explore(first);assert.ok(leaves>=36);
+  const end=advanceLifeStory(first,d,100+30*1440);
+  assert.equal(end.node,null);assert.ok(validLifeStoryRun(end,d));
+ }
+});
