@@ -1,4 +1,4 @@
-import type {GameState,CharacterId} from './protocol';
+import type {GameState} from './protocol';
 import {CLOSE_CONTACT_IDS,isCloseContactId,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {gameMinutes} from './life';
 import {npcWorkDay,type NpcWorkBlock} from './npcWork135';
