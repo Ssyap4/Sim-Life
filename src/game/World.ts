@@ -256,6 +256,8 @@ export class World {
   private readonly neighbors = new NeighborPeople();
   private district: ReturnType<typeof createHomeDistrict>|null=null;
   private neighborMinute = 0;
+  // Active companion paths and their town contact share one server-time anchor.
+  private companionClock?:{minute:number;last:number};
   private entryLeaf?: THREE.Group;
   private readonly extensions = homeExtensions();
   private readonly subjectMeshes: THREE.Object3D[] = [];
@@ -3424,7 +3426,7 @@ export class World {
     return walking;
   }
 
-  runLocationPath(role: CharacterId, path: { x: number; z: number }[], station?: string, onArrive = () => {},walkSpeed?:number): void {
+  runLocationPath(role: CharacterId, path: { x: number; z: number }[], station?: string, onArrive = () => {},walkSpeed?:number,walkMinute?:number): void {
     this.gatedWalks.delete(role);++this.taskSequence[role];
     const target = path.at(-1);
     if (!target) { onArrive(); return; }
@@ -3457,6 +3459,7 @@ export class World {
     // Use the server's route directly. A moving body can briefly lag or steer
     // aside, so replan only if the visible avatar cannot join the first leg.
     if(walkSpeed!==undefined){
+      if(walkMinute!==undefined){this.neighborMinute=walkMinute;this.companionClock={minute:walkMinute,last:performance.now()};}
       // Companion paths are pre-validated against static geometry. If the
       // visual client is behind, reconnect to the first safe waypoint rather
       // than shortcutting the entire route at normal speed.
@@ -3763,7 +3766,8 @@ export class World {
     }
     const minute = gameMinutes(state.clock);
     // House NPCs share the server clock, without persisting visual-only traffic.
-    if (reset || Math.abs(minute - this.neighborMinute) > 1.25) this.neighborMinute = minute;
+    if(reset||changed)this.companionClock=undefined;
+    if (!this.companionClock&&(reset || Math.abs(minute - this.neighborMinute) > 1.25)) this.neighborMinute = minute;
     if(changed&&this.vetTable){const pet=this.pets[this.vetTable.pet];pet.setGroomingHeld(false);pet.stop();pet.root.position.y=0;this.vetTable=undefined;}
     if (changed) this.switchPlace(place);
     this.updateStreetParking(state);
@@ -4455,8 +4459,15 @@ export class World {
       if(nextQuality!==this.quality){this.quality=nextQuality;this.refreshViewport();diagnostics.event('quality',nextQuality==='low'?1:nextQuality==='standard'?2:3,this.renderer.getPixelRatio()*100);}
     }else this.adaptiveGraphics.reset();
     this.movementDt=dt;
+    let companionDt=0;
+    if(this.companionClock){
+      const c=this.companionClock,elapsed=Math.max(0,(now-c.last)/1000);c.last=now;
+      if(!this.paused){companionDt=elapsed;c.minute+=elapsed*GAME_MINUTES_PER_REAL_SECOND;}
+      this.neighborMinute=c.minute;
+      if(!Object.values(this.actors).some(a=>a.isCompanionWalking()))this.companionClock=undefined;
+    }
     if(this.household){
-      this.neighborMinute+=dt*GAME_MINUTES_PER_REAL_SECOND;
+      if(!this.companionClock&&!companionDt)this.neighborMinute+=dt*GAME_MINUTES_PER_REAL_SECOND;
       const visit=courierVisit(this.household.world,this.neighborMinute);
       if(this.place==='home'){
         this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
@@ -4624,7 +4635,7 @@ export class World {
       if(this.place==='pub'&&this.household){const visit=pubSeated(this.household,id),at=gameMinutes(this.household.clock),order=visit?.orders.find(o=>o.startedAt!==undefined&&o.until!==undefined&&at<o.until);if(visit&&actor.audioMotion().pose!=='sit'){const seat=pubResidentSeat(visit.table,id);actor.root.position.set(seat.approach.x,0,seat.approach.z);actor.setSpaSeat(seat.x,seat.z,PUB_SEAT_TOP,seat.yaw);delete actor.root.userData.pubCourse;}if(actor.root.userData.pubCourse!==order?.id||order&&actor.audioMotion().activity!=='eat'){actor.finishRestDrink();actor.root.userData.pubCourse=order?.id;if(order&&visit){const beer=pubBeer(order.item);if(beer||order.item==='water')actor.playPubDrink(beer?.color??0x9bc7d3,beer?.glass??'highball',beer?(beer.style==='Стаут'||beer.style==='Портер'?0xd4b68e:0xf6e6c6):undefined);else{const seat=pubResidentSeat(visit.table,id),table=PUB_TABLES[visit.table];actor.playPubTableMeal(new THREE.Vector3(seat.x,PUB_TABLE_TOP+.035,table.z+(seat.z<table.z?-1:1)*table.depth*.27),order.item==='burger'?'burgerCombo':['croutons','fries','onionRings','cheeseSticks','wings','snackBoard'].includes(order.item)?'toast':undefined);}}}if(order?.startedAt!==undefined&&(pubBeer(order.item)||order.item==='water'))actor.setVenueDrinkElapsed((Math.max(at,Math.min(at+.99,this.neighborMinute))-order.startedAt)/GAME_MINUTES_PER_REAL_SECOND,PUB_TABLE_TOP);}else if(actor.root.userData.pubCourse!==undefined){actor.finishRestDrink();delete actor.root.userData.pubCourse;}
       // Keep companion walking in sync with the real-time NPC trajectory on slow frames,
       // using the same bounded time catch-up as existing timed routes.
-      actor.update(sanitaryDt,this.steering[id],timedRoute||actor.isCompanionWalking()?Math.max(coffeeDt,sanitaryDt):dt);
+      actor.update(sanitaryDt,this.steering[id],actor.isCompanionWalking()?Math.max(companionDt,coffeeDt,sanitaryDt):timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
       if(this.place==='home'&&this.homeTasks.get(id)?.greeting){const g=this.household?.guestVisits?.items.find(v=>v.greeting?.plan.role===id)?.greeting;if(g){const f=this.neighbors.greetWithResident(actor,g,this.neighborMinute);if(this.cameraQA)this.canvas.dataset.guestGreetingQA=JSON.stringify(f?{kind:g.plan.kind,weight:f.weight,hostGap:f.hostGap,guestGap:f.guestGap,leftHostGap:f.leftHostGap,leftGuestGap:f.leftGuestGap,palmGap:f.hostPalm.distanceTo(f.guestPalm)}:null);}}
       if(this.place===SEA_PLACE)this.seaActivities.pose(id,actor);
       if(this.place==='lake'){actor.poseLakeGather();const active=actor.audioMotion().activity==='lakeGather',f=groveFrame(id,actor.audioMotion().activityTime),grove=this.remote?.stations.get('lake-grove');if(grove){const cache=grove.userData.pickCache??=(Object.fromEntries((['vlad','alina'] as const).map(role=>[role,Array.from({length:8},(_,i)=>grove.getObjectByName('grove-pick-'+role+'-'+i))])));for(let i=0;i<8;i++){const m=cache[id][i];if(m)m.visible=!active||i>=f.found&&!(i===f.index&&f.cut);}}}

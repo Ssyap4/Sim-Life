@@ -655,12 +655,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const arrival=walk.started+length/movementSpeed(walk)*1000;
       if(walk.town&&now>=arrival){
         const socket=active.get(role);
+        const at=liveGameTime();
         const route=socket&&timeStatus().multiplier===1&&!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!state.activeShifts[role]&&!state.careers.residents[role].shift
-          ?townWalkNext(state,walk.town,role,liveGameTime()):undefined;
+          ?townWalkNext(state,walk.town,role,at):undefined;
         if(route){
           const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
           let saved=false;try{files.save(next);saved=true;}catch{}
-          if(saved){state=next;walkingHome.set(role,{route,started:now,town:walk.town});all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED});continue;}
+          if(saved){state=next;walkingHome.set(role,{route,started:now,town:walk.town});all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED,walkMinute:at});continue;}
         }
         walkingHome.delete(role);lastIntent.set(role,now);
         if(socket)packet(socket,{type:'town_reply',message:'Прогулка завершена. Можно продолжить свои дела.'});
@@ -1701,7 +1702,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
         try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}
         clearQueue(role);state=next;walkingHome.set(role,{route,started:pauseTimers.now(),town});
-        all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED});
+        all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED,walkMinute:at});
         packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
       }
       if(message.type==='town_chat'){
