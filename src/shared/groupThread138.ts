@@ -1,9 +1,8 @@
 import type {CharacterId,GameState} from './protocol';
 import {isCloseContactId,type CloseContactId} from './closeContacts125';
 import {gameMinutes} from './life';
-type Voice=readonly [string,string,string,string,string,string];
-type Round={choices:Voice;voices:Record<CloseContactId,Voice>};
-const rounds:readonly Round[]=[
+import {MORE_GROUP_THREADS,type GroupRound} from './groupThreadMore138';
+const rounds:readonly GroupRound[]=[
  {choices:['Давайте на природу, без городской суеты.','Может, устроим домашний вечер с играми?','Я за кафе и прогулку, спокойно поболтаем.','Хочется попробовать новое развлечение.','Давайте каждый скажет, чего ему хочется.','Пока ничего не планируем, просто отдыхаем.'],voices:{
  kuzya:['У озера можно без телефонов посидеть, я за.','Только кооп, где каждый реально участвует.','Нормально, заодно обсудим что-нибудь нерабочее.','Я бы попробовал что-нибудь, чего ещё никто не умеет.','Так разумнее, не будем выбирать за всех.','Согласен, бля, иногда планы только мешают отдыхать.'],
  yura:['Если заранее договоримся дома, с удовольствием.','Мне бы пару матчей, а не до утра.','Хороший вариант, не нужно ехать далеко.','Давайте что-нибудь, где есть небольшое соревнование.','Я сначала сверю семейный график.','Да, сегодня без расписания.'],
@@ -25,27 +24,40 @@ const rounds:readonly Round[]=[
  sonya:['Сверю смены, тогда будет понятнее.','Согласна, не надо тратить всё на один вечер.','Можно начать с чего-нибудь лёгкого, а потом решить.','Вот, без обязательной программы.','Договорились, напишу когда освобожусь.','Хорошо, рассказывайте что нового.']
  }}
 ];
-export type GroupThread={id:string;party:string;people:CloseContactId[];at:number;choices:number[]};
+const WEEKEND='group_weekend';
+const topicDefinition=(topic:string)=>topic===WEEKEND?{title:'Планы на выходные',rounds}:Object.hasOwn(MORE_GROUP_THREADS,topic)?MORE_GROUP_THREADS[topic]:undefined;
+export type GroupThread={id:string;party:string;people:CloseContactId[];at:number;choices:number[];topic?:string;serial?:number};
+const threadId=(party:string,at:number,topic?:string,serial?:number)=>party+'@'+at+(topic===undefined&&serial===undefined?'':'#'+topic+'#'+serial);
 export type GroupThreads=Partial<Record<CharacterId,GroupThread>>;
 type Party={key:string;people:readonly CloseContactId[]};
 export const groupThreadParty=(prefix:string,guests:readonly {contact:CloseContactId;arriveAt:number}[]):Party=>({key:prefix+'|'+guests.map(g=>g.contact+':'+g.arriveAt).sort().join('|'),people:guests.map(g=>g.contact).sort()});
 export function validGroupThreads(v:unknown):v is GroupThreads{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
- return Object.entries(v).every(([role,x])=>['vlad','alina'].includes(role)&&!!x&&typeof x==='object'&&typeof x.party==='string'&&x.party.length>0&&x.party.length<=500&&Number.isSafeInteger(x.at)&&x.at>=0&&x.id===x.party+'@'+x.at&&Array.isArray(x.people)&&x.people.length>=2&&x.people.length<=4&&x.people.every(isCloseContactId)&&new Set(x.people).size===x.people.length&&Array.isArray(x.choices)&&x.choices.length<=rounds.length&&x.choices.every((i:unknown)=>typeof i==='number'&&Number.isInteger(i)&&i>=0&&i<6));
+ return Object.entries(v).every(([role,x])=>['vlad','alina'].includes(role)&&!!x&&typeof x==='object'&&typeof x.party==='string'&&x.party.length>0&&x.party.length<=500&&Number.isSafeInteger(x.at)&&x.at>=0&&(x.topic===undefined&&x.serial===undefined||typeof x.topic==='string'&&!!topicDefinition(x.topic)&&Number.isSafeInteger(x.serial)&&x.serial>=1)&&x.id===threadId(x.party,x.at,x.topic,x.serial)&&Array.isArray(x.people)&&x.people.length>=2&&x.people.length<=4&&x.people.every(isCloseContactId)&&new Set(x.people).size===x.people.length&&Array.isArray(x.choices)&&x.choices.length<=(topicDefinition(x.topic??WEEKEND)?.rounds.length??-1)&&x.choices.every((i:unknown)=>typeof i==='number'&&Number.isInteger(i)&&i>=0&&i<6));
 }
 export function startGroupThread(s:GameState,role:CharacterId,topic:string,party:Party){
- if(topic!=='group_weekend'||party.people.length<2||party.people.length>4)return;
+ const def=topicDefinition(topic);if(!def||party.people.length<2||party.people.length>4||new Set(party.people).size!==party.people.length)return;
  const at=Math.floor(gameMinutes(s.clock)),mail=s.contactMailbox??={nextId:1,items:{vlad:[],alina:[]}},threads=mail.groupThreads??={};
  const current=threads[role];
- if(current?.party===party.key&&current.choices.length<rounds.length)return;
- if(current?.party===party.key&&current.at===at)return;
- threads[role]={id:party.key+'@'+at,party:party.key,people:[...party.people],at,choices:[]};
+ if(current?.party===party.key&&(current.topic??WEEKEND)===topic&&(current.choices.length<def.rounds.length||current.at===at))return;
+ const serial=(current?.serial??0)+1;if(!Number.isSafeInteger(serial))return;
+ threads[role]={id:threadId(party.key,at,topic,serial),party:party.key,people:[...party.people],at,topic,serial,choices:[]};
 }
 export function groupThreadView(s:GameState,role:CharacterId,party:Party){
  const t=s.contactMailbox?.groupThreads?.[role];
  if(!t||t.party!==party.key||t.people.join('|')!==party.people.join('|'))return;
- const history=t.choices.map((choice,step)=>({answer:rounds[step].choices[choice],replies:t.people.map(contact=>({contact,text:rounds[step].voices[contact][choice]}))}));
- return {id:t.id,step:t.choices.length,choices:rounds[t.choices.length]?.choices??[],history};
+ const def=topicDefinition(t.topic??WEEKEND);if(!def)return;
+ const history=t.choices.map((choice,step)=>{
+  const round=def.rounds[step];
+  const replies:{contact:CloseContactId;text:string;to?:CloseContactId}[]=t.people.map(contact=>({contact,text:round.voices[contact][choice]}));
+  if(round.reactions){
+   // The next participant addresses an actual preceding speaker; stable on reload.
+   const speaker=(choice+step)%t.people.length,other=(speaker+1)%t.people.length;
+   replies.push({contact:t.people[speaker],to:t.people[other],text:round.reactions[choice]});
+  }
+  return {answer:round.choices[choice],replies};
+ });
+ return {id:t.id,title:def.title,step:t.choices.length,choices:def.rounds[t.choices.length]?.choices??[],history};
 }
 export function chooseGroupThread(s:GameState,role:CharacterId,party:Party,c:Record<string,unknown>){
  const view=groupThreadView(s,role,party);

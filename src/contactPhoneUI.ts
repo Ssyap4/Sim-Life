@@ -281,10 +281,10 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     const thread=groupThreadView(s,role,{key:party.key,people:party.guests.map(g=>g.contact).sort()});
     if(thread){
      const section=el('section','','contact-reply-card');section.dataset.groupThread=thread.id;
-     section.append(el('strong',thread.choices.length?'Продолжить разговор о выходных':'Обсуждение завершено'));
-     for(const turn of thread.history){section.append(el('div',turn.answer,'contact-bubble mine'));for(const reply of turn.replies)section.append(el('div',contactProfile(reply.contact).name+': '+reply.text,'contact-bubble theirs'));}
+     section.append(el('strong',thread.title+' · '+(thread.choices.length?'продолжить':'обсудили')));
+     for(const [index,turn] of thread.history.entries()){const target=index===thread.history.length-1?section:el('details','','contact-context-topics');if(target!==section){target.append(el('summary','Предыдущие реплики'));section.append(target);}target.append(el('div',turn.answer,'contact-bubble mine'));for(const reply of turn.replies){const b=el('div',contactProfile(reply.contact).name+(reply.to?' → '+contactProfile(reply.to).name:'')+': '+reply.text,'contact-bubble theirs');if(reply.to)b.dataset.npcReaction='';target.append(b);}}
      thread.choices.forEach((choice,i)=>{const b=button(choice,()=>send({type:'contact_group_continue',contact:id,partyKey:party.key,id:thread.id,step:thread.step,choice:i}));b.dataset.groupThreadChoice=String(i);section.append(b);});
-     card.append(section);
+     card.insertBefore(section,card.children[2]??null);
     }
     panel.append(card);
    }

@@ -8,7 +8,7 @@ import {applyWorld} from '../locations';
 import {clockAt} from '../../src/shared/life';
 import {pubResidentSeat,pubPresentGuests} from '../../src/shared/pubService129';
 import {coffeehouseResidentSeat,coffeehousePresent} from '../../src/shared/coffeehouseService136';
-import {groupThreadView,groupThreadParty} from '../../src/shared/groupThread138';
+import {groupThreadView,groupThreadParty,startGroupThread,chooseGroupThread,validGroupThreads} from '../../src/shared/groupThread138';
 
 test('two more group rounds at home, no repeated/stale answers or rewards',()=>{
  let s=initialState();s.clock.minute=600;
@@ -48,4 +48,28 @@ for(const place of ['pub','coffeehouse'] as const)test(place+' group continuatio
  assert.equal(applyWorld(s,'vlad',{...c,sequence:s.world.sequence.vlad}).ok,false);
  send({...c,step:1,choice:4});assert.equal(groupThreadView(s,'vlad',party)!.choices.length,0);
  assert.ok(validContactMailbox(s.contactMailbox));
+});
+
+test('new topics have unique identities, actual participant reactions and old weekend saves still load',()=>{
+ const s=initialState(),party={key:'test-table',people:['kuzya','vanya','vityok'] as const};
+ startGroupThread(s,'vlad','group_life',party);
+ const first=groupThreadView(s,'vlad',party)!;assert.equal(first.title,'Жизнь и планы');
+ assert.equal(first.choices.length,6);
+ assert.ok(chooseGroupThread(s,'vlad',party,{id:first.id,step:0,choice:4}));
+ const next=groupThreadView(s,'vlad',party)!;
+ const reaction=next.history[0].replies.find(r=>r.to)!;
+ assert.ok(reaction);assert.notEqual(reaction.contact,reaction.to);assert.ok(party.people.includes(reaction.contact as typeof party.people[number]));assert.ok(next.history[0].replies.some(r=>r.contact===reaction.to));
+ assert.deepEqual(groupThreadView(JSON.parse(JSON.stringify(s)),'vlad',party),next);
+ assert.equal(chooseGroupThread(s,'vlad',{...party,people:['kuzya','vanya']},{id:first.id,step:1,choice:0}),false);
+ startGroupThread(s,'vlad','group_food',party);
+ const food=groupThreadView(s,'vlad',party)!;assert.equal(food.title,'Еда и посиделки');assert.notEqual(food.id,first.id);assert.notDeepEqual(food.choices,first.choices);
+ assert.equal(chooseGroupThread(s,'vlad',party,{id:first.id,step:0,choice:0}),false);
+ startGroupThread(s,'vlad','group_life',party);
+ assert.notEqual(groupThreadView(s,'vlad',party)!.id,first.id);
+ assert.ok(validContactMailbox(s.contactMailbox));
+ const old={vlad:{id:'old@480',party:'old',at:480,people:['kuzya','vanya'],choices:[1]}};
+ assert.ok(validGroupThreads(old));
+ const legacy=initialState();legacy.contactMailbox!.groupThreads=old as NonNullable<typeof legacy.contactMailbox>['groupThreads'];
+ assert.equal(groupThreadView(legacy,'vlad',{key:'old',people:['kuzya','vanya']})!.history[0].replies.length,2);
+ assert.equal(validGroupThreads({vlad:{...old.vlad,topic:'invalid',serial:1}}),false);
 });
