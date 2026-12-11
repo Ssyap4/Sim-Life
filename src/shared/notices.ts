@@ -1,5 +1,5 @@
 import type {CloseContactId} from './closeContacts125';
-export type ContactNoticeLink={id:CloseContactId;channel:'sms'|'call';storyId?:string};
+export type ContactNoticeLink={id:CloseContactId;channel:'sms'|'call'|'visit';storyId?:string};
 export type NoticeKind='info'|'success'|'warning'|'urgent';
 export type NoticeTarget='finance'|'health'|'pets'|'needs'|'events'|'holidays'|'delivery'|'autonomy'|'messages'|'contacts'|'workSms'|'workMail'|'skills'|'education'|'career'|'map';
 export type NoticeInput={message:string;title?:string;kind?:NoticeKind;target?:NoticeTarget;contact?:ContactNoticeLink;key?:string;important?:boolean};

@@ -1,3 +1,4 @@
+import {activeEncounterPrompt,encounterContent} from './shared/encounterInitiative138';
 import {residentialVisitorSeat,residentialContact} from './shared/residentialHomes';
 import {RESIDENTIAL_DRINKS,RESIDENTIAL_TV,residentialPrograms,residentialSeatAt,residentialTv,residentialMealMenu,residentialMealDenial,residentialBarbecueOptions,canStartResidentialBarbecue,residentialGathering,type ResidentialTvProgram} from './shared/residentialLife134';
 import {residentialMealRecipe} from './shared/npcDomestic135';
@@ -1384,6 +1385,8 @@ const net = new LiveConnection({
       if(state&&active){const before=humanHealth(state,active).illness,after=humanHealth(household,active).illness;if(!before&&after)healthMessages.push('Недомогание · открой «Добрый доктор»');else if(before&&!after)healthMessages.push('Ты выздоровел(а)!');for(const id of PET_IDS){const old=petHealth(state,id).illness,next=petHealth(household,id).illness;if(!old&&next)healthMessages.push(PETS[id].name+' плохо себя чувствует');else if(old&&!next)healthMessages.push(PETS[id].name+' выздоровел');}}
       const incoming=active?unreadMessages(household,active).filter(x=>x.id>=(state?.familyMessages?.nextId??1)):[];
       const contactIncoming=active?unreadContacts(household,active).filter(e=>e.id>=(state?.contactInbox?.nextId??1)):[];
+      const encounter=active?activeEncounterPrompt(household,active):undefined,priorEncounter=state&&active?activeEncounterPrompt(state,active):undefined;
+      if(priorEncounter&&priorEncounter.id!==encounter?.id)notifications.resolve('encounter:'+priorEncounter.id);
       const storyIncoming=active?newLifeStoryNews(state??undefined,household,active):[];
       if(state&&active){const current=new Set(readyLifeStoryNews(household,active).map(n=>n.key));for(const n of readyLifeStoryNews(state,active))if(!current.has(n.key))notifications.resolve(n.key);const unreadIds=new Set(unreadContacts(household,active).map(e=>e.id));for(const e of unreadContacts(state,active))if(!unreadIds.has(e.id))notifications.resolve('contact-incoming:'+e.id);}
       const workIncoming=active?unreadWorkMessages(household,active).filter(m=>m.id>=(state?workMailbox(state,active!).nextId:1)):[];
@@ -1392,6 +1395,7 @@ const net = new LiveConnection({
       render();
       if(incoming.length&&!phone.messagingOpen()){const last=incoming.at(-1)!;notify(last.text.slice(0,100),{title:'Сообщение · '+names[last.from],target:'messages',key:'family-message:'+last.id});}
       for(const e of contactIncoming)notify(e.invitation?.status==='offered'?invitationText(e.contact,e.invitation):incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id,kind:'info',contact:{id:e.contact,channel:e.channel}});
+      if(encounter&&encounter.id!==priorEncounter?.id)notify(encounterContent(encounter).text,{title:contactProfile(encounter.contact).name+' · хочет поговорить',target:'contacts',kind:'info',key:'encounter:'+encounter.id,contact:{id:encounter.contact,channel:'visit'}});
       for(const n of storyIncoming)notify(n.text,{title:contactProfile(n.contact).name+' · новости',target:'contacts',key:n.key,kind:'info',contact:{id:n.contact,channel:'sms',storyId:n.id}});
       for(const m of workIncoming)if(!phone.workMessagingOpen())notify(workContent(m)[0],{title:m.name,target:m.channel==='sms'?'workSms':'workMail',key:'work-message:'+m.channel+':'+m.id});
       for(const notice of [...achievements,...purchases,...meetings])notifications.push(notice);

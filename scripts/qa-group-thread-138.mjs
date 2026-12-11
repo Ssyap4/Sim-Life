@@ -3,6 +3,7 @@ import {mkdtempSync,mkdirSync,rmSync} from 'node:fs';
 import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
+import {advanceEncounterPrompts,activeEncounterPrompt} from '../src/shared/encounterInitiative138.ts';
 import {advanceLifeStoryBook} from '../src/shared/lifeStoryBook138.ts';
 import {initialState} from '../src/shared/protocol.ts';
 import {applyPub,pubResidentSeat} from '../src/shared/pubService129.ts';
@@ -23,11 +24,22 @@ try{
    send({type:place+'_sit',table});for(const contact of ['kuzya','vanya'])send({type:place+'_invite',contact});
    s.clock=clockAt(Math.max(...(place==='pub'?s.pub.guests:s.coffeehouse.guests).map(g=>g.arriveAt))+2);
    s.contactInbox.lastAt.vlad=gameMinutes(s.clock);
+   if(topic==='group_food'){advanceEncounterPrompts(s,['vlad']);assert.ok(activeEncounterPrompt(s,'vlad'));}
    const files=openServerFiles(dir);files.save(s);server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
    page=await browser.newPage({viewport:{width:place==='pub'?390:320,height:place==='pub'?844:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});page.on('pageerror',e=>errors.push(e.message));
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded',timeout:60000});
    await page.locator('.enter-button:enabled').waitFor({timeout:90000});await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
    for(let i=0;i<8;i++){const c=page.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}
+   if(topic==='group_food'){
+    await page.locator('#notice-bell').click();
+    const notice=page.locator('#notice-history .notice-card').filter({hasText:'хочет поговорить'});await notice.locator('.notice-link').click();
+    const card=page.locator('[data-encounter-prompt]');await card.waitFor();const answers=card.locator('[data-encounter-choice]');assert.equal(await answers.count(),6);
+    await answers.first().scrollIntoViewIfNeeded();await page.screenshot({path:join(out,'coffeehouse-initiative.png')});
+    await answers.nth(4).click();await card.locator('.contact-bubble.mine').waitFor();
+    assert.equal(files.load().contactMailbox.encounterPrompts.vlad.at(-1).choice,4);
+    await page.screenshot({path:join(out,'coffeehouse-initiative-reply.png')});
+    await page.locator('[data-phone-close]').click();
+   }
    await page.locator('#venue-table-btn').click({timeout:15000});
    const talk=page.locator('details[data-location-section="'+place+'-talk"]');await talk.locator('summary').click();
    const label={group_weekend:'Придумать планы на выходные',group_life:'Поговорить о жизни и будущих планах',group_food:'Обсудить любимую еду и домашние посиделки'}[topic];

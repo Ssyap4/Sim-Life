@@ -1,3 +1,4 @@
+import {advanceEncounterPrompts,answerEncounterPrompt} from '../src/shared/encounterInitiative138';
 import {applyStreetDialogue} from '../src/shared/streetDialogue138';
 import {contactProfile,isCloseContactId} from '../src/shared/closeContacts125';
 import {advanceTown,townWalkSession,townWalkNext,TOWN_WALK_SPEED,type TownWalkSession} from '../src/shared/townLife137';
@@ -523,6 +524,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     const bondAvailable=online().filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
     const advanced=advanceLife(state, gameMinutes, online(),workEvents,bondAvailable);
     advanceTown(advanced);
+    advanceEncounterPrompts(advanced,bondAvailable);
     const winterStored=Object.keys(state.familyLife?.decor?.installed??{}).length-Object.keys(advanced.familyLife?.decor?.installed??{}).length;
     const gardenChange=advanceGarden(advanced.garden,clockMinutes(state.clock),clockMinutes(advanced.clock));
     const alarms=Object.entries(advanced.speakers??{}).filter(([id,d])=>d.reply?.to==='all'&&d.reply.seq!==state.speakers?.[Number(id)]?.reply?.seq).map(([id])=>Number(id));
@@ -1706,6 +1708,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         clearQueue(role);state=next;walkingHome.set(role,{route,started:pauseTimers.now(),town});
         all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED,walkMinute:at});
         packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
+      }
+      if(message.type==='contact_encounter_answer'){
+        const available=!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role);
+        const result=answerEncounterPrompt(state,role,message,available);
+        if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
+        try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}
+        state=result.state;all({type:'snapshot',state});return;
       }
       if(message.type==='town_chat'){
         if(!isCloseContactId(message.contact)||message.topic!=='hello'&&message.topic!=='plans'&&message.topic!=='day'&&message.topic!=='goodbye')return;

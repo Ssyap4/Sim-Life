@@ -1,3 +1,4 @@
+import {validEncounterPrompts,type EncounterPrompts,type EncounterCommand} from './encounterInitiative138';
 import {storyNearbyReady} from './storyVisit138';
 import {startGroupThread,chooseGroupThread,validGroupThreads,type GroupThreads} from './groupThread138';
 import {validLifeStoryBook,applyLifeStoryAnswer,type LifeStoryBook} from './lifeStoryBook138';
@@ -195,8 +196,8 @@ export const VISIT_TOPICS:Record<CloseContactId,readonly Topic[]>={
 export function topicsForContact(id:CloseContactId,channel:ContactConversationChannel){return [...(channel==='visit'?VISIT_TOPICS[id]:CONTACT_TOPICS[id]),...NPC_PERSONAL_TOPICS[id],...EXTRA_CONTACT_TOPICS[id]];}
 
 export type ContactExchange={id:number;at:number;contact:CloseContactId;channel:ContactConversationChannel;topic:string;question:string;reply:string;workEventAt?:number;workRecall?:NpcWorkRecall;group?:{other:CloseContactId;reply:string};followup?:{choice:0|1|2;question:string;reply:string}};
-export type ContactMailbox={groupThreads?:GroupThreads;lifeStories?:LifeStoryBook;dialogueMemory?:DialogueMemory;nextId:number;items:Record<CharacterId,ContactExchange[]>};
-export type ContactCommand={type:'contact_story_visit';contact:CloseContactId;channel:'visit';id:string;node:string;choice:number}|{type:'contact_group_continue';contact:CloseContactId;partyKey:string;id:string;step:number;choice:number}|{type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
+export type ContactMailbox={encounterPrompts?:EncounterPrompts;groupThreads?:GroupThreads;lifeStories?:LifeStoryBook;dialogueMemory?:DialogueMemory;nextId:number;items:Record<CharacterId,ContactExchange[]>};
+export type ContactCommand=EncounterCommand|{type:'contact_story_visit';contact:CloseContactId;channel:'visit';id:string;node:string;choice:number}|{type:'contact_group_continue';contact:CloseContactId;partyKey:string;id:string;step:number;choice:number}|{type:'town_walk';contact:CloseContactId}|{type:'town_chat';contact:CloseContactId;topic:import('./townLife137').TownTalk}|{type:'contact_exchange';contact:CloseContactId;channel:ContactConversationChannel;topic:string;contextKey?:string}|{type:'contact_exchange_continue';contact:CloseContactId;channel:ContactConversationChannel;id:number;choice:number}|{type:'contact_group_talk';contact:CloseContactId;topic:string;partyKey:string};
 export const CONTACT_HISTORY_LIMIT=160;
 export function initialContactMailbox():ContactMailbox{return {nextId:1,items:{vlad:[],alina:[]}};}
 export function contactMailbox(s:Pick<GameState,'contactMailbox'>){return s.contactMailbox??initialContactMailbox();}
@@ -211,6 +212,7 @@ function retiredContactTopic(id:CloseContactId,channel:ContactConversationChanne
 export function validContactMailbox(v:unknown):v is ContactMailbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactMailbox;
+ if(s.encounterPrompts!==undefined&&!validEncounterPrompts(s.encounterPrompts))return false;
  if(s.groupThreads!==undefined&&!validGroupThreads(s.groupThreads))return false;
  if(s.lifeStories!==undefined&&!validLifeStoryBook(s.lifeStories))return false;
  if(s.dialogueMemory!==undefined&&!validDialogueMemory(s.dialogueMemory))return false;
