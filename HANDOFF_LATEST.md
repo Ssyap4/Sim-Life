@@ -80,3 +80,6 @@
 - 136: 3b7ae453 cloud 48794007487 passed. Added existing independent nearby conversation shortcut to coffeehouse and pub table menus, actual seated distance correction, tests with paid drinks preserved, two-browser QA; guest dialogue unchanged. New verification pending. Main/live untouched.
 
 - 136: 3d1fabda focused green, new nearby browser timed out on seated visual pose; candidate adds visual seated/course reconciliation, longer resident beverage durations (120–180 real seconds), staggered sips with pauses, old-save compatibility, tests; NPC and food times unchanged. Cloud/visual verification pending; no main/live changes.
+
+## Dual-client full beverage lifecycle QA (2026-12-11)
+- b8ba33d0 run 48798037572: focused and visual success; exact artifact 16529445891, 18 actual game frames reviewed. Both venue conversation/consent scenarios passed, both seated; still frames do not establish lip contact or full animation. Original browser scenario froze life clock and tested only Vlad's active drink. New QA seeds paid active drinks for both, uses injected monotonic clock at normal game rate, samples lift/pause and staggered sip phases, checks both clients seated until expiry and verifies once-only reward, no duplicate charge. New cloud verification pending. No gameplay changes, main/live untouched. Physical iPhone FPS unverified.
