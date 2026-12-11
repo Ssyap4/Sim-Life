@@ -131,3 +131,19 @@ test('every one of 130 menu and table combinations has a collision-free staff ro
   assert.equal(coffeehouseStaffFrame(p,p.ready-.5).phase,'serve');
  }
 });
+
+import {coffeehouseGuestPose,coffeehousePresent} from '../../src/shared/coffeehouseService136';
+test('friends stand up, walk out and release the seat after departure',()=>{
+ let s=initialState();s.clock.minute=900;s.world.places.vlad='coffeehouse';Object.assign(s.characters.vlad,coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle'});
+ const send=(c:Record<string,unknown>)=>{const r=applyCoffeehouse(s,'vlad',{...c,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;assert.ok(validCoffeehouse(s.coffeehouse));};
+ send({type:'coffeehouse_sit',table:'coffeehouse-company'});send({type:'coffeehouse_invite',contact:'vanya'});
+ s.clock=clockAt(s.coffeehouse!.guests[0].arriveAt+2);
+ assert.equal(coffeehouseGuestPose(s.coffeehouse!.guests[0],s.clock.minute)?.seated,1);
+ send({type:'coffeehouse_dismiss',contact:'vanya'});const g=s.coffeehouse!.guests[0];assert.ok(g.leaving&&g.rise);
+ assert.equal(coffeehousePresent(s,'coffeehouse-company').length,0);
+ assert.equal(coffeehouseGuestPose(g,g.startAt)?.seated,1);
+ assert.equal(coffeehouseGuestPose(g,g.startAt+1)?.seated,0);
+ for(const [i,p] of g.route.path.entries())assert.ok(segmentIsClear(g.route.path[i-1]??g.route.from,p,COFFEEHOUSE_OBSTACLES,COFFEEHOUSE_FLOOR));
+ assert.ok(coffeehouseInviteDenial(s,'vlad','vanya'));
+ s.clock=clockAt(g.arriveAt);advanceCoffeehouse(s,['vlad']);assert.equal(s.coffeehouse!.guests.length,0);
+});

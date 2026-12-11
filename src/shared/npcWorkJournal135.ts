@@ -24,7 +24,7 @@ export function validNpcWorkJournal(value:unknown):value is NpcWorkJournal{
 }
 function socialOverlap(s:GameState,id:CloseContactId,from:number,to:number){
  if(residentialHomeOccupied(s,id))return true;
- return [...(s.guestVisits?.items??[]),s.guestVisits?.outing,s.guestVisits?.secondOuting,...(s.pub?.guests??[])].some(v=>v?.contact===id&&v.startAt<to&&v.endAt>from);
+ return [...(s.guestVisits?.items??[]),s.guestVisits?.outing,s.guestVisits?.secondOuting,...(s.pub?.guests??[]),...(s.coffeehouse?.guests??[])].some(v=>v?.contact===id&&v.startAt<to&&v.endAt>from);
 }
 export function advanceNpcWorkJournal(s:GameState,previous:GameState){
  const from=gameMinutes(previous.clock),to=gameMinutes(s.clock);

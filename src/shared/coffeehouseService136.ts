@@ -12,7 +12,7 @@ import {groupTopic} from './contactGroup128';
 import {planWalk,sampleWalk,type WalkRoute} from '../game/navigation';
 export type CoffeehouseOrder={id:number;item:CoffeehouseItemId;prepAt:number;readyAt:number;startedAt?:number;until?:number};
 export type CoffeehouseVisit={table:CoffeehouseTableId;seat:number;orders:CoffeehouseOrder[]};
-export type CoffeehouseGuest={contact:CloseContactId;host:CharacterId;table:CoffeehouseTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;order?:CoffeehouseOrder};
+export type CoffeehouseGuest={contact:CloseContactId;host:CharacterId;table:CoffeehouseTableId;seat:number;startAt:number;arriveAt:number;endAt:number;route:WalkRoute;order?:CoffeehouseOrder;leaving?:true;rise?:true};
 export type CoffeehouseState={nextId:number;seats:Partial<Record<CharacterId,CoffeehouseVisit>>;guests:CoffeehouseGuest[];lastTalk?:{at:number;table:CoffeehouseTableId;question:string;replies:{contact:CloseContactId;text:string}[]}};
 export type CoffeehouseCommand={type:'coffeehouse_sit';table:CoffeehouseTableId;sequence:number}|{type:'coffeehouse_order';item:CoffeehouseItemId;confirmedPrice:number;sequence:number;contact?:CloseContactId}|{type:'coffeehouse_consume';id:number;sequence:number}|{type:'coffeehouse_leave';sequence:number;confirmed?:true}|{type:'coffeehouse_invite'|'coffeehouse_dismiss'|'coffeehouse_extend';contact:CloseContactId;sequence:number}|{type:'coffeehouse_talk';topic:string;sequence:number};
 export const coffeehouseRoles=['vlad','alina'] as const;
@@ -27,8 +27,8 @@ const atTime=(s:GameState)=>Math.floor(gameMinutes(s.clock));
 const other=(r:CharacterId)=>r==='vlad'?'alina':'vlad';
 const fail=(reason:string)=>({ok:false as const,reason});
 const endOfDay=(at:number)=>Math.floor(at/1440)*1440+22*60;
-export function coffeehouseGuestPose(g:CoffeehouseGuest,at:number){if(at<g.startAt)return null;const seat=coffeehouseSeats(g.table)[g.seat],walk=sampleWalk(g.route,Math.max(0,at-g.startAt)*1.6/GAME_MINUTES_PER_REAL_SECOND),p=walk.from,next=walk.path[0],b=Math.max(0,Math.min(1,at-g.arriveAt)),t=b*b*(3-2*b);return {x:p.x+(seat.x-p.x)*t,z:p.z+(seat.z-p.z)*t,yaw:t>0?seat.yaw:next?Math.atan2(next.x-p.x,next.z-p.z):seat.yaw,moving:!!next&&t===0,seated:t,seatTop:COFFEEHOUSE_SEAT_TOP,sleeping:0};}
-export function coffeehousePresent(s:GameState,table:CoffeehouseTableId){const at=atTime(s);return (s.coffeehouse?.guests??[]).filter(g=>g.table===table&&at>=g.arriveAt&&at<g.endAt);}
+export function coffeehouseGuestPose(g:CoffeehouseGuest,at:number){if(at<g.startAt||g.leaving&&at>=g.arriveAt)return null;const seat=coffeehouseSeats(g.table)[g.seat],walk=sampleWalk(g.route,Math.max(0,at-g.startAt-(g.rise?1:0))*1.6/GAME_MINUTES_PER_REAL_SECOND),p=walk.from,next=walk.path[0],b=g.leaving?(g.rise?Math.max(0,1-(at-g.startAt)):0):Math.max(0,Math.min(1,at-g.arriveAt)),t=b*b*(3-2*b);return {x:p.x+(seat.x-p.x)*t,z:p.z+(seat.z-p.z)*t,yaw:t>0?seat.yaw:next?Math.atan2(next.x-p.x,next.z-p.z):seat.yaw,moving:!!next&&t===0,seated:t,seatTop:COFFEEHOUSE_SEAT_TOP,sleeping:0};}
+export function coffeehousePresent(s:GameState,table:CoffeehouseTableId){const at=atTime(s);return (s.coffeehouse?.guests??[]).filter(g=>g.table===table&&!g.leaving&&at>=g.arriveAt&&at<g.endAt);}
 function freeGuestSeat(s:GameState,table:CoffeehouseTableId){
  const reserved=new Set(coffeehouseRoles.map(r=>coffeehouseResidentSeat(table,r).index));
  for(const g of s.coffeehouse?.guests??[])if(g.table===table)reserved.add(g.seat);
@@ -54,7 +54,16 @@ export function coffeehouseOrderDenial(s:GameState,role:CharacterId,id:Coffeehou
  const now=atTime(s),start=Math.max(now,...coffeehouseOrders(s).map(j=>j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0)));
  if(start+plan.ready+item.minutes>Math.min(endOfDay(now),guest?.endAt??Infinity))return 'Не хватит времени до завершения встречи';
 }
-export function clearCoffeehouseSeat(s:GameState,role:CharacterId){if(s.coffeehouse){delete s.coffeehouse.seats[role];s.coffeehouse.guests=s.coffeehouse.guests.filter(g=>g.host!==role);}}
+function departCoffeehouseGuest(g:CoffeehouseGuest,at:number){
+ if(g.leaving)return;
+ delete g.order;
+ const rise=at>=g.arriveAt,point=rise?coffeehouseSeats(g.table)[g.seat].approach:sampleWalk(g.route,Math.max(0,at-g.startAt)*1.6/GAME_MINUTES_PER_REAL_SECOND).from;
+ const route=planWalk(point,coffeehouseSpawn(g.host),COFFEEHOUSE_OBSTACLES,COFFEEHOUSE_FLOOR);
+ g.leaving=true;if(rise)g.rise=true;g.startAt=at;g.route=route??{from:point,path:[]};
+ g.arriveAt=at+Math.max(1,Math.ceil(g.route.path.reduce((sum,b,i)=>{const a=g.route.path[i-1]??g.route.from;return sum+Math.hypot(a.x-b.x,a.z-b.z);},0)*GAME_MINUTES_PER_REAL_SECOND/1.6))+(rise?1:0);
+ g.endAt=g.arriveAt;
+}
+export function clearCoffeehouseSeat(s:GameState,role:CharacterId){if(s.coffeehouse){delete s.coffeehouse.seats[role];const at=atTime(s);s.coffeehouse.guests=s.coffeehouse.guests.filter(g=>g.host!==role||g.leaving||at>=g.startAt);for(const g of s.coffeehouse.guests)if(g.host===role&&!g.leaving)departCoffeehouseGuest(g,at);}}
 export function applyCoffeehouse(source:GameState,role:CharacterId,c:Record<string,unknown>){
  if(source.world.places[role]!=='coffeehouse'||source.activeShifts[role]||source.careers.residents[role].shift||source.characters[role].pose==='sleep'||source.characters[role].pose==='work')return fail('Сначала придите в кофейню');
  if(c.sequence!==source.world.sequence[role])return fail('Операция уже обработана');
@@ -73,9 +82,9 @@ export function applyCoffeehouse(source:GameState,role:CharacterId,c:Record<stri
   if(arriveAt+15>=endOfDay(at))return fail('Кофейня скоро закроется');
   p.guests.push({contact:c.contact,host:role,table:v.table,seat:seat.index,startAt,arriveAt,endAt:Math.min(arriveAt+90,endOfDay(at)),route});message=contactProfile(c.contact).name+' идёт в кофейню';
  }else if(c.type==='coffeehouse_extend'||c.type==='coffeehouse_dismiss'){
-  const g=p.guests.find(g=>g.contact===c.contact&&g.host===role);if(!v||!g)return fail('Нет такой встречи');
+  const g=p.guests.find(g=>g.contact===c.contact&&g.host===role&&!g.leaving);if(!v||!g)return fail('Нет такой встречи');
   if(c.type==='coffeehouse_extend'){if(at<g.arriveAt||g.endAt+30>endOfDay(at)||g.endAt-at>120)return fail('Встречу нельзя продлить');g.endAt+=30;message='Останемся ещё на полчаса';}
-  else{if(g.order)return fail('Сначала закончите заказ друга');p.guests=p.guests.filter(x=>x!==g);message='Встреча завершена';}
+  else{if(g.order)return fail('Сначала закончите заказ друга');if(at<g.startAt)p.guests=p.guests.filter(x=>x!==g);else departCoffeehouseGuest(g,at);message='Встреча завершена';}
  }else if(c.type==='coffeehouse_talk'){
   const topic=coffeehouseTopic(c.topic)??groupTopic(c.topic),guests=v?coffeehousePresent(s,v.table):[];if(!v||!topic||!guests.length)return fail('Выберите тему разговора с друзьями');
   if(p.lastTalk&&at-p.lastTalk.at<2)return fail('Дайте собеседникам закончить мысль');
@@ -115,7 +124,8 @@ export function advanceCoffeehouse(s:GameState,online:readonly CharacterId[]){
   v.orders=v.orders.filter(o=>o.until===undefined||o.until>at);
  }
  for(const g of p.guests){if(g.order?.until!==undefined&&g.order.until<=at){recordContactBond(s,g.contact,g.host,'activity');delete g.order;}}
- p.guests=p.guests.filter(g=>at<g.endAt&&coffeehouseSeated(s,g.host)?.table===g.table);
+ for(const g of p.guests)if(!g.leaving&&(at>=g.endAt||coffeehouseSeated(s,g.host)?.table!==g.table))departCoffeehouseGuest(g,at);
+ p.guests=p.guests.filter(g=>!g.leaving||at<g.arriveAt);
 }
 const obj=(o:unknown):o is Record<string,unknown>=>!!o&&typeof o==='object'&&!Array.isArray(o);
 const integer=(n:unknown):n is number=>typeof n==='number'&&Number.isSafeInteger(n)&&n>=0;
@@ -124,7 +134,7 @@ export function validCoffeehouse(value:unknown):value is CoffeehouseState{
  const seen=new Set<number>(),seats=new Set<string>(),contacts=new Set<string>();
  const validOrder=(o:unknown,table:CoffeehouseTableId)=>{if(!obj(o)||!integer(o.id)||o.id<1||o.id>=(value.nextId as number)||seen.has(o.id)||!isCoffeehouseItem(o.item)||!integer(o.prepAt)||o.readyAt!==o.prepAt+(coffeehouseStaffPlan(o.item,table)?.ready??-1))return false;seen.add(o.id);return o.startedAt===undefined?o.until===undefined:integer(o.startedAt)&&o.startedAt>=(o.readyAt as number)&&o.until===o.startedAt+coffeehouseItem(o.item)!.minutes;};
  for(const [role,v] of Object.entries(value.seats)){if(!coffeehouseRoles.includes(role as CharacterId)||!obj(v)||!isCoffeehouseTable(v.table)||v.seat!==coffeehouseResidentSeat(v.table,role as CharacterId).index||!Array.isArray(v.orders)||v.orders.length>4||!v.orders.every(o=>validOrder(o,v.table as CoffeehouseTableId))||v.orders.filter(o=>o.startedAt!==undefined).length>1)return false;const key=v.table+':'+v.seat;if(seats.has(key))return false;seats.add(key);}
- for(const g of value.guests){if(!obj(g)||!isCloseContactId(g.contact)||contacts.has(g.contact)||!coffeehouseRoles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isCoffeehouseTable(g.table)||!integer(g.seat)||g.seat>=COFFEEHOUSE_TABLES[g.table].capacity||!integer(g.startAt)||!integer(g.arriveAt)||g.arriveAt<g.startAt||!integer(g.endAt)||g.endAt<=g.arriveAt||!obj(g.route)||!Array.isArray(g.route.path)||!obj(g.route.from)||g.route.path.length>128||![g.route.from,...g.route.path].every(p=>obj(p)&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.z==='number'&&Number.isFinite(p.z))||g.order!==undefined&&!validOrder(g.order,g.table as CoffeehouseTableId))return false;const key=g.table+':'+g.seat;if(seats.has(key))return false;seats.add(key);contacts.add(g.contact);}
+ for(const g of value.guests){if(!obj(g)||!isCloseContactId(g.contact)||contacts.has(g.contact)||!coffeehouseRoles.includes(g.host as CharacterId)||contactProfile(g.contact).circle!==g.host||!isCoffeehouseTable(g.table)||!integer(g.seat)||g.seat>=COFFEEHOUSE_TABLES[g.table].capacity||!integer(g.startAt)||!integer(g.arriveAt)||g.arriveAt<g.startAt||!integer(g.endAt)||(g.leaving===true?g.endAt!==g.arriveAt||g.order!==undefined:g.endAt<=g.arriveAt)||g.leaving!==undefined&&g.leaving!==true||g.rise!==undefined&&(g.rise!==true||!g.leaving)||!obj(g.route)||!Array.isArray(g.route.path)||!obj(g.route.from)||g.route.path.length>128||![g.route.from,...g.route.path].every(p=>obj(p)&&typeof p.x==='number'&&Number.isFinite(p.x)&&typeof p.z==='number'&&Number.isFinite(p.z))||g.order!==undefined&&!validOrder(g.order,g.table as CoffeehouseTableId))return false;const key=g.table+':'+g.seat;if(seats.has(key))return false;seats.add(key);contacts.add(g.contact);}
  if(value.lastTalk!==undefined){const t=value.lastTalk;if(!obj(t)||!integer(t.at)||!isCoffeehouseTable(t.table)||typeof t.question!=='string'||t.question.length>300||!Array.isArray(t.replies)||t.replies.length>4||!t.replies.every(r=>obj(r)&&isCloseContactId(r.contact)&&typeof r.text==='string'&&r.text.length<=500))return false;}
  return true;
 }

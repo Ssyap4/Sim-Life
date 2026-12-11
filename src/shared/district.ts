@@ -24,7 +24,7 @@ export const inDistrictPond = ({x,z}:Point) =>
 export const DISTRICT_SITES = [
   { place: 'market', x: -23.8, z: 6.65, w: 6.8, d: 5.4, turn: 1, name: 'Супермаркет', sign: 'ПРОДУКТЫ', color: 0x397766 },
   {place:'pub',x:25.5,z:-4.65,w:3.85,d:4.9,turn:-1,name:'Паб «Хмель и солод»',sign:'ХМЕЛЬ И СОЛОД',color:0x5d4935},
-  {place:'coffeehouse',x:20.10,z:29.85,w:3.95,d:2.75,turn:2,name:'Кофейня «Зёрна и уют»',sign:'ЗЁРНА И УЮТ',color:0x9c806c},
+  {place:'coffeehouse',x:19.30,z:30.10,w:3.95,d:2.75,turn:2,name:'Кофейня «Зёрна и уют»',sign:'ЗЁРНА И УЮТ',color:0x9c806c},
   { place: 'cafe', x: -23.8, z: -.50, w: 5.30, d: 4.8, turn: 1, name: 'Кафе «Тёплый угол»', sign: 'ТЁПЛЫЙ УГОЛ', color: 0xa85846 },
   { place: 'education', x: -23.8, z: -6.98, w: 5.65, d: 5.1, turn: 1, name: 'Центр «Потенциал»', sign: 'ПОТЕНЦИАЛ', color: 0xc09058 },
   { place:'petshop',x:25.5,z:14.1,w:5.8,d:4.9,turn:-1,name:'Зоомагазин «Лапки»',sign:'ЛАПКИ',color:0x588e72 },
@@ -62,7 +62,7 @@ export const DISTRICT_PLAZA = {x:-8.6,z:-4.45,w:11.5,d:8.0};
 export const DISTRICT_PATHS = [
   { x: -1.9, z: 7.3, w: 33.6, d: 2.36 },
   { x: -19.45, z: 7.2, w: 3.10, d: 45.4 },
-  {x:20.10,z:27.48,w:2.0,d:1.95},
+  {x:19.30,z:27.80,w:2.0,d:1.95},
   {x:18.5,z:-4.65,w:10.4,d:1.75},
   { x: 17.7, z: .30, w: 9.7, d: 1.9 },
   { x: 18.2,z:7.2,w:9.0,d:1.9 },
@@ -98,7 +98,7 @@ export const DISTRICT_BEDS = [
   { x: 15.03, z: 13.95, w: 1.54, d: 1.13, scheme: 1 },
   { x: 20.94, z: 23.60, w: 2.22, d: .76, scheme: 1 },
   { x: 20.8, z: 25.55, w: 2.50, d: .93, scheme: 2 },
-  { x: 17.30, z: 29.90, w: 1.2, d: .72, scheme: 3 },
+  { x: 16.30, z: 28.30, w: .65, d: .72, scheme: 3 },
 ] as const;
 
 export const DISTRICT_TREES = [
@@ -112,7 +112,7 @@ export const DISTRICT_TREES = [
   [3.6,12.4,'linden',1.09],[-6.9,13.4,'birch',.83],[-1.7,5.1,'ornamental',.76],
   [-12.35,2.12,'maple',.91],[-13.7,-12.6,'birch',.89],[-10.4,-12.55,'ornamental',.8],
   [26,-16.7,'spruce',1.08],[26.5,-10.55,'spruce',.95],
-  [14.1,16.25,'birch',.88],[20.60,18.10,'linden',1.05],[23.76,23.62,'birch',.94],[16.65,31.15,'spruce',.85],
+  [14.1,16.25,'birch',.88],[20.60,18.10,'linden',1.05],[23.76,23.62,'birch',.94],[16.25,31.35,'spruce',.75],
   [11.35,25.05,'maple',.91],[8.5,19.4,'linden',1.08],[3.25,26.25,'birch',1.02],
   [-4.95,22.80,'ornamental',.9],[-9.97,28.3,'linden',.96],[-12.98,11.20,'linden',.86],
 ] as const;
