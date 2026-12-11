@@ -4106,8 +4106,13 @@ export class World {
     }else if(isResidentialPlace(this.place)){
       const plan=residentialPlan(this.place);
       const room=Object.values(plan.rooms).find(r=>r.id===view);
-      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail')return;
-      if(view==='dining'){
+      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close')return;
+      if(view==='owner-close'){
+        const seat=plan.sockets.find(s=>s.id==='sofa-1')!;
+        const dx=seat.approach.x-seat.position.x,dz=seat.approach.z-seat.position.z,n=Math.hypot(dx,dz)||1;
+        target=new THREE.Vector3((seat.position.x+seat.approach.x)*.5,.9,(seat.position.z+seat.approach.z)*.5);
+        offset=new THREE.Vector3(dx/n*3.1-dz/n*1.35,2.4,dz/n*3.1+dx/n*1.35);
+      }else if(view==='dining'){
         const table=plan.items.find(item=>item.kind==='dining')!;
         target=new THREE.Vector3(table.x,.67,table.z);
         offset=new THREE.Vector3(plan.style.mirror?2.45:-2.45,3.8,4.8);

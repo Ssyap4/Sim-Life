@@ -129,7 +129,7 @@ async function run(contact,n){
     await frame('night','plan',1320);
     await canvas.evaluate((el,minute)=>{el.dataset.residentialOwnerMinute=String(minute);},ownerMinute);
     await until('owner model seated',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.pose?.seated===1&&p.actors?.some(a=>a.loaded&&a.visible&&a.seated===1);});
-    await frame('owner-living','living',1115);
+    await frame('owner-living','owner-close',1115);
     await canvas.evaluate(el=>{el.dataset.residentialOwnerMinute='120';});
     await until('host stays while visitor is present',()=>{const p=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return p?.status==='home'&&p.actors?.some(a=>a.loaded&&a.visible);});
     await canvas.evaluate(el=>{delete el.dataset.residentialOwnerMinute;});
@@ -140,11 +140,14 @@ async function run(contact,n){
     const path=await page.evaluate(()=>window.__resPackets.filter(p=>p.type==='world_path'&&p.role==='vlad').at(-1)?.path??[]);
     const length=path.reduce((sum,p,i)=>sum+Math.hypot(p.x-(path[i-1]??at).x,p.z-(path[i-1]??at).z),0);
     await delay(Math.ceil(length/1.3*1000)+1200);
+    await frame('owner-approach','owner-close',1115);
     await page.locator('#phone-btn').evaluate(b=>b.click());
     await page.locator('[data-phone-search]').fill('контакты');
     await openPhoneApp(page,'contacts','click');
     await page.locator('[data-contact-id="'+contact+'"]').click();
     await page.locator('[data-contact-channel=visit]').click();
+    await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
+    assert.equal(await page.locator('[data-guest-sit],[data-guest-invite],[data-guest-outing]').count(),0,'Host home must not expose own-home guest controls');
     const topic=page.locator('[data-contact-topic]').first();
     await topic.scrollIntoViewIfNeeded();
     await topic.click();
