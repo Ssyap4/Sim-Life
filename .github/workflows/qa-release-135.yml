@@ -2,7 +2,7 @@ name: Stage 135 full regression
 on:
   push:
     branches: [feat/npc-life-135]
-    paths: ['.github/workflows/qa-release-135.yml']
+    paths: ['.github/workflows/qa-release-135.yml','server/storage.ts']
   workflow_dispatch:
 permissions:
   contents: read

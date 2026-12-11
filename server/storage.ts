@@ -633,7 +633,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         closeContacts:data.closeContacts??initialCloseContacts(),
         contactMailbox:data.contactMailbox??initialContactMailbox(),
         contactInbox:data.contactInbox??initialContactInbox(),
-        npcWorkJournal:data.npcWorkJournal,
+        ...(data.npcWorkJournal!==undefined?{npcWorkJournal:data.npcWorkJournal}:{}),
         guestVisits:data.guestVisits??initialGuestVisits(),
         savings: restoreFamilyBudget(data.savings, { ...INITIAL_CLOCK,...data.clock }, data.ledger ?? []),
         shiftDays: Object.assign({ vlad: 0, alina: 0 }, data.shiftDays),
