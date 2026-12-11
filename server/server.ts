@@ -1854,7 +1854,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         }else homeTasks.snowInput(role,socket,message);
         return;
       }
-      if(message.type==='resort_rest_drink'){homeTasks.social(role,socket,message);return;}
+      if(message.type==='resort_rest_drink'||message.type==='residential_tv'){homeTasks.social(role,socket,message);return;}
       if (typeof message.type==='string'&&['social_propose','social_reply','social_withdraw','social_finish'].includes(message.type)) {
         homeTasks.stopAutoConversation();homeTasks.social(role,socket,message); return;
       }

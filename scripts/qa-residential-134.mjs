@@ -201,6 +201,11 @@ async function run(contact,n){
     await page.screenshot({path:join(out,contact+'-visitor-dialogue.jpg'),type:'jpeg',quality:81});
     await page.locator('[data-phone-close]').click();
     await page.locator('[data-phone-close]').waitFor({state:'hidden'});
+    await page.locator('[data-residential-tv-start]').click();
+    await until('shared TV visible',()=>!!JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.tv);
+    await frame('visitor-tv','living',1115);
+    await page.locator('[data-residential-tv-stop]').click();
+    await until('shared TV switched off',()=>JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.tv===null);
     await page.locator('[data-rest-drink-choice]').selectOption('tea');
     await page.locator('[data-rest-drink-order]').click();
     await until('visitor drink started',id=>window.__resPackets.some(p=>p.type==='resort_rest_drink'&&p.taskId===id&&p.drink==='tea'&&p.remainingMs>0),seatTask);

@@ -136,7 +136,7 @@ const seaTerraceEnd=(role:CharacterId)=>approachFor(stationById(SEA_PLACE,'sea-t
 const seaRestAccess=(state:GameState,role:CharacterId)=>seaGuest(state,role)&&seaCottage(state);
 const snowSoloTub=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='snowHotTub'&&command.station==='snow-tub';
 
-import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering} from '../src/shared/residentialLife134';
+import {RESIDENTIAL_DRINKS,isResidentialDrink,joinResidentialGathering,creditResidentialCompany,residentialCompany,residentialGathering,setResidentialTv,creditResidentialTv,clearResidentialTvIfEmpty} from '../src/shared/residentialLife134';
 import {residentialVisitorSeat,residentialPlan,residentialRoute,residentialContact} from '../src/shared/residentialHomes';
 const residenceRest=(command:TimedCommand)=>command.type==='local_activity'&&command.action==='rest'?residentialVisitorSeat(command.station):undefined;
 export function usesHomeSession(command: TimedCommand): boolean {
@@ -603,6 +603,7 @@ export function createHomeSessions(hooks: Hooks) {
       joinResidentialGathering(next,member.role);
       if(old!==residentialGathering(next,id))changed=true;
       if(strength>=.75&&creditResidentialCompany(next,member.role))changed=true;
+      if(creditResidentialTv(next,member.role))changed=true;
     }
     if(changed){next.revision++;try{hooks.save(next);for(const member of members)member.restPaid=strength;broadcastSnapshot();}catch{/* Retry the unpaid portion; never grant it twice. */}}
     if(active.length&&(residence||active.some(p=>(p.restPaid??0)<1)))session.timer=schedule(()=>tickRest(session),residence?5000:Math.min(5000,Math.max(1000,session.duration-(now()-session.activeAt))));
@@ -910,6 +911,7 @@ export function createHomeSessions(hooks: Hooks) {
         sampleWalk({from:end,path:home.pair.stroll},HOME_WALK_SPEED*(now()-session.activeAt)/1000).from:sampled(home,elapsed).route.from;
       Object.assign(next.characters[role],kitchenRest(cmd)&&session.activeAt!==null&&now()-session.activeAt>=SEA_KITCHEN_SEATED_SECONDS*1000*hooks.timeScale?seaTerraceEnd(role):position,{pose:'idle'});
     }
+    const residence=residenceRest(cmd);if(residence)clearResidentialTvIfEmpty(next,residentialContact(residence.place)!);
     next.revision++;
     try { hooks.save(next); broadcastSnapshot(); }
     catch { /* Cancellation still releases every resource if disk writes fail. */ }
@@ -1113,6 +1115,13 @@ export function createHomeSessions(hooks: Hooks) {
   }
 
   function social(role:CharacterId,socket:WebSocket,message:Record<string,unknown>) {
+    if(message.type==='residential_tv'){
+      const s=sessions.get(role),member=s?.participants.find(p=>p.role===role&&p.packet.taskId===message.taskId);
+      if(!s||s.activeAt===null||!residenceRest(s.plan.command)||!member||member.socket!==socket||hooks.socket(role)!==socket)return error(socket,'Сначала сядьте на диван в гостях');
+      const next=structuredClone(hooks.state());
+      if(!setResidentialTv(next,role,message.program))return error(socket,'Телевизор недоступен или передача уже идёт');
+      next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось переключить телевизор');}return;
+    }
     if(message.type==='resort_rest_drink'){orderRestDrink(role,socket,message);return;}
     if(message.type==='social_finish'){finishSocial(role,socket,message.taskId);return;}
     if(message.type==='social_propose'){

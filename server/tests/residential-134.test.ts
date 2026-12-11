@@ -17,7 +17,7 @@ import {findRoute,pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {createHomeDistrict,createLocation} from '../../src/game/LocationScene';
 import {initialState} from '../../src/shared/protocol';
 import {applyWorld,validWorld} from '../locations';
-import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings,residentialSeatBesidePartner} from '../../src/shared/residentialLife134';
+import {RESIDENTIAL_ROUTINES,residentialOwnerPose,residentialOwnerStatus,residentialRoutine,residentialVisitDenial,residentialTalkReady,joinResidentialGathering,residentialCompany,creditResidentialCompany,validResidentialGatherings,residentialSeatBesidePartner,residentialTv,setResidentialTv,creditResidentialTv} from '../../src/shared/residentialLife134';
 import {openServerFiles} from '../storage';
 
 import {residentialVisitorSeats,residentialVisitorSeat} from '../../src/shared/residentialHomes';
@@ -64,6 +64,11 @@ test('residential seat sessions reserve, authenticate arrival, enable seated dia
   now+=10000;sessions.confirmArrival('alina',sockets.alina,secondTask.taskId,secondTask.arrivalGroup);
   assert.equal(sessions.residentialSeated('alina'),true);assert.equal(residentialCompany(state,'vlad')?.together,true);
   sessions.recheckAccess();assert.equal(sessions.residentialSeated('vlad'),true);assert.equal(sessions.residentialSeated('alina'),true);
+  sessions.social('vlad',sockets.alina,{type:'residential_tv',taskId:started.taskId,program:'tech'});assert.equal(residentialTv(state,'kuzya'),undefined);
+  sessions.social('vlad',sockets.vlad,{type:'residential_tv',taskId:started.taskId,program:'tech'});assert.equal(residentialTv(state,'kuzya')?.program,'tech');
+  assert.equal(setResidentialTv(state,'vlad','travel'),false);assert.equal(validResidentialGatherings(state.world.residentialGatherings),true);
+  state.clock=clockAt(1321);state.characters.vlad.fun=20;assert.equal(creditResidentialTv(state,'vlad'),true);assert.equal(creditResidentialTv(state,'vlad'),false);assert.equal(state.characters.vlad.fun,30);
+  sessions.social('vlad',sockets.vlad,{type:'residential_tv',taskId:started.taskId,program:'off'});assert.equal(residentialTv(state,'kuzya'),undefined);
   const money=state.money,energy=state.characters.vlad.energy=30;
   sessions.social('vlad',sockets.alina,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
   sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'beer'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);

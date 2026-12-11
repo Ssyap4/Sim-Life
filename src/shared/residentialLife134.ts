@@ -9,14 +9,20 @@ export const RESIDENTIAL_DRINKS={water:{name:'Вода',price:0,seconds:30,energ
 export type ResidentialDrink=keyof typeof RESIDENTIAL_DRINKS;
 export const isResidentialDrink=(v:unknown):v is ResidentialDrink=>typeof v==='string'&&Object.hasOwn(RESIDENTIAL_DRINKS,v);
 
-export type ResidentialGathering={from:string;to:string;startedAt:number;drinkUntil?:number};
+export const RESIDENTIAL_TV={broadcast:'Новости и вечерний эфир',travel:'Путешествия',tech:'Технологии',cooking:'Кулинарное шоу',pets:'Передача о животных',comedy:'Комедия',crime:'Детектив',concert:'Музыкальный концерт'} as const;
+export type ResidentialTvProgram=keyof typeof RESIDENTIAL_TV;
+const TV_PREFERENCES:Record<CloseContactId,readonly ResidentialTvProgram[]>={kuzya:['tech','travel','comedy'],yura:['broadcast','concert','crime'],vityok:['comedy','concert','travel'],vanya:['crime','comedy','travel'],alisa:['comedy','travel','cooking'],alinaMom:['cooking','pets','crime'],ksyusha:['travel','concert','comedy'],sonya:['crime','travel','pets']};
+export const residentialPrograms=(id:CloseContactId)=>TV_PREFERENCES[id];
+export type ResidentialTv={program:ResidentialTvProgram;by:'vlad'|'alina';startedAt:number};
+export const RESIDENTIAL_TV_MINUTES=45;
+export type ResidentialGathering={from:string;to:string;startedAt:number;drinkUntil?:number;tv?:ResidentialTv};
 export type ResidentialGatherings=Partial<Record<CloseContactId,ResidentialGathering>>;
 export function validResidentialGatherings(value:unknown):value is ResidentialGatherings{
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  return Object.entries(value).every(([id,g])=>{
-  if(!isCloseContactId(id)||!g||typeof g!=='object'||!Object.keys(g).every(k=>['from','to','startedAt','drinkUntil'].includes(k)))return false;
+  if(!isCloseContactId(id)||!g||typeof g!=='object'||!Object.keys(g).every(k=>['from','to','startedAt','drinkUntil','tv'].includes(k)))return false;
   const p=residentialPlan(residentialPlace(id));
-  return typeof g.from==='string'&&p.sockets.some(s=>s.id===g.from)&&['sofa-1','dining-1','terrace-1'].includes(g.to)&&p.sockets.some(s=>s.id===g.to)&&Number.isSafeInteger(g.startedAt)&&g.startedAt>=0&&(g.drinkUntil===undefined||Number.isSafeInteger(g.drinkUntil)&&g.drinkUntil>=g.startedAt);
+  return typeof g.from==='string'&&p.sockets.some(s=>s.id===g.from)&&['sofa-1','dining-1','terrace-1'].includes(g.to)&&p.sockets.some(s=>s.id===g.to)&&Number.isSafeInteger(g.startedAt)&&g.startedAt>=0&&(g.drinkUntil===undefined||Number.isSafeInteger(g.drinkUntil)&&g.drinkUntil>=g.startedAt)&&(g.tv===undefined||g.to==='sofa-1'&&g.tv&&typeof g.tv==='object'&&Object.keys(g.tv).every(k=>['program','by','startedAt'].includes(k))&&TV_PREFERENCES[id].includes(g.tv.program)&&['vlad','alina'].includes(g.tv.by)&&Number.isSafeInteger(g.tv.startedAt)&&g.tv.startedAt>=g.startedAt);
  });
 }
 export function residentialSeatAt(state:GameState,role:'vlad'|'alina'){
@@ -51,6 +57,32 @@ export function residentialCompany(state:GameState,role:'vlad'|'alina'){
  const id=residentialContact(place)!,seat=residentialSeatAt(state,role),other=role==='vlad'?'alina':'vlad';
  if(!seat||!residentialTalkReady(state,role,id))return;
  return {id,room:seat.room,together:state.world.places[other]===place&&residentialSeatAt(state,other)?.room===seat.room&&residentialTalkReady(state,other,id)};
+}
+export function residentialTv(state:GameState,id:CloseContactId,at=gameMinutes(state.clock)){
+ const g=residentialGathering(state,id),tv=g?.tv;
+ if(g?.to!=='sofa-1'||!tv||at>=tv.startedAt+RESIDENTIAL_TV_MINUTES)return;
+ if(!(['vlad','alina'] as const).some(role=>state.world.places[role]===residentialPlace(id)&&residentialSeatAt(state,role)?.action.includes('television')))return;
+ return tv;
+}
+export function setResidentialTv(state:GameState,role:'vlad'|'alina',program:unknown){
+ const company=residentialCompany(state,role),seat=residentialSeatAt(state,role);
+ if(!company||!seat?.action.includes('television'))return false;
+ const g=residentialGathering(state,company.id);if(!g||g.to!=='sofa-1')return false;
+ if(program==='off'){delete g.tv;return true;}
+ if(!TV_PREFERENCES[company.id].includes(program as ResidentialTvProgram))return false;
+ if(residentialTv(state,company.id))return false;
+ g.tv={program:program as ResidentialTvProgram,by:role,startedAt:Math.floor(gameMinutes(state.clock))};return true;
+}
+export function clearResidentialTvIfEmpty(state:GameState,id:CloseContactId){
+ const g=residentialGathering(state,id);if(g?.tv&&!residentialTv(state,id))delete g.tv;
+}
+export function creditResidentialTv(state:GameState,role:'vlad'|'alina'){
+ const company=residentialCompany(state,role);if(!company||!residentialSeatAt(state,role)?.action.includes('television'))return false;
+ const tv=residentialTv(state,company.id);if(!tv||gameMinutes(state.clock)-tv.startedAt<30)return false;
+ const day=Math.floor(gameMinutes(state.clock)/1440),already=state.closeContacts?.bonds[company.id][role].memories?.some(m=>m.kind==='tv'&&Math.floor(m.at/1440)===day);
+ if(already)return false;
+ recordContactBond(state,company.id,role,'activity');recordContactMemory(state,company.id,role,'tv','В гостях · '+RESIDENTIAL_TV[tv.program]);
+ const c=state.characters[role];c.fun=Math.min(100,c.fun+10);c.mood=Math.min(100,c.mood+4);return true;
 }
 export function creditResidentialCompany(state:GameState,role:'vlad'|'alina'){
  const company=residentialCompany(state,role);if(!company)return;

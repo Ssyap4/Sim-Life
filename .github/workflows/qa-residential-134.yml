@@ -4,6 +4,7 @@ on:
     branches: [feat/residential-homes-134]
     paths:
       - 'src/game/ResidentialInterior.ts'
+      - 'src/shared/socialLife.ts'
       - 'src/game/Actor.ts'
       - 'src/game/Drinkware.ts'
       - 'src/shared/residentialHomes.ts'
@@ -58,8 +59,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # Fast iteration on pushes; dispatch the full eight-home visual gate before release.
-        contact: ${{ fromJSON(github.event_name == 'workflow_dispatch' && '["kuzya","yura","vityok","vanya","alisa","alinaMom","ksyusha","sonya"]' || '["kuzya","alisa"]') }}
+        # Consolidated eight-home gate for the completed visit mechanics.
+        contact: [kuzya,yura,vityok,vanya,alisa,alinaMom,ksyusha,sonya]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

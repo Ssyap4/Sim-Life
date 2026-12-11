@@ -1,5 +1,5 @@
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
-import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt} from '../shared/residentialLife134';
+import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt,residentialTv} from '../shared/residentialLife134';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
@@ -4409,11 +4409,12 @@ export class World {
         const override=this.cameraQA?Number(this.canvas.dataset.residentialOwnerMinute):NaN;
         const at=Number.isFinite(override)?override:this.neighborMinute;
         const pose=residentialOwnerPose(this.household,id,at);
-        const gathering=residentialGathering(this.household,id);
-        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,drink:gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
+        const gathering=residentialGathering(this.household,id),tv=residentialTv(this.household,id,at);
+        this.remote?.residentialArt?.setTelevision(tv?.program,tv?(at-tv.startedAt)/GAME_MINUTES_PER_REAL_SECOND:0);
+        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,station:tv?'sofa':undefined,media:tv?{role:tv.by,taskId:0,kind:'tv'}:undefined,drink:gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
         this.neighborBodies=this.neighbors.updateCourier(at,null);
         this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose));
-        if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,actors:this.neighbors.guestTelemetry(visits)});
+        if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,tv:tv?.program??null,actors:this.neighbors.guestTelemetry(visits)});
       }
       else if(this.place==='district')this.neighborBodies=this.neighbors.update(this.neighborMinute,this.camera,visit?COURIER_INDEX:-1,visit??undefined);
       else if(this.place==='pub'){const guests=this.household.pub?.guests??[];this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,null);const visits:GuestVisit[]=guests.map(g=>({contact:g.contact,host:g.host,slot:0,phase:g.leaving?'leaving':this.neighborMinute>=g.arriveAt?'visiting':'walking',route:g.route,startAt:g.startAt,arriveAt:g.arriveAt,endAt:g.endAt,meal:g.snack?{kind:'meal',item:g.snack.item,until:g.snack.until}:g.order&&this.neighborMinute>=g.order.readyAt+5&&!pubBeer(g.order.item)&&g.order.item!=='water'?{kind:'meal',item:g.order.item,until:g.order.until}:undefined,drink:g.order&&this.neighborMinute>=g.order.readyAt+5&&(pubBeer(g.order.item)||g.order.item==='water')?{item:'blackTeaCup',until:g.order.until,count:1,alcohol:pubBeer(g.order.item)?.abv?true:undefined}:undefined}));this.neighborBodies.push(...this.neighbors.updateGuests(this.neighborMinute,visits,undefined,(v,at)=>{const g=guests.find(g=>g.contact===v.contact);return g?pubGuestPose(g,at):null;}));if(this.cameraQA)this.canvas.dataset.guestQA=JSON.stringify(this.neighbors.guestTelemetry(visits));}

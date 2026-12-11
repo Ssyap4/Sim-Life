@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import {drawTvProgramMoment} from './TvProgramMoments';
+import {RESIDENTIAL_TV,type ResidentialTvProgram} from '../shared/residentialLife134';
 import {batchRigidParts,cube,drum,orb,plane,softCube,torus} from './ArtKit';
 import {freezeLocalTransforms} from './StaticTransforms';
 import {painted,type LocationResources} from './LocationArt';
@@ -1039,6 +1041,20 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
   const {walls,pergola}=architecture(stage,plan,mat);
   const staging=new THREE.Group(),fittings=new THREE.Group();
   for(const item of plan.items)furnish(staging,plan,item,mat.glow,mat.glass);
+  const tv=plan.items.find(item=>item.kind==='tv')!,tvGroup=new THREE.Group(),w=tv.w,old=plan.contact==='vityok';
+  tvGroup.position.set(tv.x,tv.y,tv.z);tvGroup.rotation.y=tv.yaw;stage.add(tvGroup);
+  const canvas=document.createElement('canvas');canvas.width=256;canvas.height=144;
+  const ctx=canvas.getContext('2d')!,texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.generateMipmaps=false;texture.minFilter=THREE.LinearFilter;resources.textures.push(texture);
+  const displayMat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false});resources.materials.push(displayMat);
+  const display=new THREE.Mesh(new THREE.PlaneGeometry(w*(old?.53:.89),w*(old?.29:.46)),displayMat);display.position.set(old?-w*.029:0,.382+w*(old?.237:.256),old?.114:.042);tvGroup.add(display);display.visible=false;
+  let lastFrame=-1,lastProgram:ResidentialTvProgram|undefined;
+  const setTelevision=(program:ResidentialTvProgram|undefined,seconds=0)=>{
+    display.visible=!!program;if(!program){lastProgram=undefined;return;}
+    const tick=Math.floor(seconds*6);if(tick===lastFrame&&program===lastProgram)return;
+    lastFrame=tick;lastProgram=program;const t=tick/6;
+    const bg=ctx.createLinearGradient(0,0,0,144);bg.addColorStop(0,'#263b4e');bg.addColorStop(1,'#789b99');ctx.fillStyle=bg;ctx.fillRect(0,0,256,144);
+    drawTvProgramMoment(ctx,program,t);ctx.fillStyle='#192532';ctx.fillRect(0,118,256,26);ctx.fillStyle='#f6ead3';ctx.font='bold 11px system-ui';ctx.fillText(RESIDENTIAL_TV[program],8,134);texture.needsUpdate=true;
+  };
   const room=plan.rooms.living;
   lamp(staging,plan.style.mirror?room.maxX-.32:room.minX+.32,0,plan.front-.36,1.51,mat.glow,true);
   collectMeshes(staging,fittings);batchRigidParts(fittings,true);freezeLocalTransforms(fittings);stage.add(fittings);
@@ -1069,7 +1085,7 @@ export function buildResidentialInterior(root:THREE.Group,place:ResidentialPlace
     mat.glow.emissiveIntensity=.08+.84*night;
   };
   return {
-    stations,plan,setLight,
+    stations,plan,setLight,setTelevision,
     cutaway(camera:THREE.Vector3,target:THREE.Vector3){
       pergola.visible=target.z>plan.front-.15;
       for(const {group,axis,fixed,exterior,midpoint} of walls){
