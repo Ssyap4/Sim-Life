@@ -1,0 +1,32 @@
+name: Stage 137 full regression
+on:
+  push:
+    branches: [feat/living-town-137]
+    paths: ['.github/workflows/qa-release-137.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/stage137-regression.log
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage137-regression
+          path: /tmp/stage137-regression.log
+          if-no-files-found: warn
+          retention-days: 7
