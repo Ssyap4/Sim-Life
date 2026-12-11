@@ -77,6 +77,7 @@ const ENDINGS:Record<CloseContactId,Triplet>={
 };
 const RECALL:Record<ContactMemoryKind,string>={
  residentialRest:'Помнишь, как мы посидели у тебя дома?',
+ residentialMeal:'Помнишь, как мы вместе поели у тебя в гостях?',
  handshake:'Помнишь, как мы поздоровались при встрече?',friendHug:'Помнишь нашу недавнюю встречу?',groupTalk:'Помнишь, как мы посидели компанией?',dice:'Помнишь нашу игру в кости?',film:'Помнишь наш совместный просмотр фильма?',tv:'Помнишь, как мы вместе смотрели телевизор?',youtube:'Помнишь, как мы вместе смотрели YouTube?',console:'Помнишь, как мы вместе играли на приставке?',cooking:'Помнишь, как мы вместе готовили?',badminton:'Помнишь наш матч в бадминтон?',venue:'Помнишь, как мы сходили в PLAY ARENA?',parkRest:'Помнишь, как мы отдыхали в парке?',cafeRest:'Помнишь наши посиделки в кафе?',cafeTreat:'Помнишь, как мы вместе были в кафе?'
 };
 const RECALL_REPLIES:Record<CloseContactId,Triplet>={
