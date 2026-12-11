@@ -7,7 +7,7 @@ import {seasonalMaterial} from './SeasonalPalette';
 
 export const TOWNSCAPE_PLACES=['pub','cafe','venue','market','electronics','petshop','clothing','buildshop','fitness','spa','park','education','clinic','barber','salon','dev-studio','grooming','garden-shop','industrial','work-it','work-detail','work-marketing','work-clinic'] as const;
 type Style='mainstreet'|'retail'|'commercial'|'green'|'office'|'industrial';
-const styles:Partial<Record<PlaceId,Style>>={pub:'mainstreet',cafe:'mainstreet',petshop:'mainstreet',clothing:'mainstreet',barber:'mainstreet',salon:'mainstreet',market:'retail',electronics:'retail',buildshop:'retail',venue:'commercial',fitness:'commercial',spa:'green',park:'green','garden-shop':'green',grooming:'mainstreet',education:'office',clinic:'office','dev-studio':'office','work-it':'office','work-marketing':'office','work-clinic':'office','work-detail':'industrial',industrial:'industrial'};
+const styles:Partial<Record<PlaceId,Style>>={pub:'mainstreet',coffeehouse:'mainstreet',cafe:'mainstreet',petshop:'mainstreet',clothing:'mainstreet',barber:'mainstreet',salon:'mainstreet',market:'retail',electronics:'retail',buildshop:'retail',venue:'commercial',fitness:'commercial',spa:'green',park:'green','garden-shop':'green',grooming:'mainstreet',education:'office',clinic:'office','dev-studio':'office','work-it':'office','work-marketing':'office','work-clinic':'office','work-detail':'industrial',industrial:'industrial'};
 type Footprint={minX:number;maxX:number;minZ:number;maxZ:number};
 type Part={x:number;y:number;z:number;w:number;h:number;d:number;color:number;rz:number;ry:number};
 const asphalt=0x5c6468,curb=0xb6b6ac,paving=0xbeb39f,grass=0x839b70,ink=0x384750;

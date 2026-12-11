@@ -68,3 +68,5 @@
 - New branch feat/coffeehouse-136 from released 2852f524. Initial independent catalogue, validation, focused tests and cloud workflow. No location/UI/server integration or visual changes yet. Main/live untouched. No local computation; cloud verification not yet completed.
 
 - Stage 136 update: owner replaced filter with lavender raf and iced latte with hot condensed-milk coffee, requested energy percentage. Added shared 0–100 energy reward helper with existing daily coffee counter (not wired to order completion yet), four-table/14-seat layout, focused route and energy tests. No renderer/map or service wiring yet; await cloud QA. Main/live untouched.
+
+- Stage 136: previous 4aeeae9c focused cloud run 48782582887 green. New candidate adds distinct coffeehouse location, district facade, walking and car map, 14-seat furniture and interior art, categorized menu with energy percentages (read-only for now). Added real-browser capture workflow and route/entry/exit tests. Current cloud and visual inspection pending. Orders/guest visits/barista not wired. No main/live edits or heavy local jobs.

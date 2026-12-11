@@ -186,6 +186,11 @@ export function buildDistrictFacade(site:DistrictSite,resources:LocationResource
     for(const x of [-1.12,1.12]){pane(frame,x,1.52,.92,1.60,'curtain');box(group,[1.04,.12,.24],[x,.67,face+.08],0x352c24);}
     entrance(frame,1.10,true);ledge(frame,w-.28,2.64,.52,0x34493c);
     for(const x of [-w*.43,w*.43]){box(group,[.12,2.62,.12],[x,1.37,face+.10],0x352c24);box(group,[.22,.28,.18],[x,2.34,face+.25],0xf1c981);}
+  } else if(site.place==='coffeehouse'){
+    wall(frame,3.37,0xcbb29c,2.52);gable(frame,3.39,.68,0x775947);
+    for(const x of [-1.12,1.12]){pane(frame,x,1.53,.91,1.63,'curtain');box(group,[1.02,.12,.24],[x,.63,face+.08],0x9c7959);}
+    entrance(frame,1.10,true);ledge(frame,w-.22,2.65,.58,0x72836b);
+    for(const x of [-1.45,1.45])pots(group,x,face+.40,0);
   } else if(site.place==='cafe') {
     wall(frame,3.57,0xcda78a,2.51);gable(frame,3.59,.79,0x80574e);
     for(const x of [-1.58,1.58]){
@@ -279,6 +284,7 @@ export function buildRoofBillboard(site:DistrictSite,resources:LocationResources
     electronics:{eave:3.85,rise:.36,gable:false},
     clothing:{eave:3.65,rise:.36,gable:false},
     market:{eave:3.85,rise:.36,gable:false},
+    coffeehouse:{eave:3.39,rise:.68,gable:true},
     pub:{eave:3.59,rise:.79,gable:true},
     cafe:{eave:3.59,rise:.79,gable:true},
     education:{eave:4.16,rise:.36,gable:false},
@@ -298,6 +304,7 @@ export function buildRoofBillboard(site:DistrictSite,resources:LocationResources
     electronics:[0x28546f,'#28546f','#e6faff'],
     clothing:[0x675771,'#675771','#fff3e6'],
     market:[0x275a4f,'#245649','#fff6d9'],
+    coffeehouse:[0x53624e,'#53624e','#f6e5cc'],
     pub:[0x34493c,'#34493c','#f3d9a8'],
     cafe:[0x763f34,'#70392f','#fff0d9'],
     education:[0x795e41,'#715338','#fff3d4'],
@@ -332,7 +339,7 @@ export function distantDistrictFacade(site:DistrictSite) {
     box(model,[3.65,.43,.32],[0,2.65,0],site.color);
   } else {
     box(model,[w,h,d],[0,h/2,0],site.place==='market'?0xb7bbaa:site.color);
-    const sloped=site.place==='pub'||site.place==='cafe'||site.place==='work-marketing';
+    const sloped=site.place==='pub'||site.place==='coffeehouse'||site.place==='cafe'||site.place==='work-marketing';
     const rise=.68;
     const surface=site.place==='cafe'?0x80574e:site.color;
     if(sloped){

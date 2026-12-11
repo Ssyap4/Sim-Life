@@ -58,3 +58,24 @@ test('serving adds catalogue energy points and shares the existing daily coffee 
  c.energy=98;assert.equal(applyCoffeehouseServing(state,'vlad','sencha').energy,2);assert.equal(c.energy,100);
  assert.equal(state.coffeeDaily.alina.cups,0);
 });
+
+import {STATIONS,spawn,placeObstacles,approachFor,stationById,doorwayArrival} from '../../src/shared/locations';
+import {districtArrival,districtStation,DISTRICT_WORLD_OBSTACLES,DISTRICT_WORLD_FLOOR} from '../../src/shared/district';
+import {WALK_DESTINATIONS,CAR_LOCAL,travelGroups} from '../../src/shared/travelMenu';
+import {applyWorld,validWorld} from '../locations';
+test('coffeehouse is a distinct district location with walkable entrance, stations and return',()=>{
+ assert.ok(WALK_DESTINATIONS.includes('coffeehouse'));assert.ok(CAR_LOCAL.includes('coffeehouse'));
+ assert.ok(travelGroups(['coffeehouse']).some(g=>g.id==='leisure'&&g.places.includes('coffeehouse')));
+ for(const role of ['vlad','alina'] as const){
+  const s=initialState(),st=stationById('district',districtStation('coffeehouse'))!;
+  assert.ok(st);assert.ok(findRoute(districtArrival('home',role),approachFor(st,role),DISTRICT_WORLD_OBSTACLES,DISTRICT_WORLD_FLOOR));
+  s.world.places[role]='district';Object.assign(s.characters[role],approachFor(st,role),{pose:'idle'});
+  const r=applyWorld(s,role,{type:'travel',place:'coffeehouse',via:st.id});assert.ok(r.ok,r.ok?'':r.reason);
+  assert.equal(r.state.world.places[role],'coffeehouse');assert.ok(validWorld(r.state.world));
+  const arrival=doorwayArrival('coffeehouse','district',role);
+  for(const station of STATIONS.coffeehouse)assert.ok(findRoute(arrival,approachFor(station,role),placeObstacles('coffeehouse'),COFFEEHOUSE_FLOOR),station.id);
+  const exit=stationById('coffeehouse','coffeehouse-exit')!;Object.assign(r.state.characters[role],approachFor(exit,role),{pose:'idle'});
+  const back=applyWorld(r.state,role,{type:'travel',place:'district',via:exit.id});assert.ok(back.ok,back.ok?'':back.reason);assert.equal(back.state.world.places[role],'district');
+  assert.ok(pointIsClear(spawn('coffeehouse',role),placeObstacles('coffeehouse'),COFFEEHOUSE_FLOOR));
+ }
+});

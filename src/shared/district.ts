@@ -24,6 +24,7 @@ export const inDistrictPond = ({x,z}:Point) =>
 export const DISTRICT_SITES = [
   { place: 'market', x: -23.8, z: 6.65, w: 6.8, d: 5.4, turn: 1, name: 'Супермаркет', sign: 'ПРОДУКТЫ', color: 0x397766 },
   {place:'pub',x:25.5,z:-4.65,w:3.85,d:4.9,turn:-1,name:'Паб «Хмель и солод»',sign:'ХМЕЛЬ И СОЛОД',color:0x5d4935},
+  {place:'coffeehouse',x:-25,z:-18.3,w:3.7,d:4.4,turn:1,name:'Кофейня «Зёрна и уют»',sign:'ЗЁРНА И УЮТ',color:0x9c806c},
   { place: 'cafe', x: -23.8, z: -.50, w: 5.30, d: 4.8, turn: 1, name: 'Кафе «Тёплый угол»', sign: 'ТЁПЛЫЙ УГОЛ', color: 0xa85846 },
   { place: 'education', x: -23.8, z: -6.98, w: 5.65, d: 5.1, turn: 1, name: 'Центр «Потенциал»', sign: 'ПОТЕНЦИАЛ', color: 0xc09058 },
   { place:'petshop',x:25.5,z:14.1,w:5.8,d:4.9,turn:-1,name:'Зоомагазин «Лапки»',sign:'ЛАПКИ',color:0x588e72 },
@@ -61,6 +62,8 @@ export const DISTRICT_PLAZA = {x:-8.6,z:-4.45,w:11.5,d:8.0};
 export const DISTRICT_PATHS = [
   { x: -1.9, z: 7.3, w: 33.6, d: 2.36 },
   { x: -19.45, z: 7.2, w: 3.10, d: 45.4 },
+  {x:-21.3,z:-18.3,w:4.7,d:1.75},
+  {x:-19.45,z:-16.9,w:1.9,d:3.2},
   {x:18.5,z:-4.65,w:10.4,d:1.75},
   { x: 17.7, z: .30, w: 9.7, d: 1.9 },
   { x: 18.2,z:7.2,w:9.0,d:1.9 },

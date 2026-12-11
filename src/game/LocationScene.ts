@@ -3,6 +3,7 @@ import {buildResidentialInterior} from './ResidentialInterior';
 import {buildLocationTownscape} from './Townscape131';
 import {buildPubWaiter} from './PubWaiter129';
 import {buildPubTableServings} from './PubServingArt129';
+import {buildCoffeehouseInterior,buildCoffeehouseStation} from './CoffeehouseArt136';
 import {buildPubInterior,buildPubStation} from './PubArt129';
 import {buildImpulseDemos} from './ImpulseDemo107';
 import {impulseTV,IMPULSE_TV_MODELS} from './ImpulseShowroom107';
@@ -949,6 +950,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
     for(const x of [-3.75,0,3.75])shape(floor,[1.15,.009,.08],[x,.019,-1.50],0xb58a52,cube);
     const cashier=marketCashier(resources,{title:'Консультант',color:0x9d713e,shirt:0xf2eee6,animated:true});cashier.position.set(3.65,0,.48);root.add(cashier);
     animateCafe=(seconds)=>{const motion=cashier.userData.motion as {head:THREE.Group;arms:THREE.Group[]};motion.head.rotation.y=Math.sin(seconds*.48)*.13;motion.arms.forEach((a,i)=>a.rotation.x=Math.sin(seconds*.7+i)*.055);};
+  } else if(place==='coffeehouse'){
+    buildCoffeehouseInterior(floor,resources);
   } else if(place==='pub'){
     const waiter=buildPubWaiter(root),servings=buildPubTableServings(root,waiter.isServed);disposeSalon=()=>{waiter.dispose();servings.dispose();};animateCafe=seconds=>{waiter.update(seconds,root.userData.pubHousehold);servings.update(root.userData.pubHousehold);root.userData.pubWaiterQA={...waiter.snapshot(),tableServings:servings.count()};};
     buildPubInterior(floor,resources);
@@ -1071,7 +1074,8 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
         : place === 'education' ? educationStation(station, resources)
           : isCareerPlace(place)&&station.action.kind==='career' ? careerStation(station,careerAt(place),resources) : null;
     const pub=place==='pub'&&station.action.kind==='pub'?buildPubStation(station,resources):undefined;
-    const group = pub ?? custom ?? buildStation(station, textures, materials);
+    const coffeehouse=place==='coffeehouse'&&station.action.kind==='coffeehouse'?buildCoffeehouseStation(station,resources):undefined;
+    const group = coffeehouse ?? pub ?? custom ?? buildStation(station, textures, materials);
     if(place==='resort'&&station.id==='resort-exit')sign(group,'ЛАЗУРНЫЙ БЕРЕГ',2.72,.17,2.8,0xf5ebda,textures,materials);
     if(place==='lake'&&station.id==='lake-rental')sign(group,'КЕМПИНГ И РЫБАЛКА',2.45,1.66,4.7,0xf5ebda,textures,materials);
     if(place==='lake'&&station.id==='lake-exit')sign(group,'ЛЕСНОЕ ОЗЕРО',2.53,.17,2.7,0xf5ebda,textures,materials);
@@ -1099,7 +1103,7 @@ export function createLocation(place: Exclude<PlaceId, 'home'>, optimizeStaticFl
   };
   // Large locations formerly walked the whole scene graph twice for the same bounds.
   const vertical = corners(new THREE.Box3().setFromObject(root));
-  const horizontal = (residentialArt||['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
+  const horizontal = (residentialArt||['resort','lake','fitness','clinic','salon','dev-studio','barber','electronics','spa','venue','grooming','buildshop','cafe','coffeehouse','pub','clothing','petshop','education','garden-shop'].includes(place)||isCareerPlace(place))?vertical:place === 'market' ? marketOutline
     : [...stations.values()].flatMap(station => corners(new THREE.Box3().setFromObject(station)));
   const townscape=residentialArt?undefined:buildLocationTownscape(place,resources,{minX:Math.min(...vertical.map(p=>p[0])),maxX:Math.max(...vertical.map(p=>p[0])),minZ:Math.min(...vertical.map(p=>p[2])),maxZ:Math.max(...vertical.map(p=>p[2]))});if(townscape){root.add(townscape.root);freezeLocalTransforms(townscape.root);Object.assign(root.userData,{privateBays:townscape.root.userData.privateBays,streetLane:townscape.root.userData.streetLane,streetWalk:townscape.root.userData.streetWalk});}
   return {

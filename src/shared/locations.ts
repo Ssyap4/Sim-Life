@@ -1,3 +1,5 @@
+import {COFFEEHOUSE_NAME} from './coffeehouse136';
+import {COFFEEHOUSE_FLOOR,COFFEEHOUSE_TABLES,COFFEEHOUSE_TABLE_IDS,COFFEEHOUSE_COUNTER,COFFEEHOUSE_EXIT,COFFEEHOUSE_OBSTACLES,coffeehouseSpawn,coffeehouseSeats,isCoffeehouseTable} from './coffeehouseLayout136';
 import {PUB_NAME,PUB_FLOOR,PUB_TABLES,PUB_TABLE_IDS,PUB_BAR,pubSeats,isPubTable} from './pub129';
 import {RESIDENTIAL_EXIT,RESIDENTIAL_LOTS,RESIDENTIAL_STYLES,isResidentialPlace,residentialGate,residentialPlace,residentialPlan,residentialRecord,residentialSpawn} from './residentialHomes';
 import {SEA_FLOOR, SEA_SITES, SEA_WALLS, seaApproach, seaStation, type SeaFacility} from './seaBreeze';
@@ -44,6 +46,7 @@ export const PLACES = {
   electronics: {name:'Магазин техники «Импульс»',icon:'🔌',detail:'Компьютеры, ноутбуки, телевизоры, смартфоны и кофемашины'},
   clothing: { name: 'Магазин одежды «Стиль»', icon: '👕', detail: 'Одежда, примерочная и касса' },
   market: { name: 'Супермаркет', icon: '🛒', detail: 'Отделы продуктов и касса' },
+  coffeehouse:{name:COFFEEHOUSE_NAME,icon:'☕',detail:'Кофе, листовой чай, десерты и встречи с друзьями'},
   pub: {name:PUB_NAME,icon:'🍺',detail:'Пивной паб · столики для двоих и большие компании'},
   cafe: { name: 'Кафе «Тёплый угол»', icon: '☕', detail: 'Заказ, выдача и столики для двоих' },
   park: { name: 'Сосновый парк', icon: '🌿', detail: 'Прогулки, отдых и Верделл' },
@@ -65,12 +68,13 @@ export const MARKET_FLOOR = { minX: -8.12, maxX: 8.12, minZ: -7.62, maxZ: 4.62 }
 export const WORLD_FLOOR = { minX: -5.62, maxX: 5.62, minZ: -4.62, maxZ: 4.62 };
 export const PARK_FLOOR={minX:-7.62,maxX:12.62,minZ:-6.62,maxZ:6.62};
 export const INDUSTRIAL_FLOOR={minX:-9.12,maxX:9.12,minZ:-6.12,maxZ:6.62};
-export const floorFor = (place: PlaceId) => isResidentialPlace(place)?residentialPlan(place).floor:place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='sea-breeze'?SEA_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:place==='pub'?PUB_FLOOR:place==='cafe'?CAFE_FLOOR:place==='market'?MARKET_FLOOR:WORLD_FLOOR;
+export const floorFor = (place: PlaceId) => isResidentialPlace(place)?residentialPlan(place).floor:place === 'home' ? HOME_FLOOR : place==='district'?DISTRICT_WORLD_FLOOR:place==='park'?PARK_FLOOR:place==='industrial'?INDUSTRIAL_FLOOR:place==='venue'?VENUE_FLOOR:place==='resort'?RESORT_FLOOR:place==='snow-valley'?SNOW_FLOOR:place==='sea-breeze'?SEA_FLOOR:place==='lake'?LAKE_FLOOR:place==='spa'?SPA_FLOOR:place==='fitness'?FITNESS_FLOOR:place==='electronics'?ELECTRONICS_FLOOR:place==='coffeehouse'?COFFEEHOUSE_FLOOR:place==='pub'?PUB_FLOOR:place==='cafe'?CAFE_FLOOR:place==='market'?MARKET_FLOOR:WORLD_FLOOR;
 export function isPlace(value: unknown): value is PlaceId {
   return typeof value === 'string' && Object.hasOwn(PLACES, value);
 }
 export function spawn(place: PlaceId, role: CharacterId): Point {
   if(isResidentialPlace(place))return residentialSpawn(place,role);
+  if(place==='coffeehouse')return coffeehouseSpawn(role);
   if(place==='sea-breeze')return {x:-4+(role==='vlad'?-.44:.44),z:24.25};
   if(place==='snow-valley')return {x:-5.2+(role==='vlad'?-.44:.44),z:14.45};
   if(place==='resort')return {x:-14+(role==='vlad'?-.44:.44),z:15.46};
@@ -95,6 +99,7 @@ export function meeting(place: PlaceId, role: CharacterId): Point {
 }
 
 type SiteAction =
+  | {kind:'coffeehouse';facility:'table'|'counter'}
   | {kind:'pub';facility:'table'|'bar'}
   | { kind: 'garden'; bed?: number; setup?: true }
   | { kind: 'garden-shop'; section: 'seeds' | 'equipment' | 'fertilizer' | 'checkout' }
@@ -439,6 +444,11 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     site('self-checkout', 'Касса самообслуживания', 4.1, 2.1, 1.45, .90, { kind: 'checkout' },{approach:{x:3.85,z:3.02}}),
     door('market-exit', 'Выход на улицу', 'district', -2.75, 4.60, true),
   ],
+  coffeehouse:[
+    ...COFFEEHOUSE_TABLE_IDS.map(id=>{const t=COFFEEHOUSE_TABLES[id];return site(id,t.name,t.x,t.z,t.width,t.depth,{kind:'coffeehouse',facility:'table'});}),
+    site('coffeehouse-counter','Стойка бариста',COFFEEHOUSE_COUNTER.x,COFFEEHOUSE_COUNTER.z,COFFEEHOUSE_COUNTER.width,COFFEEHOUSE_COUNTER.depth,{kind:'coffeehouse',facility:'counter'}),
+    door('coffeehouse-exit','Выход на улицу','district',COFFEEHOUSE_EXIT.x,COFFEEHOUSE_EXIT.z,true),
+  ],
   pub: [
     ...PUB_TABLE_IDS.map(id=>{const t=PUB_TABLES[id];return site(id,t.name,t.x,t.z,t.width,t.depth,{kind:'pub',facility:'table'});}),
     site('pub-bar','Барная стойка',PUB_BAR.x,PUB_BAR.z,PUB_BAR.width,PUB_BAR.depth,{kind:'pub',facility:'bar'}),
@@ -489,6 +499,7 @@ export const stationById = (place: PlaceId, id: unknown) => STATIONS[place].find
 export function approachFor(station: Station, role: CharacterId): Point {
   if (station.action.kind === 'education' && station.action.room !== 'reception')
     return { x: station.approach.x + (role === 'vlad' ? -.63 : .63), z: station.approach.z + .35 };
+  if(station.action.kind==='coffeehouse'&&isCoffeehouseTable(station.id)){const seats=coffeehouseSeats(station.id);return seats[role==='vlad'?seats.length/2:0].approach;}
   if(station.action.kind==='pub'&&isPubTable(station.id))return pubSeats(station.id)[station.width>2?(role==='vlad'?3:5):(role==='vlad'?1:0)].approach;
   if(station.action.kind==='arena-preview')return {x:station.approach.x+(role==='vlad'?-1:1)*(station.action.zone==='archery'?2.30:station.action.zone==='dance'?1.65:station.action.zone==='gladiator'?1.40:1.03),z:station.approach.z};
   if(station.action.kind==='venue'&&station.action.facility!=='reception'){
@@ -511,6 +522,7 @@ export function approachFor(station: Station, role: CharacterId): Point {
 }
 export function placeObstacles(place: PlaceId, furnishing?: import('./furniture').FurnishingState, agilityPass?:DogAgilityAction, gardenInstalled = false) {
   if(isResidentialPlace(place))return residentialPlan(place).obstacles;
+  if(place==='coffeehouse')return COFFEEHOUSE_OBSTACLES.slice();
   const obstacles = STATIONS[place].flatMap(({ blocks, center, width, depth }) => blocks ? [{
     minX: center.x - width / 2 - 0.26, maxX: center.x + width / 2 + 0.26,
     minZ: center.z - depth / 2 - 0.26, maxZ: center.z + depth / 2 + 0.26,

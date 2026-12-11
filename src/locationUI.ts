@@ -4,6 +4,7 @@ import {CLOSE_CONTACT_IDS,contactProfile} from './shared/closeContacts125';
 import {GROUP_TOPICS} from './shared/contactGroup128';
 import {pubSeated,pubOrderDenial,pubOpen,pubPresentGuests,pubInviteDenial,pubGuestOrderDenial,pubHasOutstanding,isPubSharedItem,pubFriendTopics,pubExtendDenial,pubPairTopic,pairPending,type PubMenuId} from './shared/pubService129';
 import {PUB_BEERS,PUB_FOOD,PUB_WATER,PUB_TABLES,isPubTable,pubItem} from './shared/pub129';
+import {COFFEEHOUSE_COFFEE,COFFEEHOUSE_TEA,COFFEEHOUSE_DESSERTS} from './shared/coffeehouse136';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,pendingHoliday} from './shared/holidayDecor124';
 import {GROVE_GOODS,MUSHROOMS,MUSHROOM_IDS,emptyGrove,grovePurchaseDenial,groveRecipeDenial,type GroveGood} from './shared/lakeGrove';
 import {SEA_ACTIONS,SEA_COTTAGE_PRICE,seaEntryPrice,SEA_PAIRS,SEA_PLACE,SEA_SHELLS,SEA_SITES,seaAction,seaCottage,seaGuest,seaPrice,seaStation,seaTan,type SeaAction} from './shared/seaBreeze';
@@ -1327,6 +1328,11 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         } else row.append(button('Забрать заказ', () =>
           send({ type: 'delivery_claim', id: order.id }), order.readyAt > now));
         options.append(row);
+      }
+    } else if (kind === 'coffeehouse') {
+      options.append(element('strong','','Кофейня «Зёрна и уют»'),element('small','','08:00–22:00 · Меню кофейни (обслуживание в разработке)'));
+      for(const [title,items] of [['Кофе',COFFEEHOUSE_COFFEE],['Чай',COFFEEHOUSE_TEA],['Десерты',COFFEEHOUSE_DESSERTS]] as const){
+        const section=fold('coffeehouse-menu-'+title,title);for(const item of Object.values(items)){const row=element('div','salon-case');row.append(element('strong','',item.name+' · '+item.price+' ₽'),element('small','','energy' in item?item.ml+' мл · энергия +'+item.energy+'% · '+item.description:item.grams+' г · сытость +'+item.hunger+'%'));section.append(row);}
       }
     } else if (kind === 'pub') {
       const visit=pubSeated(place,role),other=pubSeated(place,role==='vlad'?'alina':'vlad'),seated=visit?.table===station.id;
