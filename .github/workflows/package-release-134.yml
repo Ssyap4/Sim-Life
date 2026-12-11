@@ -14,9 +14,9 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify tested gameplay and allowed changes
         run: |
-          git fetch --no-tags --depth=1 origin 7d883692006b42e7410f68c281c28ec14ec0a7df
-          git diff --name-only 7d883692006b42e7410f68c281c28ec14ec0a7df HEAD
-          test -z "$(git diff --name-only 7d883692006b42e7410f68c281c28ec14ec0a7df HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/134-residential-homes.md|.github/workflows/package-release-134.yml|.github/workflows/qa-residential-134.yml|scripts/qa-residential-134.mjs)$' || true)"
+          git fetch --no-tags --depth=1 origin c0845739259fdaeed8af59733b11f48a26b450a3
+          git diff --name-only c0845739259fdaeed8af59733b11f48a26b450a3 HEAD
+          test -z "$(git diff --name-only c0845739259fdaeed8af59733b11f48a26b450a3 HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/134-residential-homes.md|.github/workflows/package-release-134.yml|.github/workflows/qa-residential-134.yml|scripts/qa-residential-134.mjs)$' || true)"
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
