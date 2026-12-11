@@ -16,7 +16,7 @@ function cup(g:THREE.Object3D,x:number,y:number,z:number,c=ivory,r=.066){
  p(g,[r*.84,.006,r*.84],[x,y+.111,z],0x695043,drum);
  p(g,[r*.37,r*.42,.015],[x+r*.98,y+.064,z],c,torus);
 }
-function pastry(g:THREE.Group,x:number,y:number,z:number,kind:number){
+export function coffeehousePastry(g:THREE.Group,x:number,y:number,z:number,kind:number){
  p(g,[.15,.016,.115],[x,y+.008,z],ivory,drum);
  const base=y+.02;
  if(kind===0||kind===1){
@@ -86,7 +86,7 @@ export function buildDetailedCoffeeCounter(g:THREE.Group,r:LocationResources,w:n
  for(const x of [-1.25,1.25])for(const z of [-.29,.29])p(caseGroup,[.022,.73,.022],[x,.43,z],brass,cube,'metal');
  for(let shelf=0;shelf<2;shelf++){
   const y=.085+shelf*.34;p(caseGroup,[2.46,.025,.56],[0,y,0],ivory,cube);
-  for(let i=0;i<3;i++){const x=-.83+i*.83,kind=shelf*3+i;for(const dx of [-.17,.17])pastry(caseGroup,x+dx,y+.014,-.025,kind);
+  for(let i=0;i<3;i++){const x=-.83+i*.83,kind=shelf*3+i;for(const dx of [-.17,.17])coffeehousePastry(caseGroup,x+dx,y+.014,-.025,kind);
    const names=['КРУАССАН','МИНДАЛЬНЫЙ','ЧИЗКЕЙК','ТИРАМИСУ','БРАУНИ','СИННАБОН'];lettering(caseGroup,r,[x,y+.037,.28],.47,.07,names[kind],['#f5ebda','#654b37']);}
  }
  batchRigidParts(caseGroup,true);

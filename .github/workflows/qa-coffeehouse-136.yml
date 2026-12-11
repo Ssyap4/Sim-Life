@@ -18,7 +18,7 @@ jobs:
 
   visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -30,6 +30,7 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-coffeehouse-136.mjs
+      - run: node --import tsx scripts/qa-coffeehouse-service-136.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

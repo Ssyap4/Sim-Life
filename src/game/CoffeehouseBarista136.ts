@@ -3,23 +3,23 @@ import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {releaseSalonAsset} from './SalonNPC';
 import {solveCafeArm} from './CafeWaiter';
 import {coffeehouseOrders,coffeehouseResidentSeat} from '../shared/coffeehouseService136';
+import {coffeehousePastry} from './CoffeehouseCounter136';
 import {coffeehouseItem,type CoffeehouseItemId} from '../shared/coffeehouse136';
 import {COFFEEHOUSE_BARISTA_BASE,coffeehouseStaffPlan,coffeehouseStaffFrame} from '../shared/coffeehouseStaff136';
-import {COFFEEHOUSE_TABLES,COFFEEHOUSE_TABLE_TOP} from '../shared/coffeehouseLayout136';
+import {COFFEEHOUSE_TABLES,COFFEEHOUSE_TABLE_TOP,COFFEEHOUSE_WORKSPACE,coffeehouseSeats} from '../shared/coffeehouseLayout136';
 import {gameMinutes} from '../shared/life';
-import {drum,softCube,torus,finish,batchRigidParts} from './ArtKit';
+import {drum,softCube,torus,orb,finish,batchRigidParts} from './ArtKit';
 import type {GameState} from '../shared/protocol';
 const asset=new URL('../assets/neighbors/neighbor-06.glb',import.meta.url).href;
 const base=COFFEEHOUSE_BARISTA_BASE;
 function serving(id:CoffeehouseItemId){
  const group=new THREE.Group(),item=coffeehouseItem(id)!;
  const part=(geo:THREE.BufferGeometry,x:number,y:number,z:number,sx:number,sy:number,sz:number,c:number)=>{const m=new THREE.Mesh(geo,finish(c,'ceramic'));m.position.set(x,y,z);m.scale.set(sx,sy,sz);group.add(m);};
- part(drum,0,.012,0,.13,.024,.13,0xf5ebda);
- if(item.group==='dessert'){part(softCube,0,.075,0,.16,.11,.15,id==='brownie'?0x653d2b:id==='tiramisu'?0xa47b56:0xd9a46c);}
- else{const radius=item.cup==='espresso'?.043:.064,height=item.cup==='latte'?.14:.095;part(drum,0,.024+height/2,0,radius,height,radius,0xf7eee0);part(drum,0,.027+height,0,radius*.85,.005,radius*.85,item.color);part(torus,radius,.024+height*.55,0,.029,.035,.01,0xf7eee0);}
+ if(item.group==='dessert'){coffeehousePastry(group,0,0,0,['croissant','almondCroissant','cheesecake','tiramisu','brownie','cinnamonRoll'].indexOf(id));}
+ else{part(drum,0,.012,0,.13,.024,.13,0xf5ebda);const radius=item.cup==='espresso'?.043:.064,height=item.cup==='latte'?.14:.095;part(drum,0,.024+height/2,0,radius,height,radius,0xf7eee0);part(drum,0,.027+height,0,radius*.85,.005,radius*.85,item.color);part(torus,radius,.024+height*.55,0,.029,.035,.01,0xf7eee0);}
  batchRigidParts(group,true);return group;
 }
-function disposeServing(group:THREE.Group){group.removeFromParent();group.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==drum&&o.geometry!==softCube&&o.geometry!==torus)o.geometry.dispose();});}
+function disposeServing(group:THREE.Group){group.removeFromParent();group.traverse(o=>{if(o instanceof THREE.Mesh&&o.geometry!==drum&&o.geometry!==softCube&&o.geometry!==torus&&o.geometry!==orb)o.geometry.dispose();});}
 export function buildCoffeehouseBarista(parent:THREE.Group){
  const root=new THREE.Group();root.name='Бариста · Зёрна и уют';parent.add(root);
  let model:THREE.Group|undefined,disposed=false,loading=false,failed=false,phase='idle',contact=0,current={...base},lastOrder:number|undefined;
@@ -28,20 +28,21 @@ export function buildCoffeehouseBarista(parent:THREE.Group){
  let held:THREE.Group|undefined;
  const hand=(side:string,target:THREE.Vector3)=>{const a=bones.get('Arm'+side),e=bones.get('Elbow'+side),w=bones.get('Wrist'+side);return a&&e&&w?solveCafeArm(a,e,w,target):0;};
  const rotate=(name:string,x:number,z=0)=>bones.get(name)?.rotation.set(x,0,z);
- function update(seconds:number,state?:GameState){
+ function update(seconds:number,state?:GameState,visualMinute?:number){
   if(!model){if(!loading&&!failed){loading=true;void new GLTFLoader().loadAsync(asset).then(a=>{if(disposed){releaseSalonAsset(a.scene);return;}model=a.scene;root.add(model);model.traverse(o=>{if(o instanceof THREE.Bone)bones.set(o.name,o);if(o instanceof THREE.SkinnedMesh){o.castShadow=false;o.receiveShadow=true;o.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,1,0),1.8);if(!Array.isArray(o.material)&&o.material.name.startsWith('Neighbor cloth')){const c=o.geometry.getAttribute('color'),p=o.geometry.getAttribute('position');if(c){for(let i=0;i<c.count;i++){const light=.2126*c.getX(i)+.7152*c.getY(i)+.0722*c.getZ(i),t=new THREE.Color(p.getY(i)>.94?0xe8e0d1:0x687a62).multiplyScalar(THREE.MathUtils.clamp(.65+light*1.35,.65,1.15));c.setXYZ(i,t.r,t.g,t.b);}c.needsUpdate=true;}}}});}).catch(()=>{failed=true;}).finally(()=>loading=false);}return;}
   const at=state?gameMinutes(state.clock):0;
   const jobs=state?coffeehouseOrders(state):[];
   const active=jobs.filter(j=>at>=j.order.prepAt&&at<j.order.prepAt+(coffeehouseStaffPlan(j.order.item,j.table)?.duration??0)).sort((a,b)=>a.order.prepAt-b.order.prepAt)[0];
   const wanted=new Set<number>();
   for(const j of jobs){const o=j.order;if(at<o.readyAt||o.startedAt!==undefined&&at>=o.startedAt)continue;wanted.add(o.id);if(!tableItems.has(o.id)){
-   const t=COFFEEHOUSE_TABLES[j.table],guest=state?.coffeehouse?.guests.find(g=>g.order?.id===o.id),seat=guest?undefined:coffeehouseResidentSeat(j.table,j.role);
-   const v=serving(o.item);v.position.set(seat?THREE.MathUtils.clamp(seat.x,t.x-t.width*.35,t.x+t.width*.35):t.x,COFFEEHOUSE_TABLE_TOP+.005,t.z+(seat?Math.sign(seat.z-t.z)*t.depth*.27:0));parent.add(v);tableItems.set(o.id,v);
+   const t=COFFEEHOUSE_TABLES[j.table],guest=state?.coffeehouse?.guests.find(g=>g.order?.id===o.id),seat=guest?coffeehouseSeats(j.table)[guest.seat]:coffeehouseResidentSeat(j.table,j.role);
+   const v=serving(o.item);const x=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.x:THREE.MathUtils.clamp(seat.x,t.x-t.width*.35,t.x+t.width*.35),z=j.table==='coffeehouse-work'?COFFEEHOUSE_WORKSPACE.cup.z:t.z+Math.sign(seat.z-t.z)*t.depth*.27;v.position.set(x,COFFEEHOUSE_TABLE_TOP+.005,z);parent.add(v);tableItems.set(o.id,v);
   }}
   for(const [id,g] of tableItems)if(!wanted.has(id)){disposeServing(g);tableItems.delete(id);}
   if(lastOrder!==active?.order.id){lastOrder=active?.order.id;if(held)disposeServing(held);held=active?serving(active.order.item):undefined;if(held){held.position.y=.018;tray.add(held);}}
   const plan=active?coffeehouseStaffPlan(active.order.item,active.table):null;
-  const frame=plan&&active?coffeehouseStaffFrame(plan,at-active.order.prepAt):undefined;
+  const smoothMinute=visualMinute===undefined?at:THREE.MathUtils.clamp(visualMinute,at,at+.99);
+  const frame=plan&&active?coffeehouseStaffFrame(plan,smoothMinute-active.order.prepAt):undefined;
   current={...(frame?.position??base)};phase=frame?.phase??'idle';const moving=frame?.moving??false;
   tray.visible=frame?.carrying??false;root.position.set(current.x,0,current.z);root.rotation.y=frame?.yaw??0;
   const reach=frame?.reach?new THREE.Vector3(...frame.reach):undefined;
@@ -51,5 +52,5 @@ export function buildCoffeehouseBarista(parent:THREE.Group){
   if(tray.visible){contact=Math.max(hand('L',root.localToWorld(new THREE.Vector3(-.16,1.045,.33))),hand('R',root.localToWorld(new THREE.Vector3(.16,1.045,.33))));}
   else if(reach&&!moving){reach.y+=Math.sin(seconds*5)*.018;contact=hand('R',reach);hand('L',root.localToWorld(new THREE.Vector3(-.22,1.06,.22)));}
  }
- return {update,snapshot:()=>({ready:!!model,phase,position:{...current},contact,order:lastOrder,tray:tray.visible,tableServings:tableItems.size}),dispose:()=>{disposed=true;if(model)releaseSalonAsset(model);for(const g of tableItems.values())disposeServing(g);if(held)disposeServing(held);root.removeFromParent();}};
+ return {update,snapshot:()=>({ready:!!model,phase,position:{...current},contact,bones:bones.size,order:lastOrder,tray:tray.visible,tableServings:tableItems.size}),dispose:()=>{disposed=true;if(model)releaseSalonAsset(model);for(const g of tableItems.values())disposeServing(g);if(held)disposeServing(held);root.removeFromParent();}};
 }
