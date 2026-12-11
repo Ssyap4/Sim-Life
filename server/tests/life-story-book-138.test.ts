@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState} from '../../src/shared/protocol';
+import {clockAt,gameMinutes} from '../../src/shared/life';
+import {advanceLifeStoryBook,applyLifeStoryAnswer,contactLifeStories,validLifeStoryBook} from '../../src/shared/lifeStoryBook138';
+import {validContactMailbox} from '../../src/shared/contactPhone125';
+import {mkdtempSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {openServerFiles} from '../storage';
+
+test('legacy saves get optional book and one canonical story per contact, no partner access',()=>{
+ const s=initialState(),at=gameMinutes(s.clock);assert.equal(s.contactMailbox!.lifeStories,undefined);
+ advanceLifeStoryBook(s);advanceLifeStoryBook(s);
+ assert.equal(s.contactMailbox!.lifeStories!.runs.length,1);assert.ok(validContactMailbox(s.contactMailbox));
+ const v=contactLifeStories(s,'vlad','vanya')[0];assert.equal(v.node!.choices.length,6);
+ assert.equal(contactLifeStories(s,'alina','vanya').length,0);
+ assert.equal(applyLifeStoryAnswer(s,'alina',{id:v.id,node:v.nodeId,choice:0}).ok,false);
+ assert.equal(applyLifeStoryAnswer(s,'vlad',{id:v.id,node:v.nodeId,choice:6}).ok,false);
+ const r=applyLifeStoryAnswer(s,'vlad',{id:v.id,node:v.nodeId,choice:0});assert.ok(r.ok);
+ assert.equal(r.state.money,s.money);assert.equal(contactLifeStories(r.state,'vlad','vanya')[0].waiting,true);
+ assert.equal(applyLifeStoryAnswer(r.state,'vlad',{id:v.id,node:v.nodeId,choice:0}).ok,false);
+ r.state.clock=clockAt(at+1440);advanceLifeStoryBook(r.state);
+ assert.equal(contactLifeStories(r.state,'vlad','vanya')[0].nodeId,'inspect');
+ assert.equal(contactLifeStories(r.state,'alina','alisa')[0].node!.choices.length,6);
+ const dir=mkdtempSync(join(tmpdir(),'life-story-138-'));try{
+  const f=openServerFiles(dir);f.save(r.state);const loaded=f.load();
+  assert.deepEqual(loaded.contactMailbox!.lifeStories,r.state.contactMailbox!.lifeStories);
+  assert.ok(validLifeStoryBook(loaded.contactMailbox!.lifeStories));advanceLifeStoryBook(loaded);
+  assert.equal(loaded.contactMailbox!.lifeStories!.runs.length,2);
+ }finally{rmSync(dir,{recursive:true,force:true});}
+});
+test('unanswered stories progress without rewards and never repeat',()=>{
+ const s=initialState(),money=s.money,at=gameMinutes(s.clock);advanceLifeStoryBook(s);
+ s.clock=clockAt(at+1440);advanceLifeStoryBook(s);
+ s.clock=clockAt(at+20*1440);advanceLifeStoryBook(s);
+ assert.ok(s.contactMailbox!.lifeStories!.runs.every(r=>r.node===null));
+ assert.ok(s.contactMailbox!.lifeStories!.runs.every(r=>r.history.every(t=>t.actor==='npc')));
+ assert.equal(s.money,money);const before=structuredClone(s.contactMailbox!.lifeStories);
+ s.clock=clockAt(at+60*1440);advanceLifeStoryBook(s);
+ assert.deepEqual(s.contactMailbox!.lifeStories,before);
+});

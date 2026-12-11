@@ -1,3 +1,4 @@
+import {applyLifeStoryAnswer,type LifeStoryCommand} from './lifeStoryBook138';
 import {npcStory,npcWorkStoryTopics,npcStoryContinuation} from './npcWorkStories135';
 import {npcWorkRecall,npcRecallPrefix,validNpcWorkRecall,type NpcWorkRecall} from './npcWorkRecall135';
 import {proposePlannedOuting,proposeContactInvitation,proposeTownInvitation,invitationDenial,acceptContactInvitation,validContactInvitation,type ContactInvitation} from './contactInvitations128';
@@ -109,7 +110,7 @@ export function unreadContacts(s:GameState,role:CharacterId){return contactInbox
 export function incomingContent(e:IncomingContact){const story=e.workStory?npcStory(e.contact,e.workStory):undefined;if(!story)return INCOMING_CONTACTS[e.contact][e.scenario];
  const text=e.workEventAt!==undefined&&Math.floor(e.workEventAt/1440)<Math.floor(e.at/1440)?story.text.replace(/Сегодня/g,'В тот день').replace(/сегодня/g,'в тот день'):story.text;
  return {...story,text:npcRecallPrefix(e.contact,e.workRecall)+text};}
-export type IncomingContactCommand=import('./pairRide130').PairRideCommand|import('./taxi130').TaxiCommand|import('./socialPlans130').SocialPlanCommand|ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
+export type IncomingContactCommand=LifeStoryCommand|import('./pairRide130').PairRideCommand|import('./taxi130').TaxiCommand|import('./socialPlans130').SocialPlanCommand|ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactInbox;
@@ -157,6 +158,7 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){
+ if(c.type==='contact_story_answer')return applyLifeStoryAnswer(source,role,c);
  if(c.type==='contact_loan_answer')return applyContactLoan(source,role,c);
  if(c.type==='contact_invitation_answer'){
   const old=contactInbox(source).items[role].find(e=>e.id===c.id),i=old?.invitation;

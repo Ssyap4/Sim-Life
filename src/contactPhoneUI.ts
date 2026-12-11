@@ -35,6 +35,7 @@ import {GROUP_TOPICS,groupParty,outingGroupParty} from './shared/contactGroup128
 import {contextTopics} from './shared/contactContext128';
 import {npcWorkStoryTopics} from './shared/npcWorkStories135';
 import {outgoingFollowups} from './shared/contactFollowups128';
+import {contactLifeStories} from './shared/lifeStoryBook138';
 import {topicsForContact,contactHistory,pendingOutgoingFollowup,orderedContacts,type ContactCommand,type ContactConversationChannel} from './shared/contactPhone125';
 import type {CharacterId,GameState} from './shared/protocol';
 import {contactInbox,incomingContent,continuationContent,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
@@ -106,6 +107,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     const p=contactProfile(id),b=button('',()=>{selected=id;channel='sms';key='';draw();},'contact-list-item');
     b.dataset.contactId=id;
     const loan=contactLoan(s,id);const count=unread.filter(e=>e.contact===id).length;b.append(el('span',p.name[0],'contact-avatar'),el('strong',p.name+(count?' · '+count:'')),el('small',(p.kind==='family'?(role==='alina'?'Мама':'Тёща'):p.circle===role?(bonds[id][role].closeness>=90?'Крепкая дружба':bonds[id][role].closeness>=65?(p.circle==='alina'?'Близкая подруга':'Близкий друг'):bonds[id][role].closeness>=40?(p.circle==='alina'?'Подруга':'Друг'):'Знакомые'):'Друг семьи')+' · '+bonds[id][role].closeness+'%'));
+    if(contactLifeStories(s,role,id).some(story=>story.node))b.append(el('small','Есть новости','contact-subtitle contact-list-loan'));
     if(loan?.status==='offered'&&loan.role===role)b.append(el('small','Просьба о займе · '+formatRub(loan.amount),'contact-subtitle contact-list-loan'));if(inbox.some(e=>e.contact===id&&e.invitation?.status==='offered'&&gameMinutes(s.clock)<e.invitation.expiresAt))b.append(el('small','Предлагает встретиться','contact-subtitle contact-list-loan'));panel.append(b);
    }
   }else{
@@ -210,6 +212,20 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     else if(incoming.status==='declined')history.append(el('small','Разговор завершён','contact-time'));
    }
    panel.append(history);
+   if(channel==='sms'||channel==='call')for(const story of contactLifeStories(s,role,id)){
+    const card=el('details','','contact-reply-card');card.dataset.lifeStory=story.id;
+    card.append(el('summary',story.finished?'Прошлая история':story.node?'Что нового · продолжить разговор':'Ждём новостей'));
+    for(const turn of story.history){
+     card.append(el('small',clockLabel(clockAt(turn.at)),'contact-time'),el('div',turn.text,'contact-bubble theirs'));
+     if(turn.answer&&turn.reply)card.append(el('div',turn.answer,'contact-bubble mine'),el('div',turn.reply,'contact-bubble theirs'));
+     else card.append(el('small','Решил(а) самостоятельно','contact-subtitle'));
+    }
+    if(story.node&&story.nodeId!==null){
+     const nodeId=story.nodeId;card.append(el('div',story.node.text,'contact-bubble theirs'));
+     story.node.choices.forEach((choice,i)=>{const b=button(choice.label,()=>send({type:'contact_story_answer',id:story.id,node:nodeId,choice:i}));b.dataset.lifeStoryChoice=String(i);card.append(b);});
+    }else if(story.waiting)card.append(el('small','Друг расскажет, когда появятся новости.','contact-subtitle'));
+    panel.append(card);
+   }
    const offer=received.filter(e=>e.invitation).at(-1);
    if(offer?.invitation){const i=offer.invitation,at=gameMinutes(s.clock),card=el('section','','contact-reply-card');card.dataset.contactInvitation=String(offer.id);card.append(el('strong','Предложение встретиться'),el('p',invitationText(id,i)));
     if(i.status==='offered'&&at<i.expiresAt){const reason=invitationDenial(s,role,id,i.place,i.planned,i.townVisitStart);card.append(el('small','Ответ до '+timeLabel(clockAt(i.expiresAt))+' · без автоматических покупок','contact-subtitle'));const accept=button(i.townVisitStart!==undefined?'Хорошо, подойду':i.planned?'Да, через час':i.place==='home'?'Да, приезжай':i.place==='pub'?'Присоединяйся к столу':'Договорились, встречаемся',()=>send({type:'contact_invitation_answer',id:offer.id,accept:true}));accept.dataset.invitationAccept='';accept.disabled=!!reason;card.append(accept,button('В другой раз',()=>send({type:'contact_invitation_answer',id:offer.id,accept:false})));if(reason)card.append(el('small',reason,'contact-subtitle'));}

@@ -19,7 +19,12 @@ const BASE_GROUP_TOPICS=[
  {id:'group_food',question:'Обсудить любимую еду и домашние посиделки',replies:{
  kuzya:['Мне нравится простая еда, после которой можно спокойно посидеть и поговорить.','Главное, чтобы готовка не заняла весь вечер.'],yura:['Семейный ужин — хороший способ собраться вместе.','Можно придумать блюдо, которое понравится всем.'],vityok:['Брат, главное не забыть вкусняшки, а то одними разговорами не наешься!','Я за простую еду и нормальную компанию.'],vanya:['Я бы выбрал что-нибудь вкусное без лишних расходов.','Можно сравнить, что выгоднее приготовить дома, а что заказать.'],alisa:['Ой, давайте придумаем уютное меню для следующей встречи!','Мне нравится, когда можно сидеть за столом и болтать.'],alinaMom:['Можно сначала посмотреть, какие продукты есть дома, а потом выбрать рецепт.','Я с удовольствием помогу приготовить что-нибудь при следующей встрече.'],ksyusha:['Интересно, какие блюда у всех любимые.','Можно придумать меню без сложной готовки.'],sonya:['Тёплый домашний ужин и разговоры — уже хороший вечер.','Я за что-нибудь простое, чтобы осталось время на общение.']}}
 ] as const satisfies readonly GroupTopic[];
-export const GROUP_TOPICS:readonly GroupTopic[]=[...BASE_GROUP_TOPICS.map(t=>({...t,replies:Object.fromEntries(Object.entries(t.replies).map(([id,lines])=>[id,[...lines,...(GROUP_VARIANTS[t.id]?.[id as CloseContactId]??[])]])) as Record<CloseContactId,Replies>})),...EXTRA_GROUP_TOPICS];
+function expandedGroup(t:GroupTopic):GroupTopic{
+ const extra=GROUP_VARIANTS[t.id];
+ const add=(id:CloseContactId)=>[...t.replies[id],...(extra?.[id]??[])];
+ return {...t,replies:{kuzya:add('kuzya'),yura:add('yura'),vityok:add('vityok'),vanya:add('vanya'),alisa:add('alisa'),alinaMom:add('alinaMom'),ksyusha:add('ksyusha'),sonya:add('sonya')}};
+}
+export const GROUP_TOPICS:readonly GroupTopic[]=[...BASE_GROUP_TOPICS.map(expandedGroup),...EXTRA_GROUP_TOPICS];
 export function groupTopic(id:unknown){return GROUP_TOPICS.find(t=>t.id===id);}
 export const OUTING_GROUP_RANGE=3.8;
 export function outingGroupParty(s:GameState,role:CharacterId){
