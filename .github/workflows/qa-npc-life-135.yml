@@ -1,0 +1,17 @@
+name: NPC life 135 focused QA
+on:
+  push:
+    branches: [feat/npc-life-135]
+  workflow_dispatch:
+jobs:
+  focused:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npx tsx --test server/tests/npc-work-135.test.ts
