@@ -137,7 +137,9 @@ export class Actor {
     return new THREE.Box3(head.clone().add(new THREE.Vector3(-.39,-.72,-.39)),head.clone().add(new THREE.Vector3(.39,.32,.39)));
   }
   private venueDrinkTime:number|undefined;
-  setVenueDrinkElapsed(seconds:number){this.venueDrinkTime=Math.max(0,seconds);}
+  private venueTableTop:number|undefined;
+  private venueBaseHeight:number|undefined;
+  setVenueDrinkElapsed(seconds:number,tableTop:number){this.venueDrinkTime=Math.max(0,seconds);this.venueTableTop=tableTop;}
   private glassSip=0;
   private cupSip=0;
   private glassGap=0;
@@ -152,7 +154,7 @@ export class Actor {
   private readonly heldOffset=new THREE.Vector3();
   private readonly heldMouth=new THREE.Vector3();
   private readonly heldPoint=new THREE.Vector3();
-  private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;this.venueDrinkTime=undefined;}
+  private clearDrinkware(){if(this.drinkware){disposeDrinkware(this.drinkware);this.drinkware=undefined;}this.glassSip=0;this.glassGap=0;this.heldClock=undefined;this.venueDrinkTime=undefined;this.venueTableTop=undefined;this.venueBaseHeight=undefined;}
   private resortRestDrink=false;
   private campServing?:THREE.Group;
   playPubTableMeal(plate:THREE.Vector3,dish?:RecipeId|TakeoutId){this.playActivity('eat',plate,dish,true);this.resortRestDrink=true;}
@@ -162,6 +164,7 @@ export class Actor {
   campServingQA(){return this.campServing?{held:true,position:this.campServing.getWorldPosition(new THREE.Vector3()).toArray(),handGap:this.campServing.getWorldPosition(new THREE.Vector3()).distanceTo(this.rig.wrists[0].getWorldPosition(new THREE.Vector3()))}:null;}
   playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playPubDrink(color:number,kind:GlassKind,foamColor?:number){this.playActivity('eat',undefined,'mintLemonade',true);this.resortDrinkTint=color;this.drinkware=buildDrinkware(kind,color,foamColor);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
+  playVenueHotDrink(color:number){this.playActivity('eat',undefined,'blackTeaCup',true);this.resortDrinkTint=color;this.drinkware=buildDrinkware('ceramicMug',color);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
   playResidentialDrink(color:number,drink:ResortDrink){
     const hot=drink==='tea'||drink==='coffee';this.playActivity('eat',undefined,hot?'blackTeaCup':'mintLemonade',true);
@@ -189,13 +192,26 @@ export class Actor {
     const glass=this.drinkware;if(!glass)return;
     const phase=time%7.5,sip=this.venueDrinkTime!==undefined?venueSipFrame(this.venueDrinkTime,this.id):THREE.MathUtils.smoothstep(phase,1.3,2.7)*(1-THREE.MathUtils.smoothstep(phase,3.8,5.25));this.glassSip=sip;
     this.heldYaw.setFromAxisAngle(up,this.root.rotation.y);
-    this.heldRotation.setFromAxisAngle(this.heldPoint.set(1,0,0),-.47*sip).premultiply(this.heldYaw);
+    const venue=this.venueTableTop!==undefined;
+    if(venue){
+      // Match the near rim to the actual head orientation as it turns toward the partner.
+      this.heldPoint.set(0,0,1).applyQuaternion(this.rig.head.getWorldQuaternion(this.heldQuat));
+      const headYaw=Math.atan2(this.heldPoint.x,this.heldPoint.z),bodyYaw=this.root.rotation.y;
+      const delta=Math.atan2(Math.sin(headYaw-bodyYaw),Math.cos(headYaw-bodyYaw));
+      this.heldRotation.setFromAxisAngle(this.heldPoint.set(1,0,0),-.43*sip).premultiply(this.heldInverse.setFromAxisAngle(up,bodyYaw+delta*sip));
+    }else this.heldRotation.setFromAxisAngle(this.heldPoint.set(1,0,0),-.47*sip).premultiply(this.heldYaw);
     this.rig.head.localToWorld(this.heldMouth.set(.012,-.132,.158));
     this.heldGoal.copy(this.heldMouth).sub(this.heldOffset.copy(glass.rim).applyQuaternion(this.heldRotation));
     this.bodyPosition(this.cupCenter).add(this.heldOffset.set(.23,.83,.31).applyQuaternion(this.heldYaw));
+    if(this.venueTableTop!==undefined){
+      // Seat offsets move the entire figure down: use world tabletop height, not standing body height.
+      this.bodyPosition(this.cupCenter).add(this.heldOffset.set(.19,0,.47).applyQuaternion(this.heldYaw));
+      this.cupCenter.y=this.venueTableTop+.025;
+    }
     this.cupCenter.lerp(this.heldGoal,sip);
     this.gripHeld(glass.group,this.cupCenter,this.heldRotation,glass.grip,this.heldPalm.set(0,-.055,.027),this.handDirection.set(.10,-.8+.43*sip,.5+.18*sip));
     glass.group.visible=true;this.glassGap=glass.group.localToWorld(this.heldPoint.copy(glass.rim)).distanceTo(this.heldMouth);
+    if(venue)this.venueBaseHeight=glass.group.getWorldPosition(this.heldPoint).y;
   }
   private readonly teaCup = new THREE.Group();
   private readonly cupCenter = new THREE.Vector3();
@@ -425,7 +441,7 @@ export class Actor {
   private careContactError:number|null=null;
   private readonly careGoal=new THREE.Vector3();
   private readonly careDirection=new THREE.Vector3();
-  drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.drinkware?this.glassSip:this.cupSip,rimGap:this.drinkware?this.glassGap:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
+  drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.drinkware?this.glassSip:this.cupSip,rimGap:this.drinkware?this.glassGap:null,tableGap:this.venueBaseHeight!==undefined&&this.venueTableTop!==undefined?this.venueBaseHeight-this.venueTableTop:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
   careQA(){return {gift:this.vanityProp?.name.startsWith('Gift ')?{id:this.vanityProp.name.slice(5),visible:this.vanityProp.visible,elapsed:this.partnerGesture?.time??0}:null,id:this.vanityKind??null,phase:this.vanityKind?careFrame(this.vanityKind,this.activityTime).phase:null,elapsed:this.activityTime,prop:this.vanityProp?.visible??false,children:this.vanityProp?.visible?this.vanityProp.children.filter(c=>c.visible).map(c=>c.name):[],error:this.careContactError,blend:this.vanityKind?careFrame(this.vanityKind,this.activityTime).blend:0};}
   syncGiftElapsed(seconds:number){if(this.partnerGesture&&['gift','holidayCelebrate','holidayDecorate'].includes(this.partnerGesture.motion)&&Number.isFinite(seconds))this.partnerGesture.time=Math.max(0,seconds);}
   syncSanitaryElapsed(seconds:number){if((this.activity==='washHands'||this.activity==='wash'||this.activity==='teeth')&&Number.isFinite(seconds))this.activityTime=Math.max(this.activityTime,seconds,0);}
@@ -1510,6 +1526,12 @@ export class Actor {
         case 'eat': {
           // Pick up a portion, bring it to the mouth, chew and rest between bites.
           // Each resident eats at a slightly different rhythm.
+          if(this.venueDrinkTime!==undefined){
+            // A long drink is not an endless meal animation: relax the free hand and look ahead.
+            const sip=venueSipFrame(this.venueDrinkTime,this.id);
+            bite=sip;rightY=-.32;rightZ=.30;leftY=-.40;leftZ=.30;
+            gaze=.025+.075*sip;lean=.018+.024*sip;expression=.035;break;
+          }
           const meal = mealGesture(this.mealSlow?a/2.8:a, this.id);
           if(isHomeDrink(this.diningDish)){meal.chew=0;meal.loaded=0;}
           bite = meal.lift;
@@ -2398,6 +2420,7 @@ export class Actor {
     const chatActive=(!resting||this.activity==='spaRecline')&&this.activity!=='spaSwim'&&this.conversationYaw!==null&&(!this.partnerGesture||['teaTogether','sitTalk','yardHookah','musicTogether','listen','talk'].includes(this.partnerGesture.motion));
     this.conversationBeat=chatActive?this.conversationBeat+dt:0;
     const chat=conversationExpression(this.conversationBeat,this.conversationSpeaking,!!this.activity||this.pose==='work',this.id==='alina');
+    if(this.venueDrinkTime!==undefined){const relax=1-venueSipFrame(this.venueDrinkTime,this.id);chat.nod*=relax;chat.smile*=relax;chat.tilt*=relax;}
     const chatYaw=chatActive?THREE.MathUtils.clamp(this.conversationYaw!,-.55,.55)*(this.pose==='sit'?.95:this.activity||this.pose==='work'?.48:.85)*chat.focus:0;
     const chatNod=chatActive?chat.nod:0;
     if(chatActive)expression=Math.max(expression,chat.smile);

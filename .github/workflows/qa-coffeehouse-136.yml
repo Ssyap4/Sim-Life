@@ -27,11 +27,13 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
+        id: build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-coffeehouse-136.mjs
       - run: node --import tsx scripts/qa-coffeehouse-service-136.mjs
       - run: node --import tsx scripts/qa-venue-nearby-136.mjs
+        if: ${{ !cancelled() && steps.build.outcome == 'success' }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

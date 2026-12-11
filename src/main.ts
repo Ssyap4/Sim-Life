@@ -231,7 +231,7 @@ app.innerHTML = `
       </div>
     </div>
   </header>
-  <div class="camera-dock"><button id="camera-reset" class="camera-reset" type="button" aria-label="Сбросить камеру к общему виду" title="Вернуть общий вид">⌂</button><button id="camera-follow" class="camera-reset camera-follow" type="button" aria-label="Следовать за персонажем" aria-pressed="false" title="Следовать за персонажем">◎</button><button id="rental-roof" class="camera-reset camera-follow" type="button" aria-label="Скрыть крышу вручную" aria-pressed="false" title="Скрыть крышу вручную" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7 9 7M6 13v6h12v-6M3 21 21 3"/></svg></button></div>
+  <div class="camera-dock"><button id="venue-table-btn" class="camera-reset" type="button" aria-label="Открыть свой столик" title="Открыть свой столик" hidden>☕</button><button id="camera-reset" class="camera-reset" type="button" aria-label="Сбросить камеру к общему виду" title="Вернуть общий вид">⌂</button><button id="camera-follow" class="camera-reset camera-follow" type="button" aria-label="Следовать за персонажем" aria-pressed="false" title="Следовать за персонажем">◎</button><button id="rental-roof" class="camera-reset camera-follow" type="button" aria-label="Скрыть крышу вручную" aria-pressed="false" title="Скрыть крышу вручную" hidden><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7 9 7M6 13v6h12v-6M3 21 21 3"/></svg></button></div>
   <div class="camera-dock camera-height-dock" role="group" aria-label="Высота камеры"><button id="camera-height-up" class="camera-reset" type="button" aria-label="Поднять камеру" title="Поднять камеру"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5m-6 6 6-6 6 6"/></svg></button><button id="camera-height-down" class="camera-reset" type="button" aria-label="Опустить камеру" title="Опустить камеру"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14m-6-6 6 6 6-6"/></svg></button></div>
   <section id="pause-sheet" class="pause-sheet" aria-live="polite" hidden><div class="pause-card"><span class="pause-emblem">⏸</span><strong id="pause-title">Пауза</strong><p id="pause-description"></p><div id="pause-actions"></div></div></section>
   <section id="skills-overlay" class="skills-overlay" aria-label="Навыки персонажа" hidden></section>
@@ -1025,6 +1025,10 @@ function render(reset = false): void {
     try{world.syncHousehold(state, active, reset, online,displayClock.readForSnapshot(gameMinutes(state.clock),performance.now()));}finally{diagnostics.duration('sync',syncStarted);}
     for(const role of ['vlad','alina'] as const)syncResidentLook(role);
     locationUI.refresh(state, active);
+    const tableButton=document.querySelector<HTMLButtonElement>('#venue-table-btn')!;
+    const atTable=place==='coffeehouse'?coffeehouseSeated(state,active):place==='pub'?pubSeated(state,active):undefined;
+    tableButton.hidden=!atTable;
+    tableButton.textContent=place==='pub'?'🍺':'☕';
     mapBtn.setAttribute('aria-label', 'Карта района. Сейчас: ' + PLACES[place].name);
     petsBtn.disabled = place !== 'home';
     const criticalPets = PET_IDS.filter(id => petHungerLevel(state!.pets[id].satiety) === 'critical');
@@ -1117,7 +1121,17 @@ const locationUI = createLocationUI(locationPanel, mapPanel, () => world, comman
   (room, exam) => openEducation(exam ? 'exam' : 'center', room),
   station => net.career({type:'career_start',via:station}), () => phone.open('career'), action=>net.social({type:'social_propose',action:action.endsWith('Manual')?action.slice(0,-6):action,...(action.endsWith('Manual')?{manual:true}:{})}),job=>net.startJob(job),(kind,item,on)=>net.favoriteFood(kind,item,on),()=>openComputer('desktop'),command=>net.career(command),()=>startPhotoMode(),()=>{if(!active)return false;return openNearbyTalk(otherPerson(active));});
 
+document.querySelector<HTMLButtonElement>('#venue-table-btn')!.addEventListener('click',()=>{
+  if(!state||!active||!world)return;
+  const place=state.world.places[active];
+  const seat=place==='coffeehouse'?coffeehouseSeated(state,active):place==='pub'?pubSeated(state,active):undefined;
+  if(!seat||world.place!==place)return;
+  const station=stationById(place,seat.table);if(!station)return;
+  actionsEl.hidden=true;locationUI.cancelRoute();locationUI.closeMap();locationUI.visit(station);
+});
+
 function signOut(): void {
+  document.querySelector<HTMLButtonElement>('#venue-table-btn')!.hidden=true;
   resetSceneTransition();
   gameAudio.setPlaying(false);
   net.forgetDevice();
