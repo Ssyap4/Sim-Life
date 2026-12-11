@@ -346,3 +346,62 @@ test('companion continuation preserves visit identity, limits and safe routes ac
  const changed=structuredClone(s);changed.townLife!.visits[id]!.start++;assert.equal(townWalkNext(changed,session,'vlad',at),undefined);
  s.world.places.vlad='home';assert.equal(townWalkNext(s,session,'vlad',at),undefined);
 });
+
+
+test('manual street movement cancels an active companion walk for both clients', {timeout:30000}, async()=>{
+ const {startServer}=await import('../server');
+ const {default:WebSocket}=await import('ws');
+ const {applyWorld}=await import('../locations');
+ let chosen:typeof CLOSE_CONTACT_IDS[number]|undefined;
+ let manual:{x:number;z:number}|undefined;
+ const s=until((q,at)=>{
+  for(const id of CLOSE_CONTACT_IDS){
+   const p=townPose(q,id,at);if(!p||p.place!=='district'||!p.pose.moving)continue;
+   q.world.places.vlad='district';q.world.places.alina='home';
+   for(const side of [1,-1]){
+    const position={x:p.pose.x+Math.cos(p.pose.yaw)*.82*side,z:p.pose.z-Math.sin(p.pose.yaw)*.82*side};
+    if(!pointIsClear(position,placeObstacles('district'),floorFor('district')))continue;
+    Object.assign(q.characters.vlad,position,{pose:'idle'});
+    const r=townWalkRoute(q,id,'vlad',at);
+    if(!r)continue;
+    const target={x:position.x-Math.sin(p.pose.yaw)*2,z:position.z-Math.cos(p.pose.yaw)*2};
+    const move=applyWorld(q,'vlad',{type:'walk',place:'district',...target});
+    if(!move.ok||!move.path?.length)continue;
+    chosen=id;manual=target;return true;
+   }
+  }return false;
+ });
+ s.money=100_000;s.autonomy={vlad:'off',alina:'off'};
+ const dir=mkdtempSync(join(tmpdir(),'town-follow-cancel-')),files=openServerFiles(dir);files.save(s);
+ const server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,lifeClock:{now:()=>0,tickMs:50}});
+ const sockets:InstanceType<typeof WebSocket>[]=[];
+ type Received={type:string;role?:string;place?:string;path?:{x:number;z:number}[];reason?:string};
+ const connect=async(role:'vlad'|'alina')=>{
+  const ws=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');sockets.push(ws);
+  const packets:Received[]=[];
+  ws.on('message',raw=>packets.push(JSON.parse(raw.toString())));
+  await new Promise<void>((resolve,reject)=>{ws.once('error',reject);ws.once('open',()=>{ws.send(JSON.stringify({type:'auth',role,code:files.access[role]}));resolve();});});
+  return {ws,packets};
+ };
+ const waitFor=async<T>(get:()=>T|undefined,ms=5000):Promise<T>=>{
+  const end=Date.now()+ms;while(Date.now()<end){const item=get();if(item!==undefined)return item;await new Promise(r=>setTimeout(r,25));}
+  throw Error('Expected server packet not received');
+ };
+ const paths=(client:{packets:Received[]})=>client.packets.filter(p=>p.type==='world_path'&&p.role==='vlad'&&p.place==='district');
+ try{
+  const v=await connect('vlad'),a=await connect('alina');
+  await Promise.all([waitFor(()=>v.packets.find(p=>p.type==='ready')),waitFor(()=>a.packets.find(p=>p.type==='ready'))]);
+  v.ws.send(JSON.stringify({type:'town_walk',contact:chosen}));
+  const first=await waitFor(()=>paths(v)[0]);
+  assert.deepEqual((await waitFor(()=>paths(a)[0])).path,first.path);
+  v.ws.send(JSON.stringify({type:'walk',place:'district',...manual}));
+  const next=await waitFor(()=>paths(v)[1]);
+  assert.deepEqual((await waitFor(()=>paths(a)[1])).path,next.path);
+  assert.notDeepEqual(next.path,first.path);
+  // A retired follow session must never send a third route after the old
+  // leg would have finished, even while the autonomous visit stays visible.
+  await new Promise(r=>setTimeout(r,11500));
+  assert.equal(paths(v).length,2);assert.equal(paths(a).length,2);
+  assert.equal(files.load().money,100_000);
+ }finally{sockets.forEach(ws=>ws.terminate());await server.close();rmSync(dir,{recursive:true,force:true});}
+});
