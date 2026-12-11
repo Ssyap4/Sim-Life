@@ -174,7 +174,9 @@ async function run(contact,n){
     const countBefore=await page.evaluate(id=>window.__resPackets.filter(p=>p.type==='snapshot').at(-1).state.contactMailbox.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length,contact);
     await page.locator('[data-contact-topic]').last().click();
     await until('seated personal reply recorded',([id,count])=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length>count),[contact,countBefore]);
-    await page.locator('#phone-btn').evaluate(b=>b.click());
+    await page.screenshot({path:join(out,contact+'-visitor-dialogue.jpg'),type:'jpeg',quality:81});
+    await page.locator('[data-phone-close]').click();
+    await page.locator('[data-phone-close]').waitFor({state:'hidden'});
     await page.evaluate(taskId=>window.__resSocket.send(JSON.stringify({type:'cancel_task',taskId})),seatTask);
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
     await frame('visitor-standing','owner-close',1115);
