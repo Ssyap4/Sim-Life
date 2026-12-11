@@ -553,12 +553,13 @@ function drawTaskPanel(): void {
         };
         box.append(cue);
       }
-      if((task.snowAction||task.seaAction)&&task.since!==null||task.soloLounge&&task.since!==null&&world?.place==='home'||(task.paired||task.arrivalGroup!==undefined&&task.arrivalGroup>0)&&(world?.place==='home'||world?.place==='venue')||task.spaStation&&world?.place==='spa'||task.salonStation&&world?.place==='salon'){
+      if((task.snowAction||task.seaAction||task.residentialRest)&&task.since!==null||task.soloLounge&&task.since!==null&&world?.place==='home'||(task.paired||task.arrivalGroup!==undefined&&task.arrivalGroup>0)&&(world?.place==='home'||world?.place==='venue')||task.spaStation&&world?.place==='spa'||task.salonStation&&world?.place==='salon'){
         const focus=document.createElement('button');
         focus.type='button';focus.className='task-focus';focus.dataset.focusShared='';
-        focus.textContent='🎥 К действию';
+        focus.textContent=task.residentialRest?'🎥 К компании':'🎥 К действию';
         focus.setAttribute('aria-label',task.salonStation?'Приблизить камеру к работе в студии':'Приблизить камеру к совместному занятию');
         focus.addEventListener('click',()=>{
+          if(task.residentialRest){world?.focusResidentialCompany();return;}
           if(task.snowAction){world?.focusSnowActivity();return;}
           if(task.seaAction){world?.focusSeaActivity();return;}
           if(task.soloLounge){world?.focusSoloLounge();return;}

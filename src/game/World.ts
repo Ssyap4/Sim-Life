@@ -1,5 +1,5 @@
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
-import {residentialOwnerPose,residentialOwnerStatus,residentialGathering} from '../shared/residentialLife134';
+import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt} from '../shared/residentialLife134';
 import {pubSeated,pubResidentSeat,pubGuestPose,pubBeer} from '../shared/pubService129';
 import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
@@ -1002,6 +1002,27 @@ export class World {
     return true;
   }
 
+  private residentialCompanyFrame(role:CharacterId,fov=this.camera.fov){
+    if(!isResidentialPlace(this.place)||!this.household)return;
+    const plan=residentialPlan(this.place),seat=residentialSeatAt(this.household,role);
+    if(!seat)return;
+    const points=[seat.position],other=role==='vlad'?'alina':'vlad',partner=residentialSeatAt(this.household,other);
+    if(partner?.room===seat.room&&this.actors[other].root.visible)points.push(partner.position);
+    const owner=residentialOwnerPose(this.household,plan.contact),status=residentialOwnerStatus(this.household,plan.contact),host=plan.sockets.find(s=>s.id===status.step.socket);
+    if(owner&&host?.room===seat.room&&!owner.moving)points.push({x:owner.x,y:0,z:owner.z});
+    const minX=Math.min(...points.map(p=>p.x)),maxX=Math.max(...points.map(p=>p.x)),minZ=Math.min(...points.map(p=>p.z)),maxZ=Math.max(...points.map(p=>p.z));
+    const target=new THREE.Vector3((minX+maxX)/2,.81,(minZ+maxZ)/2);
+    const span=Math.hypot(maxX-minX,maxZ-minZ),halfWidth=Math.tan(THREE.MathUtils.degToRad(fov/2))*Math.max(.35,this.camera.aspect);
+    const distance=Math.max(4.35,(span+.92)/(2*halfWidth)*1.25);
+    const direction=new THREE.Vector3(Math.sin(seat.yaw),seat.room==='living'?.48:.76,Math.cos(seat.yaw));
+    direction.applyAxisAngle(new THREE.Vector3(0,1,0),seat.room==='living'?.12:.35).normalize();
+    return {target,position:target.clone().addScaledVector(direction,distance)};
+  }
+  focusResidentialCompany():boolean{
+    const frame=this.residentialCompanyFrame(this.localRole);if(!frame)return false;
+    this.setFollowPlayer(false);this.inspected=null;this.followSubject=null;this.followingPair=false;this.neighborhoodView=false;this.manualCameraHeight=false;this.updateViewLens();
+    this.controls.minDistance=2.1;this.controls.maxDistance=88;this.controls.maxPolarAngle=1.4;this.cameraMove=frame;this.setActivityFocus(true);return true;
+  }
   focusSoloLounge():boolean{
     if(this.place!=='home'||this.homeTasks.get(this.localRole)?.station!=='yardTable')return false;
     this.showcase(this.localRole);
@@ -4114,10 +4135,13 @@ export class World {
       const room=Object.values(plan.rooms).find(r=>r.id===view);
       if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close')return;
       if(view==='owner-close'){
-        const seat=plan.sockets.find(s=>s.id==='sofa-1')!;
-        const dx=seat.approach.x-seat.position.x,dz=seat.approach.z-seat.position.z,n=Math.hypot(dx,dz)||1;
-        target=new THREE.Vector3((seat.position.x+seat.approach.x)*.5,.9,(seat.position.z+seat.approach.z)*.5);
-        offset=new THREE.Vector3(dx/n*3.1-dz/n*1.35,2.4,dz/n*3.1+dx/n*1.35);
+        const company=this.residentialCompanyFrame(this.localRole,54);
+        if(company){target=company.target;offset=company.position.clone().sub(target);}else{
+          const seat=plan.sockets.find(s=>s.id==='sofa-1')!;
+          const dx=seat.approach.x-seat.position.x,dz=seat.approach.z-seat.position.z,n=Math.hypot(dx,dz)||1;
+          target=new THREE.Vector3((seat.position.x+seat.approach.x)*.5,.9,(seat.position.z+seat.approach.z)*.5);
+          offset=new THREE.Vector3(dx/n*3.1-dz/n*1.35,2.4,dz/n*3.1+dx/n*1.35);
+        }
       }else if(view==='dining'){
         const table=plan.items.find(item=>item.kind==='dining')!;
         target=new THREE.Vector3(table.x,.67,table.z);

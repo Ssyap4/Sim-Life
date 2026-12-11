@@ -5,6 +5,7 @@ import {join,resolve} from 'node:path';
 import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import WebSocket from 'ws';
+import * as THREE from 'three';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt} from '../src/shared/life.ts';
 import {openPhoneApp} from './qa-phone-navigation.mjs';
@@ -182,7 +183,11 @@ async function run(contact,n){
       assert.equal(await pairPage.locator('[data-residential-seat="'+seatKey+'"]').isDisabled(),true);
       await pairPage.locator('[data-residential-join-partner]').click();
       await until('two seated residents',()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.pose==='sit'&&a?.alina?.pose==='sit';});
+      await page.locator('[data-focus-shared]').click();
       await frame('company','owner-close',1115);
+      const view=await canvas.evaluate(el=>({camera:JSON.parse(el.dataset.cameraPose),actors:JSON.parse(el.dataset.yardQA).actors,host:JSON.parse(el.dataset.residentialOwnerQA).pose}));
+      const camera=new THREE.PerspectiveCamera(view.camera.fov,view.camera.aspect,.01,view.camera.far);camera.position.fromArray(view.camera.eye);camera.quaternion.fromArray(view.camera.quaternion);camera.updateMatrixWorld(true);
+      for(const p of [view.actors.vlad.body,view.actors.alina.body,[view.host.x,0,view.host.z]]){const screen=new THREE.Vector3(p[0],.85,p[2]).project(camera);assert.ok(Math.abs(screen.x)<.86&&Math.abs(screen.y)<.80,'Company member must remain within portrait frame: '+screen.toArray());}
       await pairPage.locator('[data-social-finish]').click();
       await until('partner stands independently',()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.pose==='sit'&&a?.alina?.pose==='idle';});
       await pairPage.locator('#map-btn').evaluate(b=>b.click());await pairPage.locator('[data-residential-station="'+RESIDENTIAL_EXIT+'"]').click();await pairPage.locator('#app[data-place=district]').waitFor({state:'attached'});
@@ -203,6 +208,7 @@ async function run(contact,n){
     await until('resident holds ceramic mug',()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.drink?.glass==='ceramicMug'&&a.drink.glassVisible&&a.drink.sip>.85;},undefined,25000);
     await frame('visitor-tea','owner-close',1115);
     metrics[contact+'-seat-contact']=await canvas.evaluate(el=>JSON.parse(el.dataset.yardQA).actors.vlad.residentialSeat);
+    assert.ok(metrics[contact+'-seat-contact'].ankles.every(y=>y>.035&&y<.14),'Visitor feet remain on the floor');
     await until('host drinking animation',()=>JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.actors?.some(a=>a.drinking===true),undefined,15000);
     await page.locator('[data-social-finish]').click();
     await until('visitor stands and releases seat',id=>window.__resPackets.some(p=>p.type==='task_ended'&&p.taskId===id&&p.outcome==='cancelled')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='idle',seatTask);
