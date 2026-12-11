@@ -3424,7 +3424,7 @@ export class World {
     return walking;
   }
 
-  runLocationPath(role: CharacterId, path: { x: number; z: number }[], station?: string, onArrive = () => {}): void {
+  runLocationPath(role: CharacterId, path: { x: number; z: number }[], station?: string, onArrive = () => {},walkSpeed?:number): void {
     this.gatedWalks.delete(role);++this.taskSequence[role];
     const target = path.at(-1);
     if (!target) { onArrive(); return; }
@@ -3456,6 +3456,18 @@ export class World {
     }
     // Use the server's route directly. A moving body can briefly lag or steer
     // aside, so replan only if the visible avatar cannot join the first leg.
+    if(walkSpeed!==undefined){
+      // Companion paths are pre-validated against static geometry. If the
+      // visual client is behind, reconnect to the first safe waypoint rather
+      // than shortcutting the entire route at normal speed.
+      const points=path.map(p=>new THREE.Vector3(p.x,0,p.z));
+      if(!segmentIsClear(actor.root.position,path[0],this.currentObstacles(),floorFor(this.place))){
+        const prefix=findRoute(actor.root.position,path[0],this.currentObstacles(),floorFor(this.place));
+        if(!prefix)return;
+        points.unshift(...prefix.map(p=>new THREE.Vector3(p.x,0,p.z)));
+      }
+      actor.walkPath(points,arrival,walkSpeed);return;
+    }
     if (segmentIsClear(actor.root.position,path[0],this.currentObstacles(),floorFor(this.place)) ||
         !this.walkTo(role,target,arrival)) actor.walkPath(path.map(p=>new THREE.Vector3(p.x,0,p.z)),arrival);
   }

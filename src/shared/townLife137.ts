@@ -1,6 +1,6 @@
 import {PARK_BENCH_TOP} from './park';
 import {planWalk, sampleWalk, type WalkRoute} from '../game/navigation';
-import {HOME_WALK_SPEED} from './home';
+// The companion must match the resident's pace, not sprint ahead at normal player speed.
 import {CLOSE_CONTACT_IDS, contactProfile, isCloseContactId, residentialHomeOccupied, type CloseContactId} from './closeContacts125';
 import {COFFEEHOUSE_HOURS, coffeehouseItem, type CoffeehouseItemId} from './coffeehouse136';
 import {COFFEEHOUSE_TABLE_IDS, COFFEEHOUSE_SEAT_TOP, coffeehouseSeats, type CoffeehouseTableId} from './coffeehouseLayout136';
@@ -308,6 +308,7 @@ export function townLiveMeeting(s:TownState,id:CloseContactId,role:CharacterId,a
 /** Shared walks use short verified legs on the normal server movement pipeline.
  * Continuations retain the exact original visit and never follow a contact into a new scene. */
 export const TOWN_WALK_LIMIT=30;
+export const TOWN_WALK_SPEED=1.46;
 export type TownWalkSession={contact:CloseContactId;visitStart:number;place:PlaceId;until:number};
 export function townWalkReady(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)){
  const v=s.townLife?.visits[id],p=townPose(s,id,at),c=s.characters[role],place=s.world.places[role];
@@ -327,14 +328,15 @@ export function townWalkRoute(s:TownState,id:CloseContactId,role:CharacterId,at=
   if(!possible)continue;
   const candidate=combine(place,points);
   if(!candidate||distance(candidate.path.at(-1)??from,points.at(-1)!)>.08)continue;
-  const meters=length(candidate),minutes=meters/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND;
+  const meters=length(candidate),minutes=meters/TOWN_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND;
   if(minutes<1.6||minutes>5||at+minutes>until)continue;
   for(let t=.25;t<=minutes+.001;t+=.25){
-   const next=townPose(s,id,at+t),player=sampleWalk(candidate,t/GAME_MINUTES_PER_REAL_SECOND*HOME_WALK_SPEED).from;
+   const next=townPose(s,id,at+t),player=sampleWalk(candidate,t/GAME_MINUTES_PER_REAL_SECOND*TOWN_WALK_SPEED).from;
    if(!next||next.place!==place||!next.pose.moving||distance(next.pose,player)>2.3||distance(next.pose,player)<.45||
     s.world.places[other]===place&&distance(s.characters[other],player)<.65){possible=false;break;}
   }
-  if(possible)return candidate;
+  const last=townPose(s,id,at+minutes),endpoint=candidate.path.at(-1)??from;
+  if(possible&&last?.place===place&&last.pose.moving&&distance(last.pose,endpoint)>=.45&&distance(last.pose,endpoint)<=1.8)return candidate;
  }
 }
 export function townWalkSession(s:TownState,id:CloseContactId,role:CharacterId,at=gameMinutes(s.clock)):TownWalkSession|undefined{

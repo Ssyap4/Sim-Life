@@ -1,5 +1,5 @@
 import {contactProfile,isCloseContactId,recordContactMemory} from '../src/shared/closeContacts125';
-import {advanceTown,townGreeting,townWalkSession,townWalkNext,type TownWalkSession} from '../src/shared/townLife137';
+import {advanceTown,townGreeting,townWalkSession,townWalkNext,TOWN_WALK_SPEED,type TownWalkSession} from '../src/shared/townLife137';
 import {isResidentialPlace} from '../src/shared/residentialHomes';
 import {applyVenueCup} from '../src/shared/venueCup132';
 import {makeBowlingCompanyOffer,bowlingCompanyConsent,currentBowlingOffer,bowlingPairDenial,bowlingPartner} from '../src/shared/bowlingCompanyConsent132';
@@ -268,6 +268,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   const recentHomeHabits=new Map<CharacterId,import('../src/shared/protocol').ActionId[]>();
 
   const walkingHome = new Map<CharacterId, { route: WalkRoute; started: number; station?:string; town?:TownWalkSession }>();
+  const movementSpeed=(walk:{town?:TownWalkSession})=>walk.town?TOWN_WALK_SPEED:HOME_WALK_SPEED;
   const stationMenuOpen = new Map<CharacterId, string>();
   interface RunningTask { sea?:{action:import('../src/shared/seaBreeze').SeaAction;started:number;duration:number;controls:SeaControl[]}; snow?:{action:import('../src/shared/snowValley').SnowAction;started:number;duration:number;hits:Set<number>}; agility?:{start:number;duration:number;cue?:number;helper?:CharacterId};id: number; role: CharacterId; plan: TaskPlan; timer: ReturnType<typeof setTimeout>; automatic: boolean; spaTimer?:ReturnType<typeof setTimeout>; talkSpot?:{x:number;z:number}; talkAt?:number; waitingArrival?:boolean; gardenWalk?:{route:WalkRoute;started:number}; beginActivity?:()=>void }
   const running = new Map<CharacterId, RunningTask>();
@@ -443,7 +444,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       const task=running.get(role);
       if(task)return !task.waitingArrival&&task.talkSpot&&task.talkAt!==undefined&&pauseTimers.now()>=task.talkAt?task.talkSpot:undefined;
       const walk=walkingHome.get(role);
-      if(walk)return sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*HOME_WALK_SPEED).from;
+      if(walk)return sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*movementSpeed(walk)).from;
       const routine=leisure.get(role);
       if(routine)return leisureRoute(role,pauseTimers.now()).from;
       return seatedTalkPoint(state,role);
@@ -467,7 +468,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       stopLeisure(role);
       const walk = walkingHome.get(role);
       if (walk) {
-        const distance = (pauseTimers.now()-walk.started)/1000*HOME_WALK_SPEED;
+        const distance = (pauseTimers.now()-walk.started)/1000*movementSpeed(walk);
         Object.assign(state.characters[role],sampleWalk(walk.route,distance).from,{pose:'idle'});
         walkingHome.delete(role);
       }
@@ -641,8 +642,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     for (const done of next.completed) all({type:'job_event',role:done.role,outcome:'finished',message:done.message});
     return true;
   };
-  const reapFinishedWalks = (now: number): void => {
+  const reapFinishedWalks = (now: number,townOnly=false): void => {
     for(const [role,walk] of walkingHome){
+      if(townOnly&&!walk.town)continue;
       const length=walk.route.path.reduce((distance,point,index)=>{
         const prev=walk.route.path[index-1]??walk.route.from;
         return distance+Math.hypot(point.x-prev.x,point.z-prev.z);
@@ -650,7 +652,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       // Companion walks replan only at a completed leg. The same walkingHome
       // entry is replaced by normal manual movement/task/travel/disconnect paths,
       // so no separate follow timer can unexpectedly restart a cancelled walk.
-      const arrival=walk.started+length/HOME_WALK_SPEED*1000;
+      const arrival=walk.started+length/movementSpeed(walk)*1000;
       if(walk.town&&now>=arrival){
         const socket=active.get(role);
         const route=socket&&timeStatus().multiplier===1&&!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!state.activeShifts[role]&&!state.careers.residents[role].shift
@@ -658,7 +660,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(route){
           const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
           let saved=false;try{files.save(next);saved=true;}catch{}
-          if(saved){state=next;walkingHome.set(role,{route,started:now,town:walk.town});all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path});continue;}
+          if(saved){state=next;walkingHome.set(role,{route,started:now,town:walk.town});all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED});continue;}
         }
         walkingHome.delete(role);lastIntent.set(role,now);
         if(socket)packet(socket,{type:'town_reply',message:'Прогулка завершена. Можно продолжить свои дела.'});
@@ -671,6 +673,11 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
     }
   };
+  // Ordinary life ticks are four seconds apart. A follower cannot wait that
+  // long at every waypoint without losing the NPC. This lightweight poll
+  // examines at most two active walks and plans only on a completed leg.
+  const companionTicker=setInterval(()=>{if(!isPaused&&[...walkingHome.values()].some(w=>w.town))reapFinishedWalks(pauseTimers.now(),true);},100);
+  companionTicker.unref();
   const lifeTicker = setInterval(() => {
     if (isPaused) return;
     reapFinishedWalks(pauseTimers.now());
@@ -1694,14 +1701,14 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const next=structuredClone(state);Object.assign(next.characters[role],route.path.at(-1)??route.from,{pose:'idle'});next.revision++;
         try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}
         clearQueue(role);state=next;walkingHome.set(role,{route,started:pauseTimers.now(),town});
-        all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path});
+        all({type:'snapshot',state});all({type:'world_path',place:state.world.places[role],role,path:route.path,walkSpeed:TOWN_WALK_SPEED});
         packet(socket,{type:'town_reply',message:contactProfile(message.contact).name+' · Давай немного пройдёмся вместе!'});return;
       }
       if(message.type==='town_chat'){
         if(!isCloseContactId(message.contact)||message.topic!=='hello'&&message.topic!=='plans'&&message.topic!=='day'&&message.topic!=='goodbye')return;
         const walk=walkingHome.get(role);
         if(isPaused||running.has(role)||sleepers.has(role)||activeCarRide(state,role)||
-          walk&&pauseTimers.now()<walk.started+pathLengthForTalk(walk.route)/HOME_WALK_SPEED*1000){
+          walk&&pauseTimers.now()<walk.started+pathLengthForTalk(walk.route)/movementSpeed(walk)*1000){
           packet(socket,{type:'error',reason:'Остановись рядом со знакомым'});return;
         }
         const reply=townGreeting(state,message.contact,role,message.topic);
@@ -2128,7 +2135,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           const reroutes:{role:CharacterId;path:import('../src/game/navigation').FloorPoint[];station?:string}[]=[];
           for(const [resident,walk] of walkingHome){
             if(state.world.places[resident]!=='home')continue;
-            const remaining=sampleWalk(walk.route,Math.max(0,now-walk.started)/1000*HOME_WALK_SPEED);
+            const remaining=sampleWalk(walk.route,Math.max(0,now-walk.started)/1000*movementSpeed(walk));
             if(!routeHitsLayout(remaining,block))continue;
             const target=remaining.path.at(-1)??remaining.from;
             const replacement=planWalk(remaining.from,target,obstacles,floor);
@@ -2363,7 +2370,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         // the saved route endpoint as proof that the avatar has arrived.
         const stationTransaction=['coffeehouse_sit','coffeehouse_order','coffeehouse_consume','coffeehouse_leave','coffeehouse_invite','coffeehouse_dismiss','coffeehouse_extend','coffeehouse_talk','coffeehouse_pair_talk','coffeehouse_pair_answer','pub_sit','pub_order','pub_consume','pub_leave','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer','pub_take','pub_invite','pub_dismiss','pub_talk','store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
         if(walking&&((String(message.type).startsWith('pub_')||String(message.type).startsWith('coffeehouse_'))||winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||message.type==='travel'&&(isResidentialPlace(message.place)||isResidentialPlace(state.world.places[role]))||options.requireSoloArrival===true&&stationTransaction)&&
-          pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/HOME_WALK_SPEED*1000-240){
+          pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/movementSpeed(walking)*1000-240){
           packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт к месту'});return;
         }
         if(message.type==='lake_dog_treat'&&options.requireSoloArrival===true&&state.world.dogWalker){
@@ -2376,7 +2383,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const interrupted = message.type==='walk'||message.type==='approach' ? walkingHome.get(role) : undefined;
         const travelSource=interrupted?structuredClone(state):state;
         if(interrupted){
-          const distance=Math.max(0,pauseTimers.now()-interrupted.started)/1000*HOME_WALK_SPEED;
+          const distance=Math.max(0,pauseTimers.now()-interrupted.started)/1000*movementSpeed(interrupted);
           Object.assign(travelSource.characters[role],sampleWalk(interrupted.route,distance).from,{pose:'idle'});
         }
         const from = travelSource.characters[role];
@@ -2500,13 +2507,13 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
 
       if(message.type==='garden_checkout'||message.type==='garden_setup'){
         const walk=walkingHome.get(role);
-        if(walk&&sampleWalk(walk.route,(pauseTimers.now()-walk.started+240)/1000*HOME_WALK_SPEED).path.length){
+        if(walk&&sampleWalk(walk.route,(pauseTimers.now()-walk.started+240)/1000*movementSpeed(walk)).path.length){
           packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт'});return;
         }
         if(message.type==='garden_setup'&&message.item==='kit'){
           for(const [resident,walk] of walkingHome){
             if(resident===role||state.world.places[resident]!=='home')continue;
-            const pending=sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*HOME_WALK_SPEED);
+            const pending=sampleWalk(walk.route,(pauseTimers.now()-walk.started)/1000*movementSpeed(walk));
             if(gardenRouteCrossesSite(pending)){
               packet(socket,{type:'error',reason:'Дождись, пока второй игрок пройдёт мимо площадки'});return;
             }
@@ -2585,7 +2592,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const companion=walkingHome.get(role);
         if(companion?.town){
           const next=structuredClone(state);
-          Object.assign(next.characters[role],sampleWalk(companion.route,Math.max(0,pauseTimers.now()-companion.started)/1000*HOME_WALK_SPEED).from,{pose:'idle'});
+          Object.assign(next.characters[role],sampleWalk(companion.route,Math.max(0,pauseTimers.now()-companion.started)/1000*movementSpeed(companion)).from,{pose:'idle'});
           next.revision++;
           try{files.save(next);state=next;all({type:'snapshot',state});}catch{}
         }
@@ -2635,7 +2642,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       closePromise=(async()=>{
         clearInterval(heartbeat);
         clearInterval(clockSync);
-        clearInterval(lifeTicker);
+        clearInterval(lifeTicker);clearInterval(companionTicker);
         // Persist elapsed whole minutes, then use normal disconnect cleanup
         // while session and timer registries still exist.
         commitLife();

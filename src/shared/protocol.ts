@@ -314,7 +314,7 @@ export type ServerPacket =
   | { type: 'storage_event'; role: CharacterId; station?: string }
   | { type: 'home_leisure'; roles: CharacterId[]; activity: HomeLeisure | null; routes: Partial<Record<CharacterId, HomeLeisureRoute>> }
   | { type: 'device_token'; role: CharacterId; token: string }
-  | { type: 'world_path'; role: CharacterId; place: PlaceId; path: Point[]; station?: string; careerArrival?:{nonce:number;arrivalId:number} }
+  | { type: 'world_path'; role: CharacterId; place: PlaceId; path: Point[]; station?: string; walkSpeed?:number; careerArrival?:{nonce:number;arrivalId:number} }
   | {type:'agility_feedback';taskId:number;role:CharacterId;quality?:number}
   | { type: 'world_event'; role: CharacterId; message: string }
   | { type: 'delivery_arrived' }

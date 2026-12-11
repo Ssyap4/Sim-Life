@@ -259,6 +259,7 @@ export class Actor {
   private readonly selectionRing: THREE.Mesh;
   private readonly heart: THREE.Mesh;
   private waypoints: THREE.Vector3[] = [];
+  private pathSpeed=HOME_WALK_SPEED;
   private callback: Arrival | null = null;
   private pose: Pose = 'idle';
   private restTime=0;
@@ -790,7 +791,7 @@ export class Actor {
 
   select(value: boolean): void { this.selectionRing.visible = value; }
 
-  walkPath(points: readonly THREE.Vector3[], onArrive: Arrival): void {
+  walkPath(points: readonly THREE.Vector3[], onArrive: Arrival,speed=HOME_WALK_SPEED): void {
     const carryingDishes = this.dirtyPlate.visible;
     const carryingFood = this.foodContainer.visible;
     // Keep a short vertical rise from a low seat, but never carry the
@@ -806,6 +807,7 @@ export class Actor {
     // Reattach the body to the collision-aware root before taking a step.
     this.figureBase.set(0,riseY,0);
     this.figure.position.set(0,riseY,0);
+    this.pathSpeed=THREE.MathUtils.clamp(speed,.8,HOME_WALK_SPEED);
     this.waypoints = points.map((point) => point.clone());
     this.callback = onArrive;
   }
@@ -825,7 +827,7 @@ export class Actor {
     this.clearVanity();
     this.hideGamepad();
     this.homeWorkStyle=undefined;
-    this.waypoints = [];
+    this.waypoints = [];this.pathSpeed=HOME_WALK_SPEED;
     this.callback = null;
     if(this.pose!==pose)this.restTime=0;
     this.authoredWaterAnchor=false;this.poolStepTravel=0;this.snowPlayClock=undefined;this.snowSkating=false;this.snowDogPlaying=false;this.tubeSpill=0;
@@ -1112,7 +1114,7 @@ export class Actor {
   }
 
   private advance(dt: number, steer?: Steering): number {
-    let budget = dt * HOME_WALK_SPEED;
+    let budget = dt * this.pathSpeed;
     let traveled = 0;
     let heading = this.root.rotation.y;
     while (budget > 0 && this.waypoints.length) {

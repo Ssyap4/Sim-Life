@@ -62,7 +62,7 @@ export interface ConnectionCallbacks {
   onSocialClosed(id:number,message:string,reply?:string):void;
   onError(message: string, deliverySequence?:number): void;
   onStatus(status: string): void;
-  onWorldPath(role: CharacterId, place: PlaceId, path: Point[], station?: string,careerArrival?:{nonce:number;arrivalId:number}): void;
+  onWorldPath(role: CharacterId, place: PlaceId, path: Point[], station?: string,careerArrival?:{nonce:number;arrivalId:number},walkSpeed?:number): void;
   onWorldEvent(role: CharacterId, message: string): void;
   onDeliveryArrived(): void;
   onReadyFoodSpoiled(message: string): void;
@@ -375,7 +375,7 @@ export class LiveConnection {
         this.credential = { token: packet.token };
         storeTrust({ role: packet.role, token: packet.token });
       } else if (packet.type === 'world_path' && this.authorized) {
-        this.callbacks.onWorldPath(packet.role, packet.place, packet.path, packet.station,packet.careerArrival);
+        this.callbacks.onWorldPath(packet.role, packet.place, packet.path, packet.station,packet.careerArrival,packet.walkSpeed);
       } else if(packet.type==='agility_feedback'&&this.authorized){this.callbacks.onAgilityFeedback?.(packet.taskId,packet.role,packet.quality);
       } else if (packet.type === 'world_event' && this.authorized) {
         this.callbacks.onWorldEvent(packet.role, packet.message);

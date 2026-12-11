@@ -10,10 +10,9 @@ import {npcWorkAt} from '../../src/shared/npcWork135';
 import {initialState,type GameState} from '../../src/shared/protocol';
 import {residentialOwnerStatus} from '../../src/shared/residentialLife134';
 import {segmentIsClear,sampleWalk,pointIsClear} from '../../src/game/navigation';
-import {HOME_WALK_SPEED} from '../../src/shared/home';
 import {advanceContactInbox,applyIncomingContact,validContactInbox} from '../../src/shared/contactInbox125';
 import {proposeTownInvitation,validContactInvitation} from '../../src/shared/contactInvitations128';
-import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,townLiveMeeting,townWalkReady,townWalkRoute,townWalkSession,townWalkNext,TOWN_WALK_LIMIT,validTownLife} from '../../src/shared/townLife137';
+import {advanceTown,townCoffeehouseOrders,townEncounter,townGreeting,townPose,townReservedSeats,townSceneGuests,townLiveMeeting,townWalkReady,townWalkRoute,townWalkSession,townWalkNext,TOWN_WALK_LIMIT,TOWN_WALK_SPEED,validTownLife} from '../../src/shared/townLife137';
 import {openServerFiles} from '../storage';
 
 function advance(s:ReturnType<typeof initialState>,minute:number){
@@ -281,8 +280,8 @@ test('short shared walks keep close to a real leisure route without mutating NPC
  assert.ok(townWalkReady(s,id,'vlad',at));const r=townWalkRoute(s,id,'vlad',at)!;
  let length=0;
  for(const [index,p] of r.path.entries()){const prev=r.path[index-1]??r.from;assert.ok(segmentIsClear(prev,p,placeObstacles('district'),floorFor('district')));length+=Math.hypot(p.x-prev.x,p.z-prev.z);}
- const minutes=length/HOME_WALK_SPEED*.5;assert.ok(minutes>=1.6&&minutes<=5);
- for(let t=.25;t<=minutes;t+=.25){const p=sampleWalk(r,t*2*HOME_WALK_SPEED).from,n=townPose(s,id,at+t)!;assert.equal(n.place,'district');assert.ok(Math.hypot(p.x-n.pose.x,p.z-n.pose.z)<=2.3);}
+ const minutes=length/TOWN_WALK_SPEED*.5;assert.ok(minutes>=1.6&&minutes<=5);
+ for(let t=.25;t<=minutes;t+=.25){const p=sampleWalk(r,t*2*TOWN_WALK_SPEED).from,n=townPose(s,id,at+t)!;assert.equal(n.place,'district');assert.ok(Math.hypot(p.x-n.pose.x,p.z-n.pose.z)<=2.3);}
  assert.deepEqual(s,before);
  assert.ok(townGreeting(s,id,'vlad','goodbye'));
  s.characters.vlad.x+=10;assert.equal(townWalkRoute(s,id,'vlad'),undefined);
@@ -317,7 +316,7 @@ test('advance notice of a player meeting lets a seated contact leave along the n
 
 test('companion continuation preserves visit identity, limits and safe routes across multiple legs',()=>{
  let chosen:typeof CLOSE_CONTACT_IDS[number]|undefined;
- const elapsed=(r:NonNullable<ReturnType<typeof townWalkRoute>>)=>r.path.reduce((sum,p,i)=>{const prev=r.path[i-1]??r.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0)/HOME_WALK_SPEED*.5;
+ const elapsed=(r:NonNullable<ReturnType<typeof townWalkRoute>>)=>r.path.reduce((sum,p,i)=>{const prev=r.path[i-1]??r.from;return sum+Math.hypot(p.x-prev.x,p.z-prev.z);},0)/TOWN_WALK_SPEED*.5;
  const s=until((q,at)=>{
   for(const id of CLOSE_CONTACT_IDS){
    const p=townPose(q,id,at);if(!p||p.place!=='district'||!p.pose.moving)continue;

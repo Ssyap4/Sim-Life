@@ -1445,7 +1445,7 @@ const net = new LiveConnection({
     drawTaskPanel();
     renderPause();
   },
-  onWorldPath(role, place, path, station,careerArrival) {
+  onWorldPath(role, place, path, station,careerArrival,walkSpeed) {
     if (!active || world.place !== place) return;
     if(careerArrival){
       const target=path.at(-1);
@@ -1458,7 +1458,7 @@ const net = new LiveConnection({
     const target = stationById(place, station);
     world.runLocationPath(role, path, station, () => {
       if (role === active && target && world.place === place) locationUI.visit(target);
-    });
+    },walkSpeed);
   },
   onWorldEvent(role, message) {
     if (role===active&&message===GARDEN_RECEIPT)locationUI.gardenPurchased();

@@ -5,9 +5,8 @@ import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/shared/protocol.ts';
 import {clockAt,GAME_MINUTES_PER_REAL_SECOND} from '../src/shared/life.ts';
-import {HOME_WALK_SPEED} from '../src/shared/home.ts';
 import {CLOSE_CONTACT_IDS,contactProfile} from '../src/shared/closeContacts125.ts';
-import {advanceTown,townPose,townCoffeehouseOrders,townWalkRoute,townWalkSession,townWalkNext} from '../src/shared/townLife137.ts';
+import {advanceTown,townPose,townCoffeehouseOrders,townWalkRoute,townWalkSession,townWalkNext,TOWN_WALK_SPEED} from '../src/shared/townLife137.ts';
 import {weatherAt} from '../src/shared/weather.ts';
 import {spawn,placeObstacles,floorFor} from '../src/shared/locations.ts';
 import {pointIsClear} from '../src/game/navigation.ts';
@@ -72,7 +71,7 @@ for(let at=0;at<1440*60&&fixtures.size<names.length;at++){
     Object.assign(trial.characters[role],position,{pose:'idle'});
     const session=townWalkSession(trial,p.id,role,at),first=session&&townWalkNext(trial,session,role,at);if(!first)continue;
     const length=first.path.reduce((sum,q,i)=>{const prev=first.path[i-1]??first.from;return sum+Math.hypot(q.x-prev.x,q.z-prev.z);},0);
-    Object.assign(trial.characters[role],first.path.at(-1));if(!townWalkNext(trial,session,role,at+length/HOME_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND+.2))continue;
+    Object.assign(trial.characters[role],first.path.at(-1));if(!townWalkNext(trial,session,role,at+length/TOWN_WALK_SPEED*GAME_MINUTES_PER_REAL_SECOND+.2))continue;
     add('walk-together','district',[p.id],role,{walk:true});Object.assign(fixtures.get('walk-together').s.characters[role],position,{pose:'idle'});break;
    }
    if(fixtures.has('walk-together'))break;
@@ -109,6 +108,7 @@ try{
    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>clockStart?Date.now()-clockStart:0,tickMs:350}});
    page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
    page.on('pageerror',e=>errors.push(e.message));
+   if(f.walk)page.on('websocket',ws=>ws.on('framesent',event=>{try{if(JSON.parse(event.payload.toString()).type==='town_walk'&&!clockStart)clockStart=Date.now();}catch{}}));
    if(f.walk)await page.addInitScript(()=>{const Native=window.WebSocket;window.WebSocket=class extends Native{constructor(...a){super(...a);this.addEventListener('message',e=>{try{const p=JSON.parse(e.data);if(p.type==='world_path'){window.townWalkPath=p;window.townWalkCount=(window.townWalkCount??0)+1;}}catch{}});}};});
    await page.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1&perfQA=1',{waitUntil:'domcontentloaded'});
    await page.locator('.enter-button:enabled').waitFor({timeout:65000});
@@ -168,9 +168,9 @@ try{
     await page.screenshot({path:join(out,'walk-together-menu.jpg'),type:'jpeg',quality:90});
     await option.click();
     await page.waitForFunction(()=>window.townWalkPath?.path?.length>0,undefined,{timeout:10000});
-    clockStart=Date.now();await page.waitForTimeout(1200);
+    assert.ok(clockStart,'Clock starts with actual outgoing walk command');await page.waitForTimeout(1200);
     await page.screenshot({path:join(out,'walk-together-motion.jpg'),type:'jpeg',quality:90});
-    await page.waitForFunction(()=>window.townWalkCount>=2,undefined,{timeout:16000});
+    await page.waitForFunction(()=>window.townWalkCount>=2,undefined,{timeout:18000});
     await page.screenshot({path:join(out,'walk-together-continuation.jpg'),type:'jpeg',quality:90});
    }
    if(f.interact){
