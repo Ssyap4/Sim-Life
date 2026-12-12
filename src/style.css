@@ -1793,3 +1793,13 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
   color: #fff3d4;
 }
 #car-ride.sea-journey .ride-track i { background: linear-gradient(90deg, #72dfd1, #ffdb9c); }
+
+/* Stage 139: the reply list, not the whole invitation, scrolls on small phones. */
+#app .social-invite{display:flex;flex-direction:column;box-sizing:border-box;overflow:auto;max-height:70dvh;}
+#app .social-invite[hidden]{display:none}
+#app .social-invite[data-expanded=true]{z-index:161}
+#app .social-invite > :not(.social-offer-replies){flex-shrink:0}
+#app .social-offer-replies{display:grid;gap:6px;min-height:44px;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding-right:2px;scrollbar-width:thin}
+#app .social-offer-replies > button{width:100%;white-space:normal;overflow-wrap:anywhere;flex-shrink:0}
+#app .social-invite footer{flex-wrap:wrap}
+#app .social-invite footer button{flex:1;min-height:44px;white-space:normal}

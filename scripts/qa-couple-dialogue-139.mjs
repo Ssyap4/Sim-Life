@@ -54,10 +54,15 @@ try{
  const first=a.locator('#social-invite');await first.waitFor({state:'visible',timeout:15000});
  assert.equal(await first.locator('[data-social-reply]').count(),6);
  assert.ok(await first.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ const controls=first.locator('footer');
+ const within=el=>{const r=el.getBoundingClientRect(),p=el.closest('#social-invite').getBoundingClientRect();return r.top>=p.top&&r.bottom<=p.bottom+1&&r.bottom<=innerHeight;};
+ assert.ok(await controls.evaluate(within),'footer must remain visible on 320px');
+ const firstList=first.locator('.social-offer-replies');assert.ok(await firstList.evaluate(e=>e.scrollHeight>e.clientHeight));
  await a.screenshot({path:join(out,'02-first-320.png')});
  const pick=first.locator('[data-social-reply="5"]');await pick.scrollIntoViewIfNeeded();await a.screenshot({path:join(out,'03-first-scroll-320.png')});await pick.tap();
  const second=v.locator('#social-invite');await second.getByText('Алина отвечает · твой ход',{exact:true}).waitFor({timeout:15000});
  assert.equal(await second.locator('[data-social-reply]').count(),2);assert.match(await second.innerText(),/талант отдыхать/);
+ assert.ok(await second.locator('[data-social-reply="0"]').evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'notification must not cover first continuation');
  await v.screenshot({path:join(out,'04-second-390.png')});
  await second.locator('[data-social-reply="1"]').tap();
  await v.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.nearbyConversationQA??'null')?.from==='vlad',undefined,{timeout:15000});

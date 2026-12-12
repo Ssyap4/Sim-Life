@@ -222,3 +222,18 @@ test('second turn can be declined or interrupted without rewards or invented mem
   }finally{r.s.dispose();}
  }
 });
+
+test('legacy nearby work dialogue accepts reciprocal choices and saves once without changing original activity id',()=>{
+ const r=rig();try{
+  const action='nearTalk:work';
+  r.s.social('alina',r.sockets.alina,{type:'social_propose',action});
+  const pending=()=>r.packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)!.offer;
+  const first=pending();assert.equal(first.replies.length,6);
+  r.s.social('vlad',r.sockets.vlad,{type:'social_reply',inviteId:first.id,choice:4});
+  const second=pending();assert.equal(second.from,'vlad');assert.equal(second.text,first.replies[4]);assert.equal(second.replies.length,2);
+  r.reply(second.id,0);r.advance(41000);
+  assert.equal(r.state().relationship.recent.at(-1)?.action,action);
+  assert.deepEqual(r.state().relationship.coupleExchangeMemory?.[action],{from:'alina',first:4,last:0,at:gameMinutes(r.state().clock)});
+  assert.equal(r.state().relationship.coupleDialogueCursor,undefined);
+ }finally{r.s.dispose();}
+});

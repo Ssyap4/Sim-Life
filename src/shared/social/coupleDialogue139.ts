@@ -3,6 +3,7 @@ import type {SocialActivity} from '../socialLife';
 import {gameMinutes} from '../life';
 import {readyFoodName} from '../readyFood';
 import {isHomeDrink} from '../food';
+import {legacyFollowup} from './legacyDialogue139';
 
 // Authored prompts, not claims about actions the players did not take.
 type Topic = readonly [string,string,'talk'|'care'|'romance'|'fun'|'home',readonly string[],readonly string[],readonly string[]];
@@ -956,7 +957,7 @@ const followups: Record<string,readonly (readonly string[])[]> = {...extraFollow
 };
 export function coupleFollowup(action:string,choice:number):readonly string[]|undefined {
  const topic=byId.get(action);
- if(!topic||!Number.isInteger(choice)||choice<0||choice>=topic[5].length)return undefined;
+ if(!topic)return legacyFollowup(action,choice);if(!Number.isInteger(choice)||choice<0||choice>=topic[5].length)return undefined;
  return followups[topic[0]]?.[choice];
 }
 export interface CoupleExchange {from:CharacterId;first:number;last:number}

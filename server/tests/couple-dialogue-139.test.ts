@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
-import {EXTENDED_LEGACY_TOPICS} from '../../src/shared/social/legacyDialogue139';
+import {EXTENDED_LEGACY_TOPICS,LEGACY_MULTITURN_TOPICS} from '../../src/shared/social/legacyDialogue139';
 import {dialogue} from '../../src/shared/social/dialogue';
 import {newCareerProgress} from '../../src/shared/careers';
 import {clockAt,gameMinutes} from '../../src/shared/life';
@@ -108,4 +108,18 @@ test('twelve existing conversation topics retain IDs and original replies while 
   assert.equal(all.size,6);
  }
  assert.equal(SOCIAL_BY_ID.get('riddle')!.replies.length,3);
+});
+
+test('six legacy topics have real choice-specific continuations only for nearby conversations',()=>{
+ assert.equal(LEGACY_MULTITURN_TOPICS.length,6);
+ for(const id of LEGACY_MULTITURN_TOPICS){
+  const a=SOCIAL_BY_ID.get(id)!;assert.equal(a.replies.length,6);
+  const all:string[]=[];
+  for(let i=0;i<6;i++){const lines=coupleFollowup(id,i);assert.ok(lines);assert.equal(lines.length,2);all.push(...lines);}
+  assert.equal(new Set(all).size,12);
+  assert.equal(coupleFollowup(id,-1),undefined);assert.equal(coupleFollowup(id,6),undefined);
+  assert.equal(coupleFollowup(id.slice(9),0),undefined);
+  assert.equal(coupleFollowup('parkTalk:'+id.slice(9),0),undefined);
+  assert.ok(validRelationship({...initialState().relationship,coupleExchangeMemory:{[id]:{from:'vlad',first:5,last:1,at:0}}}));
+ }
 });

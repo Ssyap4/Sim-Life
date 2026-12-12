@@ -7,8 +7,9 @@ import {weatherAt} from './weather';
 
 const greetings=['nearTalk:welcomeHome','nearTalk:goodMorning','nearTalk:goodNight'] as const;
 const casual=['nearTalk:day','nearTalk:joke','nearTalk:plans','nearTalk:compliment','nearTalk:favoriteDay','nearTalk:tomorrowTogether','nearTalk:homeDream','nearTalk:weekendIdeas','nearTalk:ourTradition','nearTalk:whatILove','nearTalk:petDebate','nearTalk:vladStudio','nearTalk:alinaStudio','nearTalk:codeIdeas','nearTalk:hairIdeas','nearTalk:fishingDream','nearTalk:travelDream','nearTalk:bookIdeas','nearTalk:techIdeas','nearTalk:recipeIdeas'] as const;
+const relaxed139=['nearTalk:couple139:dayDetails','nearTalk:couple139:sofaBanter','nearTalk:couple139:petRoutines'] as const;
 const support=['nearTalk:listen','nearTalk:compliment','nearTalk:day','nearTalk:listenWithoutAdvice','nearTalk:shareLoad','nearTalk:smallVictory'] as const;
-export const FAMILY_ACTIONS=[...new Set([...greetings,...casual,...support,'yardRest','musicTogether','sofaTalk'])];
+export const FAMILY_ACTIONS=[...new Set([...greetings,...casual,...support,...relaxed139,'yardRest','musicTogether','sofaTalk'])];
 const people=['vlad','alina'] as const;
 export function familyAutonomyReady(s:GameState):boolean{
  const now=gameMinutes(s.clock);
@@ -27,7 +28,7 @@ export function familyAutoTopics(s:GameState,from:CharacterId):string[]{
  const day=s.clock.day,slot=Math.floor(s.clock.minute/180);
  const rotate=(xs:readonly string[])=>{const n=(day+slot+(from==='alina'?3:0))%xs.length;return [...xs.slice(n),...xs.slice(0,n)];};
  const personal=from==='vlad'?['nearTalk:vladStudio','nearTalk:codeIdeas','nearTalk:fishingDream','nearTalk:techIdeas','nearTalk:travelDream']:['nearTalk:alinaStudio','nearTalk:hairIdeas','nearTalk:bookIdeas','nearTalk:recipeIdeas','nearTalk:travelDream'];
- const special=needsSupport?['nearTalk:listen','nearTalk:compliment','nearTalk:day',...rotate(support)]:[...greetings.slice(1),...((day+slot)%3!==0?rotate(personal):[]),...rotate(casual)];
+ const special=needsSupport?['nearTalk:listen','nearTalk:compliment','nearTalk:day',...rotate(support)]:[...greetings.slice(1),...((day+slot)%4===0?rotate(relaxed139):[]),...((day+slot)%3!==0?rotate(personal):[]),...rotate(casual),...rotate(relaxed139)];
  const bond=bondFor(s),axis=weakestBond(bond),now=gameMinutes(s.clock);
  // Give the weakest axis a chance to recover, but do not prioritize already credited actions.
  const repair=bondNeedsAttention(s)?(axis==='love'?['nearTalk:compliment','nearTalk:whatILove','nearTalk:love','nearTalk:ourTradition']:axis==='harmony'?['nearTalk:shareLoad']:['nearTalk:listen','nearTalk:listenWithoutAdvice','nearTalk:smallVictory']):[];

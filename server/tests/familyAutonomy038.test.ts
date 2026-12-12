@@ -49,3 +49,13 @@ test('family autonomy requires both full modes, same home, high essential needs 
  assert.ok(['nearTalk:listen','nearTalk:compliment','nearTalk:day'].includes(familyAutoTopics(s,'vlad')[0]));
  assert.ok(wishesFor(s,'vlad').length<=3);
 });
+test('neutral stage 139 autonomy topics respect the existing family cooldown and both players opt-in',()=>{
+ const s=initialState();s.autonomy={vlad:'full',alina:'full'};s.clock={day:4,minute:720};
+ for(const r of ['vlad','alina'] as const)Object.assign(s.characters[r],{hunger:90,energy:90,bladder:90,hygiene:90,mood:90,social:90,pose:'idle'});
+ const topics=familyAutoTopics(s,'vlad');
+ assert.ok(topics.some(t=>t==='nearTalk:couple139:sofaBanter'));
+ assert.ok(topics.some(t=>t==='nearTalk:couple139:petRoutines'));
+ assert.ok(!topics.includes('nearTalk:couple139:privateDreams'));
+ s.relationship.recent=[{action:'nearTalk:couple139:sofaBanter',at:gameMinutes(s.clock)}];assert.equal(familyAutonomyReady(s),false);
+ s.relationship.recent=[];s.autonomy.alina='needs';assert.equal(familyAutoTopics(s,'vlad').length,0);
+});

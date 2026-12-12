@@ -355,15 +355,17 @@ export function createSocialOffer(root:HTMLElement,send:SocialSend, now:()=>numb
     tick();
     window.clearInterval(timer);timer=window.setInterval(tick,500);
     const top=node('header');top.append(heading,clock);
-    root.replaceChildren(top,title);
+    root.replaceChildren(top,title);root.dataset.expanded=String(!folded);root.scrollTop=0;
     if(folded){root.append(button('Открыть',()=>{folded=false;render();}));return;}
     root.append(node('p','«'+current.text+'»'));
     if(outgoing)root.append(button('Отозвать',()=>send({type:'social_withdraw',inviteId:current.id})));
     else{
+      const replies=node('div','','social-offer-replies');replies.setAttribute('role','group');replies.setAttribute('aria-label','Варианты ответа');
       for(const [choice,reply] of current.replies.entries()){
         const b=button(reply,()=>send({type:'social_reply',inviteId:current.id,choice}));
-        b.dataset.socialReply=String(choice); root.append(b);
+        b.dataset.socialReply=String(choice); replies.append(b);
       }
+      root.append(replies);
       const controls=node('footer');
       controls.append(button(current.coupleRound===2?'Закончить разговор':'Отказаться',()=>send({type:'social_reply',inviteId:current.id,choice:null})),
         button('Ответить позже',()=>{folded=true;render();}));

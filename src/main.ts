@@ -1609,7 +1609,7 @@ const net = new LiveConnection({
   onSocialClosed(id,message,reply){
     socialInvite.clear(id);
     if(reply&&message==='Разговор во время отдыха')world.parkConversation();
-    notify(reply?'«'+reply+'»':message);
+    if(message!=='Продолжение разговора')notify(reply?'«'+reply+'»':message);
     phone.refresh();
   },
   onSocialStart(kind, message) {
