@@ -10,6 +10,7 @@ import { PICNIC_SECONDS } from './park';
 import { picnicPortions } from './picnic';
 import { cafeSeatAt, CAFE_TALK_SECONDS, stationById, approachFor } from './locations';
 import { dialogue } from './social/dialogue';
+import {COUPLE_DIALOGUE_TOPICS,coupleOpening} from './social/coupleDialogue139';
 import { BOOKS, GENRES, HOME_SECONDS, type HomeSeat } from './homeLife';
 import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { MATERIALS } from './educationCatalog';
@@ -223,7 +224,7 @@ const greetings:SocialActivity[]=[
  {id:'nearTalk:goodNight',title:'Пожелать спокойной ночи',group:'care',lines:['Спокойной ночи. Хорошо отдохни.'],replies:['И тебе сладких снов.','Спокойной ночи!'],motion:'talk',seconds:20,context:'nightGreeting'},
  ];
 const careTalk:SocialActivity[]=CARE_TOPICS.map(t=>({id:t.id,title:t.title,group:'romance',lines:[t.line],replies:t.replies,motion:'talk',seconds:20,context:'vanity'}));
-export const NEARBY_TALK_TOPICS=[...careTalk,...greetings,...exchanges.filter(a=>['talk','listen','explain','laugh'].includes(a.motion)&&['day','quiet','plans','story','simba','verdell','taste','evening','mood','listen','proud','joke','tease','filmTalk','work','afterWork','tired','news','setback','weekend','learning','careerAdvice','compliment','love','flirt','favoriteDay','tomorrowTogether','homeDream','listenWithoutAdvice','shareLoad','smallVictory','weekendIdeas','ourTradition','whatILove','petDebate','vladStudio','alinaStudio','codeIdeas','hairIdeas','fishingDream','travelDream','bookIdeas','techIdeas','recipeIdeas'].includes(a.id)).map(a=>({...a,id:'nearTalk:'+a.id,seconds:a.motion==='laugh'?20:a.motion==='listen'?40:30,memorable:false}))];
+export const NEARBY_TALK_TOPICS=[...careTalk,...greetings,...COUPLE_DIALOGUE_TOPICS,...exchanges.filter(a=>['talk','listen','explain','laugh'].includes(a.motion)&&['day','quiet','plans','story','simba','verdell','taste','evening','mood','listen','proud','joke','tease','filmTalk','work','afterWork','tired','news','setback','weekend','learning','careerAdvice','compliment','love','flirt','favoriteDay','tomorrowTogether','homeDream','listenWithoutAdvice','shareLoad','smallVictory','weekendIdeas','ourTradition','whatILove','petDebate','vladStudio','alinaStudio','codeIdeas','hairIdeas','fishingDream','travelDream','bookIdeas','techIdeas','recipeIdeas'].includes(a.id)).map(a=>({...a,id:'nearTalk:'+a.id,seconds:a.motion==='laugh'?20:a.motion==='listen'?40:30,memorable:false}))];
 export const isNearbyTalk=(id:string)=>id.startsWith('nearTalk:')&&NEARBY_TALK_TOPICS.some(a=>a.id===id);
 const venueActivities:SocialActivity[]=Object.entries(VENUE_GAMES).map(([id,d])=>({id,title:d.name,group:'fun',lines:['Сыграем вдвоём? '+d.name+' · '+d.price+' ₽ за партию.'],replies:['Давай сыграем!','Я готов(а)!'],motion:'venue',seconds:d.seconds,object:'venue',resource:'venue:'+id,memorable:true}));
 const resortActivities:SocialActivity[]=Object.entries(RESORT_MEDIA).filter(([,d])=>d.paired).map(([id,d])=>({id,title:d.name+' · вдвоём',group:'fun',lines:['Проведём время вместе в коттедже? '+d.name],replies:['Давай!','С удовольствием!'],motion:'resortMedia',seconds:d.seconds,object:'resortMedia',resource:'resort-tv',memorable:true}));
@@ -258,6 +259,7 @@ export type SocialPhase = 'accepted'|'declined'|'expired'|'cancelled'|'interrupt
 export interface SocialMemory { at:number; action:string; title:string; description:string; group:SocialGroup }
 export type GreetingId='nearTalk:goodMorning'|'nearTalk:goodNight'|'nearTalk:welcomeHome';
 export interface Relationship {
+  coupleDialogueCursor?:Record<string,number>;
   bond?:import('./relationshipBond').BondState;
   greetings?:Partial<Record<GreetingId,number>>;
   lastGiftAt?:Partial<Record<CharacterId,number>>;
@@ -348,6 +350,7 @@ export function socialText(a:SocialActivity,state:GameState,from:CharacterId){
     return 'Кажется, '+(partner==='alina'?'Алина':'Влад')+' сегодня не в духе. Может, посидим вместе за ужином и поддержим друг друга?';
   if(a.id==='eveningPlan'&&state.characters[partner].energy<40)
     return (partner==='alina'?'Алина устала.':'Влад устал.')+' Необязательно долго готовить: можно выбрать уже готовое блюдо и отдохнуть вдвоём.';
+  const personal=coupleOpening(state,a.id,from);if(personal!==undefined)return personal;
   const count=state.relationship.recent.filter(r=>r.action===a.id).length;
   return a.lines[count%a.lines.length].replace('{memory}',state.relationship.memories.at(-1)?.title??'')
     .replace('{lesson}',latestLesson(state,from)?.title??'')
