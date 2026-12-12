@@ -13,7 +13,7 @@ import { dialogue } from './social/dialogue';
 import {extendLegacyDialogue,legacyDialogueIndex,legacyRecall} from './social/legacyDialogue139';
 import {COUPLE_DIALOGUE_TOPICS,coupleOpening,coupleTopicAvailable} from './social/coupleDialogue139';
 import { BOOKS, GENRES, HOME_SECONDS, type HomeSeat } from './homeLife';
-import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
+import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, isHomeDrink, type RecipeId, type TakeoutId } from './food';
 import { MATERIALS } from './educationCatalog';
 import { skillRank } from './education';
 import { recipeAvailability } from './recipeAvailability';
@@ -175,6 +175,9 @@ const objects: readonly SocialActivity[] = [
   {id:'yardTea',title:'Попить чай во дворе',group:'home',lines:['Возьмём чай и посидим на свежем воздухе?'],replies:['Хорошая идея.','Давай выйдем.'],motion:'teaTogether',seconds:40,object:'yardTea',resource:'shared-tea',memorable:true},
   {id:'coffeeTogether',title:'Выпить кофе вместе за столом',group:'home',lines:['Приготовим кофе и посидим за столом?'],replies:['Давай.','С удовольствием.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardCoffee',title:'Выпить кофе вместе на веранде',group:'home',lines:['Давай выпьем кофе за столиком на свежем воздухе и поболтаем?'],replies:['Давай, с удовольствием.','Отличная идея.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
+  {id:'pergolaMeal144',title:'Поесть вдвоём в перголе',group:'home',lines:['Возьмём готовую еду и поедим в саду?'],replies:['Давай, приятного аппетита!','Хорошая идея.'],motion:'eat',seconds:MEAL_EAT_SECONDS,object:'eat',memorable:true},
+  {id:'pergolaTakeout144',title:'Разделить доставку в перголе',group:'home',lines:['Вынесем готовую доставку в сад?'],replies:['С удовольствием.','Давай устроимся поудобнее.'],motion:'eat',seconds:MEAL_EAT_SECONDS,object:'takeout',memorable:true},
+  {id:'pergolaDrink144',title:'Выпить готовые напитки вдвоём',group:'home',lines:['Возьмём по напитку и посидим в перголе?'],replies:['Давай.','Хочется освежиться.'],motion:'eat',seconds:45,object:'eat',memorable:true},
   {id:'pergolaTea144',title:'Выпить чай вдвоём в перголе',group:'home',lines:['Заварим чай и устроимся под перголой?'],replies:['Давай.','Хочу посидеть рядом.'],motion:'teaTogether',seconds:45,object:'yardTea',resource:'shared-tea',memorable:true},
   {id:'pergolaCoffee144',title:'Выпить кофе вдвоём в перголе',group:'home',lines:['Возьмём кофе и посидим в саду?'],replies:['С удовольствием.','Давай выпьем по чашке.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardHookah',title:'Посидеть с кальяном вдвоём',group:'fun',lines:['Посидим вместе на террасе?'],replies:['Давай.','Хорошо.'],motion:'yardHookah',seconds:45,object:'yardHookah'},
@@ -273,7 +276,7 @@ export const initialRelationship=():Relationship=>({memories:[],recent:[]});
 export interface PairPresentation {
   motion:PairMotion; place:GameState['world']['places'][CharacterId]; from:CharacterId; target?:Point;
   seat?:HomeSeat; station?:string; pet?:string; item?:string; stroll?:Point[];
-  bed?:import('./bedSleep').SleepBedId; offsetMs?:number; carry?:'book'|'plate'; badmintonWinner?:CharacterId; tennisWinner?:CharacterId;
+  bed?:import('./bedSleep').SleepBedId; offsetMs?:number; carry?:'book'|'plate'|'food'; badmintonWinner?:CharacterId; tennisWinner?:CharacterId;
 }
 
 export function otherPerson(role:CharacterId):CharacterId { return role==='vlad'?'alina':'vlad'; }
@@ -379,6 +382,7 @@ const freshPortions=(state:GameState,kind:'meal'|'takeout',item:string,storage:'
   state.readyFood.reduce((total,batch)=>total+
     (batch.kind===kind&&batch.item===item&&batch.storage===storage&&batch.expiresAt>gameMinutes(state.clock)
       ? batch.portions:0),0);
+export const isPergolaFood144=(id:string)=>['pergolaMeal144','pergolaTakeout144','pergolaDrink144'].includes(id);
 const pairItems = new Set<ObjectActivity>(['breakfastCare','breakfastBed','yardCoffee','cook','grill','eat','takeout','bring','serve','film','console','lesson','read','petPlay','petFeed','petPet','petBrush','leisure']);
 export const needsItem=(a:SocialActivity)=>a.id==='eveningPlan'||!!a.object&&pairItems.has(a.object);
 export function activityItems(a:SocialActivity,state:GameState,from:CharacterId):Item[] {
@@ -403,7 +407,7 @@ export function activityItems(a:SocialActivity,state:GameState,from:CharacterId)
     case 'cook':case 'grill': return recipeIds.filter(id=>isGrillRecipe(id)===(a.object==='grill')&&recipeAvailability(state,from,id).available).map(id=>({id,label:RECIPES[id].name}));
     case 'eat':case 'bring':case 'serve': {
       const count=a.object==='eat'?2:1;
-      return recipeIds.filter(id=>state.meals[id]>=count&&
+      return recipeIds.filter(id=>(!isPergolaFood144(a.id)||(!isGrillRecipe(id)&&(a.id==='pergolaDrink144'?isHomeDrink(id):!isHomeDrink(id))))&&state.meals[id]>=count&&
         freshPortions(state,'meal',id,a.object==='serve'?'fridge':'table')>=count)
         .sort((a,b)=>favoritePriority(state,otherPerson(from),'meal',a,b)).map(id=>({id,label:RECIPES[id].name+(favoriteFood(state,otherPerson(from),'meal',id)?' · ♡ Любимое партнёра':'')}));
     }
@@ -423,6 +427,7 @@ export function activityItems(a:SocialActivity,state:GameState,from:CharacterId)
 }
 /** Select an installed object without silently using the starter fixture. */
 export function socialFurnitureKind(a:SocialActivity):'sofa'|'table'|'bed'|undefined{
+ if(isPergolaFood144(a.id))return undefined;
  if(a.object==='sofa'||['tv','film','youtube','lesson','console'].includes(a.object??''))return 'sofa';
  if(a.object==='bedRest'||a.object==='breakfastBed')return 'bed';
  if(a.id==='coffeeTogether'||['eat','takeout','read','table','teaTogether'].includes(a.object??''))return 'table';
@@ -454,7 +459,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   const gift=familyGift(a.id);
   if(gift){const last=state.relationship.lastGiftAt?.[from];if(individual||place!=='home')return 'Подарок можно вручить вдвоём дома';if(last!==undefined&&gameMinutes(state.clock)-last<1440)return 'Следующий подарок можно вручить через игровые сутки';if(!isGift(a.id)||giftCount(state,a.id)<1)return 'Сначала купи подарок в супермаркете или закажи его через телефон → Доставка → Подарки';}
   const name=a.object;
-  if((name==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144')&&(individual||place!=='home'))return 'Для отдыха в перголе нужно согласие второго игрока дома';
+  if((name==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144'||isPergolaFood144(a.id))&&(individual||place!=='home'))return 'Для отдыха в перголе нужно согласие второго игрока дома';
   if(name==='lakeGather')return !individual&&[from,to].every(r=>lakeAccess(state,r)&&state.world.lake?.[r]?.basket)?undefined:'Обоим нужны действующие билеты и корзинки';
   if(name==='seaActivity'){
     const pair=seaPair(a.id);

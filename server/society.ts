@@ -37,7 +37,9 @@ import { PETS, type PetId, type PetAction } from '../src/shared/pets';
 import { RECIPES, TAKEOUT, isGrillRecipe, type RecipeId } from '../src/shared/food';
 import { MATERIAL_BY_ID } from '../src/shared/educationCatalog';
 import { awardCooking, completeStudy, practiceXP, studyDenial } from './education';
-import {applyFoodAction} from './food';
+import {applyFoodAction,applyTakeoutMeal} from './food';
+import {dishPickupPoint} from '../src/shared/diningSurface';
+import {isPergolaFood144} from '../src/shared/socialLife';
 import { evaluateTask, type EvaluatedTask } from './tasks';
 import { dishCount, dirtyDishStops } from '../src/shared/dirtyDishes';
 import { expireReadyFood, moveReadyFoodToTable, readyFoodTableUsage, TABLE_READY_CAPACITY } from '../src/shared/readyFood';
@@ -328,7 +330,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   };
   const origins=state.characters;
   const seated:HomeSeat|undefined=
-    (a.object==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144')?'pergola':
+    (a.object==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144'||isPergolaFood144(a.id))?'pergola':
     ['tv','film','youtube','lesson','sofa','console'].includes(a.object??'')?'sofa':
     a.object==='eat'||a.object==='bring'?isGrillRecipe(p as RecipeId)?'yardTable':'table':
     (a.id==='coffeeTogether'||['takeout','read','table','teaTogether'].includes(a.object??''))?'table':['yardTea','yardRest','yardCoffee','yardHookah'].includes(a.object??'')?'yardTable':undefined;
@@ -392,7 +394,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
     if(localApproach&&place!=='cafe')localApproach.x+=role==='vlad'?-.045:.045;
     const destination=entry?.destination??(seat?homeSeat(seat,role).approach:localApproach??stroll?.[0]??spot?.[role]);
     if(!destination) return null;
-    const stops=entry?.stops??(a.object==='read'?[LIBRARY_APPROACH]:[]);
+    const stops=entry?.stops??(isPergolaFood144(a.id)?[dishPickupPoint(state,role)]:a.object==='read'?[LIBRARY_APPROACH]:[]);
     const route=chain(origins[role],[...stops,destination]);
     if(!route) return null;
     let onward:Point[]|undefined;
@@ -402,11 +404,11 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
       onward=loop.path;
     }
     const focus=entry?.target??petTarget??(station?station.center:spot?.[otherPerson(role)]);
-    const carry=a.object==='read'?'book':entry?.stops?.length?'plate':undefined;
+    const carry=isPergolaFood144(a.id)?'food':a.object==='read'?'book':entry?.stops?.length?'plate':undefined;
     const picked=carry&&stops.length?walk(origins[role],stops[0])?.path.length:undefined;
     const pair:PairPresentation={motion:entry?.motion??(seatedChat?'sitTalk':a.object==='petFeed'&&role!==from?'listen':a.motion),
       place,from,target:focus,seat,station:localStation??undefined,pet,item:a.object==='cafeMeal'?state.world.cafe[role]?.item:a.object==='picnic'?picnicPortions(state,role)[0]?.item:p,stroll:onward,
-      offsetMs:a.object==='read'&&role!==from?900:0,carry,badmintonWinner:matchWinner};
+      offsetMs:(a.object==='read'||isPergolaFood144(a.id))&&role!==from?900:0,carry,badmintonWinner:matchWinner};
     result[role]={route,station:seat??'studyPractice',program,consoleGame:a.object==='console'&&isConsoleGame(p)?p:undefined,consoleMatch,lesson:a.object==='lesson'?p:undefined,
       pickup:picked,pickupMs:picked!==undefined?600:undefined,pair};
     if(intimateSeat&&seat==='sofa'){
@@ -587,8 +589,18 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
       }
       break;
     }
-    case 'eat':rejected=each({type:'eat',recipe:id as RecipeId,...(homes[from]?.furnitureId!==undefined?{furnitureId:homes[from].furnitureId}:{})});break;
-    case 'takeout':rejected=each({type:'eat_takeout',item:id as keyof GameState["takeout"],...(homes[from]?.furnitureId!==undefined?{furnitureId:homes[from].furnitureId}:{})});break;
+    case 'eat':case 'takeout':{
+      const mealCommand:TimedCommand=a.object==='eat'?{type:'eat',recipe:id as RecipeId}:{type:'eat_takeout',item:id as keyof GameState['takeout']};
+      if(isPergolaFood144(a.id)){
+        if(roles.length!==2)return fail('Нужны оба участника');
+        for(const role of roles){
+          const result=a.object==='eat'?applyFoodAction(state,role,{type:'eat',recipe:id,drinkSeat:'yardTable'}):applyTakeoutMeal(state,role,id,'yardTable');
+          if(!result.ok)return result;
+          state=result.state;recordDailyCompletion(state,role,mealCommand);message=result.message;
+        }
+      }else rejected=each({...mealCommand,...(homes[from]?.furnitureId!==undefined?{furnitureId:homes[from].furnitureId}:{})});
+      break;
+    }
     case 'bring':rejected=run(to,{type:'eat',recipe:id as RecipeId});break;
     case 'serve': {
       expireReadyFood(state);

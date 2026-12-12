@@ -1876,6 +1876,17 @@ export class World {
         actor.walkPath(route.slice(0,home.pickup),()=>{
           if(this.pairStages.get(role)!==stage)return;
           if(pair.motion==='breakfastServe'){actor.faceTowards(cookingPan);actor.playActivity('cook',cookingPan,pair.item as RecipeId);this.kitchenEffects.recipe(pair.item as RecipeId);this.kitchenCooking=true;this.cookingClock=0;this.preparations.set(role,{remaining:(home.pickupMs??0)/1000,next:()=>{if(this.pairStages.get(role)!==stage)return;actor.finishActivity();this.kitchenCooking=false;actor.carryFoodContainer();actor.walkPath(route.slice(home.pickup),arrived);}});return;}
+          if(pair.carry==='food'){
+            const top=this.household?diningSurface(this.household):undefined;
+            const target=top?new THREE.Vector3(top.x,top.height+.12,top.z):undefined;
+            if(target)actor.faceTowards(target);
+            actor.playDomesticActivity('reach',target);
+            this.preparations.set(role,{remaining:(home.pickupMs??600)/1000,next:()=>{
+              if(this.pairStages.get(role)!==stage)return;
+              actor.walkPath(route.slice(home.pickup),arrived);
+              if(isHomeDrink(pair.item))actor.carryHomeDrink(pair.item as RecipeId);else actor.carryFoodContainer();
+            }});return;
+          }
           if(pair.carry==='book')actor.carryBook(BOOKS[pair.item as keyof typeof BOOKS]?.[4]??'#688e7c');
           if(pair.carry==='plate')actor.carryDirtyPlate();
           this.preparations.set(role,{remaining:(home.pickupMs??0)/1000,next:()=>actor.walkPath(route.slice(home.pickup),arrived)});
@@ -2002,6 +2013,12 @@ export class World {
         actor.playDomesticActivity('reach',focus?.setY(.95));break;
       case 'unpack':actor.playDomesticActivity('tidy');break;
       case 'eat':{
+        if(pair.seat==='pergola'&&pair.carry==='food'){
+          actor.hideFoodContainer();this.meals.get(role)!.visible=false;
+          if(isHomeDrink(pair.item))actor.playActivity('eat',undefined,pair.item as RecipeId,true);
+          else actor.playCampMeal(pair.item as RecipeId|TakeoutId,pair.item as RecipeId|TakeoutId);
+          break;
+        }
         const table=home.furnitureId!==undefined&&this.household?.furnishing.placed.find(i=>i.id===home.furnitureId);
         if(table&&home.furniturePose){
           const info=FURNITURE_BY_ID.get(table.sku)!;const yaw=table.rotation*Math.PI/2,c=Math.cos(yaw),s=Math.sin(yaw);

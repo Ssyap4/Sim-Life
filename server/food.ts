@@ -90,7 +90,7 @@ export function applyFoodAction(source: GameState, role: CharacterId, command: F
 }
 
 /** Ready-made food stays in the shared fridge until someone eats it at the table. */
-export function applyTakeoutMeal(source: GameState, role: CharacterId, item: string): FoodResult {
+export function applyTakeoutMeal(source: GameState, role: CharacterId, item: string,seat:'table'|'yardTable'='table'): FoodResult {
   if (!Object.prototype.hasOwnProperty.call(TAKEOUT, item)) return {ok:false,reason:'Неизвестное готовое блюдо'};
   const id=item as TakeoutId;
   const state=structuredClone(source);
@@ -105,8 +105,8 @@ export function applyTakeoutMeal(source: GameState, role: CharacterId, item: str
   actor.mood=Math.min(100,actor.mood+meal.mood);
   const favorite=applyFavoriteMeal(state,role,'takeout',item);
   actor.comfort=Math.min(100,actor.comfort+4);
-  addDirtyDish(state.dirtyDishes, 'table');
-  Object.assign(actor,{...homeSeat('table',role).approach,pose:'sit' as const});
+  addDirtyDish(state.dirtyDishes, seat);
+  Object.assign(actor,{...homeSeat(seat,role).approach,pose:'sit' as const});
   state.revision++;
   return {ok:true,state,message:names[role]+': '+(role==='vlad'?'поел':'поела')+' '+meal.name+(favorite>0?' · любимое блюдо +'+favorite+' настроения':'')};
 }

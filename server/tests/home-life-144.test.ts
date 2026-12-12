@@ -175,3 +175,35 @@ test('pergola tea and coffee use the new seats and actual household ingredients'
  assert.equal(result.state.pantry.coffeeNescafeGold,0);
  assert.equal(result.state.money,s.money);
 });
+
+import {cooperationDenial} from '../society';
+test('pergola ready meals and drinks consume exactly two real portions and use the outdoor route',()=>{
+ for(const [action,item] of [['pergolaMeal144','toast'],['pergolaDrink144','mintLemonade']] as const){
+  const s=initialState();s.meals[item]=2;addReadyFood(s,'meal',item,2,'table');
+  s.characters.vlad.hunger=s.characters.alina.hunger=35;
+  const command={type:'together' as const,action,item};
+  assert.equal(cooperationDenial(s,'vlad',command),undefined);
+  assert.ok(cooperationDenial(s,'vlad',command,true));
+  const homes=pairScenes(s,'vlad',command);assert.ok(homes);
+  for(const role of ['vlad','alina'] as const){
+   assert.equal(homes[role].pair?.seat,'pergola');assert.equal(homes[role].pair?.carry,'food');assert.ok(homes[role].pickup!==undefined);
+   assert.deepEqual(homes[role].route.path.at(-1),homeSeat('pergola',role).approach);
+  }
+  const result=completeTogether(s,'vlad',command,['vlad','alina'],0,homes);assert.ok(result.ok);
+  assert.equal(result.state.meals[item],0);assert.equal(result.state.readyFood.filter(b=>b.kind==='meal'&&b.item===item).reduce((n,b)=>n+b.portions,0),0);
+  assert.equal(s.meals[item],2);assert.equal(result.state.money,s.money);
+  assert.equal(result.state.dirtyDishes.yardTable,s.dirtyDishes.yardTable+2);
+  assert.equal(result.state.dirtyDishes.table,s.dirtyDishes.table);
+  for(const role of ['vlad','alina'] as const){assert.equal(result.state.characters[role].pose,'sit');assert.equal(result.state.characters[role].z,homeSeat('pergola',role).approach.z);}
+  assert.ok(cooperationDenial(result.state,'vlad',command));
+ }
+});
+test('pergola delivery uses existing food stock and cannot duplicate or charge for it',()=>{
+ const s=initialState();s.takeout.burgerCombo=2;addReadyFood(s,'takeout','burgerCombo',2,'table');
+ const command={type:'together' as const,action:'pergolaTakeout144',item:'burgerCombo'};
+ const homes=pairScenes(s,'vlad',command);assert.ok(homes);
+ const result=completeTogether(s,'vlad',command,['vlad','alina'],0,homes);assert.ok(result.ok);
+ assert.equal(result.state.takeout.burgerCombo,0);
+ assert.equal(result.state.dirtyDishes.yardTable,s.dirtyDishes.yardTable+2);
+ assert.equal(result.state.money,s.money);assert.equal(s.takeout.burgerCombo,2);
+});

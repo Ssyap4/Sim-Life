@@ -11,13 +11,13 @@ import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
 import {openPhoneApp} from './qa-phone-navigation.mjs';
 const out='/tmp/simourhome-125-contacts',dir=mkdtempSync(join(tmpdir(),'guest-visual-125-'));mkdirSync(out,{recursive:true});
-let server,browser,now=0;const errors=[];
+let server,browser,page,now=0;const errors=[];
 try{
  const s=initialState();s.clock.minute=600;s.money=100000;s.autonomy={vlad:'off',alina:'off'};s.meals.blackTeaCup=2;addReadyFood(s,'meal','blackTeaCup',2,'table');s.meals.toast=2;addReadyFood(s,'meal','toast',2,'table');s.pantry.coffeeNescafeGold=2;s.pantry.homeRedWine=2;
  const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>now,tickMs:350}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
- const p=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
+ const p=page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));
  await p.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}};});
  await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
  await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role=alina]').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
@@ -25,11 +25,12 @@ try{
  const advance=async(target)=>{for(let i=0;i<100;i++){const before=gameMinutes(files.load().clock);if(before>=target)return;const delta=Math.min(8,target-before);now+=delta*2000;await wait(()=>gameMinutes(files.load().clock)>before,'clock advance');}throw Error('Clock stalled');};
  const dismiss=async()=>{for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(el=>el.click());}};
  const shot=async n=>{await dismiss();await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});};
+ const openFold=async name=>{const fold=p.locator('[data-contact-fold='+name+']');await fold.waitFor({state:'visible'});if(!await fold.evaluate(el=>el.open))await fold.locator('summary').click();};
  const view=async name=>{await p.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await p.waitForTimeout(500);};
  await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');
- await p.locator('[data-contact-id=alinaMom]').click();await p.locator('[data-contact-channel=visit]').click();await p.locator('[data-guest-invite]').click();await p.locator('[data-guest-depart]').waitFor();await shot('mom-guest-invite');
- await p.locator('[data-phone-back]').click();await p.locator('[data-contact-id=alisa]').click();await p.locator('[data-contact-channel=visit]').click();await p.locator('[data-guest-invite]').click();await p.locator('[data-guest-depart]').waitFor();
- await p.locator('[data-phone-back]').click();await p.locator('[data-contact-id=sonya]').click();await p.locator('[data-contact-channel=visit]').click();assert.ok(await p.locator('[data-guest-invite]').isDisabled());await shot('guest-capacity');
+ await p.locator('[data-contact-id=alinaMom]').click();await openFold('meeting-actions');await p.locator('[data-guest-invite]').click();await p.locator('[data-guest-depart]').waitFor();await shot('mom-guest-invite');
+ await p.locator('[data-phone-back]').click();await p.locator('[data-contact-id=alisa]').click();await openFold('meeting-actions');await p.locator('[data-guest-invite]').click();await p.locator('[data-guest-depart]').waitFor();
+ await p.locator('[data-phone-back]').click();await p.locator('[data-contact-id=sonya]').click();await openFold('meeting-actions');assert.ok(await p.locator('[data-guest-invite]').isDisabled());await shot('guest-capacity');
  const visits=files.load().guestVisits.items;assert.equal(visits.length,2);
  await p.locator('[data-phone-close]').click();
  await advance(visits[0].startAt+Math.floor((visits[0].arriveAt-visits[0].startAt)/2));
@@ -87,4 +88,4 @@ try{
  await p.locator('[data-phone-close]').click();await advance(leaving.arriveAt);
  await p.waitForFunction(()=>!JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]').some(v=>v.contact==='alinaMom'),undefined,{timeout:20000});
  assert.equal(files.load().guestVisits.items.length,1);assert.deepEqual(errors,[]);console.log('GUEST_VISITS_REAL_ROUTE_OK');
-}finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}catch(e){if(page)await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});throw e;}finally{await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
