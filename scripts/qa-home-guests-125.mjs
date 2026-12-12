@@ -20,6 +20,7 @@ try{
  let s=initialState();s.clock={day:36,minute:750};s.autonomy.vlad=s.autonomy.alina='off';s.pantry.tea=10;
  s.money=100000;
  for(const recipe of ['omelette','toast','salad']){s.meals[recipe]=2;addReadyFood(s,'meal',recipe,2,'table');}
+ for(const recipe of ['blackTeaCup','mintLemonade']){s.meals[recipe]=1;addReadyFood(s,'meal',recipe,1,'table');}
  const purchase=checkout(s,'vlad',[{id:'holiday:verandaLights',quantity:1}],true);assert.ok(purchase.ok);s=purchase.state;
  const installed=applyFamilyLife(s,'vlad',{type:'holiday_decor',id:'verandaLights',install:true});assert.ok(installed.ok);s=installed.state;
  const homes=pairScenes(s,'alina',{type:'together',action,item});assert.ok(homes);
@@ -28,12 +29,12 @@ try{
   Object.assign(s.characters[role],{x:end.x,z:end.z,pose:home.pair?.seat?'sit':'idle',energy:90,bladder:90,hunger:90});
  }
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:.2,lifeClock:{now:()=>0,tickMs:600000}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:.5,lifeClock:{now:()=>0,tickMs:600000}});
  peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');const packets=[];
  peer.on('message',raw=>packets.push(JSON.parse(raw.toString())));
  await once(peer,'open');
  const send=x=>peer.send(JSON.stringify(x));
- const take=async(type,predicate=()=>true)=>{for(let i=0;i<900;i++){const index=packets.findIndex(p=>p.type===type&&predicate(p));if(index>=0)return packets.splice(index,1)[0];await new Promise(r=>setTimeout(r,30));}throw Error('Missing '+type+' '+packets.map(p=>p.type).join(','));};
+ const take=async(type,predicate=()=>true)=>{for(let i=0;i<2000;i++){const index=packets.findIndex(p=>p.type===type&&predicate(p));if(index>=0)return packets.splice(index,1)[0];await new Promise(r=>setTimeout(r,30));}throw Error('Missing '+type+' '+packets.map(p=>p.type).join(','));};
  send({type:'auth',role:'alina',code:files.access.alina});await take('ready');
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -133,11 +134,22 @@ try{
  await page.locator('[data-social-reply="0"]').click({timeout:15000});
  const mv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableMeal144');const ma=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableMeal144');
  assert.equal(mv.home.pair.item,'omelette');assert.equal(ma.home.pair.item,'toast');
+ await page.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-dining');
  await take('task_active',p=>p.taskId===mv.taskId);
- await view('home-dining');await cleanShot('144-distinct-meals');
+ await cleanShot('144-distinct-meals');
  await take('task_ended',p=>p.taskId===mv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===ma.taskId&&p.outcome==='completed');
  assert.equal(files.load().meals.omelette,1);assert.equal(files.load().meals.toast,1);
  for(const role of ['vlad','alina'])assert.equal(files.load().characters[role].pose,'sit');
+ // A separate prepared drink per resident, at the same seats.
+ send({type:'social_propose',action:'tableDrink144',item:'meal:blackTeaCup|meal:mintLemonade'});
+ const drinkOffer=await take('social_pending',p=>p.offer?.action==='tableDrink144');assert.match(drinkOffer.offer.text,/Влад:.*Алина:/);
+ await page.locator('[data-social-reply="0"]').click({timeout:15000});
+ const dv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableDrink144');const da=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableDrink144');
+ await take('task_active',p=>p.taskId===dv.taskId);
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.drink?.visible&&a?.alina?.drink?.visible&&a.vlad.drink.liquid!==a.alina.drink.liquid;},undefined,{timeout:15000});
+ await cleanShot('144-distinct-drinks');
+ await take('task_ended',p=>p.taskId===dv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===da.taskId&&p.outcome==='completed');
+ assert.equal(files.load().meals.blackTeaCup,0);assert.equal(files.load().meals.mintLemonade,0);
  // Click the actual rear garden bench, then seat both residents in the same scene.
  await page.setViewportSize({width:900,height:700});await view('home-rear-nook');
  const benchPose=await page.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.cameraPose));

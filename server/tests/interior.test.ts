@@ -39,6 +39,8 @@ test('both players can reach every interaction around the assembled interior', (
     }
     root.traverseVisible((object) => {
       if (!(object instanceof THREE.Mesh)) return;
+      // Invisible raycast-only proxies never submit a render draw.
+      if(!Array.isArray(object.material)&&!object.material.visible)return;
       counts.meshes++;
       if (object.castShadow) counts.shadows++;
     });

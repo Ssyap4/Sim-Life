@@ -40,7 +40,7 @@ import { awardCooking, completeStudy, practiceXP, studyDenial } from './educatio
 import {applyFoodAction,applyTakeoutMeal} from './food';
 import {dishPickupPoint} from '../src/shared/diningSurface';
 import {isPergolaFood144} from '../src/shared/socialLife';
-import {parsePairMeal144,pairMealAvailable144,pairMealLabel144} from '../src/shared/pairMeal144';
+import {parsePairMeal144,pairMealAvailable144,pairMealLabel144,isPersonalTableCourse144} from '../src/shared/pairMeal144';
 import { evaluateTask, type EvaluatedTask } from './tasks';
 import { dishCount, dirtyDishStops } from '../src/shared/dirtyDishes';
 import { expireReadyFood, moveReadyFoodToTable, readyFoodTableUsage, TABLE_READY_CAPACITY } from '../src/shared/readyFood';
@@ -156,8 +156,8 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   const a=SOCIAL_BY_ID.get(command.action)!;
   const place=state.world.places[from],obstacles=placeObstacles(place,state.furnishing,undefined,state.garden?.installed),floor=floorFor(place);
   const to=otherPerson(from),p=command.item;
-  const mixed=a.id==='tableMeal144'?parsePairMeal144(p):undefined;
-  if(a.id==='tableMeal144'&&(!mixed||!pairMealAvailable144(state,mixed)))return null;
+  const mixed=isPersonalTableCourse144(a.id)?parsePairMeal144(p,a.id==='tableDrink144'):undefined;
+  if(isPersonalTableCourse144(a.id)&&(!mixed||!pairMealAvailable144(state,mixed)))return null;
   const holiday=holidayAction(a.id);
   if(holiday){
     if(place!=='home')return null;
@@ -594,15 +594,15 @@ export function completeTogether(source:GameState,from:CharacterId,command:Socia
       break;
     }
     case 'eat':case 'takeout':{
-      if(a.id==='tableMeal144'){
-        const meal=parsePairMeal144(id);
+      if(isPersonalTableCourse144(a.id)){
+        const meal=parsePairMeal144(id,a.id==='tableDrink144');
         if(!meal||roles.length!==2||!pairMealAvailable144(state,meal))return fail('Нужны две свежие выбранные порции');
         for(const role of roles){
           const f=meal[role],furnitureId=homes[role].furnitureId;
-          const c:TimedCommand=f.kind==='meal'?{type:'eat',recipe:f.item,furnitureId}:{type:'eat_takeout',item:f.item,furnitureId};
+          const c:TimedCommand=f.kind==='meal'?{type:'eat',recipe:f.item,furnitureId,...(a.id==='tableDrink144'?{drinkSeat:'table' as const}:{})}:{type:'eat_takeout',item:f.item,furnitureId};
           const result=run(role,c);if(!result.ok)return result;
         }
-        message='Поели вместе · '+pairMealLabel144(id);break;
+        message=(a.id==='tableDrink144'?'Выпили вместе · ':'Поели вместе · ')+pairMealLabel144(id);break;
       }
       const mealCommand:TimedCommand=a.object==='eat'?{type:'eat',recipe:id as RecipeId}:{type:'eat_takeout',item:id as keyof GameState['takeout']};
       if(isPergolaFood144(a.id)){

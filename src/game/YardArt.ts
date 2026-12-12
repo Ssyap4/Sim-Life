@@ -461,7 +461,7 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
     target.position.set(HOME_PERGOLA.x,.55,HOME_PERGOLA.z+side*1.08);target.scale.set(2.4,.95,.8);pergolaTouch.add(target);
   }
   const gardenBenchTouch=new THREE.Group();
-  const benchHit=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({transparent:true,opacity:.006,depthWrite:false}));
+  const benchHit=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({visible:false}));
   benchHit.position.set(HOME_REAR_NOOK.x,.55,HOME_REAR_NOOK.z);benchHit.scale.set(1.95,.96,.68);gardenBenchTouch.add(benchHit);
   const seasonalBlooms=[rearBeds.getObjectByName('Rear garden seasonal flowers')!,nook.getObjectByName('Rear nook seasonal blooms')!];
   return {...furniture,night,landscape,gardenPlants,gardenBenchTouch,seasonalBlooms,pergolaTouch,pergolaRoof:pergola.getObjectByName('Pergola roof slats')!};

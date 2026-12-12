@@ -1,4 +1,4 @@
-import {parsePairMeal144,mealLabel144} from './shared/pairMeal144';
+import {parsePairMeal144,mealLabel144,isPersonalTableCourse144} from './shared/pairMeal144';
 import {NEARBY_PAGE_SIZE,nearbyTopicsFor,nearbyRecommendations,nearbyMatches,type NearbyFilter} from './shared/nearbyMenu139';
 import {relationshipBondCard} from './relationshipBondUI';
 import {JOURNAL_FILTERS,JOURNAL_PAGE_SIZE,journalEntries,journalSummary,familyTraditions,familyHighlights,type JournalFilter} from './shared/familyJournal';
@@ -27,12 +27,12 @@ function button(text:string,click:()=>void,disabled=false){
 export type SocialSend=(message:SocialCommand)=>boolean;
 /** Two compact selectors rather than a list of every possible pairing. The
  * hidden canonical select still supplies the existing invitation protocol. */
-function appendPairMealPicker144(card:HTMLElement,picker:HTMLSelectElement){
+function appendPairMealPicker144(card:HTMLElement,picker:HTMLSelectElement,drink=false){
  const rows=Array.from(picker.options).flatMap(o=>{
-  const parsed=parsePairMeal144(o.value);
+  const parsed=parsePairMeal144(o.value,drink);
   return parsed?[{id:o.value,v:o.value.split('|')[0],a:o.value.split('|')[1],vLabel:mealLabel144(parsed.vlad),aLabel:mealLabel144(parsed.alina)}]:[];
  });
- const v=node('select'),a=node('select');v.setAttribute('aria-label','Блюдо Влада');a.setAttribute('aria-label','Блюдо Алины');
+ const v=node('select'),a=node('select');v.setAttribute('aria-label',drink?'Напиток Влада':'Блюдо Влада');a.setAttribute('aria-label',drink?'Напиток Алины':'Блюдо Алины');
  v.dataset.pairMealRole='vlad';a.dataset.pairMealRole='alina';
  const options=(select:HTMLSelectElement,list:Map<string,string>,old:string)=>{
   select.replaceChildren();for(const [id,label] of list){const opt=node('option',label);opt.value=id;select.append(opt);}
@@ -136,7 +136,7 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
               Array.from(picker.options).some(option=>option.value===selected))picker.value=selected;
             if(a.id===activity&&preferredItem&&Array.from(picker.options).some(option=>option.value===preferredItem))picker.value=preferredItem;
             picker.onchange=()=>{if(a.id===activity)preferredItem=picker.value;};
-            if(a.id==='tableMeal144')appendPairMealPicker144(card,picker);else card.append(picker);
+            if(isPersonalTableCourse144(a.id))appendPairMealPicker144(card,picker,a.id==='tableDrink144');else card.append(picker);
           }
           const offer=button('Пригласить партнёра',()=>{
             if(send({type:'social_propose',action:a.id,item:picker?.value,...(['venueDarts','venueGallery','venueArchery','venueDance','venueGladiator'].includes(a.id)?{manual:true}:{})}))root.hidden=true;
@@ -230,7 +230,7 @@ export function showObjectSocialMenu(root:HTMLElement,state:GameState,role:Chara
    if(selected===index&&!reason){
     card.append(node('p',socialText(a,state,role)));
     const picker=needsItem(a)&&choice.item===undefined?node('select'):undefined;
-    if(picker){picker.setAttribute('aria-label','Выбор для приглашения');for(const opt of options){const o=node('option',opt.label);o.value=opt.id;picker.append(o);}if(a.id==='tableMeal144')appendPairMealPicker144(card,picker);else card.append(picker);}
+    if(picker){picker.setAttribute('aria-label','Выбор для приглашения');for(const opt of options){const o=node('option',opt.label);o.value=opt.id;picker.append(o);}if(isPersonalTableCourse144(a.id))appendPairMealPicker144(card,picker,a.id==='tableDrink144');else card.append(picker);}
     const invite=button('Пригласить партнёра',()=>{if(send({type:'social_propose',action:a.id,item:choice.item??picker?.value,...(choice.manual?{manual:true}:{}),...(furnitureId!==undefined?{furnitureId}:{})}))root.hidden=true;});
     invite.dataset.objectSocialInvite=a.id;card.append(invite);
    }

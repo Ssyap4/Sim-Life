@@ -275,3 +275,5 @@ Stage 144 fifth candidate: expanded pergola food/drinks with real stock, carryin
 Stage 144 sixth candidate: interactive rear garden bench, shared/solo unlimited rest and winter bloom visibility. Previous 105/105 and home real client passed; guest route/seating reached, topics fold still needed. Latest verification pending, no live changes.
 
 Stage 144 seventh candidate: fixed bench-related interior typecheck, distinct individual dishes for family dinner with separate selectors and actual stock, remains seated on completion. New tests and browser capture pending. No live changes.
+
+Stage 144 eighth candidate: personal drinks, quiet seated motion including after meals, non-rendering bench hit proxy. Previous 108/109 tests, only render budget proxy failure; fixed. Latest checks pending. No live changes.

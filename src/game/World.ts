@@ -2013,6 +2013,10 @@ export class World {
         actor.playDomesticActivity('reach',focus?.setY(.95));break;
       case 'unpack':actor.playDomesticActivity('tidy');break;
       case 'eat':{
+        if((pair.seat==='table'||home.furnitureSeat)&&isHomeDrink(pair.item)){
+          actor.hideFoodContainer();this.meals.get(role)!.visible=false;
+          actor.playActivity('eat',undefined,pair.item as RecipeId,true);break;
+        }
         if(pair.seat==='pergola'&&pair.carry==='food'){
           actor.hideFoodContainer();this.meals.get(role)!.visible=false;
           if(isHomeDrink(pair.item))actor.playActivity('eat',undefined,pair.item as RecipeId,true);
@@ -4818,7 +4822,7 @@ export class World {
       // Keep companion walking in sync with the real-time NPC trajectory on slow frames,
       // using the same bounded time catch-up as existing timed routes.
       const relaxSeat=homeMotion?.pair?.seat??homeMotion?.station;
-      actor.setHomeRelaxation144(this.place==='home'&&(relaxSeat==='gardenBench'||relaxSeat==='pergola'||relaxSeat==='yardTable'||relaxSeat==='sofa'));
+      actor.setHomeRelaxation144(this.place==='home'&&(relaxSeat==='table'||relaxSeat==='gardenBench'||relaxSeat==='pergola'||relaxSeat==='yardTable'||relaxSeat==='sofa'||(!homeMotion&&actor.audioMotion().pose==='sit'&&(['table','gardenBench','pergola','yardTable','sofa'] as const).some(seat=>{const p=homeSeat(seat,id).approach;return Math.hypot(p.x-actor.root.position.x,p.z-actor.root.position.z)<.20;}))));
       actor.update(sanitaryDt,this.steering[id],actor.isCompanionWalking()?Math.max(companionDt,coffeeDt,sanitaryDt):timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
       if(this.place==='home'){
         const plate=this.tableSettings144.plates.get(id),meal=this.meals.get(id);

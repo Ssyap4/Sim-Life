@@ -2157,7 +2157,7 @@ export class Actor {
     const idleTouch = this.idleGesture ? residentIdleTouchWeight(this.idleGestureTime) : 0;
     let idleHeadYaw = 0, idleHeadRoll = 0, idleChestRoll = 0;
     let idleChestYaw = 0, idleEyeYaw = 0, idleEyePitch = 0;
-    const quietHomeSeat=this.homeRelaxation144&&this.pose==='sit'&&this.seatBlend>.98&&!this.activity&&!this.gesture&&!this.partnerGesture&&!this.smoking&&!this.carryingBook&&!this.foodContainer.visible&&this.conversationYaw===null&&!this.waypoints.length;
+    const quietHomeSeat=this.homeRelaxation144&&this.pose==='sit'&&this.seatBlend>.98&&!this.activity&&!this.gesture&&(!this.partnerGesture||this.partnerGesture.motion==='sitTalk')&&!this.smoking&&!this.carryingBook&&!this.foodContainer.visible&&this.conversationYaw===null&&!this.waypoints.length;
     this.homeRelaxationSeconds144=quietHomeSeat?this.homeRelaxationSeconds144+dt:0;
     if(quietHomeSeat){
       const f=homeRelaxationFrame144(this.homeRelaxationSeconds144,this.id);

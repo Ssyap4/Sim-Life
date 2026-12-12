@@ -228,3 +228,19 @@ test('family table supports distinct individual home and takeout portions, witho
  for(const role of ['vlad','alina'] as const)assert.equal(result.state.characters[role].pose,'sit');
  assert.ok(cooperationDenial(result.state,'vlad',command));
 });
+
+ test('personal table drinks use distinct fresh portions, never substitute food or double count the same cup',()=>{
+ const s=initialState();s.meals.blackTeaCup=1;s.meals.mintLemonade=1;s.meals.toast=1;
+ for(const id of ['blackTeaCup','mintLemonade','toast'] as const)addReadyFood(s,'meal',id,1,'table');
+ const action='tableDrink144',item='meal:blackTeaCup|meal:mintLemonade',command={type:'together' as const,action,item};
+ assert.equal(pairMealOptions144(s,true).length,2);
+ assert.equal(parsePairMeal144(item),undefined);assert.ok(parsePairMeal144(item,true));
+ assert.ok(cooperationDenial(s,'vlad',{...command,item:'meal:blackTeaCup|meal:blackTeaCup'}));
+ assert.ok(cooperationDenial(s,'vlad',{...command,item:'meal:blackTeaCup|meal:toast'}));
+ const homes=pairScenes(s,'vlad',command);assert.ok(homes);
+ assert.equal(homes.vlad.pair?.item,'blackTeaCup');assert.equal(homes.alina.pair?.item,'mintLemonade');
+ const result=completeTogether(s,'vlad',command,['vlad','alina'],0,homes);assert.ok(result.ok);
+ assert.equal(result.state.meals.blackTeaCup,0);assert.equal(result.state.meals.mintLemonade,0);assert.equal(result.state.meals.toast,1);
+ assert.equal(result.state.money,s.money);assert.equal(result.state.dirtyDishes.table,s.dirtyDishes.table+2);
+ for(const role of ['vlad','alina'] as const)assert.equal(result.state.characters[role].pose,'sit');
+});
