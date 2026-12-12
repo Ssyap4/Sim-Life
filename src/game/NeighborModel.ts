@@ -19,6 +19,7 @@ export interface NeighborRig {
   materials:THREE.MeshStandardMaterial[];
 }
 
+const guestGlassShell144=new THREE.MeshStandardMaterial({color:0xd9eef0,transparent:true,opacity:.27,depthWrite:false,roughness:.22});
 function detail(parent:THREE.Object3D,geometry:THREE.BufferGeometry,color:number,
   dimensions:readonly [number,number,number],position:readonly [number,number,number]) {
   const mesh=new THREE.Mesh(geometry,finish(color));
@@ -56,9 +57,10 @@ export function createNeighborModel(asset:GLTF,index:number,contact?:CloseContac
   cup.position.set(.02,-.075,.055);hands[1].add(cup);
   detail(cup,drum,0xe9d7b9,[.043,.062,.043],[0,.022,0]);
   detail(cup,orb,0xb99374,[.020,.021,.015],[.037,.025,0]);
+  detail(cup,drum,0x65402b,[.037,.002,.037],[0,.053,0]).name='Guest cup liquid';
   const guestGlass=new THREE.Group();guestGlass.position.set(.02,-.075,.055);hands[1].add(guestGlass);guestGlass.visible=false;
-  detail(guestGlass,drum,0xd1d9d6,[.043,.096,.043],[0,.034,0]);
-  detail(guestGlass,drum,0xad7550,[.040,.054,.040],[0,.020,0]);
+  const glassShell=detail(guestGlass,drum,0xd1d9d6,[.043,.096,.043],[0,.034,0]);glassShell.material=guestGlassShell144;glassShell.renderOrder=2;
+  detail(guestGlass,drum,0xad7550,[.040,.054,.040],[0,.020,0]).name='Guest drink liquid';
   const guestPlate=new THREE.Group();guestPlate.position.set(-.018,-.075,.045);hands[0].add(guestPlate);guestPlate.visible=false;
   detail(guestPlate,drum,0xe8e5df,[.115,.012,.115],[0,.015,0]);
   detail(guestPlate,orb,0xbd9861,[.078,.024,.067],[.01,.032,0]);

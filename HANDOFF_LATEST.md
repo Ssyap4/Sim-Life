@@ -287,3 +287,5 @@ Stage 144 eleventh candidate: two-seat fixed home swing test placement, synchron
 Stage 144 twelfth candidate: explicit greenhouse route safeguards, 2.72 m clearance, all eight beds and watering route checks, installed greenhouse/swing overview capture. Latest cloud results pending; no live changes.
 
 Stage 144 thirteenth candidate: 115/115 previous tests; actual swing and four-seat/food screenshots reviewed. Fixed group QA clock advance and duplicate empty guest plate; added starter-bed phone with occupancy, mobile and route protection, separate visual test with wake stretch. Greenhouse newer tests passed, browser pending. No live changes.
+
+Stage 144 fourteenth candidate: guest dish and drink assets linked to exact portions, cached visual materials, independent cloud QA jobs. Prior bed phone/wake and greenhouse browser checks passed; newest visuals pending. No live changes.

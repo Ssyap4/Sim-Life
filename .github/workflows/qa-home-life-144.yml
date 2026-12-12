@@ -19,26 +19,55 @@ jobs:
       - run: npm run check
       - run: node --import tsx --test server/tests/home-life-144.test.ts server/tests/home-guests-125.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-dice-125.test.ts server/tests/guest-greeting-128.test.ts server/tests/pet-guest-127.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/home-perimeter-100.test.ts server/tests/yard-final-037.test.ts server/tests/parking-132.test.ts server/tests/district-dog-walk-143.test.ts server/tests/cooking-visual.test.ts server/tests/dining-surface.test.ts server/tests/dirtyDishes.test.ts server/tests/cottage-lights-037.test.ts server/tests/interior.test.ts server/tests/garden.test.ts
       - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-144-client-build
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 1
+  visual:
+    needs: focused
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: bed-phone
+            script: scripts/qa-bed-phone-144.mjs
+            output: /tmp/simourhome-144-bed-phone
+          - name: greenhouse
+            script: scripts/qa-greenhouse-polish.mjs
+            output: /tmp/simourhome-greenhouse-polish
+          - name: home
+            script: scripts/qa-home-guests-125.mjs
+            output: /tmp/simourhome-home-125
+          - name: dinner
+            script: scripts/qa-group-dinner-144.mjs
+            output: /tmp/simourhome-144-dinner
+          - name: visits
+            script: scripts/qa-guest-visits-125.mjs
+            output: /tmp/simourhome-125-contacts
+    name: Visual / ${{ matrix.name }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-144-client-build
+          path: dist/
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: node --import tsx scripts/qa-bed-phone-144.mjs
-      - run: node --import tsx scripts/qa-greenhouse-polish.mjs
-        if: ${{ success() || failure() }}
-      - run: node --import tsx scripts/qa-home-guests-125.mjs
-        if: ${{ success() || failure() }}
-      - run: node --import tsx scripts/qa-group-dinner-144.mjs
-        if: ${{ success() || failure() }}
-      - run: node --import tsx scripts/qa-guest-visits-125.mjs
-        if: ${{ success() || failure() }}
+      - run: node --import tsx "${{ matrix.script }}"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: stage-144-home-real-game
-          path: |
-            /tmp/simourhome-home-125
-            /tmp/simourhome-125-contacts
-            /tmp/simourhome-144-dinner
-            /tmp/simourhome-greenhouse-polish
-            /tmp/simourhome-144-bed-phone
+          name: stage-144-real-${{ matrix.name }}
+          path: ${{ matrix.output }}
           if-no-files-found: warn
           retention-days: 7
