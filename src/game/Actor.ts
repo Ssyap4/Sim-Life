@@ -174,6 +174,14 @@ export class Actor {
   campServingQA(){return this.campServing?{held:true,position:this.campServing.getWorldPosition(new THREE.Vector3()).toArray(),handGap:this.campServing.getWorldPosition(new THREE.Vector3()).distanceTo(this.rig.wrists[0].getWorldPosition(new THREE.Vector3()))}:null;}
   playCampCoffee(){this.playActivity('eat',undefined,'blackTeaCup',true);this.drinkware=buildDrinkware('campMug',0x51341e);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playPubDrink(color:number,kind:GlassKind,foamColor?:number){this.playActivity('eat',undefined,'mintLemonade',true);this.resortDrinkTint=color;this.drinkware=buildDrinkware(kind,color,foamColor);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
+  playHomeTableDrink144(recipe:RecipeId,tableTop:number){
+    this.playActivity('eat',undefined,recipe,true);
+    const cold=['bananaShake','berrySmoothie','orangeJuice','mintLemonade'].includes(recipe);
+    const color=HOME_DRINK_COLORS[recipe]??0x9b6332;
+    this.drinkware=buildDrinkware(cold?'highball':'ceramicMug',color);
+    this.rig.wrists[1].add(this.drinkware.group);this.venueTableTop=tableTop;
+    this.startHeldMotion();
+  }
   playVenueHotDrink(color:number){this.playActivity('eat',undefined,'blackTeaCup',true);this.resortDrinkTint=color;this.drinkware=buildDrinkware('ceramicMug',color);this.rig.wrists[1].add(this.drinkware.group);this.resortRestDrink=true;this.startHeldMotion();}
   playRestDrink(color:number,hot:boolean,drink:ResortDrink){this.playResortDrink(color,hot,drink);this.resortRestDrink=true;}
   playResidentialDrink(color:number,drink:ResortDrink){
@@ -462,7 +470,7 @@ export class Actor {
   private careContactError:number|null=null;
   private readonly careGoal=new THREE.Vector3();
   private readonly careDirection=new THREE.Vector3();
-  drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.drinkware?this.glassSip:this.cupSip,rimGap:this.drinkware?this.glassGap:null,tableGap:this.venueBaseHeight!==undefined&&this.venueTableTop!==undefined?this.venueBaseHeight-this.venueTableTop:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
+  drinkQA(){return {glass:this.drinkware?.kind??null,sip:this.drinkware?this.glassSip:this.cupSip,rimGap:this.drinkware?this.glassGap:null,tableGap:this.venueBaseHeight!==undefined&&this.venueTableTop!==undefined?this.venueBaseHeight-this.venueTableTop:null,glassVisible:this.drinkware?.group.visible??false,visible:this.teaCup.visible||!!this.drinkware?.group.visible,cold:this.teaCup.getObjectByName('Cold glass')?.visible??false,liquid:this.drinkware?.fluid.material.color.getHex()??(this.teaCup.getObjectByName('Drink liquid') as THREE.Mesh<THREE.CircleGeometry,THREE.MeshStandardMaterial>)?.material.color.getHex()};}
   careQA(){return {gift:this.vanityProp?.name.startsWith('Gift ')?{id:this.vanityProp.name.slice(5),visible:this.vanityProp.visible,elapsed:this.partnerGesture?.time??0}:null,id:this.vanityKind??null,phase:this.vanityKind?careFrame(this.vanityKind,this.activityTime).phase:null,elapsed:this.activityTime,prop:this.vanityProp?.visible??false,children:this.vanityProp?.visible?this.vanityProp.children.filter(c=>c.visible).map(c=>c.name):[],error:this.careContactError,blend:this.vanityKind?careFrame(this.vanityKind,this.activityTime).blend:0};}
   syncGiftElapsed(seconds:number){if(this.partnerGesture&&['gift','holidayCelebrate','holidayDecorate'].includes(this.partnerGesture.motion)&&Number.isFinite(seconds))this.partnerGesture.time=Math.max(0,seconds);}
   syncSanitaryElapsed(seconds:number){if((this.activity==='washHands'||this.activity==='wash'||this.activity==='teeth')&&Number.isFinite(seconds))this.activityTime=Math.max(this.activityTime,seconds,0);}

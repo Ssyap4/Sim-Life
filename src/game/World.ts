@@ -2025,7 +2025,9 @@ export class World {
       case 'eat':{
         if((pair.seat==='table'||home.furnitureSeat)&&isHomeDrink(pair.item)){
           actor.hideFoodContainer();this.meals.get(role)!.visible=false;
-          actor.playActivity('eat',undefined,pair.item as RecipeId,true);break;
+          const placed=home.furnitureId!==undefined?this.household?.furnishing.placed.find(i=>i.id===home.furnitureId):undefined;
+          const top=placed?FURNITURE_BY_ID.get(placed.sku)?.height??DINING_TOP:DINING_TOP;
+          actor.playHomeTableDrink144(pair.item as RecipeId,top);break;
         }
         if(pair.seat==='pergola'&&pair.carry==='food'){
           actor.hideFoodContainer();this.meals.get(role)!.visible=false;

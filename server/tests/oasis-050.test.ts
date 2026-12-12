@@ -13,13 +13,20 @@ import {planTask,evaluateTask} from '../tasks';
 const terrace:PlacedFurniture={id:1,sku:'oasis-terrace',finish:'sage',x:9.5,z:10.2,rotation:2};
 test('terrace respects the yard, parking and existing paths',()=>{
  const s=initialState();
- assert.ok(checkFurniturePlacement(s,terrace).valid);
+ // The retired terrace's original test coordinate now belongs to the
+ // owner-approved pergola. Keep that overlap forbidden, not grandfathered
+ // as a new placement, and exercise an unobstructed alternative.
+ assert.equal(checkFurniturePlacement(s,terrace).valid,false);
+ const alternative={...terrace,x:3.55,z:10.6};
+ assert.ok(checkFurniturePlacement(s,alternative).valid,JSON.stringify(checkFurniturePlacement(s,alternative)));
+ s.garden!.installed=true;
+ assert.ok(checkFurniturePlacement(s,alternative).valid,JSON.stringify(checkFurniturePlacement(s,alternative)));
  assert.equal(checkFurniturePlacement(s,{...terrace,x:12.5,z:-5.5}).valid,false);
  assert.equal(checkFurniturePlacement(s,{...terrace,x:14.2,z:8.63}).valid,false);
  assert.equal(checkFurniturePlacement(s,{...terrace,x:9,z:8.25}).valid,false);
  assert.equal(checkFurniturePlacement(s,{...terrace,x:20,z:10}).valid,false);
- s.furnishing.placed=[terrace];
- assert.deepEqual(furnitureActionList(terrace),['terraceRest']);
+ s.furnishing.placed=[alternative];
+ assert.deepEqual(furnitureActionList(alternative),['terraceRest']);
  const v=furnitureUseLocation(s,'vlad',1,'terraceRest')!,a=furnitureUseLocation(s,'alina',1,'terraceRest')!;
  assert.ok(v&&a);
  assert.ok(Math.abs(Math.hypot(v.pose.x-a.pose.x,v.pose.z-a.pose.z)-.94)<1e-8);

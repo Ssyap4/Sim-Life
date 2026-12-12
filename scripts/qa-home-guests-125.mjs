@@ -147,8 +147,8 @@ try{
  await page.locator('[data-social-reply="0"]').click({timeout:15000});
  const dv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableDrink144');const da=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableDrink144');
  await take('task_active',p=>p.taskId===dv.taskId);await take('task_active',p=>p.taskId===da.taskId);
- await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].activity==='eat'&&a[r].drink?.visible)&&a.vlad.drink.liquid!==a.alina.drink.liquid;},undefined,{timeout:35000});
- await page.waitForTimeout(1200);
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].activity==='eat'&&a[r].drink?.glassVisible&&typeof a[r].drink.tableGap==='number'&&a[r].drink.tableGap>=-.005&&a[r].drink.sip<.10)&&a.vlad.drink.liquid!==a.alina.drink.liquid&&a.vlad.drink.glass==='ceramicMug'&&a.alina.drink.glass==='highball';},undefined,{timeout:35000});
+ console.log('TABLE_DRINK_CONTACT',await page.locator('#game-canvas').evaluate(el=>Object.fromEntries(Object.entries(JSON.parse(el.dataset.yardQA).actors).map(([role,a])=>[role,a.drink]))));
  await cleanShot('144-distinct-drinks');
  await take('task_ended',p=>p.taskId===dv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===da.taskId&&p.outcome==='completed');
  assert.equal(files.load().meals.blackTeaCup,0);assert.equal(files.load().meals.mintLemonade,0);
