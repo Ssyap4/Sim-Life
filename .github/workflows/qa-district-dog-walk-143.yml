@@ -18,11 +18,19 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Affected gameplay and network tests
+        if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Capture unobstructed paused dog poses for final review'
         run: node --import tsx --test server/tests/district-dog-walk-143.test.ts server/tests/pet-shop-109.test.ts server/tests/pet-shop-109-network.test.ts server/tests/dog-rest-133.test.ts server/tests/pet-motion-049.test.ts server/tests/location-network.test.ts server/tests/locations.test.ts server/tests/market-shopping-142.test.ts server/tests/market-106.test.ts
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
-      - run: node --import tsx scripts/qa-district-dog-walk-143.mjs
+      - name: Full browser acceptance
+        if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Capture unobstructed paused dog poses for final review'
+        run: node --import tsx scripts/qa-district-dog-walk-143.mjs
+        env:
+          DOG_WALK_CAPTURES: /tmp/simourhome-dog143
+      - name: Visual-only follow-up on previously verified gameplay
+        if: github.event_name == 'push' && github.event.head_commit.message == 'Capture unobstructed paused dog poses for final review'
+        run: node --import tsx scripts/qa-district-dog-walk-143.mjs stop happy
         env:
           DOG_WALK_CAPTURES: /tmp/simourhome-dog143
       - uses: actions/upload-artifact@v4

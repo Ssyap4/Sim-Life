@@ -5473,15 +5473,15 @@ export class World {
     }
     if(this.cameraQA&&districtWalk&&this.canvas.dataset.districtDogView==='paw'){
       const {dog,side}=districtWalk;
-      const yaw=dog.yaw;
+      const yaw=dog.yaw+(Number(this.canvas.dataset.districtDogAngle)||0);
       this.controls.target.set(dog.point.x,.32,dog.point.z);
-      this.camera.position.set(dog.point.x+2.18*side*Math.cos(yaw)-.92*Math.sin(yaw),1.42,
-        dog.point.z-2.18*side*Math.sin(yaw)-.92*Math.cos(yaw));
+      this.camera.position.set(dog.point.x+1.85*side*Math.cos(yaw)-.74*Math.sin(yaw),1.23,
+        dog.point.z-1.85*side*Math.sin(yaw)-.74*Math.cos(yaw));
       this.camera.lookAt(this.controls.target);
     }
     if(this.cameraQA&&districtWalk&&this.canvas.dataset.districtDogView==='close'){
       const {owner,dog}=districtWalk;
-      const angle=owner.yaw;
+      const angle=owner.yaw+(Number(this.canvas.dataset.districtDogAngle)||0);
       const x=(owner.point.x+dog.point.x)*.5,z=(owner.point.z+dog.point.z)*.5;
       this.controls.target.set(x,.89,z);
       this.camera.position.set(x+2.85*Math.cos(angle)+3.10*Math.sin(angle),3.12,z-2.85*Math.sin(angle)+3.10*Math.cos(angle));

@@ -219,7 +219,23 @@ async function phaseStill(page,name,phase,range=[0,Infinity]){
   await page.waitForFunction(()=>window.__dogPackets.filter(p=>p.type==='time_status').at(-1)?.status.paused===true);
   try{
     assert.equal(await page.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.districtDogQA||'null')?.phase),phase,name+' must show expected phase');
-    await screenshot(page,name);
+    // Keep the genuine pause active, but hide its modal only in the isolated
+    // QA browser so it cannot obscure the rendered pose. Never hide scenery.
+    const style=await page.addStyleTag({content:'#pause-sheet{display:none!important} .thought-dock{visibility:hidden!important}'});
+    const canvas=page.locator('#game-canvas');
+    try{
+      await page.locator('.notice-close').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
+      const angles=phase==='mark'||phase==='scratch'?[0,Math.PI/2,Math.PI,-Math.PI/2]:[0,Math.PI/2,Math.PI];
+      for(const [index,angle] of angles.entries()){
+        await canvas.evaluate((e,a)=>{e.dataset.districtDogAngle=String(a);},angle);
+        await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+        assert.equal(await canvas.evaluate(e=>JSON.parse(e.dataset.districtDogQA||'null')?.phase),phase);
+        await screenshot(page,name+(index?'-angle-'+index:''));
+      }
+    }finally{
+      await canvas.evaluate(e=>delete e.dataset.districtDogAngle);
+      await style.evaluate(e=>e.remove());
+    }
   }finally{
     await send(page,{type:'pause_toggle'});
     await page.waitForFunction(()=>window.__dogPackets.filter(p=>p.type==='time_status').at(-1)?.status.paused===false);
