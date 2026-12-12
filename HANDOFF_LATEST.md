@@ -1,3 +1,6 @@
+# Stage 142 — supermarket and storage (development candidate)
+Base 3d174e0f, branch feat/market-shopping-142. Owner reports large cart checkout failure and missing carrier selection. Initial implementation and focused QA workflow; actual checks and visual inspection not yet completed. Main/live untouched. See docs/stages/142-market-shopping.md.
+
 # Этап 141 — встречи друзей
 
 Первый кандидат: заметный планировщик, личные приглашения, отдельный inbox, 48 причин и независимый ограниченный слот инициативы. Ветка feat/friend-meetings-141 от неперенесённого этапа 140; CI/визуал не подтверждены. См. docs/stages/141-friend-meetings.md. Main/live untouched.

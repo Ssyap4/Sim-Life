@@ -301,8 +301,7 @@ export function buildMarket(floor: THREE.Group, resources: LocationResources) {
   lettering(floor,resources,[0,2.98,-7.79],4.7,.44,'СУПЕРМАРКЕТ',['#285e50','#f6f7df'],'Свежие продукты каждый день');
   // Keep the sight line between aisles open; all department signs are mounted on fixtures.
   for(const x of [-7.3,7.3]){part(floor,[.9,.045,1.2],[x,.035,3.75],0x668d7d);}
-  const basketStand=marketBasketStand();basketStand.position.set(-7.3,0,3.75);floor.add(basketStand);
-  const spare=marketTrolley().root;spare.position.set(7.3,0,3.75);floor.add(spare);
+
   lettering(floor,resources,[-7.3,.07,3.38],.74,.22,'КОРЗИНЫ',['#dce8da','#3d6556']).rotation.x=-Math.PI/2;
   lettering(floor,resources,[7.3,.07,3.38],.74,.22,'ТЕЛЕЖКИ',['#dce8da','#3d6556']).rotation.x=-Math.PI/2;
   // Flush wall-mounted graphic strips do not introduce new collision geometry.
@@ -351,6 +350,10 @@ function marketExit(station: Station, resources: LocationResources): THREE.Group
 }
 
 export function marketStation(station: Station, resources: LocationResources): THREE.Group | null {
+  if(station.action.kind==='market-carrier'){
+    const group=station.action.carrier==='basket'?marketBasketStand():marketTrolley().root;
+    group.position.set(station.center.x,0,station.center.z);return group;
+  }
   if (station.action.kind==='shelf') return shelf(station,resources);
   if (station.action.kind==='checkout') return station.id==='self-checkout'?selfCheckout(station,resources):checkout(station,resources);
   if (station.action.kind==='door') return marketExit(station,resources);

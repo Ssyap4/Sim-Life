@@ -344,7 +344,7 @@ export class World {
   private marketItemKind?:MarketGoodsKind;
   private marketPayProps?:ReturnType<typeof marketPaymentProps>;
   private marketTrolleyModel?:ReturnType<typeof marketTrolley>;
-  private marketTrolleyMode=false;
+  private marketTrolleyMode=false; private marketBasketSelected=false;
   private marketGoods:MarketGoodsKind[]=[];
   private marketTrolleyGrip=new THREE.Vector3();
   private impulseCue?:{role:CharacterId;start:number;station:Station};
@@ -3505,15 +3505,16 @@ export class World {
     this.computerScreens.preview(device,scene);
   }
 
+  setMarketBasketSelected(enabled:boolean){this.marketBasketSelected=enabled;if(enabled&&!this.marketBasketModel){this.marketBasketModel=marketBasket();this.cart=this.marketBasketModel.root;this.scene.add(this.cart);}if(this.cart&&!enabled)this.cart.visible=false;}
   setMarketTrolley(enabled:boolean){this.marketTrolleyMode=enabled;if(!enabled&&this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;if(enabled&&this.place==='market'&&!this.marketTrolleyModel){this.marketTrolleyModel=marketTrolley();this.marketTrolleyModel.root.visible=false;this.scene.add(this.marketTrolleyModel.root);this.marketTrolleyModel.setGoods(this.marketGoods);}}
   setCart(count:number,station?:Station,product?:string,lines:readonly BasketLine[]=[]):void {
     const kinds=lines.flatMap(line=>Array.from({length:Math.min(8,line.quantity)},()=>marketGoodsKind(line.id))).slice(0,8);
     if(kinds.join(',')!==this.marketGoods.join(',')){this.marketGoods=kinds;this.marketTrolleyModel?.setGoods(kinds);}
-    if(!this.marketBasketModel&&count>0){
+    if(!this.marketBasketModel&&this.marketBasketSelected){
       this.marketBasketModel=marketBasket();this.cart=this.marketBasketModel.root;this.scene.add(this.cart);
     }
     const increased=count>this.cartSize;this.cartSize=count;
-    if(this.cart){this.cart.visible=count>0&&this.place==='market';this.marketBasketModel?.setCount(count);}
+    if(this.cart){this.cart.visible=this.marketBasketSelected&&this.place==='market'&&!this.marketTrolleyMode;this.marketBasketModel?.setCount(count);}
     if(increased&&station?.action.kind==='shelf'){this.beginMarketCue(station,'pick',product);if(this.marketCue?.kind==='pick')this.marketBasketModel?.setCount(Math.max(0,count-1));}
   }
   marketReceipt(station:Station,product?:string){if(station.action.kind==='checkout')this.beginMarketCue(station,'pay',product);}
@@ -3550,7 +3551,7 @@ export class World {
         if(pos.pushing&&!cue){for(const [hand,x] of [[0,-.17],[1,.17]] as const){trolley.root.localToWorld(this.marketTrolleyGrip.set(x,.96,-.33));actor.snowLinkHand(hand,this.marketTrolleyGrip);}}
       }
     }
-    if(this.cart){this.cart.visible=active&&this.cartSize>0&&!rolling;if(this.cart.visible){actor.snowPalm(0,this.cart.position);this.cart.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}}
+    if(this.cart){this.cart.visible=active&&this.marketBasketSelected&&!this.marketTrolleyMode;if(this.cart.visible){actor.snowPalm(0,this.cart.position);this.cart.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}}
     if(!cue)return;
     const a=this.actors[cue.role],elapsed=this.visualSeconds-cue.start,station=cue.station;
     if(this.place!=='market'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||elapsed>(cue.kind==='pay'?MARKET_PAY_SECONDS:1.75)){this.clearMarketCue();return;}
@@ -3570,7 +3571,7 @@ export class World {
   }
 
   private switchPlace(place: PlaceId): void {
-    this.clearImpulseCue();this.clearMarketCue();this.marketTrolleyMode=false;if(this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;
+    this.clearImpulseCue();this.clearMarketCue();this.marketTrolleyMode=false;this.marketBasketSelected=false;if(this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;
     this.setActivityFocus(false);
     const switchStarted=performance.now();
     this.followingPair=false;
@@ -5234,7 +5235,7 @@ export class World {
         'work-marketing':{rear:{target:[0,1,-3.4],eye:[.2,4.2,5.3]},fixture:{target:[3.88,1.0,-4.7],eye:[4.85,2.9,-.3]}},
         'work-clinic':{rear:{target:[0,1,-3.4],eye:[.2,4.2,5.3]},fixture:{target:[-3.9,1,-4.7],eye:[-2.7,2.8,-.4]}},
         industrial:{rear:{target:[0,1.6,-2.6],eye:[.2,7.5,12]},fixture:{target:[-4.65,1.3,-.4],eye:[-2.9,3.9,5.2]}},
-        market:{rear:{target:[-5.8,1.4,-1.5],eye:[1.2,3.9,2.1]},fixture:{target:[0,.9,1.85],eye:[1.3,3.1,5.2]}},
+        market:{rear:{target:[-5.8,1.4,-1.5],eye:[1.2,3.9,2.1]},fixture:{target:[0,.9,1.85],eye:[1.3,3.1,5.2]},basket:{target:[-7.15,.85,3.0],eye:[-4.25,3.2,5.6]},trolley:{target:[7.15,.85,3.0],eye:[4.25,3.2,5.6]}},
         park:{rear:{target:[2.52,.1,3.75],eye:[4.5,6.1,8.5]},fixture:{target:[-2.68,.1,.37],eye:[-.5,4.8,5.0]}},
         resort:{breakfast:{target:[0,.48,5.03],eye:[1.1,3.8,9.9]},cabana:{target:[-5.2,.8,9.55],eye:[-2.7,5.2,15]},massage:{target:[12,.9,-9],eye:[15,5.6,-3.6]},lounger:{target:[-.3,.5,11.65],eye:[2.2,5.2,15.9]},'pet-toilets':{target:[-13.6,.4,-1.4],eye:[-19,13,3]},'pet-litter':{target:[-10.95,.28,-5.3],eye:[-8.8,3.7,-3.3]},'pet-dog-toilet':{target:[-16.6,.28,2.4],eye:[-16.6,5.0,1.85]},wellness:{target:[14.7,.8,12],eye:[14.7,22,25]},tub:{target:[18,.7,12],eye:[15.1,7.8,17.1]},sauna:{target:[11.5,1.0,12],eye:[10.7,7.0,18.3]},swing:{target:[6.5,1.0,14.5],eye:[5.3,5.2,19.5]},kitchen:{target:[-2.8,.85,-10],eye:[-4.9,5.4,-5.8]},dining:{target:[-6,.8,-4.8],eye:[-3.8,4.9,-8.6]},grill:{target:[-13,.95,.6],eye:[-10.4,5.6,6.2]},pets:{target:[-13,.35,-4.8],eye:[-10.3,4.3,-3.2]},bathroom:{target:[2.5,1,-11.8],eye:[5.5,6.6,-4.5]},bath:{target:[2.55,.65,-8.85],eye:[4.7,4.5,-5.6]},jacuzzi:{target:[-8,.4,6],eye:[-6,7.5,14]},rear:{target:[-7,1,-9],eye:[-4.7,7.1,-.4]},fixture:{target:[12,.25,1],eye:[9.5,23,23]},pool:{target:[1,.3,6],eye:[3.8,17,25]},terrace:{target:[-8,.9,.4],eye:[-5.8,7.8,9.5]}},
         lake:{rear:{target:[-10,.3,-8],eye:[-6.9,5.2,-2.4]},fixture:{target:[3.3,.15,4],eye:[.5,4.3,8.2]}},

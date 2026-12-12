@@ -1,0 +1,7 @@
+# Stage 142 — Supermarket and shared food storage
+
+Base: released code 3d174e0fa2e701f11245728d385f1d3015fd1a17. Development only; main/live unchanged. Owner reports filled cart refused at checkout and carriers spawned automatically; wants actual selection and automatic storage planning. Existing backend limited physical carts to 35 distinct lines / 60 packs without a matching shop UI guard. Existing trolley toggle was visual only.
+
+Initial candidate: use the actual two entrance stands, explicit local container selection, 20-pack basket and 60-pack trolley; no spontaneous basket, no basket replacement when trolley cannot be placed. Physical store accepts up to the carrier's unit limit in distinct lines. Old clients may omit carrier (60-pack fallback for compatibility); server still checks price, sequence, stock, budget, current shared storage. Delivery retains original limits and is separate. Fridge 36 → 48; cupboard 42 unchanged; UI uses same capacity constants. Catalogue shows projected home usage and free space, blocks invalid additions and checkout; snapshots include shared food/meal updates. No save schema changes. Current counts are design defaults subject to owner feedback.
+
+Added focused tests and real game Playwright scenarios for both carriers and roles, mobile viewports 320x568 / 390x844. QA not yet completed; visual review and physical phone tests outstanding. No local builds/tests on ALINA-PC.

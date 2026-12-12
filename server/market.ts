@@ -2,7 +2,7 @@ import {isGift,giftCount,pendingGifts,GIFT_LIMIT} from '../src/shared/gifts';
 import {HOLIDAY_GOODS,isHolidayGood,holidayOwned,holidayDecor,pendingHoliday} from '../src/shared/holidayDecor124';
 import {familyLife} from '../src/shared/familyLife';
 import { type CharacterId, type GameState, names } from '../src/shared/protocol';
-import { type BasketLine, marketProduct } from '../src/shared/market';
+import { type BasketLine, marketProduct, MARKET_TROLLEY_CAPACITY, MARKET_DELIVERY_MAX_LINES, MARKET_ORDER_MAX_QUANTITY } from '../src/shared/market';
 import { addLedger, formatRub } from '../src/shared/economy';
 import { storageCanFit } from '../src/shared/storageSpace';
 import { PET_FOOD_MAX_REFILLS } from '../src/shared/pets';
@@ -17,9 +17,11 @@ export type CheckoutResult =
 type QuoteResult = { ok: true; lines: BasketLine[]; cost: number; units: number } | { ok: false; reason: string };
 
 /** Prices and counts come from the authoritative catalog. */
-export function quoteCart(unknownLines: unknown): QuoteResult {
-  if (!Array.isArray(unknownLines) || unknownLines.length < 1 || unknownLines.length > 35)
-    return { ok:false,reason:'Корзина пуста или слишком велика' };
+export function quoteCart(unknownLines: unknown, maxUnits=MARKET_TROLLEY_CAPACITY, maxLines=MARKET_DELIVERY_MAX_LINES): QuoteResult {
+  if (!Array.isArray(unknownLines) || unknownLines.length < 1)
+    return { ok:false,reason:'Корзина пуста' };
+  if (unknownLines.length > maxLines)
+    return { ok:false,reason:'Слишком много разных товаров: максимум '+maxLines };
   const seen = new Set<string>();
   const lines: BasketLine[] = [];
   let cost = 0, units = 0;
@@ -27,7 +29,7 @@ export function quoteCart(unknownLines: unknown): QuoteResult {
     if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok:false,reason:'Некорректная строка заказа' };
     const {id,quantity} = raw as Record<string,unknown>;
     if (typeof id !== 'string' || !Number.isSafeInteger(quantity) ||
-        (quantity as number) < 1 || (quantity as number) > 10 || seen.has(id))
+        (quantity as number) < 1 || (quantity as number) > MARKET_ORDER_MAX_QUANTITY || seen.has(id))
       return { ok:false,reason:'Проверь количество и товары в корзине' };
     const product=marketProduct(id);
     if (!product) return {ok:false,reason:'Неизвестный товар в корзине'};
@@ -36,7 +38,8 @@ export function quoteCart(unknownLines: unknown): QuoteResult {
     units+=quantity as number;
     cost+=product.price*(quantity as number);
   }
-  if (units>60 || !Number.isSafeInteger(cost) || cost>500_000)
+  if (units>maxUnits) return {ok:false,reason:"Не помещается в корзину или тележку: "+units+"/"+maxUnits+" уп."};
+  if (!Number.isSafeInteger(cost) || cost>500_000)
     return {ok:false,reason:'Слишком большой заказ'};
   return { ok: true, lines, cost, units };
 }
@@ -100,8 +103,8 @@ export function recordCartExpense(state: GameState, actor: CharacterId, lines: B
   }
 }
 
-export function checkout(source: GameState, actor: CharacterId, unknownLines: unknown, physicalStore=false): CheckoutResult {
-  const quote = quoteCart(unknownLines);
+export function checkout(source: GameState, actor: CharacterId, unknownLines: unknown, physicalStore=false, maxUnits=MARKET_TROLLEY_CAPACITY): CheckoutResult {
+  const quote = quoteCart(unknownLines,maxUnits,physicalStore?maxUnits:MARKET_DELIVERY_MAX_LINES);
   if (!quote.ok) return quote;
   const { lines, cost, units } = quote;
   for(const line of lines){

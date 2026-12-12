@@ -2,7 +2,7 @@ import { GROCERIES, type IngredientId, type RecipeId, type TakeoutId } from './f
 import type { Pantry, CookedMeals, TakeoutStock } from './food';
 import { READY_FOOD_SLOTS, TABLE_READY_CAPACITY, readyFoodTableUsage, type ReadyFoodBatch } from './readyFood';
 
-export const FRIDGE_CAPACITY = 36;  // simulated food-container slots; upgrade path: furniture later
+export const FRIDGE_CAPACITY = 48;  // simulated food-container slots; upgrade path: furniture later
 export const CUPBOARD_CAPACITY = 42; // dry-goods shelf slots
 export type StorageArea = 'fridge' | 'cupboard';
 

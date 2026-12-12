@@ -1,3 +1,4 @@
+import {marketCarrierCapacity} from '../src/shared/market';
 import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT,residentialRoute} from '../src/shared/residentialHomes';
 import {residentialVisitDenial,validResidentialGatherings} from '../src/shared/residentialLife134';
 import {validPairRide,pairRideDenial,pairRidePrice,isPairRideMode,ridePartner,currentPairRide,PAIR_RIDE_TTL,type PairRideOffer} from '../src/shared/pairRide130';
@@ -775,7 +776,8 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       if (place !== 'market' || !at(source, role, stationById('market', 'checkout')) && !at(source, role, stationById('market', 'self-checkout')))
         return fail('Оплата доступна у кассы супермаркета');
       if(Array.isArray(command.lines)&&command.lines.some(line=>line&&typeof line.id==='string'&&marketProduct(line.id)?.kind==='pet'))return fail('Корма продаются в зоомагазине «Лапки» или с доставкой');
-      const result = checkout(source, role, command.lines, true);
+      if(command.carrier!==undefined&&command.carrier!=='basket'&&command.carrier!=='trolley')return fail('Выбери корзину или тележку');
+      const result = checkout(source, role, command.lines, true, marketCarrierCapacity(command.carrier??'trolley'));
       if (!result.ok) return result;
       result.state.world.sequence[role]++;
       result.state.world.bags[role]++;

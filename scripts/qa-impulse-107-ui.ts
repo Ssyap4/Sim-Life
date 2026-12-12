@@ -15,7 +15,7 @@ import type {ImpulseDemoSelection} from '../src/game/ImpulseDemo107';
 const state=initialState();state.money=100000;state.world.places.vlad='electronics';state.world.electronics=initialElectronics();
 const panel=document.querySelector<HTMLElement>('#location-panel')!,map=document.querySelector<HTMLElement>('#map-panel')!;
 const sent:WorldCommand[]=[];let demo:ImpulseDemoSelection|undefined,receipts=0;
-const world={closeStorage(){},previewSalonResult(){},previewImpulse(v?:ImpulseDemoSelection){demo=v;return true;},impulseReceipt(){receipts++;},setCart(){},setMarketTrolley(){}} as unknown as World;
+const world={closeStorage(){},previewSalonResult(){},previewImpulse(v?:ImpulseDemoSelection){demo=v;return true;},impulseReceipt(){receipts++;},setCart(){},setMarketBasketSelected(){},setMarketTrolley(){}} as unknown as World;
 const ui=createLocationUI(panel,map,()=>world,c=>{sent.push(c);return true;},()=>{},()=>{},()=>{},()=>false,()=>{});
 ui.refresh(state,'vlad');ui.visit(stationById('electronics','tech-tv')!);
 const btn=(root:ParentNode,label:string)=>Array.from(root.querySelectorAll('button')).find(b=>b.textContent===label)!;

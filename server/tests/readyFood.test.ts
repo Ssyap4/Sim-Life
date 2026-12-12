@@ -42,7 +42,7 @@ function moveClock(state: GameState, minutes: number): GameState {
 
 test('Home-cooked meals start on the table; refrigeration slows spoilage without duplicating portions', () => {
   assert.equal(READY_FOOD_SLOTS,2);
-  assert.equal(FRIDGE_CAPACITY,36);
+  assert.equal(FRIDGE_CAPACITY,48);
   assert.equal(readyFoodShelfDays('meal','omelette','fridge'),3);
   assert.equal(readyFoodShelfDays('meal','salad','fridge'),2);
   assert.equal(readyFoodShelfDays('takeout','rollsSet','fridge'),2);

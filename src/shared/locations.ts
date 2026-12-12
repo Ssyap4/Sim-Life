@@ -14,7 +14,7 @@ import type { CharacterId } from './protocol';
 import type { PicnicBasket } from './picnic';
 import {agilityObstacles,type DogAgilityAction} from './dogAgility';
 import { PARK_TREES, type CampKit, type CampRecipe, type ParkDogVisit } from './park';
-import type { BasketLine, MarketCategory } from './market';
+import type { BasketLine, MarketCategory, MarketCarrier } from './market';
 import { COUNTER, HOME_DECOR, KITCHEN_WORK, HOME_FURNITURE, HOME_PLACEMENTS, HOUSE_ENTRY, HOME_STRUCTURE_OBSTACLES, HOME_FLOOR, HOME_YARD } from './home';
 
 import {RESORT_FLOOR,RESORT_WATER,RESORT_WELLNESS,type ResortFacility} from './resort';
@@ -130,6 +130,7 @@ type SiteAction =
   | {kind:'pet-furniture-display'}
   | { kind: 'wardrobe' | 'clothes-rack' | 'fitting' | 'clothes-checkout' }
   | { kind: 'door'; destination: PlaceId }
+  | { kind: 'market-carrier'; carrier: MarketCarrier }
   | { kind: 'shelf'; categories: MarketCategory[] }
   | { kind: 'education'; room: 'reception' | 'classroom' | 'lab' | 'workshop' }
   | { kind: 'career'; station: WorkStation }
@@ -429,6 +430,8 @@ export const STATIONS: Record<PlaceId, readonly Station[]> = {
     door('clothes-exit','Выход на улицу','district',-2.75,4.60,true),
   ],
   market: [
+    site('market-baskets','Корзины',-7.3,3.75,.9,1.0,{kind:'market-carrier',carrier:'basket'},{approach:{x:-7.3,z:2.55}}),
+    site('market-trolleys','Тележки',7.3,3.75,.9,1.0,{kind:'market-carrier',carrier:'trolley'},{approach:{x:7.3,z:2.55}}),
     shelf('dairy', 'Молочные продукты', -6, -6.25, ['dairy']),
     shelf('meat', 'Мясо и птица', -2, -6.25, ['meat']),
     shelf('fish', 'Рыба и морепродукты', 2, -6.25, ['fish']),
@@ -725,7 +728,7 @@ export type WorldCommand =
   | { type: 'car_travel'; place:'garden-shop'|'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId;car?:'mini' }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }
-  | { type: 'store_pay'; lines: BasketLine[]; sequence: number }
+  | { type: 'store_pay'; lines: BasketLine[]; sequence: number; carrier?:MarketCarrier }
   | { type: 'delivery_order'; lines: BasketLine[]; sequence: number }
   | {type:'delivery_handoff';id:string}
   | { type: 'delivery_claim'; id: string; storage?: 'fridge' | 'table' }

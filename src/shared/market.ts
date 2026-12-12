@@ -40,6 +40,12 @@ const legacyPetProducts:MarketProduct[]=Object.entries(PETS).map(([id,p])=>({
   id:'pet:'+id,stockKey:id,kind:'pet',category:'pets',name:p.foodName,emoji:p.emoji,price:p.foodPrice,quantity:p.foodAmount,unit:'насып.',
 }));
 export const MARKET_BY_ID = new Map([...MARKET_PRODUCTS,...legacyPetProducts].map(p=>[p.id,p]));
+export type MarketCarrier = 'basket' | 'trolley';
+export const MARKET_BASKET_CAPACITY = 20;
+export const MARKET_TROLLEY_CAPACITY = 60;
+export const MARKET_ORDER_MAX_QUANTITY = 10;
+export const MARKET_DELIVERY_MAX_LINES = 35;
+export const marketCarrierCapacity = (carrier: MarketCarrier) => carrier==='basket'?MARKET_BASKET_CAPACITY:MARKET_TROLLEY_CAPACITY;
 export interface BasketLine { id: string; quantity: number }
 export function marketProduct(id: string): MarketProduct | undefined { return MARKET_BY_ID.get(id); }
 export function basketPrice(lines: BasketLine[]): number {

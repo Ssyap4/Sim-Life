@@ -69,7 +69,7 @@ test('Immediate early leave pays zero; exhaustion and invalid IDs are rejected',
  assert.equal(leaveShiftEarly(canceled.state,'alina').ok,false);
 });
 
-test('Refrigerator holds 36 food cells; serving and eating a portion frees room for groceries',()=>{
+test('Refrigerator holds 48 food cells; serving and eating a portion frees room for groceries',()=>{
  const state=initialState();
  state.pantry={...EMPTY_PANTRY};state.meals={...EMPTY_MEALS};state.takeout={...EMPTY_TAKEOUT};
  state.money=30000;state.meals.omelette=FRIDGE_CAPACITY/2;

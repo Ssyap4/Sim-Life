@@ -16,7 +16,7 @@ import type {World} from '../src/game/World';
 let state=initialState(),role:CharacterId='vlad';state.money=100000;
 const panel=document.querySelector<HTMLElement>('#location-panel')!,map=document.querySelector<HTMLElement>('#map-panel')!;
 const sent:WorldCommand[]=[];
-const world={closeStorage(){},previewSalonResult(){},setCart(){},setMarketTrolley(){}} as unknown as World;
+const world={closeStorage(){},previewSalonResult(){},setCart(){},setMarketBasketSelected(){},setMarketTrolley(){}} as unknown as World;
 const ui=createLocationUI(panel,map,()=>world,c=>{sent.push(c);return true;},()=>{},()=>{},()=>{},()=>false,()=>{});
 const check=(v:unknown,m:string)=>{if(!v)throw Error(m)};
 const active=()=>map.hidden?panel:map;
