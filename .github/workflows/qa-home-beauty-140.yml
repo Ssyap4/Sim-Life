@@ -34,6 +34,7 @@ jobs:
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-home-beauty-140.mjs alisa style
       - run: node --import tsx scripts/qa-home-beauty-140.mjs alinaMom makeup
+      - run: node --import tsx scripts/qa-home-beauty-140.mjs alisa care
       - uses: actions/upload-artifact@v4
         if: always()
         with:

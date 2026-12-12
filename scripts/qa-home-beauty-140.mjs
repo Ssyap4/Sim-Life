@@ -36,10 +36,10 @@ try{
  clockStart=performance.now();await b.click();
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'),undefined,{timeout:60000});
  await view('home-beauty');await shot('approach');
- await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.homeBeautyQA||'null');return f&&f.seated>.99&&f.error!==null;},undefined,{timeout:60000,polling:'raf'});
+ await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.homeBeautyQA||'null');return f&&f.seated>.99&&f.error!==null&&f.error<.055;},undefined,{timeout:60000,polling:'raf'});
  const f=await p.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.homeBeautyQA));writeFileSync(join(out,id+'-'+care+'-contact.json'),JSON.stringify(f,null,2));await shot('care');
- await view('home-beauty-side');await shot('side');
- await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.homeBeautyQA||'null');return f&&f.held;},undefined,{timeout:20000});await shot('tool');
+ await view('home-beauty-side');await p.waitForTimeout(300);await shot('side');await view('home-beauty-face');await p.waitForTimeout(300);await shot('face');
+ await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.homeBeautyQA||'null');return f&&f.held&&f.error!==null&&f.error<.055;},undefined,{timeout:20000});await shot('tool');
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_ended'&&e.outcome==='completed'),undefined,{timeout:100000});
  assert.ok(files.load().guestVisits.items[0].beautified);assert.equal(files.load().money,100000);assert.ok(files.load().closeContacts.bonds[id][role].memories.some(m=>m.kind==='homeBeauty'));
  await view('home-pergola-mobile');await shot('returned');assert.deepEqual(errors,[]);console.log('HOME_BEAUTY_REAL_CLIENT_OK',id,care,JSON.stringify(f));

@@ -5,7 +5,7 @@ import {coffeehousePastry} from './CoffeehouseCounter136';
 import {COFFEEHOUSE_DESSERTS} from '../shared/coffeehouse136';
 import {POOL_PALM,cueBridgePose,cueHandRotation,alignHeldCue,heldCueMetrics} from './PoolGrip132';
 import {poseGuestGreeting} from './GuestGreetingPose128';
-import {beautyStylist,BEAUTY_HOST_APPROACH,type HomeBeautyRun} from '../shared/homeBeauty140';
+import {beautyActive,beautyStylist,BEAUTY_HOST_APPROACH,type HomeBeautyRun} from '../shared/homeBeauty140';
 import type {Actor} from './Actor';
 import type {GuestGreetingRun} from '../shared/guestGreeting128';
 import type {badmintonPlayer} from '../shared/badminton';
@@ -248,7 +248,7 @@ export class NeighborPeople {
         const treating=visit.dogTreat?.status==='pending'&&gameMinute>=visit.dogTreat.startAt&&gameMinute<visit.dogTreat.until;
         const care=(['pet','brush'] as const).find(a=>{const task=visit.dogCare?.[a];return task?.status==='pending'&&gameMinute>=task.startAt&&gameMinute<task.until;});
         const calling=!pose.moving&&visit.dogCalledAt!==undefined&&gameMinute>=visit.dogCalledAt&&gameMinute<visit.dogCalledAt+4;
-        this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?(visit.media?'sitRest':'sitChat'):pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
+        this.animateRig(rig,eating?'sitEat':drinking?'sitSip':treating?'sitDogTreat':calling?'wave':pose.seated>.01?(visit.media||beautyActive(visit,gameMinute)?'sitRest':'sitChat'):pose.moving?'walk':'look',pose.moving?0:.85,gameMinute/GAME_MINUTES_PER_REAL_SECOND,i,pose.moving?1:0,false,pose.seated,0,pose.seatTop);
         if(contacts?.play?.contact===visit.contact&&pose.seated>.99&&!pose.moving&&!drinking&&!eating){const t=gameMinute/GAME_MINUTES_PER_REAL_SECOND,point=contacts.play.point;const yaw=Math.atan2(point.x-pose.x,point.z-pose.z)-pose.yaw;rig.head.rotation.y=THREE.MathUtils.clamp(Math.atan2(Math.sin(yaw),Math.cos(yaw)),-.8,.8);rig.head.rotation.x=.22+.06*Math.sin(t*1.6);rig.rightArm.rotation.x=-.48-.24*Math.sin(t*2.7);rig.rightElbow.rotation.x=-.35-.20*Math.sin(t*2.7);rig.torso.rotation.x=.10;}
         if(entry.racket)entry.racket.visible=false;let racketGap:number|undefined;if(active&&badminton){if(!entry.racket){entry.racket=this.makeGuestRacket();rig.rightWrist.add(entry.racket);}entry.racket.visible=true;racketGap=this.poseGuestRacket(rig,badminton);}entry.mounted.userData.guestRacket=active&&!!badminton;entry.mounted.userData.guestRacketHit=badminton?.hit;entry.mounted.userData.guestRacketGap=racketGap;
         let hockeyGap:number|undefined;if(active&&hockey)hockeyGap=this.poseGuestHockey(rig,hockey);entry.mounted.userData.guestHockey=active&&!!hockey;entry.mounted.userData.guestHockeyGap=hockeyGap;
