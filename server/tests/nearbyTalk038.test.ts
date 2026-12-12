@@ -251,7 +251,7 @@ test('pending nearby first and second turns close immediately on separation or d
    const first=r.propose();
    const pending=()=>r.packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)!.offer;
    if(round===2)r.reply(first,1);
-   const id=pending().id;
+   const id=pending().id;assert.equal(pending().action,action);
    if(mode==='distance')r.state().characters.alina.x=10;
    else Object.assign(r.sockets.alina,{readyState:WebSocket.CLOSED});
    r.s.recheckNearby();
