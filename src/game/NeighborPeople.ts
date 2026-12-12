@@ -287,7 +287,7 @@ export class NeighborPeople {
         const smoking=!!visit.hookah&&pose.seated>.99&&guestStation(visit)==='yardTable'&&!eating&&!drinking;let hookahGap:number|undefined;if(entry.hookah){entry.hookah.handle.visible=entry.hookah.hose.visible=entry.hookah.smoke.visible=false;}if(smoking&&visit.hookah){if(!entry.hookah)entry.hookah=this.makeGuestHookah(entry.mounted);hookahGap=this.poseGuestHookah(rig,entry.hookah,(gameMinute-visit.hookah.startedAt)/GAME_MINUTES_PER_REAL_SECOND,visit.slot);}
         entry.mounted.userData.guestHookah=smoking;entry.mounted.userData.guestHookahGap=hookahGap;
         const dice=visit.dice,round=dice?.rounds.at(-1),rolling=guestDiceRolling(visit,gameMinute);
-        const diceVisible=guestStation(visit)!=='sofa'&&pose.seated>.99&&!!round&&(guestDiceActive(visit,gameMinute)||dice?.status==='done'&&gameMinute<(dice.finishedAt??0)+3);
+        const diceVisible=(guestStation(visit)==='pergola'||guestStation(visit)==='yardTable')&&pose.seated>.99&&!!round&&(guestDiceActive(visit,gameMinute)||dice?.status==='done'&&gameMinute<(dice.finishedAt??0)+3);
         if(diceVisible&&round){
           if(!entry.dice){entry.dice=createGuestDiceArt();entry.mounted.add(entry.dice.root);}
           poseGuestDiceArt(entry.dice,round,gameMinute,visit.slot,guestStation(visit)==='yardTable'?'yardTable':'pergola');

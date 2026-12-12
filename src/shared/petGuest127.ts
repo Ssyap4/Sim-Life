@@ -17,7 +17,7 @@ export const GUEST_PET_STYLE:Record<CloseContactId,{dog:'greet'|'watch';cat:'nea
 export const isGuestPetEvent=(event:unknown)=>event==='guestGreet'||event==='guestWatch';
 export function petGuestTarget(s:GameState,ref:NonNullable<PetRoutine['guestInterest']>,at:number){
  const v=s.guestVisits?.items.find(v=>v.contact===ref.contact&&(v.firstArrival??v.arriveAt)===ref.arrival);
- if(!v||v.phase!=='visiting'||at<v.arriveAt+1||at>=v.endAt||guestAwayFromSeat(v,at)||guestEating(v,at)||guestDrinking(v,at)||guestDiceActive(v,at)||v.media||v.hookah)return;
+ if(!v||guestStation(v)==='table'||v.phase!=='visiting'||at<v.arriveAt+1||at>=v.endAt||guestAwayFromSeat(v,at)||guestEating(v,at)||guestDrinking(v,at)||guestDiceActive(v,at)||v.media||v.hookah)return;
  if(s.world.places.vlad!=='home'&&s.world.places.alina!=='home')return;
  const seat=guestSeat(v.slot,guestStation(v));
  return {x:seat.position.x,z:seat.position.z,yaw:seat.yaw,endAt:v.endAt};

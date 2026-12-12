@@ -96,7 +96,7 @@ export function applyGuestDogCall(source:GameState,role:CharacterId,contact:unkn
   const at=Math.floor(gameMinutes(source.clock)),v=guestVisits(source).items.find(g=>g.contact===contact);
   if(!v||v.phase!=='visiting'||at<v.arriveAt+1||source.world.places[role]!=='home')return {ok:false,reason:'Гость и Верделл должны быть дома'};
   if(busy||petAway(source,'verdell'))return {ok:false,reason:'Верделл сейчас занят'};
-  if(guestStation(v)==='sofa')return {ok:false,reason:'Сначала перейдите с гостем на веранду или в перголу'};
+  if(guestStation(v)==='sofa'||guestStation(v)==='table')return {ok:false,reason:'Сначала перейдите с гостем на веранду или в перголу'};
   if(source.pets.verdell.routine?.guestCaller||guestVisits(source).items.some(g=>g.catPet&&at<g.catPet.endAt||g.dogMeet&&at<g.dogMeet.endAt||g.dogBath?.status==='pending'||g.dogFeed?.status==='pending')||v.media||v.hookah||v.dice?.status==='playing'||guestAwayFromSeat(v,at))return {ok:false,reason:'Гость или Верделл сейчас занят'};
   if(v.dogCalledAt!==undefined)return {ok:false,reason:'Этот гость уже звал Верделла'};
   if(guestDrinking(v,at)||guestEating(v,at))return {ok:false,reason:'Гость ещё не закончил угощение'};

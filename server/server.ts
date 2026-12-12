@@ -91,7 +91,7 @@ import {applyFamilyMessage} from '../src/shared/familyMessages';
 import {applyContactExchange} from '../src/shared/contactPhone125';
 import {applyIncomingContact} from '../src/shared/contactInbox125';
 import {applySocialPlan} from '../src/shared/socialPlans130';
-import {applyGuestVisit,guestSofaReserved,guestLivingRoomOccupied,guestKitchenReserved} from '../src/shared/guestVisits125';
+import {applyGuestVisit,guestSofaReserved,guestLivingRoomOccupied,guestKitchenReserved,guestDiningOccupied} from '../src/shared/guestVisits125';
 import {applyWorkMessage} from '../src/shared/workMessages';
 import {changeFoodFavorite} from '../src/shared/foodTastes';
 import { applyFoodAction } from './food';
@@ -510,7 +510,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // Only the authoritative server moves the clock. With nobody online the
   // household is paused; reconnects never drain the absent player's needs.
   // Free seated rest is a social opportunity, not a blocking work task.
-  const friendConversationAvailable=(role:CharacterId)=>state.world.districtDogWalk?.owner!==role&&!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!homeTasks.conversationActive()&&(!homeTasks.busy(role)||homeTasks.residentialSeated(role)||homeTasks.guestRest(role,'pergola')||homeTasks.guestRest(role,'yardTable')||homeTasks.guestRest(role,'sofa'));
+  const friendConversationAvailable=(role:CharacterId)=>state.world.districtDogWalk?.owner!==role&&!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!homeTasks.conversationActive()&&(!homeTasks.busy(role)||homeTasks.residentialSeated(role)||homeTasks.guestRest(role,'pergola')||homeTasks.guestRest(role,'yardTable')||homeTasks.guestRest(role,'sofa')||homeTasks.guestRest(role,'table'));
   const nextToWalk=(role:CharacterId)=>state.world.districtDogWalk?.owner!==role;
   const commitLife = (): boolean => {
     if (isPaused) return false;
@@ -2216,7 +2216,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           ?state.furnishing.placed.find(item=>item.id===message.id):feedingInstall&&typeof message.expected==='number'?state.furnishing.placed.find(item=>item.id===message.expected):undefined;
         const fixture=message.type==='furniture_sell_static'&&typeof message.fixture==='string'?message.fixture:undefined;
         const spatial=!!moved||!!fixture||message.type==='furniture_place'||feedingInstall;
-        if(spatial&&(guestSofaReserved(state)||guestLivingRoomOccupied(state)||guestKitchenReserved(state))){packet(socket,{type:'error',reason:'Сначала проводите гостя из гостиной — проход к дивану должен оставаться свободным'});return;}
+        if(spatial&&(guestSofaReserved(state)||guestLivingRoomOccupied(state)||guestKitchenReserved(state)||guestDiningOccupied(state))){packet(socket,{type:'error',reason:'Сначала проводите гостя из комнаты — проход к его месту должен оставаться свободным'});return;}
         const adding=message.type==='furniture_place'?state.furnishing.stored.find(p=>p.id===message.id):undefined;
         const deskEdit=fixture==='desk'||[moved,adding].some(p=>p&&FURNITURE_BY_ID.get(p.sku)?.shape==='desk');
         if(deskEdit&&(Object.values(state.activeShifts).some(s=>s?.homeDevice)||Object.values(state.careers.residents).some(r=>r.shift?.mode==='remote')||homeTasks.reserved('career-laptop')||homeTasks.reserved('desk')||[...running.values()].some(t=>['career-laptop','desk'].includes(t.plan.resource??'')))){packet(socket,{type:'error',reason:'Нельзя переставлять рабочий стол во время заказа'});return;}

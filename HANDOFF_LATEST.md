@@ -277,3 +277,5 @@ Stage 144 sixth candidate: interactive rear garden bench, shared/solo unlimited 
 Stage 144 seventh candidate: fixed bench-related interior typecheck, distinct individual dishes for family dinner with separate selectors and actual stock, remains seated on completion. New tests and browser capture pending. No live changes.
 
 Stage 144 eighth candidate: personal drinks, quiet seated motion including after meals, non-rendering bench hit proxy. Previous 108/109 tests, only render budget proxy failure; fixed. Latest checks pending. No live changes.
+
+Stage 144 ninth candidate: two guest seats at dining table, real interior routes and existing hospitality/group conversation, protects remodel; previous check/tests/build passed, browser pending. New routing tests pending. No live changes.

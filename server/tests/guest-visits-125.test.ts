@@ -265,3 +265,27 @@ test('mum washes Verdell only after both routes and wash finish, with owner prio
  const after=structuredClone(s);advanceGuestDogBath(s,due,new Set());assert.deepEqual(s,after);assert.ok(validGuestVisits(s.guestVisits));s.clock=clockAt(b.endAt);advanceGuestVisits(s,['alina']);assert.equal(guestVisualPose(v,b.endAt)!.seated,1);assert.notEqual(s.pets.verdell.routine?.guestCaller,'alinaMom');
  }
 });
+
+test('two guests can take distinct dining chairs, receive real food and return through the house without broken routes',()=>{
+ let s=invite(atHome(),'kuzya');s=invite(s,'yura');
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['vlad','alina']);
+ const command={type:'guest_move',station:'table'};
+ const sold=structuredClone(s);sold.furnishing.soldFixtures=['table'];assert.equal(applyGuestVisit(sold,'vlad',{...command,contact:'kuzya'},true).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...command,contact:'kuzya'}).ok,false);
+ for(const contact of ['kuzya','yura']){
+  const r=applyGuestVisit(s,'vlad',{...command,contact},true);assert.ok(r.ok,r.ok?'':r.reason);s=r.state;
+  const v=guestVisits(s).items.find(v=>v.contact===contact)!;
+  assert.deepEqual(v.route.path.at(-1),guestMeetingPoint(v.slot,'table'));assert.ok(validGuestVisits(s.guestVisits));
+  const obstacles=placeObstacles('home',s.furnishing,undefined,!!s.garden?.installed);
+  for(const [i,p] of v.route.path.entries())assert.ok(segmentIsClear(v.route.path[i-1]??v.route.from,p,obstacles,HOME_FLOOR));
+ }
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['vlad','alina']);
+ assert.equal(guestVisits(s).items.length,2);
+ for(const v of guestVisits(s).items){const pose=guestVisualPose(v,gameMinutes(s.clock))!;assert.equal(pose.seated,1);assert.equal(pose.z,guestSeat(v.slot,'table').position.z);}
+ s.meals.toast=2;addReadyFood(s,'meal','toast',2,'table');const dirty=s.dirtyDishes.table;
+ for(const contact of ['kuzya','yura']){const r=applyGuestVisit(s,'vlad',{type:'guest_meal',contact,kind:'meal',item:'toast'},true);assert.ok(r.ok,r.ok?'':r.reason);s=r.state;}
+ assert.equal(s.meals.toast,0);assert.equal(s.dirtyDishes.table,dirty+2);assert.ok(validGuestVisits(s.guestVisits));
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.meal!.until))+1);advanceGuestVisits(s,['vlad','alina']);
+ const moved=applyGuestVisit(s,'vlad',{type:'guest_move',contact:'kuzya',station:'pergola'},true);assert.ok(moved.ok,moved.ok?'':moved.reason);assert.ok(validGuestVisits(moved.state.guestVisits));
+ const left=applyGuestVisit(s,'vlad',{type:'guest_depart',contact:'yura'});assert.ok(left.ok);assert.equal(guestVisits(left.state).items.find(v=>v.contact==='yura')?.phase,'leaving');assert.ok(validGuestVisits(left.state.guestVisits));
+});
