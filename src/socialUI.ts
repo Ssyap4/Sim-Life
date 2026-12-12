@@ -149,7 +149,9 @@ export function showNearbyTalkMenu(root:HTMLElement,state:GameState,role:Charact
   const panel=node('section','','social-menu nearby-talk-menu');
   const topics=NEARBY_TALK_TOPICS.filter(a=>contextAvailable(a,state,role));
   const groups=[['talk','Общение'],['care','Забота'],['romance','Романтика'],['fun','Шутки'],['home','Дом']] as const;
-  let group:SocialGroup='talk';
+  let group:SocialGroup='talk',query='';
+  const search=node('input','','social-search');search.type='search';search.placeholder='Найти тему разговора';search.setAttribute('aria-label','Найти тему разговора');
+  search.addEventListener('input',()=>{query=search.value.trim().toLocaleLowerCase('ru');render();});
   const tabs=node('nav','','social-tabs');tabs.setAttribute('aria-label','Темы разговора рядом');
   const list=node('div','','social-cards');
   function render(){
@@ -157,15 +159,17 @@ export function showNearbyTalkMenu(root:HTMLElement,state:GameState,role:Charact
     for(const [id,title] of groups){
       const count=topics.filter(a=>a.group===id).length;
       if(!count)continue;
-      const b=button(title+' · '+count,()=>{group=id;render();});b.dataset.nearGroup=id;b.setAttribute('aria-current',String(group===id));tabs.append(b);
+      const b=button(title+' · '+count,()=>{group=id;query='';search.value='';render();});b.dataset.nearGroup=id;b.setAttribute('aria-current',String(!query&&group===id));tabs.append(b);
     }
     list.replaceChildren();
-    for(const topic of topics.filter(a=>a.group===group)){
+    const matching=topics.filter(a=>query?a.title.toLocaleLowerCase('ru').includes(query):a.group===group);
+    if(!matching.length)list.append(node('p','Подходящих тем пока нет.','social-list-info'));
+    for(const topic of matching){
       const b=button(topic.title,()=>{if(send({type:'social_propose',action:topic.id}))root.hidden=true;});
       b.dataset.nearTalk=topic.id;list.append(b);
     }
   }
-  panel.append(tabs,list);root.append(panel);render();
+  panel.append(search,tabs,list);root.append(panel);render();
 }
 
 /** A furniture menu never opens the full relationship catalogue. */

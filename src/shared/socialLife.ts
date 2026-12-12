@@ -10,7 +10,7 @@ import { PICNIC_SECONDS } from './park';
 import { picnicPortions } from './picnic';
 import { cafeSeatAt, CAFE_TALK_SECONDS, stationById, approachFor } from './locations';
 import { dialogue } from './social/dialogue';
-import {COUPLE_DIALOGUE_TOPICS,coupleOpening} from './social/coupleDialogue139';
+import {COUPLE_DIALOGUE_TOPICS,coupleOpening,coupleTopicAvailable} from './social/coupleDialogue139';
 import { BOOKS, GENRES, HOME_SECONDS, type HomeSeat } from './homeLife';
 import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
 import { MATERIALS } from './educationCatalog';
@@ -290,6 +290,7 @@ export function greetingAt(state:GameState,id:GreetingId){
  return Math.max(state.relationship.greetings?.[id]??-Infinity,...state.relationship.recent.filter(e=>e.action===id).map(e=>e.at));
 }
 export function contextAvailable(a:SocialActivity,state:GameState,from:CharacterId):boolean {
+  if(!coupleTopicAvailable(state,a.id,from))return false;
   const partner=otherPerson(from);
   const topic=a.id.split(':').at(-1);
   if(['vladStudio','codeIdeas','fishingDream','techIdeas'].includes(topic??'')&&from!=='vlad'||['alinaStudio','hairIdeas','bookIdeas','recipeIdeas'].includes(topic??'')&&from!=='alina')return false;

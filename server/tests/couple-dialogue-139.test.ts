@@ -1,20 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
+import {newCareerProgress} from '../../src/shared/careers';
+import {clockAt,gameMinutes} from '../../src/shared/life';
 import {COUPLE_DIALOGUE_TOPICS,coupleOpening,validCoupleDialogueCursor,coupleFollowup} from '../../src/shared/social/coupleDialogue139';
 import {contextAvailable,NEARBY_TALK_TOPICS,SOCIAL_BY_ID,socialText,isNearbyTalk} from '../../src/shared/socialLife';
 import {parkConversation,validRelationship} from '../society';
 
 test('couple topics have six distinct choices and different authored openings for both players',()=>{
  const s=initialState();
- assert.equal(COUPLE_DIALOGUE_TOPICS.length,12);
- assert.equal(new Set(COUPLE_DIALOGUE_TOPICS.map(t=>t.id)).size,12);
+ assert.equal(COUPLE_DIALOGUE_TOPICS.length,18);
+ assert.equal(new Set(COUPLE_DIALOGUE_TOPICS.map(t=>t.id)).size,18);
  for(const a of COUPLE_DIALOGUE_TOPICS){
   assert.equal(SOCIAL_BY_ID.get(a.id),a);assert.ok(NEARBY_TALK_TOPICS.includes(a));
   assert.ok(isNearbyTalk(a.id));assert.equal(a.replies.length,6);assert.equal(new Set(a.replies).size,6);
   assert.equal(new Set(a.lines).size,6);
   for(const role of ['vlad','alina'] as const){
-   assert.ok(contextAvailable(a,s,role));assert.equal(socialText(a,s,role),coupleOpening(s,a.id,role));
+   assert.equal(contextAvailable(a,s,role),!['workResult','recentMoment','foodAtHome'].includes(a.id.split(':').at(-1)!));assert.equal(socialText(a,s,role),coupleOpening(s,a.id,role));
   }
   assert.notEqual(socialText(a,s,'vlad'),socialText(a,s,'alina'));
  }
@@ -56,4 +58,34 @@ test('all six branches of every topic have two distinct, valid followups',()=>{
   assert.equal(validRelationship({...initialState().relationship,coupleExchangeMemory:{[a.id]:{from:'alina',first:5,last:2,at:0}}}),false);
  }
  assert.equal(coupleFollowup('nearTalk:day',0),undefined);
+});
+
+test('contextual topics require actual completed events and current food rather than invented details',()=>{
+ const s=initialState();s.clock={day:5,minute:800};
+ const now=gameMinutes(s.clock),get=(key:string)=>SOCIAL_BY_ID.get('nearTalk:couple139:'+key)!;
+ const shift=get('workResult'),moment=get('recentMoment'),meal=get('foodAtHome');
+ for(const a of [shift,moment,meal])assert.equal(contextAvailable(a,s,'vlad'),false);
+ const p=newCareerProgress();p.history.push({id:1,at:now-30,title:'Смена завершена',text:'Работа окончена'});
+ s.careers.residents.alina.progress.marketing=p;
+ assert.ok(contextAvailable(shift,s,'vlad'));assert.equal(contextAvailable(shift,s,'alina'),false);
+ assert.match(socialText(shift,s,'vlad'),/смена уже закончилась/);
+ s.relationship.memories.push({at:now-60,action:'film',title:'Наш вечер с фильмом',description:'Посмотрели вместе.',group:'fun'});
+ assert.ok(contextAvailable(moment,s,'alina'));assert.match(socialText(moment,s,'alina'),/Наш вечер с фильмом/);
+ s.readyFood.push({kind:'meal',item:'omelette',portions:2,storage:'table',expiresAt:now+60});
+ assert.ok(contextAvailable(meal,s,'vlad'));assert.match(socialText(meal,s,'vlad'),/2 порц/);
+ s.world.places.alina='park';assert.equal(contextAvailable(meal,s,'vlad'),false);
+ s.world.places.alina='home';s.clock=clockAt(now+4321);
+ for(const a of [shift,moment,meal])assert.equal(contextAvailable(a,s,'vlad'),false);
+});
+test('a later conversation recalls the real saved answer, only for the actual original speaker and limited age',()=>{
+ const s=initialState();s.clock={day:4,minute:800};
+ const a=COUPLE_DIALOGUE_TOPICS[0],now=gameMinutes(s.clock);
+ s.relationship.coupleExchangeMemory={[a.id]:{from:'vlad',first:4,last:1,at:now-1440}};
+ assert.ok(socialText(a,s,'vlad').includes(a.replies[4]));
+ assert.match(socialText(a,s,'vlad'),/ответила/);
+ assert.ok(!socialText(a,s,'alina').includes(a.replies[4]));
+ s.relationship.coupleExchangeMemory[a.id].at=now-100;
+ assert.ok(!socialText(a,s,'vlad').includes(a.replies[4]));
+ s.relationship.coupleExchangeMemory[a.id].at=now+100;
+ assert.ok(!socialText(a,s,'vlad').includes(a.replies[4]));
 });
