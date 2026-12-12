@@ -418,7 +418,7 @@ export class Actor {
     const wash=this.salonStep==='salonWash';
     for(const hand of [0,1] as const){const p=hand===0?f.left:f.right,bare=hand===0||f.tool==='hands',offset=bare?.055:f.tool==='brush'?.155:.173;
       this.careGoal.set(p.x,p.y,p.z);
-      if(home){const ref=salonPose(false).head;this.careGoal.sub(this.target.set(ref.x,ref.y,ref.z)).applyAxisAngle(up,home.yaw).add(home.head);if(home.kind==='makeup'){const side=hand===0?-.065:.065;this.careGoal.copy(home.head).add(this.target.set(-.08,-.045+.023*Math.sin(this.activityTime*3),side).applyAxisAngle(up,-Math.PI/2));}}
+      if(home){const ref=salonPose(false).head;this.careGoal.sub(this.target.set(ref.x,ref.y,ref.z)).applyAxisAngle(up,home.yaw).add(home.head);if(home.kind==='makeup'){this.careGoal.copy(home.head).add(this.target.set(hand===0?.025:-.092,hand===0?-.09:-.045+.023*Math.sin(this.activityTime*3),hand===0?-.09:-.067));}}
       if(bare){
         // Palm surface follows the hair; the fingers stroke down the back
         // of the head rather than stabbing straight into the scalp.
