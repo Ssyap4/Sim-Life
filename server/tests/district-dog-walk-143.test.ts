@@ -282,3 +282,25 @@ test('the actual Verdell rig supports his weight on three paws for either marked
     for(const [i,y] of heights.entries())if(i!==raised)assert.ok(y>=.005&&y<=.035,String(y));
   }
 });
+
+test('walk collar has a real moving attachment ring and hides after removal',async()=>{
+  const {Vector3}=await import('three');
+  const dog=new PetActor('verdell');
+  dog.setDistrictCollar('flexi-new-classic');
+  const collar=dog.root.getObjectByName('Verdell walk collar')!;
+  const ring=dog.root.getObjectByName('Verdell leash ring')!;
+  assert.ok(collar.visible&&ring);
+  for(const [x,z,yaw] of [[1,2,0],[4,-3,Math.PI/2]]){
+    dog.root.position.set(x,0,z);
+    dog.root.rotation.y=yaw;
+    dog.update(.03);
+    const anchor=dog.districtCollar(new Vector3());
+    assert.ok(anchor.distanceTo(ring.getWorldPosition(new Vector3()))<1e-6);
+    assert.ok(anchor.y>.35&&anchor.y<.8);
+  }
+  dog.setDistrictCollar(undefined);
+  assert.equal(collar.visible,false);
+  dog.setDistrictCollar('hunter-premium');
+  assert.equal(collar.visible,true);
+  assert.equal(dog.root.getObjectByName('Verdell walk collar'),collar);
+});

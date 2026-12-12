@@ -80,7 +80,10 @@ export class DistrictLeash {
     const handle=this.models.get(id)!;
     this.models.forEach(model=>{model.visible=model===handle&&holding;});
     handle.position.copy(palm);
-    handle.rotation.set(.16,yaw,0);
+    const dx=collar.x-palm.x,dz=collar.z-palm.z;
+    // The outlet faces the dog, not his arbitrary head/body direction.
+    // Near clipping contact keep a stable heading rather than spinning.
+    handle.rotation.set(.16,Math.hypot(dx,dz)>.12?Math.atan2(dx,dz):yaw,0);
     this.line.visible=this.clip.visible=attached;
     this.spray.visible=!!spray;
     if(spray){

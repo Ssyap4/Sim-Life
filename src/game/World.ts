@@ -4908,6 +4908,7 @@ export class World {
       }
     }
     dog.setDistrictWalkMotion(undefined,0,1);
+    dog.setDistrictCollar(districtWalk?.attached&&walk&&dog.root.visible?walk.leash:undefined);
     if(districtWalk&&dog.root.visible){
       const p=districtWalk.dog.point;
       const moved=Math.hypot(dog.root.position.x-p.x,dog.root.position.z-p.z);

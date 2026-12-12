@@ -53,3 +53,5 @@
 
 ## Independent acceptance pass
 Reviewed Codex handoff b50add5d, verified stage 142 f1d761c5 is ancestor. Main remains 3d174e0f. Opened joy-verdell, mark-paw-contact, scratch-paw-contact and alina-route-green actual images: paw closeups cut off dog extremities and a lamp post obscures Alina. Improved QA framing, tightened actual follow mode only, restored natural arm swing before clipping and eased grip release, surfaced blocked passage status instead of a moving label. Added GitHub Actions acceptance workflow with relevant tests, all existing browser scenarios and normal follow-mode capture. Independent run and fresh visual review pending; no production changes.
+
+Follow-up visual polish: added a lightweight matching collar during active tethering, external dorsal D-ring and leash outlet facing the dog rather than its body yaw; actual ring transform defines attachment. Added an actual rig test for visibility and attachment across movement. Pending fresh cloud/visual proof. Previous run 48999747235 passed check, targeted tests and build, browser still running at time of edit.

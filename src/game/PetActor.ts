@@ -1,4 +1,5 @@
 import { districtDogMotion } from './DistrictDogMotion';
+import type { DogLeashId } from '../shared/petShop';
 import type { DogWalkPhase } from '../shared/districtDogWalk';
 import * as THREE from 'three';
 import {agilityHeight,type DogAgilityAction} from '../shared/dogAgility';
@@ -328,8 +329,43 @@ export class PetActor {
     })??[];
   }
 
+  // Match the narrow upper ruff of the existing Spitz mesh. The D-ring is
+  // outside the coat, and its real world transform is the tether endpoint.
+  private walkCollar?:{root:THREE.Group;ring:THREE.Mesh;strap:THREE.MeshStandardMaterial;style?:DogLeashId};
+  setDistrictCollar(id?:DogLeashId):void {
+    if(this.id!=='verdell')return;
+    if(!id){if(this.walkCollar)this.walkCollar.root.visible=false;return;}
+    if(!this.walkCollar){
+      const root=new THREE.Group();
+      root.name='Verdell walk collar';
+      const strap=new THREE.MeshStandardMaterial({color:0x45484b,roughness:.92});
+      const band=new THREE.Mesh(new THREE.TorusGeometry(.231,.023,6,24),strap);
+      band.rotation.x=Math.PI/2;
+      band.scale.set(1,1.18,1.10);
+      band.position.set(0,.768,.110);
+      root.add(band);
+      const metal=new THREE.MeshStandardMaterial({color:0xb8b4a9,metalness:.65,roughness:.42});
+      const buckle=new THREE.Mesh(new THREE.BoxGeometry(.074,.042,.036),metal);
+      buckle.position.set(0,.769,-.169);
+      root.add(buckle);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.027,.0055,6,12),metal);
+      ring.name='Verdell leash ring';
+      ring.position.set(0,.806,-.196);
+      root.add(ring);
+      this.body.add(root);
+      this.walkCollar={root,ring,strap};
+    }
+    const collar=this.walkCollar;
+    collar.root.visible=true;
+    if(collar.style!==id){
+      collar.style=id;
+      collar.strap.color.setHex(id==='flexi-new-classic'?0x9b373b:id==='hunter-premium'?0x385b83:0x45484b);
+    }
+  }
+
   districtCollar(target:THREE.Vector3):THREE.Vector3 {
-    return this.body.localToWorld(target.set(0,.715,.182));
+    return this.walkCollar?this.walkCollar.ring.getWorldPosition(target):
+      this.body.localToWorld(target.set(0,.806,-.196));
   }
 
   private districtMotion?:ReturnType<typeof districtDogMotion>;
