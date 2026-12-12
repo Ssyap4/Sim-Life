@@ -103,5 +103,5 @@
 #app .bottom-ui:has(#actions:not([hidden]) .friend-world-menu){max-height:calc(100dvh - 112px);}
 #app #actions:has(.friend-world-menu){flex:0 1 auto;min-height:0;}
 #app #actions:has(.friend-world-menu) .actions-head{position:sticky;top:0;z-index:3;flex:none;background:#fffdf5;}
-#app #actions:not([hidden]):has(.friend-world-menu)~#task-panel{flex:0 0 auto;max-height:min(28dvh,230px);}
+#app #actions:not([hidden]):has(.friend-world-menu)~#task-panel{display:none!important;}
 #app #actions:has(.friend-world-menu)>.friend-world-menu{flex:none;}

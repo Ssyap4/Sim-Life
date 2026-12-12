@@ -1734,6 +1734,15 @@ function showActionMenu(title: string): void {
 
 type FriendMenu={id:CloseContactId;role:CharacterId;place:PlaceId;root:HTMLElement;residence?:HTMLElement;ui?:ReturnType<typeof createContactPhone>;key:string};
 let friendMenu:FriendMenu|undefined;
+// A canvas touch may generate a compatibility click after the action sheet has appeared.
+// A genuinely new pointer-down (or keyboard activation) is always allowed.
+let friendCanvasClickGuardUntil=0;
+document.addEventListener('pointerdown',()=>{friendCanvasClickGuardUntil=0;},{capture:true});
+document.addEventListener('click',event=>{
+ if(friendCanvasClickGuardUntil>performance.now()&&event.detail>0&&event.target!==document.querySelector('#game-canvas')){
+  friendCanvasClickGuardUntil=0;event.preventDefault();event.stopImmediatePropagation();
+ }
+},{capture:true});
 function openFriendActions(id:CloseContactId){
  if(!state||!active||!world)return;
  phone.close();locationUI.close();locationUI.closeMap();locationUI.cancelRoute();showActionMenu(contactProfile(id).name+' · лично');
@@ -2519,7 +2528,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
       diagnostics.frame(now,calls,triangles,scope);
       finishSceneTransition(scope,calls);
     }, {
-      townContact(id){openFriendActions(id);},
+      townContact(id){friendCanvasClickGuardUntil=performance.now()+800;openFriendActions(id);},
       onActivityFocus(focused) { app.classList.toggle('activity-focused', focused); },
       station(id) {
         if (!active) return;

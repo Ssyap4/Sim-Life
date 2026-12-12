@@ -24,7 +24,7 @@ try{
    const files=openServerFiles(dir);files.save(s);
    server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,requireSoloArrival:true,lifeClock:{now:()=>clockStart===undefined?0:performance.now()-clockStart,tickMs:250}});
    p=await browser.newPage({viewport:id==='alinaMom'?{width:390,height:844}:{width:320,height:568},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(id+': '+e.message));
-   await p.addInitScript(()=>{const Native=window.WebSocket;window.__hostPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__hostPackets.push(JSON.parse(e.data));}catch{}});}};});
+   await p.addInitScript(()=>{const Native=window.WebSocket;window.__hostPackets=[];window.__hostSent=[];window.WebSocket=class extends Native{send(data){try{window.__hostSent.push(JSON.parse(data));}catch{}return super.send(data);}constructor(...a){super(...a);if(this.url.includes('/sync'))this.addEventListener('message',e=>{try{window.__hostPackets.push(JSON.parse(e.data));}catch{}});}};});
    await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe&cameraQA=1&sideWallsQA=1',{waitUntil:'domcontentloaded'});
    await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').click();await p.locator('.enter-button').tap();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});
    const canvas=p.locator('#game-canvas'),menu=p.locator('[data-friend-world='+id+']');
@@ -41,7 +41,7 @@ try{
    await p.waitForFunction(()=>window.__hostPackets.some(e=>e.type==='task_active'),undefined,{timeout:90000});
    const to=room==='kitchen'?'dining-1':'sofa-1',position=residentialPlan(place).sockets.find(s=>s.id===to).position;
    await p.waitForFunction(q=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return f?.pose?.seated>.99&&Math.hypot(f.pose.x-q.x,f.pose.z-q.z)<.05;},position,{timeout:90000});
-   const viewName=room==='kitchen'?'dining':'owner-close';await tapHost(viewName);assert.ok(residentialTalkReady(files.load(),role,id));assert.equal(await menu.locator('button:disabled').count(),0);assert.equal(await menu.locator('[data-guest-invite],[data-guest-outing],[data-personal-meeting]').count(),0);
+   const viewName=room==='kitchen'?'dining':'owner-close';await tapHost(viewName);assert.equal(await p.evaluate(()=>window.__hostSent.filter(e=>e.type==='social_finish'||e.type==='task_cancel').length),0,'Opening the host menu must never finish rest');assert.ok(residentialTalkReady(files.load(),role,id),JSON.stringify({actor:files.load().characters[role],gathering:files.load().world.residentialGatherings[id]}));assert.equal(await menu.locator('button:disabled').count(),0);assert.equal(await menu.locator('[data-guest-invite],[data-guest-outing],[data-personal-meeting]').count(),0);
    await shot('02-seated-menu');const header=await p.locator('#actions .actions-head').boundingBox();assert.ok(header&&header.y>=0&&header.y+header.height<=p.viewportSize().height,'Action menu header is offscreen');
    const topicFold=menu.locator('[data-contact-fold=topics]');if(!await topicFold.evaluate(e=>e.open))await topicFold.locator('summary').tap();
    const topic=topicFold.locator('[data-contact-topic]').first();await topic.tap();await p.waitForFunction(()=>document.querySelector('[data-friend-world] .contact-bubble.theirs')!==null,undefined,{timeout:15000});await shot('03-dialogue');
@@ -62,7 +62,7 @@ try{
    assert.equal(final.characters[role].pose,'sit');
    assert.ok(item==='meal'?final.characters[role].hunger>before.characters[role].hunger:final.characters[role].energy>before.characters[role].energy);
    console.log('RESIDENTIAL_HOSPITALITY_REAL_OK',id,room,item,JSON.stringify(prep));
-  }catch(e){if(p){console.log('RESIDENTIAL_FAILURE',id,await p.evaluate(()=>({packets:window.__hostPackets?.filter(e=>['task_started','task_active','error','resort_rest_drink'].includes(e.type)),owner:document.querySelector('#game-canvas')?.dataset.residentialOwnerQA,pick:document.querySelector('#game-canvas')?.dataset.friendPickQA})));await p.screenshot({path:join(out,'residence-'+id+'-failure.jpg'),type:'jpeg',quality:90}).catch(()=>{});}throw e;}
+  }catch(e){if(p){console.log('RESIDENTIAL_FAILURE',id,await p.evaluate(()=>({packets:window.__hostPackets?.filter(e=>['task_started','task_active','task_finished','task_cancelled','error','resort_rest_drink'].includes(e.type)),sent:window.__hostSent?.slice(-25),owner:document.querySelector('#game-canvas')?.dataset.residentialOwnerQA,pick:document.querySelector('#game-canvas')?.dataset.friendPickQA})));await p.screenshot({path:join(out,'residence-'+id+'-failure.jpg'),type:'jpeg',quality:90}).catch(()=>{});}throw e;}
   finally{await p?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
  }
  assert.deepEqual(errors,[]);
