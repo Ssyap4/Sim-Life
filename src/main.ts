@@ -1,6 +1,6 @@
 import {activeEncounterPrompt,encounterContent} from './shared/encounterInitiative138';
 import {residentialVisitorSeat,residentialContact} from './shared/residentialHomes';
-import {RESIDENTIAL_DRINKS,RESIDENTIAL_TV,residentialPrograms,residentialSeatAt,residentialTv,residentialMealMenu,residentialMealDenial,residentialBarbecueOptions,canStartResidentialBarbecue,residentialGathering,type ResidentialTvProgram} from './shared/residentialLife134';
+import {RESIDENTIAL_DRINKS,RESIDENTIAL_TV,residentialPrograms,residentialSeatAt,residentialTv,residentialMealMenu,residentialMealDenial,residentialBarbecueOptions,canStartResidentialBarbecue,residentialGathering,residentialHostChoices,residentialTalkReady,residentialOwnerStatus,residentialOwnerPose,activeResidentialPreparation,type ResidentialTvProgram} from './shared/residentialLife134';
 import {residentialMealRecipe} from './shared/npcDomestic135';
 import {socialNotices} from './shared/socialNotices130';
 import {invitationText} from './shared/contactInvitations128';
@@ -610,7 +610,7 @@ function drawTaskPanel(): void {
       }
       if(task.residentialRest&&task.since!==null&&state){
         const contact=residentialContact(state.world.places[role]);
-        if(contact){const bbqOptions=residentialBarbecueOptions(state,role);if(bbqOptions.length){const row=document.createElement('div');row.className='rest-drink-row residential-bbq-row';const select=document.createElement('select');select.dataset.residentialBbqChoice='';select.setAttribute('aria-label','Блюдо на гриле');for(const recipe of bbqOptions){const opt=document.createElement('option');opt.value=recipe;opt.textContent=RECIPES[recipe].name;select.append(opt);}const button=document.createElement('button');button.type='button';button.className='social-button';button.dataset.residentialBbqStart='';button.textContent='Попросить приготовить';button.onclick=()=>net.social({type:'residential_bbq',taskId:task.taskId,recipe:select.value as RecipeId});row.append(select,button);box.append(row);}const talk=document.createElement('button');talk.type='button';talk.className='social-button';talk.dataset.residentialTalk='';talk.textContent='Поговорить';talk.setAttribute('aria-label','Поговорить с хозяином');talk.onclick=()=>phone.openGuest(contact);box.append(talk);
+        if(contact){const bbqOptions=residentialBarbecueOptions(state,role);if(bbqOptions.length){const row=document.createElement('div');row.className='rest-drink-row residential-bbq-row';const select=document.createElement('select');select.dataset.residentialBbqChoice='';select.setAttribute('aria-label','Блюдо на гриле');for(const recipe of bbqOptions){const opt=document.createElement('option');opt.value=recipe;opt.textContent=RECIPES[recipe].name;select.append(opt);}const button=document.createElement('button');button.type='button';button.className='social-button';button.dataset.residentialBbqStart='';button.textContent='Попросить приготовить';button.onclick=()=>net.social({type:'residential_bbq',taskId:task.taskId,recipe:select.value as RecipeId});row.append(select,button);box.append(row);}const talk=document.createElement('button');talk.type='button';talk.className='social-button';talk.dataset.residentialTalk='';talk.textContent='Поговорить';talk.setAttribute('aria-label','Поговорить с хозяином');talk.onclick=()=>openFriendActions(contact);box.append(talk);
           if(residentialSeatAt(state,role)?.action.includes('television')){const row=document.createElement('div');row.className='rest-drink-row residential-tv-row';const select=document.createElement('select');select.dataset.residentialTvChoice='';select.setAttribute('aria-label','Передача в гостях');for(const id of residentialPrograms(contact)){const option=document.createElement('option');option.value=id;option.textContent=RESIDENTIAL_TV[id];select.append(option);}const start=document.createElement('button');start.className='social-button';start.dataset.residentialTvStart='';start.textContent='Смотреть';start.onclick=()=>net.social({type:'residential_tv',taskId:task.taskId,program:select.value as ResidentialTvProgram});const stop=document.createElement('button');stop.className='social-button';stop.dataset.residentialTvStop='';stop.textContent='Выключить';stop.onclick=()=>net.social({type:'residential_tv',taskId:task.taskId,program:'off'});row.append(select,start,stop);box.append(row);}
         }
       }
@@ -677,7 +677,7 @@ function updateTaskProgress(): void {
     const cue=nodes.cue;if(cue&&active&&task.agility){const value=task.agilityFeedback?.[active],fraction=elapsed/task.durationMs;cue.disabled=value!==undefined||fraction<.08||fraction>=.9;cue.textContent=value!==undefined?(role===active?'✓ Команда · '+value+'/10':'✓ Поддержка принята'):role===active?(fraction>=.26&&fraction<=.50?'🐾 СЕЙЧАС · ':'🐾 ')+DOG_AGILITY[task.agility].cue:'🐾 Поддержать Верделла';cue.classList.toggle('cue-ready',value===undefined&&fraction>=.26&&fraction<=.50);}
     const finish=nodes.finish;
     if(task.residentialRest&&state){const contact=residentialContact(state.world.places[role]),tv=contact&&residentialTv(state,contact),row=nodes.drink?.closest('.running-task');const start=row?.querySelector<HTMLButtonElement>('[data-residential-tv-start]'),stop=row?.querySelector<HTMLButtonElement>('[data-residential-tv-stop]');const choice=row?.querySelector<HTMLSelectElement>('[data-residential-tv-choice]'),focus=row?.querySelector<HTMLButtonElement>('[data-focus-shared]');if(start){start.disabled=!!tv;start.style.display=tv?'none':'';}if(stop){stop.disabled=!tv;stop.style.display=tv?'':'none';}if(choice){choice.disabled=!!tv;if(tv)choice.value=tv.program;}if(focus)taskText(focus,tv?'🎥 К экрану':'🎥 К компании');const bbq=contact?residentialGathering(state,contact)?.barbecue:undefined,bbqBtn=row?.querySelector<HTMLButtonElement>('[data-residential-bbq-start]'),bbqChoice=row?.querySelector<HTMLSelectElement>('[data-residential-bbq-choice]');if(bbqBtn&&bbqChoice){if(bbq){bbqChoice.value=bbq.recipe;bbqChoice.disabled=true;bbqBtn.disabled=true;taskText(bbqBtn,gameMinutes(state.clock)<bbq.returnAt?'Готовит на гриле…':'Готово · к угощению');}else{bbqChoice.disabled=false;bbqBtn.disabled=(task.drinkUntil??0)>taskNow()||!canStartResidentialBarbecue(state,role,bbqChoice.value);taskText(bbqBtn,'Попросить приготовить');}}}
-    if(nodes.drink){const remaining=Math.max(0,(task.drinkUntil??0)-taskNow()),pending=remaining>0;const select=nodes.drink.parentElement?.querySelector('select');if(task.residentialRest&&select&&state){const menu=residentialMealMenu(state,role),keys=menu.map(m=>m.item);for(const opt of Array.from(select.options))if(residentialMealRecipe(opt.value)&&!keys.includes(opt.value as typeof keys[number])&&!pending)opt.remove();for(const m of menu){let opt=Array.from(select.options).find(o=>o.value===m.item);if(!opt){opt=document.createElement('option');opt.value=m.item;select.append(opt);}opt.disabled=!!residentialMealDenial(state,role,m.item);taskText(opt,m.name+' · угощение');}}if(task.lakeFireRest&&select&&state&&task.lakeFireStation){const stock=lakeCampFor(state,task.lakeFireStation)?.meals;for(const opt of Array.from(select.options)){const meal=opt.value as LakeMeal,count=stock?.[meal]??0;opt.disabled=!count;taskText(opt,LAKE_MEALS[meal].name+' · '+count+' порц.');}if(!pending&&select.selectedOptions[0]?.disabled){const available=Array.from(select.options).find(o=>!o.disabled);if(available)select.value=available.value;}}if(task.resortTable&&select&&state){for(const opt of Array.from(select.options)){const action=resortRestOrder(task.resortTable,opt.value);if(!action){opt.disabled=true;continue;}const d=RESORT_ACTIONS[action];opt.disabled=!!d.meal&&!resortMealKey(state,role,d.meal)||!!d.eat&&!state.world.resort?.cooked?.[d.eat]||!!d.drink&&state.money<RESORT_DRINKS[d.drink].price;if(d.eat)taskText(opt,d.name+' · '+(state.world.resort?.cooked?.[d.eat]??0)+' порц.');else if(d.meal)taskText(opt,d.name+' · '+(opt.disabled?'нет':'включено'));}}nodes.drink.disabled=pending||!!((task.residentialRest||task.lakeFireRest||task.resortTable)&&select?.selectedOptions[0]?.disabled);taskText(nodes.drink,pending?(task.residentialRest||task.lakeFireRest||task.resortTable?Math.ceil(remaining/1000)+' с.':'Пьёт…'):(task.residentialRest?'Угоститься':task.lakeFireRest?'Взять порцию':'Заказать'));}
+    if(nodes.drink){const contact=task.residentialRest&&state?residentialContact(state.world.places[role]):undefined,prep=state&&contact?activeResidentialPreparation(state,contact):undefined;const remaining=Math.max(0,(task.drinkUntil??0)-taskNow()),pending=remaining>0||!!prep;const select=nodes.drink.parentElement?.querySelector('select');if(task.residentialRest&&select&&state){const menu=residentialMealMenu(state,role),keys=menu.map(m=>m.item);for(const opt of Array.from(select.options))if(residentialMealRecipe(opt.value)&&!keys.includes(opt.value as typeof keys[number])&&!pending)opt.remove();for(const m of menu){let opt=Array.from(select.options).find(o=>o.value===m.item);if(!opt){opt=document.createElement('option');opt.value=m.item;select.append(opt);}opt.disabled=!!residentialMealDenial(state,role,m.item);taskText(opt,m.name+' · угощение');}}if(task.lakeFireRest&&select&&state&&task.lakeFireStation){const stock=lakeCampFor(state,task.lakeFireStation)?.meals;for(const opt of Array.from(select.options)){const meal=opt.value as LakeMeal,count=stock?.[meal]??0;opt.disabled=!count;taskText(opt,LAKE_MEALS[meal].name+' · '+count+' порц.');}if(!pending&&select.selectedOptions[0]?.disabled){const available=Array.from(select.options).find(o=>!o.disabled);if(available)select.value=available.value;}}if(task.resortTable&&select&&state){for(const opt of Array.from(select.options)){const action=resortRestOrder(task.resortTable,opt.value);if(!action){opt.disabled=true;continue;}const d=RESORT_ACTIONS[action];opt.disabled=!!d.meal&&!resortMealKey(state,role,d.meal)||!!d.eat&&!state.world.resort?.cooked?.[d.eat]||!!d.drink&&state.money<RESORT_DRINKS[d.drink].price;if(d.eat)taskText(opt,d.name+' · '+(state.world.resort?.cooked?.[d.eat]??0)+' порц.');else if(d.meal)taskText(opt,d.name+' · '+(opt.disabled?'нет':'включено'));}}nodes.drink.disabled=pending||!!((task.residentialRest||task.lakeFireRest||task.resortTable)&&select?.selectedOptions[0]?.disabled);taskText(nodes.drink,prep?(state&&gameMinutes(state.clock)<prep.returnAt?'Готовит…':'Несёт угощение…'):pending?(task.residentialRest||task.lakeFireRest||task.resortTable?Math.ceil(remaining/1000)+' с.':'Пьёт…'):(task.residentialRest?'Угоститься':task.lakeFireRest?'Взять порцию':'Заказать'));}
     if(finish)finish.disabled=task.freeRest?task.since===null||seaKitchenRest(task.seaAction)&&elapsed<task.durationMs*SEA_KITCHEN_SEATED_SECONDS/seaAction(task.seaAction!).seconds:elapsed/task.durationMs<.72;
     if(task.snowAction==='snowHotTub'&&role===active){
       const button=taskPanelEl.querySelector<HTMLButtonElement>('[data-snow-drink]'),drink=state?.world.snowValley?.orders[role];
@@ -1731,24 +1731,67 @@ function showActionMenu(title: string): void {
 }
 
 
-type FriendMenu={id:CloseContactId;role:CharacterId;place:PlaceId;root:HTMLElement;ui?:ReturnType<typeof createContactPhone>;key:string};
+type FriendMenu={id:CloseContactId;role:CharacterId;place:PlaceId;root:HTMLElement;residence?:HTMLElement;ui?:ReturnType<typeof createContactPhone>;key:string};
 let friendMenu:FriendMenu|undefined;
 function openFriendActions(id:CloseContactId){
  if(!state||!active||!world)return;
- phone.close();locationUI.close();locationUI.cancelRoute();showActionMenu(contactProfile(id).name+' · лично');
+ phone.close();locationUI.close();locationUI.closeMap();locationUI.cancelRoute();showActionMenu(contactProfile(id).name+' · лично');
  const root=document.createElement('section');root.className='friend-world-menu';root.dataset.friendWorld=id;actionsEl.append(root);
  const m:FriendMenu={id,role:active,place:state.world.places[active],root,key:''};friendMenu=m;
  const venueGuest=m.place==='pub'?state.pub?.guests?.some(g=>g.contact===id):m.place==='coffeehouse'?state.coffeehouse?.guests.some(g=>g.contact===id):false;
  if(!venueGuest){
-  m.ui=createContactPhone(root,c=>{const ok=net.familyMessage(c);if(ok&&['guest_beauty','guest_greet','town_walk','town_chat','guest_kitchen','cook','act','console_play'].includes(c.type))actionsEl.hidden=true;return ok;},station=>{if(net.perform(station==='sofa'?'sofaRest':station==='yardTable'?'yardLounge':'pergolaRest'))actionsEl.hidden=true;},station=>{if(state&&active&&net.world({type:'approach',place:state.world.places[active],station}))actionsEl.hidden=true;},true);
-  m.ui.render(state,active);m.ui.select(id,'visit');
+  let content=root;if(residentialContact(m.place)===id){m.residence=document.createElement('section');m.residence.className='friend-residence-menu';root.append(m.residence);content=document.createElement('section');root.append(content);}
+  m.ui=createContactPhone(content,c=>{const ok=net.familyMessage(c);if(ok&&['guest_beauty','guest_greet','town_walk','town_chat','guest_kitchen','cook','act','console_play'].includes(c.type))actionsEl.hidden=true;return ok;},station=>{if(net.perform(station==='sofa'?'sofaRest':station==='yardTable'?'yardLounge':'pergolaRest'))actionsEl.hidden=true;},station=>{if(state&&active&&net.world({type:'approach',place:state.world.places[active],station}))actionsEl.hidden=true;},true);
+  m.ui.render(state,active);m.ui.select(id,'visit');refreshFriendMenu();
  }else refreshFriendMenu();
 }
+
+function refreshResidenceMenu(m:FriendMenu,s:GameState){
+ const root=m.residence;if(!root)return;
+ const r=m.role,id=m.id,task=tasks.get(r),seat=residentialSeatAt(s,r),other=r==='vlad'?'alina':'vlad';
+ const at=gameMinutes(s.clock),status=residentialOwnerStatus(s,id),pose=residentialOwnerPose(s,id),prep=activeResidentialPreparation(s,id,at);
+ const ready=residentialTalkReady(s,r,id),drinking=!!task&&(task.drinkUntil??0)>taskNow();
+ const tv=residentialTv(s,id);
+ const key=JSON.stringify([status.label,status.step.socket,pose?.moving,pose&&pose.seated>=.99,ready,s.characters[r].x,s.characters[r].z,s.characters[r].pose,seat?.reservationKey,residentialSeatAt(s,other)?.reservationKey,task?.taskId,task?.since,drinking,s.world.residentialGatherings?.[id],prep?.item,tv?.program,Math.floor(at/5),s.closeContacts?.bonds[id][r].memories]);
+ if(m.key===key)return;m.key=key;
+ const open=new Set([...root.querySelectorAll<HTMLDetailsElement>('details[open]')].map(d=>d.dataset.section));root.replaceChildren();
+ const text=(tag:'p'|'strong'|'small',label:string)=>{const n=document.createElement(tag);n.textContent=label;return n;};
+ const btn=(target:HTMLElement,label:string,fn:()=>void,key:string)=>{const b=document.createElement('button');b.type='button';b.className='action-button';b.dataset.residenceAction=key;b.textContent=label;b.onclick=fn;target.append(b);return b;};
+ const fold=(key:string,label:string)=>{const d=document.createElement('details');d.className='contact-reply-card';d.dataset.section=key;d.open=open.has(key);const summary=document.createElement('summary');summary.textContent=label;d.append(summary);root.append(d);return d;};
+ root.append(text('strong','В гостях · '+contactProfile(id).name));
+ if(!pose||status.presence!=='home'){root.append(text('small','Хозяина сейчас нет дома.'));return;}
+ if(task&&(!task.residentialRest||task.since===null)){root.append(text('small','Сначала закончи текущее действие.'));return;}
+ if(task?.residentialRest&&seat){
+  if(prep)root.append(text('small',status.label+' · подожди на своём месте'));
+  else if(ready){root.append(text('small','Вы рядом · можно общаться'));
+   if(!drinking){
+    const drinks=fold('drinks','☕ Угоститься напитком');
+    for(const [drink,d] of Object.entries(RESIDENTIAL_DRINKS))btn(drinks,d.name+' · бесплатно',()=>{if(net.social({type:'resort_rest_drink',taskId:task.taskId,drink:drink as RestRefreshment})){task.drinkUntil=taskNow()+1500;actionsEl.hidden=true;}},'drink:'+drink);
+    const meals=residentialMealMenu(s,r).filter(d=>!residentialMealDenial(s,r,d.item));
+    if(meals.length){const food=fold('meals','🍽 Попросить приготовить еду');for(const d of meals)btn(food,d.name+' · бесплатно',()=>{if(net.social({type:'resort_rest_drink',taskId:task.taskId,drink:d.item})){task.drinkUntil=taskNow()+1500;actionsEl.hidden=true;}},'meal:'+d.recipe);}
+    const bbq=residentialBarbecueOptions(s,r).filter(recipe=>canStartResidentialBarbecue(s,r,recipe));
+    if(bbq.length){const grill=fold('bbq','Попросить приготовить на гриле');for(const recipe of bbq)btn(grill,RECIPES[recipe].name,()=>{net.social({type:'residential_bbq',taskId:task.taskId,recipe});},'bbq:'+recipe);}
+   }else root.append(text('small','Угощение продолжается.'));
+   if(seat.action.includes('television')){
+    if(tv)btn(root,'Выключить телевизор',()=>{net.social({type:'residential_tv',taskId:task.taskId,program:'off'});},'tv:off');
+    else{const programs=fold('tv','📺 Посмотреть телевизор вместе');for(const program of residentialPrograms(id))btn(programs,RESIDENTIAL_TV[program],()=>{net.social({type:'residential_tv',taskId:task.taskId,program});},'tv:'+program);}
+   }
+  }else root.append(text('small','Хозяин подходит к вам. Когда сядет рядом, можно будет поговорить.'));
+  btn(root,'Встать · выбрать другое место',()=>{if(net.social({type:'social_finish',taskId:task.taskId})){m.key='';}},'stand');
+  return;
+ }
+ const choices=residentialHostChoices(s,r,id);
+ if(!choices.ready)root.append(text('small',pose.moving?'Хозяин идёт по дому.':'Подойди или сядь рядом, чтобы поговорить.'));
+ if(choices.approach){const point=choices.approach;btn(root,'Подойти и поговорить',()=>{if(net.world({type:'walk',place:m.place,x:point.x,z:point.z}))actionsEl.hidden=true;},'approach');}
+ const labels={living:'Посидеть вместе в гостиной',kitchen:'Сесть вместе за стол',yard:'Отдохнуть вместе на террасе'} as const;
+ for(const next of choices.seats){const room=next.room as keyof typeof labels;btn(root,labels[room],()=>{if(net.world({type:'local_activity',action:'rest',station:next.reservationKey}))actionsEl.hidden=true;},'seat:'+room);}
+}
+
 function refreshFriendMenu(){
  const m=friendMenu;if(!m)return;
  if(actionsEl.hidden||!m.root.isConnected||!state||active!==m.role||state.world.places[m.role]!==m.place){friendMenu=undefined;return;}
  const s=state,r=m.role,id=m.id;
- if(m.ui){const scroll=actionsEl.scrollTop;m.ui.render(s,r);actionsEl.scrollTop=scroll;return;}
+ if(m.ui){const scroll=actionsEl.scrollTop;refreshResidenceMenu(m,s);m.ui.render(s,r);actionsEl.scrollTop=scroll;return;}
  const pub=m.place==='pub',guest=pub?s.pub?.guests?.find(g=>g.contact===id):s.coffeehouse?.guests.find(g=>g.contact===id);
  const seat=pub?pubSeated(s,r):coffeehouseSeated(s,r);
  const at=gameMinutes(s.clock),present=!!guest&&!!seat&&guest.table===seat.table&&(pub?pubPresentGuests(s,seat.table as import('./shared/pub129').PubTableId):coffeehousePresent(s,seat.table as import('./shared/coffeehouseLayout136').CoffeehouseTableId)).some(g=>g.contact===id);
@@ -1768,10 +1811,10 @@ function refreshFriendMenu(){
  if(!pub){const coffee=fold('coffee','☕ Разговор за кофе');for(const topic of COFFEEHOUSE_TOPICS){const b=btn(coffee,topic.question,()=>{sendTopic(topic.id);});b.dataset.friendTopic=topic.id;}}
  if(last){const reply=document.createElement('section');reply.className='contact-reply-card';reply.dataset.friendReply='';reply.append(text('strong',last.question));for(const line of last.replies.filter(x=>x.contact===id))reply.append(text('p',contactProfile(id).name+': '+line.text));root.append(reply);}
  if(guest.host===r){
-  const extend=btn(root,'Остаться ещё на 30 мин',()=>{net.world({type:pub?'pub_extend':'coffeehouse_extend',contact:id,sequence:s.world.sequence[r]});},pub&&!!pubExtendDenial(s,r,id));extend.dataset.friendExtend='';
+  if(!pub||!pubExtendDenial(s,r,id)){const extend=btn(root,'Остаться ещё на 30 мин',()=>{net.world({type:pub?'pub_extend':'coffeehouse_extend',contact:id,sequence:s.world.sequence[r]});});extend.dataset.friendExtend='';}
   const hasOrder=!!guest.order||'snack' in guest&&!!guest.snack;
-  btn(root,'Угостить друга',()=>{actionsEl.hidden=true;locationUI.openFriendOrder(id,guest.table);},hasOrder).dataset.friendTreat='';
-  btn(root,'Завершить встречу',()=>{if(net.world({type:pub?'pub_dismiss':'coffeehouse_dismiss',contact:id,sequence:s.world.sequence[r]}))actionsEl.hidden=true;},hasOrder).dataset.friendDismiss='';
+  if(!hasOrder)btn(root,'Угостить друга',()=>{actionsEl.hidden=true;locationUI.openFriendOrder(id,guest.table);}).dataset.friendTreat='';
+  if(!hasOrder)btn(root,'Завершить встречу',()=>{if(net.world({type:pub?'pub_dismiss':'coffeehouse_dismiss',contact:id,sequence:s.world.sequence[r]}))actionsEl.hidden=true;}).dataset.friendDismiss='';
  }
  btn(root,'Общение всей компанией и меню столика',()=>{const station=stationById(m.place,guest.table);if(station){actionsEl.hidden=true;locationUI.visit(station);}});
  if(readyLifeStoryNews(s,r).some(n=>n.contact===id))btn(root,'Новости друга · обсудить лично',()=>{m.ui=createContactPhone(root,c=>net.familyMessage(c),()=>{},undefined,true);m.ui.render(s,r);m.ui.select(id,'visit');});

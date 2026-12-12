@@ -48,7 +48,7 @@ export function guestAsset(id:CloseContactId):string {
   return id==='alinaMom'?neighborAsset(APPROVED_MOM_RIG):new URL(`../assets/close-contacts/${id}.glb`,import.meta.url).href;
 }
 
-interface Entry {venueHeld?:THREE.Group;cue?:THREE.Group;racket?:THREE.Group;hookah?:{handle:THREE.Group;hose:LoungeHose;smoke:LoungeSmoke};prep?:{root:THREE.Group;spoon:THREE.Group;food:THREE.Mesh;board:THREE.Group;pan:THREE.Group;knife:THREE.Group;turner:THREE.Group;plate:THREE.Group};pads?:Partial<Record<ConsoleSku,THREE.Group>>;dice?:ReturnType<typeof createGuestDiceArt>;model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
+interface Entry {venueHeld?:THREE.Group;cue?:THREE.Group;racket?:THREE.Group;hookah?:{handle:THREE.Group;hose:LoungeHose;smoke:LoungeSmoke};prep?:{root:THREE.Group;spoon:THREE.Group;food:THREE.Mesh;board:THREE.Group;pan:THREE.Group;knife:THREE.Group;turner:THREE.Group;plate:THREE.Group;beverage:THREE.Group;kettle:THREE.Group};pads?:Partial<Record<ConsoleSku,THREE.Group>>;dice?:ReturnType<typeof createGuestDiceArt>;model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
 
 function setFade(rig:NeighborRig,alpha:number):void {
   const transparent=alpha<.995;
@@ -227,7 +227,7 @@ export class NeighborPeople {
     void this.loader.loadAsync(guestAsset(id)).then(asset=>this.mountGuest(id,asset)).catch(error=>{entry.failed=true;console.warn('Close contact model failed to load',id,error);}).finally(()=>{entry.loading=false;this.pending--;});
   }
 
-  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{play?:{contact:CloseContactId;point:THREE.Vector3};catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean;group?:boolean;stroke?:number;bridgeBack?:number},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number;group?:boolean;table?:boolean},activityContact?:CloseContactId,reactionFor?:(id:CloseContactId)=>import('../shared/venueReactions132').VenueReaction|undefined,domestic?:{contact:CloseContactId;prepTarget?:THREE.Vector3;dish?:ServedDish;prepMode?:DomesticPrepMode}):TrafficBody[]{
+  updateGuests(gameMinute:number,visits:readonly GuestVisit[],contacts?:{play?:{contact:CloseContactId;point:THREE.Vector3};catCoat?:THREE.Vector3;catContact?:CloseContactId;coat?:THREE.Vector3;muzzle?:THREE.Vector3;bath?:THREE.Vector3;bowl?:THREE.Vector3;bathLeft?:THREE.Vector3},poseFor=guestVisualPose,cafeOrder?:{contact:CloseContactId;item:CafeItem;readyAt:number;until:number},swing?:{angle:number;hinge:THREE.Vector3},badminton?:ReturnType<typeof badmintonPlayer>,hockey?:THREE.Vector3,billiards?:{goal:THREE.Vector3;center:THREE.Vector3;reach:boolean;group?:boolean;stroke?:number;bridgeBack?:number},arena?:{game:'venueBowling'|'venueJenga'|'venueUno'|'venueUfc';goal:THREE.Vector3;reach:boolean;time:number;group?:boolean;table?:boolean},activityContact?:CloseContactId,reactionFor?:(id:CloseContactId)=>import('../shared/venueReactions132').VenueReaction|undefined,domestic?:{contact:CloseContactId;prepTarget?:THREE.Vector3;dish?:ServedDish;prepMode?:DomesticPrepMode;beverage?:'tea'|'coffee';carrying?:'cup'|'meal'}):TrafficBody[]{
     const traffic:TrafficBody[]=[];
     const active=new Set(visits.map(v=>v.contact));
     for(const [id,entry] of this.guestEntries){if(!active.has(id)&&!entry.loading){this.dispose(entry);entry.mounted.removeFromParent();this.guestEntries.delete(id);}}
@@ -282,7 +282,7 @@ export class NeighborPeople {
         entry.mounted.userData.guestSleeping=sleeping;
         const k=visit.kitchen,prepTarget=domestic?.contact===visit.contact?domestic.prepTarget:undefined,preparing=!pose.moving&&pose.seated<.01&&(!!prepTarget||!!k?.task&&gameMinute>=k.arriveAt&&gameMinute<k.returnAt);
         if(entry.prep){entry.prep.root.visible=false;entry.prep.spoon.visible=false;}
-        let prepGap:number|undefined;if(preparing){if(!entry.prep)entry.prep=this.makeGuestPrep(entry.mounted);entry.prep.root.visible=true;entry.prep.spoon.visible=true;prepGap=this.poseGuestPrep(rig,entry.prep,gameMinute/GAME_MINUTES_PER_REAL_SECOND,prepTarget,domestic?.contact===visit.contact?domestic.prepMode:undefined);}
+        let prepGap:number|undefined;if(preparing){if(!entry.prep)entry.prep=this.makeGuestPrep(entry.mounted);entry.prep.root.visible=true;entry.prep.spoon.visible=true;prepGap=this.poseGuestPrep(rig,entry.prep,gameMinute/GAME_MINUTES_PER_REAL_SECOND,prepTarget,domestic?.contact===visit.contact?domestic.prepMode:undefined,domestic?.contact===visit.contact?domestic.beverage:undefined);}
         entry.mounted.userData.guestPreparing=preparing;entry.mounted.userData.guestPrepGap=prepGap;entry.mounted.userData.guestPrepMode=preparing?(domestic?.prepMode??'mix'):undefined;
         const smoking=!!visit.hookah&&pose.seated>.99&&guestStation(visit)==='yardTable'&&!eating&&!drinking;let hookahGap:number|undefined;if(entry.hookah){entry.hookah.handle.visible=entry.hookah.hose.visible=entry.hookah.smoke.visible=false;}if(smoking&&visit.hookah){if(!entry.hookah)entry.hookah=this.makeGuestHookah(entry.mounted);hookahGap=this.poseGuestHookah(rig,entry.hookah,(gameMinute-visit.hookah.startedAt)/GAME_MINUTES_PER_REAL_SECOND,visit.slot);}
         entry.mounted.userData.guestHookah=smoking;entry.mounted.userData.guestHookahGap=hookahGap;
@@ -312,6 +312,7 @@ export class NeighborPeople {
         entry.mounted.userData.guestBathing=bathing;
         rig.guestBrush.visible=care==='brush'&&handGap!==undefined;rig.guestFeedScoop.visible=!!feeding&&handGap!==undefined;entry.mounted.userData.guestFeeding=!!feeding;
         entry.mounted.userData.guestCare=care;entry.mounted.userData.guestHandGap=handGap;entry.mounted.userData.careWeight=weight;
+        if(domestic?.contact===visit.contact&&domestic.carrying&&pose.moving){rig.rightArm.rotation.x=-.48;rig.rightElbow.rotation.x=-1.05;rig.cup.visible=domestic.carrying==='cup';rig.guestPlate.visible=domestic.carrying==='meal';}
         if(drinking&&(visit.drink?.alcohol||'pubDrink' in pose&&pose.pubDrink)){rig.cup.visible=false;rig.guestGlass.visible=true;}
         entry.mounted.userData.guestSeated=pose.seated;
         entry.mounted.userData.guestDrinking=drinking;entry.mounted.userData.guestEating=eating;entry.mounted.userData.guestCallingDog=calling;entry.mounted.userData.guestDogTreat=treating;
@@ -633,25 +634,28 @@ export class NeighborPeople {
     add(knife,softCube,0xbcc4c5,[.028,.11,.056],[0,-.13,.013]);
     add(turner,softCube,0x514b44,[.024,.15,.024],[0,-.06,0]);
     add(turner,softCube,0x9aa3a2,[.065,.07,.015],[0,-.155,0]);
-    board.visible=pan.visible=plate.visible=knife.visible=turner.visible=false;
-    return {root,spoon,food,board,pan,knife,turner,plate};
+    const beverage=new THREE.Group(),kettle=new THREE.Group();root.add(beverage);spoon.add(kettle);
+    for(const x of [-.08,.08]){add(beverage,drum,0xe9e3da,[.074,.095,.074],[x,.048,0]);add(beverage,drum,0x684326,[.060,.008,.060],[x,.098,0]);add(beverage,softCube,0xe9e3da,[.025,.045,.026],[x+.045,.055,0]);}
+    add(kettle,orb,0x87938c,[.12,.13,.115],[0,-.055,0]);add(kettle,softCube,0x454b48,[.045,.075,.035],[.058,-.026,0]);add(kettle,softCube,0x87938c,[.085,.025,.035],[-.07,-.018,.015]);
+    board.visible=pan.visible=plate.visible=knife.visible=turner.visible=beverage.visible=kettle.visible=false;
+    return {root,spoon,food,board,pan,knife,turner,plate,beverage,kettle};
   }
-  private poseGuestPrep(rig:NeighborRig,art:NonNullable<Entry['prep']>,t:number,customTarget?:THREE.Vector3,mode:DomesticPrepMode='mix'){
+  private poseGuestPrep(rig:NeighborRig,art:NonNullable<Entry['prep']>,t:number,customTarget?:THREE.Vector3,mode:DomesticPrepMode='mix',beverage?:'tea'|'coffee'){
     const parent=rig.root.parent!,target=customTarget?.clone()??new THREE.Vector3().copy(KITCHEN_WORK.tidy.target);
     const waist=new THREE.Vector3(0,rig.leftLeg.position.y-.061,0),lean=.28+.035*Math.sin(t*2.1);
     rig.torso.rotation.set(lean,0,0);rig.torso.position.copy(waist).sub(waist.clone().applyQuaternion(rig.torso.quaternion));rig.head.rotation.set(.16,0,.02*Math.sin(t));
     rig.root.updateWorldMatrix(true,true);
     art.root.position.copy(parent.worldToLocal(target.clone()));art.root.rotation.set(0,0,0);art.root.updateWorldMatrix(true,false);
     const mix=mode==='mix';
-    for(const child of art.root.children)child.visible=child===art.board?mode==='chop':child===art.pan?mode==='pan':child===art.plate?mode==='plate':mix;
-    for(const child of art.spoon.children)child.visible=child===art.knife?mode==='chop':child===art.turner?!mix&&mode!=='chop':mix;
+    for(const child of art.root.children)child.visible=beverage?child===art.beverage:child===art.beverage?false:child===art.board?mode==='chop':child===art.pan?mode==='pan':child===art.plate?mode==='plate':mix;
+    for(const child of art.spoon.children)child.visible=beverage?child===art.kettle:child===art.kettle?false:child===art.knife?mode==='chop':child===art.turner?!mix&&mode!=='chop':mix;
     const angle=t*3.4;
-    const local=mode==='chop'?new THREE.Vector3(.045*Math.sin(t*.8),.19+.035*(1+Math.sin(angle)),.01):
+    const local=beverage?new THREE.Vector3(.08*Math.sin(t*.7),.24+.025*Math.sin(t*1.6),.04):mode==='chop'?new THREE.Vector3(.045*Math.sin(t*.8),.19+.035*(1+Math.sin(angle)),.01):
       mode==='grill'?new THREE.Vector3(.09*Math.sin(t*1.6),.21+.035*Math.sin(angle),.06*Math.cos(t*1.6)):
       mode==='plate'?new THREE.Vector3(.085*Math.sin(t*1.4),.23,.04*Math.cos(angle)):
       new THREE.Vector3(.055*Math.sin(angle),.24,.055*Math.cos(angle));
     const goal=art.root.localToWorld(local);
-    art.spoon.position.copy(parent.worldToLocal(goal.clone()));art.spoon.rotation.set(.18*Math.cos(angle),0,.23*Math.sin(angle));art.spoon.updateWorldMatrix(true,false);
+    art.spoon.position.copy(parent.worldToLocal(goal.clone()));art.spoon.rotation.set(beverage?.35+.23*Math.sin(t*1.6):.18*Math.cos(angle),0,beverage?.65+.2*Math.sin(t*1.3):.23*Math.sin(angle));art.spoon.updateWorldMatrix(true,false);
     const solve=(arm:THREE.Bone,elbow:THREE.Bone,wrist:THREE.Object3D,goal:THREE.Vector3,world:THREE.Quaternion,side:number)=>{
       const local=arm.parent!.worldToLocal(goal.clone()).sub(arm.position),extent=local.length();
       const l1=elbow.position.length(),l2=wrist.position.length(),d=THREE.MathUtils.clamp(extent,Math.abs(l1-l2)+.003,l1+l2-.003);

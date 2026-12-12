@@ -1,6 +1,6 @@
 import {townCafeOrders,townSceneGuests} from '../shared/townLife137';
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
-import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt,residentialTv,residentialDomesticActivity} from '../shared/residentialLife134';
+import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt,residentialTv,residentialDomesticActivity,activeResidentialPreparation} from '../shared/residentialLife134';
 import {coffeehouseSeated,coffeehouseResidentSeat,coffeehouseGuestPose} from '../shared/coffeehouseService136';
 import {COFFEEHOUSE_SEAT_TOP,COFFEEHOUSE_TABLE_TOP,coffeehousePlatePoint} from '../shared/coffeehouseLayout136';
 import {coffeehouseItem,coffeehouseDessertMotion} from '../shared/coffeehouse136';
@@ -4491,13 +4491,13 @@ export class World {
         const override=this.cameraQA?Number(this.canvas.dataset.residentialOwnerMinute):NaN;
         const at=Number.isFinite(override)?override:this.neighborMinute;
         const pose=residentialOwnerPose(this.household,id,at);
-        const gathering=residentialGathering(this.household,id),tv=residentialTv(this.household,id,at),domestic=residentialDomesticActivity(this.household,id,at);
+        const gathering=residentialGathering(this.household,id),tv=residentialTv(this.household,id,at),domestic=residentialDomesticActivity(this.household,id,at),prep=activeResidentialPreparation(this.household,id,at);
         this.remote?.residentialArt?.setTelevision(tv?.program,tv?(at-tv.startedAt)/GAME_MINUTES_PER_REAL_SECOND:0);
         this.remote?.residentialArt?.setGrill(domestic?.kind==='cook'&&domestic.mode==='grill',domestic?.recipe==='grillVegetables');
-        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,station:tv?'sofa':undefined,media:tv?{role:tv.by,taskId:0,kind:'tv'}:undefined,drink:domestic?.kind!=='meal'&&gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
+        const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,station:tv?'sofa':undefined,media:tv?{role:tv.by,taskId:0,kind:'tv'}:undefined,drink:!prep&&domestic?.kind!=='meal'&&gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
         this.neighborBodies=this.neighbors.updateCourier(at,null);
-        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,domestic?{contact:id,prepTarget:domestic.kind==='cook'?new THREE.Vector3(domestic.target.x,domestic.target.y,domestic.target.z):undefined,dish:domestic.kind==='meal'?domestic.recipe:undefined,prepMode:domestic.kind==='cook'?domestic.mode:undefined}:undefined));
-        if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,domestic,tv:tv?.program??null,actors:this.neighbors.guestTelemetry(visits)});
+        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,domestic||prep?{contact:id,prepTarget:domestic?.kind==='cook'?new THREE.Vector3(domestic.target.x,domestic.target.y,domestic.target.z):undefined,dish:domestic?.kind==='meal'?domestic.recipe:undefined,prepMode:domestic?.kind==='cook'?domestic.mode:undefined,beverage:domestic?.kind==='cook'&&'beverage' in domestic?domestic.beverage:undefined,carrying:prep&&at>=prep.returnAt?(prep.item==='tea'||prep.item==='coffee'?'cup':'meal'):undefined}:undefined));
+        if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,domestic,preparation:prep??null,tv:tv?.program??null,actors:this.neighbors.guestTelemetry(visits)});
       }
       else if(this.place==='district'){
         this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit,'district');

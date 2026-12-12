@@ -94,3 +94,8 @@
 #app .friend-world-menu details>summary{cursor:pointer;min-height:36px;font-weight:650;}
 #app .friend-world-menu details[open]>button{display:block;width:100%;margin-top:5px;}
 #app .friend-world-menu>.action-button{width:100%;}
+
+#app .friend-residence-menu{display:grid;min-width:0;gap:6px;padding:4px;}
+#app .friend-residence-menu>small{font-size:12px;line-height:1.35;}
+#app .friend-residence-menu>.action-button{width:100%;}
+#app .friend-world-menu .contact-topics{display:grid;gap:5px;}

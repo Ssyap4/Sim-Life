@@ -358,22 +358,26 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     header.remove();tabs.remove();profile.remove();activeLoan?.remove();
     const localTown=!!townGreeting(s,id,role);
     const localVisit=localHome&&!!visit&&visit.phase==='visiting';
-    if(residentialHere||localTown)panel.insertBefore(presence,panel.firstChild);
+    if(localTown&&!residentialHere)panel.insertBefore(presence,panel.firstChild);
     if(localVisit){
      outingCard.remove();
      for(const n of [...meetingFold.querySelectorAll<HTMLElement>('[data-contact-loan],.contact-memory-card')])n.remove();
     }else{
      guestCard.remove();
      if(!localOuting)meetingFold.remove();
-     else{for(const n of [...meetingFold.children])if(n!==outingCard&&n.tagName!=='SUMMARY')n.remove();}
+     else{for(const n of [...meetingFold.children])if(n.tagName!=='SUMMARY'&&(n!==outingCard||outing?.contact!==id)&&(n instanceof HTMLElement&&n.dataset.localSecondary===undefined||secondary?.contact!==id))n.remove();}
     }
     if(!localVisit&&!localOuting&&!residentialHere&&!localTown&&!nearbyStory){
      panel.replaceChildren(el('p','Друг пока занят или ушёл. Подойди ближе, когда он остановится.','contact-subtitle'));
     }else{
-     if(meetingFold.isConnected){meetingFold.open=true;panel.insertBefore(meetingFold,panel.firstChild);}
-     if(localVisit||localOuting||residentialReady){panel.insertBefore(topicFold,panel.firstChild);}
+     if(meetingFold.parentElement===panel){if(!samePage)meetingFold.open=true;panel.insertBefore(meetingFold,panel.firstChild);}
+     if(localVisit||localOuting||residentialReady){if(residentialReady&&!samePage)topicFold.open=true;panel.insertBefore(topicFold,panel.firstChild);}
      else if(!nearbyStory){topicFold.remove();share.remove();workTopics.length&&[...panel.querySelectorAll('details')].find(d=>d.querySelector('[data-npc-work-topic]'))?.remove();}
      for(const n of panel.querySelectorAll('[data-contact-invitation],[data-incoming-contact],[data-contact-loan]'))n.remove();
+     for(const b of panel.querySelectorAll('button:disabled'))b.remove();
+     for(const d of [...panel.querySelectorAll('details')].reverse())if(!d.querySelector('button,select,.contact-bubble'))d.remove();
+     if(residentialHere&&!residentialReady){for(const n of [...panel.children])if(n!==history&&!n.querySelector('button:not(:disabled)'))n.remove();}
+     if(residentialHere&&residentialReady&&!samePage)topicFold.open=true;
     }
    }
    const personalPlaces=SOCIAL_PLAN_PLACES.filter(place=>socialPlanContact(role,id,place));

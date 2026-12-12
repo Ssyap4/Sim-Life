@@ -72,7 +72,8 @@ test('residential seat sessions reserve, authenticate arrival, enable seated dia
   const money=state.money,energy=state.characters.vlad.energy=30;
   sessions.social('vlad',sockets.alina,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
   sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'beer'});assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);
-  sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});const drink=packets.filter(p=>p.type==='resort_rest_drink').at(-1);assert.ok(drink?.type==='resort_rest_drink'&&drink.remainingMs===50000);
+  sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'coffee'});const prep=state.world.residentialGatherings!.kuzya!.preparation;assert.ok(prep);assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);assert.equal(state.characters.vlad.energy,energy);
+  const prepare=[...timers.values()].at(-1)!;state.clock=clockAt(prep.serveAt);now+=60000;prepare();const drink=packets.filter(p=>p.type==='resort_rest_drink').at(-1);assert.ok(drink?.type==='resort_rest_drink'&&drink.remainingMs===50000);
   const drinkTimer=[...timers.values()].at(-1)!;sessions.social('vlad',sockets.vlad,{type:'resort_rest_drink',taskId:started.taskId,drink:'tea'});assert.equal([...timers.values()].at(-1),drinkTimer);
   now+=50000;drinkTimer();assert.equal(state.money,money);assert.equal(state.characters.vlad.energy,energy+8);assert.equal(state.characters.vlad.pose,'sit');
   sessions.social('vlad',sockets.vlad,{type:'social_finish',taskId:started.taskId});assert.equal(state.characters.vlad.pose,'idle');assert.equal(sessions.residentialSeated('vlad'),false);assert.equal(sessions.residentialSeated('alina'),true);assert.equal(state.characters.alina.pose,'sit');
