@@ -1,3 +1,8 @@
+# Installed release 142+143 — 2026-12-12
+
+Main and live are 7fc7f7398e660afa35bdce5434deddbb12ff3c7b; owner approved; both stages installed. Automatic artifact handoff via GitHub connector and Remote Desktop Commander succeeded without user download. See docs/RELEASE_DELIVERY.md for exact verified procedure and evidence. Release CI 49003882741 green; 29/29 and 6/6, prior full regression one failure fixed via targeted rerun. Preflight/backup and state/access hash equality verified, 210 public files and private media preserved, HTTP checks passed, watchdog resumed. Phone FPS and live gameplay smoke test not measured. This documentation-only follow-up does not alter main/live release SHA.
+
+---
 # Этап 143 · Прогулки с Верделлом по району
 
 - Релизная регрессия 49003021890: 2238/2240 прошли, 1 ожидаемый skip, 1 ошибка бюджета мешей зоомагазина (10 вместо <=3). Исправление только статической витрины: плоский батч с исходными цветами/формами, не меняет поводки в руках. Лимит сохранён. Профильный повтор и упаковка нужны. Проверка загрузки/сохранения на локальных копиях 84804de0 успешна, оригиналы не затронуты.

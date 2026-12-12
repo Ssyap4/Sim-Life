@@ -20,6 +20,7 @@ Read this file and [HANDOFF_LATEST.md](HANDOFF_LATEST.md) at the start of EVERY 
 - Keep authoritative game logic on server; client visual motion cannot grant rewards. Preserve co-op consent, cancellation, route safety, save compatibility and existing purchases. Both pets are pass-through for human movement in stage 133; maintain static geometry and pet-to-pet clearance. Do not add grinding or indiscriminate new mechanics.
 
 ## Production and data
+- Automatic cloud release delivery restored 2026-12-12: use the GitHub connector sealed artifact's fresh supported HTTPS handoff URL in Remote Desktop Commander Invoke-WebRequest directly to isolated ALINA-PC staging; verify outer and inner SHA-256 before deployment. Never persist URLs or extract credentials. If app blocks a call, use documented review_device_call, not retries or circumvention. See docs/RELEASE_DELIVERY.md. No manual download as default.
 - Current app 1.0.1; stage numbers (132,133...) are development stages, NOT app versions. Main and live stay separate from feature work.
 - Production D:/Sim-Life-074-admission; Node loopback 3194, Caddy 3195, existing protected Tuna HTTPS. Main checkout D:/Sim-Life. Do not use legacy port3111 or outdated deployment/reset scripts.
 - Real household is in use. NEVER reset/delete/overwrite production saves, auth, trusted devices or private media for an update. Old instructions to reset every release are invalid. Only explicitly requested in-game reset may create a new household.

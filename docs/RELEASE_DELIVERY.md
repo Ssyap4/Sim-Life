@@ -1,0 +1,12 @@
+# Release delivery — stages 142 and 143, 2026-12-12
+
+Owner approved both stages. Installed and pushed main at 7fc7f7398e660afa35bdce5434deddbb12ff3c7b. Release workflow 49003882741 succeeded; 29/29 focused tests, 6/6 release bundle tests, both supermarket clients, and petshop browser scenario. Full regression 49003021890: 2238 passed, one intentional skip, one shop batching failure subsequently fixed and verified. Do not claim a fresh full 2240-test pass. Physical phone FPS remains unmeasured.
+
+Working automatic delivery (no manual download):
+1. Get the exact sealed artifact ID and successful workflow SHA from GitHub Actions. Use GitHub connector download_workflow_artifact to obtain its supported temporary HTTPS file handoff URL.
+2. On ALINA-PC, use Remote Desktop Commander start_process with Invoke-WebRequest -UseBasicParsing -Uri <fresh connector handoff URL> -OutFile <new isolated staging archive>. Do not print or store the URL in Git, scripts or notes; do not extract credentials. If the app blocks the operation, use its documented review_device_call with the exact call and error; never retry a blocked call or bypass the review.
+3. Check SHA-256 of outer ZIP against artifact digest, extract only public.zip and public.sha256, verify expected inner digest and sealed build SHA. Keep original approved archive unchanged.
+4. Verify exact old/new source SHAs, no active clients, no pending reset, unchanged preflight save/access copies, no dependency change, and backup before switch. Use the reviewed deployment procedure; do not build or run heavy tests on ALINA-PC. Preserve existing private media and trusted devices.
+5. Verify live SHA, HTTPS entry 200, protected paths 401, unchanged save/access hashes, watchdog resumed. Fast-forward main and verify remote main matches live. Stop on any failed gate.
+
+Successful run: outer artifact 16629112322; outer SHA256 b50a0a91d4064e457fcd8496fa174371b23366cca4c684b85e02c060c322c720; inner SHA256 07a3b9c1bc0c3f4345339aaaf0a6437b72dfc64ac10da6ecac44534e3f52a120. 210 public files, 12 tracks, 6 clips, 1 APK verified. Rollback: rollback-3d174e0f-before-7fc7f739-20261212-204036. Local deployment script deploy-approved-7fc7f739.ps1. Preflight: preflight-7fc7f739-20261212-203416. Both main and live verified at exact release SHA.
