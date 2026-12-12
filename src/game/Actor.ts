@@ -1406,7 +1406,8 @@ export class Actor {
     this.restTime=resting?this.restTime+dt:0;
     const rest=resting?sleepPosture(this.id,this.restTime,reclining):null;
     if(rest&&this.activity==='bedPhone144'){
-      rest.roll=0;rest.headYaw=0;rest.headRoll=0;rest.headPitch=.18;rest.chestPitch=.035;
+      rest.roll=0;rest.lift=.045;rest.headYaw=0;rest.headRoll=0;rest.headPitch=.18;rest.chestPitch=.035;
+      for(const leg of rest.legs)Object.assign(leg,{x:-.045,y:0,z:0,bend:.10,end:0});
       for(const arm of rest.arms)Object.assign(arm,{x:-.20,y:0,z:0,bend:-.70,end:0});
     }
     if(rest&&(this.activity==='spaMassage'||this.activity==='spaRecline')){rest.roll=0;rest.lift=0;rest.headYaw=this.activity==='spaMassage'?.34:.08;rest.headRoll=0;rest.headPitch=0;rest.chestPitch=0;for(const arm of rest.arms)Object.assign(arm,{x:-.10,y:0,z:0,bend:-.20,end:0});for(const leg of rest.legs)Object.assign(leg,{x:0,y:0,z:0,bend:.06,end:0});}

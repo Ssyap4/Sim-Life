@@ -46,7 +46,7 @@ try{
  await open();const menu=p.locator('[data-guest-group-serving]');await menu.locator('summary').click();await menu.locator('[data-group-serving-contact=alinaMom]').first().selectOption('meal:toast');await menu.locator('[data-group-serving-contact=alisa]').first().selectOption('meal:omelette');
  await shot('group-food-picker');await menu.locator('[data-group-serve=food]').click();
  await wait(()=>files.load().guestVisits.items.every(v=>v.meal),'both meals committed');assert.equal(files.load().meals.toast,0);assert.equal(files.load().meals.omelette,0);assert.equal(files.load().dirtyDishes.table,2);
- await p.locator('[data-phone-close]').click();await p.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]');return a.length===2&&a.every(g=>g.eating&&g.plateVisible&&g.dish===(g.contact==='alinaMom'?'toast':'omelette'));},undefined,{timeout:30000});await captureTable('both-guests-eating');
+ await p.locator('[data-phone-close]').click();await p.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.guestQA||'[]');return a.length===2&&a.every(g=>g.eating&&g.plateVisible&&Math.abs(g.tablePlateY-.874)<.005&&g.dish===(g.contact==='alinaMom'?'toast':'omelette'));},undefined,{timeout:30000});await captureTable('both-guests-eating');
  // Keep the session seated and advance the real game clock only.
  const mealEnd=Math.max(...files.load().guestVisits.items.map(v=>v.meal.until))+1;
  while(gameMinutes(files.load().clock)<mealEnd){const before=gameMinutes(files.load().clock);now+=Math.min(8,mealEnd-before)*2000;await wait(()=>gameMinutes(files.load().clock)>before,'meal clock step');}

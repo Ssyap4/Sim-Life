@@ -10,12 +10,12 @@ import type {Actor} from './Actor';
 import type {GuestGreetingRun} from '../shared/guestGreeting128';
 import type {badmintonPlayer} from '../shared/badminton';
 import {CAFE_MENU,type CafeItem} from '../shared/locations';
-import {selectIndoorDish,type ServedDish} from './MealArt';
+import {ceramicPlate,selectIndoorDish,type ServedDish} from './MealArt';
 import {HOME_DRINK_COLORS,type RecipeId} from '../shared/food';
 import type {DomesticPrepMode} from '../shared/npcDomestic135';
 import {LoungeHose} from './LoungeHose';
 import {LoungeSmoke,hookahPhase} from './LoungeSmoke';
-import {KITCHEN_WORK,LOUNGE_HOOKAH,HOME_PLACEMENTS} from '../shared/home';
+import {DINING_TOP,KITCHEN_WORK,LOUNGE_HOOKAH,HOME_PLACEMENTS} from '../shared/home';
 import {softCube,drum,orb,finish,batchRigidParts} from './ArtKit';
 import {buildGamepad,CONTROLLER_GRIP} from './GamepadArt';
 import {CONSOLE_GAMES,type ConsoleSku} from '../shared/consoleCatalog';
@@ -49,7 +49,7 @@ export function guestAsset(id:CloseContactId):string {
   return id==='alinaMom'?neighborAsset(APPROVED_MOM_RIG):new URL(`../assets/close-contacts/${id}.glb`,import.meta.url).href;
 }
 
-interface Entry {venueHeld?:THREE.Group;cue?:THREE.Group;racket?:THREE.Group;hookah?:{handle:THREE.Group;hose:LoungeHose;smoke:LoungeSmoke};prep?:{root:THREE.Group;spoon:THREE.Group;food:THREE.Mesh;board:THREE.Group;pan:THREE.Group;knife:THREE.Group;turner:THREE.Group;plate:THREE.Group;beverage:THREE.Group;kettle:THREE.Group};pads?:Partial<Record<ConsoleSku,THREE.Group>>;dice?:ReturnType<typeof createGuestDiceArt>;model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
+interface Entry {diningPlate144?:THREE.Group;venueHeld?:THREE.Group;cue?:THREE.Group;racket?:THREE.Group;hookah?:{handle:THREE.Group;hose:LoungeHose;smoke:LoungeSmoke};prep?:{root:THREE.Group;spoon:THREE.Group;food:THREE.Mesh;board:THREE.Group;pan:THREE.Group;knife:THREE.Group;turner:THREE.Group;plate:THREE.Group;beverage:THREE.Group;kettle:THREE.Group};pads?:Partial<Record<ConsoleSku,THREE.Group>>;dice?:ReturnType<typeof createGuestDiceArt>;model:NeighborRig|null; mounted:THREE.Group; loading:boolean; failed:boolean; stamp:number; seen:number}
 
 function setFade(rig:NeighborRig,alpha:number):void {
   const transparent=alpha<.995;
@@ -264,6 +264,23 @@ export class NeighborPeople {
           paintNeighborExpression(rig.face,0,THREE.MathUtils.clamp(.18+vr.smile,0,.78));
         }
         const carriedMeal=domestic?.contact===visit.contact&&domestic.carrying==='meal'&&pose.moving;const servedDish=homeDish??(carriedMeal?domestic?.carryDish:undefined)??cafeItem??(guestEating(visit,gameMinute)?visit.meal!.item as ServedDish:undefined)??('meal' in pose?pose.meal as ServedDish|undefined:undefined);entry.mounted.userData.guestDish=eating&&servedDish?servedDish:null;if((eating||carriedMeal)&&servedDish){let dish=rig.guestPlate.getObjectByName('cafeGuestDish') as THREE.Group|undefined;if(!dish){dish=new THREE.Group();dish.name='cafeGuestDish';dish.position.y=.035;rig.guestPlate.add(dish);}for(const child of rig.guestPlate.children)child.visible=child===dish||child===rig.guestPlate.children[0];if(dish.userData.item!==servedDish){selectIndoorDish(dish,servedDish);dish.userData.item=servedDish;}dish.scale.setScalar(homeDish||carriedMeal ? .82 : .52);}else for(const child of rig.guestPlate.children)child.visible=child.name!=='cafeGuestDish';
+        // At the household dining table the serving is on the tabletop,
+        // never balanced on a wrist below the furniture. Other venues retain
+        // their existing held plate animation and props.
+        const tableDish=guestStation(visit)==='table'&&eating&&guestEating(visit,gameMinute)?servedDish:undefined;
+        if(entry.diningPlate144)entry.diningPlate144.visible=false;
+        if(tableDish){
+          let serving=entry.diningPlate144;
+          if(!serving){serving=new THREE.Group();serving.name='Guest dining serving 144';const ceramic=ceramicPlate();ceramic.scale.setScalar(.76);serving.add(ceramic);const contents=new THREE.Group();contents.name='Guest dining contents';contents.scale.setScalar(.76);serving.add(contents);entry.mounted.add(serving);entry.diningPlate144=serving;}
+          serving.position.set(0,DINING_TOP+.014,.49);serving.rotation.set(0,0,0);serving.visible=true;
+          const contents=serving.getObjectByName('Guest dining contents') as THREE.Group;
+          if(contents.userData.item!==tableDish){selectIndoorDish(contents,tableDish);contents.userData.item=tableDish;}
+          rig.guestPlate.visible=false;
+          const bite=THREE.MathUtils.smoothstep(.5+.5*Math.sin(gameMinute/GAME_MINUTES_PER_REAL_SECOND*.85+i),.25,.85);
+          const goal=serving.localToWorld(new THREE.Vector3(.11,.14,-.045));
+          const mouth=rig.head.localToWorld(new THREE.Vector3(.04,-.11,.16));goal.lerp(mouth,bite);
+          this.poseGuestHockey(rig,goal,undefined,.10);
+        }
         if('basket' in pose&&pose.basket===true)rig.basket.visible=true;
         const pastry='pastry' in pose?pose.pastry:undefined;
         let pastryProp=rig.guestPlate.getObjectByName('townCoffeehousePastry');
@@ -344,7 +361,7 @@ export class NeighborPeople {
     return {target,eye};
   }
   guestTelemetry(visits:readonly GuestVisit[]){
-    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,venueReaction:e?.mounted.userData.venueReaction132??null,racket:e?.mounted.userData.guestRacket===true,racketGap:e?.mounted.userData.guestRacketGap,racketHit:e?.mounted.userData.guestRacketHit,hockey:e?.mounted.userData.guestHockey===true,hockeyGap:e?.mounted.userData.guestHockeyGap,cue:e?.mounted.userData.guestCue===true,cueGap:e?.mounted.userData.guestCueGap,cueGrip:e?.cue?.visible?e.cue.userData.gripQA:undefined,arena:e?.mounted.userData.guestArena,arenaGap:e?.mounted.userData.guestArenaGap,arenaReach:e?.mounted.userData.guestArenaReach===true,swing:e?.mounted.userData.guestSwing===true,swingAngle:e?.mounted.rotation.x??0,asset:v.contact==='alinaMom'?'approved-mom':'individual',hookah:e?.mounted.userData.guestHookah===true,hookahGap:e?.mounted.userData.guestHookahGap,preparing:e?.mounted.userData.guestPreparing===true,prepMode:e?.mounted.userData.guestPrepMode,prepGap:e?.mounted.userData.guestPrepGap,watching:e?.mounted.userData.guestWatching===true,playing:e?.mounted.userData.guestPlaying===true,padGap:e?.mounted.userData.guestPadGap,sleeping:e?.mounted.userData.guestSleeping??0,diceVisible:e?.dice?.root.visible===true,diceRolling:e?.mounted.userData.guestDiceRolling===true,callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,pelvisDrop:e?.model?-e.model.root.position.y:undefined,elbowFlex:e?.model?[Math.abs(e.model.leftElbow.rotation.x),Math.abs(e.model.rightElbow.rotation.x)]:undefined,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible&&!!this.group.parent,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,dish:e?.model?.guestPlate.visible&&e.model.guestPlate.getObjectByName('cafeGuestDish')?.visible?e.model.guestPlate.getObjectByName('cafeGuestDish')?.userData.item??null:null,drinkItem:e?.mounted.userData.guestDrinkItem??null,plateVisible:e?.model?.guestPlate.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
+    return visits.map(v=>{const e=this.guestEntries.get(v.contact);return {contact:v.contact,venueReaction:e?.mounted.userData.venueReaction132??null,racket:e?.mounted.userData.guestRacket===true,racketGap:e?.mounted.userData.guestRacketGap,racketHit:e?.mounted.userData.guestRacketHit,hockey:e?.mounted.userData.guestHockey===true,hockeyGap:e?.mounted.userData.guestHockeyGap,cue:e?.mounted.userData.guestCue===true,cueGap:e?.mounted.userData.guestCueGap,cueGrip:e?.cue?.visible?e.cue.userData.gripQA:undefined,arena:e?.mounted.userData.guestArena,arenaGap:e?.mounted.userData.guestArenaGap,arenaReach:e?.mounted.userData.guestArenaReach===true,swing:e?.mounted.userData.guestSwing===true,swingAngle:e?.mounted.rotation.x??0,asset:v.contact==='alinaMom'?'approved-mom':'individual',hookah:e?.mounted.userData.guestHookah===true,hookahGap:e?.mounted.userData.guestHookahGap,preparing:e?.mounted.userData.guestPreparing===true,prepMode:e?.mounted.userData.guestPrepMode,prepGap:e?.mounted.userData.guestPrepGap,watching:e?.mounted.userData.guestWatching===true,playing:e?.mounted.userData.guestPlaying===true,padGap:e?.mounted.userData.guestPadGap,sleeping:e?.mounted.userData.guestSleeping??0,diceVisible:e?.dice?.root.visible===true,diceRolling:e?.mounted.userData.guestDiceRolling===true,callingDog:e?.mounted.userData.guestCallingDog===true,treatingDog:e?.mounted.userData.guestDogTreat===true,dogCare:e?.mounted.userData.guestCare,handGap:e?.mounted.userData.guestHandGap,careWeight:e?.mounted.userData.careWeight,lean:e?.model?.torso.rotation.x,pelvisDrop:e?.model?-e.model.root.position.y:undefined,elbowFlex:e?.model?[Math.abs(e.model.leftElbow.rotation.x),Math.abs(e.model.rightElbow.rotation.x)]:undefined,footHeights:e?.model?[e.model.leftFoot.getWorldPosition(new THREE.Vector3()).y,e.model.rightFoot.getWorldPosition(new THREE.Vector3()).y]:undefined,brushVisible:e?.model?.guestBrush.visible===true,bathingDog:e?.mounted.userData.guestBathing===true,feedingDog:e?.mounted.userData.guestFeeding===true,scoopVisible:e?.model?.guestFeedScoop.visible===true,phase:v.phase,loaded:!!e?.model,visible:!!e?.model&&e.mounted.visible&&this.group.visible&&!!this.group.parent,position:e?.mounted.position.toArray()??[0,0,0],seated:e?.mounted.userData.guestSeated??0,drinking:e?.mounted.userData.guestDrinking===true,cupVisible:e?.model?.cup.visible===true,glassVisible:e?.model?.guestGlass.visible===true,eating:e?.mounted.userData.guestEating===true,dish:e?.diningPlate144?.visible?e.diningPlate144.getObjectByName('Guest dining contents')?.userData.item??null:e?.model?.guestPlate.visible&&e.model.guestPlate.getObjectByName('cafeGuestDish')?.visible?e.model.guestPlate.getObjectByName('cafeGuestDish')?.userData.item??null:null,tablePlateY:e?.diningPlate144?.visible?e.diningPlate144.getWorldPosition(new THREE.Vector3()).y:null,drinkItem:e?.mounted.userData.guestDrinkItem??null,plateVisible:e?.model?.guestPlate.visible===true||e?.diningPlate144?.visible===true,hip:e?.model?e.model.leftLeg.getWorldPosition(new THREE.Vector3()).toArray():null};});
   }
 
   /** Tap targets use the live animated rig, not its scheduled destination. */
@@ -366,6 +383,7 @@ export class NeighborPeople {
 
   private dispose(entry:Entry):void {
     const model=entry.model;
+    entry.diningPlate144?.removeFromParent();entry.diningPlate144=undefined;
     // Only dispose per-guest allocations; ArtKit geometry and cached finishes are shared.
     if(entry.racket){entry.racket.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});entry.racket.removeFromParent();entry.racket=undefined;}
     if(entry.hookah){const {handle,hose,smoke}=entry.hookah;handle.traverse(o=>{if(o instanceof THREE.Mesh)o.geometry.dispose();});hose.geometry.dispose();hose.material.dispose();smoke.traverse(o=>{if(o instanceof THREE.Sprite)o.material.dispose();});handle.removeFromParent();hose.removeFromParent();smoke.removeFromParent();entry.hookah=undefined;}

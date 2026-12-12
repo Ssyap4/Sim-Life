@@ -1693,7 +1693,7 @@ export class World {
           this.startPoolMotion(role,command.action,home);return;
         }
         if(command.type==='act'&&command.actionId==='bedPhone144'){
-          actor.setFurniturePose('idle',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw);actor.playDomesticActivity('bedPhone144');return;
+          actor.setFurniturePose('idle',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw);actor.snapFurnitureOffset();actor.playDomesticActivity('bedPhone144');return;
         }
         if(home.furnitureSeat){
           actor.setFurniturePose('sit',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw);

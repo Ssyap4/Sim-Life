@@ -44,3 +44,6 @@ At inspection ca01df40 passed typecheck, focused tests, build and the bed phone/
 
 ## Fifteenth candidate — release safety regression checks
 425b1e3d: 130/130 focused tests, TypeScript and build all passed. Independent visual jobs running. Added coverage for migrating a legacy walking or departing guest with and without greenhouse, preserving real state and safe route, and a guard against relocating guests while greeting/beauty completion records are still active in save state (or overnight is reserved). No new gameplay or placement changes. New tests and full visual captures pending. No live release.
+
+## Sixteenth candidate — real visual review corrections
+Downloaded and inspected actual 425b1e3d artifacts. Greenhouse/bed phone/dinner browser scenarios passed, but the phone screenshot clipped the actor and guest plates were held beneath the table. At household table only, render the actual selected serving at the tabletop guest place setting, hide the wrist duplicate, reuse cached ceramic/dish art, animate the fork hand toward food and mouth; assert world height and visible dish. Bed phone: snap to actual mattress anchor, neutral legs, small lift for supine contact, require measured body height and use full-width bedroom camera. Clean greenhouse overview captures. New visual review required; no main release.

@@ -45,7 +45,7 @@ try{
   metrics[name]=await page.locator('#game-canvas').evaluate(el=>{const r=JSON.parse(el.dataset.resourceReport||'{}');return {calls:r.calls,triangles:r.triangles,geometries:r.geometries,textures:r.textures,buffer:r.buffer};});
  };
  page=await login('vlad','home');
- await page.setViewportSize({width:1000,height:740});await view('wallView','home-swing-greenhouse');await shot('00-swing-and-installed-greenhouse');await page.setViewportSize({width:390,height:844});
+ await page.setViewportSize({width:1000,height:740});await view('wallView','home-swing-greenhouse');const hide=await page.addStyleTag({content:'#game-canvas ~ * {visibility:hidden!important}'});try{await shot('00-swing-and-installed-greenhouse');}finally{await hide.evaluate(el=>el.remove());}await page.setViewportSize({width:390,height:844});
  await view('wallView','garden-inside');await shot('01-greenhouse-inside');
  await view('wallView','garden-exterior');await shot('02-greenhouse-exterior');
  await view('wallView','garden-water');
