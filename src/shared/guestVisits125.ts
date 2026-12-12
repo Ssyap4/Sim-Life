@@ -455,18 +455,28 @@ export function migrateLegacyPergolaVisits(s:GameState):boolean{
   const station=guestStation(v),target=guestMeetingPoint(v.slot,station);
   const oldPose=guestPose(v,at);
   const obs=blocks(s);
-  const route=(from:FloorPoint,to:FloorPoint)=>{
-   const clear=nearestClearPoint(from,obs,HOME_FLOOR);
-   const r=clear&&routeTo(s,clear,to);
-   if(!r)throw Error('Cannot safely relocate legacy guest '+v.contact);
-   return r;
+  const route=(from:FloorPoint,to:FloorPoint,recover=false)=>{
+   const origin={x:from.x,z:from.z},clear=nearestClearPoint(origin,obs,HOME_FLOOR);
+   const direct=clear&&routeTo(s,clear,to);
+   if(direct)return direct;
+   if(recover){
+    // A previous route may pass through the new pergola or a newly
+    // isolated pocket. Resume from its nearest reachable clear waypoint,
+    // never discard the guest or retry the old obstructed segment.
+    const candidates=[v.route.from,...v.route.path,HOME_PERGOLA_ENTRY,HOME_GATE_INSIDE]
+     .map(p=>({x:p.x,z:p.z}))
+     .filter(p=>pointIsClear(p,obs,HOME_FLOOR)&&!same(p,to))
+     .sort((a,b)=>Math.hypot(a.x-origin.x,a.z-origin.z)-Math.hypot(b.x-origin.x,b.z-origin.z));
+    for(const p of candidates){const r=routeTo(s,p,to);if(r)return r;}
+   }
+   throw Error('Cannot safely relocate legacy guest '+v.contact);
   };
   if(v.phase==='leaving'){
-   v.route=route(oldPose??v.route.from,HOME_GATE_INSIDE);
+   v.route=route(oldPose??v.route.from,HOME_GATE_INSIDE,true);
    v.startAt=at;v.arriveAt=at+duration(v.route);v.endAt=v.arriveAt;
   }else if(v.phase==='expected'||v.phase==='walking'){
    const start=v.phase==='expected'?HOME_GATE_INSIDE:oldPose??v.route.from;
-   v.route=route(start,target);
+   v.route=route(start,target,v.phase==='walking');
    v.startAt=v.phase==='expected'?Math.max(at,v.startAt):at;
    v.arriveAt=v.startAt+duration(v.route);
    v.endAt=Math.max(v.endAt,v.arriveAt+1);
