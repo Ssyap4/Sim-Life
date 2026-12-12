@@ -188,8 +188,8 @@ test('Table has limited portions, fridge overflow rejects without consuming the 
   const start=initialState();
   start.money=100000;
   start.pantry.eggs=0;
-  // Eighteen prepared servings occupy the whole empty fridge.
-  start.meals.omelette=18;
+  // Prepared servings occupy the whole empty fridge at the current capacity.
+  start.meals.omelette=FRIDGE_CAPACITY/READY_FOOD_SLOTS;
   const queued=successful(applyWorld(start,'vlad',{type:'delivery_order',sequence:0,
     lines:[{id:'takeout:pizzaCheese',quantity:1}]}));
   const ready=receive(moveClock(queued,20),'alina');

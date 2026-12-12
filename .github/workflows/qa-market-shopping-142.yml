@@ -18,7 +18,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Affected gameplay and network tests
-        run: node --import tsx --test server/tests/market-shopping-142.test.ts server/tests/market.test.ts server/tests/market-106.test.ts server/tests/market-network.test.ts server/tests/location-network.test.ts server/tests/locations.test.ts server/tests/economy-plus.test.ts server/tests/readyFood.test.ts server/tests/home-media-pets-024.test.ts server/tests/garden.test.ts server/tests/storage.test.ts server/tests/pet-shop-109.test.ts
+        run: node --import tsx --test server/tests/market-shopping-142.test.ts server/tests/locations.test.ts server/tests/readyFood.test.ts server/tests/home-media-pets-024.test.ts
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium

@@ -39,7 +39,7 @@ test('new chore denies empty table and full fridge rather than faking rewards',(
   if(!none.ok)assert.match(none.reason,/нет свежих/i);
   const full=stocked(2);
   // Overfill via existing, physically stored stock so another portion will not fit.
-  full.pantry.chicken=200;
+  full.pantry.milk=FRIDGE_CAPACITY;
   assert.ok(storageUsage(full).fridge>=FRIDGE_CAPACITY);
   const denied=applyAction(full,'vlad','kitchenLeftovers');
   assert.equal(denied.ok,false);

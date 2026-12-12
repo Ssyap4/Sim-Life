@@ -1,5 +1,5 @@
 # Stage 142 — supermarket and storage (development candidate)
-Base 3d174e0f, branch feat/market-shopping-142. Owner reports large cart checkout failure and missing carrier selection. Initial implementation and focused QA workflow; actual checks and visual inspection not yet completed. Main/live untouched. See docs/stages/142-market-shopping.md.
+Base 3d174e0f, branch feat/market-shopping-142. Owner reports large cart checkout failure and missing carrier selection. Initial implementation and focused QA workflow; First CI 48990516356: TypeScript passed, 88/91 tests passed, all new market tests passed. Three stale full-fridge fixtures corrected; targeted rerun and visual inspection pending. Main/live untouched. See docs/stages/142-market-shopping.md.
 
 # Этап 141 — встречи друзей
 
