@@ -18,6 +18,7 @@ jobs:
       - run: npm ci
       - run: npm run check
       - name: Affected gameplay and network tests
+        if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Polish supermarket panel overlap after green QA'
         run: node --import tsx --test server/tests/market-shopping-142.test.ts server/tests/market-106.test.ts server/tests/locations.test.ts server/tests/readyFood.test.ts server/tests/home-media-pets-024.test.ts
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2

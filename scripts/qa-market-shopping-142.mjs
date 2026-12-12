@@ -64,6 +64,7 @@ try{
    await panel.getByText(new RegExp('1/'+max+' уп.')).first().waitFor();
    assert.match(await panel.locator('.market-106-overview').innerText(),/Холодильник:.*48/);
    assert.match(await panel.locator('.market-106-overview').innerText(),/Полки:.*42/);
+   assert.equal(await p.locator('#thought-dock').evaluate(e=>getComputedStyle(e).visibility),'hidden','shop header must not be covered by wishes');
    await shot('03-product-and-storage');
    await panel.getByRole('button',{name:'Самообслуживание',exact:true}).tap();
    await p.locator('#location-panel[data-station=self-checkout]:not([hidden])').waitFor();await view('fixture');await shot('04-checkout');

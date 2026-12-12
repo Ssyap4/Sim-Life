@@ -1738,6 +1738,8 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .market-106-options .world-stepper strong{min-width:1.2em;text-align:center}
 #app .market-106-options .market-106-pay{min-height:48px;text-align:center;font-size:15px}
 #app .location-panel:has(.market-106-options){max-height:min(65dvh,545px)}
+/* Keep the wish chip from covering the shop header on 320px screens. */
+#app:has(#location-panel:not([hidden]) .market-106-options) .thought-dock{visibility:hidden;pointer-events:none}
 
 /* Impulse 107: compact model cards and server-confirmed checkout. */
 #app .world-station-options.impulse-options{grid-template-columns:minmax(0,1fr);gap:7px}
