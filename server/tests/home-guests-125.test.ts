@@ -69,9 +69,9 @@ test('garden stroll follows both lanes from the eastern path to the pergola',()=
  }
 });
 test('pergola roof slats cut away only for an obstructed close view',()=>{
- const target={x:0,y:.8,z:-10.25};
- assert.equal(pergolaRoofVisible({x:0,y:8,z:-10.25},target),false);
- assert.equal(pergolaRoofVisible({x:4,y:2.1,z:-10.25},target),true);
+ const target={x:HOME_PERGOLA.x,y:.8,z:HOME_PERGOLA.z};
+ assert.equal(pergolaRoofVisible({...target,y:8},target),false);
+ assert.equal(pergolaRoofVisible({...target,x:target.x+4,y:2.1},target),true);
  assert.equal(pergolaRoofVisible({x:25,y:43,z:47},{x:3.25,y:.25,z:1.35}),true);
  assert.equal(pergolaRoofVisible({x:0,y:5,z:-10.25},{x:2.39,y:.65,z:-2.22}),true);
  const scene=new THREE.Scene(),yard=buildYard(scene);

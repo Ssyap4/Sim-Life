@@ -14,7 +14,7 @@ import {applyContactExchange,contactHistory,validContactMailbox,VISIT_TOPICS} fr
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyGuestVisit,advanceGuestVisits,guestPose,guestVisualPose,guestSeat,guestVisits,guestMeetingPoint,validGuestVisits,initialGuestVisits} from '../../src/shared/guestVisits125';
 import {HOME_GATE_INSIDE} from '../../src/shared/district';
-import {HOME_FLOOR,HOUSE,HOME_PERGOLA_SEATS,isOutdoorHomePoint} from '../../src/shared/home';
+import {HOME_FLOOR,HOUSE,HOME_PERGOLA_ENTRY,HOME_PERGOLA_SEATS,isOutdoorHomePoint} from '../../src/shared/home';
 import {pointIsClear,segmentIsClear} from '../../src/game/navigation';
 import {placeObstacles} from '../../src/shared/locations';
 import {openServerFiles} from '../storage';
@@ -32,7 +32,7 @@ test('two actual distinct guest approaches, exterior routes, and shared capacity
  const obs=placeObstacles('home',s.furnishing,undefined,installed);
  for(const v of items){
  assert.deepEqual(v.route.from,HOME_GATE_INSIDE);assert.deepEqual(v.route.path.at(-1),guestMeetingPoint(v.slot));assert.equal(guestPose(v,v.startAt-1),null);
- assert.ok(v.route.path.some(p=>p.x===19.1&&p.z===-10.25));
+ assert.ok(v.route.path.some(p=>p.x===HOME_PERGOLA_ENTRY.x&&p.z===HOME_PERGOLA_ENTRY.z));
  let prev=v.route.from;
  for(const p of v.route.path){assert.ok(segmentIsClear(prev,p,obs,HOME_FLOOR));const mid={x:(p.x+prev.x)/2,z:(p.z+prev.z)/2};assert.ok(!(mid.x>HOUSE.minX&&mid.x<HOUSE.maxX&&mid.z>HOUSE.minZ&&mid.z<HOUSE.maxZ),'Guest route crosses private home');prev=p;}
  }

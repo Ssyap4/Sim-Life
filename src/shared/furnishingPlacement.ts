@@ -9,7 +9,7 @@ import { furnitureUseLocation } from './furnitureUse';
 import { FURNITURE_BY_ID, furnitureFootprint,
   type PlacedFurniture } from './furniture';
 import { HOME_FLOOR, HOME_YARD, HOUSE, HOUSE_WING, HOME_DOORS, HOUSE_ENTRY,
-  HOME_WALLS, HOME_FURNITURE, HOME_DECOR, HOME_STRUCTURE_OBSTACLES, KITCHEN_WORK, homeSeat, homeGuestSeats, HOME_PERGOLA_SEATS } from './home';
+  HOME_WALLS, HOME_FURNITURE, HOME_DECOR, HOME_STRUCTURE_OBSTACLES, KITCHEN_WORK, homeSeat, homeGuestSeats, HOME_PERGOLA, HOME_PERGOLA_ENTRY, HOME_PERGOLA_SEATS } from './home';
 import { STATIONS, placeObstacles, spawn } from './locations';
 import { points, type GameState } from './protocol';
 import { PETS, PET_IDS } from './pets';
@@ -50,7 +50,7 @@ const reservedDoors:readonly FloorRect[]=[
   })),
 ];
 const requiredTargets:FloorPoint[]=[
-  center,spawn('home','vlad'),spawn('home','alina'),
+  center,HOME_PERGOLA_ENTRY,spawn('home','vlad'),spawn('home','alina'),
   ...Object.values(points),KITCHEN_WORK.tea.position,KITCHEN_WORK.coffee.position,
   ...STATIONS.home.filter(station=>station.action.kind!=='garden').map(station=>station.approach),
   ...(['vlad','alina'] as const).flatMap(role=>
@@ -128,6 +128,7 @@ export function checkFurniturePlacement(state:GameState,candidate:PlacedFurnitur
     const gateWalk={minX:HOUSE_ENTRY.x-.98,maxX:HOUSE_ENTRY.x+.98,minZ:HOUSE_ENTRY.z,maxZ:HOME_YARD.gate.z};
     if(intersects(physical,parking)||intersects(physical,passage)||intersects(physical,gateWalk))return deny('Оставь свободными парковку и дорожку');
   }
+  if(outdoor&&intersects(physical,{minX:HOME_PERGOLA.x-HOME_PERGOLA.width/2,maxX:HOME_PERGOLA.x+HOME_PERGOLA.width/2,minZ:HOME_PERGOLA.z-HOME_PERGOLA.depth/2,maxZ:HOME_PERGOLA.z+HOME_PERGOLA.depth/2}))return deny('Здесь установлена пергола');
   if(outdoor&&HOME_STRUCTURE_OBSTACLES.some(o=>intersects(physical,o)))return deny('Нельзя перекрывать забор, клумбу или проход');
   if(!insideWalls(physical)&&!outdoor)return deny('Предмет выходит за стену или границу комнаты');
   if(reservedDoors.some(door=>intersects(physical,door)))

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as THREE from 'three';
+import {HOME_PERGOLA} from '../../src/shared/home';
 import {initialState} from '../../src/shared/protocol';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {applyGuestVisit,advanceGuestVisits,guestDiceScore,guestDiceRolling,validGuestVisits,guestLikesDice,guestSeat} from '../../src/shared/guestVisits125';
@@ -52,7 +53,7 @@ test('six-sided geometry lands with the exact result face up and both cubes on r
   for(const [d,n] of [[art.player,value],[art.guest,7-value]] as const){
    assert.ok(new THREE.Vector3(...normals[n-1] as [number,number,number]).applyQuaternion(d.quaternion).distanceTo(new THREE.Vector3(0,1,0))<.00001);
    assert.ok(Math.abs(d.position.y- .061-(station==='pergola'?.5225:.86))<.00001);
-   const seat=guestSeat(slot,station);assert.ok(Math.abs(seat.position.x+d.position.x-(station==='pergola'?0:-3.38))<1.2);
+   const seat=guestSeat(slot,station);assert.ok(Math.abs(seat.position.x+d.position.x-(station==='pergola'?HOME_PERGOLA.x:-3.38))<1.2);
   }
  }
 });

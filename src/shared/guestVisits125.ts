@@ -13,7 +13,7 @@ import {feedingStation,feedingOwnerPoint} from './petFeeders';
 import {DOG_BATH_OWNER,DOG_BATH_SURFACE,DOG_BATH_SECONDS} from './dogBath';
 import {HOME_GUEST_LIMIT,residentialHomeOccupied,isCloseContactId,contactProfile,recordContactBond,recordContactMemory,type CloseContactId} from './closeContacts125';
 import {gameMinutes,GAME_MINUTES_PER_REAL_SECOND,MINUTES_PER_DAY} from './life';
-import {HOME_FLOOR,HOME_PERGOLA_SEATS,HOUSE,HOUSE_WING,homeGuestSeats,homeSeat,HOME_PLACEMENTS,KITCHEN_WORK} from './home';
+import {HOME_FLOOR,HOME_PERGOLA,HOME_PERGOLA_ENTRY,HOME_PERGOLA_SEATS,HOUSE,HOUSE_WING,homeGuestSeats,homeSeat,HOME_PLACEMENTS,KITCHEN_WORK} from './home';
 import {HOME_GATE_INSIDE} from './district';
 import {isHomeDrink,isGrillRecipe,RECIPES,TAKEOUT,GROCERIES,type RecipeId} from './food';
 import {BEAN_COFFEE,INSTANT_COFFEE,COFFEE_DRINKS,coffeeMachineTier,validCoffeeOrder,type CoffeeBlend,type CoffeeDrink} from './coffee';
@@ -111,7 +111,7 @@ export function guestDogMeetActive(v:GuestVisit,at:number){return v.phase==='vis
 export function planGuestDogMeet(s:GameState,v:GuestVisit,at:number){
  const station=guestStation(v),slot=v.slot;
  if(station==='sofa')return null;
- const point=station==='pergola'?{x:slot===0?-3.05:3.05,z:-10.25}:{x:slot===0?-4.6:-.45,z:10.1};
+ const point=station==='pergola'?{x:HOME_PERGOLA.x+(slot===0?-3.05:3.05),z:HOME_PERGOLA.z}:{x:slot===0?-4.6:-.45,z:10.1};
  const route=routeTo(s,guestMeetingPoint(slot,station),point,true);
  if(!route)return null;
  return {route,dogPoint:{x:point.x,z:point.z+.76},startAt:at,arriveAt:at+1+duration(route)};
@@ -339,8 +339,8 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
   if(existing)return {ok:false as const,reason:'Гость уже приглашён'};
   if(visits.items.length>=HOME_GUEST_LIMIT)return {ok:false as const,reason:'Дома не больше двух гостей одновременно'};
   const slot=visits.items.some(v=>v.slot===0)?1:0;
-  const stops=[HOME_GATE_INSIDE,{x:19.1,z:8.25},{x:19.1,z:-10.25},guestMeetingPoint(slot)];
-  const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to));
+  const stops=[HOME_GATE_INSIDE,HOME_PERGOLA_ENTRY,guestMeetingPoint(slot)];
+  const segments=stops.slice(1).map((to,i)=>routeTo(s,stops[i],to,true));
   const route=segments.every(r=>r!==null)?{from:HOME_GATE_INSIDE,path:segments.flatMap(r=>r!.path)}:null;
   if(!route)return {ok:false as const,reason:'Нет свободного маршрута к перголе'};
   const startAt=Math.max(at+8,npcSocialWorkOffer(id,at).readyAt,...visits.items.filter(v=>v.phase==='expected'||v.phase==='walking').map(v=>v.startAt+4)),arriveAt=startAt+duration(route);

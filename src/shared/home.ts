@@ -157,13 +157,15 @@ export function homeGuestSeats(id:'table'|'sofa'|'yardTable',layout?:HomeLayout)
 }
 
 export const DINING_TOP = .86;
-// Rear reserve lawn: outside the buildable front yard, greenhouse and parking.
-export const HOME_PERGOLA={x:0,z:-10.25,width:4.8,depth:3.5} as const;
+// Front reserve lawn, west of both car bays, visible from the default camera.
+export const HOME_PERGOLA={x:9.2,z:12.6,width:4.8,depth:3.5} as const;
+export const HOME_PERGOLA_ENTRY={x:5.1,z:HOME_PERGOLA.z};
 // Garden walk uses the free eastern strip, outside car bays and greenhouse.
 export const HOME_GARDEN_PATHS:readonly FloorRect[]=[
  {minX:18.35,maxX:19.85,minZ:-11,maxZ:9.03},
  {minX:2.4,maxX:19.85,minZ:-11,maxZ:-9.5},
- {minX:-10.8,maxX:-2.4,minZ:-11,maxZ:-9.5},
+ {minX:-10.8,maxX:2.4,minZ:-11,maxZ:-9.5},
+ {minX:1.42,maxX:HOME_PERGOLA.x-HOME_PERGOLA.width/2,minZ:HOME_PERGOLA.z-.65,maxZ:HOME_PERGOLA.z+.65},
 ];
 export const HOME_REAR_BEDS=[{x:-4.7,z:-8.65,width:2.2,depth:.82},{x:4.7,z:-8.65,width:2.2,depth:.82},{x:9.2,z:-8.65,width:2.2,depth:.82}] as const;
 export const HOME_PERGOLA_SEATS=[-1,1].flatMap(side=>[-1,1].map(column=>({

@@ -1,4 +1,5 @@
 import { toysFor } from './petToys';
+import { HOME_PERGOLA } from './home';
 import { segmentIsClear, type FloorPoint, type FloorRect, type WalkRoute } from '../game/navigation';
 
 export type PetId = 'verdell' | 'simba';
@@ -19,10 +20,10 @@ export function dogToyApproach(index:number):FloorPoint{
 }
 // Additional play stations are appended, not inserted: existing saved toy
 // target indices stay stable. The cat station shares the existing mouse purchase.
-const PERGOLA_DOG_TOY={kind:'ball',name:'Мячик у перголы',x:-3.5,z:-11.6} as const;
+const PERGOLA_DOG_TOY={kind:'ball',name:'Мячик у перголы',x:HOME_PERGOLA.x-3.5,z:HOME_PERGOLA.z-1.35} as const;
 export const homeToysFor=(id:PetId)=>{
  const toys=toysFor(id);
- return id==='verdell'?[...DOG_TOYS,...toys,PERGOLA_DOG_TOY]:[...toys,{...toys.find(t=>t.id==='cat-mouse')!,name:'Мышка у перголы',x:-3.1,z:-9.2},
+ return id==='verdell'?[...DOG_TOYS,...toys,PERGOLA_DOG_TOY]:[...toys,{...toys.find(t=>t.id==='cat-mouse')!,name:'Мышка у перголы',x:HOME_PERGOLA.x-3.1,z:HOME_PERGOLA.z+1.05},
  {...toys.find(t=>t.id==='cat-mouse')!,name:'\u041c\u044b\u0448\u043a\u0430 \u043d\u0430 \u0433\u0430\u0437\u043e\u043d\u0435',x:3.8,z:10.4},
  {...toys.find(t=>t.id==='cat-spring')!,name:'\u041f\u0440\u0443\u0436\u0438\u043d\u043a\u0430 \u0432\u043e \u0434\u0432\u043e\u0440\u0435',x:6.4,z:9.3}];
 };
