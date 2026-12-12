@@ -331,7 +331,11 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
   if(c.station!=='pergola'&&c.station!=='yardTable'&&c.station!=='sofa'&&c.station!=='table'||c.station===guestStation(existing))return {ok:false as const,reason:'Выбери другое место'};
   if(c.station==='table'&&!guestDiningReady(s,existing))return {ok:false as const,reason:'Обеденный стол или место гостя недоступны'};
   if(c.station==='sofa'&&!guestLivingRoomReady(s,existing))return {ok:false as const,reason:'Диван сейчас недоступен'};
-  if(guestAwayFromSeat(existing,at)||guestDogCalling(s,existing)||guestDiceActive(existing,at)||existing.media)return {ok:false as const,reason:'Верделл уже идёт к маме'};
+  // A greeting or beauty task can retain its completion record for a few
+  // game minutes after returning. Moving then would invalidate the saved route
+  // or discard a completion reward before the owning session resolves it.
+  if(existing.greeting||existing.beauty)return {ok:false as const,reason:'Сначала завершите приветствие или уход'};
+  if(guestAwayFromSeat(existing,at)||guestDogCalling(s,existing)||guestDiceActive(existing,at)||existing.media||existing.overnight)return {ok:false as const,reason:'Гость пока занят другим действием'};
   if(guestEating(existing,at)||guestDrinking(existing,at))return {ok:false as const,reason:'Гость ещё не закончил угощение'};
   const from=guestStation(existing),route=routeTo(s,guestMeetingPoint(existing.slot,from),guestMeetingPoint(existing.slot,c.station),outdoorGuestStation(from)&&outdoorGuestStation(c.station));
   if(!route||at+duration(route)+2>=existing.endAt)return {ok:false as const,reason:'Нет свободного маршрута или гость скоро уходит'};

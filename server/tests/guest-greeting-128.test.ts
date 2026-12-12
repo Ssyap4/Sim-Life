@@ -90,3 +90,15 @@ test('cancelled greeting returns safely and never awards friendship',()=>{
  s.clock=clockAt(g.endAt);advanceGuestVisits(s,['vlad']);assert.equal(finishGuestGreeting(s,'vlad',17),false);assert.equal(guestVisualPose(v,g.endAt)!.seated,1);
  s.clock=clockAt(g.endAt+3);advanceGuestVisits(s,['vlad']);assert.equal(v.greeting,undefined);assert.deepEqual(s.closeContacts,before);assert.ok(validGuestVisits(s.guestVisits));
 });
+
+test('a guest cannot be relocated during the persisted greeting completion window',()=>{
+ const s=visit('kuzya'),v=guestVisits(s).items[0];Object.assign(s.characters.vlad,homeSeat('pergola','vlad').approach);
+ const p=planGuestGreeting(s,'vlad','kuzya')!;assert.ok(p);assert.ok(beginGuestGreeting(s,p,52));
+ const g=v.greeting!;s.clock=clockAt(g.endAt);advanceGuestVisits(s,['vlad']);
+ const before=structuredClone(s);
+ assert.equal(guestAwayFromSeat(v,g.endAt),false);
+ assert.equal(applyGuestVisit(s,'vlad',{type:'guest_move',contact:'kuzya',station:'table'},true).ok,false);
+ assert.deepEqual(s,before);assert.ok(finishGuestGreeting(s,'vlad',52));
+ const r=applyGuestVisit(s,'vlad',{type:'guest_move',contact:'kuzya',station:'table'},true);
+ assert.ok(r.ok);assert.ok(validGuestVisits(r.state.guestVisits));
+});

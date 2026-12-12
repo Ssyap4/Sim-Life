@@ -294,3 +294,25 @@ test('swing stays outside reserved greenhouse site and keeps all eight beds reac
   }
  }
 });
+
+test('relocating the pergola preserves legacy guests who are still walking or already leaving',()=>{
+ for(const phase of ['walking','leaving'] as const)for(const installed of [false,true]){
+  const base=initialState();base.clock.minute=600;base.garden!.installed=installed;
+  const invited=applyGuestVisit(base,'vlad',{type:'guest_invite',contact:'kuzya'});assert.ok(invited.ok);
+  const s=invited.state,v=s.guestVisits!.items[0],old={x:-1.86,z:-10.71};
+  const previous=[{x:19.1,z:8.25},{x:19.1,z:-10.25},old];
+  v.phase=phase;
+  if(phase==='walking'){v.route={from:HOME_GATE_INSIDE,path:previous};v.arriveAt=v.startAt+20;v.endAt=v.arriveAt+90;s.clock=clockAt(v.startAt+5);}
+  else{v.route={from:old,path:[{x:19.1,z:-10.25},{x:19.1,z:8.25},HOME_GATE_INSIDE]};v.rise=true;v.arriveAt=v.startAt+20;v.endAt=v.arriveAt;s.clock=clockAt(v.startAt+1);}
+  assert.ok(validGuestVisits(s.guestVisits,true));assert.equal(validGuestVisits(s.guestVisits),false);
+  const balance=s.money,bond=structuredClone(s.closeContacts),end=v.endAt;
+  assert.equal(migrateLegacyPergolaVisits(s),true);assert.ok(validGuestVisits(s.guestVisits));assert.equal(v.phase,phase);
+  assert.equal(s.money,balance);assert.deepEqual(s.closeContacts,bond);
+  const target=phase==='leaving'?HOME_GATE_INSIDE:guestMeetingPoint(v.slot);
+  assert.deepEqual(v.route.path.at(-1)??v.route.from,target);
+  const obs=placeObstacles('home',s.furnishing,undefined,installed);let from=v.route.from;
+  for(const to of v.route.path){assert.ok(segmentIsClear(from,to,obs,HOME_FLOOR));from=to;}
+  if(phase==='walking')assert.ok(v.endAt>=end);
+  assert.equal(migrateLegacyPergolaVisits(s),false);
+ }
+});
