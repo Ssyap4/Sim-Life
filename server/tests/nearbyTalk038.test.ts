@@ -182,3 +182,43 @@ for(const venue of ['coffeehouse','pub'] as const)test(venue+' long drinks survi
  s.clock=clockAt(start+30);advance();assert.equal(orders().length,1);s.clock=clockAt(end-1);advance();assert.equal(orders().length,1);s.clock=clockAt(end);advance();assert.equal(orders().length,0);assert.equal(s.money,balance);
  const after=structuredClone(s);advance();assert.deepEqual(s,after);
 });
+
+test('couple turns require both players, preserve their exact choices, and grant one completion',()=>{
+ const r=rig();try{
+  const action='nearTalk:couple139:attention',before=structuredClone(r.state());
+  r.s.social('vlad',r.sockets.vlad,{type:'social_propose',action});
+  const pending=()=>r.packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)!.offer;
+  const first=pending();assert.equal(first.replies.length,6);
+  r.reply(first.id,2);const second=pending();
+  assert.notEqual(second.id,first.id);assert.equal(second.from,'alina');assert.equal(second.coupleRound,2);
+  assert.equal(second.text,first.replies[2]);assert.equal(second.replies.length,2);
+  assert.deepEqual(r.state(),before);assert.equal(r.s.conversationActive(),false);
+  r.reply(second.id,0); // sender cannot answer own continuation
+  r.s.social('vlad',r.sockets.vlad,{type:'social_reply',inviteId:first.id,choice:0});
+  assert.equal(r.s.conversationActive(),false);
+  r.s.social('vlad',r.sockets.vlad,{type:'social_reply',inviteId:second.id,choice:1});
+  assert.equal(r.s.conversationActive(),true);assert.deepEqual(r.state(),before);
+  r.advance(41000);
+  assert.deepEqual(r.state().relationship.coupleExchangeMemory?.[action],{from:'vlad',first:2,last:1,at:gameMinutes(r.state().clock)});
+  assert.equal(r.state().relationship.recent.filter(e=>e.action===action).length,1);
+  assert.equal(r.state().money,before.money);
+  r.advance(41000);assert.equal(r.state().relationship.recent.filter(e=>e.action===action).length,1);
+ }finally{r.s.dispose();}
+});
+test('second turn can be declined or interrupted without rewards or invented memories',()=>{
+ for(const mode of ['decline','distance','expire'] as const){
+  const r=rig();try{
+   const action='nearTalk:couple139:dayDetails';
+   r.s.social('alina',r.sockets.alina,{type:'social_propose',action});
+   const pending=()=>r.packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)!.offer;
+   r.s.social('vlad',r.sockets.vlad,{type:'social_reply',inviteId:pending().id,choice:4});
+   const second=pending();assert.equal(second.from,'vlad');
+   if(mode==='decline')r.reply(second.id,null);
+   if(mode==='distance'){r.state().characters.alina.x=8;r.s.recheckAccess();r.reply(second.id,0);}
+   r.advance(61000);
+   assert.equal(r.s.conversationActive(),false);assert.equal(r.state().relationship.coupleExchangeMemory,undefined);
+   assert.equal(r.state().relationship.coupleDialogueCursor,undefined);
+   assert.equal(r.state().relationship.recent.length,0);
+  }finally{r.s.dispose();}
+ }
+});

@@ -344,7 +344,7 @@ export function createSocialOffer(root:HTMLElement,send:SocialSend, now:()=>numb
     root.hidden=!offer;
     if(!offer){root.replaceChildren();return;}
     const current=offer, outgoing=current.from===self;
-    const heading=node('strong',outgoing?'Приглашение отправлено':names[current.from]+' предлагает');
+    const heading=node('strong',current.coupleRound===2?(outgoing?'Ответ отправлен':names[current.from]+' отвечает · твой ход'):(outgoing?'Приглашение отправлено':names[current.from]+' предлагает'));
     const title=node('h3',current.title);
     const clock=node('small','','social-clock');
     const tick=()=>{clock.textContent=Math.max(0,Math.ceil((deadline-now())/1000))+' с';};
@@ -361,7 +361,7 @@ export function createSocialOffer(root:HTMLElement,send:SocialSend, now:()=>numb
         b.dataset.socialReply=String(choice); root.append(b);
       }
       const controls=node('footer');
-      controls.append(button('Отказаться',()=>send({type:'social_reply',inviteId:current.id,choice:null})),
+      controls.append(button(current.coupleRound===2?'Закончить разговор':'Отказаться',()=>send({type:'social_reply',inviteId:current.id,choice:null})),
         button('Ответить позже',()=>{folded=true;render();}));
       root.append(controls);
     }

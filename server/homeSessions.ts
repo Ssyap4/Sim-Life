@@ -35,7 +35,7 @@ import {validSelection,type MediaSelection} from '../src/shared/mediaCatalog';
 import { GENRES, HOME_SEATS, YOUTUBE, TV_FOOD_SECONDS, type MediaGenre, type HomePresentation, type HomeSeat } from '../src/shared/homeLife';
 import { approachFor, floorFor, placeObstacles, stationById, HOME_LAPTOP } from '../src/shared/locations';
 import { points, type CharacterId, type GameState, type ServerPacket, type TimedCommand } from '../src/shared/protocol';
-import { GAME_MINUTES_PER_REAL_SECOND } from '../src/shared/life';
+import { GAME_MINUTES_PER_REAL_SECOND,gameMinutes } from '../src/shared/life';
 import type { StudyMaterial } from '../src/shared/education';
 import { MATERIAL_BY_ID, studyQuestion, studyQuestions } from '../src/shared/educationCatalog';
 import { answerMatches, awardActivity, completeStudy, saveBookMinutes, studyDenial, studyMinutes } from './education';
@@ -54,6 +54,7 @@ import { gains } from './needs';
 import { familyMoments, momentReward, type FamilyMoment } from '../src/shared/familyMoments';
 import {familyAutoTopics,familyAutoLeisure,familyAutonomyReady} from '../src/shared/familyAutonomy';
 import { nearbyTalkDenial,seatedTalkPoint } from '../src/shared/nearbyTalk';
+import {coupleFollowup,type CoupleExchange} from '../src/shared/social/coupleDialogue139';
 import { isNearbyTalk, needsItem, SOCIAL_BY_ID, SOCIAL_TTL_MS, socialText, contextAvailable, type SocialIntent, type SocialOffer, type SocialPhase } from '../src/shared/socialLife';
 import { parkConversation, completeTogether, cooperationDenial, pairScenes, socialDuration, socialPet, socialResource, addRelationship } from './society';
 import type { PetId } from '../src/shared/pets';
@@ -156,9 +157,9 @@ export function createHomeSessions(hooks: Hooks) {
   const sessions = new Map<CharacterId, Session>();
   let invite: Invite | null = null;
   let nextInviteId = 0;
-  let socialInvite: { offer:SocialOffer; command:SocialIntent; timer:ReturnType<typeof setTimeout>; cookTask?:number; parkSession?:Session } | null=null;
+  let socialInvite: { offer:SocialOffer; command:SocialIntent; timer:ReturnType<typeof setTimeout>; cookTask?:number; parkSession?:Session; couple?:{from:CharacterId;first:number} } | null=null;
   const lastProposal: Partial<Record<CharacterId,number>>={};
-  let conversation:{from:CharacterId;action:string;choice:number;automatic:boolean;wishes:Partial<Record<CharacterId,ReturnType<typeof wishAtStart>>>;until:number;timer:ReturnType<typeof setTimeout>}|null=null;
+  let conversation:{from:CharacterId;action:string;choice:number;automatic:boolean;exchange?:CoupleExchange;wishes:Partial<Record<CharacterId,ReturnType<typeof wishAtStart>>>;until:number;timer:ReturnType<typeof setTimeout>}|null=null;
   function conversationReason(from:CharacterId):string|undefined {
     const s=hooks.state(),positions:Partial<Record<CharacterId,{x:number;z:number}>>={};
     for(const r of ['vlad','alina'] as const){
@@ -183,16 +184,16 @@ export function createHomeSessions(hooks: Hooks) {
     const c=conversation;conversation=null;clearTimer(c.timer);
     if(completed&&!conversationReason(c.from)&&(!c.automatic||familyAutonomyReady(hooks.state()))){
       const a=SOCIAL_BY_ID.get(c.action)!;
-      try{const before=hooks.state(),next=parkConversation(before,c.from,a,c.choice);for(const r of ['vlad','alina'] as const){recordCompletedActivity(next,r,{type:'together',action:c.action});if(!c.automatic)fulfillWish(next,r,c.wishes[r],before);}hooks.save(next);broadcastSnapshot();}
+      try{const before=hooks.state(),next=parkConversation(before,c.from,a,c.choice);if(c.exchange)(next.relationship.coupleExchangeMemory??={})[c.action]={...c.exchange,at:gameMinutes(next.clock)};for(const r of ['vlad','alina'] as const){recordCompletedActivity(next,r,{type:'together',action:c.action});if(!c.automatic)fulfillWish(next,r,c.wishes[r],before);}hooks.save(next);broadcastSnapshot();}
       catch{/* No reward if persistence fails. */}
     }
     hooks.all({type:'conversation',from:c.from,remainingMs:0,title:''});
   }
-  function startConversation(from:CharacterId,action:string,choice:number,automatic=false){
+  function startConversation(from:CharacterId,action:string,choice:number,automatic=false,exchange?:CoupleExchange){
     const a=SOCIAL_BY_ID.get(action)!;
     const duration=Math.max(15,Math.round(a.seconds*1000*hooks.timeScale));
     const wishes:Partial<Record<CharacterId,ReturnType<typeof wishAtStart>>>={};if(!automatic)for(const r of ['vlad','alina'] as const)wishes[r]=wishAtStart(hooks.state(),r,{type:'together',action});
-    conversation={from,action,choice,automatic,wishes,until:now()+duration,timer:schedule(()=>stopConversation(true),duration)};
+    conversation={from,action,choice,automatic,exchange,wishes,until:now()+duration,timer:schedule(()=>stopConversation(true),duration)};
     hooks.all({type:'conversation',from,remainingMs:duration,title:a.title});
   }
   let lastAutoFamily=-Infinity;
@@ -1181,16 +1182,28 @@ export function createHomeSessions(hooks: Hooks) {
       return;
     }
     if(!socialInvite||message.inviteId!==socialInvite.offer.id)return error(socket,'Это приглашение уже закрыто');
-    const {offer,command,cookTask,parkSession}=socialInvite;
+    const {offer,command,cookTask,parkSession,couple}=socialInvite;
     if(now()>=offer.expiresAt)return closeSocial('expired','Время ответа истекло');
     if(message.type==='social_withdraw'&&offer.from===role)return closeSocial('cancelled','Приглашение отозвано');
     if(message.type!=='social_reply'||offer.from===role)return error(socket,'Ответить может только приглашённый игрок');
-    if(message.choice===null)return closeSocial('declined','Приглашение отклонено');
+    if(message.choice===null)return closeSocial('declined',couple?'Разговор завершён без продолжения':'Приглашение отклонено');
     if(typeof message.choice!=='number'||!Number.isInteger(message.choice)||message.choice<0||message.choice>=offer.replies.length)
       return error(socket,'Выбери один из ответов');
     if(isNearbyTalk(offer.action)){
-      const reason=conversationReason(offer.from)??cooperationDenial(hooks.state(),offer.from,command);
+      const origin=couple?.from??offer.from;const reason=conversationReason(origin)??cooperationDenial(hooks.state(),origin,command);
       if(reason||conversation)return closeSocial('interrupted',reason??'Разговор уже идёт');
+      if(couple){
+        startConversation(couple.from,offer.action,couple.first,false,{...couple,last:message.choice});
+        closeSocial('accepted','Разговор начался',offer.replies[message.choice]);return;
+      }
+      const continuation=coupleFollowup(offer.action,message.choice);
+      if(continuation){
+        const selected=offer.replies[message.choice],first=message.choice,ttl=hooks.socialTtlMs??SOCIAL_TTL_MS;
+        closeSocial('accepted','Продолжение разговора',selected);
+        const next:SocialOffer={id:++nextInviteId,from:role,action:offer.action,title:offer.title,text:selected,replies:continuation,expiresAt:now()+ttl,remainingMs:ttl,coupleRound:2};
+        socialInvite={offer:next,command,couple:{from:offer.from,first},timer:schedule(()=>closeSocial('expired','Разговор завершён без продолжения'),ttl)};
+        hooks.all({type:'social_pending',offer:next});return;
+      }
       startConversation(offer.from,offer.action,message.choice);
       closeSocial('accepted','Разговор начался',offer.replies[message.choice]);return;
     }
@@ -1263,6 +1276,7 @@ export function createHomeSessions(hooks: Hooks) {
     session.bowling=next;hooks.all({type:'bowling_state',match:next});if(next.finished){clearTimer(session.timer);complete(session);}
   }
   function recheckAccess() {
+    if(socialInvite?.couple&&conversationReason(socialInvite.couple.from))closeSocial('interrupted','Разговор прерван');
     if(conversation&&(conversationReason(conversation.from)||conversation.automatic&&!familyAutonomyReady(hooks.state())))stopConversation();
     for (const session of new Set(sessions.values())) {
       const member = session.participants[0].role;

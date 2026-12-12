@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
-import {COUPLE_DIALOGUE_TOPICS,coupleOpening,validCoupleDialogueCursor} from '../../src/shared/social/coupleDialogue139';
+import {COUPLE_DIALOGUE_TOPICS,coupleOpening,validCoupleDialogueCursor,coupleFollowup} from '../../src/shared/social/coupleDialogue139';
 import {contextAvailable,NEARBY_TALK_TOPICS,SOCIAL_BY_ID,socialText,isNearbyTalk} from '../../src/shared/socialLife';
 import {parkConversation,validRelationship} from '../society';
 
@@ -44,4 +44,16 @@ test('legacy saves and all unrelated topics stay independent of couple rotation'
   assert.equal(validCoupleDialogueCursor(invalid),false);
   assert.equal(validRelationship({...s.relationship,coupleDialogueCursor:invalid}),false);
  }
+});
+
+test('all six branches of every topic have two distinct, valid followups',()=>{
+ for(const a of COUPLE_DIALOGUE_TOPICS){
+  const all:string[]=[];
+  for(let n=0;n<6;n++){const lines=coupleFollowup(a.id,n);assert.ok(lines);assert.equal(lines.length,2);all.push(...lines);}
+  assert.equal(new Set(all).size,12);
+  for(const n of [-1,6,0.5,NaN])assert.equal(coupleFollowup(a.id,n),undefined);
+  assert.ok(validRelationship({...initialState().relationship,coupleExchangeMemory:{[a.id]:{from:'alina',first:5,last:1,at:0}}}));
+  assert.equal(validRelationship({...initialState().relationship,coupleExchangeMemory:{[a.id]:{from:'alina',first:5,last:2,at:0}}}),false);
+ }
+ assert.equal(coupleFollowup('nearTalk:day',0),undefined);
 });

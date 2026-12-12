@@ -17,5 +17,5 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/couple-dialogue-139.test.ts server/tests/social.test.ts server/tests/relationship-124.test.ts server/tests/relationships-046.test.ts server/tests/family-events-124.test.ts server/tests/dialogue-memory-138.test.ts
+      - run: node --import tsx --test server/tests/couple-dialogue-139.test.ts server/tests/nearbyTalk038.test.ts server/tests/social.test.ts server/tests/relationship-124.test.ts server/tests/relationships-046.test.ts server/tests/family-events-124.test.ts server/tests/dialogue-memory-138.test.ts
       - run: npm run build

@@ -254,12 +254,12 @@ export type SocialCommand =
   | {type:'residential_bbq';taskId:number;recipe:import('./food').RecipeId}
   | {type:'residential_tv';taskId:number;program:import('./residentialLife134').ResidentialTvProgram|'off'}
   | {type:'resort_rest_drink';taskId:number;drink:import('./lake').RestRefreshment};
-export interface SocialOffer { id:number; from:CharacterId; action:string; title:string; text:string; replies:readonly string[]; expiresAt:number; remainingMs?:number }
+export interface SocialOffer { id:number; from:CharacterId; action:string; title:string; text:string; replies:readonly string[]; expiresAt:number; remainingMs?:number; coupleRound?:2 }
 export type SocialPhase = 'accepted'|'declined'|'expired'|'cancelled'|'interrupted';
 export interface SocialMemory { at:number; action:string; title:string; description:string; group:SocialGroup }
 export type GreetingId='nearTalk:goodMorning'|'nearTalk:goodNight'|'nearTalk:welcomeHome';
 export interface Relationship {
-  coupleDialogueCursor?:Record<string,number>;
+  coupleDialogueCursor?:Record<string,number>; coupleExchangeMemory?:Record<string,import("./social/coupleDialogue139").CoupleExchangeMemory>;
   bond?:import('./relationshipBond').BondState;
   greetings?:Partial<Record<GreetingId,number>>;
   lastGiftAt?:Partial<Record<CharacterId,number>>;

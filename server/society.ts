@@ -47,7 +47,7 @@ import { bedCapacity, selectSleepBed } from '../src/shared/bedSleep';
 import { RESIDENT_CLEARANCE } from '../src/game/residentCollision';
 
 import {creditBond,validBond} from '../src/shared/relationshipBond';
-import {rememberCoupleDialogue,validCoupleDialogueCursor} from '../src/shared/social/coupleDialogue139';
+import {rememberCoupleDialogue,validCoupleDialogueCursor,validCoupleExchangeMemory} from '../src/shared/social/coupleDialogue139';
 export const BOND_WINDOW=240;
 const MEMORY_LIMIT=FAMILY_MEMORY_LIMIT, RECENT_LIMIT=48;
 const fail=(reason:string):EvaluatedTask=>({ok:false,reason});
@@ -73,7 +73,7 @@ export function validRelationship(value:unknown):value is Relationship {
   const validStamps=(v:unknown)=>v===undefined||!!v&&typeof v==='object'&&!Array.isArray(v)&&Object.entries(v).every(([k,value])=>['vlad','alina'].includes(k)&&stamp(value));
   const validGifts=validStamps(r.lastGiftAt)&&validStamps(r.lastMassageAt);
   const validGreetings=r.greetings===undefined||!!r.greetings&&typeof r.greetings==='object'&&!Array.isArray(r.greetings)&&Object.entries(r.greetings).every(([k,v])=>['nearTalk:goodMorning','nearTalk:goodNight','nearTalk:welcomeHome'].includes(k)&&stamp(v));
-  return validCoupleDialogueCursor(r.coupleDialogueCursor)&&(r.bond===undefined||validBond(r.bond))&&validGreetings&&validGifts&&validEvening&&(r.lastTogether===undefined||stamp(r.lastTogether))&&Array.isArray(r.memories)&&r.memories.length<=MEMORY_LIMIT&&
+  return validCoupleExchangeMemory(r.coupleExchangeMemory)&&validCoupleDialogueCursor(r.coupleDialogueCursor)&&(r.bond===undefined||validBond(r.bond))&&validGreetings&&validGifts&&validEvening&&(r.lastTogether===undefined||stamp(r.lastTogether))&&Array.isArray(r.memories)&&r.memories.length<=MEMORY_LIMIT&&
     r.memories.every(m=>m&&stamp(m.at)&&typeof m.action==='string'&&['talk','care','home','romance','fun'].includes(m.group)&&
       typeof m.title==='string'&&m.title.length<=120&&typeof m.description==='string'&&m.description.length<=240)&&
     Array.isArray(r.recent)&&r.recent.length<=RECENT_LIMIT&&r.recent.every(e=>e&&stamp(e.at)&&typeof e.action==='string');
