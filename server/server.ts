@@ -2379,7 +2379,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const winter=state.world.places[role]==='snow-valley',seaside=state.world.places[role]===SEA_PLACE,walking=walkingHome.get(role);
         // Current clients open a station menu after walking. Do not treat
         // the saved route endpoint as proof that the avatar has arrived.
-        const stationTransaction=['coffeehouse_sit','coffeehouse_order','coffeehouse_consume','coffeehouse_leave','coffeehouse_invite','coffeehouse_dismiss','coffeehouse_extend','coffeehouse_talk','coffeehouse_group_continue','coffeehouse_pair_talk','coffeehouse_pair_answer','pub_sit','pub_order','pub_consume','pub_leave','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer','pub_take','pub_invite','pub_dismiss','pub_talk','pub_group_continue','store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
+        const stationTransaction=['coffeehouse_sit','coffeehouse_order','coffeehouse_consume','coffeehouse_leave','coffeehouse_invite','coffeehouse_dismiss','coffeehouse_extend','coffeehouse_talk','coffeehouse_group_continue','coffeehouse_pair_talk','coffeehouse_pair_answer','pub_sit','pub_order','pub_consume','pub_leave','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer','pub_take','pub_invite','pub_dismiss','pub_talk','pub_group_continue','market_carrier_set','store_pay','cafe_seat','cafe_order','cafe_pickup','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','console_buy','speaker_buy','vacuum_buy','electronics_buy','clothing_buy','resort_buy_meat','lake_rent','lake_buy_bait','lake_pitch','lake_fire','lake_dog_treat','dog_leash','snow_order','snow_extend'].includes(message.type);
         if(walking&&((String(message.type).startsWith('pub_')||String(message.type).startsWith('coffeehouse_'))||winter&&['snow_order','snow_extend','travel'].includes(message.type)||seaside&&['sea_rent','travel','clothing_wear'].includes(message.type)||message.type==='travel'&&(isResidentialPlace(message.place)||isResidentialPlace(state.world.places[role]))||options.requireSoloArrival===true&&stationTransaction)&&
           pauseTimers.now()<walking.started+pathLengthForTalk(walking.route)/movementSpeed(walking)*1000-240){
           packet(socket,{type:'error',reason:'Дождись, пока персонаж подойдёт к месту'});return;
@@ -2424,7 +2424,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
           }
           if(result.station?.startsWith('garden-'))stationMenuOpen.set(role,result.station);
           all({ type: 'world_path', place: state.world.places[role], role, path: result.path, station: result.station });
-        } else all({ type: 'world_event', role, message: result.message });
+        } else if(result.message)all({ type: 'world_event', role, message: result.message });
         if(message.type==='lake_catch'&&isLakeFishAction(message.again)&&typeof message.station==='string'){const nextPlan=planTask({type:'local_activity',action:message.again,station:message.station});if(nextPlan)beginTask(role,socket,nextPlan);}
         return;
       }

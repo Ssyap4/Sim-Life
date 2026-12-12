@@ -73,6 +73,7 @@ type Result = { ok: false; reason: string } |
   { ok: true; state: GameState; message: string; path?: Point[]; station?: string };
 const fail = (reason: string): Result => ({ ok: false, reason });
 const done = (state: GameState, message: string): Result => {
+  if(state.world.marketCarriers){for(const r of ['vlad','alina'] as const)if(state.world.places[r]!=='market')delete state.world.marketCarriers[r];}
   state.revision++;
   return { ok: true, state, message };
 };
@@ -86,6 +87,7 @@ export function validWorld(value: unknown): value is WorldState {
     (isPlace(w.places![role]) || (w.districtLayout===undefined || w.districtLayout===1) && String(w.places![role])==='street') && count(w.sequence![role]) && count(w.bags![role])) &&
     // tableBags was added after existing 0.4 saves were created.
     (w.tableBags === undefined || count(w.tableBags)) &&
+    (w.marketCarriers===undefined||!!w.marketCarriers&&typeof w.marketCarriers==='object'&&!Array.isArray(w.marketCarriers)&&Object.entries(w.marketCarriers).every(([r,c])=>ROLES.includes(r as CharacterId)&&(c==='basket'||c==='trolley'))) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
     (w.residentialGatherings===undefined||validResidentialGatherings(w.residentialGatherings)) &&
@@ -187,7 +189,7 @@ export function clinicTogetherTrip(source:GameState,driver:CharacterId):Result{
 import {CONSOLES,CONSOLE_GAMES,isConsoleSku,isConsoleGame,consoleOwned,consoleInstalled,consoleLibrary} from '../src/shared/consoleCatalog';
 import {orderCleaning} from '../src/shared/cleaning';
 export const worldMessages = new Set(['cleaning_order','salon_staff','salon_staff_auto','salon_campaign','salon_program_create','salon_program_archive','salon_request','salon_expand','salon_rename','salon_acquire','salon_buy_equipment','salon_buy_room','salon_rent','salon_stock','salon_book','salon_cancel','salon_decision','barber_book','barber_cancel','console_buy','console_game_buy','vet_book','vet_cancel','vet_medicine','health_care','health_book','health_cancel','health_medicine','fitness_pass','fitness_coach_pass','fitness_book','fitness_cancel','speaker_buy','vacuum_buy','vacuum_control',
-  'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete','travel', 'car_travel', 'walk', 'approach', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
+  'renovation_sample','renovation_install','renovation_light','renovation_lamp_order','pet_cart_pay','pet_food_buy','pet_toy_buy','pet_furniture_buy','electronics_buy','clothing_buy','clothing_wear','clothing_auto','clothing_context','clothing_equip','clothing_save','clothing_saved_wear','clothing_saved_delete','travel', 'car_travel', 'walk', 'approach', 'market_carrier_set', 'store_pay', 'delivery_order', 'delivery_handoff', 'delivery_claim',
   'sea_rent','snow_extend','snow_order','resort_buy_meat','lake_buy_bait','lake_rent','lake_pitch','lake_fire','lake_catch','lake_dog_treat','camp_pack', 'picnic_buy', 'picnic_pack', 'picnic_unpack',
   'coffeehouse_sit','coffeehouse_order','coffeehouse_consume','coffeehouse_leave','coffeehouse_invite','coffeehouse_dismiss','coffeehouse_extend','coffeehouse_talk','coffeehouse_group_continue','coffeehouse_pair_talk','coffeehouse_pair_answer','pub_sit','pub_order','pub_consume','pub_leave','pub_invite','pub_dismiss','pub_talk','pub_group_continue','pub_take','pub_guest_order','pub_extend','pub_pair_talk','pub_pair_answer','ready_food_move', 'ready_food_serve', 'ready_food_discard', 'cafe_order', 'cafe_pickup', 'cafe_seat', 'dog_leash',
 ]);
@@ -770,6 +772,16 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     return done(next,'Вы сели за столик');
   }
 
+  if(command.type==='market_carrier_set'){
+    const station=stationById('market',command.station);
+    if(place!=='market'||station?.action.kind!=='market-carrier'||!at(source,role,station))return fail('Сначала подойди к корзинам или тележкам');
+    if(command.carrier!==null&&command.carrier!==station.action.carrier)return fail('Выбери ёмкость на этой стойке');
+    if(command.carrier===null&&source.world.marketCarriers?.[role]!==station.action.carrier)return fail('Верни ёмкость на её стойку');
+    const next=structuredClone(source),held=next.world.marketCarriers??={};
+    if(command.carrier===null)delete held[role];else held[role]=command.carrier;
+    return done(next,'');
+  }
+
   if (command.type === 'store_pay' || command.type === 'delivery_order' || command.type === 'cafe_order') {
     if (command.sequence !== source.world.sequence[role]) return fail('Эта операция уже обработана. Проверь заказ');
     if (command.type === 'store_pay') {
@@ -777,10 +789,13 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
         return fail('Оплата доступна у кассы супермаркета');
       if(Array.isArray(command.lines)&&command.lines.some(line=>line&&typeof line.id==='string'&&marketProduct(line.id)?.kind==='pet'))return fail('Корма продаются в зоомагазине «Лапки» или с доставкой');
       if(command.carrier!==undefined&&command.carrier!=='basket'&&command.carrier!=='trolley')return fail('Выбери корзину или тележку');
-      const result = checkout(source, role, command.lines, true, marketCarrierCapacity(command.carrier??'trolley'));
+      const held=source.world.marketCarriers?.[role];
+      if(held&&command.carrier!==undefined&&held!==command.carrier)return fail('Тип корзины изменился. Проверь покупку');
+      const result = checkout(source, role, command.lines, true, marketCarrierCapacity(held??command.carrier??'trolley'));
       if (!result.ok) return result;
       result.state.world.sequence[role]++;
       result.state.world.bags[role]++;
+      if(result.state.world.marketCarriers)delete result.state.world.marketCarriers[role];
       return result;
     }
 

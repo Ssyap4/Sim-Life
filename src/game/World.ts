@@ -347,12 +347,36 @@ export class World {
   private marketTrolleyMode=false; private marketBasketSelected=false;
   private marketCarrierPickup?:{role:CharacterId;carrier:'basket'|'trolley';start:number;from:THREE.Vector3;station:Station};
   private readonly marketCarrierRest=new THREE.Vector3();
+  private marketPartnerBasket?:ReturnType<typeof marketBasket>;
+  private marketPartnerTrolley?:ReturnType<typeof marketTrolley>;
+  private updateMarketPartner(){
+    const role=this.localRole==='vlad'?'alina':'vlad',actor=this.actors[role];
+    const carrier=this.place==='market'&&actor.root.visible&&this.household?.world.places[role]==='market'?this.household.world.marketCarriers?.[role]:undefined;
+    if(carrier==='basket'&&!this.marketPartnerBasket){this.marketPartnerBasket=marketBasket();this.scene.add(this.marketPartnerBasket.root);}
+    if(carrier==='trolley'&&!this.marketPartnerTrolley){this.marketPartnerTrolley=marketTrolley();this.scene.add(this.marketPartnerTrolley.root);}
+    const basket=this.marketPartnerBasket?.root,trolley=this.marketPartnerTrolley;
+    if(basket){basket.visible=carrier==='basket';if(basket.visible){actor.snowPalm(0,basket.position);basket.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}}
+    if(trolley){
+      const pos=carrier==='trolley'?marketTrolleyPosition(actor.root.position,actor.root.rotation.y,actor.isWalking(),this.currentObstacles(),floorFor('market'),[this.actors[this.localRole].root.position]):null;
+      trolley.root.visible=!!pos;
+      if(pos){
+        const moved=Math.hypot(pos.x-trolley.root.position.x,pos.z-trolley.root.position.z);
+        trolley.root.position.set(pos.x,0,pos.z);
+        trolley.root.rotation.y=pos.pushing?actor.root.rotation.y:Math.atan2(pos.x-actor.root.position.x,pos.z-actor.root.position.z);
+        for(const wheel of trolley.wheels)wheel.rotation.x+=Math.min(.15,moved)/.072;
+        if(pos.pushing)for(const [hand,x] of [[0,-.17],[1,.17]] as const){trolley.root.localToWorld(this.marketTrolleyGrip.set(x,.96,-.33));actor.snowLinkHand(hand,this.marketTrolleyGrip);}
+      }
+    }
+  }
   private marketStandAvailability(){
     if(this.place!=='market')return;
-    const basket=this.remote?.stations.get('market-baskets')?.getObjectByName('Entrance basket 2');
-    const trolley=this.remote?.stations.get('market-trolleys')?.getObjectByName('Entrance trolley 0');
-    if(basket)basket.visible=!this.marketBasketSelected;
-    if(trolley)trolley.visible=!this.marketTrolleyMode;
+    const other=this.localRole==='vlad'?'alina':'vlad';
+    const partner=this.household?.world.places[other]==='market'?this.household.world.marketCarriers?.[other]:undefined;
+    const baskets=Number(this.marketBasketSelected)+Number(partner==='basket');
+    const trolleys=Number(this.marketTrolleyMode)+Number(partner==='trolley');
+    const bs=this.remote?.stations.get('market-baskets'),ts=this.remote?.stations.get('market-trolleys');
+    for(let i=0;i<3;i++){const b=bs?.getObjectByName('Entrance basket '+i);if(b)b.visible=i<3-baskets;}
+    for(let i=0;i<2;i++){const t=ts?.getObjectByName('Entrance trolley '+i);if(t)t.visible=i>=trolleys;}
   }
   beginMarketCarrierPickup(station:Station){
     if(this.place!=='market'||station.action.kind!=='market-carrier')return;
@@ -3563,6 +3587,7 @@ export class World {
     const actor=this.actors[this.localRole],cue=this.marketCue;
     const active=this.place==='market'&&actor.root.visible;
     this.marketStandAvailability();
+    this.updateMarketPartner();
     const pickup=this.marketCarrierPickup;
     if(pickup&&(!active||actor.isWalking()||pickup.role!==this.localRole||this.visualSeconds-pickup.start>=.92))this.marketCarrierPickup=undefined;
     const taking=this.marketCarrierPickup;
@@ -3610,18 +3635,7 @@ export class World {
         if(blend>.95)actor.snowPalm(0,this.cart.position);
       }
     }
-    if(this.cameraQA&&active){
-      const rect=this.canvas.getBoundingClientRect();
-      const points=(['market-baskets','market-trolleys'] as const).map(id=>{
-        const station=stationById('market',id)!;
-        const v=new THREE.Vector3(station.center.x+(id==='market-trolleys'?-.23:0),id==='market-baskets'?.38:.63,station.center.z).project(this.camera);
-        return {id,screen:[rect.left+(v.x+1)*rect.width/2,rect.top+(1-v.y)*rect.height/2]};
-      });
-      this.canvas.dataset.marketCarrierQA=JSON.stringify({carrier:this.marketBasketSelected?'basket':this.marketTrolleyMode?'trolley':null,
-        taking:!!taking,basketVisible:!!this.cart?.visible,trolleyVisible:!!trolley?.root.visible,points,
-        basketStock:this.remote?.stations.get('market-baskets')?.getObjectByName('Entrance basket 2')?.visible,
-        trolleyStock:this.remote?.stations.get('market-trolleys')?.getObjectByName('Entrance trolley 0')?.visible});
-    }
+
     if(!cue)return;
     const a=this.actors[cue.role],elapsed=this.visualSeconds-cue.start,station=cue.station;
     if(this.place!=='market'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||elapsed>(cue.kind==='pay'?MARKET_PAY_SECONDS:1.75)){this.clearMarketCue();return;}
@@ -3719,6 +3733,8 @@ export class World {
     if(this.marketItem){this.marketItem.visible=false;this.scene.add(this.marketItem);}
     if(this.marketPayProps)for(const p of Object.values(this.marketPayProps)){p.visible=false;this.scene.add(p);}
     if(this.marketTrolleyModel){this.marketTrolleyModel.root.visible=false;this.scene.add(this.marketTrolleyModel.root);}
+    if(this.marketPartnerBasket){this.marketPartnerBasket.root.visible=false;this.scene.add(this.marketPartnerBasket.root);}
+    if(this.marketPartnerTrolley){this.marketPartnerTrolley.root.visible=false;this.scene.add(this.marketPartnerTrolley.root);}
     this.homeEffects.reset();
     this.grillCooking = false;
     this.kitchenCooking=false;
@@ -4225,7 +4241,19 @@ export class World {
       this.furnishingItemCallback?.(furnitureId);
       return;
     }
-    const station:unknown=hit?.object.userData.station;
+    let station:unknown=hit?.object.userData.station;
+    if(this.place==='market'&&!hit){
+      this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);
+      let nearest=Infinity;
+      for(const id of ['market-baskets','market-trolleys']){
+        const site=stationById('market',id)!;
+        const h=id==='market-baskets'?.64:1.10;
+        const zone=new THREE.Box3(new THREE.Vector3(site.center.x-.48,0,site.center.z-.55),new THREE.Vector3(site.center.x+.48,h,site.center.z+.55));
+        const p=this.raycaster.ray.intersectBox(zone,this.vector);
+        if(p){const d=p.distanceTo(this.raycaster.ray.origin);if(d<nearest){nearest=d;station=id;}}
+      }
+    }
+    if(this.cameraQA&&this.place==='market')this.canvas.dataset.marketLastTap=JSON.stringify({x:clientX,y:clientY,station,hit:hit?.object.name,interactable:hit?.object.userData.interactable});
     if(typeof station==='string'){
       this.touchPulse(clientX,clientY,'select');
       this.navigation?.station(station);
@@ -5305,7 +5333,7 @@ export class World {
         'work-marketing':{rear:{target:[0,1,-3.4],eye:[.2,4.2,5.3]},fixture:{target:[3.88,1.0,-4.7],eye:[4.85,2.9,-.3]}},
         'work-clinic':{rear:{target:[0,1,-3.4],eye:[.2,4.2,5.3]},fixture:{target:[-3.9,1,-4.7],eye:[-2.7,2.8,-.4]}},
         industrial:{rear:{target:[0,1.6,-2.6],eye:[.2,7.5,12]},fixture:{target:[-4.65,1.3,-.4],eye:[-2.9,3.9,5.2]}},
-        market:{rear:{target:[-5.8,1.4,-1.5],eye:[1.2,3.9,2.1]},fixture:{target:[0,.9,1.85],eye:[1.3,3.1,5.2]},basket:{target:[-7.15,.85,3.0],eye:[-4.25,3.2,5.6]},trolley:{target:[7.15,.85,3.0],eye:[4.25,3.2,5.6]}},
+        market:{rear:{target:[-5.8,1.4,-1.5],eye:[1.2,3.9,2.1]},fixture:{target:[0,.9,1.85],eye:[1.3,3.1,5.2]},basket:{target:[-7.3,.55,3.40],eye:[-4.7,3.4,6.1]},trolley:{target:[7.3,.70,3.40],eye:[4.7,3.4,6.1]}},
         park:{rear:{target:[2.52,.1,3.75],eye:[4.5,6.1,8.5]},fixture:{target:[-2.68,.1,.37],eye:[-.5,4.8,5.0]}},
         resort:{breakfast:{target:[0,.48,5.03],eye:[1.1,3.8,9.9]},cabana:{target:[-5.2,.8,9.55],eye:[-2.7,5.2,15]},massage:{target:[12,.9,-9],eye:[15,5.6,-3.6]},lounger:{target:[-.3,.5,11.65],eye:[2.2,5.2,15.9]},'pet-toilets':{target:[-13.6,.4,-1.4],eye:[-19,13,3]},'pet-litter':{target:[-10.95,.28,-5.3],eye:[-8.8,3.7,-3.3]},'pet-dog-toilet':{target:[-16.6,.28,2.4],eye:[-16.6,5.0,1.85]},wellness:{target:[14.7,.8,12],eye:[14.7,22,25]},tub:{target:[18,.7,12],eye:[15.1,7.8,17.1]},sauna:{target:[11.5,1.0,12],eye:[10.7,7.0,18.3]},swing:{target:[6.5,1.0,14.5],eye:[5.3,5.2,19.5]},kitchen:{target:[-2.8,.85,-10],eye:[-4.9,5.4,-5.8]},dining:{target:[-6,.8,-4.8],eye:[-3.8,4.9,-8.6]},grill:{target:[-13,.95,.6],eye:[-10.4,5.6,6.2]},pets:{target:[-13,.35,-4.8],eye:[-10.3,4.3,-3.2]},bathroom:{target:[2.5,1,-11.8],eye:[5.5,6.6,-4.5]},bath:{target:[2.55,.65,-8.85],eye:[4.7,4.5,-5.6]},jacuzzi:{target:[-8,.4,6],eye:[-6,7.5,14]},rear:{target:[-7,1,-9],eye:[-4.7,7.1,-.4]},fixture:{target:[12,.25,1],eye:[9.5,23,23]},pool:{target:[1,.3,6],eye:[3.8,17,25]},terrace:{target:[-8,.9,.4],eye:[-5.8,7.8,9.5]}},
         lake:{rear:{target:[-10,.3,-8],eye:[-6.9,5.2,-2.4]},fixture:{target:[3.3,.15,4],eye:[.5,4.3,8.2]}},
@@ -5700,6 +5728,18 @@ export class World {
             camera:{pair:this.followingPair,solo:this.snowFocusRole}});
         }
         try{this.renderer.render(this.scene,this.camera);}finally{this.gpuFrameProbe?.end();}
+        if(this.cameraQA&&this.place==='market'){
+          const rect=this.canvas.getBoundingClientRect();
+          const points=(['market-baskets','market-trolleys'] as const).map(id=>{
+            const station=stationById('market',id)!;
+            const v=new THREE.Vector3(station.center.x+(id==='market-trolleys'?-.23:0),id==='market-baskets'?.38:.63,station.center.z).project(this.camera);
+            return {id,screen:[rect.left+(v.x+1)*rect.width/2,rect.top+(1-v.y)*rect.height/2]};
+          });
+          this.canvas.dataset.marketCarrierQA=JSON.stringify({carrier:this.marketBasketSelected?'basket':this.marketTrolleyMode?'trolley':null,
+            taking:!!this.marketCarrierPickup,basketVisible:!!this.cart?.visible,trolleyVisible:!!this.marketTrolleyModel?.root.visible,partnerBasket:!!this.marketPartnerBasket?.root.visible,partnerTrolley:!!this.marketPartnerTrolley?.root.visible,points,
+            basketStock:this.remote?.stations.get('market-baskets')?.getObjectByName('Entrance basket 2')?.visible,
+            trolleyStock:this.remote?.stations.get('market-trolleys')?.getObjectByName('Entrance trolley 0')?.visible});
+        }
         // Camera-QA only: take the actual rendered frame, not a delayed browser screenshot.
         if(this.cameraQA&&this.place===SEA_PLACE&&this.canvas.dataset.seaCapturePhases){
           const frame=this.seaActivities.frames.vlad?.frame;

@@ -57,3 +57,21 @@ test('cashier checks carrier capacity and latest shared state atomically',()=>{
  assert.equal(applyWorld(s,'alina',{...command,lines:milk}).ok,false);
  assert.equal(s.money,100000);
 });
+test('Shared carriers require the right physical stand, are independent, and clear after payment',()=>{
+ let s=initialState();s.money=100000;
+ s.world.places.vlad='market';s.world.places.alina='market';
+ const basket=stationById('market','market-baskets')!,trolley=stationById('market','market-trolleys')!;
+ Object.assign(s.characters.vlad,approachFor(basket,'vlad'));
+ Object.assign(s.characters.alina,approachFor(trolley,'alina'));
+ assert.equal(applyWorld(s,'vlad',{type:'market_carrier_set',station:trolley.id,carrier:'trolley'}).ok,false);
+ assert.equal(applyWorld(s,'vlad',{type:'market_carrier_set',station:basket.id,carrier:'trolley'}).ok,false);
+ const picked=applyWorld(s,'vlad',{type:'market_carrier_set',station:basket.id,carrier:'basket'});assert.ok(picked.ok);s=picked.state;
+ const second=applyWorld(s,'alina',{type:'market_carrier_set',station:trolley.id,carrier:'trolley'});assert.ok(second.ok);s=second.state;
+ assert.deepEqual(s.world.marketCarriers,{vlad:'basket',alina:'trolley'});assert.equal(s.money,100000);
+ const returned=applyWorld(s,'alina',{type:'market_carrier_set',station:trolley.id,carrier:null});assert.ok(returned.ok);
+ assert.deepEqual(returned.state.world.marketCarriers,{vlad:'basket'});
+ Object.assign(s.characters.vlad,approachFor(stationById('market','checkout')!,'vlad'));
+ const pay={type:'store_pay',sequence:s.world.sequence.vlad,lines:[{id:'grocery:milk',quantity:1}],carrier:'basket'};
+ assert.equal(applyWorld(s,'vlad',{...pay,carrier:'trolley'}).ok,false);
+ const bought=applyWorld(s,'vlad',pay);assert.ok(bought.ok);assert.deepEqual(bought.state.world.marketCarriers,{alina:'trolley'});assert.equal(bought.state.money,99905);
+});

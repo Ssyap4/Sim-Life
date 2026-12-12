@@ -648,6 +648,8 @@ export interface WorldState {
   places: Record<CharacterId, PlaceId>;
   sequence: Record<CharacterId, number>;
   bags: Record<CharacterId, number>;
+  /** Held supermarket carriers; unpaid cart contents remain private to the shopper. */
+  marketCarriers?: Partial<Record<CharacterId,MarketCarrier>>;
   tableBags: number;
   deliveries: Delivery[];
   courierDepartAt?:number;
@@ -728,6 +730,7 @@ export type WorldCommand =
   | { type: 'car_travel'; place:'garden-shop'|'market'|'cafe'|'park'|'clothing'|'electronics'|'petshop'|'buildshop'|'industrial'|'fitness'|'clinic'|'salon'|'dev-studio'|'barber'|'grooming'|'spa'|'lake'|'work-clinic';pass?:import('./lake').LakePass;dog?:boolean;pet?:import('./pets').PetId;car?:'mini' }
   | { type: 'walk'; place: PlaceId; x: number; z: number }
   | { type: 'approach'; place: PlaceId; station: string }
+  | { type: 'market_carrier_set'; station: string; carrier:MarketCarrier|null }
   | { type: 'store_pay'; lines: BasketLine[]; sequence: number; carrier?:MarketCarrier }
   | { type: 'delivery_order'; lines: BasketLine[]; sequence: number }
   | {type:'delivery_handoff';id:string}
