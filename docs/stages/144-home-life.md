@@ -53,3 +53,6 @@ bb2caa62 typecheck passed; 131/132 focused tests. New legacy walking/departing r
 
 ## Eighteenth candidate — bedside contact measurement
 281f60c4: all 132 tests passed, TypeScript and build passed; greenhouse and dinner real browser passed. Downloaded actual corrected dinner screenshot: both guests' separate servings visible on tabletop. Bed phone browser timed out on the stricter body-height check although server finished the activity. Added dedicated mattress-anchored awake rest visual state, measured body/pitch/phone positions against the actual bedPose, and detailed failure telemetry. Only the test fixture has extended activity duration, not gameplay. No release. Latest bedside screenshot and all new checks still pending.
+
+## Nineteenth candidate — slow-client meal capture window
+281f60c4 completed with 132/132 focused tests, greenhouse, dinner, visits passed; home timed out waiting for both meal animations after the shortened test task window. Adjust only isolated browser fixture timing (1.5x duration instead of .5x), wait for both active packets and keep existing visual conditions; log actor state on failure. No gameplay timing changes. Bed anchor correction remains in parent. New check pending.

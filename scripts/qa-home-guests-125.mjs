@@ -29,12 +29,12 @@ try{
   Object.assign(s.characters[role],{x:end.x,z:end.z,pose:home.pair?.seat?'sit':'idle',energy:90,bladder:90,hunger:90});
  }
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:.5,lifeClock:{now:()=>0,tickMs:600000}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.5,lifeClock:{now:()=>0,tickMs:600000}});
  peer=new WebSocket('ws://127.0.0.1:'+server.port+'/sync');const packets=[];
  peer.on('message',raw=>packets.push(JSON.parse(raw.toString())));
  await once(peer,'open');
  const send=x=>peer.send(JSON.stringify(x));
- const take=async(type,predicate=()=>true)=>{for(let i=0;i<2000;i++){const index=packets.findIndex(p=>p.type===type&&predicate(p));if(index>=0)return packets.splice(index,1)[0];await new Promise(r=>setTimeout(r,30));}throw Error('Missing '+type+' '+packets.map(p=>p.type).join(','));};
+ const take=async(type,predicate=()=>true)=>{for(let i=0;i<5000;i++){const index=packets.findIndex(p=>p.type===type&&predicate(p));if(index>=0)return packets.splice(index,1)[0];await new Promise(r=>setTimeout(r,30));}throw Error('Missing '+type+' '+packets.map(p=>p.type).join(','));};
  send({type:'auth',role:'alina',code:files.access.alina});await take('ready');
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});
@@ -135,7 +135,7 @@ try{
  const mv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableMeal144');const ma=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableMeal144');
  assert.equal(mv.home.pair.item,'omelette');assert.equal(ma.home.pair.item,'toast');
  await page.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-dining');
- await take('task_active',p=>p.taskId===mv.taskId);
+ await take('task_active',p=>p.taskId===mv.taskId);await take('task_active',p=>p.taskId===ma.taskId);
  await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].activity==='eat'&&a[r].station==='table');},undefined,{timeout:85000});
  await cleanShot('144-distinct-meals');
  await take('task_ended',p=>p.taskId===mv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===ma.taskId&&p.outcome==='completed');
@@ -146,7 +146,7 @@ try{
  const drinkOffer=await take('social_pending',p=>p.offer?.action==='tableDrink144');assert.match(drinkOffer.offer.text,/Влад:.*Алина:/);
  await page.locator('[data-social-reply="0"]').click({timeout:15000});
  const dv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableDrink144');const da=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableDrink144');
- await take('task_active',p=>p.taskId===dv.taskId);
+ await take('task_active',p=>p.taskId===dv.taskId);await take('task_active',p=>p.taskId===da.taskId);
  await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].activity==='eat'&&a[r].drink?.visible)&&a.vlad.drink.liquid!==a.alina.drink.liquid;},undefined,{timeout:35000});
  await page.waitForTimeout(1200);
  await cleanShot('144-distinct-drinks');
@@ -177,4 +177,4 @@ try{
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').homeSwingAngle>.09,undefined,{timeout:15000});await cleanShot('144-home-swing-forward');
  await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').homeSwingAngle<-.09,undefined,{timeout:15000});await cleanShot('144-home-swing-back');
  assert.deepEqual(errors,[]);
-}catch(e){if(page)await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});throw e;}finally{peer?.close();await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}catch(e){if(page){console.log('HOME_VISUAL_FAILURE_QA',await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.yardQA||'{}').actors).catch(()=>null));await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});}throw e;}finally{peer?.close();await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
