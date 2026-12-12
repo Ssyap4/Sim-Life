@@ -3,6 +3,7 @@ name: Stage 141 friend meetings QA
 on:
   push:
     branches: [feat/friend-meetings-141]
+    paths-ignore: ['docs/**', 'HANDOFF_LATEST.md', 'scripts/qa-residential-hospitality-141.mjs', '.github/workflows/package-release-141.yml', '.github/workflows/qa-hospitality-final-141.yml']
   workflow_dispatch:
 permissions:
   contents: read

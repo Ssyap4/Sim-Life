@@ -1,0 +1,34 @@
+name: Stage 141 final hospitality visual
+on:
+  push:
+    branches: [feat/friend-meetings-141]
+    paths: ['scripts/qa-residential-hospitality-141.mjs', '.github/workflows/qa-hospitality-final-141.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Confirm gameplay code matches successful regression
+        run: |
+          git fetch --no-tags --depth=1 origin f73b8bb70d94742e0ea091358ff5b62ba1b7c814
+          git diff --exit-code f73b8bb70d94742e0ea091358ff5b62ba1b7c814 HEAD -- src server public package.json package-lock.json
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-residential-hospitality-141.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: hospitality-final-141
+          path: /tmp/simourhome-friend-meetings-141
+          if-no-files-found: warn
+          retention-days: 7
