@@ -2082,7 +2082,7 @@ const SOFA_TOGETHER:readonly ObjectSocialChoice[]=[
  {action:'sofaTalk',section:'Общение'},{action:'musicTogether',section:'Общение'},{action:'sofaMassage',section:'Нежность'},{action:'sofaLean',section:'Нежность'},{action:'sofaHands',section:'Нежность'},{action:'sofaHug',section:'Нежность'},{action:'cuddle',section:'Нежность'},{action:'sofaKiss',section:'Нежность'},
  {action:'tv',section:'Экран'},{action:'film',section:'Экран'},{action:'youtube',section:'Экран'},{action:'consoleTogether',section:'Экран'},{action:'lesson',section:'Экран'}
 ];
-const TABLE_TOGETHER:readonly ObjectSocialChoice[]=[{action:'eat'},{action:'takeout'},{action:'teaTogether'},{action:'coffeeTogether'},{action:'read'},{action:'eveningPlan'}];
+const TABLE_TOGETHER:readonly ObjectSocialChoice[]=[{action:'tableMeal144'},{action:'eat'},{action:'takeout'},{action:'teaTogether'},{action:'coffeeTogether'},{action:'read'},{action:'eveningTea'},{action:'eveningPlan'}];
 const BED_TOGETHER:readonly ObjectSocialChoice[]=[{action:'bedRest'},{action:'breakfastBed'}];
 function appendObjectSocial(title:string,choices:readonly ObjectSocialChoice[],back:()=>void,furnitureId?:number){
  if(!state||!active||!choices.length)return;

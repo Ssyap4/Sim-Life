@@ -31,7 +31,7 @@ test('both players can reach every interaction around the assembled interior', (
     else assert.ok(root.children.length <= 9, id + ' should stay batched');
     batchRigidParts(root);
     root.updateMatrixWorld(true);
-    if (id !== 'shower' && id !== 'kitchenWindow' && id !== 'pergola') {
+    if (id !== 'shower' && id !== 'kitchenWindow' && id !== 'pergola' && id !== 'gardenBench') {
       const { minX, maxX, minZ, maxZ } = HOME_FURNITURE[id];
       const box = new THREE.Box3().setFromObject(root);
       assert.ok(box.min.x >= minX - .27 && box.max.x <= maxX + .27 &&
@@ -49,6 +49,7 @@ test('both players can reach every interaction around the assembled interior', (
   register('grill', yard.grill, points.grill);
   register('yardTable', yard.table, points.yardTable);
   register('pergola',yard.pergolaTouch,points.pergola);
+  register('gardenBench',yard.gardenBenchTouch,points.gardenBench);
   furnished.set('kitchenWindow',points.kitchenWindow);
   assert.deepEqual([...furnished.keys()].sort(), Object.keys(points).sort());
 

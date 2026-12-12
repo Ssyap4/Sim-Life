@@ -273,3 +273,5 @@ Stage 144 fourth candidate: owner approved front pergola position and requested 
 Stage 144 fifth candidate: expanded pergola food/drinks with real stock, carrying and held serving. Prior run 103/103, home real client passed; guest test initial fold fixed; inspected actual rear nook/table. Latest checks pending. See docs/stages/144-home-life.md. Main/live untouched.
 
 Stage 144 sixth candidate: interactive rear garden bench, shared/solo unlimited rest and winter bloom visibility. Previous 105/105 and home real client passed; guest route/seating reached, topics fold still needed. Latest verification pending, no live changes.
+
+Stage 144 seventh candidate: fixed bench-related interior typecheck, distinct individual dishes for family dinner with separate selectors and actual stock, remains seated on completion. New tests and browser capture pending. No live changes.

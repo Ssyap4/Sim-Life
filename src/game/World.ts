@@ -2028,8 +2028,8 @@ export class World {
         }
         if(pair.seat){
           const seat=homeSeat(pair.seat,role).position;
-          const x=pair.seat==='yardTable'?seat.x:seat.x+(role==='vlad'?-.56:.56);
-          const plate=this.showMeal(role,x,DINING_TOP+.02,seat.z-.14,pair.item as RecipeId|undefined);
+          const x=pair.seat==='yardTable'?seat.x:seat.x+(role==='vlad'?-.59:.59);
+          const plate=this.showMeal(role,x,DINING_TOP+.014,pair.seat==='table'?seat.z:seat.z-.14,pair.item as RecipeId|undefined);
           actor.playActivity('eat',plate,pair.item as RecipeId|undefined,this.place==='park');
         }else if(pair.station) {
           const site=stationById(this.place,pair.station)!;

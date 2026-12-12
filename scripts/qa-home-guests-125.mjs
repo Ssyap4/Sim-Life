@@ -127,6 +127,17 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('[data-social-finish]').click();await take('task_ended',p=>p.role==='vlad'&&p.taskId===vRest.taskId&&p.outcome==='completed');
  send({type:'social_finish',taskId:aRest.taskId});await take('task_ended',p=>p.role==='alina'&&p.taskId===aRest.taskId&&p.outcome==='completed');
+ // Real accepted meal with two distinct selected servings. The residents retain their seats after completion.
+ send({type:'social_propose',action:'tableMeal144',item:'meal:omelette|meal:toast'});
+ const mealOffer=await take('social_pending',p=>p.offer?.action==='tableMeal144');assert.match(mealOffer.offer.text,/Влад:.*Алина:/);
+ await page.locator('[data-social-reply="0"]').click({timeout:15000});
+ const mv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableMeal144');const ma=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableMeal144');
+ assert.equal(mv.home.pair.item,'omelette');assert.equal(ma.home.pair.item,'toast');
+ await take('task_active',p=>p.taskId===mv.taskId);
+ await view('home-dining');await cleanShot('144-distinct-meals');
+ await take('task_ended',p=>p.taskId===mv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===ma.taskId&&p.outcome==='completed');
+ assert.equal(files.load().meals.omelette,1);assert.equal(files.load().meals.toast,1);
+ for(const role of ['vlad','alina'])assert.equal(files.load().characters[role].pose,'sit');
  // Click the actual rear garden bench, then seat both residents in the same scene.
  await page.setViewportSize({width:900,height:700});await view('home-rear-nook');
  const benchPose=await page.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.cameraPose));

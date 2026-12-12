@@ -207,3 +207,24 @@ test('pergola delivery uses existing food stock and cannot duplicate or charge f
  assert.equal(result.state.dirtyDishes.yardTable,s.dirtyDishes.yardTable+2);
  assert.equal(result.state.money,s.money);assert.equal(s.takeout.burgerCombo,2);
 });
+
+import {parsePairMeal144,pairMealOptions144} from '../../src/shared/pairMeal144';
+test('family table supports distinct individual home and takeout portions, without invented stock',()=>{
+ const s=initialState();s.meals.toast=1;s.takeout.burgerCombo=1;
+ addReadyFood(s,'meal','toast',1,'table');addReadyFood(s,'takeout','burgerCombo',1,'table');
+ const item='meal:toast|takeout:burgerCombo',command={type:'together' as const,action:'tableMeal144',item};
+ assert.equal(pairMealOptions144(s).length,2);
+ assert.ok(pairMealOptions144(s).some(o=>o.id===item));
+ assert.equal(parsePairMeal144('meal:mintLemonade|meal:toast'),undefined);
+ assert.ok(cooperationDenial(s,'vlad',{...command,item:'meal:toast|meal:toast'}));
+ assert.ok(cooperationDenial(s,'vlad',command,true));
+ const homes=pairScenes(s,'vlad',command);assert.ok(homes);
+ assert.equal(homes.vlad.pair?.item,'toast');assert.equal(homes.alina.pair?.item,'burgerCombo');
+ for(const role of ['vlad','alina'] as const)assert.deepEqual(homes[role].route.path.at(-1),homeSeat('table',role).approach);
+ const result=completeTogether(s,'vlad',command,['vlad','alina'],0,homes);assert.ok(result.ok);
+ assert.equal(result.state.meals.toast,0);assert.equal(result.state.takeout.burgerCombo,0);
+ assert.equal(result.state.money,s.money);assert.equal(result.state.dirtyDishes.table,s.dirtyDishes.table+2);
+ assert.equal(s.meals.toast,1);assert.equal(s.takeout.burgerCombo,1);
+ for(const role of ['vlad','alina'] as const)assert.equal(result.state.characters[role].pose,'sit');
+ assert.ok(cooperationDenial(result.state,'vlad',command));
+});
