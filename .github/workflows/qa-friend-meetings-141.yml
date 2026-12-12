@@ -7,9 +7,9 @@ on:
 permissions:
   contents: read
 jobs:
-  focused:
+  regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -18,7 +18,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/friend-meetings-141.test.ts server/tests/contact-inbox-125.test.ts server/tests/contact-invitations-128.test.ts server/tests/social-plans-130.test.ts server/tests/guest-outings-125.test.ts server/tests/guest-outing-leisure-128.test.ts server/tests/living-town-137.test.ts server/tests/npc-work-stories-135.test.ts server/tests/home-beauty-140.test.ts server/tests/phone-launcher-postrelease.test.ts server/tests/phone-sms-141.test.ts server/tests/coffeehouse-136.test.ts server/tests/residential-134.test.ts server/tests/npc-domestic-135.test.ts server/tests/npc-hospitality-135.test.ts server/tests/residential-hospitality-141.test.ts
+      - run: npm test
   visual:
     runs-on: ubuntu-24.04
     timeout-minutes: 20

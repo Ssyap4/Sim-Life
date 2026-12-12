@@ -99,3 +99,9 @@
 #app .friend-residence-menu>small{font-size:12px;line-height:1.35;}
 #app .friend-residence-menu>.action-button{width:100%;}
 #app .friend-world-menu .contact-topics{display:grid;gap:5px;}
+/* Keep the direct friend sheet inside the viewport above the running-task HUD. */
+#app .bottom-ui:has(#actions:not([hidden]) .friend-world-menu){max-height:calc(100dvh - 112px);}
+#app #actions:has(.friend-world-menu){flex:0 1 auto;min-height:0;}
+#app #actions:has(.friend-world-menu) .actions-head{position:sticky;top:0;z-index:3;flex:none;background:#fffdf5;}
+#app #actions:not([hidden]):has(.friend-world-menu)~#task-panel{flex:0 0 auto;max-height:min(28dvh,230px);}
+#app #actions:has(.friend-world-menu)>.friend-world-menu{flex:none;}

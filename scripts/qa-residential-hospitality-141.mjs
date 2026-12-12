@@ -35,14 +35,14 @@ try{
     const points=await canvas.evaluate((e,id)=>JSON.parse(e.dataset.friendPickQA).filter(x=>x.contact===id).map(x=>x.screen),id);
     for(const [x,y] of points){if(!await p.evaluate(([x,y])=>document.elementFromPoint(x,y)?.id==='game-canvas',[x,y]))continue;await p.touchscreen.tap(x,y);if(await menu.isVisible())return;const close=p.locator('#actions .close-actions');if(await close.isVisible())await close.click();}
     throw Error('Host cannot be tapped '+id+' '+JSON.stringify(points));};
-   await tapHost('living');assert.ok(await p.locator('#phone-overlay').isHidden());assert.equal(await menu.locator('button:disabled').count(),0);
+   await tapHost('owner-close');assert.ok(await p.locator('#phone-overlay').isHidden());assert.equal(await menu.locator('button:disabled').count(),0);
    assert.equal(await menu.locator('[data-residence-action^="seat:"]').count(),3);await shot('01-host-menu');
    clockStart=performance.now();await menu.locator('[data-residence-action="seat:'+room+'"]').tap();
    await p.waitForFunction(()=>window.__hostPackets.some(e=>e.type==='task_active'),undefined,{timeout:90000});
    const to=room==='kitchen'?'dining-1':'sofa-1',position=residentialPlan(place).sockets.find(s=>s.id===to).position;
    await p.waitForFunction(q=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return f?.pose?.seated>.99&&Math.hypot(f.pose.x-q.x,f.pose.z-q.z)<.05;},position,{timeout:90000});
-   const viewName=room==='kitchen'?'dining':'living';await tapHost(viewName);assert.ok(residentialTalkReady(files.load(),role,id));assert.equal(await menu.locator('button:disabled').count(),0);assert.equal(await menu.locator('[data-guest-invite],[data-guest-outing],[data-personal-meeting]').count(),0);
-   await shot('02-seated-menu');
+   const viewName=room==='kitchen'?'dining':'owner-close';await tapHost(viewName);assert.ok(residentialTalkReady(files.load(),role,id));assert.equal(await menu.locator('button:disabled').count(),0);assert.equal(await menu.locator('[data-guest-invite],[data-guest-outing],[data-personal-meeting]').count(),0);
+   await shot('02-seated-menu');const header=await p.locator('#actions .actions-head').boundingBox();assert.ok(header&&header.y>=0&&header.y+header.height<=p.viewportSize().height,'Action menu header is offscreen');
    const topicFold=menu.locator('[data-contact-fold=topics]');if(!await topicFold.evaluate(e=>e.open))await topicFold.locator('summary').tap();
    const topic=topicFold.locator('[data-contact-topic]').first();await topic.tap();await p.waitForFunction(()=>document.querySelector('[data-friend-world] .contact-bubble.theirs')!==null,undefined,{timeout:15000});await shot('03-dialogue');
    const action=item==='meal'?'meal:'+residentialMealMenu(files.load(),role)[0].recipe:'drink:coffee';
@@ -50,9 +50,10 @@ try{
    const before=files.load(),order=menu.locator('[data-residence-action="'+action+'"]');await order.scrollIntoViewIfNeeded();await shot('04-request');await order.tap();
    await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.preparation!==null&&!!JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null')?.preparation,undefined,{timeout:15000});
    const prep=files.load().world.residentialGatherings[id].preparation;assert.ok(prep);assert.equal(files.load().world.residentialGatherings[id].meal,undefined);assert.equal(files.load().characters[role].pose,'sit');
-   await view('kitchen');
-   await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return f?.preparation&&f.actors?.[0]?.preparing;},undefined,{timeout:90000});assert.match(await p.locator('[data-rest-drink-order]').innerText(),/Готовит/);await shot('05-preparing');
+   await view('prep-close');
+   await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return f?.preparation&&f.actors?.[0]?.preparing;},undefined,{timeout:90000});assert.match(await p.locator('[data-rest-drink-order]').innerText(),/Готовит/);assert.equal(await p.locator('[data-rest-drink-choice]').inputValue(),prep.item);await shot('05-preparing');
    assert.equal(await p.evaluate(()=>window.__hostPackets.filter(e=>e.type==='resort_rest_drink'&&e.remainingMs>0).length),0);
+   await view('kitchen');
    await p.waitForFunction(()=>{const f=JSON.parse(document.querySelector('#game-canvas').dataset.residentialOwnerQA||'null');return !!f?.preparation&&f.pose?.moving&&!f.actors?.[0]?.preparing&&(f.actors?.[0]?.cupVisible||f.actors?.[0]?.plateVisible);},undefined,{timeout:90000});assert.match(await p.locator('[data-rest-drink-order]').innerText(),/Несёт/);assert.equal(await p.evaluate(()=>window.__hostPackets.filter(e=>e.type==='resort_rest_drink'&&e.remainingMs>0).length),0);await shot('06-carry');
    await view(viewName);await p.waitForFunction(()=>window.__hostPackets.some(e=>e.type==='resort_rest_drink'&&e.remainingMs>0),undefined,{timeout:90000});const served=await p.evaluate(()=>window.__hostPackets.find(e=>e.type==='resort_rest_drink'&&e.remainingMs>0));assert.equal(served.remainingMs,item==='meal'?60000:50000);assert.match(await p.locator('[data-rest-drink-order]').innerText(),/^[0-9]+ с\.$/);await shot('07-served');
    assert.equal(files.load().characters[role].pose,'sit');assert.equal(files.load().world.residentialGatherings[id].preparation,undefined);

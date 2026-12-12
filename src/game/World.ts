@@ -1,3 +1,4 @@
+import {residentialMealRecipe} from '../shared/npcDomestic135';
 import {townCafeOrders,townSceneGuests} from '../shared/townLife137';
 import {isResidentialPlace,residentialContact,residentialLot,residentialPlan,residentialGate,RESIDENTIAL_LOTS,residentialVisitorSeat} from '../shared/residentialHomes';
 import {residentialOwnerPose,residentialOwnerStatus,residentialGathering,residentialSeatAt,residentialTv,residentialDomesticActivity,activeResidentialPreparation} from '../shared/residentialLife134';
@@ -4099,10 +4100,12 @@ export class World {
       return nearestPickHit(this.raycaster,meshes);
     };
     const cacheStarted=diagnostics.start();
-    const hit=withPickVertexCache(meshes,()=>withPickTriangleBlocks(meshes,()=>{
+    const {hit,exactHit}=withPickVertexCache(meshes,()=>withPickTriangleBlocks(meshes,()=>{
     stage(cacheStarted,2);
     const exactStarted=diagnostics.start();
     let hit=intersections(clientX,clientY);
+    // Do not let a neighboring furniture hit from the touch-radius fallback steal a direct NPC tap.
+    const exactHit=hit;
     stage(exactStarted,3,1);
     // On phones the target's invisible hit zone is larger than its model.
     // Extra ray casts run only if the exact tap missed, never every frame.
@@ -4128,14 +4131,14 @@ export class World {
       stage(fallbackStarted,4,rays-1);
     }
 
-    return hit;
+    return {hit,exactHit};
     }));
     const dispatchStarted=diagnostics.start();
     try{
     if(this.household&&this.navigation?.townContact&&!this.furnishingGhost){
       this.raycaster.setFromCamera(ndc(clientX,clientY),this.camera);
       const sphere=new THREE.Sphere(),point=new THREE.Vector3();
-      let nearest=hit?.distance??Infinity;
+      let nearest=exactHit?exactHit.distance+.10:Infinity;
       let contact:import('../shared/closeContacts125').CloseContactId|undefined;
       for(const p of this.neighbors.contactPickPoints()){
         sphere.center.copy(p.center);sphere.radius=p.radius;
@@ -4201,7 +4204,7 @@ export class World {
     }else if(isResidentialPlace(this.place)){
       const plan=residentialPlan(this.place);
       const room=Object.values(plan.rooms).find(r=>r.id===view);
-      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close'&&view!=='visitor-tv'&&view!=='grill-close')return;
+      if(!room&&view!=='plan'&&view!=='dining'&&view!=='yard-detail'&&view!=='owner-close'&&view!=='visitor-tv'&&view!=='grill-close'&&view!=='prep-close')return;
       if(view==='visitor-tv'){
         const frame=this.residentialTelevisionFrame(this.localRole,54);if(!frame)return;target=frame.target;offset=frame.position.clone().sub(target);
       }else if(view==='owner-close'){
@@ -4212,6 +4215,10 @@ export class World {
           target=new THREE.Vector3((seat.position.x+seat.approach.x)*.5,.9,(seat.position.z+seat.approach.z)*.5);
           offset=new THREE.Vector3(dx/n*3.1-dz/n*1.35,2.4,dz/n*3.1+dx/n*1.35);
         }
+      }else if(view==='prep-close'){
+        const counter=plan.sockets.find(s=>s.id==='cook-right');if(!counter)return;
+        const dx=counter.approach.x-counter.position.x,dz=counter.approach.z-counter.position.z,n=Math.hypot(dx,dz)||1;
+        target=new THREE.Vector3(counter.approach.x,.95,counter.approach.z);offset=new THREE.Vector3(dx/n*2.7-dz/n*1.35,2.1,dz/n*2.7+dx/n*1.35);
       }else if(view==='grill-close'){
         const grill=plan.items.find(item=>item.kind==='grill');if(!grill)return;
         target=new THREE.Vector3(grill.x,.9,grill.z-.28);offset=new THREE.Vector3(grill.x<0?2.45:-2.45,3.2,-2.8);
@@ -4496,7 +4503,7 @@ export class World {
         this.remote?.residentialArt?.setGrill(domestic?.kind==='cook'&&domestic.mode==='grill',domestic?.recipe==='grillVegetables');
         const visits:GuestVisit[]=pose?[{contact:id,host:'vlad',slot:0,phase:'visiting',route:{from:pose,path:[]},startAt:0,arriveAt:0,endAt:Number.MAX_SAFE_INTEGER,station:tv?'sofa':undefined,media:tv?{role:tv.by,taskId:0,kind:'tv'}:undefined,drink:!prep&&domestic?.kind!=='meal'&&gathering?.drinkUntil&&at<gathering.drinkUntil?{item:'blackTeaCup',until:gathering.drinkUntil,count:1}:undefined}]:[];
         this.neighborBodies=this.neighbors.updateCourier(at,null);
-        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,domestic||prep?{contact:id,prepTarget:domestic?.kind==='cook'?new THREE.Vector3(domestic.target.x,domestic.target.y,domestic.target.z):undefined,dish:domestic?.kind==='meal'?domestic.recipe:undefined,prepMode:domestic?.kind==='cook'?domestic.mode:undefined,beverage:domestic?.kind==='cook'&&'beverage' in domestic?domestic.beverage:undefined,carrying:prep&&at>=prep.returnAt?(prep.item==='tea'||prep.item==='coffee'?'cup':'meal'):undefined}:undefined));
+        this.neighborBodies.push(...this.neighbors.updateGuests(at,visits,undefined,()=>pose,undefined,undefined,undefined,undefined,undefined,undefined,undefined,undefined,domestic||prep?{contact:id,prepTarget:domestic?.kind==='cook'?new THREE.Vector3(domestic.target.x,domestic.target.y,domestic.target.z):undefined,dish:domestic?.kind==='meal'?domestic.recipe:undefined,prepMode:domestic?.kind==='cook'?domestic.mode:undefined,beverage:domestic?.kind==='cook'&&'beverage' in domestic?domestic.beverage:undefined,carrying:prep&&at>=prep.returnAt?(prep.item==='tea'||prep.item==='coffee'?'cup':'meal'):undefined,carryDish:prep&&at>=prep.returnAt?residentialMealRecipe(prep.item):undefined}:undefined));
         if(this.cameraQA)this.canvas.dataset.residentialOwnerQA=JSON.stringify({status:residentialOwnerStatus(this.household,id,at).presence,pose,domestic,preparation:prep??null,tv:tv?.program??null,actors:this.neighbors.guestTelemetry(visits)});
       }
       else if(this.place==='district'){
