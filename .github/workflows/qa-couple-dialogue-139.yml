@@ -6,9 +6,9 @@ on:
 permissions:
   contents: read
 jobs:
-  focused:
+  regression:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -17,12 +17,12 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/couple-dialogue-139.test.ts server/tests/nearbyTalk038.test.ts server/tests/familyAutonomy038.test.ts server/tests/social.test.ts server/tests/relationship-124.test.ts server/tests/relationships-046.test.ts server/tests/family-events-124.test.ts server/tests/dialogue-memory-138.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/oasis-pool-050.test.ts server/tests/lake-grove-121.test.ts server/tests/sea-breeze.test.ts
+      - run: npm test
       - run: npm run build
 
   visual:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

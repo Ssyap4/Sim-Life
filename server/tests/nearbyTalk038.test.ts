@@ -243,3 +243,37 @@ test('legacy nearby work dialogue accepts reciprocal choices and saves once with
   assert.equal(r.state().relationship.coupleDialogueCursor,undefined);
  }finally{r.s.dispose();}
 });
+
+test('pending nearby first and second turns close immediately on separation or disconnect and never award choices',()=>{
+ for(const round of [1,2])for(const mode of ['distance','disconnect'] as const){
+  const r=rig();try{
+   const action='nearTalk:day';
+   const first=r.propose();
+   const pending=()=>r.packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)!.offer;
+   if(round===2)r.reply(first,1);
+   const id=pending().id;
+   if(mode==='distance')r.state().characters.alina.x=10;
+   else Object.assign(r.sockets.alina,{readyState:WebSocket.CLOSED});
+   r.s.recheckNearby();
+   assert.ok(r.packets.some(p=>p.type==='social_closed'&&p.inviteId===id&&p.phase==='interrupted'));
+   r.advance(61000);
+   assert.equal(r.s.conversationActive(),false);
+   assert.equal(r.state().relationship.coupleExchangeMemory,undefined);
+   assert.equal(r.state().relationship.recent.length,0);
+  }finally{r.s.dispose();}
+ }
+});
+test('replay restores only remaining invitation time and original id for each turn',()=>{
+ const r=rig();try{
+  const first=r.propose();
+  const pending=()=>r.packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)!.offer;
+  const ttl=pending().remainingMs!;
+  r.advance(2000);r.s.replay(r.sockets.alina);
+  assert.equal(pending().id,first);assert.equal(pending().remainingMs,ttl-2000);
+  r.reply(first,2);const second=pending();
+  r.advance(3000);r.s.replay(r.sockets.vlad);
+  assert.equal(pending().id,second.id);assert.equal(pending().coupleRound,2);assert.equal(pending().remainingMs,second.remainingMs!-3000);
+  r.s.social('vlad',r.sockets.vlad,{type:'social_reply',inviteId:second.id,choice:1});
+  r.advance(41000);assert.equal(r.state().relationship.recent.length,1);
+ }finally{r.s.dispose();}
+});

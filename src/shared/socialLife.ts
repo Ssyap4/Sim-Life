@@ -10,7 +10,7 @@ import { PICNIC_SECONDS } from './park';
 import { picnicPortions } from './picnic';
 import { cafeSeatAt, CAFE_TALK_SECONDS, stationById, approachFor } from './locations';
 import { dialogue } from './social/dialogue';
-import {extendLegacyDialogue,legacyDialogueIndex} from './social/legacyDialogue139';
+import {extendLegacyDialogue,legacyDialogueIndex,legacyRecall} from './social/legacyDialogue139';
 import {COUPLE_DIALOGUE_TOPICS,coupleOpening,coupleTopicAvailable} from './social/coupleDialogue139';
 import { BOOKS, GENRES, HOME_SECONDS, type HomeSeat } from './homeLife';
 import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
@@ -354,7 +354,7 @@ export function socialText(a:SocialActivity,state:GameState,from:CharacterId){
     return (partner==='alina'?'Алина устала.':'Влад устал.')+' Необязательно долго готовить: можно выбрать уже готовое блюдо и отдохнуть вдвоём.';
   const personal=coupleOpening(state,a.id,from);if(personal!==undefined)return personal;
   const count=state.relationship.recent.filter(r=>r.action===a.id).length;
-  return a.lines[legacyDialogueIndex(a,state.clock.day,from,count)].replace('{memory}',state.relationship.memories.at(-1)?.title??'')
+  return legacyRecall(a,state,from)+a.lines[legacyDialogueIndex(a,state.clock.day,from,count)].replace('{memory}',state.relationship.memories.at(-1)?.title??'')
     .replace('{lesson}',latestLesson(state,from)?.title??'')
     .replace('{balance}',Math.round(state.money).toLocaleString('ru-RU'))
     .replace('{pet}',state.pets.verdell.satiety <= state.pets.simba.satiety

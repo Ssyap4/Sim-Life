@@ -467,9 +467,13 @@ function contextualOpening(state:GameState,action:string,from:CharacterId,base:s
  if(key==='hardDay'&&state.characters[partner].energy<40)return (from==='vlad'?'Алин, вижу, сил уже мало. ':'Влад, вижу, сил уже мало. ')+base;
  return base;
 }
+const awayBanter:Record<CharacterId,readonly string[]>={
+ vlad:['Как думаешь, когда вернёмся домой, кто первым оккупирует диван — мы или пушистые?','Представь, если бы дома за отдых на диване платили зарплату. Кто был бы богаче?','Вот вернёмся домой, и у нас опять начнутся переговоры за лучшее место на диване.'],
+ alina:['Влад, интересно, оставят нам Симба с Куборем хоть кусочек дивана, пока нас нет?','У нас дома, по-моему, можно проводить чемпионат по валянию на диване. Как думаешь?','Давай придумаем абсолютно несерьёзный план отдыха на тот момент, когда вернёмся домой.']
+};
 export function coupleOpening(state:GameState,action:string,from:CharacterId):string|undefined {
   const topic=byId.get(action);if(!topic)return undefined;
-  const lines=from==='vlad'?topic[3]:topic[4];
+  const lines=topic[0]==='sofaBanter'&&state.world.places[from]!=='home'?awayBanter[from]:from==='vlad'?topic[3]:topic[4];
   return contextualOpening(state,action,from,lines[(state.relationship.coupleDialogueCursor?.[action]??0)%lines.length]);
 }
 export function rememberCoupleDialogue(state:GameState,action:string){

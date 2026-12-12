@@ -1,4 +1,6 @@
 import type {SocialActivity} from '../socialLife';
+import type {CharacterId,GameState} from '../protocol';
+import {gameMinutes} from '../life';
 
 // Extend existing conversations without changing their IDs, context or action type.
 const more:Record<string,readonly [readonly string[],readonly string[]]> = {
@@ -488,4 +490,14 @@ export const LEGACY_MULTITURN_TOPICS=Object.keys(legacyFollowups).map(id=>'nearT
 export function legacyFollowup(action:string,choice:number):readonly string[]|undefined{
  if(!action.startsWith('nearTalk:')||!Number.isInteger(choice)||choice<0||choice>=6)return undefined;
  return legacyFollowups[action.slice(9)]?.[choice];
+}
+
+/** Only manually completed two-turn exchanges have this memory. Never reuse
+ * old selections as if they were decisions or commitments. */
+export function legacyRecall(a:SocialActivity,s:GameState,from:CharacterId):string{
+ if(!LEGACY_MULTITURN_TOPICS.includes(a.id)||['nearTalk:joke','nearTalk:tease','nearTalk:compliment','nearTalk:love','nearTalk:filmTalk'].includes(a.id))return '';
+ const m=s.relationship.coupleExchangeMemory?.[a.id],now=gameMinutes(s.clock);
+ if(!m||m.from!==from||now-m.at<1440||now-m.at>10080)return '';
+ const reply=a.replies[m.first];if(!reply||!legacyFollowup(a.id,m.first)?.[m.last])return '';
+ return 'Помнишь наш разговор? Ты тогда ответил'+(from==='vlad'?'а':'')+': «'+reply+'» ';
 }

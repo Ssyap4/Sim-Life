@@ -143,3 +143,24 @@ test('nearby catalogue recommendations are bounded, contextual, unique and searc
  assert.equal(nearbyMatches(available,s,role,'talk','неизвестная-тема-123').length,0);
  assert.ok(nearbyMatches(available,s,role,'romance','').every(a=>a.group==='romance'));
 });
+
+test('away from home sofa banter refers to returning home, not sitting on a sofa at the venue',()=>{
+ const s=initialState(),a=SOCIAL_BY_ID.get('nearTalk:couple139:sofaBanter')!;
+ for(const role of ['vlad','alina'] as const){
+  s.world.places={vlad:'home',alina:'home'};const home=socialText(a,s,role);
+  s.world.places={vlad:'coffeehouse',alina:'coffeehouse'};assert.ok(contextAvailable(a,s,role));
+  assert.notEqual(socialText(a,s,role),home);
+  for(let i=0;i<3;i++){s.relationship.coupleDialogueCursor={[a.id]:i};assert.match(socialText(a,s,role),/дома|домой|нас нет/);}
+  delete s.relationship.coupleDialogueCursor;
+ }
+});
+test('legacy recall shows only the original real answer at a later date and leaves casual jokes unburdened',()=>{
+ const s=initialState();s.clock={day:5,minute:800};
+ const a=SOCIAL_BY_ID.get('nearTalk:plans')!,j=SOCIAL_BY_ID.get('nearTalk:joke')!,now=gameMinutes(s.clock);
+ s.relationship.coupleExchangeMemory={[a.id]:{from:'vlad',first:4,last:1,at:now-1440},[j.id]:{from:'vlad',first:0,last:0,at:now-1440}};
+ assert.ok(socialText(a,s,'vlad').includes('«'+a.replies[4]+'»'));
+ assert.ok(!socialText(a,s,'alina').includes('«'+a.replies[4]+'»'));
+ assert.ok(!socialText(j,s,'vlad').includes('Помнишь наш разговор?'));
+ s.relationship.coupleExchangeMemory[a.id].at=now-10081;
+ assert.ok(!socialText(a,s,'vlad').includes('Помнишь наш разговор?'));
+});

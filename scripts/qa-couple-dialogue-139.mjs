@@ -86,6 +86,7 @@ try{
  const unfold=first.locator('[data-social-unfold]');await unfold.waitFor();
  await a.screenshot({path:join(out,'01c-folded-320.png')});await unfold.tap();
  assert.equal(await first.locator('[data-social-reply]').count(),6);
+ assert.match(await first.innerText(),/вернёмся домой/);
  assert.ok(await first.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
  const controls=first.locator('footer');
  const within=el=>{const r=el.getBoundingClientRect(),p=el.closest('#social-invite').getBoundingClientRect();return r.top>=p.top&&r.bottom<=p.bottom+1&&r.bottom<=innerHeight;};

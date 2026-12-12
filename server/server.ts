@@ -2616,6 +2616,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         fitnessTripOffer=undefined;spaOffer=undefined;
         if(state.guestVisits?.bowlingOffer){delete state.guestVisits.bowlingOffer;state.revision++;try{files.save(state);}catch{}all({type:'snapshot',state});}
         active.delete(role);
+        homeTasks.recheckNearby();
         if (pauseRequestedBy === role) {clearPauseRequest();announceTime();}
         else if (pauseRequestedBy && active.size === 1) setPaused(true);
         if (isPaused && active.size === 0) setPaused(false);
