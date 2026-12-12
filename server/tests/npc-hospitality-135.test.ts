@@ -61,7 +61,7 @@ test('seated task authenticates hospitality, finishes once and cancels without n
   const command={type:'resort_rest_drink',taskId:packet.taskId,drink:item};
   sessions.social('vlad',sockets.alina,command);assert.equal(s.world.residentialGatherings?.[id]?.meal,undefined);
   assert.equal(residentialMealDenial(s,'vlad',item),undefined);sessions.social('vlad',sockets.vlad,command);const prep=s.world.residentialGatherings?.[id]?.preparation;assert.ok(prep);assert.equal(s.world.residentialGatherings?.[id]?.meal,undefined);assert.equal(s.characters.vlad.hunger,20);
-  const prepare=[...timers.values()].at(-1)!;s.clock=clockAt(prep.serveAt);now+=80000;prepare();assert.ok(s.world.residentialGatherings?.[id]?.meal);
+  const prepare=[...timers.values()].at(-1)!;s.clock=clockAt(prep.serveAt-1);now+=80000;prepare();assert.equal(s.world.residentialGatherings?.[id]?.meal,undefined);assert.equal(s.characters.vlad.hunger,20);assert.equal(packets.filter(p=>p.type==='resort_rest_drink').length,0);s.clock=clockAt(prep.serveAt);[...timers.values()].at(-1)!();assert.ok(s.world.residentialGatherings?.[id]?.meal);
   const event=packets.filter(p=>p.type==='resort_rest_drink').at(-1);assert.ok(event?.type==='resort_rest_drink'&&event.remainingMs===60000);
   const timer=[...timers.values()].at(-1)!;sessions.social('vlad',sockets.vlad,command);assert.equal([...timers.values()].at(-1),timer);
   assert.equal(s.characters.vlad.hunger,20);

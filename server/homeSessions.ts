@@ -1042,23 +1042,24 @@ export function createHomeSessions(hooks: Hooks) {
       if(!session?.freeRest||session.activeAt===null||!member||member.socket!==socket||hooks.socket(role)!==socket||hooks.state().world.places[role]!==residence.place)return error(socket,'Сначала сядьте в гостях');
       if(member.restDrink)return error(socket,'Сначала закончи текущее угощение');
       const id=residentialContact(residence.place)!;
-      if(!prepared&&activeResidentialPreparation(hooks.state(),id))return error(socket,'Хозяин уже готовит угощение');
+      const pendingPrep=residentialGathering(hooks.state(),id)?.preparation;
+      if(!prepared&&(activeResidentialPreparation(hooks.state(),id)||pendingPrep&&!pendingPrep.cancelled&&sessions.get(pendingPrep.role)?.participants.some(p=>p.role===pendingPrep.role&&p.restDrink?.preparing)))return error(socket,'Хозяин уже готовит угощение');
       if(!prepared&&residentialNeedsPreparation(hooks.state(),role,message.drink)){
         const next=structuredClone(hooks.state()),p=startResidentialPreparation(next,role,message.drink);
         if(!p)return error(socket,'Сначала сядьте рядом с хозяином и дождитесь, когда он освободится');
         next.revision++;try{hooks.save(next);broadcastSnapshot();}catch{return error(socket,'Не удалось начать приготовление');}
-        const drink=p.item as RestRefreshment,taskId=member.packet.taskId,duration=Math.ceil((p.serveAt-gameMinutes(next.clock))/GAME_MINUTES_PER_REAL_SECOND*1000*hooks.timeScale)+1000;
+        const drink=p.item as RestRefreshment,taskId=member.packet.taskId,pollMs=Math.max(15,500*hooks.timeScale);
         const deliver=()=>{
           if(sessions.get(role)!==session||member.restDrink?.drink!==drink||!member.restDrink.preparing)return;
-          if(gameMinutes(hooks.state().clock)<p.serveAt){member.restDrink.timer=schedule(deliver,Math.max(15,500*hooks.timeScale));return;}
+          if(gameMinutes(hooks.state().clock)<p.serveAt){member.restDrink.timer=schedule(deliver,pollMs);return;}
           member.restDrink=undefined;
           const ready=structuredClone(hooks.state());
           if(!finishResidentialPreparation(ready,role,drink,p.startedAt)){hooks.all({type:'resort_rest_drink',role,taskId,drink,remainingMs:0});return;}
           ready.revision++;try{hooks.save(ready);broadcastSnapshot();}catch{return error(socket,'Не удалось подать угощение');}
-          orderRestDrink(role,socket,{taskId,drink},true);
+          orderRestDrink(role,member.socket,{taskId,drink},true);
         };
-        const timer=schedule(deliver,duration);
-        member.restDrink={drink,until:now()+duration,timer,preparing:true};return;
+        const timer=schedule(deliver,pollMs);
+        member.restDrink={drink,until:0,timer,preparing:true};return;
       }
       if(residentialMealRecipe(message.drink)){
         const before=hooks.state(),next=structuredClone(before),reason=residentialMealDenial(next,role,message.drink);

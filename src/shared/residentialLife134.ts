@@ -333,7 +333,7 @@ function preparationTimes(id:CloseContactId,to:string,item:ResidentialPreparatio
  return {atCounter,returnAt,serveAt};
 }
 function validResidentialPreparation(id:CloseContactId,g:ResidentialGathering){
- const p=g.preparation;if(!p||typeof p!==\
+ const p=g.preparation;if(!p||typeof p!=='object'||Array.isArray(p))return p===undefined;
  if(!Object.keys(p).every(k=>['role','item','startedAt','atCounter','returnAt','serveAt','cancelled'].includes(k))||!['vlad','alina'].includes(p.role)||p.cancelled!==undefined&&p.cancelled!==true||!Number.isSafeInteger(p.startedAt)||p.startedAt<g.startedAt)return false;
  const recipe=residentialMealRecipe(p.item);
  if(p.item!=='tea'&&p.item!=='coffee'&&(!recipe||g.to!=='dining-1'||!Object.values(NPC_HOME_MENUS[id]).some(menu=>menu.includes(recipe))))return false;
@@ -353,7 +353,7 @@ export function startResidentialPreparation(state:GameState,role:'vlad'|'alina',
 export function finishResidentialPreparation(state:GameState,role:'vlad'|'alina',item:unknown,startedAt:number){
  const id=residentialContact(state.world.places[role]);if(!id)return false;
  const g=residentialGathering(state,id),p=g?.preparation;
- if(!g||!p||p.cancelled||p.role!==role||p.item!==item||p.startedAt!==startedAt||gameMinutes(state.clock)<p.serveAt||!residentialSeatAt(state,role))return false;
+ if(!g||!p||p.cancelled||p.role!==role||p.item!==item||p.startedAt!==startedAt||gameMinutes(state.clock)<p.serveAt||!residentialCompany(state,role))return false;
  delete g.preparation;g.from=g.to;return true;
 }
 export function cancelResidentialPreparation(state:GameState,role:'vlad'|'alina'){
