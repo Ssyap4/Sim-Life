@@ -253,7 +253,8 @@ export function residentialHostChoices(state:GameState,role:'vlad'|'alina',id:Cl
  if(!mine&&!activeResidentialPreparation(state,id))for(const room of ['living','kitchen','yard'] as const){
   const candidates=residentialVisitorSeats(place).filter(s=>s.room===room&&s.reservationKey!==occupied?.reservationKey)
    .sort((a,b)=>Math.hypot(a.approach.x-actor.x,a.approach.z-actor.z)-Math.hypot(b.approach.x-actor.x,b.approach.z-actor.z));
-  const seat=candidates.find(s=>residentialRoute(place,actor,s.approach)!==null);if(seat)seats.push(seat);
+  const host=plan.sockets.find(s=>s.id===(room==='living'?'sofa-1':room==='kitchen'?'dining-1':'terrace-1'));
+  const seat=candidates.find(s=>host&&Math.hypot(s.position.x-host.position.x,s.position.z-host.position.z)<=(room==='kitchen'?2.4:2.1)&&residentialRoute(place,actor,s.approach)!==null);if(seat)seats.push(seat);
  }
  let approach:{x:number;z:number}|undefined;
  if(!ready&&!mine){
@@ -332,7 +333,7 @@ function preparationTimes(id:CloseContactId,to:string,item:ResidentialPreparatio
  return {atCounter,returnAt,serveAt};
 }
 function validResidentialPreparation(id:CloseContactId,g:ResidentialGathering){
- const p=g.preparation;if(!p)return p===undefined;
+ const p=g.preparation;if(!p||typeof p!==\
  if(!Object.keys(p).every(k=>['role','item','startedAt','atCounter','returnAt','serveAt','cancelled'].includes(k))||!['vlad','alina'].includes(p.role)||p.cancelled!==undefined&&p.cancelled!==true||!Number.isSafeInteger(p.startedAt)||p.startedAt<g.startedAt)return false;
  const recipe=residentialMealRecipe(p.item);
  if(p.item!=='tea'&&p.item!=='coffee'&&(!recipe||g.to!=='dining-1'||!Object.values(NPC_HOME_MENUS[id]).some(menu=>menu.includes(recipe))))return false;
