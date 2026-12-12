@@ -27,9 +27,8 @@ await wait("!!document.querySelector('.enter-button')&&!document.querySelector('
 await ev("document.querySelector('.enter-button').click()");
 await wait("document.querySelector('#auth')?.hidden===true&&!!window.qaState",'login',240);
 await ev("window.qaSocket.send(JSON.stringify({type:'approach',place:'market',station:'market-baskets'}))");
-await wait("document.querySelector('#location-panel')?.dataset.station==='market-baskets'&&Array.from(document.querySelectorAll('#location-panel button')).some(b=>b.textContent==='Взять корзину')",'basket stand',240);
+await sleep(2500);
 await capture('market-142-basket-stand');
-await ev("Array.from(document.querySelectorAll('#location-panel button')).find(b=>b.textContent==='Взять корзину').click()");
 await ev("window.qaSocket.send(JSON.stringify({type:'approach',place:'market',station:'dairy'}))");
 await wait("document.querySelector('#location-panel')?.dataset.station==='dairy'&&document.querySelector('.market-106-results')!==null",'dairy');
 await ev("document.querySelector('[data-product=\\\"grocery:milk\\\"]').click()");

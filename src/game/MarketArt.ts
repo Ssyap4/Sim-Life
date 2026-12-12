@@ -351,7 +351,18 @@ function marketExit(station: Station, resources: LocationResources): THREE.Group
 
 export function marketStation(station: Station, resources: LocationResources): THREE.Group | null {
   if(station.action.kind==='market-carrier'){
-    const group=station.action.carrier==='basket'?marketBasketStand():marketTrolley().root;
+    const group=station.action.carrier==='basket'?marketBasketStand():new THREE.Group();
+    if(station.action.carrier==='trolley'){
+      group.name='Entrance trolley row';
+      for(const [i,x] of [[0,-.23],[1,.23]] as const){
+        const cart=marketTrolley().root;cart.name='Entrance trolley '+i;cart.position.x=x;group.add(cart);
+      }
+    }
+    // The thin basket/metal bars have holes. Provide a generous ray target
+    // inside the physical footprint without rendering an extra solid object.
+    const height=station.action.carrier==='basket'?.58:1.04;
+    const touch=new THREE.Mesh(new THREE.BoxGeometry(station.action.carrier==='basket'?.40:.92,height,.66),new THREE.MeshBasicMaterial({visible:false}));
+    touch.name='Market carrier touch target';touch.position.y=height/2;group.add(touch);
     group.position.set(station.center.x,0,station.center.z);return group;
   }
   if (station.action.kind==='shelf') return shelf(station,resources);

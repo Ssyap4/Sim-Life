@@ -23,6 +23,12 @@ test('Expanded market serves every catalog category and every station has a reac
  const scene=createLocation('market');
  assert.equal(scene.stations.size,stations.length);
  assert.ok(scene.stations.has('self-checkout'));
+ for(const [id,names] of [['market-baskets',['Entrance basket 0','Entrance basket 1','Entrance basket 2']],['market-trolleys',['Entrance trolley 0','Entrance trolley 1']]] as const){
+  const stand=scene.stations.get(id)!;
+  assert.ok(stand);
+  for(const name of names)assert.ok(stand.getObjectByName(name),name);
+  assert.ok(stand.getObjectByName('Market carrier touch target'));
+ }
  scene.dispose();
 });
 

@@ -46,6 +46,6 @@ export function marketReachTarget(station:{id?:string;center:{x:number;z:number}
 
 export function marketBasketStand(){
  const root=new THREE.Group();root.name='Entrance basket stack';
- for(let i=0;i<3;i++){const basket=marketBasket();basket.root.position.y=.35+i*.10;for(const product of basket.products)disposeMarketProp(product);root.add(basket.root);}
+ for(let i=0;i<3;i++){const basket=marketBasket();basket.root.name='Entrance basket '+i;basket.root.position.y=.35+i*.10;for(const product of basket.products)disposeMarketProp(product);root.add(basket.root);}
  return root;
 }

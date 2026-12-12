@@ -345,6 +345,26 @@ export class World {
   private marketPayProps?:ReturnType<typeof marketPaymentProps>;
   private marketTrolleyModel?:ReturnType<typeof marketTrolley>;
   private marketTrolleyMode=false; private marketBasketSelected=false;
+  private marketCarrierPickup?:{role:CharacterId;carrier:'basket'|'trolley';start:number;from:THREE.Vector3;station:Station};
+  private readonly marketCarrierRest=new THREE.Vector3();
+  private marketStandAvailability(){
+    if(this.place!=='market')return;
+    const basket=this.remote?.stations.get('market-baskets')?.getObjectByName('Entrance basket 2');
+    const trolley=this.remote?.stations.get('market-trolleys')?.getObjectByName('Entrance trolley 0');
+    if(basket)basket.visible=!this.marketBasketSelected;
+    if(trolley)trolley.visible=!this.marketTrolleyMode;
+  }
+  beginMarketCarrierPickup(station:Station){
+    if(this.place!=='market'||station.action.kind!=='market-carrier')return;
+    const actor=this.actors[this.localRole];
+    if(!actor.root.visible||actor.isWalking())return;
+    this.clearMarketCue();
+    const carrier=station.action.carrier;
+    this.marketCarrierPickup={role:this.localRole,carrier,start:this.visualSeconds,
+      from:new THREE.Vector3(station.center.x+(carrier==='trolley'?-.23:0),carrier==='basket'?.55:0,station.center.z),station};
+    actor.faceTowards(this.marketTarget.set(station.center.x,0,station.center.z));
+    this.marketStandAvailability();
+  }
   private marketGoods:MarketGoodsKind[]=[];
   private marketTrolleyGrip=new THREE.Vector3();
   private impulseCue?:{role:CharacterId;start:number;station:Station};
@@ -3505,8 +3525,8 @@ export class World {
     this.computerScreens.preview(device,scene);
   }
 
-  setMarketBasketSelected(enabled:boolean){this.marketBasketSelected=enabled;if(enabled&&!this.marketBasketModel){this.marketBasketModel=marketBasket();this.cart=this.marketBasketModel.root;this.scene.add(this.cart);}if(this.cart&&!enabled)this.cart.visible=false;}
-  setMarketTrolley(enabled:boolean){this.marketTrolleyMode=enabled;if(!enabled&&this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;if(enabled&&this.place==='market'&&!this.marketTrolleyModel){this.marketTrolleyModel=marketTrolley();this.marketTrolleyModel.root.visible=false;this.scene.add(this.marketTrolleyModel.root);this.marketTrolleyModel.setGoods(this.marketGoods);}}
+  setMarketBasketSelected(enabled:boolean){if(!enabled&&this.marketCarrierPickup?.carrier==='basket')this.marketCarrierPickup=undefined;this.marketBasketSelected=enabled;if(enabled&&!this.marketBasketModel){this.marketBasketModel=marketBasket();this.cart=this.marketBasketModel.root;this.scene.add(this.cart);}if(this.cart&&!enabled)this.cart.visible=false;}
+  setMarketTrolley(enabled:boolean){if(!enabled&&this.marketCarrierPickup?.carrier==='trolley')this.marketCarrierPickup=undefined;this.marketTrolleyMode=enabled;if(!enabled&&this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;if(enabled&&this.place==='market'&&!this.marketTrolleyModel){this.marketTrolleyModel=marketTrolley();this.marketTrolleyModel.root.visible=false;this.scene.add(this.marketTrolleyModel.root);this.marketTrolleyModel.setGoods(this.marketGoods);}}
   setCart(count:number,station?:Station,product?:string,lines:readonly BasketLine[]=[]):void {
     const kinds=lines.flatMap(line=>Array.from({length:Math.min(8,line.quantity)},()=>marketGoodsKind(line.id))).slice(0,8);
     if(kinds.join(',')!==this.marketGoods.join(',')){this.marketGoods=kinds;this.marketTrolleyModel?.setGoods(kinds);}
@@ -3542,16 +3562,66 @@ export class World {
   private updateMarketProps(){
     const actor=this.actors[this.localRole],cue=this.marketCue;
     const active=this.place==='market'&&actor.root.visible;
+    this.marketStandAvailability();
+    const pickup=this.marketCarrierPickup;
+    if(pickup&&(!active||actor.isWalking()||pickup.role!==this.localRole||this.visualSeconds-pickup.start>=.92))this.marketCarrierPickup=undefined;
+    const taking=this.marketCarrierPickup;
     const trolley=this.marketTrolleyModel;let rolling=false;
     if(trolley){
       const others:Point[]=[];if(active&&this.marketTrolleyMode){const partner=this.actors[this.localRole==='vlad'?'alina':'vlad'];if(partner.root.visible)others.push(partner.root.position);for(const guest of this.remote?.root.userData.marketVisitorQA??[])if(guest.visible&&guest.position)others.push(guest.position);}
       const pos=active&&this.marketTrolleyMode?marketTrolleyPosition(actor.root.position,actor.root.rotation.y,actor.isWalking(),this.currentObstacles(),floorFor('market'),others):null;
       rolling=!!pos;trolley.root.visible=rolling;
-      if(pos){const old=trolley.root.position;const moved=Math.hypot(pos.x-old.x,pos.z-old.z);trolley.root.position.set(pos.x,0,pos.z);trolley.root.rotation.y=actor.root.rotation.y;for(const wheel of trolley.wheels)wheel.rotation.x+=Math.min(.15,moved)/.072;
-        if(pos.pushing&&!cue){for(const [hand,x] of [[0,-.17],[1,.17]] as const){trolley.root.localToWorld(this.marketTrolleyGrip.set(x,.96,-.33));actor.snowLinkHand(hand,this.marketTrolleyGrip);}}
+      const pulling=taking?.carrier==='trolley'?taking:undefined;
+      if(pos||pulling){
+        const oldX=trolley.root.position.x,oldZ=trolley.root.position.z;
+        const yaw=pos?(pos.pushing?actor.root.rotation.y:Math.atan2(pos.x-actor.root.position.x,pos.z-actor.root.position.z)):0;
+        trolley.root.position.set(pos?.x??pulling!.from.x,0,pos?.z??pulling!.from.z);
+        trolley.root.rotation.y=yaw;
+        if(pulling){
+          const blend=THREE.MathUtils.smoothstep(this.visualSeconds-pulling.start,.10,.92);
+          trolley.root.position.lerp(pulling.from,1-blend);
+          trolley.root.rotation.y=Math.atan2(Math.sin(yaw),Math.cos(yaw))*blend;
+          trolley.root.visible=true;
+        }
+        const moved=Math.hypot(trolley.root.position.x-oldX,trolley.root.position.z-oldZ);
+        for(const wheel of trolley.wheels)wheel.rotation.x+=Math.min(.15,moved)/.072;
+        if(!cue&&(pos?.pushing||pulling)){
+          for(const [hand,x] of [[0,-.17],[1,.17]] as const){
+            trolley.root.localToWorld(this.marketTrolleyGrip.set(x,.96,-.33));actor.snowLinkHand(hand,this.marketTrolleyGrip);
+          }
+        }else if(!cue&&pos&&!actor.isWalking()&&actor.audioMotion().pose==='idle'&&!actor.audioMotion().activity){
+          // A parked trolley turns its handle toward its shopper; the closer
+          // hand rests on it instead of leaving the cart floating beside them.
+          trolley.root.localToWorld(this.marketTrolleyGrip.set(0,.96,-.33));
+          const left=actor.snowPalm(0,this.marketCarrierRest).distanceToSquared(this.marketTrolleyGrip);
+          const right=actor.snowPalm(1,this.marketCarrierRest).distanceToSquared(this.marketTrolleyGrip);
+          actor.snowLinkHand(left<right?0:1,this.marketTrolleyGrip);
+        }
       }
     }
     if(this.cart){this.cart.visible=active&&this.marketBasketSelected&&!this.marketTrolleyMode;if(this.cart.visible){actor.snowPalm(0,this.cart.position);this.cart.rotation.set(0,actor.root.rotation.y+Math.PI/2,0);}}
+    if(taking){
+      const blend=THREE.MathUtils.smoothstep(this.visualSeconds-taking.start,.15,.92);
+      if(taking.carrier==='basket'&&this.cart){
+        actor.snowPalm(0,this.marketCarrierRest);
+        this.cart.visible=true;this.cart.position.copy(taking.from).lerp(this.marketCarrierRest,blend);
+        this.cart.rotation.y=actor.root.rotation.y+Math.PI/2;
+        actor.snowLinkHand(0,this.cart.position);
+        if(blend>.95)actor.snowPalm(0,this.cart.position);
+      }
+    }
+    if(this.cameraQA&&active){
+      const rect=this.canvas.getBoundingClientRect();
+      const points=(['market-baskets','market-trolleys'] as const).map(id=>{
+        const station=stationById('market',id)!;
+        const v=new THREE.Vector3(station.center.x+(id==='market-trolleys'?-.23:0),id==='market-baskets'?.38:.63,station.center.z).project(this.camera);
+        return {id,screen:[rect.left+(v.x+1)*rect.width/2,rect.top+(1-v.y)*rect.height/2]};
+      });
+      this.canvas.dataset.marketCarrierQA=JSON.stringify({carrier:this.marketBasketSelected?'basket':this.marketTrolleyMode?'trolley':null,
+        taking:!!taking,basketVisible:!!this.cart?.visible,trolleyVisible:!!trolley?.root.visible,points,
+        basketStock:this.remote?.stations.get('market-baskets')?.getObjectByName('Entrance basket 2')?.visible,
+        trolleyStock:this.remote?.stations.get('market-trolleys')?.getObjectByName('Entrance trolley 0')?.visible});
+    }
     if(!cue)return;
     const a=this.actors[cue.role],elapsed=this.visualSeconds-cue.start,station=cue.station;
     if(this.place!=='market'||cue.role!==this.localRole||a.isWalking()||a.audioMotion().activity!=='reach'||elapsed>(cue.kind==='pay'?MARKET_PAY_SECONDS:1.75)){this.clearMarketCue();return;}
@@ -3571,7 +3641,7 @@ export class World {
   }
 
   private switchPlace(place: PlaceId): void {
-    this.clearImpulseCue();this.clearMarketCue();this.marketTrolleyMode=false;this.marketBasketSelected=false;if(this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;
+    this.clearImpulseCue();this.clearMarketCue();this.marketCarrierPickup=undefined;this.marketTrolleyMode=false;this.marketBasketSelected=false;if(this.marketTrolleyModel)this.marketTrolleyModel.root.visible=false;
     this.setActivityFocus(false);
     const switchStarted=performance.now();
     this.followingPair=false;

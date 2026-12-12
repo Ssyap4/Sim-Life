@@ -1179,7 +1179,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         element('small','','Выбери, с чем пойдёшь за продуктами. Товары уже в корзине сохраняются при смене, если помещаются.'));
       if(units>max)options.append(element('small','market-106-warning','Сначала убери '+(units-max)+' уп., чтобы сменить ёмкость.'));
       options.append(button(carrier===chosen?'Вернуть '+(chosen==='basket'?'корзину':'тележку'):'Взять '+(chosen==='basket'?'корзину':'тележку'),()=>{
-        selectCarrier(carrier===chosen?null:chosen);draw();
+        selectCarrier(carrier===chosen?null:chosen);if(carrier)getWorld().beginMarketCarrierPickup(station);close();
       },pending!==null||units>max||carrier===chosen&&units>0));
       if(carrier)options.append(button('Начать покупки',()=>{if(send({type:'approach',place:'market',station:'dairy'}))close();}));
     } else if (kind === 'shelf' || kind === 'checkout') {
@@ -1538,6 +1538,14 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
 
   function visit(station: Station) {
       if (station.action.kind === 'waypoint') { entrance=null; return; }
+      // A stand is a real world interaction: the arrival itself takes the carrier.
+      // Reopening an already held carrier (or an invalid swap) exposes return/help.
+      if(location==='market'&&station.action.kind==='market-carrier'&&pending===null&&
+         carrier!==station.action.carrier&&list().reduce((n,l)=>n+l.quantity,0)<=marketCarrierCapacity(station.action.carrier)){
+        selectCarrier(station.action.carrier);
+        getWorld().beginMarketCarrierPickup(station);
+        close();return;
+      }
       if (station.action.kind === 'door') {
         const dog=entrance?.station===station.id&&entrance.dog&&station.action.destination==='district';
         travel(station.action.destination, station.id,dog);
