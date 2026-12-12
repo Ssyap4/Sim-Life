@@ -14,8 +14,8 @@ jobs:
       - uses: actions/checkout@v4
       - name: Verify identical reviewed gameplay and QA source
         run: |
-          git fetch --no-tags --depth=1 origin 6fc868c52f9b19bea52134a4c38a339b54a14192
-          git diff --exit-code 6fc868c52f9b19bea52134a4c38a339b54a14192 HEAD -- src server scripts package.json package-lock.json public
+          git fetch --no-tags --depth=1 origin c3cf4cf52b914b6241356e9be895c590a50dd58f
+          git diff --exit-code c3cf4cf52b914b6241356e9be895c590a50dd58f HEAD -- src server scripts package.json package-lock.json public
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
