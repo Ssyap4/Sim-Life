@@ -2,6 +2,12 @@ name: Stage 143 district dog walk acceptance
 on:
   push:
     branches: [feat/district-dog-walk-143]
+    paths:
+      - 'src/**'
+      - 'server/**'
+      - 'scripts/qa-district-dog-walk-143.mjs'
+      - 'package.json'
+      - 'package-lock.json'
   workflow_dispatch:
 permissions:
   contents: read

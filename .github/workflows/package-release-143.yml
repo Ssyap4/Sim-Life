@@ -1,0 +1,64 @@
+name: Approved stages 142 and 143 sealed release
+on:
+  push:
+    branches: [feat/district-dog-walk-143]
+    paths: ['.github/workflows/package-release-143.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify reviewed game source and both stages
+        run: |
+          git fetch --no-tags --depth=1 origin 8b9f21807af7acb5942b1527856a40a259bf688e
+          git fetch --no-tags --depth=1 origin f1d761c56232c4697c5cc4107418684244a71412
+          git diff --name-only 8b9f21807af7acb5942b1527856a40a259bf688e HEAD
+          test -z "$(git diff --name-only 8b9f21807af7acb5942b1527856a40a259bf688e HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/(142-market-shopping|143-district-dog-walk).md|.github/workflows/(qa-district-dog-walk-143|package-release-143).yml)$' || true)"
+          git diff --exit-code 8b9f21807af7acb5942b1527856a40a259bf688e HEAD -- src server
+          git diff --exit-code f1d761c56232c4697c5cc4107418684244a71412 HEAD -- src/shared/marketStorage142.ts src/shared/market.ts src/shared/storageSpace.ts
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Combined release regression (new shared state and authoritative server timer)
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/stage143-regression.log
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - name: Verify supermarket on combined release
+        run: node --import tsx scripts/qa-market-shopping-142.mjs
+      - name: Seal public artifact
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          mkdir -p /tmp/stage143-release
+          (cd dist && zip -q -r /tmp/stage143-release/public.zip .)
+          cd /tmp/stage143-release
+          sha256sum public.zip > public.sha256
+          cat public.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage143-regression-and-market
+          path: |
+            /tmp/stage143-regression.log
+            /tmp/simourhome-market-shopping-142
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage143-public-sealed
+          path: /tmp/stage143-release/
+          if-no-files-found: error
+          retention-days: 7
