@@ -1,3 +1,7 @@
+# Этап 140 — домашний марафет Алины
+
+Первый кандидат: Алиса/мама, три бесплатных процедуры у зеркала, реальные маршруты, повторное использование салонного IK, меню контакта и столика, серверное завершение и отмена. Облачные тесты/визуал не подтверждены. См. docs/stages/140-home-beauty.md. Main/live untouched.
+
 # SimOurHome · этап 139 — RELEASED
 - Владелец утвердил перенос; 12.12.2026 выпущен d7f5d03d69306543e2071901826f1dc67792d591. GitHub main, D:/Sim-Life, live D:/Sim-Life-074-admission и live/dist на одном SHA; https работает. Рабочая ветка feat/couple-dialogue-139 в D:/SimOurHome-Dev.
 - Код 5fafbb38958149be923b5e8a782813a5b40736d8, CI 48958879383: 2214 passed, 0 failed, 1 private soundtrack skip, build/check/visual success, 22 свежих кадра просмотрены. Sealed CI 48960713046, artifact 16611535471, 210 файлов, SHA256 проверены.

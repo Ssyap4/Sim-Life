@@ -1,0 +1,43 @@
+
+name: Stage 140 home beauty QA
+on:
+  push:
+    branches: [feat/home-beauty-140]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --import tsx --test server/tests/home-beauty-140.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-greeting-128.test.ts server/tests/guest-greeting-session-128.test.ts server/tests/guest-kitchen-125.test.ts server/tests/home-guests-125.test.ts server/tests/vanity-044.test.ts server/tests/salon-motion-072.test.ts server/tests/salon-072.test.ts server/tests/nearbyTalk038.test.ts
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-home-beauty-140.mjs alisa style
+      - run: node --import tsx scripts/qa-home-beauty-140.mjs alinaMom makeup
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: home-beauty-140-mobile
+          path: /tmp/simourhome-home-beauty-140
+          if-no-files-found: warn
+          retention-days: 7

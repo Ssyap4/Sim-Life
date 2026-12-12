@@ -28,6 +28,7 @@ import type {NoticeInput} from './shared/notices';
 import {isResortWaterAction,RESORT_DRINKS,RESORT_ACTIONS,resortRestBase,isResortAction,resortRestOrder,resortMealKey,type ResortDrink} from './shared/resort';
 import {residentLook,lakeCampRest,LAKE_MEALS,lakeCampFor,type LakeMeal,type RestRefreshment} from './shared/lake';
 import {CARE,careScore,careEffects,careRole,homeCare,bathCare,type CareId} from './shared/vanity';
+import {HOME_BEAUTY,homeBeautyReady,isHomeBeautyContact,type HomeBeautyKind} from './shared/homeBeauty140';
 import {isNotebookDesk} from './shared/furniture';
 import { activeReward, rewardTime } from './shared/happiness';
 import { CAT_BLOCKED, CAT_DESCENDING, catOccupiedPerch } from './shared/catOccupancy';
@@ -2161,6 +2162,7 @@ function openActions(item: ItemId,section:'main'|'cook'|'drinks'|'chores'|'food'
     showActionMenu('✨ Туалетный столик');
     if(!state||active!=='alina'){const p=document.createElement('p');p.textContent='Личный столик Алины';actionsEl.append(p);return;}
     const note=document.createElement('p');note.textContent='Ухоженность '+careScore(state)+'% · процедуры действуют по игровым часам';actionsEl.append(note);
+    for(const v of state.guestVisits?.items??[])if(isHomeBeautyContact(v.contact)&&v.host==='alina'&&v.phase==='visiting'){const id=v.contact;const h=document.createElement('p');h.textContent='Домашний марафет · '+contactProfile(id).name;actionsEl.append(h);for(const care of Object.keys(HOME_BEAUTY) as HomeBeautyKind[]){const b=document.createElement('button');b.className='action-button';b.dataset.guestBeauty=care;b.textContent=HOME_BEAUTY[care].label+' · бесплатно';b.disabled=!homeBeautyReady(state,active,id);b.onclick=()=>{if(net.familyMessage({type:'guest_beauty',contact:id,care}))actionsEl.hidden=true;};actionsEl.append(b);}}
     appendAlinaCare('Уход за лицом',['skin','hydrate','serum','faceMask','lipCare']);
     appendAlinaCare('Волосы',['brush','hairDry','style','fancy','hairStraight','hairCurl'],true);
     appendAlinaCare('Макияж',['light','evening']);

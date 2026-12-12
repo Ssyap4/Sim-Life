@@ -397,30 +397,34 @@ export class Actor {
   private gamepads?:Record<string,THREE.Group>;
   private activePad?:THREE.Group;
   private activeConsoleGame?:ConsoleGameId;
+  private homeBeauty?:{head:THREE.Vector3;kind:import('../shared/homeBeauty140').HomeBeautyKind;yaw:number};
   private salonStep?:SalonStep;
   private salonContactError:number|null=null;
-  salonQA(){return {step:this.salonStep,error:this.salonContactError,tool:this.salonStep?salonFrame(this.salonStep,this.activityTime).tool:undefined,held:!!this.vanityProp?.visible};}
-  playSalon(step:SalonStep,elapsed=0){
-    const p=salonPose(step==='salonWash');this.setFurniturePose('idle',new THREE.Vector3(p.stylist.x,p.stylist.y,p.stylist.z),p.yaw);this.snapFurnitureOffset();this.playDomesticActivity('salonWork');this.salonStep=step;this.activityTime=Math.max(0,elapsed);
+  salonQA(){return {step:this.salonStep,error:this.salonContactError,tool:this.homeBeauty?.kind==='makeup'?'brush':this.salonStep?salonFrame(this.salonStep,this.activityTime).tool:undefined,held:!!this.vanityProp?.visible};}
+  playSalon(step:SalonStep,elapsed=0,home?:{anchor:THREE.Vector3;yaw:number;head:THREE.Vector3;kind:import('../shared/homeBeauty140').HomeBeautyKind}){
+    const p=salonPose(step==='salonWash');this.setFurniturePose('idle',home?.anchor??new THREE.Vector3(p.stylist.x,p.stylist.y,p.stylist.z),home?.yaw??p.yaw);this.snapFurnitureOffset();this.playDomesticActivity('salonWork');this.salonStep=step;this.activityTime=Math.max(0,elapsed);if(home)this.homeBeauty={head:home.head.clone(),kind:home.kind,yaw:home.yaw};
     const g=new THREE.Group();g.name='Held salon tools';const tool=(name:string)=>{const a=new THREE.Group();a.name=name;g.add(a);return a;};const brush=tool('brush'),dryer=tool('dryer');
     const box=(parent:THREE.Group,w:number,h:number,d:number,x:number,y:number,z:number,color:number)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),finish(color,'wood'));m.position.set(x,y,z);parent.add(m);};
     box(brush,.022,.085,.023,0,-.025,0,0x765d51);box(brush,.057,.065,.024,0,-.098,0,0xb99885);for(let i=0;i<5;i++)box(brush,.005,.033,.016,(i-2)*.010,-.139,0,0x56504b);
     box(dryer,.045,.093,.047,0,-.035,0,0xb392a0);box(dryer,.055,.077,.050,0,-.101,0,0x9b758b);box(dryer,.040,.035,.038,0,-.155,0,0x5c505b);box(dryer,.028,.05,.024,.038,-.100,0,0x6d5965);
+    if(home?.kind==='makeup'){for(const c of [...brush.children]){if(c instanceof THREE.Mesh)c.geometry.dispose();c.removeFromParent();}box(brush,.014,.105,.014,0,-.045,0,0x76505c);box(brush,.022,.035,.022,0,-.115,0,0xb6a18b);box(brush,.034,.025,.025,0,-.145,0,0x98756c);}
     brush.visible=dryer.visible=false;g.visible=false;this.rig.wrists[1].add(g);this.vanityProp=g;
   }
+  syncHomeBeauty(head:THREE.Vector3,seconds:number){if(!this.homeBeauty)return;this.homeBeauty.head.copy(head);this.activityTime=Math.max(0,seconds);this.animateSalon();}
   syncSalonElapsed(seconds:number){if(this.salonStep&&Number.isFinite(seconds))this.activityTime=Math.max(0,seconds);}
   private animateSalon(){
-    if(!this.salonStep)return;const f=salonFrame(this.salonStep,this.activityTime),prop=this.vanityProp;this.salonContactError=0;
+    if(!this.salonStep)return;const f=salonFrame(this.salonStep,this.activityTime),prop=this.vanityProp,home=this.homeBeauty;this.salonContactError=0;if(home?.kind==='makeup')f.tool='brush';
     if(prop){prop.visible=f.tool!=='hands';for(const c of prop.children)c.visible=c.name===f.tool;}
     const wash=this.salonStep==='salonWash';
     for(const hand of [0,1] as const){const p=hand===0?f.left:f.right,bare=hand===0||f.tool==='hands',offset=bare?.055:f.tool==='brush'?.155:.173;
       this.careGoal.set(p.x,p.y,p.z);
+      if(home){const ref=salonPose(false).head;this.careGoal.sub(this.target.set(ref.x,ref.y,ref.z)).applyAxisAngle(up,home.yaw).add(home.head);if(home.kind==='makeup'){const side=hand===0?-.065:.065;this.careGoal.copy(home.head).add(this.target.set(-.08,-.045+.023*Math.sin(this.activityTime*3),side).applyAxisAngle(up,-Math.PI/2));}}
       if(bare){
         // Palm surface follows the hair; the fingers stroke down the back
         // of the head rather than stabbing straight into the scalp.
-        this.toolAxis.set(hand===0?.12:-.12,wash?-.32:-.72,wash?1:.70).normalize();
+        this.toolAxis.set(hand===0?.12:-.12,wash?-.32:-.72,wash?1:.70).normalize();if(home)this.toolAxis.applyAxisAngle(up,home.yaw);
         this.careDirection.copy(this.toolAxis).negate();
-        this.basisZ.set(0,wash?-1:0,wash?0:1);
+        this.basisZ.set(0,wash?-1:0,wash?0:1);if(home)this.basisZ.applyAxisAngle(up,home.yaw);
         this.basisZ.addScaledVector(this.careDirection,-this.basisZ.dot(this.careDirection)).normalize();
         this.basisX.crossVectors(this.careDirection,this.basisZ).normalize();
         this.toolHandRotation.setFromRotationMatrix(this.rotationBasis.makeBasis(this.basisX,this.careDirection,this.basisZ));
@@ -429,7 +433,7 @@ export class Actor {
         this.rig.elbows[hand].getWorldQuaternion(this.parentRotation).invert();
         this.rig.wrists[hand].quaternion.copy(this.parentRotation).multiply(this.toolHandRotation);
       }else{
-        this.toolAxis.set(-.12,-.17,1).normalize();this.target.copy(this.careGoal).addScaledVector(this.toolAxis,-offset);
+        this.toolAxis.set(-.12,-.17,1).normalize();if(home)this.toolAxis.applyAxisAngle(up,home.yaw);this.target.copy(this.careGoal).addScaledVector(this.toolAxis,-offset);
         this.reach(hand,this.target,1,.48);this.aimHand(hand,this.handDirection.copy(this.toolAxis),1);
       }
       this.rig.wrists[hand].updateWorldMatrix(true,false);
@@ -527,7 +531,7 @@ export class Actor {
     }
     g.position.set(0,-.025,.04);this.rig.wrists[1].add(g);this.vanityProp=g;
   }
-  private clearVanity(){this.salonStep=undefined;this.salonContactError=null;if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();if(o.userData.holidayMaterial&&o.material instanceof THREE.Material)o.material.dispose();}});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
+  private clearVanity(){this.homeBeauty=undefined;this.salonStep=undefined;this.salonContactError=null;if(this.hairTreatmentFoam){this.hairTreatmentFoam.removeFromParent();this.hairTreatmentFoam.geometry.dispose();this.hairTreatmentFoam.dispose();this.hairTreatmentFoam=undefined;}if(this.vanityProp){this.vanityProp.removeFromParent();this.vanityProp.traverse(o=>{if(o instanceof THREE.Mesh){o.geometry.dispose();if(o.userData.holidayMaterial&&o.material instanceof THREE.Material)o.material.dispose();}});this.vanityProp=undefined;}this.vanityKind=undefined;this.careContactError=null;}
   playConsole(game:ConsoleGameId){this.playDomesticActivity('consolePlay');const sku=CONSOLE_GAMES[game].console;this.gamepads??={};let pad=this.gamepads[sku];if(!pad){pad=buildGamepad(sku);this.figure.add(pad);this.gamepads[sku]=pad;}for(const p of Object.values(this.gamepads))p.visible=p===pad;this.activePad=pad;this.activeConsoleGame=game;}
   private hideGamepad(){if(this.activePad)this.activePad.visible=false;this.activePad=undefined;this.activeConsoleGame=undefined;}
   handheldQA(){

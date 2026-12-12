@@ -1,3 +1,4 @@
+import {HOME_BEAUTY,isHomeBeautyContact,isHomeBeautyKind} from '../src/shared/homeBeauty140';
 import {outingVenueGame,outingVenueAction,isOutingVenueAction,groupBowlingReady,GROUP_BOWLING_SECONDS} from '../src/shared/guestOutings125';
 import {VENUE_GAMES} from '../src/shared/venue';
 import {isCloseContactId} from '../src/shared/closeContacts125';
@@ -97,6 +98,7 @@ export function planTask(command: Record<string, unknown>): TaskPlan | null {
     if(command.action!=='rest'||!seat)return null;
     return {command:{type:'local_activity',action:'rest',station:seat.seat.reservationKey},label:'Посидеть в гостях',durationMs:120000,resource:seat.seat.reservationKey};
   }
+  if(command.type==='guest_beauty'&&isHomeBeautyContact(command.contact)&&isHomeBeautyKind(command.care))return {command:{type:'guest_beauty',contact:command.contact,care:command.care},label:HOME_BEAUTY[command.care].label,durationMs:60000,resource:'vanity'};
   if(command.type==='guest_greet'&&isCloseContactId(command.contact))return {command:{type:'guest_greet',contact:command.contact},label:'Дружеское приветствие',durationMs:16000,resource:'guestGreeting'};
   if (command.type === 'garden_work') {
     const work = parseGardenWork(command);
@@ -282,6 +284,7 @@ export function entertainmentReward(command: Entertainment, together = false, bo
 }
 
 export function evaluateTask(state: GameState, role: CharacterId, command: TimedCommand, together = false, agility?:import('../src/shared/dogAgility').AgilitySupport): EvaluatedTask {
+  if(command.type==='guest_beauty')return {ok:false,reason:'Уход завершается только после совместной процедуры'};
   if(command.type==='guest_greet')return {ok:false,reason:'Приветствие завершается только после совместной анимации'};
   if(command.type==='garden_work')return finishGardenWork(state,role,command);
   if(command.type==='home_consumable')return finishHomeConsumable(state,role,command);

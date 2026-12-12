@@ -5,6 +5,7 @@ import {coffeehousePastry} from './CoffeehouseCounter136';
 import {COFFEEHOUSE_DESSERTS} from '../shared/coffeehouse136';
 import {POOL_PALM,cueBridgePose,cueHandRotation,alignHeldCue,heldCueMetrics} from './PoolGrip132';
 import {poseGuestGreeting} from './GuestGreetingPose128';
+import {beautyStylist,BEAUTY_HOST_APPROACH,type HomeBeautyRun} from '../shared/homeBeauty140';
 import type {Actor} from './Actor';
 import type {GuestGreetingRun} from '../shared/guestGreeting128';
 import type {badmintonPlayer} from '../shared/badminton';
@@ -320,6 +321,7 @@ export class NeighborPeople {
     return traffic;
   }
 
+  beautyWithResident(actor:Actor,b:HomeBeautyRun,at:number){const entry=this.guestEntries.get(b.plan.contact);if(!entry?.model||!entry.mounted.visible||b.cancelled||at<b.arriveAt+1||at>=b.returnAt-1||actor.isWalking()||Math.hypot(actor.root.position.x-BEAUTY_HOST_APPROACH.x,actor.root.position.z-BEAUTY_HOST_APPROACH.z)>.15)return null;const rig=entry.model,t=(at-b.arriveAt-1)/GAME_MINUTES_PER_REAL_SECOND;rig.head.rotation.set(.025*Math.sin(t*.8),0,.015*Math.sin(t));rig.root.updateWorldMatrix(true,true);const head=rig.head.getWorldPosition(new THREE.Vector3()).add(new THREE.Vector3(0,.12,0));const a=beautyStylist(b.plan.care);if(actor.audioMotion().activity!=='salonWork'){actor.playSalon(b.plan.care==='style'?'salonFinish':'salonRepair',t,{anchor:new THREE.Vector3(a.x,0,a.z),yaw:a.yaw,head,kind:b.plan.care});}actor.syncHomeBeauty(head,t);return {contact:b.plan.contact,care:b.plan.care,seated:entry.mounted.userData.guestSeated,head:head.toArray(),...actor.salonQA()};}
   greetWithResident(actor:Actor,g:GuestGreetingRun,at:number){const entry=this.guestEntries.get(g.plan.contact);if(!entry?.model||!entry.mounted.visible||g.cancelled||at<g.arriveAt||at>=g.returnAt||actor.isWalking()||Math.hypot(actor.root.position.x-g.plan.host.x,actor.root.position.z-g.plan.host.z)>.12)return null;return poseGuestGreeting(actor,entry.model,g.plan,(at-g.arriveAt)/GAME_MINUTES_PER_REAL_SECOND);}
   /** QA portrait camera, only used in the explicit cameraQA scene. */
   guestPortraitQA(id:CloseContactId,angle:number){
