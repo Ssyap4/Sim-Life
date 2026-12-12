@@ -59,6 +59,7 @@ async function withGame(seed,run){
       await page.addInitScript(()=>{
         const Native=window.WebSocket;
         window.__dogPackets=[];
+        window.__dogTransitions=[];
         window.WebSocket=class extends Native{
           constructor(...args){
             super(...args);
@@ -66,7 +67,19 @@ async function withGame(seed,run){
             window.__dogSocket=this;
             this.addEventListener('message',event=>{
               const p=JSON.parse(event.data);
-              if(p.state)window.__dogState=p.state;
+              if(p.state){
+                window.__dogState=p.state;
+                const w=p.state.world.districtDogWalk;
+                if(w){
+                  let t=w.elapsed,i=0;
+                  while(i<w.legs.length-1&&t>=w.legs[i].ms)t-=w.legs[i++].ms;
+                  const phase=w.legs[i].phase;
+                  const prior=window.__dogTransitions.at(-1);
+                  if(prior?.id!==w.id||prior?.index!==i||prior?.returning!==w.returning){
+                    window.__dogTransitions.push({id:w.id,index:i,phase,stops:w.completedStops,returning:w.returning,elapsed:w.elapsed});
+                  }
+                }
+              }
               window.__dogPackets.push(p.type==='snapshot'?p.type:p);
             });
           }
@@ -137,41 +150,32 @@ async function full(){
     await waitState(page,()=>!!window.__dogState?.world.districtDogWalk);
     await page.locator('[data-district-dog-task]').waitFor();
     await page.locator('.notice-close').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
-    const chosen=await page.evaluate(()=>window.__dogState.world.districtDogWalk.route);
+    const plan=await page.evaluate(()=>window.__dogState.world.districtDogWalk);
+    const chosen=plan.route,planned=dogWalkDuration(plan);
+    assert.ok(planned>=120000&&planned<=180000,'planned active walking time');
     const started=Date.now();
-    await pose(page,'clip',[1450,2200]);
-    await screenshot(page,'clip-vlad');
-    await pose(page,'exit');
-    await screenshot(page,'exit-yard');
-    await pose(page,'walk',[4400,11000]);
+    // Two software-rendered clients can spend longer than a short phase on
+    // a screenshot. Do not serialize short-phase waits with screenshot IO.
+    await pose(page,'walk');
     await screenshot(page,'vlad-walking-'+chosen);
     await page.locator('#game-canvas').evaluate(e=>delete e.dataset.districtDogView);
     await page.locator('#camera-follow').evaluate(e=>{if(e.getAttribute('aria-pressed')==='true')e.click();e.click();});
-    await page.waitForTimeout(1000);
+    await page.waitForTimeout(700);
     await screenshot(page,'vlad-follow-gameplay');
-    await page.locator('#game-canvas').evaluate(e=>e.dataset.districtDogView='close');
-    await pose(peer,'walk');
     await screenshot(peer,'second-client');
-    for(let i=1;i<=4;i++){
-      await page.waitForTimeout(175);
-      await screenshot(page,'gait-'+i);
+    for(const client of [page,peer]){
+      await client.waitForFunction(()=>window.__dogState?.world.places.vlad==='home'&&!window.__dogState.world.districtDogWalk,undefined,{timeout:260000});
+      const trace=await client.evaluate(id=>window.__dogTransitions.filter(t=>t.id===id),plan.id);
+      records[client===page?'full-owner-transitions':'full-peer-transitions']=trace;
+      for(const phase of ['notice','sniff','mark','scratch','resume']){
+        assert.equal(trace.filter(t=>t.phase===phase).length,3,phase+' must occur three times');
+      }
+      assert.equal(trace.at(-1)?.phase,'unclip');
+      assert.equal(trace.at(-1)?.stops,3);
     }
-    await pose(page,'sniff',[450,2000]);
-    await screenshot(page,'sniff');
-    await pose(page,'mark',[1200,3100]);
-    await screenshot(page,'mark');
-    await pose(page,'scratch',[450,2300]);
-    await screenshot(page,'scratch-a');
-    await page.waitForTimeout(380);
-    await screenshot(page,'scratch-b');
-    await pose(page,'resume');
-    await screenshot(page,'resume');
-    await pose(page,'unclip',[650,1900]);
-    await screenshot(page,'unclip');
-    await page.waitForFunction(()=>window.__dogState?.world.places.vlad==='home'&&!window.__dogState.world.districtDogWalk,undefined,{timeout:17000});
     assert.equal(files.load().world.dogWalker,null);
-    assert.ok(Date.now()-started>=120000);
-    console.log('FULL WALK',chosen,Math.round((Date.now()-started)/1000)+'s');
+    assert.ok(Date.now()-started>=planned-12000);
+    console.log('FULL WALK',chosen,'planned',Math.round(planned/1000)+'s','observed',Math.round((Date.now()-started)/1000)+'s');
   });
 }
 async function recordScene(page,name,run){
@@ -205,6 +209,23 @@ async function recordScene(page,name,run){
   }
 }
 
+async function phaseStill(page,name,phase,range=[0,Infinity]){
+  await page.waitForFunction(({phase,range})=>{
+    const f=JSON.parse(document.querySelector('#game-canvas').dataset.districtDogQA||'null');
+    if(f?.phase!==phase||f.time<range[0]||f.time>range[1])return false;
+    window.__dogSocket.send(JSON.stringify({type:'pause_toggle'}));
+    return true;
+  },{phase,range},{timeout:190000});
+  await page.waitForFunction(()=>window.__dogPackets.filter(p=>p.type==='time_status').at(-1)?.status.paused===true);
+  try{
+    assert.equal(await page.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.districtDogQA||'null')?.phase),phase,name+' must show expected phase');
+    await screenshot(page,name);
+  }finally{
+    await send(page,{type:'pause_toggle'});
+    await page.waitForFunction(()=>window.__dogPackets.filter(p=>p.type==='time_status').at(-1)?.status.paused===false);
+  }
+}
+
 async function happyReview(){
   const s=base();
   giveLeashes(s);
@@ -215,10 +236,8 @@ async function happyReview(){
     await page.locator('#game-canvas').evaluate(e=>e.dataset.districtDogView='close');
     await page.locator('.notice-close').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
     await recordScene(page,'verdell-ready-to-walk',async()=>{
-      await pose(page,'clip',[650,1550]);
-      await screenshot(page,'joy-verdell');
-      await pose(page,'exit',[1800,6800]);
-      await screenshot(page,'exit-after-joy');
+      await phaseStill(page,'joy-verdell','clip',[650,1900]);
+      await phaseStill(page,'exit-after-joy','exit',[1000,6800]);
     });
   });
 }
@@ -236,20 +255,14 @@ async function stopReview(){
     const canvas=page.locator('#game-canvas');
     await canvas.evaluate(e=>e.dataset.districtDogView='close');
     await recordScene(page,'verdell-sniff-mark-scratch',async()=>{
-      await pose(page,'notice',[230,1250]);
-      await screenshot(page,'notice-grass');
-      await pose(page,'sniff',[530,1950]);
-      await screenshot(page,'sniff-grass');
+      await phaseStill(page,'notice-grass','notice',[180,1050]);
+      await phaseStill(page,'sniff-grass','sniff',[450,1900]);
       await canvas.evaluate(e=>e.dataset.districtDogView='paw');
-      await pose(page,'mark',[1450,3000]);
-      await screenshot(page,'mark-paw-contact');
-      await pose(page,'scratch',[840,1280]);
-      await screenshot(page,'scratch-paw-contact');
+      await phaseStill(page,'mark-paw-contact','mark',[1450,3000]);
+      await phaseStill(page,'scratch-paw-contact','scratch',[720,1900]);
       await canvas.evaluate(e=>e.dataset.districtDogView='close');
-      await pose(page,'resume');
-      await screenshot(page,'regroup-with-vlad');
-      await pose(page,'walk',[350,2900]);
-      await screenshot(page,'walk-after-stop');
+      await phaseStill(page,'regroup-with-vlad','resume',[0,800]);
+      await phaseStill(page,'walk-after-stop','walk',[350,4200]);
     });
   });
 }
@@ -277,8 +290,8 @@ async function routes(){
       }
       await page.locator('[data-district-dog-return]').tap();
       await waitState(page,()=>window.__dogState?.world.districtDogWalk?.returning===true);
-      await pose(page,'unclip');
-      await screenshot(page,'alina-unclip-'+route);
+      await phaseStill(page,'alina-unclip-'+route,'unclip',[400,1800]);
+      await page.waitForFunction(()=>window.__dogState?.world.places.alina==='home'&&!window.__dogState.world.districtDogWalk,undefined,{timeout:28000});
       console.log('ROUTE',route,dogWalkDuration(walk));
     });
   }
