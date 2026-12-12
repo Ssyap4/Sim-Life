@@ -19,6 +19,7 @@ import {salonFrame,salonPose} from './SalonMotion';
 import type {SalonStep} from '../shared/salon';
 import {careFrame,usesCareContact} from './CareMotion';
 import {seatTransfer,taskCadence,chewPulse,phoneStroke} from './MotionPolish';
+import {homeRelaxationFrame144} from './HomeRelaxation144';
 import {FishingProp,buildLakeFish,disposeLakeFish} from './LakeFishingArt';
 import type {LakeRod,FishCatch} from '../shared/lake';
 import {venueHandFrame,type VenueGame} from '../shared/venue';
@@ -263,6 +264,9 @@ export class Actor {
   private callback: Arrival | null = null;
   private pose: Pose = 'idle';
   private restTime=0;
+  private homeRelaxation144=false;
+  private homeRelaxationSeconds144=0;
+  setHomeRelaxation144(active:boolean){this.homeRelaxation144=active;}
   private gesture: SocialKind | null = null;
   private gestureTime = 0;
   private arenaTargetPose?:{kind:'darts'|'gallery'|'archery';active:boolean;draw:number;pulse:number};
@@ -2153,6 +2157,13 @@ export class Actor {
     const idleTouch = this.idleGesture ? residentIdleTouchWeight(this.idleGestureTime) : 0;
     let idleHeadYaw = 0, idleHeadRoll = 0, idleChestRoll = 0;
     let idleChestYaw = 0, idleEyeYaw = 0, idleEyePitch = 0;
+    const quietHomeSeat=this.homeRelaxation144&&this.pose==='sit'&&this.seatBlend>.98&&!this.activity&&!this.gesture&&!this.partnerGesture&&!this.smoking&&!this.carryingBook&&!this.foodContainer.visible&&this.conversationYaw===null&&!this.waypoints.length;
+    this.homeRelaxationSeconds144=quietHomeSeat?this.homeRelaxationSeconds144+dt:0;
+    if(quietHomeSeat){
+      const f=homeRelaxationFrame144(this.homeRelaxationSeconds144,this.id);
+      lean+=f.lean;idleHeadYaw+=f.headYaw;idleHeadRoll+=f.headRoll;idleChestRoll+=f.chestRoll;
+      leftY+=f.leftY;rightY+=f.rightY;leftZ+=f.leftZ;rightZ+=f.rightZ;
+    }
     if (idleWeight > 0) {
       const w = idleWeight;
       const phase = this.idleGestureTime;

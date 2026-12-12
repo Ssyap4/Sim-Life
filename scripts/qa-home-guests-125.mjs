@@ -54,6 +54,7 @@ try{
  await view('home-dining');
  const spread=await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.tableSpreadQA||'[]'));
  assert.deepEqual(spread.map(x=>x.item),['omelette','toast','salad']);
+ assert.equal(await page.locator('#game-canvas').getAttribute('data-table-settings-qa'),'4');
  await cleanShot('144-table-three-real-dishes');
  await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);await page.setViewportSize({width:390,height:844});
  send({type:'social_propose',action,item});

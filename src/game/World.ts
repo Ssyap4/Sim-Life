@@ -141,6 +141,7 @@ import { kitchenErrandPlan } from '../shared/kitchenErrand';
 import { type DishStation } from '../shared/dirtyDishes';
 import { diningSurface, tabletopPoint } from '../shared/diningSurface';
 import { tableSpread144 } from '../shared/tableSpread144';
+import {buildHomeTableSettings144} from './HomeTableSettings144';
 import { mealServingScale } from './MealGesture';
 import { ceramicPlate, selectIndoorDish, type ServedDish } from './MealArt';
 import { servingOffset } from './CookingChoreography';
@@ -274,6 +275,7 @@ export class World {
   private readonly preparations = new Map<CharacterId, { remaining: number; next: () => void }>();
   private served: THREE.Group | null = null;
   private readonly extraServed:THREE.Group[]=[];
+  private readonly tableSettings144=buildHomeTableSettings144();
   private readonly meals = new Map<CharacterId, THREE.Group>();
   private readonly vector = new THREE.Vector3();
   private remote: ReturnType<typeof createLocation> | null = null;
@@ -750,6 +752,7 @@ export class World {
     });
     this.homeScene.add(serving);
     this.served = serving;
+    this.homeScene.add(this.tableSettings144.root);
     for(let i=0;i<2;i++){
       const extra=serving.clone();extra.visible=false;this.homeScene.add(extra);this.extraServed.push(extra);
       extra.traverse(object=>{if(object instanceof THREE.Mesh){object.userData.interactable='table';this.interactiveMeshes.push(object);}});
@@ -4057,6 +4060,8 @@ export class World {
       if(this.served){
         const spread=tableSpread144(state,top);
         if(this.cameraQA)this.canvas.dataset.tableSpreadQA=JSON.stringify(spread);
+        this.tableSettings144.root.visible=top.kind==='starter'&&spread.length>0&&!spread.some(s=>s.celebration);
+        if(this.cameraQA)this.canvas.dataset.tableSettingsQA=String(this.tableSettings144.root.visible?this.tableSettings144.plates.size:0);
         for(const [index,serving] of [this.served,...this.extraServed].entries()){
           const entry=spread[index];serving.visible=!!entry;
           if(!entry)continue;
@@ -4793,7 +4798,13 @@ export class World {
       if(this.place==='pub'&&this.household){const visit=pubSeated(this.household,id),at=gameMinutes(this.household.clock),order=visit?.orders.find(o=>o.startedAt!==undefined&&o.until!==undefined&&at<o.until);if(visit&&actor.audioMotion().pose!=='sit'){const seat=pubResidentSeat(visit.table,id);actor.root.position.set(seat.approach.x,0,seat.approach.z);actor.setSpaSeat(seat.x,seat.z,PUB_SEAT_TOP,seat.yaw);delete actor.root.userData.pubCourse;}if(actor.root.userData.pubCourse!==order?.id||order&&actor.audioMotion().activity!=='eat'){actor.finishRestDrink();actor.root.userData.pubCourse=order?.id;if(order&&visit){const beer=pubBeer(order.item);if(beer||order.item==='water')actor.playPubDrink(beer?.color??0x9bc7d3,beer?.glass??'highball',beer?(beer.style==='Стаут'||beer.style==='Портер'?0xd4b68e:0xf6e6c6):undefined);else{const seat=pubResidentSeat(visit.table,id),table=PUB_TABLES[visit.table];actor.playPubTableMeal(new THREE.Vector3(seat.x,PUB_TABLE_TOP+.035,table.z+(seat.z<table.z?-1:1)*table.depth*.27),order.item==='burger'?'burgerCombo':['croutons','fries','onionRings','cheeseSticks','wings','snackBoard'].includes(order.item)?'toast':undefined);}}}if(order?.startedAt!==undefined&&(pubBeer(order.item)||order.item==='water'))actor.setVenueDrinkElapsed((Math.max(at,Math.min(at+.99,this.neighborMinute))-order.startedAt)/GAME_MINUTES_PER_REAL_SECOND,PUB_TABLE_TOP);}else if(actor.root.userData.pubCourse!==undefined){actor.finishRestDrink();delete actor.root.userData.pubCourse;}
       // Keep companion walking in sync with the real-time NPC trajectory on slow frames,
       // using the same bounded time catch-up as existing timed routes.
+      const relaxSeat=homeMotion?.pair?.seat??homeMotion?.station;
+      actor.setHomeRelaxation144(this.place==='home'&&(relaxSeat==='pergola'||relaxSeat==='yardTable'||relaxSeat==='sofa'));
       actor.update(sanitaryDt,this.steering[id],actor.isCompanionWalking()?Math.max(companionDt,coffeeDt,sanitaryDt):timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
+      if(this.place==='home'){
+        const plate=this.tableSettings144.plates.get(id),meal=this.meals.get(id);
+        if(plate&&meal){const x=HOME_PLACEMENTS.table.x+(id==='vlad'?.40:-.40);plate.visible=!(meal.visible&&Math.abs(meal.position.x-x)<.13&&Math.abs(meal.position.z-HOME_PLACEMENTS.table.z)<.13);}
+      }
       if(this.place==='home'&&id==='alina'&&this.homeTasks.get(id)?.beauty){const b=this.household?.guestVisits?.items.find(v=>v.beauty)?.beauty;const f=b&&this.neighbors.beautyWithResident(actor,b,this.neighborMinute);if(!f&&actor.audioMotion().activity==='salonWork')actor.setPose('idle');if(this.cameraQA)this.canvas.dataset.homeBeautyQA=JSON.stringify(f??null);}
       if(this.place==='home'&&this.homeTasks.get(id)?.greeting){const g=this.household?.guestVisits?.items.find(v=>v.greeting?.plan.role===id)?.greeting;if(g){const f=this.neighbors.greetWithResident(actor,g,this.neighborMinute);if(this.cameraQA)this.canvas.dataset.guestGreetingQA=JSON.stringify(f?{kind:g.plan.kind,weight:f.weight,hostGap:f.hostGap,guestGap:f.guestGap,leftHostGap:f.leftHostGap,leftGuestGap:f.leftGuestGap,palmGap:f.hostPalm.distanceTo(f.guestPalm)}:null);}}
       if(this.place===SEA_PLACE)this.seaActivities.pose(id,actor);

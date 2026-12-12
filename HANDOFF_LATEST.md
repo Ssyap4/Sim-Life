@@ -265,3 +265,5 @@ CI 48866090861 и 48866196133: focused success, visual остановлен на
 Owner approved table settings, yard leisure and everyday animations. Initial pergola relocation candidate on feat/home-life-144, see docs/stages/144-home-life.md. Cloud QA and legacy active guest save compatibility pending. No production changes.
 
 Stage 144 second candidate: initial CI 49008061140 TS pass, one obsolete route duration test fixed. Legacy visit migration and first multi-dish table visuals implemented, synthetic disk and real browser checks added. See 144 stage notes. Main/live untouched, visual review pending.
+
+Stage 144 third candidate: 80/80 prior focused tests passed and actual home/pergola images reviewed. Fixed shared plate upper geometry, added place settings and quiet seated variation, refreshed outdated guest phone QA selectors. Latest cloud verification pending. See docs/stages/144-home-life.md. Main/live untouched.

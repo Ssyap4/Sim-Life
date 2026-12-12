@@ -96,3 +96,38 @@ test('table spread reflects distinct real unexpired dishes and does not invent f
  assert.deepEqual(s.readyFood,snapshot);
  s.furnishing.soldFixtures=['table'];assert.equal(tableSpread144(s,diningSurface(s)).length,1);
 });
+
+import * as THREE from 'three';
+import {ceramicPlate} from '../../src/game/MealArt';
+import {buildHomeTableSettings144,HOME_PLACE_SETTINGS144} from '../../src/game/HomeTableSettings144';
+import {homeRelaxationFrame144} from '../../src/game/HomeRelaxation144';
+import {DINING_TOP,HOME_PLACEMENTS} from '../../src/shared/home';
+
+test('ceramic has a real upward facing surface, and four settings fit the tabletop',()=>{
+ const plate=ceramicPlate();plate.updateMatrixWorld(true);
+ const ray=new THREE.Raycaster(new THREE.Vector3(.08,.2,0),new THREE.Vector3(0,-1,0));
+ assert.ok(ray.intersectObject(plate).length,'plate visible from above');
+ const {root,plates}=buildHomeTableSettings144();root.updateMatrixWorld(true);
+ assert.equal(plates.size,4);assert.equal(root.children.length,4);
+ const box=new THREE.Box3().setFromObject(root);
+ assert.ok(box.min.x>=HOME_PLACEMENTS.table.x-.70&&box.max.x<=HOME_PLACEMENTS.table.x+.70);
+ assert.ok(box.min.z>=HOME_PLACEMENTS.table.z-.84&&box.max.z<=HOME_PLACEMENTS.table.z+.84);
+ assert.ok(box.min.y>=DINING_TOP-.001);
+ let meshes=0;root.traverse(o=>{assert.ok(!(o instanceof THREE.Light));if(o instanceof THREE.Mesh)meshes++;});assert.ok(meshes<=16);
+ assert.equal(new Set(HOME_PLACE_SETTINGS144.map(p=>p.id)).size,4);
+});
+
+test('quiet home relaxation is smooth, varied and bounded without altering world position',()=>{
+ const neutral=homeRelaxationFrame144(0,'vlad');
+ assert.ok(Object.values(neutral).every(x=>x===0));
+ for(const role of ['vlad','alina'] as const){
+  let previous=homeRelaxationFrame144(0,role);
+  for(let i=1;i<=560;i++){
+   const next=homeRelaxationFrame144(i*.05,role);
+   assert.ok(Object.values(next).every(x=>Number.isFinite(x)&&Math.abs(x)<=.12));
+   for(const key of Object.keys(next) as (keyof typeof next)[])assert.ok(Math.abs(next[key]-previous[key])<.01);
+   previous=next;
+  }
+ }
+ assert.notDeepEqual(homeRelaxationFrame144(7,'vlad'),homeRelaxationFrame144(7,'alina'));
+});

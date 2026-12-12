@@ -15,6 +15,9 @@ const plateGeometry = new THREE.LatheGeometry([
   new THREE.Vector2(.128,.009),new THREE.Vector2(.155,.017),
   new THREE.Vector2(.169,.029),new THREE.Vector2(.182,.032),
   new THREE.Vector2(.191,.039),new THREE.Vector2(.190,.045),
+  // Return inward along the glazed upper surface: outward-only profiles face down.
+  new THREE.Vector2(.179,.042),new THREE.Vector2(.164,.032),
+  new THREE.Vector2(.148,.021),new THREE.Vector2(.110,.016),new THREE.Vector2(0,.016),
 ],32);
 const plateFinish = new THREE.MeshStandardMaterial({
   color:0xf3e6d5,roughness:.29,metalness:.02,

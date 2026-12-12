@@ -20,6 +20,6 @@ export function tableSpread144(s:Pick<GameState,'clock'|'readyFood'>,top:DiningS
  const entries=[...unique.values()].slice(0,top.kind==='starter'&&!cake?3:1);
  return entries.map((entry,i)=>{
   const z=entries.length===1?(top.kind==='counter'?.08:-Math.min(.28,top.depth*.25)):(i-(entries.length-1)/2)*.34;
-  return {...entry,...tabletopPoint(top,0,z),scale:entries.length>1?.72:1};
+  return {...entry,...tabletopPoint(top,0,z),scale:entries.length>1?.85:1};
  });
 }

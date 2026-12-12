@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/home-life-144.test.ts server/tests/home-guests-125.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-dice-125.test.ts server/tests/guest-greeting-128.test.ts server/tests/pet-guest-127.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/home-perimeter-100.test.ts server/tests/yard-final-037.test.ts server/tests/parking-132.test.ts server/tests/district-dog-walk-143.test.ts
+      - run: node --import tsx --test server/tests/home-life-144.test.ts server/tests/home-guests-125.test.ts server/tests/guest-visits-125.test.ts server/tests/guest-dice-125.test.ts server/tests/guest-greeting-128.test.ts server/tests/pet-guest-127.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/home-perimeter-100.test.ts server/tests/yard-final-037.test.ts server/tests/parking-132.test.ts server/tests/district-dog-walk-143.test.ts server/tests/cooking-visual.test.ts server/tests/dining-surface.test.ts server/tests/dirtyDishes.test.ts server/tests/cottage-lights-037.test.ts
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
