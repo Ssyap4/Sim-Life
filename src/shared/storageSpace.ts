@@ -211,6 +211,7 @@ export const HOME_OBJECT_DETAILS = {
   yardTable:'Домашняя лаунж-зона: блюда с гриля, чай, кофе и отдых.',
   pergola:'Тихий уголок сада. Можно сидеть и отдыхать на свежем воздухе.',
   gardenBench:'Садовая лавочка на двоих. Можно спокойно отдохнуть и поговорить.' ,
+  gardenSwing:'Двухместные качели под навесом. Отдых до команды «Встать».',
   delivery:'Магазин продуктов, готовых блюд и корма для питомцев. Покупки проверяются общим семейным бюджетом.',
 } as const;
 export function storageUsage(s:{pantry:Pantry;meals:CookedMeals;takeout:TakeoutStock;readyFood?:ReadyFoodBatch[]}):{fridge:number;cupboard:number} {

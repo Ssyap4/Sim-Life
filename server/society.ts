@@ -333,7 +333,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   };
   const origins=state.characters;
   const seated:HomeSeat|undefined=
-    a.id==='gardenBenchTogether144'?'gardenBench':
+    a.id==='gardenSwingTogether144'?'gardenSwing':a.id==='gardenBenchTogether144'?'gardenBench':
     (a.object==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144'||isPergolaFood144(a.id))?'pergola':
     ['tv','film','youtube','lesson','sofa','console'].includes(a.object??'')?'sofa':
     a.object==='eat'||a.object==='bring'?isGrillRecipe(p as RecipeId)?'yardTable':'table':

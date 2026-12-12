@@ -166,5 +166,15 @@ try{
  await take('task_active',p=>p.taskId===bV.taskId);await take('task_active',p=>p.taskId===bA.taskId);
  await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].station==='gardenBench');},undefined,{timeout:85000});
  await cleanShot('144-rear-bench-seated');
+ await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);await page.setViewportSize({width:390,height:844});
+ await page.locator('[data-social-finish]').click();await take('task_ended',p=>p.taskId===bV.taskId&&p.outcome==='completed');
+ send({type:'social_finish',taskId:bA.taskId});await take('task_ended',p=>p.taskId===bA.taskId&&p.outcome==='completed');
+ send({type:'social_propose',action:'gardenSwingTogether144'});await take('social_pending',p=>p.offer?.action==='gardenSwingTogether144');await page.locator('[data-social-reply="0"]').click({timeout:15000});
+ const swV=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='gardenSwingTogether144');const swA=await take('task_started',p=>p.role==='alina'&&p.command?.action==='gardenSwingTogether144');
+ assert.equal(swV.home.pair.seat,'gardenSwing');assert.equal(swA.home.pair.seat,'gardenSwing');await take('task_active',p=>p.taskId===swV.taskId);
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].homeSwing);},undefined,{timeout:85000});
+ await page.setViewportSize({width:900,height:700});await view('home-garden-swing');
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').homeSwingAngle>.09,undefined,{timeout:15000});await cleanShot('144-home-swing-forward');
+ await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').homeSwingAngle<-.09,undefined,{timeout:15000});await cleanShot('144-home-swing-back');
  assert.deepEqual(errors,[]);
 }catch(e){if(page)await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});throw e;}finally{peer?.close();await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

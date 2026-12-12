@@ -218,6 +218,7 @@ export function applyAction(source: GameState, role: CharacterId, actionId: stri
       change(state, role, 'fun', 14); change(state, role, 'mood', 7);
       message = name + ': концерт по телевизору'; break;
     case 'yardHookahSolo':change(state,role,'fun',15);change(state,role,'comfort',15);change(state,role,'mood',8);break;
+    case 'gardenSwingRest':
     case 'gardenBenchRest':
     case 'pergolaRest':
     case 'yardLounge':
@@ -233,7 +234,7 @@ export function applyAction(source: GameState, role: CharacterId, actionId: stri
       change(state, role, 'comfort', 9); change(state, role, 'mood', 5);
       message = name + ': составлен план дня'; break;
   }
-  const point=key==='gardenBenchRest'?homeSeat('gardenBench',role).approach:key==='kitchenLeftovers' ? stationById('home','fridge')!.approach :
+  const point=key==='gardenSwingRest'?homeSeat('gardenSwing',role).approach:key==='gardenBenchRest'?homeSeat('gardenBench',role).approach:key==='kitchenLeftovers' ? stationById('home','fridge')!.approach :
     key==='kitchenServe' ? homeSeat('table',role).approach :
     actionId in KITCHEN_ACTIONS
       ? KITCHEN_WORK[KITCHEN_ACTIONS[actionId as keyof typeof KITCHEN_ACTIONS]].position : points[def.item];

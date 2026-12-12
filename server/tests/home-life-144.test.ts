@@ -100,7 +100,7 @@ test('table spread reflects distinct real unexpired dishes and does not invent f
 import * as THREE from 'three';
 import {ceramicPlate} from '../../src/game/MealArt';
 import {buildHomeTableSettings144,HOME_PLACE_SETTINGS144} from '../../src/game/HomeTableSettings144';
-import {homeRelaxationFrame144} from '../../src/game/HomeRelaxation144';
+import {homeRelaxationFrame144,wakeStretchFrame144,WAKE_STRETCH_SECONDS144} from '../../src/game/HomeRelaxation144';
 import {DINING_TOP,HOME_PLACEMENTS} from '../../src/shared/home';
 
 test('ceramic has a real upward facing surface, and four settings fit the tabletop',()=>{
@@ -243,4 +243,29 @@ test('family table supports distinct individual home and takeout portions, witho
  assert.equal(result.state.meals.blackTeaCup,0);assert.equal(result.state.meals.mintLemonade,0);assert.equal(result.state.meals.toast,1);
  assert.equal(result.state.money,s.money);assert.equal(result.state.dirtyDishes.table,s.dirtyDishes.table+2);
  for(const role of ['vlad','alina'] as const)assert.equal(result.state.characters[role].pose,'sit');
+});
+
+test('home garden swing approaches preserve the gate, parking, greenhouse and guest paths',()=>{
+ for(const installed of [false,true]){
+  const s=initialState();s.garden!.installed=installed;
+  const obs=placeObstacles('home',s.furnishing,undefined,installed);
+  for(const role of ['vlad','alina'] as const){
+   const seat=homeSeat('gardenSwing',role);
+   assert.ok(pointIsClear(seat.approach,obs,HOME_FLOOR));
+   for(const from of [HOME_GATE_INSIDE,CAR_APPROACH,MINI_APPROACH,...HOME_PERGOLA_SEATS.map(x=>x.approach)]){
+    const route=planWalk(from,seat.approach,obs,HOME_FLOOR);assert.ok(route);assert.deepEqual(route.path.at(-1),seat.approach);
+    let p=route.from;for(const to of route.path){assert.ok(segmentIsClear(p,to,obs,HOME_FLOOR));p=to;}
+   }
+  }
+  assert.notDeepEqual(homeSeat('gardenSwing','vlad').position,homeSeat('gardenSwing','alina').position);
+ }
+});
+test('wake stretch begins and ends at neutral, is bounded and differs by resident',()=>{
+ for(const role of ['vlad','alina'] as const){
+  const first=wakeStretchFrame144(0,role),last=wakeStretchFrame144(WAKE_STRETCH_SECONDS144,role);
+  for(const n of Object.values(first))assert.equal(Math.abs(n),0);
+  for(const n of Object.values(last))assert.equal(Math.abs(n),0);
+  for(let t=0;t<4;t+=.01){const f=wakeStretchFrame144(t,role);assert.ok(f.weight>=0&&f.weight<=1&&Math.abs(f.lean)<=.07&&Math.abs(f.headRoll)<=.055&&f.leftY<=.32);}
+ }
+ assert.notEqual(wakeStretchFrame144(2.7,'vlad').headRoll,wakeStretchFrame144(2.7,'alina').headRoll);
 });

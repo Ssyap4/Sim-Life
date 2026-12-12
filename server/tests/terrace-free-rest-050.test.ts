@@ -346,3 +346,16 @@ test('garden bench provides two routed seats, unlimited solo or shared rest and 
   assert.equal(r.state().money,money);
  }finally{r.s.dispose();}
 });
+
+test('home swing holds both residents until independent exit, without charging money',()=>{
+ const r=rig(true);try{
+  const before=r.state().money;
+  r.invite('gardenSwingTogether144');r.advance(600000);
+  assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  for(const role of ['vlad','alina'] as const){const p=[...r.packets].reverse().find(p=>p.type==='task_started'&&p.role===role);assert.ok(p?.type==='task_started'&&p.home?.pair?.seat==='gardenSwing');assert.deepEqual(p.home.route.path.at(-1),homeSeat('gardenSwing',role).approach);}
+  r.s.recheckAccess();r.invite('nearTalk:day');r.advance(45000);
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
+  assert.equal(r.state().money,before);
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='gardenSwingTogether144'));
+ }finally{r.s.dispose();}
+});

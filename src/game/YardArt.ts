@@ -1,5 +1,7 @@
 import * as THREE from 'three';
 import {freezeLocalTransforms} from './StaticTransforms';
+import {distinctiveFurniture} from './FurnitureDesigns';
+import {HOME_GARDEN_SWING} from '../shared/home';
 import { GRILL_RECIPES, type RecipeId } from '../shared/food';
 import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, HOME_VERANDA, HOME_PERGOLA, HOME_REAR_BEDS, HOME_REAR_NOOK, HOME_REAR_NOOK_FLOWERS, furniturePosition } from '../shared/home';
 import { batchRigidParts, colors as C, cube, drum, finish, orb, paintedMap, plane, softCube, type XYZ } from './ArtKit';
@@ -460,9 +462,13 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
     const target=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({transparent:true,opacity:.006,depthWrite:false}));
     target.position.set(HOME_PERGOLA.x,.55,HOME_PERGOLA.z+side*1.08);target.scale.set(2.4,.95,.8);pergolaTouch.add(target);
   }
+  const swing=distinctiveFurniture('leisure-swing','sage')!;swing.name='Home garden swing';swing.position.set(HOME_GARDEN_SWING.x,0,HOME_GARDEN_SWING.z);batchRigidParts(swing,true);scene.add(swing);
+  const gardenSwingPivot=swing.getObjectByName('Leisure swing pivot')!;
+  const gardenSwingTouch=new THREE.Group();const swingHit=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({visible:false}));swingHit.position.set(HOME_GARDEN_SWING.x,.82,HOME_GARDEN_SWING.z);swingHit.scale.set(1.90,1.18,.8);gardenSwingTouch.add(swingHit);
+  swing.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
   const gardenBenchTouch=new THREE.Group();
   const benchHit=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({visible:false}));
   benchHit.position.set(HOME_REAR_NOOK.x,.55,HOME_REAR_NOOK.z);benchHit.scale.set(1.95,.96,.68);gardenBenchTouch.add(benchHit);
   const seasonalBlooms=[rearBeds.getObjectByName('Rear garden seasonal flowers')!,nook.getObjectByName('Rear nook seasonal blooms')!];
-  return {...furniture,night,landscape,gardenPlants,gardenBenchTouch,seasonalBlooms,pergolaTouch,pergolaRoof:pergola.getObjectByName('Pergola roof slats')!};
+  return {...furniture,night,landscape,gardenPlants,gardenBenchTouch,gardenSwingTouch,gardenSwingPivot,seasonalBlooms,pergolaTouch,pergolaRoof:pergola.getObjectByName('Pergola roof slats')!};
 }

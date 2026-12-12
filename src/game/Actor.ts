@@ -19,7 +19,7 @@ import {salonFrame,salonPose} from './SalonMotion';
 import type {SalonStep} from '../shared/salon';
 import {careFrame,usesCareContact} from './CareMotion';
 import {seatTransfer,taskCadence,chewPulse,phoneStroke} from './MotionPolish';
-import {homeRelaxationFrame144} from './HomeRelaxation144';
+import {homeRelaxationFrame144,wakeStretchFrame144,WAKE_STRETCH_SECONDS144} from './HomeRelaxation144';
 import {FishingProp,buildLakeFish,disposeLakeFish} from './LakeFishingArt';
 import type {LakeRod,FishCatch} from '../shared/lake';
 import {venueHandFrame,type VenueGame} from '../shared/venue';
@@ -266,6 +266,9 @@ export class Actor {
   private restTime=0;
   private homeRelaxation144=false;
   private homeRelaxationSeconds144=0;
+  private wakeStretch144:number|null=null;
+  beginWakeStretch144(){if(this.pose==='idle'&&!this.activity&&!this.waypoints.length&&!this.partnerGesture&&!this.gesture){this.wakeStretch144=0;this.idleGesture=null;this.idleCooldown=6;}}
+  wakeStretchQA144(){return this.wakeStretch144;}
   setHomeRelaxation144(active:boolean){this.homeRelaxation144=active;}
   private gesture: SocialKind | null = null;
   private gestureTime = 0;
@@ -828,6 +831,7 @@ export class Actor {
   private homeWorkStyle:import("../shared/jobs").JobId|undefined;
   setHomeWorkStyle(style:import("../shared/jobs").JobId){this.homeWorkStyle=style;}
   setPose(pose: Pose): void {
+    this.wakeStretch144=null;
     this.clearGardenWork();
     this.resortRestDrink=false;
     this.smoking=false;this.cigarette.visible=false;this.clearDrinkware();
@@ -1443,7 +1447,7 @@ export class Actor {
     // Natural habits fill quiet moments, but real need warnings take
     // precedence. In particular a yawn/urgent bladder gesture never gets
     // replaced by a cheery cosmetic action. Nothing here moves the root.
-    const canIdle = canReact && !!this.needs && !this.needReaction &&
+    const canIdle = canReact && this.wakeStretch144===null && !!this.needs && !this.needReaction &&
       !pickNeedReaction(this.needs, 0);
     if (!canIdle || (this.idleGesture && !residentIdleAllowed(this.idleGesture, this.idleContext))) {
       this.idleGesture = null;
@@ -2163,6 +2167,17 @@ export class Actor {
       const f=homeRelaxationFrame144(this.homeRelaxationSeconds144,this.id);
       lean+=f.lean;idleHeadYaw+=f.headYaw;idleHeadRoll+=f.headRoll;idleChestRoll+=f.chestRoll;
       leftY+=f.leftY;rightY+=f.rightY;leftZ+=f.leftZ;rightZ+=f.rightZ;
+    }
+    if(this.wakeStretch144!==null){
+      if(!canReact||this.needReaction)this.wakeStretch144=null;
+      else{
+        this.wakeStretch144+=dt;
+        const f=wakeStretchFrame144(this.wakeStretch144,this.id);
+        leftY=THREE.MathUtils.lerp(leftY,f.leftY,f.weight);rightY=THREE.MathUtils.lerp(rightY,f.rightY,f.weight);
+        leftZ=THREE.MathUtils.lerp(leftZ,.12,f.weight);rightZ=THREE.MathUtils.lerp(rightZ,.12,f.weight);
+        armSpread=THREE.MathUtils.lerp(armSpread,f.spread,f.weight);lean+=f.lean;idleHeadRoll+=f.headRoll;gaze+=f.headPitch;
+        if(this.wakeStretch144>=WAKE_STRETCH_SECONDS144)this.wakeStretch144=null;
+      }
     }
     if (idleWeight > 0) {
       const w = idleWeight;

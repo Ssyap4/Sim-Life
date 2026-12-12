@@ -129,6 +129,10 @@ export const HOME_WALK_SPEED = 1.8;
 
 export function homeSeat(id: import('./homeLife').HomeSeat, role: import('./protocol').CharacterId, layout?: HomeLayout) {
   const first = role === 'vlad';
+  if(id==='gardenSwing'){
+    const x=HOME_GARDEN_SWING.x+(first?-.47:.47);
+    return {position:{x,y:first?-.2925:-.2425,z:HOME_GARDEN_SWING.z+.12},yaw:0,approach:{x,z:HOME_GARDEN_SWING.z+1.48}};
+  }
   if(id==='gardenBench'){
     const x=HOME_REAR_NOOK.x+(first?-.44:.44);
     return {position:{x,y:first?-.4075:-.3575,z:HOME_REAR_NOOK.z},yaw:0,approach:{x,z:HOME_REAR_NOOK.z+1.18}};
@@ -168,6 +172,8 @@ export const HOME_PERGOLA_ENTRY={x:5.1,z:HOME_PERGOLA.z};
 export const HOME_REAR_NOOK={x:0,z:-12.25,width:1.9,depth:.64} as const;
 export const HOME_REAR_NOOK_FLOWERS=[{x:-1.85,z:-11.95,width:.78,depth:.66},{x:1.85,z:-11.95,width:.78,depth:.66}] as const;
 export const HOME_REAR_NOOK_APPROACH={x:0,z:-10.25};
+// Candidate front-left lawn placement; independent of the veranda, pergola and car bays.
+export const HOME_GARDEN_SWING={x:-3.4,z:13.0,width:2.35,depth:1.38,seatTop:.6075} as const;
 // Garden walk uses the free eastern strip, outside car bays and greenhouse.
 export const HOME_GARDEN_PATHS:readonly FloorRect[]=[
  {minX:18.35,maxX:19.85,minZ:-11,maxZ:9.03},
@@ -175,6 +181,8 @@ export const HOME_GARDEN_PATHS:readonly FloorRect[]=[
  {minX:-10.8,maxX:2.4,minZ:-11,maxZ:-9.5},
  {minX:-1.30,maxX:1.30,minZ:-12.76,maxZ:-11},
  {minX:1.42,maxX:HOME_PERGOLA.x-HOME_PERGOLA.width/2,minZ:HOME_PERGOLA.z-.65,maxZ:HOME_PERGOLA.z+.65},
+ {minX:HOME_GARDEN_SWING.x-1.42,maxX:HOME_GARDEN_SWING.x+1.42,minZ:HOME_GARDEN_SWING.z-.95,maxZ:HOME_GARDEN_SWING.z+1.12},
+ {minX:HOME_GARDEN_SWING.x-.75,maxX:.48,minZ:14.05,maxZ:15.10},
 ];
 export const HOME_REAR_BEDS=[{x:-4.7,z:-8.65,width:2.2,depth:.82},{x:4.7,z:-8.65,width:2.2,depth:.82},{x:9.2,z:-8.65,width:2.2,depth:.82}] as const;
 export const HOME_PERGOLA_SEATS=[-1,1].flatMap(side=>[-1,1].map(column=>({
@@ -258,6 +266,7 @@ export const HOME_PERGOLA_OBSTACLES=[
 ];
 export const HOME_STRUCTURE_OBSTACLES = [
   ...HOME_PERGOLA_OBSTACLES,
+  homeFootprint(HOME_GARDEN_SWING,-1.43,1.43,-1.10,1.10),
   homeFootprint(HOME_REAR_NOOK,-1.19,1.19,-.56,.56),
   ...HOME_REAR_NOOK_FLOWERS.map(p=>homeFootprint(p,-p.width/2-.26,p.width/2+.26,-p.depth/2-.26,p.depth/2+.26)),
   ...HOME_REAR_BEDS.map(p=>homeFootprint(p,-p.width/2-.26,p.width/2+.26,-p.depth/2-.26,p.depth/2+.26)),

@@ -281,3 +281,5 @@ Stage 144 eighth candidate: personal drinks, quiet seated motion including after
 Stage 144 ninth candidate: two guest seats at dining table, real interior routes and existing hospitality/group conversation, protects remodel; previous check/tests/build passed, browser pending. New routing tests pending. No live changes.
 
 Stage 144 tenth candidate: group guest move and atomic individual food/drink choices served to both, isolated four-seat real-client QA. Previous 110/110, inspected actual bench; meal image premature and drinks need stronger visual checks. New validation pending, no live changes.
+
+Stage 144 eleventh candidate: two-seat fixed home swing test placement, synchronized motion, unlimited rest and cosmetic wake stretch. Path, behavior and real browser checks pending; no live changes.
