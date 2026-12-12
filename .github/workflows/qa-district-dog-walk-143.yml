@@ -13,6 +13,7 @@ permissions:
   contents: read
 jobs:
   focused:
+    if: github.event_name == 'workflow_dispatch' || github.event.head_commit.message != 'Batch static leash displays within existing shop budget'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

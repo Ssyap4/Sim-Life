@@ -47,6 +47,7 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
  if(!isDetailedShop(place))return;
  const g=new THREE.Group();g.name='Shop detail 061 '+place;root.add(g);
  const labels:Label[]=[];
+ const leashDisplayGeometry:THREE.BufferGeometry[]=[];
  const piece=(size:XYZ,position:XYZ,color:number,geometry:THREE.BufferGeometry=cube)=>{
   const m=new THREE.Mesh(geometry,finish(color,'wood'));m.position.set(...position);m.scale.set(...size);m.receiveShadow=true;g.add(m);return m;
  };
@@ -139,7 +140,20 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
       model.position.set(px,1.88,z+.12);
       model.rotation.set(.16,-1.34,.08);
       model.scale.setScalar(2.4);
-      g.add(model);
+      // The display is static: flatten its grip parts into the existing
+      // vertex-coloured shelf batch, retaining their full transforms/colors.
+      // Held leash models keep their own materials and independent meshes.
+      model.updateMatrixWorld(true);
+      for(const child of [...model.children]){
+        if(!(child instanceof THREE.Mesh)||Array.isArray(child.material))continue;
+        const material=child.material as THREE.MeshStandardMaterial;
+        const color=material.color.getHex();
+        child.matrixWorld.decompose(child.position,child.quaternion,child.scale);
+        child.material=finish(color,'wood');
+        child.castShadow=false;child.receiveShadow=true;
+        leashDisplayGeometry.push(child.geometry);
+        g.add(child);
+      }
       labels.push({position:[px,1.69,z+.231],size:[.62,.095],title:product.name,lines:[rub(product.price)],color:'#365a50'});
     }
    }else if(s.action.kind==='pet-checkout')checkout(s.center.x,s.center.z,0x759d88,.52,.22);
@@ -192,6 +206,11 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
   piece([.055,1.60,.013],[1.68,1.20,-4.694],0xe0e7e4);
  }
  batchRigidParts(g,true);
+ // These display grips own their source geometry; free only the ones
+ // successfully absorbed by the batch. Shared ArtKit primitives stay intact.
+ const retained=new Set<THREE.BufferGeometry>();
+ g.traverse(o=>{if(o instanceof THREE.Mesh)retained.add(o.geometry);});
+ for(const geometry of leashDisplayGeometry)if(!retained.has(geometry))geometry.dispose();
  signs(g,labels,resources);
  g.userData.labels=labels;
  g.traverse(o=>{if(o instanceof THREE.Mesh)o.raycast=()=>{};});

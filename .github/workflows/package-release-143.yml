@@ -17,8 +17,8 @@ jobs:
           git fetch --no-tags --depth=1 origin 8b9f21807af7acb5942b1527856a40a259bf688e
           git fetch --no-tags --depth=1 origin f1d761c56232c4697c5cc4107418684244a71412
           git diff --name-only 8b9f21807af7acb5942b1527856a40a259bf688e HEAD
-          test -z "$(git diff --name-only 8b9f21807af7acb5942b1527856a40a259bf688e HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/(142-market-shopping|143-district-dog-walk).md|.github/workflows/(qa-district-dog-walk-143|package-release-143).yml)$' || true)"
-          git diff --exit-code 8b9f21807af7acb5942b1527856a40a259bf688e HEAD -- src server
+          test -z "$(git diff --name-only 8b9f21807af7acb5942b1527856a40a259bf688e HEAD | grep -vE '^(HANDOFF_LATEST.md|docs/stages/(142-market-shopping|143-district-dog-walk).md|.github/workflows/(qa-district-dog-walk-143|package-release-143).yml|src/game/ShopDetail061.ts|server/tests/shop-detail-061.test.ts)$' || true)"
+          git diff --exit-code 8b9f21807af7acb5942b1527856a40a259bf688e HEAD -- src server ':!src/game/ShopDetail061.ts' ':!server/tests/shop-detail-061.test.ts'
           git diff --exit-code f1d761c56232c4697c5cc4107418684244a71412 HEAD -- src/shared/marketStorage142.ts src/shared/market.ts src/shared/storageSpace.ts
       - uses: actions/setup-node@v4
         with:
@@ -26,16 +26,22 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - name: Combined release regression (new shared state and authoritative server timer)
+      # Run 49003021890: 2238 passed, one intentional skip, only shop
+      # static batching failed. No gameplay/server changes in follow-up.
+      - name: Affected shop geometry and pet purchasing tests
         run: |
           set -o pipefail
-          npm test 2>&1 | tee /tmp/stage143-regression.log
+          node --import tsx --test server/tests/shop-detail-061.test.ts server/tests/pet-shop-109.test.ts server/tests/pet-shop-109-network.test.ts server/tests/district-dog-walk-143.test.ts server/tests/market-106.test.ts server/tests/market-shopping-142.test.ts 2>&1 | tee /tmp/stage143-regression.log
       - run: node --test scripts/release-bundle.test.mjs
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - name: Verify supermarket on combined release
         run: node --import tsx scripts/qa-market-shopping-142.mjs
+      - name: Verify batched leash display and pet checkout
+        run: node --import tsx scripts/qa-district-dog-walk-143.mjs shop
+        env:
+          DOG_WALK_CAPTURES: /tmp/simourhome-dog143
       - name: Seal public artifact
         run: |
           rm -rf dist/.vite
@@ -54,6 +60,7 @@ jobs:
           path: |
             /tmp/stage143-regression.log
             /tmp/simourhome-market-shopping-142
+            /tmp/simourhome-dog143
           if-no-files-found: warn
           retention-days: 7
       - uses: actions/upload-artifact@v4

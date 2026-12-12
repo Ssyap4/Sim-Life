@@ -4,7 +4,7 @@ import * as THREE from 'three';
 import {createLocation} from '../../src/game/LocationScene';
 import {addShopDetail} from '../../src/game/ShopDetail061';
 import {STATIONS,CAFE_MENU} from '../../src/shared/locations';
-import {PET_SHOP_FOOD} from '../../src/shared/petShop';
+import {DOG_LEASHES,PET_SHOP_FOOD} from '../../src/shared/petShop';
 import {ELECTRONICS,electronicsFor,ELECTRONICS_KINDS} from '../../src/shared/electronics';
 test('four shop interiors retain every interactive fixture and use one batched catalog atlas',()=>{
  for(const place of ['cafe','petshop','electronics','clothing'] as const){
@@ -24,7 +24,10 @@ test('four shop interiors retain every interactive fixture and use one batched c
    const labels=detail.userData.labels as {title:string;lines:string[]}[];
    const prices=(p:number)=>p.toLocaleString('ru-RU')+' ₽';
    if(place==='cafe')for(const v of Object.values(CAFE_MENU))assert.ok(labels.some(l=>l.lines.includes(v.name+'  '+prices(v.price))));
-   if(place==='petshop')for(const p of PET_SHOP_FOOD)assert.ok(labels.some(l=>l.title===prices(p.price)));
+   if(place==='petshop'){
+    for(const p of PET_SHOP_FOOD)assert.ok(labels.some(l=>l.title===prices(p.price)));
+    for(const p of DOG_LEASHES)assert.ok(labels.some(l=>l.title===p.name&&l.lines.includes(prices(p.price))));
+   }
    if(place==='electronics')for(const k of ELECTRONICS_KINDS)for(const id of electronicsFor(k))assert.ok(labels.some(l=>l.title===prices(ELECTRONICS[id].price)));
   }finally{scene.dispose();}
  }
