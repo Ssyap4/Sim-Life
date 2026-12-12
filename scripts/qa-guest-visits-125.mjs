@@ -43,7 +43,7 @@ try{
  await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('two-guests-seated');await view('home-pergola-top');await shot('two-guests-top');await p.setViewportSize({width:390,height:844});await view('home-pergola-mobile');await shot('two-guests-mobile');
  await dismiss();await p.locator('#phone-btn').click();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');await p.locator('[data-contact-id=alinaMom]').click();
  await p.locator('[data-contact-channel=visit]').click();
- await openFold('topics');assert.ok(await p.locator('[data-contact-topic=cook]').isDisabled());await p.waitForTimeout(600);assert.equal(files.load().contactMailbox.items.alina.filter(e=>e.channel==='visit').length,0);
+ await openFold('topics');await p.locator('[data-contact-topic=cook]').click();await p.waitForTimeout(600);assert.equal(files.load().contactMailbox.items.alina.filter(e=>e.channel==='visit').length,0);
  await dismiss();await p.locator('[data-guest-sit]').click();
  await p.waitForFunction(()=>window.__qaPackets.some(e=>e.type==='task_active'&&e.role==='alina')&&JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.alina?.pose==='sit',undefined,{timeout:85000});
  await p.setViewportSize({width:900,height:700});await view('home-pergola-seat');await shot('host-with-guests');await p.setViewportSize({width:390,height:844});

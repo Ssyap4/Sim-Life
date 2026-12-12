@@ -73,7 +73,7 @@ function validGuestDice(v:GuestVisit){
  return g.status==='playing'?v.phase==='visiting'&&g.finishedAt===undefined:integer(g.finishedAt)&&g.finishedAt>=g.startedAt&&(g.status!=='done'||g.rounds.length===GUEST_DICE_ROUNDS&&g.finishedAt>=last);
 }
 export type GuestVisits={version:1;items:GuestVisit[];outing?:GuestOuting;secondOuting?:GuestOuting;bowlingOffer?:BowlingCompanyOffer;venueCup?:VenueCup};
-export type GuestVisitCommand=HomeBeautyCommand|{type:'guest_greet';contact:CloseContactId}|{type:"guest_pet_play";contact:CloseContactId;pet:"verdell"|"simba"}|GuestOutingCommand|{type:'act';actionId:'yardHookahSolo';guest:CloseContactId}|{type:'guest_kitchen'|'guest_kitchen_cancel';contact:'alinaMom'}|{type:'cook';recipe:RecipeId;withMom:true}|{type:'console_play';game:ConsoleGameId;guest:CloseContactId}|{type:'guest_overnight';contact:CloseContactId}|{type:'guest_dice_start'|'guest_dice_cancel';contact:CloseContactId}|{type:'guest_dice_roll';contact:CloseContactId;round:number}|{type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_cat_pet'|'guest_cat_call'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
+export type GuestVisitCommand=GuestGroupServingCommand144|HomeBeautyCommand|{type:'guest_greet';contact:CloseContactId}|{type:"guest_pet_play";contact:CloseContactId;pet:"verdell"|"simba"}|GuestOutingCommand|{type:'act';actionId:'yardHookahSolo';guest:CloseContactId}|{type:'guest_kitchen'|'guest_kitchen_cancel';contact:'alinaMom'}|{type:'cook';recipe:RecipeId;withMom:true}|{type:'console_play';game:ConsoleGameId;guest:CloseContactId}|{type:'guest_overnight';contact:CloseContactId}|{type:'guest_dice_start'|'guest_dice_cancel';contact:CloseContactId}|{type:'guest_dice_roll';contact:CloseContactId;round:number}|{type:'guest_invite'|'guest_depart'|'guest_extend'|'guest_cat_pet'|'guest_cat_call'|'guest_dog_call'|'guest_dog_treat'|'guest_dog_feed'|'guest_dog_bath';contact:CloseContactId}|{type:'guest_dog_care';contact:CloseContactId;action:GuestDogCareKind}|{type:'guest_drink';contact:CloseContactId;item:RecipeId}|{type:'guest_coffee';contact:CloseContactId;blend:CoffeeBlend;drink?:CoffeeDrink}|{type:'guest_meal';contact:CloseContactId;kind:ReadyFoodKind;item:string}|{type:'guest_alcohol';contact:CloseContactId;item:keyof typeof HOME_ALCOHOL}|{type:'guest_move';contact:CloseContactId;station:GuestStation};
 export function guestAlcoholChoices(s:GameState,id:CloseContactId){return contactProfile(id).activities.includes('drinks')?(Object.keys(HOME_ALCOHOL) as (keyof typeof HOME_ALCOHOL)[]).filter(item=>s.pantry[item]>0).map(item=>({item,label:GROCERIES[item].name,portions:s.pantry[item]})):[];}
 export const GUEST_DRINK_MINUTES=12;
 export const GUEST_DRINK_LIMIT=2;
@@ -256,7 +256,42 @@ export function advanceGuestVisits(s:GameState,online:readonly CharacterId[]){
  });
  cancelOrphanCall();
 }
-export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,sofaBusy=false,kitchenBusy=false){
+export type GuestGroupServing144={contact:CloseContactId;kind:ReadyFoodKind;item:string};
+export type GuestGroupServingCommand144={type:'guest_group_serve144';contact:CloseContactId;course:'food'|'drink';servings:GuestGroupServing144[]}|{type:'guest_group_move144';contact:CloseContactId;station:GuestStation};
+type GuestVisitResult144={ok:true;state:GameState}|{ok:false;reason:string};
+/** Reuse the authoritative individual service rules. Work exclusively on a
+ * detached state so a rejected second guest never consumes the first portion. */
+function applyGuestGroupServing144(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat:boolean):GuestVisitResult144{
+ const deny=(reason:string)=>({ok:false as const,reason});
+ if(!confirmedGuestSeat||source.world.places[role]!=='home')return deny('Сначала сядьте рядом с гостями');
+ const at=gameMinutes(source.clock),party=guestVisits(source).items.filter(v=>v.phase==='visiting'&&at>=v.arriveAt+1&&at<v.endAt);
+ if(party.length!==2||guestStation(party[0])!==guestStation(party[1])||!party.some(v=>v.contact===c.contact))return deny('Оба гостя должны сидеть вместе');
+ if(c.type==='guest_group_move144'){
+  let state=source;
+  for(const v of party){const r=applyGuestVisit(state,role,{type:'guest_move',contact:v.contact,station:c.station},true);if(!r.ok)return r;state=r.state;}
+  return {ok:true,state};
+ }
+ if(c.course!=='food'&&c.course!=='drink'||!Array.isArray(c.servings)||c.servings.length!==2)return deny('Выбери по одному угощению для каждого гостя');
+ let state=source;const seen=new Set<CloseContactId>();
+ for(const row of c.servings){
+  if(!row||typeof row!=='object'||!isCloseContactId(row.contact)||seen.has(row.contact)||!party.some(v=>v.contact===row.contact)||typeof row.item!=='string')return deny('Неверный состав угощения');
+  seen.add(row.contact);
+  if(c.course==='drink'&&(row.kind!=='meal'||!isHomeDrink(row.item)))return deny('Выбери готовые напитки');
+  const result=applyGuestVisit(state,role,c.course==='food'?{type:'guest_meal',contact:row.contact,kind:row.kind,item:row.item}:{type:'guest_drink',contact:row.contact,item:row.item},true);
+  if(!result.ok)return result;state=result.state;
+ }
+ return {ok:true as const,state};
+}
+export function guestGroupServingOptions144(s:GameState,role:CharacterId,course:'food'|'drink'){
+ const at=gameMinutes(s.clock),party=guestVisits(s).items.filter(v=>v.phase==='visiting'&&at>=v.arriveAt+1&&at<v.endAt);
+ if(party.length!==2||s.world.places[role]!=='home'||guestStation(party[0])!==guestStation(party[1]))return;
+ if(party.some(v=>guestAwayFromSeat(v,at)||guestDrinking(v,at)||guestEating(v,at)||v.hookah||v.media?.guest===v.contact||guestDiceActive(v,at)||v.dogTreat?.status==='pending'||(course==='food'?!!v.meal||at+GUEST_MEAL_MINUTES>v.endAt:(v.drink?.count??0)>=GUEST_DRINK_LIMIT||at+GUEST_DRINK_MINUTES>v.endAt)))return;
+ const choices=course==='food'?guestMealChoices(s):guestDrinkChoices(s).map(d=>({...d,kind:'meal' as const}));
+ return {guests:party.sort((a,b)=>a.slot-b.slot),choices};
+}
+
+export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<string,unknown>,confirmedGuestSeat=false,sofaBusy=false,kitchenBusy=false):GuestVisitResult144{
+ if(c.type==='guest_group_serve144'||c.type==='guest_group_move144')return applyGuestGroupServing144(source,role,c,confirmedGuestSeat);
  if(!isCloseContactId(c.contact)||!['guest_invite','guest_depart','guest_extend','guest_drink','guest_coffee','guest_meal','guest_alcohol','guest_move','guest_dice_start','guest_dice_roll','guest_dice_cancel','guest_overnight','guest_kitchen','guest_kitchen_cancel'].includes(String(c.type)))return {ok:false as const,reason:'Неизвестный гость'};
  const s=structuredClone(source),visits=s.guestVisits??=initialGuestVisits(),at=gameMinutes(s.clock),id=c.contact;
  const existing=visits.items.find(v=>v.contact===id);

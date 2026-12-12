@@ -279,3 +279,5 @@ Stage 144 seventh candidate: fixed bench-related interior typecheck, distinct in
 Stage 144 eighth candidate: personal drinks, quiet seated motion including after meals, non-rendering bench hit proxy. Previous 108/109 tests, only render budget proxy failure; fixed. Latest checks pending. No live changes.
 
 Stage 144 ninth candidate: two guest seats at dining table, real interior routes and existing hospitality/group conversation, protects remodel; previous check/tests/build passed, browser pending. New routing tests pending. No live changes.
+
+Stage 144 tenth candidate: group guest move and atomic individual food/drink choices served to both, isolated four-seat real-client QA. Previous 110/110, inspected actual bench; meal image premature and drinks need stronger visual checks. New validation pending, no live changes.

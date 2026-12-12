@@ -136,6 +136,7 @@ try{
  assert.equal(mv.home.pair.item,'omelette');assert.equal(ma.home.pair.item,'toast');
  await page.evaluate(()=>document.querySelector('#game-canvas').dataset.wallView='home-dining');
  await take('task_active',p=>p.taskId===mv.taskId);
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].activity==='eat'&&a[r].station==='table');},undefined,{timeout:85000});
  await cleanShot('144-distinct-meals');
  await take('task_ended',p=>p.taskId===mv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===ma.taskId&&p.outcome==='completed');
  assert.equal(files.load().meals.omelette,1);assert.equal(files.load().meals.toast,1);
@@ -146,7 +147,8 @@ try{
  await page.locator('[data-social-reply="0"]').click({timeout:15000});
  const dv=await take('task_started',p=>p.role==='vlad'&&p.command?.action==='tableDrink144');const da=await take('task_started',p=>p.role==='alina'&&p.command?.action==='tableDrink144');
  await take('task_active',p=>p.taskId===dv.taskId);
- await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return a?.vlad?.drink?.visible&&a?.alina?.drink?.visible&&a.vlad.drink.liquid!==a.alina.drink.liquid;},undefined,{timeout:15000});
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].activity==='eat'&&a[r].drink?.visible)&&a.vlad.drink.liquid!==a.alina.drink.liquid;},undefined,{timeout:35000});
+ await page.waitForTimeout(1200);
  await cleanShot('144-distinct-drinks');
  await take('task_ended',p=>p.taskId===dv.taskId&&p.outcome==='completed');await take('task_ended',p=>p.taskId===da.taskId&&p.outcome==='completed');
  assert.equal(files.load().meals.blackTeaCup,0);assert.equal(files.load().meals.mintLemonade,0);

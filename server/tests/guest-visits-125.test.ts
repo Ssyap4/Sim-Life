@@ -289,3 +289,27 @@ test('two guests can take distinct dining chairs, receive real food and return t
  const moved=applyGuestVisit(s,'vlad',{type:'guest_move',contact:'kuzya',station:'pergola'},true);assert.ok(moved.ok,moved.ok?'':moved.reason);assert.ok(validGuestVisits(moved.state.guestVisits));
  const left=applyGuestVisit(s,'vlad',{type:'guest_depart',contact:'yura'});assert.ok(left.ok);assert.equal(guestVisits(left.state).items.find(v=>v.contact==='yura')?.phase,'leaving');assert.ok(validGuestVisits(left.state.guestVisits));
 });
+
+test('group hospitality is atomic, uses individual guest limits and rejects duplicate or remote service',()=>{
+ let s=invite(atHome(),'kuzya');s=invite(s,'yura');
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['vlad']);
+ const moved=applyGuestVisit(s,'vlad',{type:'guest_group_move144',contact:'kuzya',station:'table'},true);assert.ok(moved.ok);s=moved.state;
+ assert.ok(guestVisits(s).items.every(v=>v.station==='table'&&v.phase==='walking'));assert.ok(validGuestVisits(s.guestVisits));
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.arriveAt))+2);advanceGuestVisits(s,['vlad']);
+ s.meals.toast=1;s.takeout.pizzaCheese=1;addReadyFood(s,'meal','toast',1,'table');addReadyFood(s,'takeout','pizzaCheese',1,'table');
+ const cmd={type:'guest_group_serve144',contact:'kuzya',course:'food',servings:[{contact:'kuzya',kind:'meal',item:'toast'},{contact:'yura',kind:'takeout',item:'pizzaCheese'}]};
+ const before=structuredClone(s);
+ assert.equal(applyGuestVisit(s,'vlad',cmd).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...cmd,servings:[cmd.servings[0],{...cmd.servings[0],contact:'yura'}]},true).ok,false);
+ assert.equal(applyGuestVisit(s,'vlad',{...cmd,servings:[cmd.servings[0],cmd.servings[0]]},true).ok,false);
+ assert.deepEqual(s,before);
+ const result=applyGuestVisit(s,'vlad',cmd,true);assert.ok(result.ok);s=result.state;
+ assert.equal(s.meals.toast,0);assert.equal(s.takeout.pizzaCheese,0);assert.equal(s.dirtyDishes.table,before.dirtyDishes.table+2);assert.equal(s.money,before.money);
+ assert.ok(guestVisits(s).items.every(v=>guestEating(v,gameMinutes(s.clock))));
+ assert.equal(applyGuestVisit(s,'vlad',{type:'guest_group_move144',contact:'kuzya',station:'pergola'},true).ok,false);
+ s.clock=clockAt(Math.max(...guestVisits(s).items.map(v=>v.meal!.until))+1);advanceGuestVisits(s,['vlad']);
+ s.meals.blackTeaCup=1;s.meals.mintLemonade=1;addReadyFood(s,'meal','blackTeaCup',1,'table');addReadyFood(s,'meal','mintLemonade',1,'table');
+ const drinks=applyGuestVisit(s,'vlad',{...cmd,course:'drink',servings:[{contact:'kuzya',kind:'meal',item:'blackTeaCup'},{contact:'yura',kind:'meal',item:'mintLemonade'}]},true);assert.ok(drinks.ok);
+ assert.equal(drinks.state.meals.blackTeaCup,0);assert.equal(drinks.state.meals.mintLemonade,0);assert.ok(validGuestVisits(drinks.state.guestVisits));
+ assert.ok(guestVisits(drinks.state).items.every(v=>guestDrinking(v,gameMinutes(s.clock))));
+});

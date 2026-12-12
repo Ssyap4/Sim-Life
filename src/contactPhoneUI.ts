@@ -45,7 +45,7 @@ import {topicsForContact,contactHistory,pendingOutgoingFollowup,orderedContacts,
 import type {CharacterId,GameState} from './shared/protocol';
 import {activeContactInvitations,contactInbox,incomingContent,continuationContent,canContinueIncoming,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
 import {clockAt,clockLabel,timeLabel,gameMinutes} from './shared/life';
-import {guestDiningReady,guestDogBathReady,guestDogFeedReady,guestAwayFromSeat,guestDogCareReady,guestDogTreatReady,guestDogAtMom,guestDogCalling,guestVisits,guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices,guestCanExtend,guestExtendUntil,guestStation,GUEST_DRINK_LIMIT,type GuestStation,type GuestVisitCommand} from './shared/guestVisits125';
+import {guestGroupServingOptions144,guestDiningReady,guestDogBathReady,guestDogFeedReady,guestAwayFromSeat,guestDogCareReady,guestDogTreatReady,guestDogAtMom,guestDogCalling,guestVisits,guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices,guestCanExtend,guestExtendUntil,guestStation,GUEST_DRINK_LIMIT,type GuestStation,type GuestVisitCommand} from './shared/guestVisits125';
 
 export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:(station:GuestStation)=>void,walkToTownTable?:(station:string)=>void,localMode=false){
  let selected:CloseContactId|undefined,channel:ContactConversationChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='',loanConfirm:number|undefined,outingConfirm:{contact:CloseContactId;item:CafeItem}|undefined,venueConfirm:{id:CloseContactId;station:string;group?:true}|undefined;
@@ -316,8 +316,37 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
     panel.append(card);
    }
    const outsideParty=channel==='visit'?outingGroupParty(s,role):undefined;
+   if(channel==='visit'){
+    const serving=el('details','','contact-reply-card');serving.dataset.guestGroupServing='';serving.append(el('summary','Угостить обоих гостей'));
+    for(const course of ['food','drink'] as const){
+     const menu=guestGroupServingOptions144(s,role,course);if(!menu||!menu.guests.some(v=>v.contact===id)||!menu.choices.length)continue;
+     const section=el('section','','contact-reply-card');section.append(el('strong',course==='food'?'Еда для компании':'Напитки для компании'));
+     const selects=menu.guests.map(g=>{
+      const select=el('select','');select.dataset.groupServingContact=g.contact;select.setAttribute('aria-label',contactProfile(g.contact).name+' · '+(course==='food'?'блюдо':'напиток'));
+      const label=el('label',contactProfile(g.contact).name);label.append(select);section.append(label);return select;
+     });
+     const key=(d:{kind:string;item:string})=>d.kind+':'+d.item;
+     const populate=(select:HTMLSelectElement,choices:typeof menu.choices)=>{
+      const old=select.value;select.replaceChildren();for(const d of choices){const option=el('option',d.label+' · '+d.portions+' порц.');option.value=key(d);select.append(option);}if(choices.some(d=>key(d)===old))select.value=old;
+     };
+     const first=menu.choices.filter(d=>d.portions>=2||menu.choices.some(o=>key(o)!==key(d)));
+     populate(selects[0],first);
+     const submit=button('Подать обоим',()=>{const servings=menu.guests.map((g,i)=>{const d=menu.choices.find(d=>key(d)===selects[i].value)!;return {contact:g.contact,kind:d.kind,item:d.item};});send({type:'guest_group_serve144',contact:id,course,servings});});submit.dataset.groupServe=course;
+     const update=()=>{populate(selects[1],menu.choices.filter(d=>key(d)!==selects[0].value||d.portions>=2));submit.disabled=!selects[0].value||!selects[1].value;};
+     selects[0].onchange=update;update();section.append(submit);serving.append(section);
+    }
+    if(serving.children.length>1){serving.append(el('small','Обе порции списываются вместе. Если одной не хватит, подача не начнётся.','contact-subtitle'));panel.append(serving);}
+   }
+
    const party=channel==='visit'?(groupParty(s,role)??(outsideParty?.ready?outsideParty:undefined)):undefined;
    if(party&&party.guests.some(v=>v.contact===id)){
+    if('station' in party&&party.guests.every(v=>'phase' in v&&v.phase==='visiting')){
+     const groupMove=el('details','','contact-reply-card');groupMove.append(el('summary','Перейти всей компанией'));
+     for(const [station,label] of [['table','За обеденный стол'],['pergola','В перголу'],['yardTable','На веранду'],['sofa','В гостиную']] as const){
+      if(station===party.station)continue;
+      const b=button(label,()=>send({type:'guest_group_move144',contact:id,station}));b.dataset.groupMove=station;groupMove.append(b);
+     }panel.append(groupMove);
+    }
     const card=el('details','','contact-reply-card');card.dataset.groupConversation='';card.append(el('summary','Общение всей компанией'),el('small',party.guests.map(v=>contactProfile(v.contact).name).join(' · ')+' · Сядьте рядом с гостями','contact-subtitle'));
     for(const topic of GROUP_TOPICS){const option=button(topic.question,()=>send({type:'contact_group_talk',contact:id,topic:topic.id,partyKey:party.key}));option.dataset.groupTopic=topic.id;card.append(option);}
     const thread=groupThreadView(s,role,{key:party.key,people:party.guests.map(g=>g.contact).sort()});
