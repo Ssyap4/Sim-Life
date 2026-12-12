@@ -52,7 +52,7 @@ test('state clock progresses from invitation to walk, visit and real return rout
 test('cancel expected guest, send home midway, disallow unknown/late/remote invitations',()=>{
  const base=atHome(),s=invite(base,'vityok');
  const cancelled=applyGuestVisit(s,'alina',{type:'guest_depart',contact:'vityok'});assert.ok(cancelled.ok);assert.equal(guestVisits(cancelled.state).items.length,0);
- const v=guestVisits(s).items[0];s.clock=clockAt(v.startAt+3);advanceGuestVisits(s,['vlad']);assert.equal(v.phase,'walking');
+ const v=guestVisits(s).items[0];s.clock=clockAt(v.startAt+Math.floor((v.arriveAt-v.startAt)/2));advanceGuestVisits(s,['vlad']);assert.equal(v.phase,'walking');
  const p=guestPose(v,gameMinutes(s.clock))!;
  const leave=applyGuestVisit(s,'vlad',{type:'guest_depart',contact:'vityok'});assert.ok(leave.ok);const ret=guestVisits(leave.state).items[0];assert.equal(ret.phase,'leaving');assert.ok(Math.hypot(ret.route.from.x-p.x,ret.route.from.z-p.z)<.03);assert.deepEqual(ret.route.path.at(-1),HOME_GATE_INSIDE);
  assert.equal(applyGuestVisit(base,'alina',{type:'guest_invite',contact:'random'}).ok,false);

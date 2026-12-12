@@ -140,6 +140,7 @@ import { Actor, type DomesticMotion } from './Actor';
 import { kitchenErrandPlan } from '../shared/kitchenErrand';
 import { type DishStation } from '../shared/dirtyDishes';
 import { diningSurface, tabletopPoint } from '../shared/diningSurface';
+import { tableSpread144 } from '../shared/tableSpread144';
 import { mealServingScale } from './MealGesture';
 import { ceramicPlate, selectIndoorDish, type ServedDish } from './MealArt';
 import { servingOffset } from './CookingChoreography';
@@ -272,8 +273,7 @@ export class World {
   private guestBathWashing=false;
   private readonly preparations = new Map<CharacterId, { remaining: number; next: () => void }>();
   private served: THREE.Group | null = null;
-  private displayedMealRecipe: RecipeId | TakeoutId | undefined;
-  private displayedCakeCelebration=false;
+  private readonly extraServed:THREE.Group[]=[];
   private readonly meals = new Map<CharacterId, THREE.Group>();
   private readonly vector = new THREE.Vector3();
   private remote: ReturnType<typeof createLocation> | null = null;
@@ -750,6 +750,10 @@ export class World {
     });
     this.homeScene.add(serving);
     this.served = serving;
+    for(let i=0;i<2;i++){
+      const extra=serving.clone();extra.visible=false;this.homeScene.add(extra);this.extraServed.push(extra);
+      extra.traverse(object=>{if(object instanceof THREE.Mesh){object.userData.interactable='table';this.interactiveMeshes.push(object);}});
+    }
     this.setActive('vlad');
 
     this.bindCanvasInput();
@@ -4032,9 +4036,10 @@ export class World {
         this.dirtyVisuals[station].forEach((plate,index)=>{
           if(station==='table'){
             const step=top.kind==='counter'?.18:Math.min(.34,top.width*.23);
-            const point=tabletopPoint(top,(index%3-1)*step,
-              top.kind==='counter'?0:-Math.min(.37,top.depth*.32));
-            plate.position.set(point.x,top.height+.02+Math.floor(index/3)*.042,point.z);
+            const starter=top.kind==='starter';
+            const point=tabletopPoint(top,starter?(index%2===0?-.47:.47):(index%3-1)*step,
+              starter?-.56:top.kind==='counter'?0:-Math.min(.37,top.depth*.32));
+            plate.position.set(point.x,top.height+.02+Math.floor(index/(starter?2:3))*.042,point.z);
           }
           plate.visible=index<state.dirtyDishes[station];
         });
@@ -4050,22 +4055,20 @@ export class World {
       this.updateFurnitureDeliveryTime(clockMinutes(state.clock));
       this.updateHomePets(state);
       if(this.served){
-        const platePos=tabletopPoint(top,0,top.kind==='counter'?.08:-Math.min(.28,top.depth*.25));
-        this.served.position.set(platePos.x,top.height+.014,platePos.z);
-        // Totals include the fridge, but only food actually served on the
-        // table is allowed to appear in the 3D scene.
-        const available=state.readyFood.filter(batch=>batch.storage==='table'&&
-          batch.portions>0&&batch.expiresAt>clockMinutes(state.clock)&&
-          (batch.kind==='takeout'||!isGrillRecipe(batch.item as RecipeId)));
-        const birthdayCake=available.find(batch=>batch.kind==='meal'&&batch.item==='birthdayCake'&&batch.portions===4);
-        const recipe=(birthdayCake??available[0])?.item as (RecipeId|TakeoutId|undefined);
-        const celebration=!!birthdayCake;
-        if(recipe&&(recipe!==this.displayedMealRecipe||celebration!==this.displayedCakeCelebration)){
-          selectIndoorDish(this.served.getObjectByName('Indoor serving')! as THREE.Group,recipe,celebration);
+        const spread=tableSpread144(state,top);
+        if(this.cameraQA)this.canvas.dataset.tableSpreadQA=JSON.stringify(spread);
+        for(const [index,serving] of [this.served,...this.extraServed].entries()){
+          const entry=spread[index];serving.visible=!!entry;
+          if(!entry)continue;
+          serving.position.set(entry.x,top.height+.014,entry.z);
+          serving.scale.setScalar(entry.scale);
+          serving.getObjectByName('Serving ceramic')!.visible=!entry.drink;
+          const key=entry.item+':'+entry.celebration;
+          if(serving.userData.spreadKey!==key){
+            selectIndoorDish(serving.getObjectByName('Indoor serving')! as THREE.Group,entry.item,entry.celebration);
+            serving.userData.spreadKey=key;
+          }
         }
-        this.displayedCakeCelebration=celebration;
-        this.displayedMealRecipe=recipe;
-        this.served.visible=recipe!==undefined;
       }
       this.extensions.parcel.visible = state.world.deliveries.some(d => d.handedAt!==undefined);
       const counts = { fridge: 0, cupboard: 0 };

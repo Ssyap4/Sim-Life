@@ -7,6 +7,7 @@ import assert from 'node:assert/strict';
 import WebSocket from 'ws';
 import * as THREE from 'three';
 import {homeSeat} from '../src/shared/home.ts';
+import {addReadyFood} from '../src/shared/readyFood.ts';
 import {initialState} from '../src/shared/protocol.ts';
 import {checkout} from '../server/market.ts';
 import {applyFamilyLife} from '../src/shared/familyLife.ts';
@@ -18,6 +19,7 @@ const dir=mkdtempSync(join(tmpdir(),'couple-'));let server,browser,page,peer;
 try{
  let s=initialState();s.clock={day:36,minute:750};s.autonomy.vlad=s.autonomy.alina='off';s.pantry.tea=10;
  s.money=100000;
+ for(const recipe of ['omelette','toast','salad']){s.meals[recipe]=2;addReadyFood(s,'meal',recipe,2,'table');}
  const purchase=checkout(s,'vlad',[{id:'holiday:verandaLights',quantity:1}],true);assert.ok(purchase.ok);s=purchase.state;
  const installed=applyFamilyLife(s,'vlad',{type:'holiday_decor',id:'verandaLights',install:true});assert.ok(installed.ok);s=installed.state;
  const homes=pairScenes(s,'alina',{type:'together',action,item});assert.ok(homes);
@@ -49,6 +51,10 @@ try{
  const view=async name=>{await page.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await page.waitForTimeout(900);await cleanShot(name);};
  await shot('01-mobile-default');await page.setViewportSize({width:900,height:700});
  for(const name of ['perimeter-wide','home-dining','living','home-pergola','home-pergola-seat','home-veranda'])await view(name);
+ await view('home-dining');
+ const spread=await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.tableSpreadQA||'[]'));
+ assert.deepEqual(spread.map(x=>x.item),['omelette','toast','salad']);
+ await cleanShot('144-table-three-real-dishes');
  await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);await page.setViewportSize({width:390,height:844});
  send({type:'social_propose',action,item});
  await take('social_pending');

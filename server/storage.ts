@@ -22,7 +22,7 @@ import {validPub} from '../src/shared/pubService129';
 import {validPubPlan} from '../src/shared/socialPlans130';
 import {validContactInbox,initialContactInbox} from '../src/shared/contactInbox125';
 import {validNpcWorkJournal} from '../src/shared/npcWorkJournal135';
-import {validGuestVisits,initialGuestVisits} from '../src/shared/guestVisits125';
+import {validGuestVisits,initialGuestVisits,migrateLegacyPergolaVisits} from '../src/shared/guestVisits125';
 import {validMealPlan,initialMealPlan} from '../src/shared/mealPlanning';
 import {validWeekendState,initialWeekends} from "../src/shared/weekends";
 import {validSalon} from '../src/shared/salon';
@@ -119,7 +119,7 @@ export function retirePainting(value:unknown):void {
 
 import { initialGarden, validGarden } from '../src/shared/garden';
 
-const isValidState = (value: unknown): value is GameState => {
+const isValidState = (value: unknown, allowLegacyLayout=false): value is GameState => {
   if (!value || typeof value !== 'object') return false;
   const state = value as Partial<GameState>;
   if (state.version !== 2 || !Number.isSafeInteger(state.revision) ||
@@ -138,7 +138,7 @@ const isValidState = (value: unknown): value is GameState => {
   if(state.contactInbox!==undefined&&!validContactInbox(state.contactInbox))return false;
   if(state.townLife!==undefined&&!validTownLife(state.townLife))return false;
   if(state.npcWorkJournal!==undefined&&!validNpcWorkJournal(state.npcWorkJournal))return false;
-  if(state.guestVisits!==undefined&&!validGuestVisits(state.guestVisits))return false;
+  if(state.guestVisits!==undefined&&!validGuestVisits(state.guestVisits)&&!(allowLegacyLayout&&validGuestVisits(state.guestVisits,true)))return false;
   if(state.coffeehouse!==undefined&&!validCoffeehouse(state.coffeehouse))return false;
   if(state.pub!==undefined&&!validPub(state.pub))return false;
   if(state.pubPlan!==undefined&&!validPubPlan(state.pubPlan))return false;
@@ -488,12 +488,12 @@ export function recoverHouseholdBackup(dataDir: string,source: 'backup'|'checkpo
   let current:unknown;
   try{if(original)current=JSON.parse(original.toString('utf8'));}catch{/* corrupt JSON */}
   retirePainting(current);
-  if(isValidState(current))throw new Error('Primary household is valid; refusing rollback');
+  if(isValidState(current,true))throw new Error('Primary household is valid; refusing rollback');
   let bytes:Buffer;
   if(source==='checkpoint'){
     const root=checkpointDir(dataDir),generation=currentGeneration(dataDir)??'legacy';
     const candidates=existsSync(root)?readdirSync(root).filter(name=>checkpointPattern.test(name)&&name.endsWith('-'+generation+'.json')).map<{bytes:Buffer;revision:number}|undefined>(name=>{
-      try{const bytes=readFileSync(join(root,name)),state:unknown=JSON.parse(bytes.toString('utf8'));retirePainting(state);return isValidState(state)&&checkpointGeneration(state)===generation?{bytes,revision:state.revision}:undefined;}catch{return undefined;}
+      try{const bytes=readFileSync(join(root,name)),state:unknown=JSON.parse(bytes.toString('utf8'));retirePainting(state);return isValidState(state,true)&&checkpointGeneration(state)===generation?{bytes,revision:state.revision}:undefined;}catch{return undefined;}
     }).filter((entry):entry is {bytes:Buffer;revision:number}=>entry!==undefined).sort((a,b)=>b.revision-a.revision):[];
     if(!candidates.length)throw Error('No valid checkpoint for current household generation');
     bytes=candidates[0].bytes;
@@ -501,7 +501,7 @@ export function recoverHouseholdBackup(dataDir: string,source: 'backup'|'checkpo
   let restored:unknown;
   try{restored=JSON.parse(bytes.toString('utf8'));}catch{throw new Error('Invalid household backup JSON');}
   retirePainting(restored);
-  if(!isValidState(restored))throw new Error('Invalid household backup state');
+  if(!isValidState(restored,true))throw new Error('Invalid household backup state');
   assertGeneration(dataDir,restored);
   const suffix=randomBytes(8).toString('hex');
   const quarantine=join(dataDir,original?'household.corrupt-'+suffix+'.json':'household.missing-'+suffix+'.txt');
@@ -584,7 +584,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
       }
       const data: unknown = JSON.parse(readFileSync(statePath, 'utf8'));
       retirePainting(data);
-      if (!isValidState(data)) throw new Error('Saved household is invalid. Refusing to discard player progress.');
+      if (!isValidState(data,true)) throw new Error('Saved household is invalid. Refusing to discard player progress.');
       assertGeneration(dataDir,data);
       trustedPrimaryStamp=primaryStamp();
       // Adopt already completed resets from older versions on their first load.
@@ -673,6 +673,11 @@ export function openServerFiles(dataDir: string): ServerFiles {
       // The first load of a legacy save permanently records expiration dates.
       // Merely reopening the file must never reset the countdown.
       if(migratedSpeakers&&household.speakers)for(const id of Object.keys(household.speakers))if(!savedFurnishing.placed.some(p=>p.id===Number(id)))delete household.speakers[Number(id)];
+      const migratedPergola=migrateLegacyPergolaVisits(household);
+      if(migratedPergola){
+        const backup=join(dataDir,'household.pre-pergola-144.json');
+        if(!existsSync(backup))copyFileSync(statePath,backup);
+      }
       const migratedFood = reconcileReadyFood(household);
       const recoveredCareer = recoverCareers(household);
       const migratedBags = !!data.world && ((data.world.tableBags ?? 0) > 0 ||
@@ -704,7 +709,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
       if (data.billing === undefined || data.relationship === undefined || data.readyFood === undefined || data.petBowls === undefined ||
           data.furnishing === undefined || data.furnishing.soldFixtures===undefined ||
           data.dirtyDishes === undefined || data.computerLibrary === undefined ||
-          migratedSpeakers || migratedFood || recoveredCareer || migratedBags || migratedDistrict)
+          migratedSpeakers || migratedFood || recoveredCareer || migratedBags || migratedDistrict || migratedPergola)
         this.save(household);
       maybeCheckpoint(household);
       return household;
@@ -717,7 +722,7 @@ export function openServerFiles(dataDir: string): ServerFiles {
         let previous:unknown;
         try{previous=JSON.parse(readFileSync(statePath,'utf8'));}catch{/* invalid disk state */}
         retirePainting(previous);
-        if(!isValidState(previous))throw Error('Current household damaged; refusing to overwrite the recovery backup');
+        if(!isValidState(previous,true))throw Error('Current household damaged; refusing to overwrite the recovery backup');
         assertGeneration(dataDir,previous);
         trustedPrimaryStamp=primaryStamp();
       }

@@ -60,10 +60,10 @@ export function finishHomeBeauty(s:GameState,role:CharacterId,taskId:number){
  v.beautified=true;delete v.beauty;recordContactBond(s,v.contact,role,'activity');recordContactMemory(s,v.contact,role,'homeBeauty',HOME_BEAUTY[b.plan.care].label);
  const a=s.characters.alina;a.social=Math.min(100,a.social+6);a.mood=Math.min(100,a.mood+4);return true;
 }
-export function validHomeBeauty(v:GuestVisit){
+export function validHomeBeauty(v:GuestVisit,meetingPoint=guestMeetingPoint){
  if(v.beautified!==undefined&&v.beautified!==true)return false;
  const b=v.beauty;if(b===undefined)return true;
  const p=b?.plan,point=(q:FloorPoint)=>!!q&&Number.isFinite(q.x)&&Number.isFinite(q.z)&&q.x>=HOME_FLOOR.minX&&q.x<=HOME_FLOOR.maxX&&q.z>=HOME_FLOOR.minZ&&q.z<=HOME_FLOOR.maxZ;
  const route=(r:WalkRoute)=>!!r&&point(r.from)&&Array.isArray(r.path)&&r.path.length<=150&&r.path.every(point);
- return !!p&&isHomeBeautyContact(v.contact)&&p.contact===v.contact&&v.host==='alina'&&!v.beautified&&v.phase==='visiting'&&isHomeBeautyKind(p.care)&&Number.isSafeInteger(b.taskId)&&b.taskId>=0&&[b.startAt,b.arriveAt,b.returnAt,b.endAt].every(Number.isSafeInteger)&&v.arriveAt<b.startAt&&b.startAt<b.arriveAt&&b.arriveAt<b.returnAt&&b.returnAt<b.endAt&&b.endAt<v.endAt&&(b.cancelled===undefined||b.cancelled===true)&&route(b.route)&&route(p.hostRoute)&&route(p.guestRoute)&&same(b.route.from,guestMeetingPoint(v.slot,guestStation(v)))&&same(b.route.path.at(-1)??b.route.from,BEAUTY_GUEST_APPROACH)&&same(p.hostRoute.path.at(-1)??p.hostRoute.from,BEAUTY_HOST_APPROACH)&&JSON.stringify(b.route)===JSON.stringify(p.guestRoute);
+ return !!p&&isHomeBeautyContact(v.contact)&&p.contact===v.contact&&v.host==='alina'&&!v.beautified&&v.phase==='visiting'&&isHomeBeautyKind(p.care)&&Number.isSafeInteger(b.taskId)&&b.taskId>=0&&[b.startAt,b.arriveAt,b.returnAt,b.endAt].every(Number.isSafeInteger)&&v.arriveAt<b.startAt&&b.startAt<b.arriveAt&&b.arriveAt<b.returnAt&&b.returnAt<b.endAt&&b.endAt<v.endAt&&(b.cancelled===undefined||b.cancelled===true)&&route(b.route)&&route(p.hostRoute)&&route(p.guestRoute)&&same(b.route.from,meetingPoint(v.slot,guestStation(v)))&&same(b.route.path.at(-1)??b.route.from,BEAUTY_GUEST_APPROACH)&&same(p.hostRoute.path.at(-1)??p.hostRoute.from,BEAUTY_HOST_APPROACH)&&JSON.stringify(b.route)===JSON.stringify(p.guestRoute);
 }

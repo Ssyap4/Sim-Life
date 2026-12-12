@@ -21,7 +21,7 @@ import {consumeReadyPortion,readyFoodName,type ReadyFoodKind} from './readyFood'
 import {addDirtyDish} from './dirtyDishes';
 import {HOME_ALCOHOL,isHomeAlcohol} from './homeConsumables';
 import {placeObstacles} from './locations';
-import {planWalk,pointIsClear,segmentIsClear,sampleWalk,type WalkRoute,type FloorPoint} from '../game/navigation';
+import {planWalk,pointIsClear,segmentIsClear,sampleWalk,nearestClearPoint,type WalkRoute,type FloorPoint} from '../game/navigation';
 
 export const GUEST_SPEED=1.6;
 export const GUEST_STAY_MINUTES=90;
@@ -349,7 +349,9 @@ export function applyGuestVisit(source:GameState,role:CharacterId,c:Record<strin
  s.revision++;return {ok:true as const,state:s};
 }
 const validPoint=(p:unknown):p is FloorPoint=>!!p&&typeof p==='object'&&typeof (p as FloorPoint).x==='number'&&typeof (p as FloorPoint).z==='number'&&Number.isFinite((p as FloorPoint).x)&&Number.isFinite((p as FloorPoint).z)&&pointIsClear(p as FloorPoint,[],HOME_FLOOR);
-export function validGuestVisits(value:unknown):value is GuestVisits{
+/** Only the disk reader may opt into the previous fixed layout. */
+export function validGuestVisits(value:unknown,legacyPergola=false):value is GuestVisits{
+ const meetingPoint=legacyPergola?legacyGuestMeetingPoint:guestMeetingPoint;
  if(!value||typeof value!=='object'||Array.isArray(value))return false;
  const s=value as GuestVisits;
  if(s.version!==1||!Array.isArray(s.items)||s.items.length>HOME_GUEST_LIMIT||s.bowlingOffer!==undefined&&!validBowlingCompanyOffer(s.bowlingOffer)||s.venueCup!==undefined&&!validVenueCup(s.venueCup))return false;
@@ -359,34 +361,92 @@ export function validGuestVisits(value:unknown):value is GuestVisits{
  const ids=new Set<string>(),slots=new Set<number>();
  return s.items.every(v=>{
  if(!v||!isCloseContactId(v.contact)||ids.has(v.contact)||!['vlad','alina'].includes(v.host)||!(v.slot===0||v.slot===1)||slots.has(v.slot)||!['expected','walking','visiting','leaving'].includes(v.phase)||![v.startAt,v.arriveAt,v.endAt].every(t=>Number.isSafeInteger(t)&&t>=0)||v.startAt>=v.arriveAt||v.arriveAt>v.endAt||!v.route||!validPoint(v.route.from)||!Array.isArray(v.route.path)||v.route.path.length>150||!v.route.path.every(validPoint))return false;
- if(!validGuestDice(v)||!validHomeBeauty(v))return false;
+ if(!validGuestDice(v)||!validHomeBeauty(v,meetingPoint))return false;
  if(v.greeted!==undefined&&v.greeted!==true)return false;
  if(v.greeting!==undefined){const g=v.greeting,p=g?.plan;
   if(!g||!p||v.phase!=='visiting'||v.greeted||p.contact!==v.contact||!((p.role==='vlad'&&['kuzya','yura','vityok','vanya'].includes(p.contact)&&p.kind==='handshake')||(p.role==='alina'&&['alisa','ksyusha','sonya'].includes(p.contact)&&p.kind==='friendHug'))||!Number.isSafeInteger(g.taskId)||g.taskId<0||![g.startAt,g.arriveAt,g.returnAt,g.endAt].every(Number.isSafeInteger)||!(v.arriveAt<g.startAt&&g.startAt<g.arriveAt&&g.arriveAt<g.returnAt&&g.returnAt<g.endAt&&g.endAt<v.endAt)||g.cancelled!==undefined&&g.cancelled!==true||!validPoint(p.host)||!validPoint(p.guest)||!Number.isFinite(p.hostYaw)||!Number.isFinite(p.guestYaw)||Math.abs(Math.hypot(p.host.x-p.guest.x,p.host.z-p.guest.z)-(p.kind==='handshake'?.79:.46))>.01)return false;
   for(const r of [g.route,p.guestRoute,p.hostRoute])if(!r||!validPoint(r.from)||!Array.isArray(r.path)||r.path.length>150||!r.path.every(validPoint))return false;
-  if(!same(g.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!same(g.route.path.at(-1)??g.route.from,p.guest)||JSON.stringify(g.route)!==JSON.stringify(p.guestRoute)||!same(p.hostRoute.path.at(-1)??p.hostRoute.from,p.host))return false;
+  if(!same(g.route.from,meetingPoint(v.slot,guestStation(v)))||!same(g.route.path.at(-1)??g.route.from,p.guest)||JSON.stringify(g.route)!==JSON.stringify(p.guestRoute)||!same(p.hostRoute.path.at(-1)??p.hostRoute.from,p.host))return false;
  }
  if(v.hookah!==undefined&&(!v.hookah||v.phase!=='visiting'||guestStation(v)!=='yardTable'||!contactProfile(v.contact).activities.includes('hookah')||!['vlad','alina'].includes(v.hookah.role)||!Number.isSafeInteger(v.hookah.taskId)||v.hookah.taskId<0||!Number.isSafeInteger(v.hookah.startedAt)||v.hookah.startedAt<v.arriveAt||v.hookah.startedAt>=v.endAt))return false;
- if(v.kitchen!==undefined){const k=v.kitchen;if(!k||v.contact!=='alinaMom'||v.phase!=='visiting'||!['vlad','alina'].includes(k.role)||![k.startAt,k.arriveAt,k.returnAt,k.endAt].every(Number.isSafeInteger)||!(k.startAt<k.arriveAt&&k.arriveAt<=k.returnAt&&k.returnAt<k.endAt&&k.endAt<=v.endAt)||!k.route||!validPoint(k.route.from)||!same(k.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!Array.isArray(k.route.path)||!k.route.path.length||k.route.path.length>150||!k.route.path.every(validPoint)||!same(k.route.path.at(-1)!,KITCHEN_WORK.tidy.position)||k.result!==undefined&&(!['done','cancelled'].includes(k.result)||k.task!==undefined)||k.task!==undefined&&(!Number.isSafeInteger(k.task.id)||k.task.id<0||!Object.hasOwn(RECIPES,k.task.recipe)||isHomeDrink(k.task.recipe)||isGrillRecipe(k.task.recipe)))return false;}
- if(v.overnight!==undefined){const o=v.overnight;if(!o||v.contact!=='vityok'||v.phase!=='visiting'||![o.startAt,o.arriveAt,o.returnAt,o.endAt].every(Number.isSafeInteger)||!(o.startAt<o.arriveAt&&o.arriveAt<=o.returnAt&&o.returnAt<o.endAt)||o.endAt!==v.endAt||!o.route||!validPoint(o.route.from)||!same(o.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!Array.isArray(o.route.path)||!o.route.path.length||o.route.path.length>150||!o.route.path.every(validPoint)||!same(o.route.path.at(-1)!,GUEST_SLEEP_APPROACH))return false;}
+ if(v.kitchen!==undefined){const k=v.kitchen;if(!k||v.contact!=='alinaMom'||v.phase!=='visiting'||!['vlad','alina'].includes(k.role)||![k.startAt,k.arriveAt,k.returnAt,k.endAt].every(Number.isSafeInteger)||!(k.startAt<k.arriveAt&&k.arriveAt<=k.returnAt&&k.returnAt<k.endAt&&k.endAt<=v.endAt)||!k.route||!validPoint(k.route.from)||!same(k.route.from,meetingPoint(v.slot,guestStation(v)))||!Array.isArray(k.route.path)||!k.route.path.length||k.route.path.length>150||!k.route.path.every(validPoint)||!same(k.route.path.at(-1)!,KITCHEN_WORK.tidy.position)||k.result!==undefined&&(!['done','cancelled'].includes(k.result)||k.task!==undefined)||k.task!==undefined&&(!Number.isSafeInteger(k.task.id)||k.task.id<0||!Object.hasOwn(RECIPES,k.task.recipe)||isHomeDrink(k.task.recipe)||isGrillRecipe(k.task.recipe)))return false;}
+ if(v.overnight!==undefined){const o=v.overnight;if(!o||v.contact!=='vityok'||v.phase!=='visiting'||![o.startAt,o.arriveAt,o.returnAt,o.endAt].every(Number.isSafeInteger)||!(o.startAt<o.arriveAt&&o.arriveAt<=o.returnAt&&o.returnAt<o.endAt)||o.endAt!==v.endAt||!o.route||!validPoint(o.route.from)||!same(o.route.from,meetingPoint(v.slot,guestStation(v)))||!Array.isArray(o.route.path)||!o.route.path.length||o.route.path.length>150||!o.route.path.every(validPoint)||!same(o.route.path.at(-1)!,GUEST_SLEEP_APPROACH))return false;}
  if(v.drink!==undefined&&(!v.drink||!(v.drink.alcohol===true?v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeAlcohol(v.drink.item)&&contactProfile(v.contact).activities.includes('drinks'):v.drink.alcohol===undefined&&(v.drink.coffee===true?validCoffeeOrder(v.drink.item,v.drink.style):v.drink.coffee===undefined&&v.drink.style===undefined&&isHomeDrink(v.drink.item)))||!Number.isSafeInteger(v.drink.until)||v.drink.until<0||!Number.isInteger(v.drink.count)||v.drink.count<1||v.drink.count>GUEST_DRINK_LIMIT))return false;
  if(v.meal!==undefined&&(!v.meal||!validMeal(v.meal.kind,v.meal.item)||!Number.isSafeInteger(v.meal.until)||v.meal.until<0))return false;
  if(v.guestPlayed!==undefined&&(!v.guestPlayed||typeof v.guestPlayed!=="object"||Array.isArray(v.guestPlayed)||Object.entries(v.guestPlayed).some(([k,val])=>!["simba","verdell"].includes(k)||val!==true)))return false;
  if(v.catPetted!==undefined&&v.catPetted!==true)return false;
- if(v.catPet!==undefined){const m=v.catPet;if(!m||v.catPetted!==true||v.phase!=='visiting'||!['pending','done','cancelled'].includes(m.status)||![m.startAt,m.arriveAt,m.petAt,m.returnAt,m.endAt].every(Number.isSafeInteger)||!(m.startAt<m.arriveAt&&m.arriveAt<=m.petAt&&m.returnAt===m.petAt+7&&m.returnAt<m.endAt&&m.endAt<=v.endAt)||!m.route||!validPoint(m.route.from)||!same(m.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!Array.isArray(m.route.path)||!m.route.path.length||m.route.path.length>150||!m.route.path.every(validPoint)||!validPoint(m.dogPoint)||Math.hypot(m.dogPoint.x-m.route.path.at(-1)!.x,m.dogPoint.z-m.route.path.at(-1)!.z)>.8)return false;}
+ if(v.catPet!==undefined){const m=v.catPet;if(!m||v.catPetted!==true||v.phase!=='visiting'||!['pending','done','cancelled'].includes(m.status)||![m.startAt,m.arriveAt,m.petAt,m.returnAt,m.endAt].every(Number.isSafeInteger)||!(m.startAt<m.arriveAt&&m.arriveAt<=m.petAt&&m.returnAt===m.petAt+7&&m.returnAt<m.endAt&&m.endAt<=v.endAt)||!m.route||!validPoint(m.route.from)||!same(m.route.from,meetingPoint(v.slot,guestStation(v)))||!Array.isArray(m.route.path)||!m.route.path.length||m.route.path.length>150||!m.route.path.every(validPoint)||!validPoint(m.dogPoint)||Math.hypot(m.dogPoint.x-m.route.path.at(-1)!.x,m.dogPoint.z-m.route.path.at(-1)!.z)>.8)return false;}
  if(v.dogCalledAt!==undefined&&(!Number.isSafeInteger(v.dogCalledAt)||v.dogCalledAt<0||v.phase==='expected'))return false;
  if(v.dogCare!==undefined){if(!v.dogCare||v.contact!=='alinaMom'&&v.dogCare.brush!==undefined||v.dogCalledAt===undefined||Object.keys(v.dogCare).some(k=>k!=='pet'&&k!=='brush'))return false;for(const a of ['pet','brush'] as const){const t=v.dogCare[a];if(t!==undefined&&(!t||!Number.isSafeInteger(t.startAt)||t.startAt<v.dogCalledAt||t.until!==t.startAt+GUEST_DOG_CARE_MINUTES[a]||!['pending','done','cancelled'].includes(t.status)||t.status==='pending'&&(v.phase!=='visiting'||!v.dogMeet||t.until>=v.dogMeet.returnAt)))return false;}if([v.dogTreat,v.dogCare.pet,v.dogCare.brush].filter(t=>t?.status==='pending').length>1)return false;}
- if(v.dogBath!==undefined){const b=v.dogBath;if(!b||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(b.status)||b.status==='pending'&&v.phase!=='visiting'||![b.startAt,b.arriveAt,b.washAt,b.returnAt,b.endAt].every(Number.isSafeInteger)||b.startAt<0||b.startAt>=b.arriveAt||b.arriveAt>b.washAt||b.returnAt!==b.washAt+GUEST_DOG_BATH_MINUTES+2||b.endAt<=b.returnAt||!b.route||!validPoint(b.route.from)||!Array.isArray(b.route.path)||!b.route.path.length||b.route.path.length>150||!b.route.path.every(validPoint)||(!same(b.route.path.at(-1)!,DOG_BATH_OWNER)&&!same(b.route.path.at(-1)!,{x:DOG_BATH_OWNER.x+.10,z:DOG_BATH_SURFACE.z}))||b.status==='pending'&&(!same(b.route.from,guestMeetingPoint(v.slot,guestStation(v)))||b.endAt>v.endAt))return false;}
- if(v.dogFeed!==undefined){const f=v.dogFeed;if(!f||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(f.status)||f.status==='pending'&&v.phase!=='visiting'||![f.startAt,f.arriveAt,f.returnAt,f.endAt].every(Number.isSafeInteger)||f.startAt<0||f.startAt>=f.arriveAt||f.returnAt!==f.arriveAt+5||f.endAt<=f.returnAt||!validPoint(f.bowl)||f.stationId!==undefined&&(!Number.isSafeInteger(f.stationId)||f.stationId<0)||!f.route||!validPoint(f.route.from)||!Array.isArray(f.route.path)||!f.route.path.length||f.route.path.length>150||!f.route.path.every(validPoint)||Math.hypot(f.bowl.x-f.route.path.at(-1)!.x,f.bowl.z-f.route.path.at(-1)!.z)>1.4||f.status==='pending'&&(!same(f.route.from,guestMeetingPoint(v.slot,guestStation(v)))||f.endAt>v.endAt))return false;}
- if(v.dogMeet!==undefined){const m=v.dogMeet;if(!m||v.phase!=='visiting'||v.dogCalledAt!==m.startAt||![m.startAt,m.arriveAt,m.returnAt,m.endAt].every(Number.isSafeInteger)||!(m.startAt<m.arriveAt&&m.arriveAt<m.returnAt&&m.returnAt<m.endAt&&m.endAt<=v.endAt)||!m.route||!validPoint(m.route.from)||!same(m.route.from,guestMeetingPoint(v.slot,guestStation(v)))||!Array.isArray(m.route.path)||!m.route.path.length||m.route.path.length>150||!m.route.path.every(validPoint)||!validPoint(m.dogPoint)||Math.hypot(m.dogPoint.x-m.route.path.at(-1)!.x,m.dogPoint.z-m.route.path.at(-1)!.z)>1.02)return false;}
+ if(v.dogBath!==undefined){const b=v.dogBath;if(!b||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(b.status)||b.status==='pending'&&v.phase!=='visiting'||![b.startAt,b.arriveAt,b.washAt,b.returnAt,b.endAt].every(Number.isSafeInteger)||b.startAt<0||b.startAt>=b.arriveAt||b.arriveAt>b.washAt||b.returnAt!==b.washAt+GUEST_DOG_BATH_MINUTES+2||b.endAt<=b.returnAt||!b.route||!validPoint(b.route.from)||!Array.isArray(b.route.path)||!b.route.path.length||b.route.path.length>150||!b.route.path.every(validPoint)||(!same(b.route.path.at(-1)!,DOG_BATH_OWNER)&&!same(b.route.path.at(-1)!,{x:DOG_BATH_OWNER.x+.10,z:DOG_BATH_SURFACE.z}))||b.status==='pending'&&(!same(b.route.from,meetingPoint(v.slot,guestStation(v)))||b.endAt>v.endAt))return false;}
+ if(v.dogFeed!==undefined){const f=v.dogFeed;if(!f||v.contact!=='alinaMom'||!['pending','done','cancelled'].includes(f.status)||f.status==='pending'&&v.phase!=='visiting'||![f.startAt,f.arriveAt,f.returnAt,f.endAt].every(Number.isSafeInteger)||f.startAt<0||f.startAt>=f.arriveAt||f.returnAt!==f.arriveAt+5||f.endAt<=f.returnAt||!validPoint(f.bowl)||f.stationId!==undefined&&(!Number.isSafeInteger(f.stationId)||f.stationId<0)||!f.route||!validPoint(f.route.from)||!Array.isArray(f.route.path)||!f.route.path.length||f.route.path.length>150||!f.route.path.every(validPoint)||Math.hypot(f.bowl.x-f.route.path.at(-1)!.x,f.bowl.z-f.route.path.at(-1)!.z)>1.4||f.status==='pending'&&(!same(f.route.from,meetingPoint(v.slot,guestStation(v)))||f.endAt>v.endAt))return false;}
+ if(v.dogMeet!==undefined){const m=v.dogMeet;if(!m||v.phase!=='visiting'||v.dogCalledAt!==m.startAt||![m.startAt,m.arriveAt,m.returnAt,m.endAt].every(Number.isSafeInteger)||!(m.startAt<m.arriveAt&&m.arriveAt<m.returnAt&&m.returnAt<m.endAt&&m.endAt<=v.endAt)||!m.route||!validPoint(m.route.from)||!same(m.route.from,meetingPoint(v.slot,guestStation(v)))||!Array.isArray(m.route.path)||!m.route.path.length||m.route.path.length>150||!m.route.path.every(validPoint)||!validPoint(m.dogPoint)||Math.hypot(m.dogPoint.x-m.route.path.at(-1)!.x,m.dogPoint.z-m.route.path.at(-1)!.z)>1.02)return false;}
  if(v.dogTreat!==undefined&&(!v.dogTreat||v.dogCalledAt===undefined||!Number.isSafeInteger(v.dogTreat.startAt)||v.dogTreat.startAt<v.dogCalledAt||v.dogTreat.until!==v.dogTreat.startAt+4||!['pending','done','cancelled'].includes(v.dogTreat.status)||v.dogTreat.status==='pending'&&v.phase!=='visiting'))return false;
  if(v.media!==undefined&&(!v.media||v.phase!=='visiting'||guestStation(v)!=='sofa'||!['vlad','alina'].includes(v.media.role)||!Number.isSafeInteger(v.media.taskId)||v.media.taskId<0||!['film','tv','youtube','console'].includes(v.media.kind)||!guestLikesMedia(v.contact,v.media.kind)||v.media.guest!==undefined&&(v.media.guest!==v.contact||v.media.kind!=='console'||!isConsoleGame(v.media.game)||CONSOLE_GAMES[v.media.game].mode==='solo')||v.media.guest===undefined&&v.media.game!==undefined))return false;
  if(v.station!==undefined&&!['pergola','yardTable','sofa'].includes(v.station))return false;
  if(v.firstArrival!==undefined&&(!Number.isSafeInteger(v.firstArrival)||v.firstArrival<0||v.firstArrival>v.startAt))return false;
  if(v.moveFrom!==undefined&&(v.phase!=='walking'||v.firstArrival===undefined||!['pergola','yardTable','sofa'].includes(v.moveFrom)||v.moveFrom===guestStation(v)||v.rise!==true))return false;
- if(v.rise!==undefined&&(v.rise!==true||!(v.phase==='leaving'||v.phase==='walking'&&v.moveFrom)||!same(v.route.from,guestMeetingPoint(v.slot,v.moveFrom??guestStation(v)))))return false;
+ if(v.rise!==undefined&&(v.rise!==true||!(v.phase==='leaving'||v.phase==='walking'&&v.moveFrom)||!same(v.route.from,meetingPoint(v.slot,v.moveFrom??guestStation(v)))))return false;
  const end=v.route.path.at(-1)??v.route.from;
- if(!same(end,v.phase==='leaving'?HOME_GATE_INSIDE:guestMeetingPoint(v.slot,guestStation(v))))return false;
+ if(!same(end,v.phase==='leaving'?HOME_GATE_INSIDE:meetingPoint(v.slot,guestStation(v))))return false;
  ids.add(v.contact);slots.add(v.slot);return true;
  });
+}
+
+/** Previous saved layout, used only to validate and migrate real disk state. */
+function legacyGuestMeetingPoint(slot:0|1,station:GuestStation='pergola'):FloorPoint{
+ return station==='pergola'?{x:slot===0?-1.86:1.86,z:-10.25-.46}:guestMeetingPoint(slot,station);
+}
+
+/** Preserve guests, inventories, already granted rewards and visit history.
+ * A restart may interrupt a spatial interaction; it never completes it for free.
+ * A blocked migration refuses the load instead of discarding the household.
+ */
+export function migrateLegacyPergolaVisits(s:GameState):boolean{
+ const visits=s.guestVisits;
+ if(!visits||(validGuestVisits as (value:unknown)=>boolean)(visits))return false;
+ if(!validGuestVisits(visits,true))throw Error('Invalid legacy guest visits');
+ const at=gameMinutes(s.clock);
+ for(const v of visits.items){
+  if(validGuestVisits({...visits,items:[v]}))continue;
+  const station=guestStation(v),target=guestMeetingPoint(v.slot,station);
+  const oldPose=guestPose(v,at);
+  const obs=blocks(s);
+  const route=(from:FloorPoint,to:FloorPoint)=>{
+   const clear=nearestClearPoint(from,obs,HOME_FLOOR);
+   const r=clear&&routeTo(s,clear,to);
+   if(!r)throw Error('Cannot safely relocate legacy guest '+v.contact);
+   return r;
+  };
+  if(v.phase==='leaving'){
+   v.route=route(oldPose??v.route.from,HOME_GATE_INSIDE);
+   v.startAt=at;v.arriveAt=at+duration(v.route);v.endAt=v.arriveAt;
+  }else if(v.phase==='expected'||v.phase==='walking'){
+   const start=v.phase==='expected'?HOME_GATE_INSIDE:oldPose??v.route.from;
+   v.route=route(start,target);
+   v.startAt=v.phase==='expected'?Math.max(at,v.startAt):at;
+   v.arriveAt=v.startAt+duration(v.route);
+   v.endAt=Math.max(v.endAt,v.arriveAt+1);
+   if(v.phase==='walking')v.firstArrival??=v.startAt;
+  }else{
+   // A seated visit resumes at the same logical seat on the new deck.
+   v.route=route(target,target);
+   v.firstArrival??=v.startAt;
+   if(v.overnight){
+    const sleep=v.overnight;
+    sleep.route=route(target,GUEST_SLEEP_APPROACH);
+    sleep.endAt=sleep.returnAt+duration(sleep.route)+2;
+    v.endAt=sleep.endAt;
+   }
+  }
+  delete v.moveFrom;delete v.rise;
+  delete v.greeting;delete v.beauty;delete v.catPet;delete v.kitchen;delete v.dogMeet;
+  if(v.dogFeed?.status==='pending')v.dogFeed.status='cancelled';
+  if(v.dogBath?.status==='pending')v.dogBath.status='cancelled';
+  if(v.dogTreat?.status==='pending')v.dogTreat.status='cancelled';
+  for(const kind of ['pet','brush'] as const)if(v.dogCare?.[kind]?.status==='pending')v.dogCare[kind]!.status='cancelled';
+  for(const pet of Object.values(s.pets))if(pet.routine?.guestCaller===v.contact)delete pet.routine;
+ }
+ if(!validGuestVisits(visits))throw Error('Relocated guest visits failed validation');
+ return true;
 }
