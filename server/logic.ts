@@ -66,6 +66,11 @@ export function applyAction(source: GameState, role: CharacterId, actionId: stri
     case 'sofaCall':
       change(state, role, 'social', 22); change(state, role, 'mood', 4);
       message = name + ': приятный разговор по телефону'; break;
+    case 'bedPhone144': {
+      const phone=electronicsModel(state,role,'phone');
+      change(state,role,'fun',14+phone.bonus);change(state,role,'mood',3);change(state,role,'comfort',6+phone.comfort);
+      message=name+': отдохнул(а) с телефоном в кровати';break;
+    }
     case 'sofaScroll': {
       const phone=electronicsModel(state,role,'phone');
       change(state,role,'fun',18+phone.bonus);change(state,role,'mood',4+phone.comfort);

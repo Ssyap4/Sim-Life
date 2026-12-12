@@ -7,7 +7,9 @@ import {homeSeat,HOME_FLOOR,HOME_YARD} from '../../src/shared/home';
 import {gameMinutes} from '../../src/shared/life';
 import {furnitureUseLocation} from '../../src/shared/furnitureUse';
 import {createHomeSessions} from '../homeSessions';
-import {planTask} from '../tasks';
+import {planTask,evaluateTask} from '../tasks';
+import {bedPose} from '../../src/shared/bedSleep';
+import {points} from '../../src/shared/protocol';
 
 function rig(fixed=false){
  let state=initialState(),now=1000,id=0;
@@ -357,5 +359,23 @@ test('home swing holds both residents until independent exit, without charging m
   r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
   assert.equal(r.state().money,before);
   assert.ok(r.state().relationship.recent.some(e=>e.action==='gardenSwingTogether144'));
+ }finally{r.s.dispose();}
+});
+
+test('bed phone uses the actual bed anchor and resource, rejects a sleeping partner and returns awake without changing money',()=>{
+ const r=rig(true);try{
+  const cmd={type:'act' as const,actionId:'bedPhone144' as const},plan=planTask(cmd)!;
+  assert.equal(plan.resource,'bed');assert.equal(plan.durationMs,40000);
+  const sleeping=structuredClone(r.state());sleeping.characters.alina.pose='sleep';sleeping.characters.alina.sleepingOn='starter';
+  assert.equal(evaluateTask(sleeping,'vlad',cmd).ok,false);
+  const sold=structuredClone(r.state());sold.furnishing.soldFixtures=['bed'];assert.equal(evaluateTask(sold,'vlad',cmd).ok,false);
+  const away=structuredClone(r.state());away.world.places.vlad='park';assert.equal(evaluateTask(away,'vlad',cmd).ok,false);
+  const before=structuredClone(r.state());assert.ok(r.s.start(['vlad'],plan,r.sockets.vlad));
+  const packet=r.packets.find(p=>p.type==='task_started'&&p.role==='vlad');assert.ok(packet?.type==='task_started'&&packet.home);
+  assert.deepEqual(packet.home.furniturePose,bedPose(before,'vlad','starter'));assert.deepEqual(packet.home.route.path.at(-1),points.bed);
+  assert.equal(r.s.start(['alina'],plan,r.sockets.alina),undefined);
+  r.advance(600000);assert.equal(r.s.busy('vlad'),false);
+  assert.equal(r.state().characters.vlad.pose,'idle');assert.equal(r.state().characters.vlad.sleepingOn,undefined);
+  assert.ok(r.state().characters.vlad.fun>before.characters.vlad.fun);assert.equal(r.state().money,before.money);
  }finally{r.s.dispose();}
 });

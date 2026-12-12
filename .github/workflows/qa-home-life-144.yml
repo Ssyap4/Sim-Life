@@ -21,7 +21,9 @@ jobs:
       - run: npm run build
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-bed-phone-144.mjs
       - run: node --import tsx scripts/qa-greenhouse-polish.mjs
+        if: ${{ success() || failure() }}
       - run: node --import tsx scripts/qa-home-guests-125.mjs
         if: ${{ success() || failure() }}
       - run: node --import tsx scripts/qa-group-dinner-144.mjs
@@ -37,5 +39,6 @@ jobs:
             /tmp/simourhome-125-contacts
             /tmp/simourhome-144-dinner
             /tmp/simourhome-greenhouse-polish
+            /tmp/simourhome-144-bed-phone
           if-no-files-found: warn
           retention-days: 7

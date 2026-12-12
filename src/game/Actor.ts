@@ -58,7 +58,7 @@ type Pose = 'idle' | 'sit' | 'work' | 'sleep';
 type Arrival = () => void;
 type HandTargets = readonly [left: THREE.Vector3, right: THREE.Vector3, mouse?: THREE.Vector3];
 type Steering = (from: FloorPoint, target: FloorPoint) => FloorPoint;
-export type DomesticMotion = 'lakeGather' | 'snowTubRest'|'snowTube'|'snowSkate'|'snowAngel'|'snowPack'|'snowToss'|'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
+export type DomesticMotion = 'lakeGather' | 'snowTubRest'|'snowTube'|'snowSkate'|'snowAngel'|'snowPack'|'snowToss'|'garden' | 'resortSauna'|'resortSup'|'resortCatamaran'| 'salonWork'|'modeling'|'fishing' | 'venueCue'|'venueBowl'|'venueHockey'|'venueCards'|'venueJenga'| 'spaMassage' | 'spaRecline' | 'spaSwim' | 'vanity' | 'consolePlay' | import('../shared/fitness').FitnessMotion | 'dishes' | 'wash' | 'tidy' | 'tea' | 'read' | 'phone' | 'scrollPhone' | 'bedPhone144' | 'stretch' | 'music' | 'journal' | 'games' | 'chess' | 'darts' | 'pingPong' | 'badminton' | 'billiards' | 'reach' | 'chat' | 'shower' | 'bath' | 'toilet' | 'teeth' | 'watch' | 'grill' | 'washHands' | 'coffee' | 'prep';
 const COUNTER_ACTIONS: ReadonlySet<DomesticMotion> = new Set([
   'dishes', 'wash', 'washHands', 'grill', 'tidy', 'coffee', 'tea', 'prep',
 ]);
@@ -1110,7 +1110,7 @@ export class Actor {
     this.clearVanity();
     this.hideGamepad();
     this.props.phone.visible=false;
-    if(this.partnerGesture?.motion==='bedRest')this.setPose('idle');
+    if(this.partnerGesture?.motion==='bedRest'||this.activity==='bedPhone144')this.setPose('idle');
     this.partnerGesture=null;this.arenaDancePulse=null;this.arenaDanceMode=false;this.gladPose=undefined;this.arenaTargetPose=undefined;
     this.loungeHose.visible=this.loungeMouthpiece.visible=this.loungeSmoke.visible=false;
     this.gesture=null;
@@ -1401,10 +1401,14 @@ export class Actor {
     const t = this.clock + (this.id === 'vlad' ? 0 : 1.9);
     const seated = this.pose === 'sit' || this.pose === 'work';
     const asleep = this.pose === 'sleep';
-    const reclining=this.partnerGesture?.motion==='bedRest'||this.activity==='spaRecline'||this.activity==='spaMassage';
+    const reclining=this.partnerGesture?.motion==='bedRest'||this.activity==='bedPhone144'||this.activity==='spaRecline'||this.activity==='spaMassage';
     const resting=asleep||reclining;
     this.restTime=resting?this.restTime+dt:0;
     const rest=resting?sleepPosture(this.id,this.restTime,reclining):null;
+    if(rest&&this.activity==='bedPhone144'){
+      rest.roll=0;rest.headYaw=0;rest.headRoll=0;rest.headPitch=.18;rest.chestPitch=.035;
+      for(const arm of rest.arms)Object.assign(arm,{x:-.20,y:0,z:0,bend:-.70,end:0});
+    }
     if(rest&&(this.activity==='spaMassage'||this.activity==='spaRecline')){rest.roll=0;rest.lift=0;rest.headYaw=this.activity==='spaMassage'?.34:.08;rest.headRoll=0;rest.headPitch=0;rest.chestPitch=0;for(const arm of rest.arms)Object.assign(arm,{x:-.10,y:0,z:0,bend:-.20,end:0});for(const leg of rest.legs)Object.assign(leg,{x:0,y:0,z:0,bend:.06,end:0});}
     this.seatBlend = THREE.MathUtils.lerp(this.seatBlend,seated?1:0,1-Math.exp(-dt*(walking?18:9)));
     const weightTransfer = this.seatBlend*(1-this.seatBlend)*4;
@@ -2376,7 +2380,7 @@ export class Actor {
     this.spoon.visible = (this.activity === 'cook' &&
       (kitchenStep === 'whisk' || kitchenStep === 'stir')) ||
       (this.activity === 'eat' && eatingWith === 'spoon');
-    this.props.phone.visible=this.activity==='scrollPhone'||this.activity==='phone';
+    this.props.phone.visible=this.activity==='scrollPhone'||this.activity==='phone'||this.activity==='bedPhone144';
     this.props.fork.visible = this.activity === 'eat' && eatingWith === 'fork';
     this.props.knife.visible = (this.activity === 'cook' && kitchenStep === 'chop') ||
       (this.activity === 'prep' && helperChop(a));
@@ -3128,6 +3132,10 @@ export class Actor {
       const shoulderY=this.rightArm.position.y;
       phone.position.copy(this.figure.worldToLocal(data.chest.localToWorld(this.target.set(.085,shoulderY-.29,.36))));
       phone.rotation.set(-.76,.08,.04);
+      if(this.activity==='bedPhone144'){
+        phone.position.copy(this.figure.worldToLocal(data.chest.localToWorld(this.target.set(.025,shoulderY-.12,.36+.014*Math.sin(a*.8)))));
+        phone.rotation.set(-.35,.03,.025*Math.sin(a*.9));
+      }
       if(call){
         const lift=THREE.MathUtils.smoothstep(a,0,.65);
         const ear=data.head.localToWorld(this.target.set(.183,-.075,.008));

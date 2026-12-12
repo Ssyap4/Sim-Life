@@ -12,7 +12,7 @@ import {PUB_SEAT_TOP,PUB_TABLE_TOP,PUB_TABLES} from '../shared/pub129';
 import type {CafeServiceGuest} from './CafeWaiter';
 import {guestOuting,guestOutings,outingSeat,outingVisualPose,outingVenueGame,isOutingVenueAction} from '../shared/guestOutings125';
 import {petGuestTarget} from '../shared/petGuest127';
-import type {GuestVisit} from '../shared/guestVisits125';
+import {guestStation,guestEating,type GuestVisit} from '../shared/guestVisits125';
 import {isResortMassage,resortLieAnchor,isResortPremiumDish,RESORT_CABANA,resortRestOrder,RESORT_FLOAT_BREAKFAST,RESORT_WATER} from '../shared/resort';
 import type {ResortAction} from '../shared/resort';
 import {groveFrame} from '../shared/lakeGrove';
@@ -1240,7 +1240,7 @@ export class World {
         careAngle=new THREE.Vector3(.98,.70,.28).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y);
       }
     }
-    const bedAngle=resting||pairMotion==='bedRest'?new THREE.Vector3(.72,1.15,1).applyAxisAngle(new THREE.Vector3(0,1,0),subjectRoot.rotation.y):
+    const bedAngle=resting||pairMotion==='bedRest'||person&&this.actors[subject].audioMotion().activity==='bedPhone144'?new THREE.Vector3(.72,1.15,1).applyAxisAngle(new THREE.Vector3(0,1,0),subjectRoot.rotation.y):
       romanticSeat?new THREE.Vector3(.18,.55,1).applyAxisAngle(new THREE.Vector3(0,1,0),subjectRoot.rotation.y):null;
     const station=person?this.homeTasks.get(subject)?.station:undefined;
     const careView=person&&this.homeTasks.get(subject)?.vanityCare;
@@ -1252,7 +1252,7 @@ export class World {
     const loungeAngle=person&&this.homeTasks.get(subject)?.station==='yardTable'?new THREE.Vector3(.65,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const catalogSeat=person&&this.homeTasks.get(subject)?.station==='furniture'&&this.homeTasks.get(subject)?.furnitureSeat;
     const catalogAngle=catalogSeat?new THREE.Vector3(.38,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
-    const handheld=person&&['read','phone','scrollPhone'].includes(this.actors[subject].audioMotion().activity??'');
+    const handheld=person&&['read','phone','scrollPhone','bedPhone144'].includes(this.actors[subject].audioMotion().activity??'');
     const handheldAngle=handheld?new THREE.Vector3(.40,.48,1).applyAxisAngle(THREE.Object3D.DEFAULT_UP,subjectRoot.rotation.y):null;
     const heldSeated=heldView&&person&&this.actors[subject].audioMotion().pose==='sit';
     const heldYard=heldSeated&&person&&this.actors[subject].bodyPosition(new THREE.Vector3()).z>HOME_PLACEMENTS.yardTable.z-.8;
@@ -1691,6 +1691,9 @@ export class World {
         if(!pose)return;
         if(command.type==='furniture_use'&&(command.action==='poolFloat'||command.action==='poolSwim')){
           this.startPoolMotion(role,command.action,home);return;
+        }
+        if(command.type==='act'&&command.actionId==='bedPhone144'){
+          actor.setFurniturePose('idle',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw);actor.playDomesticActivity('bedPhone144');return;
         }
         if(home.furnitureSeat){
           actor.setFurniturePose('sit',new THREE.Vector3(pose.x,pose.y,pose.z),pose.yaw);
@@ -4091,7 +4094,7 @@ export class World {
       if(this.served){
         const spread=tableSpread144(state,top);
         if(this.cameraQA)this.canvas.dataset.tableSpreadQA=JSON.stringify(spread);
-        this.tableSettings144.root.visible=top.kind==='starter'&&spread.length>0&&!spread.some(s=>s.celebration);
+        this.tableSettings144.root.visible=top.kind==='starter'&&!spread.some(s=>s.celebration)&&(spread.length>0||(state.guestVisits?.items??[]).some(v=>v.phase==='visiting'&&guestStation(v)==='table')||(['vlad','alina'] as const).some(role=>{const c=state.characters[role],p=homeSeat('table',role).approach;return state.world.places[role]==='home'&&c.pose==='sit'&&Math.hypot(c.x-p.x,c.z-p.z)<.20;}));
         if(this.cameraQA)this.canvas.dataset.tableSettingsQA=String(this.tableSettings144.root.visible?this.tableSettings144.plates.size:0);
         for(const [index,serving] of [this.served,...this.extraServed].entries()){
           const entry=spread[index];serving.visible=!!entry;
@@ -4660,6 +4663,7 @@ export class World {
       if(this.place==='home'){
         this.neighborBodies=this.neighbors.updateCourier(this.neighborMinute,visit);
         const guests=this.household.guestVisits?.items??[];
+        for(const slot of [0,1] as const){const plate=this.tableSettings144.plates.get('guest'+slot);if(plate)plate.visible=!guests.some(v=>v.slot===slot&&guestStation(v)==='table'&&guestEating(v,this.neighborMinute));}
         const bath=guests.find(v=>v.contact==='alinaMom')?.dogBath,dog=this.pets.verdell;
         const guestWash=!this.bathingRole&&bath?.status==='pending'&&this.household.pets.verdell.routine?.guestCaller==='alinaMom'&&this.household.pets.verdell.routine.kind==='bath'&&this.neighborMinute>=bath.washAt&&this.neighborMinute<bath.returnAt-2&&Math.hypot(dog.root.position.x-DOG_BATH_APPROACH.x,dog.root.position.z-DOG_BATH_APPROACH.z)<.15;
         if(!!guestWash!==this.guestBathWashing){this.guestBathWashing=!!guestWash;if(!this.bathingRole)dog.setBath(!!guestWash);if(!guestWash&&!this.bathWashing)this.homeEffects.dogBath(null);}

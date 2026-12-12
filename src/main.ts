@@ -2520,7 +2520,7 @@ function openActions(item: ItemId,section:'main'|'cook'|'drinks'|'chores'|'food'
       actionsEl.hidden = true;
       const denial = state && taskAccessError(state, {type:'act', actionId:actionId as ActionId});
       if (denial) {
-        phone.open(actionId === 'sofaCall' || actionId === 'sofaScroll' || actionId === 'tableTalk' ? 'mobile' : 'internet');
+        phone.open(actionId === 'sofaCall' || actionId === 'sofaScroll' || actionId === 'bedPhone144' || actionId === 'tableTalk' ? 'mobile' : 'internet');
         phone.billingMessages([denial]);
         notify(denial);
         return;

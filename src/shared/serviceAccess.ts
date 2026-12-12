@@ -8,7 +8,7 @@ import { mediaAccessError, serviceAvailable, SERVICE_MESSAGES } from './services
 
 import {consolePlayError} from './consoleAccess';
 const onlineComputer = new Set<ActionId>(['vladOrder', 'vladStudy', 'alinaStudy', 'alinaConsult', 'deskGames']);
-const mobileCommunication = new Set<ActionId>(['sofaCall', 'sofaScroll', 'tableTalk']);
+const mobileCommunication = new Set<ActionId>(['sofaCall', 'sofaScroll', 'tableTalk','bedPhone144']);
 
 export function taskAccessError(state: GameState, command: TimedCommand): string | undefined {
   if(command.type==='console_play')return consolePlayError(state,command.game);

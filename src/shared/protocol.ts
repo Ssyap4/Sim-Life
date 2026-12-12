@@ -201,6 +201,7 @@ export const ACTIONS = {
   officeChairSit: { label: 'Посидеть в кресле', item: 'officeChair', pose: 'sit' },
   bedSleep: { label: '🌙 Поспать', item: 'bed', pose: 'sleep' },
   bedNap: { label: '😴 Вздремнуть', item: 'bed', pose: 'sleep' },
+  bedPhone144: {label:'📱 Полистать телефон лёжа',item:'bed',pose:'idle'},
   bedMake: { label: '🛏️ Заправить кровать', item: 'bed', pose: 'idle' },
   bedStretch: { label: '🌅 Утренняя зарядка', item: 'bed', pose: 'idle' },
   vladOrder: { label: '💻 Учебная практика без оплаты', item: 'desk', pose: 'work', role: 'vlad' },

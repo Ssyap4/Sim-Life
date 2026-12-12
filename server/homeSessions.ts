@@ -125,6 +125,7 @@ function sampled(home: HomePresentation, elapsed: number) {
   return {route:remaining, pickup:Math.max(0,home.pickup-route.path.length+remaining.path.length),
     pickupMs:home.pickupMs-pause};
 }
+import {bedPose} from '../src/shared/bedSleep';
 import {CONSOLE_GAMES,newConsoleMatch,consoleMatchWinner,GUEST_CONSOLE_LABELS} from '../src/shared/consoleCatalog';
 const isEntertainment = (c: TimedCommand) => c.type === 'movie' || c.type === 'youtube' || c.type === 'read_book' || c.type === 'free_tv' || c.type==='console_play';
 
@@ -148,7 +149,7 @@ export function usesHomeSession(command: TimedCommand): boolean {
   return command.type==='guest_beauty'||command.type==='guest_greet'||lakeRest(command)||seaSoloRest(command)||snowSoloTub(command)||!!resortSoloRest(command)||command.type==='brew_coffee'&&!!command.seat || command.type === 'serve_work_drink' || command.type === 'serve_work_coffee' || command.type === 'vanity_care' || command.type === 'furniture_use' || command.type === 'study' || isEntertainment(command) || command.type === 'cook' ||
     command.type === 'eat' || command.type === 'eat_takeout' || command.type === 'act' &&
     (Object.hasOwn(BATH_ACTIONS, command.actionId) ||
-      ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo','pergolaRest','gardenBenchRest','gardenSwingRest'].includes(command.actionId));
+      ['sofaRest','sofaMusic','sofaCall','sofaScroll','tableRest','tableTalk','tablePlan','officeChairSit','yardLounge','yardHookahSolo','pergolaRest','gardenBenchRest','gardenSwingRest','bedPhone144'].includes(command.actionId));
 }
 
 export function createHomeSessions(hooks: Hooks) {
@@ -278,6 +279,10 @@ export function createHomeSessions(hooks: Hooks) {
     if(rest){const state=hooks.state(),station=stationById('resort',rest.station);if(!station||!resortAccess(state,role))return null;const route=planWalk(from,approachFor(station,role),placeObstacles('resort',state.furnishing,undefined,state.garden?.installed),floorFor('resort'));if(!route)return null;return {route,station:'furniture',furnitureSeat:true,furniturePose:resortRelaxSeat(station.center,role,rest.action),pair:{motion:'sitTalk',place:'resort',from:role,item:rest.action,target:station.center}};}
     const walk = (origin: WalkRoute['from'], to: WalkRoute['from']) =>
       planWalk(origin, to, placeObstacles('home',hooks.state().furnishing,undefined,hooks.state().garden?.installed), HOME_WORLD_FLOOR);
+    if(command.type==='act'&&command.actionId==='bedPhone144'){
+      const pose=bedPose(hooks.state(),role,'starter'),route=pose&&walk(from,points.bed);
+      return route&&pose?{route,station:'furniture',furniturePose:pose}:null;
+    }
     if(command.type==='brew_coffee'&&command.seat||command.type==='cook'&&command.drinkSeat){
       const station=command.type==='brew_coffee'?command.seat!:command.drinkSeat!;
       const state=hooks.state(),id=command.furnitureId;
