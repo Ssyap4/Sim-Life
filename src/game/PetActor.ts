@@ -306,6 +306,19 @@ export class PetActor {
     return this.body.localToWorld(target.set(0,(this.id==='verdell'?.59:.58)+.012*(1-s*s),.17+.12*s));
   }
 
+  private readonly groundPaw=new THREE.Vector3();
+  groundDistrictPaws():void {
+    const knees=this.rig.knees;
+    if(!knees?.length)return;
+    let ground=Infinity;
+    for(const [index,knee] of knees.entries()){
+      const leg=index%2===0?.225:.268;
+      const paw=knee.localToWorld(this.groundPaw.set(0,-leg*.48,.041));
+      ground=Math.min(ground,paw.y);
+    }
+    this.root.position.y+=THREE.MathUtils.clamp(.012-ground,-.065,.038);
+  }
+
   districtCollar(target:THREE.Vector3):THREE.Vector3 {
     return this.body.localToWorld(target.set(0,.715,.182));
   }

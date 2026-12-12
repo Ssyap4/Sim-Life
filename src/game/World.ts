@@ -4895,7 +4895,7 @@ export class World {
     if(districtWalk&&dog.root.visible){
       const p=districtWalk.dog.point;
       const moved=Math.hypot(dog.root.position.x-p.x,dog.root.position.z-p.z);
-      dog.root.position.set(p.x,0,p.z);
+      dog.root.position.set(p.x,this.paused?dog.root.position.y:0,p.z);
       if(moved<.9){this.dogTravel+=moved;pace=petStepPace(moved,coffeeDt,1.92,.76);}
       const turn=Math.atan2(Math.sin(districtWalk.dog.yaw-dog.root.rotation.y),Math.cos(districtWalk.dog.yaw-dog.root.rotation.y));
       dog.root.rotation.y+=turn*(1-Math.exp(-dt*12));
@@ -5066,7 +5066,10 @@ export class World {
     if(districtWalk&&walk&&dog.root.visible){
       const f=districtWalk;
       const actor=this.actors[walk.owner];
-      if(!this.paused)dog.poseDistrictWalk(f.phase,f.progress,f.time,f.side);
+      if(!this.paused){
+        dog.poseDistrictWalk(f.phase,f.progress,f.time,f.side);
+        dog.groundDistrictPaws();
+      }
       const collar=dog.districtCollar(this.districtDogCollar);
       const palm=actor.districtLeashPalm(this.districtDogPalm,collar,f.phase,f.progress);
       const holder=f.phase!=='approach';
