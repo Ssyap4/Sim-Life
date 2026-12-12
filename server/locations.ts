@@ -778,7 +778,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
     if(command.carrier!==null&&command.carrier!==station.action.carrier)return fail('Выбери ёмкость на этой стойке');
     if(command.carrier===null&&source.world.marketCarriers?.[role]!==station.action.carrier)return fail('Верни ёмкость на её стойку');
     const next=structuredClone(source),held=next.world.marketCarriers??={};
-    if(command.carrier===null)delete held[role];else held[role]=command.carrier;
+    if(command.carrier===null)delete held[role];else held[role]=station.action.carrier;
     return done(next,'');
   }
 
