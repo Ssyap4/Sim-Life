@@ -35,7 +35,7 @@ export type { IngredientId, RecipeId } from './food';
 
 export type CharacterId = 'vlad' | 'alina';
 export type Pose = 'idle' | 'sit' | 'sleep' | 'work';
-export type ItemId = 'vanity' | 'sofa' | 'bed' | 'desk' | 'kitchen' | 'tv' | 'table' | BathFixture | 'delivery' | 'bookcase' | 'officeChair' | 'grill' | 'yardTable' | 'pergola' | 'coffeeMaker' | 'kettle' | 'kitchenWindow';
+export type ItemId = 'vanity' | 'sofa' | 'bed' | 'desk' | 'kitchen' | 'tv' | 'table' | BathFixture | 'delivery' | 'bookcase' | 'officeChair' | 'grill' | 'yardTable' | 'pergola' | 'gardenBench' | 'coffeeMaker' | 'kettle' | 'kitchenWindow';
 export type SocialKind = 'hug' | 'highFive';
 export const SOCIAL_LABELS: Record<SocialKind, string> = {
   hug: 'Обняться', highFive: 'Дать пять',
@@ -158,7 +158,7 @@ export const itemNames: Record<ItemId, string> = {
   officeChair: 'Кресло в кабинете',
   sofa: 'Уютный диван', bed: 'Двуспальная кровать', desk: 'Рабочее место',
   kitchen: 'Кухня', kettle: '🍵 Чайник', coffeeMaker: '☕ Кофеварка', tv: 'Телевизор', table: 'Обеденный стол',
-  grill: 'Дворовый гриль', yardTable: 'Лаунж-зона', pergola:'Садовая пергола', wcBasin: 'Раковина в туалете',
+  grill: 'Дворовый гриль', yardTable: 'Лаунж-зона', pergola:'Садовая пергола', gardenBench:'Садовая лавочка', wcBasin: 'Раковина в туалете',
   delivery: 'Магазин и доставка',
   toilet: 'Туалет', shower: 'Душевая', bathtub: 'Ванна', basin: 'Раковина в ванной',
 };
@@ -173,6 +173,7 @@ export const points: Record<Exclude<ItemId, 'delivery'>, { x: number; z: number 
   kitchen: KITCHEN_WORK.stove.position, kettle: KITCHEN_WORK.tea.position, coffeeMaker: KITCHEN_WORK.coffee.position,
   grill: GRILL_WORK.position, yardTable: homeSeat('yardTable', 'vlad').approach,
   pergola:homeSeat('pergola','vlad').approach,
+  gardenBench:homeSeat('gardenBench','vlad').approach,
   tv: { x: HOME_PLACEMENTS.tv.x + 1.53, z: HOME_PLACEMENTS.tv.z + .63 },
   table: { x: HOME_PLACEMENTS.table.x, z: HOME_PLACEMENTS.table.z + 1.94 },
   toilet: BATH_FIXTURES.toilet.approach, shower: BATH_FIXTURES.shower.approach,
@@ -218,6 +219,7 @@ export const ACTIONS = {
   yardHookahSolo:{label:'Посидеть с кальяном',item:'yardTable',pose:'sit'},
   yardLounge: {label:'Отдохнуть в лаунж-зоне',item:'yardTable',pose:'sit'},
   pergolaRest:{label:'Отдохнуть в перголе',item:'pergola',pose:'sit'},
+  gardenBenchRest:{label:'Отдохнуть на садовой лавочке',item:'gardenBench',pose:'sit'},
   tableRest: { label: '☕ Посидеть за столом', item: 'table', pose: 'sit' },
   tableTalk: { label: '💬 Пообщаться в переписке', item: 'table', pose: 'sit' },
   tablePlan: { label: '📒 Спланировать день', item: 'table', pose: 'sit' },

@@ -271,3 +271,5 @@ Stage 144 third candidate: 80/80 prior focused tests passed and actual home/perg
 Stage 144 fourth candidate: owner approved front pergola position and requested old path repurpose. Rear quiet nook, garden stroll destination, pergola tea/coffee added; previous 101/101 tests passed, QA dataset typo fixed. New visual/route checks pending. See docs/stages/144-home-life.md. No live changes.
 
 Stage 144 fifth candidate: expanded pergola food/drinks with real stock, carrying and held serving. Prior run 103/103, home real client passed; guest test initial fold fixed; inspected actual rear nook/table. Latest checks pending. See docs/stages/144-home-life.md. Main/live untouched.
+
+Stage 144 sixth candidate: interactive rear garden bench, shared/solo unlimited rest and winter bloom visibility. Previous 105/105 and home real client passed; guest route/seating reached, topics fold still needed. Latest verification pending, no live changes.

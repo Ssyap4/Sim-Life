@@ -129,6 +129,10 @@ export const HOME_WALK_SPEED = 1.8;
 
 export function homeSeat(id: import('./homeLife').HomeSeat, role: import('./protocol').CharacterId, layout?: HomeLayout) {
   const first = role === 'vlad';
+  if(id==='gardenBench'){
+    const x=HOME_REAR_NOOK.x+(first?-.44:.44);
+    return {position:{x,y:first?-.4075:-.3575,z:HOME_REAR_NOOK.z},yaw:0,approach:{x,z:HOME_REAR_NOOK.z+1.18}};
+  }
   if(id==='pergola'){
     const seat=HOME_PERGOLA_SEATS[first?2:3];
     return {position:{...seat.position,y:first?-.37:-.32},yaw:seat.yaw,approach:seat.approach};

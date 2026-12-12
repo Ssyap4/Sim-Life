@@ -1460,7 +1460,7 @@ export class World {
   private applyFurniturePose(id: CharacterId, itemId: string, pose: 'idle' | 'sit' | 'sleep' | 'work'): void {
     const actor = this.actors[id];
     const vlad = id === 'vlad';
-    if((itemId==='yardTable'||itemId==='pergola')&&pose==='sit'){
+    if((itemId==='yardTable'||itemId==='pergola'||itemId==='gardenBench')&&pose==='sit'){
       const seat=homeSeat(itemId,id);actor.setFurniturePose('sit',new THREE.Vector3().copy(seat.position),seat.yaw);return;
     }
     const anchors = {
@@ -2867,6 +2867,7 @@ export class World {
     this.remote?.residentialArt?.setLight(minute);
     this.weather.setWeather(this.place==='snow-valley'||this.place===SEA_PLACE?'clear':current.kind,this.scene,this.place);
     applySeason(current,this.weather.visualKind);
+    for(const blooms of this.yard.seasonalBlooms)blooms.visible=current.season!=='winter';
     this.yardSnow=this.weather.visualKind==='snow'?Math.max(.75,current.snow):current.snow;
     const hour = THREE.MathUtils.euclideanModulo(minute,1440);
     const phase = dayPhase({day:1,minute:hour});
@@ -3021,6 +3022,7 @@ export class World {
     polishFurniture(this.yard.table,false);
     this.register('yardTable', this.yard.table, points.yardTable);
     this.register('pergola',this.yard.pergolaTouch,points.pergola);
+    this.register('gardenBench',this.yard.gardenBenchTouch,points.gardenBench);
     buildPersonalFurniture(this.scene, model => this.register('bookcase',model,
       new THREE.Vector3(points.bookcase.x,0,points.bookcase.z)),
       (id,model)=>this.staticFixtureModels.set(id,model),model=>this.register('vanity',model,points.vanity));
@@ -4816,7 +4818,7 @@ export class World {
       // Keep companion walking in sync with the real-time NPC trajectory on slow frames,
       // using the same bounded time catch-up as existing timed routes.
       const relaxSeat=homeMotion?.pair?.seat??homeMotion?.station;
-      actor.setHomeRelaxation144(this.place==='home'&&(relaxSeat==='pergola'||relaxSeat==='yardTable'||relaxSeat==='sofa'));
+      actor.setHomeRelaxation144(this.place==='home'&&(relaxSeat==='gardenBench'||relaxSeat==='pergola'||relaxSeat==='yardTable'||relaxSeat==='sofa'));
       actor.update(sanitaryDt,this.steering[id],actor.isCompanionWalking()?Math.max(companionDt,coffeeDt,sanitaryDt):timedRoute?Math.max(coffeeDt,sanitaryDt):dt);
       if(this.place==='home'){
         const plate=this.tableSettings144.plates.get(id),meal=this.meals.get(id);

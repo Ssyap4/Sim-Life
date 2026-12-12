@@ -210,6 +210,7 @@ export const HOME_OBJECT_DETAILS = {
   grill:'Для любого блюда на мангале нужны продукты, 1 закладка древесного угля и 1 порция жидкости для розжига. Их можно купить в супермаркете или заказать с доставкой.',
   yardTable:'Домашняя лаунж-зона: блюда с гриля, чай, кофе и отдых.',
   pergola:'Тихий уголок сада. Можно сидеть и отдыхать на свежем воздухе.',
+  gardenBench:'Садовая лавочка на двоих. Можно спокойно отдохнуть и поговорить.' ,
   delivery:'Магазин продуктов, готовых блюд и корма для питомцев. Покупки проверяются общим семейным бюджетом.',
 } as const;
 export function storageUsage(s:{pantry:Pantry;meals:CookedMeals;takeout:TakeoutStock;readyFood?:ReadyFoodBatch[]}):{fridge:number;cupboard:number} {

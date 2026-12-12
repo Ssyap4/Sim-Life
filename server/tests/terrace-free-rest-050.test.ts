@@ -323,3 +323,26 @@ test('cabana pair shares food, drink orders, nearby conversation and independent
   r.advance(600000);assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
  }finally{r.s.dispose();}
 });
+
+
+test('garden bench provides two routed seats, unlimited solo or shared rest and independent exit',()=>{
+ const r=rig(true);try{
+  const money=r.state().money;
+  const cmd={type:'act' as const,actionId:'gardenBenchRest' as const};
+  for(const role of ['vlad','alina'] as const){
+   assert.ok(r.s.start([role],planTask(cmd)!,r.sockets[role]));
+   const p=[...r.packets].reverse().find(p=>p.type==='task_started'&&p.role===role);
+   assert.ok(p?.type==='task_started'&&p.home?.station==='gardenBench');
+   assert.deepEqual(p.home.route.path.at(-1),homeSeat('gardenBench',role).approach);
+  }
+  r.advance(600000);r.s.recheckAccess();assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
+  r.invite('gardenBenchTogether144');r.advance(600000);
+  assert.ok(r.s.busy('vlad')&&r.s.busy('alina'));r.s.recheckAccess();
+  r.invite('nearTalk:day');r.advance(45000);
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
+  r.finish('vlad');assert.ok(!r.s.busy('vlad')&&r.s.busy('alina'));r.finish('alina');
+  assert.ok(r.state().relationship.recent.some(e=>e.action==='gardenBenchTogether144'));
+  assert.equal(r.state().money,money);
+ }finally{r.s.dispose();}
+});

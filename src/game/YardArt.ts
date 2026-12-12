@@ -403,17 +403,17 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   shrubs.attach(yard,'Barbecue garden accents');
   // Low planted borders: one static planter group and one seasonal plant batch.
   const rearBeds=new THREE.Group();rearBeds.name='Rear garden flower borders';yard.add(rearBeds);
-  const rearPlants=new PlantBatch();
+  const rearPlants=new PlantBatch(),rearFlowers=new PlantBatch();
   for(const [i,p] of HOME_REAR_BEDS.entries()){
     shape(rearBeds,[p.width,.20,p.depth],[p.x,.10,p.z],0x9d8b72,softCube,false,'ceramic');
     shape(rearBeds,[p.width-.12,.035,p.depth-.12],[p.x,.213,p.z],0x66503c,cube,false,'wood');
     for(let j=0;j<4;j++){
       const x=p.x-.81+j*.54;
       growShrub(rearPlants,x,.23,p.z,.47,.30,.48,(i+j)%3,1931+i*31+j);
-      growFlowers(rearPlants,x,.24,p.z,.43,.45,(i+j)%4,5,2261+i*31+j);
+      growFlowers(rearFlowers,x,.24,p.z,.43,.45,(i+j)%4,5,2261+i*31+j);
     }
   }
-  batchRigidParts(rearBeds,true);rearPlants.attach(rearBeds,'Rear garden seasonal flowers');
+  batchRigidParts(rearBeds,true);rearPlants.attach(rearBeds,'Rear garden shrubs');rearFlowers.attach(rearBeds,'Rear garden seasonal flowers');
   rearBeds.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
   const nook=new THREE.Group();nook.name='Rear garden quiet nook';yard.add(nook);
   const {x:nx,z:nz}=HOME_REAR_NOOK;
@@ -425,14 +425,14 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   }
   for(let i=0;i<5;i++)shape(nook,[1.90,.055,.098],[nx,.465,nz-.224+i*.112],0xa87e54,softCube,false,'wood');
   for(let i=0;i<4;i++)shape(nook,[1.90,.085,.055],[nx,.65+i*.105,nz-.305],0xa87e54,softCube,false,'wood');
-  const nookPlants=new PlantBatch();
+  const nookPlants=new PlantBatch(),nookFlowers=new PlantBatch();
   for(const [i,p] of HOME_REAR_NOOK_FLOWERS.entries()){
     shape(nook,[p.width,.19,p.depth],[p.x,.095,p.z],0x9d8b72,softCube,false,'ceramic');
     shape(nook,[p.width-.09,.026,p.depth-.09],[p.x,.194,p.z],0x66503c,cube,false,'wood');
     growShrub(nookPlants,p.x,.21,p.z,.46,.34,.45,i,4141+i);
-    growFlowers(nookPlants,p.x,.22,p.z,.62,.48,i,10,4181+i);
+    growFlowers(nookFlowers,p.x,.22,p.z,.62,.48,i,10,4181+i);
   }
-  batchRigidParts(nook,true);nookPlants.attach(nook,'Rear nook seasonal blooms');
+  batchRigidParts(nook,true);nookPlants.attach(nook,'Rear nook shrubs');nookFlowers.attach(nook,'Rear nook seasonal blooms');
   nook.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
   const gardenPlants=garden(yard);
   fence(yard);
@@ -460,5 +460,9 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
     const target=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({transparent:true,opacity:.006,depthWrite:false}));
     target.position.set(HOME_PERGOLA.x,.55,HOME_PERGOLA.z+side*1.08);target.scale.set(2.4,.95,.8);pergolaTouch.add(target);
   }
-  return {...furniture,night,landscape,gardenPlants,pergolaTouch,pergolaRoof:pergola.getObjectByName('Pergola roof slats')!};
+  const gardenBenchTouch=new THREE.Group();
+  const benchHit=new THREE.Mesh(cube,new THREE.MeshBasicMaterial({transparent:true,opacity:.006,depthWrite:false}));
+  benchHit.position.set(HOME_REAR_NOOK.x,.55,HOME_REAR_NOOK.z);benchHit.scale.set(1.95,.96,.68);gardenBenchTouch.add(benchHit);
+  const seasonalBlooms=[rearBeds.getObjectByName('Rear garden seasonal flowers')!,nook.getObjectByName('Rear nook seasonal blooms')!];
+  return {...furniture,night,landscape,gardenPlants,gardenBenchTouch,seasonalBlooms,pergolaTouch,pergolaRoof:pergola.getObjectByName('Pergola roof slats')!};
 }

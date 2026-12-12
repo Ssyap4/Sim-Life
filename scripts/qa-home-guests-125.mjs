@@ -127,5 +127,19 @@ try{
  await page.setViewportSize({width:390,height:844});
  await page.locator('[data-social-finish]').click();await take('task_ended',p=>p.role==='vlad'&&p.taskId===vRest.taskId&&p.outcome==='completed');
  send({type:'social_finish',taskId:aRest.taskId});await take('task_ended',p=>p.role==='alina'&&p.taskId===aRest.taskId&&p.outcome==='completed');
+ // Click the actual rear garden bench, then seat both residents in the same scene.
+ await page.setViewportSize({width:900,height:700});await view('home-rear-nook');
+ const benchPose=await page.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.cameraPose));
+ const benchCam=new THREE.PerspectiveCamera(benchPose.fov,benchPose.aspect,.1,benchPose.far);benchCam.position.fromArray(benchPose.eye);benchCam.quaternion.fromArray(benchPose.quaternion);benchCam.updateMatrixWorld(true);
+ const benchSeat=homeSeat('gardenBench','vlad').position,benchPoint=new THREE.Vector3(benchSeat.x,.57,benchSeat.z).project(benchCam);
+ const benchBounds=await page.locator('#game-canvas').boundingBox();assert.ok(benchBounds&&Math.abs(benchPoint.x)<1&&Math.abs(benchPoint.y)<1);
+ const hideBenchUI=await page.addStyleTag({content:'#game-canvas ~ * { visibility:hidden !important; }'});
+ try{await page.mouse.click(benchBounds.x+(benchPoint.x+1)*benchBounds.width/2,benchBounds.y+(1-benchPoint.y)*benchBounds.height/2);}finally{await hideBenchUI.evaluate(e=>e.remove());}
+ const benchButton=page.getByRole('button',{name:'Отдохнуть на садовой лавочке',exact:true});await benchButton.waitFor({timeout:15000});await benchButton.click();
+ const bV=await take('task_started',p=>p.role==='vlad'&&p.command?.actionId==='gardenBenchRest');assert.equal(bV.home.station,'gardenBench');
+ send({type:'act',actionId:'gardenBenchRest'});const bA=await take('task_started',p=>p.role==='alina'&&p.command?.actionId==='gardenBenchRest');assert.equal(bA.home.station,'gardenBench');
+ await take('task_active',p=>p.taskId===bV.taskId);await take('task_active',p=>p.taskId===bA.taskId);
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors;return ['vlad','alina'].every(r=>a?.[r]?.pose==='sit'&&a[r].station==='gardenBench');},undefined,{timeout:85000});
+ await cleanShot('144-rear-bench-seated');
  assert.deepEqual(errors,[]);
 }catch(e){if(page)await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});throw e;}finally{peer?.close();await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
