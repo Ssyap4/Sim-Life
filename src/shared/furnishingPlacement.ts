@@ -1,4 +1,4 @@
-import { GARDEN_FOOTPRINT } from './garden';
+import { GARDEN_FOOTPRINT,GARDEN_ENTRY,GARDEN_WATER,GARDEN_BEDS } from './garden';
 import {DOG_STAIRS,dogStairCandidates,dogStairUsable} from './dogBed';
 import {isSurfaceDevice} from './consoleCatalog';
 import {speakerMountAt,snapSpeaker} from './speakerPlacement';
@@ -50,7 +50,7 @@ const reservedDoors:readonly FloorRect[]=[
   })),
 ];
 const requiredTargets:FloorPoint[]=[
-  center,HOME_PERGOLA_ENTRY,spawn('home','vlad'),spawn('home','alina'),
+  center,HOME_PERGOLA_ENTRY,GARDEN_ENTRY,spawn('home','vlad'),spawn('home','alina'),
   ...Object.values(points),KITCHEN_WORK.tea.position,KITCHEN_WORK.coffee.position,
   ...STATIONS.home.filter(station=>station.action.kind!=='garden').map(station=>station.approach),
   ...(['vlad','alina'] as const).flatMap(role=>
@@ -72,7 +72,8 @@ function preservedRoutes(others:readonly PlacedFurniture[],state:GameState){
   const obstacles=walkObstacles(state,others);
   const found:ReachRoute[]=[];
   const guestTargets=(['sofa','table','yardTable'] as const).filter(id=>!state.furnishing.soldFixtures?.includes(id as import('./furniture').StaticFurnitureId)).flatMap(id=>homeGuestSeats(id).map(seat=>seat.approach));
-  for(const p of [...requiredTargets,...guestTargets,...HOME_PERGOLA_SEATS.map(seat=>seat.approach)]){
+  const gardenTargets=state.garden?.installed?[GARDEN_WATER,...GARDEN_BEDS.map(b=>b.approach)]:[];
+  for(const p of [...requiredTargets,...gardenTargets,...guestTargets,...HOME_PERGOLA_SEATS.map(seat=>seat.approach)]){
     if(!pointIsClear(p,baseline,HOME_FLOOR))continue;
     const route=findRoute(center,p,obstacles,HOME_FLOOR);
     if(route)found.push({point:p,route});

@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
 import {HOME_PERGOLA, HOME_PERGOLA_ENTRY, HOME_PERGOLA_SEATS, HOME_FLOOR, HOME_YARD, HOUSE} from '../../src/shared/home';
 import {HOME_GATE_INSIDE} from '../../src/shared/district';
+import {GARDEN_FOOTPRINT,GARDEN_ENTRY,GARDEN_WATER,GARDEN_BEDS} from '../../src/shared/garden';
+import {HOME_GARDEN_SWING} from '../../src/shared/home';
 import {CAR_APPROACH, MINI_APPROACH, placeObstacles} from '../../src/shared/locations';
 import {planWalk, pointIsClear, segmentIsClear} from '../../src/game/navigation';
 import {applyGuestVisit, guestMeetingPoint, validGuestVisits} from '../../src/shared/guestVisits125';
@@ -268,4 +270,27 @@ test('wake stretch begins and ends at neutral, is bounded and differs by residen
   for(let t=0;t<4;t+=.01){const f=wakeStretchFrame144(t,role);assert.ok(f.weight>=0&&f.weight<=1&&Math.abs(f.lean)<=.07&&Math.abs(f.headRoll)<=.055&&f.leftY<=.32);}
  }
  assert.notEqual(wakeStretchFrame144(2.7,'vlad').headRoll,wakeStretchFrame144(2.7,'alina').headRoll);
+});
+
+test('swing stays outside reserved greenhouse site and keeps all eight beds reachable from the yard',()=>{
+ const swing=HOME_GARDEN_SWING;
+ // Include the complete navigation collision envelope, not just the visible model.
+ assert.ok(swing.x-1.43-GARDEN_FOOTPRINT.maxX>=2.5);
+ const front=HOME_GATE_INSIDE;
+ for(const installed of [false,true]){
+  const s=initialState();s.garden!.installed=installed;
+  const obs=placeObstacles('home',s.furnishing,undefined,installed);
+  assert.ok(pointIsClear(GARDEN_ENTRY,obs,HOME_FLOOR));
+  assert.ok(segmentIsClear(front,GARDEN_ENTRY,obs,HOME_FLOOR),'direct front access to greenhouse must remain unobstructed');
+  const starts=[front,CAR_APPROACH,MINI_APPROACH,...HOME_PERGOLA_SEATS.map(p=>p.approach),...(['vlad','alina'] as const).flatMap(role=>[homeSeat('gardenSwing',role).approach,homeSeat('gardenBench',role).approach])];
+  for(const from of starts){
+   const route=planWalk(from,GARDEN_ENTRY,obs,HOME_FLOOR);
+   assert.ok(route,JSON.stringify({from,installed}));
+   let p=route.from;for(const to of route.path){assert.ok(segmentIsClear(p,to,obs,HOME_FLOOR));p=to;}
+  }
+  if(installed)for(const to of [GARDEN_WATER,...GARDEN_BEDS.map(b=>b.approach)]){
+   const route=planWalk(GARDEN_ENTRY,to,obs,HOME_FLOOR);assert.ok(route,JSON.stringify(to));assert.deepEqual(route.path.at(-1),to);
+   let p=route.from;for(const step of route.path){assert.ok(segmentIsClear(p,step,obs,HOME_FLOOR));p=step;}
+  }
+ }
 });

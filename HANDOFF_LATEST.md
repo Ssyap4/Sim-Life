@@ -283,3 +283,5 @@ Stage 144 ninth candidate: two guest seats at dining table, real interior routes
 Stage 144 tenth candidate: group guest move and atomic individual food/drink choices served to both, isolated four-seat real-client QA. Previous 110/110, inspected actual bench; meal image premature and drinks need stronger visual checks. New validation pending, no live changes.
 
 Stage 144 eleventh candidate: two-seat fixed home swing test placement, synchronized motion, unlimited rest and cosmetic wake stretch. Path, behavior and real browser checks pending; no live changes.
+
+Stage 144 twelfth candidate: explicit greenhouse route safeguards, 2.72 m clearance, all eight beds and watering route checks, installed greenhouse/swing overview capture. Latest cloud results pending; no live changes.
