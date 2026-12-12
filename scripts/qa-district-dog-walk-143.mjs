@@ -145,6 +145,11 @@ async function full(){
     await screenshot(page,'exit-yard');
     await pose(page,'walk',[4400,11000]);
     await screenshot(page,'vlad-walking-'+chosen);
+    await page.locator('#game-canvas').evaluate(e=>delete e.dataset.districtDogView);
+    await page.locator('#camera-follow').evaluate(e=>{if(e.getAttribute('aria-pressed')==='true')e.click();e.click();});
+    await page.waitForTimeout(1000);
+    await screenshot(page,'vlad-follow-gameplay');
+    await page.locator('#game-canvas').evaluate(e=>e.dataset.districtDogView='close');
     await pose(peer,'walk');
     await screenshot(peer,'second-client');
     for(let i=1;i<=4;i++){

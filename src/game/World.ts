@@ -1004,7 +1004,9 @@ export class World {
     this.inspected = null;
     this.followSubject = this.actors[this.localRole].root;
     this.followSubject.getWorldPosition(this.followPoint);
-    this.cameraMove = this.residentDistrictFrame(this.followPoint, this.compactPortrait.matches);
+    this.cameraMove = this.household?.world.districtDogWalk?.owner===this.localRole
+      ? this.districtDogFollowFrame(this.followPoint)
+      : this.residentDistrictFrame(this.followPoint, this.compactPortrait.matches);
   }
 
   toggleFollowPlayer(): void { this.setFollowPlayer(!this.followingPlayer); }
@@ -3824,6 +3826,11 @@ export class World {
     this.districtDogClock={id,returning:walk.returning,elapsed,received:performance.now(),running};
   }
 
+  districtDogWaiting(walk:DistrictDogWalk){
+    const sync=this.districtDogClock;
+    return !this.paused&&sync?.id===walk.id&&sync.returning===walk.returning&&!sync.running;
+  }
+
   districtDogElapsed(walk:DistrictDogWalk,now=performance.now()){
     const sync=this.districtDogClock;
     if(!sync||sync.id!==walk.id||sync.returning!==walk.returning)return walk.elapsed;
@@ -4002,6 +4009,7 @@ export class World {
       this.pets.verdell.stop();
       this.petRoutines.delete('verdell');
       this.actors[districtWalk.owner].setPose('idle');
+      if(this.followingPlayer&&districtWalk.owner===role)this.setFollowPlayer(true);
     }
     if(!districtWalk&&previous?.world.districtDogWalk&&place==='home'){
       this.pets.verdell.stop();
@@ -4380,6 +4388,12 @@ export class World {
     this.controls.target.copy(target);this.camera.position.copy(target).add(offset);
     this.camera.lookAt(target);this.controls.update();this.cameraMove=null;
     this.canvas.dataset.residentialFrame=view;
+  }
+
+  private districtDogFollowFrame(point:Point):Frame {
+    const target=new THREE.Vector3(point.x,.62,point.z);
+    const axis=new THREE.Vector3(.70,1.48,1.05).normalize();
+    return {target,position:target.clone().addScaledVector(axis,this.compactPortrait.matches?10.6:12.0)};
   }
 
   private residentDistrictFrame(point:Point,compact:boolean):Frame {
@@ -5460,8 +5474,8 @@ export class World {
       const {dog,side}=districtWalk;
       const yaw=dog.yaw;
       this.controls.target.set(dog.point.x,.32,dog.point.z);
-      this.camera.position.set(dog.point.x+1.50*side*Math.cos(yaw)-.66*Math.sin(yaw),.88,
-        dog.point.z-1.50*side*Math.sin(yaw)-.66*Math.cos(yaw));
+      this.camera.position.set(dog.point.x+2.18*side*Math.cos(yaw)-.92*Math.sin(yaw),1.42,
+        dog.point.z-2.18*side*Math.sin(yaw)-.92*Math.cos(yaw));
       this.camera.lookAt(this.controls.target);
     }
     if(this.cameraQA&&districtWalk&&this.canvas.dataset.districtDogView==='close'){
@@ -5469,7 +5483,7 @@ export class World {
       const angle=owner.yaw;
       const x=(owner.point.x+dog.point.x)*.5,z=(owner.point.z+dog.point.z)*.5;
       this.controls.target.set(x,.89,z);
-      this.camera.position.set(x+2.55*Math.cos(angle)+2.82*Math.sin(angle),2.36,z-2.55*Math.sin(angle)+2.82*Math.cos(angle));
+      this.camera.position.set(x+2.85*Math.cos(angle)+3.10*Math.sin(angle),3.12,z-2.85*Math.sin(angle)+3.10*Math.cos(angle));
       this.camera.lookAt(this.controls.target);
     }
     if(this.cameraQA&&this.place==='home'&&new URLSearchParams(location.search).get('sanitaryQA')==='1'){const slot=this.canvas.dataset.sanitaryFocus as BathFixture;if(Object.hasOwn(BATH_FIXTURES,slot)){const p=BATH_FIXTURES[slot].center;this.controls.target.set(p.x,slot==='shower'?1.0:.67,p.z);const x=slot==='basin'?2.45:slot==='toilet'||slot==='wcBasin'?2.4:-2.7;this.camera.position.set(p.x+x,3.55,p.z+3.0);this.camera.lookAt(this.controls.target);this.canvas.dataset.sanitaryMotion=JSON.stringify(Object.fromEntries((['vlad','alina'] as const).map(r=>[r,this.actors[r].sanitaryQA()])));}}

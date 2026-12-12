@@ -50,3 +50,6 @@
 - Переход через калитку использует штатную смену сцен дома и района. В обоих клиентах действуют одинаковые серверные фазы и точки, непрерывно отрисовывать обе сцены одновременно не требуется.
 - Загребание и обнюхивание используют процедурную позу существующего рига. Тонкий трос не симулируется по отдельным столкновениям с каждой частью одежды или шерсти. Проверка рассчитана на общую геометрию маршрута и контакт с костями.
 - В браузере проверялись портретные размеры. Замеры на физических iPhone 11 и Android остаются для отдельного прогона.
+
+## Independent acceptance pass
+Reviewed Codex handoff b50add5d, verified stage 142 f1d761c5 is ancestor. Main remains 3d174e0f. Opened joy-verdell, mark-paw-contact, scratch-paw-contact and alina-route-green actual images: paw closeups cut off dog extremities and a lamp post obscures Alina. Improved QA framing, tightened actual follow mode only, restored natural arm swing before clipping and eased grip release, surfaced blocked passage status instead of a moving label. Added GitHub Actions acceptance workflow with relevant tests, all existing browser scenarios and normal follow-mode capture. Independent run and fresh visual review pending; no production changes.

@@ -713,7 +713,7 @@ function updateTaskProgress(): void {
       const elapsed=world?.districtDogElapsed(walk)??walk.elapsed;
       const duration=dogWalkDuration(walk), seconds=Math.ceil(Math.max(0,duration-elapsed)/1000);
       const {leg}=dogWalkSegment(walk,elapsed);
-      taskText(panel.querySelector<HTMLElement>('[data-district-dog-phase]')!,DOG_WALK_PHASES[leg.phase]);
+      taskText(panel.querySelector<HTMLElement>('[data-district-dog-phase]')!,world?.districtDogWaiting(walk)?'Ждут, пока освободится проход':DOG_WALK_PHASES[leg.phase]);
       taskText(panel.querySelector<HTMLElement>('[data-district-dog-time]')!,Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
       taskWidth(panel.querySelector<HTMLElement>('[data-district-dog-progress]')!,100*elapsed/duration+'%');
       const finish=panel.querySelector<HTMLButtonElement>('[data-district-dog-return]');

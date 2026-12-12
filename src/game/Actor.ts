@@ -922,6 +922,7 @@ export class Actor {
     this.root.rotation.y+=turn-(traveling?THREE.MathUtils.clamp(remaining,-.39,.39):remaining);
   }
   districtLeashPalm(target:THREE.Vector3,collar:THREE.Vector3,phase:import('../shared/districtDogWalk').DogWalkPhase,progress:number){
+    if(phase==='approach')return this.snowPalm(1,target);
     const attaching=phase==='clip'||phase==='unclip';
     const bend=attaching?this.leashReachWeight(progress):0;
     const dx=collar.x-this.root.position.x,dz=collar.z-this.root.position.z;
@@ -934,7 +935,9 @@ export class Actor {
       this.id==='alina'?.99:1.04,
       this.root.position.z-s*right+c*forward);
     target.lerp(collar,bend*.93);
-    this.reachPartnerPalm(1,target,1,0);
+    const grip=phase==='clip'?THREE.MathUtils.smoothstep(progress,0,.24):
+      phase==='unclip'?1-THREE.MathUtils.smoothstep(progress,.70,1):1;
+    this.reachPartnerPalm(1,target,grip,0);
     return this.snowPalm(1,target);
   }
   isSleeping(): boolean { return this.pose==='sleep'; }
