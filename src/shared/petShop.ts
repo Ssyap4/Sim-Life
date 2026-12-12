@@ -82,3 +82,11 @@ export function validPetFoodExtras(pet:PetState,id:PetId,total:number,bowl:numbe
     (pet.foodPreferences===undefined||!!pet.foodPreferences&&typeof pet.foodPreferences==='object'&&!Array.isArray(pet.foodPreferences)&&Object.entries(pet.foodPreferences).every(([key,n])=>compatible(key)&&[0,1,2,3].includes(n)))&&
     (pet.foodFullUntil===undefined||Number.isSafeInteger(pet.foodFullUntil)&&pet.foodFullUntil>=0);
 }
+
+export const DOG_LEASHES = [
+  { id: 'trixie-classic', name: 'Trixie Classic', detail: 'Чёрный тканевый поводок', price: 690, color: 0x262933, retractable: false, length: 1.65 },
+  { id: 'flexi-new-classic', name: 'Flexi New Classic', detail: 'Красный поводок-рулетка', price: 1490, color: 0xb82e37, retractable: true, length: 1.85 },
+  { id: 'hunter-premium', name: 'Hunter Premium', detail: 'Синий тканевый поводок', price: 2290, color: 0x245a9e, retractable: false, length: 1.65 },
+] as const;
+export type DogLeashId = typeof DOG_LEASHES[number]['id'];
+export const dogLeashProduct = (id: unknown) => DOG_LEASHES.find(product => product.id === id);

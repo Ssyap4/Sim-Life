@@ -4,7 +4,8 @@ import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
 import {cube,drum,orb,plane,finish,batchRigidParts,type XYZ} from './ArtKit';
 import {painted,type LocationResources} from './LocationArt';
 import {CAFE_MENU,STATIONS,type PlaceId} from '../shared/locations';
-import {PET_SHOP_FOOD} from '../shared/petShop';
+import {DOG_LEASHES,PET_SHOP_FOOD} from '../shared/petShop';
+import {leashHandle} from './DistrictLeash';
 import {ELECTRONICS,electronicsFor} from '../shared/electronics';
 
 export type Label={position:XYZ;size:[number,number];title:string;lines:string[];color:string;angle?:number};
@@ -130,6 +131,16 @@ export function addShopDetail(root:THREE.Group,place:PlaceId,resources:LocationR
     const x=s.center.x,z=s.center.z;
     for(const [y,title] of [[.29,'ЛЕЖАНКИ И ДОМИКИ'],[.88,'МИСКИ И КОРМУШКИ'],[1.35,'ИГРУШКИ']] as const){
      labels.push({position:[x,y,z+.43],size:[2.15,.064],title,lines:[],color:'#4c7162'});
+    }
+    piece([2.24,.050,.34],[x,1.73,z+.05],0xe8cda7);
+    for(const [index,product] of DOG_LEASHES.entries()){
+      const px=x-.67+index*.67;
+      const model=leashHandle(product);
+      model.position.set(px,1.88,z+.12);
+      model.rotation.set(.16,-1.34,.08);
+      model.scale.setScalar(2.4);
+      g.add(model);
+      labels.push({position:[px,1.69,z+.231],size:[.62,.095],title:product.name,lines:[rub(product.price)],color:'#365a50'});
     }
    }else if(s.action.kind==='pet-checkout')checkout(s.center.x,s.center.z,0x759d88,.52,.22);
   }

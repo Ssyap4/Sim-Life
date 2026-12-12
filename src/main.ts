@@ -1,3 +1,4 @@
+import { DOG_WALK_PHASES, dogWalkDuration, dogWalkSegment } from './shared/districtDogWalk';
 import {activeEncounterPrompt,encounterContent} from './shared/encounterInitiative138';
 import {residentialVisitorSeat,residentialContact} from './shared/residentialHomes';
 import {RESIDENTIAL_DRINKS,RESIDENTIAL_TV,residentialPrograms,residentialSeatAt,residentialTv,residentialMealMenu,residentialMealDenial,residentialBarbecueOptions,canStartResidentialBarbecue,residentialGathering,residentialHostChoices,residentialTalkReady,residentialOwnerStatus,residentialOwnerPose,activeResidentialPreparation,type ResidentialTvProgram} from './shared/residentialLife134';
@@ -494,7 +495,41 @@ function drawTaskPanel(): void {
   }
   taskPanelEl.replaceChildren();
   taskProgressNodes.clear();
-  taskPanelEl.hidden = tasks.size === 0 && ![...waitingTasks.values()].some(rows=>rows.length);
+  const walk=state?.world.districtDogWalk;
+  taskPanelEl.hidden = !walk && tasks.size === 0 && ![...waitingTasks.values()].some(rows=>rows.length);
+  if(walk){
+    const box=document.createElement('div');
+    box.className='running-task';
+    box.dataset.districtDogTask='';
+    box.dataset.peer=String(walk.owner!==active);
+    const label=document.createElement('strong');
+    label.textContent=names[walk.owner]+' · Прогулка с Верделлом';
+    const top=document.createElement('div');
+    top.className='running-task-top';
+    const time=document.createElement('span');
+    time.className='task-seconds';
+    time.dataset.districtDogTime='';
+    top.append(label,time);
+    const phase=document.createElement('small');
+    phase.dataset.districtDogPhase='';
+    box.append(top,phase);
+    const track=document.createElement('div');
+    track.className='running-task-track';
+    const fill=document.createElement('i');
+    fill.dataset.districtDogProgress='';
+    track.append(fill);
+    box.append(track);
+    if(walk.owner===active&&!walk.returning){
+      const finish=document.createElement('button');
+      finish.type='button';
+      finish.className='queue-clear';
+      finish.dataset.districtDogReturn='';
+      finish.textContent='Вернуться домой раньше';
+      finish.onclick=()=>{if(net.world({type:'district_dog_return',id:walk.id}))finish.disabled=true;};
+      box.append(finish);
+    }
+    taskPanelEl.append(box);
+  }
   for (const [role, task] of [...tasks].sort(([a],[b])=>Number(b===active)-Number(a===active))) {
     const box = document.createElement('div');
     box.className = 'running-task';
@@ -671,6 +706,20 @@ function drawTaskPanel(): void {
 }
 
 function updateTaskProgress(): void {
+  const walk=state?.world.districtDogWalk;
+  if(walk){
+    const panel=taskPanelEl.querySelector<HTMLElement>('[data-district-dog-task]');
+    if(panel){
+      const elapsed=world?.districtDogElapsed(walk)??walk.elapsed;
+      const duration=dogWalkDuration(walk), seconds=Math.ceil(Math.max(0,duration-elapsed)/1000);
+      const {leg}=dogWalkSegment(walk,elapsed);
+      taskText(panel.querySelector<HTMLElement>('[data-district-dog-phase]')!,DOG_WALK_PHASES[leg.phase]);
+      taskText(panel.querySelector<HTMLElement>('[data-district-dog-time]')!,Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0'));
+      taskWidth(panel.querySelector<HTMLElement>('[data-district-dog-progress]')!,100*elapsed/duration+'%');
+      const finish=panel.querySelector<HTMLButtonElement>('[data-district-dog-return]');
+      if(finish&&(leg.phase==='return'||leg.phase==='unclip'))finish.hidden=true;
+    }
+  }
   for (const [role, task] of tasks) {
     const nodes=taskProgressNodes.get(role);
     if(!nodes)continue;
@@ -731,7 +780,7 @@ function updateTaskProgress(): void {
 }
 window.setInterval(() => {
   if(document.hidden)return;
-  if (tasks.size) updateTaskProgress();
+  if (tasks.size||state?.world.districtDogWalk) updateTaskProgress();
   if(active&&world&&net.isReady()&&!document.hidden&&taskPauseStart===null){
     const lesson=world.dogTrainingArrival(active);
     if(lesson)net.confirmDogTrainingArrival(lesson.startedAt,lesson.command,lesson.point);
@@ -1388,6 +1437,8 @@ const net = new LiveConnection({
       const meetings=state&&active?socialNotices(state,household,active):[];
       const partnerRide=state&&active?partnerRideNotice(state,household,active):undefined;
       const changedDay=state?.clock.day!==household.clock.day;
+      const beforeWalk=state?.world.districtDogWalk, nextWalk=household.world.districtDogWalk;
+      const walkChanged=beforeWalk?.id!==nextWalk?.id || beforeWalk?.returning!==nextWalk?.returning;
       const healthMessages:string[]=[];
       if(state&&active){const before=humanHealth(state,active).illness,after=humanHealth(household,active).illness;if(!before&&after)healthMessages.push('Недомогание · открой «Добрый доктор»');else if(before&&!after)healthMessages.push('Ты выздоровел(а)!');for(const id of PET_IDS){const old=petHealth(state,id).illness,next=petHealth(household,id).illness;if(!old&&next)healthMessages.push(PETS[id].name+' плохо себя чувствует');else if(old&&!next)healthMessages.push(PETS[id].name+' выздоровел');}}
       const incoming=active?unreadMessages(household,active).filter(x=>x.id>=(state?.familyMessages?.nextId??1)):[];
@@ -1401,6 +1452,7 @@ const net = new LiveConnection({
       state = household;
       if(active&&household.world.places[active]!=='home')closeCatPlay();
       render();
+      if(walkChanged)drawTaskPanel();
       if(incoming.length&&!phone.messagingOpen()){const last=incoming.at(-1)!;notify(last.text.slice(0,100),{title:'Сообщение · '+names[last.from],target:'messages',key:'family-message:'+last.id});}
       for(const e of contactIncoming)notify(e.invitation?.status==='offered'?invitationText(e.contact,e.invitation):incomingContent(e).text,{title:contactProfile(e.contact).name+(e.channel==='call'?' · звонок':' · СМС'),target:'contacts',key:'contact-incoming:'+e.id,kind:'info',contact:{id:e.contact,channel:e.channel}});
       if(encounter&&encounter.id!==priorEncounter?.id)notify(encounterContent(encounter).text,{title:contactProfile(encounter.contact).name+' · хочет поговорить',target:'contacts',kind:'info',key:'encounter:'+encounter.id,contact:{id:encounter.contact,channel:'visit'}});
@@ -1462,6 +1514,7 @@ const net = new LiveConnection({
     drawTaskPanel();
     renderPause();
   },
+  onDistrictDogClock(id,elapsed,running){world.syncDistrictDogClock(id,elapsed,running);},
   onWorldPath(role, place, path, station,careerArrival,walkSpeed,walkMinute) {
     if (!active || world.place !== place) return;
     if(careerArrival){
@@ -1930,7 +1983,11 @@ function openPetActions(pet: PetId | null = null): void {
         statusEl.textContent = 'Ухаживаем за питомцем…';
       }
       return sent;
-    },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);},()=>{actionsEl.hidden=true;const winter=world.place==='snow-valley',sea=world.place===SEA_PLACE;const station=stationById(sea?SEA_PLACE:winter?'snow-valley':'resort',sea?'sea-pets':winter?'snow-pets':'resort-pets');if(station)locationUI.visit(station);});
+    },openCatPlay,active,id=>{actionsEl.hidden=true;furnishing.reposition(id);},()=>{actionsEl.hidden=true;const winter=world.place==='snow-valley',sea=world.place===SEA_PLACE;const station=stationById(sea?SEA_PLACE:winter?'snow-valley':'resort',sea?'sea-pets':winter?'snow-pets':'resort-pets');if(station)locationUI.visit(station);},command=>{
+    const sent=net.world(command);
+    if(sent&&command.type==='district_dog_start'){actionsEl.hidden=true;world.setFollowPlayer(true);}
+    return sent;
+  });
   if(pet){appendFeedingInstall(actionsEl,pet);firstGuide('pets');}
 }
 

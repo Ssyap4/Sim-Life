@@ -1,3 +1,5 @@
+import {selectedDogLeash,type DogWalkCommand} from './shared/districtDogWalk';
+import {dogLeashProduct} from './shared/petShop';
 import {seaGuest} from './shared/seaBreeze';
 import {snowAccess} from './shared/snowValley';
 import {resortPetPortions,RESORT_FEEDER_CAPACITY,resortAccess} from './shared/resort';
@@ -31,6 +33,7 @@ export function renderPetChoices(
   role?:import('./shared/protocol').CharacterId,
   adjustStairs?:(id:number)=>void,
   resortCare?:()=>void,
+  districtWalk?:(command:DogWalkCommand)=>boolean,
 ): void {
   const tabs = document.createElement('div');
   tabs.className = 'pet-tabs';
@@ -169,6 +172,43 @@ export function renderPetChoices(
   const working=!!role&&!!workContext(state,role);
   const unavailable=away?'Питомец или хозяин сейчас не дома':working?'Сначала закончи смену':'';
   if(unavailable){const notice=document.createElement('p');notice.className='pet-note';notice.textContent=unavailable;container.append(notice);}
+  if(selected==='verdell'&&role&&districtWalk&&state.world.places[role]==='home'&&!state.world.districtDogWalk){
+    const inventory=state.world.dogWalkInventory;
+    const leash=selectedDogLeash(inventory,role);
+    const group=document.createElement('section');
+    group.className='feeder-install-list';
+    const note=document.createElement('p');
+    note.className='pet-note';
+    note.textContent=leash?'Поводок для прогулки по району':'Для прогулки купи поводок в зоомагазине «Лапки».';
+    group.append(note);
+    if(inventory?.owned.length){
+      const choice=document.createElement('select');
+      choice.setAttribute('aria-label','Поводок Верделла');
+      choice.dataset.dogLeashChoice='';
+      for(const id of inventory.owned){
+        const product=dogLeashProduct(id)!;
+        const option=document.createElement('option');
+        option.value=id;
+        option.textContent=product.name+' · '+product.detail;
+        choice.append(option);
+      }
+      choice.value=leash??'';
+      choice.onchange=()=>{
+        const product=dogLeashProduct(choice.value);
+        if(product&&!districtWalk({type:'district_dog_select',leash:product.id}))choice.value=leash??'';
+      };
+      group.append(choice);
+    }
+    const start=document.createElement('button');
+    start.type='button';
+    start.className='food-action pet-action';
+    start.dataset.districtDogStart='';
+    start.textContent='Пойти гулять по району';
+    start.disabled=!!unavailable||!leash;
+    start.onclick=()=>districtWalk({type:'district_dog_start'});
+    group.append(start);
+    container.append(group);
+  }
   const training=document.createDocumentFragment();
   if(selected==='verdell'){
     const box=document.createElement('details');box.className='pet-wish';const heading=document.createElement('summary');heading.textContent='🎓 Дрессировка · '+DOG_COMMANDS.filter(c=>commandSkill(stats,c).xp===100).length+'/7 освоено';box.appendChild(heading);

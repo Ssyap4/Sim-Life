@@ -665,6 +665,8 @@ export interface WorldState {
   wardrobe?: import('./previewWardrobe').OwnedWardrobe;
   cafe: Partial<Record<CharacterId, CafeOrder>>;
   dogWalker: CharacterId | null;
+  dogWalkInventory?: import('./districtDogWalk').DogWalkInventory;
+  districtDogWalk?: import('./districtDogWalk').DistrictDogWalk;
   groomVisit?:import('./grooming').GroomVisit;
   vetVisit?:{owner:CharacterId;pet:import('./pets').PetId};
   picnic?: PicnicBasket;
@@ -687,6 +689,7 @@ export function initialWorld(): WorldState {
 }
 export type LocalActivity = import('./seaBreeze').SeaAction | import('./snowValley').SnowAction | import('./salon').SalonStep | import('./grooming').GroomAction | import('./resort').ResortAction | import('./dogAgility').DogAgilityAction | import('./lake').LakeLeisureAction | import('./lake').LakeCareAction | import('./lake').LakeRestAction | import('./lake').LakeFishAction | import('./lake').LakeMealAction | import('./spa').SpaAction | import('./barber').BarberAction | import('./health').VetAction | import('./health').ClinicAction | import('./fitness').FitnessBarAction | import('./fitness').FitnessCoachStage | 'fitnessLocker' | 'fitnessShower' | 'fitnessToilet' | 'fitnessSauna' | 'fitnessTrain' | 'rest' | 'guestVenueHockey' | 'guestVenueBilliards' | 'guestVenueBowling' | 'guestVenueUno' | 'guestVenueJenga' | 'guestVenueUfc' | 'badminton' | 'swing' | 'picnic' | 'exercise' | 'dine' | 'dog' | 'dogFetch' | 'dogChase' | 'dogRoll' | 'dogToilet' | 'campIgnite' | CampRecipe | 'unpack';
 export type WorldCommand =
+  | import('./districtDogWalk').DogWalkCommand
   | import('./coffeehouseService136').CoffeehouseCommand
   | import('./pubService129').PubCommand
   | import('./seaBreeze').SeaCommand

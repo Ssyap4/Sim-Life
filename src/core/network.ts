@@ -62,6 +62,7 @@ export interface ConnectionCallbacks {
   onSocialClosed(id:number,message:string,reply?:string):void;
   onError(message: string, deliverySequence?:number): void;
   onStatus(status: string): void;
+  onDistrictDogClock?(id:string,elapsed:number,running:boolean):void;
   onWorldPath(role: CharacterId, place: PlaceId, path: Point[], station?: string,careerArrival?:{nonce:number;arrivalId:number},walkSpeed?:number,walkMinute?:number): void;
   onWorldEvent(role: CharacterId, message: string): void;
   onDeliveryArrived(): void;
@@ -374,6 +375,8 @@ export class LiveConnection {
       } else if (packet.type === 'device_token' && this.authorized && packet.role === this.role) {
         this.credential = { token: packet.token };
         storeTrust({ role: packet.role, token: packet.token });
+      } else if (packet.type === 'district_dog_clock' && this.authorized) {
+        this.callbacks.onDistrictDogClock?.(packet.id,packet.elapsed,packet.running);
       } else if (packet.type === 'world_path' && this.authorized) {
         this.callbacks.onWorldPath(packet.role, packet.place, packet.path, packet.station,packet.careerArrival,packet.walkSpeed,packet.walkMinute);
       } else if(packet.type==='agility_feedback'&&this.authorized){this.callbacks.onAgilityFeedback?.(packet.taskId,packet.role,packet.quality);

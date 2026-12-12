@@ -306,6 +306,45 @@ export class PetActor {
     return this.body.localToWorld(target.set(0,(this.id==='verdell'?.59:.58)+.012*(1-s*s),.17+.12*s));
   }
 
+  districtCollar(target:THREE.Vector3):THREE.Vector3 {
+    return this.body.localToWorld(target.set(0,.715,.182));
+  }
+
+  poseDistrictWalk(phase:import('../shared/districtDogWalk').DogWalkPhase,progress:number,time:number,side:number){
+    const ease=Math.min(1,progress*7,(1-progress)*8);
+    const stationary=phase==='sniff'||phase==='notice'||phase==='mark'||phase==='scratch';
+    this.tail.rotation.y+=Math.sin(time*(phase==='scratch'||phase==='clip'?.024:.008))*(phase==='scratch'||phase==='clip'?.47:.19);
+    if(phase==='clip'){
+      this.head.rotation.x-=.19*ease;
+      this.head.rotation.y+=.16*ease*Math.sin(time*.009);
+    }
+    if(!stationary)return;
+    const sniff=(phase==='sniff'?1:phase==='notice'?.31:phase==='mark'?.15:.26)*ease;
+    this.head.position.y-=.40*sniff;
+    this.head.position.z+=.14*sniff;
+    this.head.rotation.x+=.75*sniff+.07*Math.sin(time*.014)*sniff;
+    this.head.rotation.y+=.18*Math.sin(time*.006)*ease;
+    if(phase!=='mark'&&phase!=='scratch')return;
+    const mark=phase==='mark'?ease:0;
+    const scratch=phase==='scratch'?ease:0;
+    this.body.rotation.z+=.095*side*mark+.037*Math.sin(time*.012)*scratch;
+    this.body.rotation.x+=.055*mark+.075*Math.sin(time*.020)*scratch;
+    this.body.position.y+=.025*scratch*Math.abs(Math.sin(time*.020));
+    for(let i=0;i<4;i++){
+      const paw=this.paws[i], knee=this.rig.knees?.[i];
+      const isHind=i%2===1, lifted=i===(side>0?3:1);
+      const kick=isHind?scratch*Math.max(0,Math.sin(time*.015+(i===1?0:Math.PI))):0;
+      paw.position.y+=.12*mark*Number(lifted)+.11*kick;
+      paw.rotation.z+=(lifted?side:0)*.81*mark;
+      paw.rotation.x-=.28*mark*Number(lifted)+.90*kick;
+      if(knee)knee.rotation.x-=.43*mark*Number(lifted)+.44*kick;
+      if(!lifted||!mark){
+        paw.position.y-=this.body.rotation.z*paw.position.x-this.body.rotation.x*paw.position.z;
+        paw.position.y-=.025*scratch*Math.abs(Math.sin(time*.020));
+      }
+    }
+  }
+
   syncGround(x: number, z: number): void {
     if (this.perchProgress>0||this.dogBedProgress>0) {
       this.pendingGround.set(x,0,z);

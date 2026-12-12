@@ -1,3 +1,5 @@
+import { validDistrictDogWalk, validDogWalkInventory } from '../src/shared/districtDogWalk';
+import { dogLeashProduct } from '../src/shared/petShop';
 import {marketCarrierCapacity} from '../src/shared/market';
 import {isResidentialPlace,residentialContact,residentialGate,RESIDENTIAL_EXIT,residentialRoute} from '../src/shared/residentialHomes';
 import {residentialVisitDenial,validResidentialGatherings} from '../src/shared/residentialLife134';
@@ -89,6 +91,10 @@ export function validWorld(value: unknown): value is WorldState {
     (w.tableBags === undefined || count(w.tableBags)) &&
     (w.marketCarriers===undefined||!!w.marketCarriers&&typeof w.marketCarriers==='object'&&!Array.isArray(w.marketCarriers)&&Object.entries(w.marketCarriers).every(([r,c])=>ROLES.includes(r as CharacterId)&&(c==='basket'||c==='trolley'))) &&
     (w.dogWalker === null || w.dogWalker === 'vlad' || w.dogWalker === 'alina') &&
+    (w.dogWalkInventory===undefined || validDogWalkInventory(w.dogWalkInventory)) &&
+    (w.districtDogWalk===undefined || validDistrictDogWalk(w.districtDogWalk) &&
+      w.dogWalker===w.districtDogWalk.owner && !!w.dogWalkInventory?.owned.includes(w.districtDogWalk.leash) &&
+      ['home','district'].includes(w.places![w.districtDogWalk.owner])) &&
     (w.courierDepartAt===undefined||count(w.courierDepartAt)) &&
     (w.residentialGatherings===undefined||validResidentialGatherings(w.residentialGatherings)) &&
     (w.pairRideOffer===undefined||validPairRide(w.pairRideOffer)) &&
@@ -132,6 +138,7 @@ function at(source: GameState, role: CharacterId, station: Station | undefined):
 }
 
 export function setDogParkPosition(state: GameState): void {
+  if(state.world.districtDogWalk)return;
   const walker = state.world.dogWalker;
   const dog = state.pets.verdell;
   if (!walker) { delete dog.parkPosition; return; }
@@ -358,7 +365,7 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       if(typeof id!=='string'||seen.has(id)||typeof quantity!=='number'||!Number.isSafeInteger(quantity)||quantity<1||quantity>10)return fail('Проверь количество товаров');
       seen.add(id);units+=quantity;
       if(units>60)return fail('Слишком много товаров');
-      const food=petFoodProduct(id),toy=toyProduct(id),item=PURCHASABLE_FURNITURE.find(p=>p.category==='pets'&&p.id===id);
+      const food=petFoodProduct(id),toy=toyProduct(id),leash=dogLeashProduct(id),item=PURCHASABLE_FURNITURE.find(p=>p.category==='pets'&&p.id===id);
       if(food){
         const delta=food.refills*quantity;
         if(next.petFood[food.pet]+delta>PET_FOOD_MAX_REFILLS)return fail('Запас корма заполнен: '+food.name);
@@ -368,6 +375,11 @@ export function applyWorld(source: GameState, role: CharacterId, command: Record
       }else if(toy){
         if(quantity!==1||toyOwned(next.pets[toy.pet],toy.id))return fail('Такая игрушка уже есть');
         (next.pets[toy.pet].ownedToys??=[]).push(toy.id);total+=toy.price;
+      }else if(leash){
+        const inventory=next.world.dogWalkInventory??={owned:[],selected:{}};
+        if(quantity!==1||inventory.owned.includes(leash.id))return fail('Такой поводок уже есть');
+        inventory.owned.push(leash.id);
+        total+=leash.price;
       }else if(item){
         const f=next.furnishing;
         if(f.nextId+quantity>1000000||f.placed.length+f.stored.length+f.orders.length+quantity>10000)return fail('Инвентарь заполнен');

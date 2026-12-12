@@ -37,7 +37,7 @@ import {LAKE_PASSES,LAKE_TENTS,LAKE_RODS,LAKE_BAIT,LAKE_REST,LAKE_CARE,LAKE_LEIS
 import {DOG_AGILITY,AGILITY_ACTIONS,agilityReady,agilityConfidence} from './shared/dogAgility';
 import {PET_TOYS,toyProduct,toyOwned} from './shared/petToys';
 import { PURCHASABLE_FURNITURE } from './shared/furniture';
-import { PET_SHOP_FOOD,petFoodProduct,petFoodBenefit,FOOD_REACTIONS } from './shared/petShop';
+import { PET_SHOP_FOOD,petFoodProduct,petFoodBenefit,FOOD_REACTIONS,DOG_LEASHES,dogLeashProduct } from './shared/petShop';
 import {SPEAKER_MODELS,type SpeakerSku} from './shared/speakerCatalog';
 import {VACUUM_MODELS,isVacuumSku,type VacuumSku} from './shared/vacuumCatalog';
 import { ELECTRONICS, electronicsFor, electronicsBenefit, electronicsComparison, installedElectronics, type ElectronicsId } from './shared/electronics';
@@ -333,7 +333,7 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
   let petConfirm:{money:number;total:number}|undefined;
   let petPending:{sequence:number;role:CharacterId;total:number;units:number}|undefined;
   let petReceipt:string|undefined;let petKey='';
-  const petCartProduct=(id:string)=>petFoodProduct(id)??toyProduct(id)??PURCHASABLE_FURNITURE.find(p=>p.category==='pets'&&p.id===id);
+  const petCartProduct=(id:string)=>petFoodProduct(id)??toyProduct(id)??dogLeashProduct(id)??PURCHASABLE_FURNITURE.find(p=>p.category==='pets'&&p.id===id);
   const petCartTotal=()=>[...petCart].reduce((sum,[id,n])=>sum+(petCartProduct(id)?.price??0)*n,0);
   const petCartUnits=()=>[...petCart.values()].reduce((sum,n)=>sum+n,0);
   const petCartChange=(id:string,delta:number)=>{if(petPending)return;const n=(petCart.get(id)??0)+delta;if(n<=0)petCart.delete(id);else if(n<=10&&petCartUnits()<60&&(petCart.has(id)||petCart.size<35))petCart.set(id,n);petConfirm=undefined;petReceipt=undefined;draw();};
@@ -974,6 +974,16 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
         if(n)card.append(button('− 1 упаковка',()=>petCartChange(p.id,-1),!!petPending));options.append(card);
       }
     } else if(kind==='pet-furniture-display'){
+      const leashes=fold('pet-leashes','Поводки',true);
+      for(const product of DOG_LEASHES){
+        const owned=place.world.dogWalkInventory?.owned.includes(product.id);
+        const inCart=petCart.has(product.id);
+        const card=element('div','impulse-product');
+        card.dataset.dogLeashProduct=product.id;
+        card.append(element('strong','',product.name+' · '+formatRub(product.price)),element('small','',product.detail),
+          button(owned?'Уже дома':inCart?'Убрать из корзины':'В корзину',()=>petCartChange(product.id,inCart?-1:1),owned||!!petPending));
+        leashes.append(card);
+      }
       const furniture=fold('pet-furniture','Лежанки, миски и аксессуары',true);
       for(const p of PURCHASABLE_FURNITURE.filter(p=>p.category==='pets')){
         const n=petCart.get(p.id)??0;const card=element('div','impulse-product');

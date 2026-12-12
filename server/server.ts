@@ -1,3 +1,6 @@
+import { advanceDistrictDogWalk, detourDistrictDogWalk, returnDistrictDogWalk, selectDistrictDogLeash, startDistrictDogWalk } from './districtDogWalk';
+import { dogWalkFrame } from '../src/shared/districtDogWalk';
+import { townSceneGuests } from '../src/shared/townLife137';
 import {advanceAmbientChats} from '../src/shared/ambientChat138';
 import {advanceEncounterPrompts,answerEncounterPrompt} from '../src/shared/encounterInitiative138';
 import {applyStreetDialogue} from '../src/shared/streetDialogue138';
@@ -72,7 +75,7 @@ import {isResortPass,type ResortPass,RESORT_PASSES,RESORT_MEALS,resortService,re
 import { applyPairRide,applyWorld, resortTogetherTrip, clinicTogetherTrip, lakeTogetherTrip, spaTogetherTrip, venueTogetherTrip, fitnessTogetherTrip, setDogParkPosition, worldMessages } from './locations';
 import { openDevices } from './devices';
 import { createAdmission, ADMISSION_CODE } from './admission';
-import { clockMinutes, stationById, approachFor,placeObstacles,floorFor } from '../src/shared/locations';
+import { clockMinutes, stationById, approachFor,placeObstacles,floorFor,type Point } from '../src/shared/locations';
 import { createServer, type IncomingMessage, type Server as HttpServer } from 'node:http';
 import { createReadStream, existsSync, statSync } from 'node:fs';
 import { resolve, extname, relative, isAbsolute } from 'node:path';
@@ -234,7 +237,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   }
   // Sleepers are recovered from their saved bed and target below. No energy
   // is awarded while the server is offline; sleep resumes when players return.
-  if (state.world.dogWalker&&state.world.places[state.world.dogWalker]!=='lake') {
+  if (state.world.dogWalker&&!state.world.districtDogWalk&&state.world.places[state.world.dogWalker]!=='lake') {
     state.world.dogWalker = null;
     setDogParkPosition(state);
   }
@@ -361,6 +364,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
     isPaused = value;
     lastLifeTick = lifeNow();
     announceTime();
+    syncDistrictWalk(!value&&!dogWalkWasBlocked);
     if(!value&&spaPair?.done.size===2)setTimeout(advanceSpaPair,0);
     if(!value)for(const role of active.keys())if(queuedTasks.get(role)?.length)setTimeout(()=>startNextQueued(role),0);
   };
@@ -506,7 +510,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // Only the authoritative server moves the clock. With nobody online the
   // household is paused; reconnects never drain the absent player's needs.
   // Free seated rest is a social opportunity, not a blocking work task.
-  const friendConversationAvailable=(role:CharacterId)=>!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!homeTasks.conversationActive()&&(!homeTasks.busy(role)||homeTasks.residentialSeated(role)||homeTasks.guestRest(role,'pergola')||homeTasks.guestRest(role,'yardTable')||homeTasks.guestRest(role,'sofa'));
+  const friendConversationAvailable=(role:CharacterId)=>state.world.districtDogWalk?.owner!==role&&!isPaused&&!running.has(role)&&!walkingHome.has(role)&&!sleepers.has(role)&&!leisure.has(role)&&!activeCarRide(state,role)&&!homeTasks.conversationActive()&&(!homeTasks.busy(role)||homeTasks.residentialSeated(role)||homeTasks.guestRest(role,'pergola')||homeTasks.guestRest(role,'yardTable')||homeTasks.guestRest(role,'sofa'));
+  const nextToWalk=(role:CharacterId)=>state.world.districtDogWalk?.owner!==role;
   const commitLife = (): boolean => {
     if (isPaused) return false;
     const now = pauseTimers.now();
@@ -524,7 +529,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       }
     }
     const workEvents:WorkBreakEvent[]=[];
-    const bondAvailable=online().filter(role=>!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
+    const bondAvailable=online().filter(role=>nextToWalk(role)&&!running.has(role)&&!homeTasks.busy(role)&&!sleepers.has(role)&&!walkingHome.has(role)&&!leisure.has(role)&&!activeCarRide(state,role));
     const advanced=advanceLife(state, gameMinutes, online(),workEvents,bondAvailable);
     advanceTown(advanced);
     const socialAvailable=online().filter(friendConversationAvailable);
@@ -687,6 +692,64 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
   // examines at most two active walks and plans only on a completed leg.
   const companionTicker=setInterval(()=>{if(!isPaused&&[...walkingHome.values()].some(w=>w.town))reapFinishedWalks(pauseTimers.now(),true);},100);
   companionTicker.unref();
+  let lastDistrictWalkTick=pauseTimers.now();
+  let nextDogWalkSync=0;
+  let dogWalkWasBlocked=false;
+  let dogWalkObstacleSince=0;
+  let nextDogWalkDetour=0;
+  const syncDistrictWalk=(running:boolean)=>{
+    const walk=state.world.districtDogWalk;
+    if(walk)all({type:'district_dog_clock',id:walk.id,elapsed:walk.elapsed,running});
+  };
+  const dogWalkTicker=setInterval(()=>{
+    const now=pauseTimers.now();
+    const delta=Math.min(250,Math.max(0,now-lastDistrictWalkTick));
+    lastDistrictWalkTick=now;
+    const walk=state.world.districtDogWalk;
+    if(!walk||isPaused||!active.size||!delta)return;
+    const current=dogWalkFrame(walk);
+    const look=dogWalkFrame(walk,walk.elapsed+Math.max(delta,360));
+    let obstacle:Point|undefined;
+    if(current.place===look.place&&current.index===look.index){
+      const other=otherRole(walk.owner);
+      const otherWalk=walkingHome.get(other);
+      const otherPoint=otherWalk?sampleWalk(otherWalk.route,Math.max(0,now-otherWalk.started)*movementSpeed(otherWalk)/1000).from:state.characters[other];
+      const people=active.has(other)&&state.world.places[other]===current.place?[otherPoint]:[];
+      if(current.place==='district')people.push(...townSceneGuests(state,'district',liveGameTime()).poses.values());
+      const obstructs=(start:Point,end:Point,p:Point,gap:number)=>{
+        const d=Math.hypot(end.x-p.x,end.z-p.z);
+        return d<gap&&d+.018<Math.hypot(start.x-p.x,start.z-p.z);
+      };
+      obstacle=people.find(p=>obstructs(current.owner.point,look.owner.point,p,.64)||obstructs(current.dog.point,look.dog.point,p,.40));
+    }
+    if(!obstacle)dogWalkObstacleSince=0;
+    else if(!dogWalkObstacleSince)dogWalkObstacleSince=now;
+    let detour=false;
+    if(obstacle&&now-dogWalkObstacleSince>1050&&now>=nextDogWalkDetour){
+      nextDogWalkDetour=now+1600;
+      detour=detourDistrictDogWalk(walk,obstacle);
+      if(detour)obstacle=undefined;
+    }
+    const blocked=!!obstacle;
+    const before=state.world.places[walk.owner];
+    const changed=detour||!blocked&&advanceDistrictDogWalk(state,delta);
+    if(changed){
+      state.revision++;
+      try{files.save(state);}catch(error){console.error('Could not save dog walk checkpoint',error);}
+      all({type:'snapshot',state});
+      if(!state.world.districtDogWalk){
+        lastIntent.set(walk.owner,now);
+        all({type:'world_event',role:walk.owner,message:'Верделл вернулся домой'});
+        return;
+      }
+    }
+    if(changed||before!==state.world.places[walk.owner]||now>=nextDogWalkSync||blocked!==dogWalkWasBlocked){
+      syncDistrictWalk(!blocked);
+      nextDogWalkSync=now+450;
+      dogWalkWasBlocked=blocked;
+    }
+  },70);
+  dogWalkTicker.unref();
   const lifeTicker = setInterval(() => {
     if (isPaused) return;
     reapFinishedWalks(pauseTimers.now());
@@ -701,7 +764,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if(mode!=='off'&&urgentPhysicalNeed(state,role)&&leisure.has(role))stopLeisure(role);
       // Offline players, manual tasks, work, sleep, travelling and interactive
       // storage sessions are never taken over by the automatic decision engine.
-      if(state.world.places[role]!=='home'||!inHomeGrounds(state.characters[role])||sleepers.has(role)||
+      if(!nextToWalk(role)||state.world.places[role]!=='home'||!inHomeGrounds(state.characters[role])||sleepers.has(role)||
         running.has(role)||homeTasks.busy(role)||(queuedTasks.get(role)?.length??0)>0||state.activeShifts[role]||
         state.careers.residents[role].shift||stationMenuOpen.has(role)||
         walkingHome.has(role)||state.pets.verdell.routine?.training?.role===role||
@@ -1588,6 +1651,7 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         homeTasks.replay(socket);
         for(const id of ['vlad','alina'] as const)packet(socket,queueSnapshot(id));
         announceTime();
+        syncDistrictWalk(!isPaused&&!dogWalkWasBlocked);
         if (!admission&&deviceToken && message.type === 'auth') packet(socket, { type: 'device_token', role, token: deviceToken });
         all({ type: 'online', online: online() });
         return;
@@ -1797,6 +1861,39 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       if (isPaused) {
         packet(socket,{type:'error',reason:'Игра на паузе. Для продолжения нажми ▶'});
         return;
+      }
+      if(message.type==='district_dog_select'||message.type==='district_dog_start'||message.type==='district_dog_return'){
+        const next=structuredClone(state);
+        let reason='';
+        if(message.type==='district_dog_select'){
+          if(!selectDistrictDogLeash(next,role,message.leash))reason='Выбери купленный поводок вне прогулки';
+        }else if(message.type==='district_dog_return'){
+          if(typeof message.id!=='string'||!returnDistrictDogWalk(next,role,message.id))reason='Прогулка или путь домой сейчас недоступны';
+        }else{
+          const occupied=running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||
+            leisure.has(role)||activeCarRide(state,role)||!!queuedTasks.get(role)?.length||
+            homeTasks.reserved('pet:verdell')||[...running.values()].some(t=>t.plan.command.type==='pet_action'&&t.plan.command.pet==='verdell')||
+            [...leisure.values()].some(t=>t.activity==='verdell');
+          if(occupied)reason='Сначала закончите текущее занятие';
+          else{
+            const started=startDistrictDogWalk(next,role);
+            if(typeof started==='string')reason=started;
+          }
+        }
+        if(reason){packet(socket,{type:'error',reason});return;}
+        next.revision++;
+        try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}
+        state=next;
+        lastDistrictWalkTick=pauseTimers.now();
+        dogWalkObstacleSince=0;nextDogWalkDetour=0;
+        stationMenuOpen.delete(role);
+        all({type:'snapshot',state});
+        syncDistrictWalk(true);
+        return;
+      }
+      if(state.world.districtDogWalk?.owner===role&&
+        !['contact_inbox_read','family_message_read','album_save','album_delete','close_storage'].includes(String(message.type))){
+        packet(socket,{type:'error',reason:'Сначала закончи прогулку с Верделлом'});return;
       }
       if(message.type==='happiness_buy'||message.type==='happiness_activate'){
         if(message.type==='happiness_activate'&&sleepers.has(role)&&message.reward==='energy'){packet(socket,{type:'error',reason:'Сначала разбуди персонажа'});return;}
@@ -2623,7 +2720,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         shiftVotes.delete(role);
         stopSleep(role);
         announceTime();
-        if (state.world.dogWalker === role && state.world.places[role]!=='lake') {
+        if(state.world.districtDogWalk?.owner===role){try{files.save(state);}catch{}}
+        if (state.world.dogWalker === role && !state.world.districtDogWalk && state.world.places[role]!=='lake') {
           const home = structuredClone(state);
           home.world.dogWalker = null;
           setDogParkPosition(home);
@@ -2654,7 +2752,8 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
       closePromise=(async()=>{
         clearInterval(heartbeat);
         clearInterval(clockSync);
-        clearInterval(lifeTicker);clearInterval(companionTicker);
+        clearInterval(lifeTicker);clearInterval(companionTicker);clearInterval(dogWalkTicker);
+        if(state.world.districtDogWalk){try{files.save(state);}catch{}}
         // Persist elapsed whole minutes, then use normal disconnect cleanup
         // while session and timer registries still exist.
         commitLife();

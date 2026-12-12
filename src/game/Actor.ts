@@ -901,6 +901,42 @@ export class Actor {
     this.figureBase.copy(this.poseOffset);
   }
   snapFurnitureOffset():void { this.figureBase.copy(this.poseOffset); this.figure.position.copy(this.poseOffset); }
+  private leashReachWeight(progress:number):number {
+    return THREE.MathUtils.smoothstep(progress,.04,.39)*(1-THREE.MathUtils.smoothstep(progress,.64,.99));
+  }
+  private districtGesture?:{phase:import('../shared/districtDogWalk').DogWalkPhase;progress:number;time:number};
+  setDistrictGesture(phase?:import('../shared/districtDogWalk').DogWalkPhase,progress=0,time=0){
+    this.districtGesture=phase?{phase,progress,time}:undefined;
+  }
+  private districtStepDt=0;
+  districtWalkStep(point:FloorPoint,yaw:number,dt:number){
+    const dx=point.x-this.root.position.x,dz=point.z-this.root.position.z;
+    const moved=Math.hypot(dx,dz);
+    const traveling=moved>.006&&moved<.55;
+    this.poolStepTravel=traveling?moved:0;
+    this.districtStepDt=traveling?dt:0;
+    this.root.position.set(point.x,0,point.z);
+    const facing=traveling?Math.atan2(dx,dz):yaw;
+    const turn=Math.atan2(Math.sin(facing-this.root.rotation.y),Math.cos(facing-this.root.rotation.y));
+    const remaining=turn*Math.exp(-dt*(traveling?16:6));
+    this.root.rotation.y+=turn-(traveling?THREE.MathUtils.clamp(remaining,-.39,.39):remaining);
+  }
+  districtLeashPalm(target:THREE.Vector3,collar:THREE.Vector3,phase:import('../shared/districtDogWalk').DogWalkPhase,progress:number){
+    const attaching=phase==='clip'||phase==='unclip';
+    const bend=attaching?this.leashReachWeight(progress):0;
+    const dx=collar.x-this.root.position.x,dz=collar.z-this.root.position.z;
+    const gap=Math.max(.35,Math.hypot(dx,dz));
+    const yaw=this.root.rotation.y,s=Math.sin(yaw),c=Math.cos(yaw);
+    this.root.updateWorldMatrix(true,true);
+    const right=.33+.03*THREE.MathUtils.clamp((dx*c-dz*s)/gap,-1,1);
+    const forward=.20+.05*THREE.MathUtils.clamp((dx*s+dz*c)/gap,-1,1);
+    target.set(this.root.position.x+c*right+s*forward,
+      this.id==='alina'?.99:1.04,
+      this.root.position.z-s*right+c*forward);
+    target.lerp(collar,bend*.93);
+    this.reachPartnerPalm(1,target,1,0);
+    return this.snowPalm(1,target);
+  }
   isSleeping(): boolean { return this.pose==='sleep'; }
   audioMotion(){return {activity:this.activity,pose:this.pose,walking:this.gaitBlend>.18,activityTime:this.activityTime,gesture:this.gesture,gestureTime:this.gestureTime,partner:this.partnerGesture?{motion:this.partnerGesture.motion,leads:this.partnerGesture.leads,time:this.partnerGesture.time}:null};}
   isWalking(): boolean { return this.waypoints.length > 0; }
@@ -1332,6 +1368,7 @@ export class Actor {
     if(this.arenaTargetPose)this.arenaTargetPose.pulse=Math.max(0,this.arenaTargetPose.pulse-dt);
     if(this.arenaDancePulse){this.arenaDancePulse.time+=dt;if(this.arenaDancePulse.time>.42)this.arenaDancePulse=null;}
     const poolStep=this.poolStepTravel;this.poolStepTravel=0;
+    const districtStepDt=this.districtStepDt;this.districtStepDt=0;
     // Timed coffee delivery must keep up with the authoritative route clock.
     // Substep movement only, retaining the existing steering/obstacle checks.
     const firstStep=Math.min(pathDt,.20);
@@ -1345,7 +1382,7 @@ export class Actor {
     const finishingStep=walked>.001&&this.pose==='idle'&&!this.activity&&!this.gesture&&!this.partnerGesture;
     const walking = (this.waypoints.length > 0 || sport || poolStep>0 || finishingStep) && traveled > .001;
     const alpha = 1 - Math.exp(-dt * 11);
-    const targetMotion=walking?(sport?1:walkMotionTarget(traveled,poolStep>0?dt:pathDt,HOME_WALK_SPEED)):0;
+    const targetMotion=walking?(sport?1:walkMotionTarget(traveled,districtStepDt||(poolStep>0?dt:pathDt),HOME_WALK_SPEED)):0;
     this.gaitBlend = THREE.MathUtils.lerp(this.gaitBlend,targetMotion,
       1-Math.exp(-dt*(targetMotion<this.gaitBlend?14:11)));
     const strideLength = walkStrideLength(this.id);
@@ -2319,6 +2356,24 @@ export class Actor {
     this.props.tongs.visible = this.activity === 'grill';
     if (this.props.tongs.visible) this.props.grip(a);
     this.toolError=null;this.mealBite.visible=false;
+    if(this.districtGesture){
+      const {phase,progress,time}=this.districtGesture;
+      if(phase==='clip'||phase==='unclip'){
+        const weight=this.leashReachWeight(progress);
+        const feeding=petCarePose('feed',time/1000);
+        crouch+=feeding.crouch*weight;
+        lean+=feeding.lean*weight;
+        gaze+=feeding.gaze*weight;
+        leftY=THREE.MathUtils.lerp(leftY,-.49,weight);
+        leftZ=THREE.MathUtils.lerp(leftZ,.20,weight);
+      }else if(phase==='sniff'||phase==='mark'||phase==='scratch'){
+        const weight=THREE.MathUtils.smoothstep(progress,0,.24);
+        gaze+=.16*weight;
+        idleHeadYaw+=.14*Math.sin(time*.0015)*weight;
+        idleChestRoll+=.035*Math.sin(time*.0018)*weight;
+        partnerSide+=.014*Math.sin(time*.0018)*weight;
+      }
+    }
     this.crouchBlend = THREE.MathUtils.lerp(this.crouchBlend, crouch, alpha);
     const armZ = this.activity === 'cook' ? -0.11 + Math.sin(a * 5) * 0.15 : armSpread;
     // Keep keyboard IK in the base work pose (including remote career rigs),
