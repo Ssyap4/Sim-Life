@@ -1,0 +1,54 @@
+name: Stage 144 candidate full regression and sealed bundle
+on:
+  push:
+    branches: [feat/home-life-144]
+    paths: ['.github/workflows/package-release-144.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify identical reviewed gameplay and QA source
+        run: |
+          git fetch --no-tags --depth=1 origin 6fc868c52f9b19bea52134a4c38a339b54a14192
+          git diff --exit-code 6fc868c52f9b19bea52134a4c38a339b54a14192 HEAD -- src server scripts package.json package-lock.json public
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Full server regression
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/stage144-regression.log
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
+      - name: Seal candidate public files (no deployment)
+        run: |
+          rm -rf dist/.vite
+          printf '%s\n' "$GITHUB_SHA" > dist/build-commit.txt
+          node scripts/release-bundle.mjs create dist "$GITHUB_SHA"
+          node scripts/release-bundle.mjs verify dist "$GITHUB_SHA"
+          mkdir -p /tmp/stage144-release
+          (cd dist && zip -q -r /tmp/stage144-release/public.zip .)
+          cd /tmp/stage144-release
+          sha256sum public.zip > public.sha256
+          cat public.sha256
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage144-full-regression
+          path: /tmp/stage144-regression.log
+          if-no-files-found: warn
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage144-public-candidate-sealed
+          path: /tmp/stage144-release/
+          if-no-files-found: error
+          retention-days: 7

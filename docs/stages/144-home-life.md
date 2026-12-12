@@ -56,3 +56,6 @@ bb2caa62 typecheck passed; 131/132 focused tests. New legacy walking/departing r
 
 ## Nineteenth candidate — slow-client meal capture window
 281f60c4 completed with 132/132 focused tests, greenhouse, dinner, visits passed; home timed out waiting for both meal animations after the shortened test task window. Adjust only isolated browser fixture timing (1.5x duration instead of .5x), wait for both active packets and keep existing visual conditions; log actor state on failure. No gameplay timing changes. Bed anchor correction remains in parent. New check pending.
+
+## Candidate release gate
+6fc868c5: 132/132 focused tests, TypeScript and build passed; real dinner, greenhouse, bed-phone/wake and guest visits passed on the same SHA. Long home scenario still running at inspection. Bed-phone actual measured body/phone position and visual captures reviewed on 91d6888f (same game source). Main and origin/main remain at 7fc7f7398e660afa35bdce5434deddbb12ff3c7b. Added candidate-only full regression and sealed public artifact workflow, verifying unchanged gameplay/test source relative to 6fc868c5; no release approval or deployment. Full regression, final home scenario, and owner approval remain gates. No local heavy work.
