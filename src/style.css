@@ -1803,3 +1803,15 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .social-offer-replies > button{width:100%;white-space:normal;overflow-wrap:anywhere;flex-shrink:0}
 #app .social-invite footer{flex-wrap:wrap}
 #app .social-invite footer button{flex:1;min-height:44px;white-space:normal}
+/* Stage 139: compact catalogue, independent invitation and deferred answer. */
+#app .nearby-pagination{display:flex;gap:6px;flex-wrap:wrap}
+#app .nearby-pagination:empty{display:none}
+#app .nearby-pagination>button{flex:1;min-height:44px}
+#app .nearby-talk-menu .social-tabs>button{min-height:44px}
+#app .social-invite[data-expanded=false]{width:min(280px,86vw);padding:8px;gap:4px}
+#app .social-invite[data-expanded=false] [data-social-unfold]{min-height:44px;white-space:normal;text-align:left}
+#app .phone-social-pending{flex:0 0 auto;min-height:44px;margin:4px 8px;padding:6px 10px;border:1px solid #cbd9c9;background:#e8f0df;color:#365b47;border-radius:10px;font:inherit;font-weight:600;text-align:left}
+#app .phone-social-pending[hidden]{display:none}
+#app:has(:is(#phone-overlay,#computer-overlay,#market-overlay,#jobs-overlay,#furnishing-overlay,#furnishing-placement,#map-panel,#pause-sheet,#skills-overlay,#needs-panel,#notice-history,#manual-table,#manual-pool,#manual-hockey,#manual-bowling,#car-ride):not([hidden])) #social-invite:not([hidden]){visibility:hidden;pointer-events:none}
+#app #actions:has(.nearby-talk-menu){max-height:min(65dvh,520px)}
+#app #actions>.nearby-back{grid-column:1/-1;text-align:left}

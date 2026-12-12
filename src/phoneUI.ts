@@ -77,8 +77,12 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       <div><strong data-phone-owner></strong><small data-phone-clock></small></div>
       <button type="button" data-phone-close aria-label="Закрыть телефон">×</button>
     </header>
+    <button type="button" class="phone-social-pending" data-phone-social-pending hidden>💬 Разговор с партнёром · открыть</button>
     <div class="phone-screen"><div class="phone-grid"></div><div class="phone-info" hidden></div></div>
   </section>`;
+  const pendingOffer=root.querySelector<HTMLButtonElement>('[data-phone-social-pending]')!;
+  function refreshOffer(){pendingOffer.hidden=!social.pending();}
+  pendingOffer.addEventListener('click',()=>social.offer());
   const screen=root.querySelector<HTMLElement>('.phone-screen')!;
   const grid=root.querySelector<HTMLElement>('.phone-grid')!;
   const info=root.querySelector<HTMLElement>('.phone-info')!;
@@ -131,6 +135,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     window.clearTimeout(refreshTimer);refreshTimer=0;refreshPending=false;
     const view=read();
     if(root.hidden||!view) return;
+    refreshOffer();
     const {state,role,online,time}=view;
     root.dataset.owner=role;
     owner.textContent=names[role]+(app?' · '+apps[app][1]:launcher.title()?' · '+launcher.title():'');
@@ -636,7 +641,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     },
     close,
     back:goBack,
-    refresh,refreshClock,
+    refresh,refreshClock,refreshOffer,
     photoDraft(jpeg:string){const view=read();if(view){album.draft(jpeg,view.role);show('album');}},
     albumImage:(id:string,jpeg:string)=>album.receive(id,jpeg),
     albumError:(reason:string,id?:string)=>album.reject(reason,id),

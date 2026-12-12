@@ -1288,6 +1288,7 @@ function openEducation(view: EducationView, room?: string,skill?:import('./share
 }
 const entertainmentMenu = homeLifeMenu(actionsEl,showActionMenu,command=>net.entertainment(command),(genre,food,selection)=>food||genre==='youtube'||selection?net.inviteMovie(genre,food,selection):net.social({type:'social_propose',action:'film',item:genre}),
   () => state, () => active, where => phone.open(where), openEducation,id=>net.social({type:'social_propose',action:'consoleTogether',item:id}),()=>phone.open('consoles'),(kind,item,on)=>net.favoriteFood(kind,item,on),command=>net.mediaMark(command));
+let nearbyConversationUntil=0;
 const socialInvite=createSocialOffer(document.querySelector<HTMLElement>('#social-invite')!,command=>net.social(command),taskNow);
 const invites = movieInvite(document.querySelector<HTMLElement>('#movie-invite')!,
   (id,accept)=>net.answerMovie(id,accept),id=>net.withdrawMovie(id));
@@ -1598,19 +1599,26 @@ const net = new LiveConnection({
     }
   },
   onConversation(from,remainingMs,title){
+    nearbyConversationUntil=remainingMs>0?taskNow()+remainingMs:0;
     world.nearbyConversation(from,remainingMs);
     if(remainingMs>0)notify('💬 '+title,{title:'Разговор'});
   },
   onSocialOffer(offer){
     if(!active)return;
-    socialInvite.set(offer,active);
-    phone.refresh();
+    // Keep an unrelated open menu/checkout/phone page intact. A pending
+    // invitation stays available through its compact card and the relationship app.
+    const otherPanel=(!actionsEl.hidden&&!actionsEl.querySelector('.nearby-talk-menu'))||!!document.querySelector(':is(#phone-overlay,#computer-overlay,#market-overlay,#jobs-overlay,#furnishing-overlay,#furnishing-placement,#map-panel,#pause-sheet,#skills-overlay,#needs-panel,#location-panel,#notice-history,#manual-table,#manual-pool,#manual-hockey,#manual-bowling,#car-ride):not([hidden])');
+    if(!actionsEl.hidden&&actionsEl.querySelector('.nearby-talk-menu'))actionsEl.hidden=true;
+    socialInvite.set(offer,active,otherPanel);
+    phone.refreshOffer();
+    phone.refreshRelationship();
   },
   onSocialClosed(id,message,reply){
     socialInvite.clear(id);
+    phone.refreshOffer();
     if(reply&&message==='Разговор во время отдыха')world.parkConversation();
     if(message!=='Продолжение разговора')notify(reply?'«'+reply+'»':message);
-    phone.refresh();
+    phone.refreshRelationship();
   },
   onSocialStart(kind, message) {
     actionsEl.hidden = true;
@@ -1742,11 +1750,13 @@ function appendWorkDrinkShortcut(target:CharacterId):void{
 }
 function canOpenNearbyTalk(target:CharacterId){return !!state&&!!active&&online.includes(target)&&state.world.places[active]===state.world.places[target]&&![active,target].some(r=>state!.characters[r].pose==='sleep'||state!.activeShifts[r]||state!.careers.residents[r].shift);}
 function openNearbyTalk(target:CharacterId,returnTo?:()=>void):boolean{
+    if(socialInvite.pending){locationUI.close();actionsEl.hidden=true;socialInvite.unfold();return true;}
+    if(nearbyConversationUntil>taskNow()){notify('Вы уже разговариваете. Новую тему можно выбрать после завершения.');return false;}
     if(!state||!active||!canOpenNearbyTalk(target)){notify('Партнёр должен быть в сети, рядом и свободен от работы и сна');return false;}
     locationUI.close();
     const me=active;showActionMenu('💬 Разговор с партнёром');
-    const hint=document.createElement('p');hint.className='food-empty';hint.textContent='Разговор не отменяет еду, напиток, отдых и другие совместимые действия. Нужно находиться рядом.';actionsEl.append(hint);
-    const back=document.createElement('button');back.type='button';back.className='action-button';back.textContent=returnTo?'← Назад к предмету':'← Все совместные действия';back.onclick=returnTo??(()=>openSocialActions(target));actionsEl.append(back);
+    const hint=document.createElement('p');hint.className='food-empty';hint.textContent='Выберите тему. Совместимый отдых продолжится.';actionsEl.append(hint);
+    const back=document.createElement('button');back.type='button';back.className='action-button nearby-back';back.textContent=returnTo?'← Назад к предмету':'← Совместные действия';back.onclick=returnTo??(()=>openSocialActions(target));actionsEl.append(back);
     showNearbyTalkMenu(actionsEl,state,me,command=>net.social(command));return true;
 }
 function appendQuickTalk(target:CharacterId,returnTo?:()=>void){

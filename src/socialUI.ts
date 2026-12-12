@@ -1,8 +1,9 @@
+import {NEARBY_PAGE_SIZE,nearbyTopicsFor,nearbyRecommendations,nearbyMatches,type NearbyFilter} from './shared/nearbyMenu139';
 import {relationshipBondCard} from './relationshipBondUI';
 import {JOURNAL_FILTERS,JOURNAL_PAGE_SIZE,journalEntries,journalSummary,familyTraditions,familyHighlights,type JournalFilter} from './shared/familyJournal';
 import { familyMoments, type FamilyMomentId } from './shared/familyMoments';
 import {
-  activityItems, contextAvailable, NEARBY_TALK_TOPICS, eveningDishId, eveningDinnerAction, eveningMealName, needsItem, otherPerson, SOCIAL_ACTIVITIES, SOCIAL_BY_ID, SOCIAL_GROUPS, socialRestriction, socialText,
+  activityItems, contextAvailable, eveningDishId, eveningDinnerAction, eveningMealName, needsItem, otherPerson, SOCIAL_ACTIVITIES, SOCIAL_BY_ID, SOCIAL_GROUPS, socialRestriction, socialText,
   type SocialActivity, type SocialCommand, type SocialGroup, type SocialOffer,
 } from './shared/socialLife';
 import {isGrillRecipe,type RecipeId} from './shared/food';
@@ -147,29 +148,41 @@ export function showSocialMenu(root:HTMLElement,state:GameState,role:CharacterId
 /** Nearby speech is an independent overlay, not a queued joint action. */
 export function showNearbyTalkMenu(root:HTMLElement,state:GameState,role:CharacterId,send:SocialSend){
   const panel=node('section','','social-menu nearby-talk-menu');
-  const topics=NEARBY_TALK_TOPICS.filter(a=>contextAvailable(a,state,role));
-  const groups=[['talk','Общение'],['care','Забота'],['romance','Романтика'],['fun','Шутки'],['home','Дом']] as const;
-  let group:SocialGroup='talk',query='';
+  const topics=nearbyTopicsFor(state,role);
+  const groups=[['recommended','Сейчас'],['talk','Общение'],['care','Забота'],['romance','Романтика'],['fun','Шутки'],['home','Дом']] as const;
+  let group:NearbyFilter='recommended',query='',limit=NEARBY_PAGE_SIZE;
   const search=node('input','','social-search');search.type='search';search.placeholder='Найти тему разговора';search.setAttribute('aria-label','Найти тему разговора');
-  search.addEventListener('input',()=>{query=search.value.trim().toLocaleLowerCase('ru');render();});
   const tabs=node('nav','','social-tabs');tabs.setAttribute('aria-label','Темы разговора рядом');
+  const info=node('p','','social-list-info');info.setAttribute('aria-live','polite');
   const list=node('div','','social-cards');
+  const pagination=node('div','','nearby-pagination');
+  search.addEventListener('input',()=>{query=search.value.trim();limit=NEARBY_PAGE_SIZE;render();});
   function render(){
     tabs.replaceChildren();
     for(const [id,title] of groups){
-      const count=topics.filter(a=>a.group===id).length;
+      const count=id==='recommended'?nearbyRecommendations(topics,state,role).length:topics.filter(a=>a.group===id).length;
       if(!count)continue;
-      const b=button(title+' · '+count,()=>{group=id;query='';search.value='';render();});b.dataset.nearGroup=id;b.setAttribute('aria-current',String(!query&&group===id));tabs.append(b);
+      const b=button(id==='recommended'?'✦ '+title:title+' · '+count,()=>{group=id;query='';search.value='';limit=NEARBY_PAGE_SIZE;render();tabs.scrollIntoView({block:'nearest'});});b.dataset.nearGroup=id;b.setAttribute('aria-current',String(!query&&group===id));tabs.append(b);
     }
-    list.replaceChildren();
-    const matching=topics.filter(a=>query?a.title.toLocaleLowerCase('ru').includes(query):a.group===group);
+    const matching=nearbyMatches(topics,state,role,group,query);
+    info.textContent=query?'Найдено: '+matching.length+' · по всем категориям':group==='recommended'?'Подходящие темы сейчас · всего доступно '+topics.length:'Тем в категории: '+matching.length;
+    list.replaceChildren();pagination.replaceChildren();
     if(!matching.length)list.append(node('p','Подходящих тем пока нет.','social-list-info'));
-    for(const topic of matching){
+    for(const topic of matching.slice(0,limit)){
       const b=button(topic.title,()=>{if(send({type:'social_propose',action:topic.id}))root.hidden=true;});
       b.dataset.nearTalk=topic.id;list.append(b);
     }
+    if(matching.length>limit){
+      const more=button('Ещё темы · '+(matching.length-limit),()=>{
+        const previous=limit;limit+=NEARBY_PAGE_SIZE;render();
+        list.children[previous]?.scrollIntoView({block:'nearest'});
+      });more.dataset.nearMore='';pagination.append(more);
+    }
+    if(limit>NEARBY_PAGE_SIZE){
+      const less=button('Свернуть',()=>{limit=NEARBY_PAGE_SIZE;render();tabs.scrollIntoView({block:'nearest'});});less.dataset.nearLess='';pagination.append(less);
+    }
   }
-  panel.append(search,tabs,list);root.append(panel);render();
+  panel.append(search,tabs,info,list,pagination);root.append(panel);render();
 }
 
 /** A furniture menu never opens the full relationship catalogue. */
@@ -356,7 +369,7 @@ export function createSocialOffer(root:HTMLElement,send:SocialSend, now:()=>numb
     window.clearInterval(timer);timer=window.setInterval(tick,500);
     const top=node('header');top.append(heading,clock);
     root.replaceChildren(top,title);root.dataset.expanded=String(!folded);root.scrollTop=0;
-    if(folded){root.append(button('Открыть',()=>{folded=false;render();}));return;}
+    if(folded){root.replaceChildren(top);const open=button('Открыть · '+current.title,()=>{folded=false;render();});open.dataset.socialUnfold='';root.append(open);return;}
     root.append(node('p','«'+current.text+'»'));
     if(outgoing)root.append(button('Отозвать',()=>send({type:'social_withdraw',inviteId:current.id})));
     else{
@@ -373,10 +386,10 @@ export function createSocialOffer(root:HTMLElement,send:SocialSend, now:()=>numb
     }
   }
   return {
-    set(next:SocialOffer,role:CharacterId){
+    set(next:SocialOffer,role:CharacterId,preferFolded=false){
       const same=offer?.id===next.id&&self===role;
       const unchanged=same&&offer?.title===next.title&&offer?.text===next.text&&JSON.stringify(offer?.replies)===JSON.stringify(next.replies);
-      offer=next;self=role;if(!same)folded=false;
+      offer=next;self=role;if(!same)folded=preferFolded;
       // Use a local, pause-aware countdown. Server expiry remains authoritative;
       // wall clocks across two phones may differ substantially.
       deadline=now()+(next.remainingMs??Math.max(0,next.expiresAt-Date.now()));

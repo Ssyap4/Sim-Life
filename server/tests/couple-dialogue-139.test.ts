@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
+import {nearbyTopicsFor,nearbyRecommendations,nearbyMatches,NEARBY_PAGE_SIZE} from '../../src/shared/nearbyMenu139';
 import {EXTENDED_LEGACY_TOPICS,LEGACY_MULTITURN_TOPICS} from '../../src/shared/social/legacyDialogue139';
 import {dialogue} from '../../src/shared/social/dialogue';
 import {newCareerProgress} from '../../src/shared/careers';
@@ -122,4 +123,23 @@ test('six legacy topics have real choice-specific continuations only for nearby 
   assert.equal(coupleFollowup('parkTalk:'+id.slice(9),0),undefined);
   assert.ok(validRelationship({...initialState().relationship,coupleExchangeMemory:{[id]:{from:'vlad',first:5,last:1,at:0}}}));
  }
+});
+
+test('nearby catalogue recommendations are bounded, contextual, unique and searchable across categories',()=>{
+ const s=initialState();s.clock={day:5,minute:1100};
+ const role='vlad',topics=nearbyTopicsFor(s,role);
+ assert.ok(topics.length>40);assert.equal(new Set(topics.map(a=>a.id)).size,topics.length);
+ const recommended=nearbyRecommendations(topics,s,role);
+ assert.equal(recommended.length,NEARBY_PAGE_SIZE);assert.equal(new Set(recommended.map(a=>a.id)).size,recommended.length);
+ assert.ok(recommended.every(a=>topics.includes(a)));
+ assert.ok(!topics.some(a=>a.id==='nearTalk:couple139:workResult'));
+ const p=newCareerProgress(),now=gameMinutes(s.clock);
+ p.history.push({id:1,at:now-30,title:'Смена завершена',text:'Работа окончена'});s.careers.residents.alina.progress.marketing=p;
+ const available=nearbyTopicsFor(s,role),suggested=nearbyRecommendations(available,s,role);
+ assert.ok(suggested.some(a=>a.id==='nearTalk:couple139:workResult'));
+ const found=nearbyMatches(available,s,role,'romance','куборь');
+ assert.ok(found.some(a=>a.id==='nearTalk:verdell'));
+ assert.deepEqual(nearbyMatches(available,s,role,'home','Как прошел день').map(a=>a.id),['nearTalk:day']);
+ assert.equal(nearbyMatches(available,s,role,'talk','неизвестная-тема-123').length,0);
+ assert.ok(nearbyMatches(available,s,role,'romance','').every(a=>a.group==='romance'));
 });
