@@ -15,8 +15,8 @@ type Visit = { via: Coordinates[]; stops: Coordinates[] };
 const routeVisit: Record<DogWalkRoute, { visits: Visit[]; homeward: Coordinates[] }> = {
   neighbors: {
     visits: [
-      { via: [[-11,-15.35],[-29,-15.35],[-42,-15.35]], stops: [[-40.1,-16.2],[-39,-16.2]] },
-      { via: [[-24,-16.2],[-16,-12.1]], stops: [[-14.6,-10.65],[-13.55,-11.55]] },
+      { via: [[-11,-15.35],[-29,-15.35],[-42,-15.35]], stops: [[-42.30,-16.87],[-41.66,-17.03]] },
+      { via: [[-24,-16.2],[-16,-12.1]], stops: [[-14.8,-11.23],[-13.55,-11.55]] },
       { via: [[-10,-10],[-5.3,-10]], stops: [[-1.42,-7.4],[-1.10,-7.03]] },
     ],
     homeward: [[-.6,-10],[-.6,-15.35]],
@@ -181,7 +181,7 @@ export function startDistrictDogWalk(source:GameState,role:CharacterId,random=Ma
   if(!out||!home)return 'Освободи проход к калитке';
   const before=[
     move('home','approach',meet,stopRoute(dog),1.5,350,false),
-    pause('home','clip',2500,end(meet),dog),
+    pause('home','clip',2500,end(meet),dog,undefined,walkYaw(dog,end(meet))),
     move('home','exit',out,companionPath(out,dog,obstacles,floor),1.47),
   ];
   const variation=Math.floor(random()*2);
@@ -216,7 +216,7 @@ function homeArrival(source:GameState,role:CharacterId): DogWalkLeg[]|undefined 
   if(!path)return;
   const dogPath=companionPath(path,dog,obstacles,floor);
   return [move('home','return',path,dogPath,1.24),
-    pause('home','unclip',2600,end(path),end(dogPath))];
+    pause('home','unclip',2600,end(path),end(dogPath),undefined,walkYaw(end(dogPath),end(path)))];
 }
 
 export function returnDistrictDogWalk(source:GameState,role:CharacterId,id:string): boolean {

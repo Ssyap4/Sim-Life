@@ -36,7 +36,7 @@ export function leashHandle(product:Product) {
 }
 
 const rings=17, sides=5, flecks=10;
-const scratchAxis=new THREE.Vector3(0,0,1);
+
 
 export class DistrictLeash {
   readonly root=new THREE.Group();
@@ -73,7 +73,7 @@ export class DistrictLeash {
   }
 
   update(scene:THREE.Scene,id:DogLeashId,palm:THREE.Vector3,collar:THREE.Vector3,attached:boolean,holding:boolean,
-    scratchTime:number,yaw:number,side:number){
+    yaw:number,spray?:{age:number;yaw:number;side:number;point:THREE.Vector3}){
     if(this.root.parent!==scene)scene.add(this.root);
     this.root.visible=true;
     const product=DOG_LEASHES.find(item=>item.id===id)!;
@@ -82,16 +82,16 @@ export class DistrictLeash {
     handle.position.copy(palm);
     handle.rotation.set(.16,yaw,0);
     this.line.visible=this.clip.visible=attached;
-    this.spray.visible=scratchTime>=0;
-    if(this.spray.visible){
+    this.spray.visible=!!spray;
+    if(spray){
       for(let i=0;i<flecks;i++){
-        const t=(scratchTime*1.86+i*.063)%1;
-        const x=(i%2===0?1:-1)*side*(.04+i%4*.035)*t;
-        this.burst.position.set(x,.04+Math.sin(Math.PI*t)*(.12+i%3*.045),-.16-t*(.24+i%5*.046))
-          .applyAxisAngle(THREE.Object3D.DEFAULT_UP,yaw).add(collar);
-        this.burst.position.y-=collar.y;
-        this.burst.rotation.set(t*9, i, scratchAxis.z*t*5);
-        this.burst.scale.setScalar(Math.min(1,(1-t)*4));
+        const t=Math.max(0,Math.min(1,spray.age/.23-i*.023));
+        const x=(i%2===0?1:-1)*spray.side*(.018+i%4*.039)*t;
+        this.burst.position.set(x,.012+Math.sin(Math.PI*t)*(.043+i%3*.033),-t*(.22+i%5*.055))
+          .applyAxisAngle(THREE.Object3D.DEFAULT_UP,spray.yaw).add(spray.point);
+        this.burst.position.y=Math.max(.014,this.burst.position.y-.012);
+        this.burst.rotation.set(t*9, i, t*5);
+        this.burst.scale.setScalar(Math.min(1,t*17,(1-t)*4));
         this.burst.updateMatrix();
         this.spray.setMatrixAt(i,this.burst.matrix);
       }

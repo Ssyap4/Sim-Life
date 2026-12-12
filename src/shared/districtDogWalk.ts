@@ -104,9 +104,10 @@ export function dogWalkFrame(walk: DistrictDogWalk, elapsed = walk.elapsed) {
   const { leg, index, time } = dogWalkSegment(walk, elapsed);
   const progress = time / leg.ms;
   const owner = routeSample(leg.owner, progress, leg.yaw ?? 0);
+  const dogProgress=leg.phase==='notice'||leg.phase==='resume'?progress*progress*(3-2*progress):progress;
   const dog = leg.dog ? leg.dogSampled
     ? sampledCompanion(leg.dog, progress, leg.dogYaw ?? owner.yaw)
-    : routeSample(leg.dog, progress, leg.dogYaw ?? owner.yaw) : owner;
+    : routeSample(leg.dog, dogProgress, leg.dogYaw ?? owner.yaw) : owner;
   return { owner, dog, phase: leg.phase, place: leg.place, index, time, progress,
     side: leg.side ?? 1, attached: leg.phase !== 'approach' && (leg.phase !== 'clip' || progress > .59) &&
       (leg.phase !== 'unclip' || progress < .59) };

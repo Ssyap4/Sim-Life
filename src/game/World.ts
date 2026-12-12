@@ -3816,6 +3816,7 @@ export class World {
   private districtDogClock?:{id:string;returning:boolean;elapsed:number;received:number;running:boolean};
   private readonly districtDogPalm=new THREE.Vector3();
   private readonly districtDogCollar=new THREE.Vector3();
+  private readonly districtDogSprayPoint=new THREE.Vector3();
 
   syncDistrictDogClock(id:string,elapsed:number,running:boolean){
     const walk=this.household?.world.districtDogWalk;
@@ -4892,6 +4893,7 @@ export class World {
         }
       }
     }
+    dog.setDistrictWalkMotion(undefined,0,1);
     if(districtWalk&&dog.root.visible){
       const p=districtWalk.dog.point;
       const moved=Math.hypot(dog.root.position.x-p.x,dog.root.position.z-p.z);
@@ -4899,6 +4901,7 @@ export class World {
       if(moved<.9){this.dogTravel+=moved;pace=petStepPace(moved,coffeeDt,1.92,.76);}
       const turn=Math.atan2(Math.sin(districtWalk.dog.yaw-dog.root.rotation.y),Math.cos(districtWalk.dog.yaw-dog.root.rotation.y));
       dog.root.rotation.y+=turn*(1-Math.exp(-dt*12));
+      dog.setDistrictWalkMotion(districtWalk.phase,districtWalk.time,districtWalk.side,districtWalk.owner.point);
     }
     if (!walk && walker && dog.root.visible && (this.place === 'park'||this.place==='district'||this.place==='lake') && !((this.place==='park'||this.place==='lake')&&this.parkDogUntil>this.visualSeconds) && !(this.place==='lake'&&this.lakeDogMode)) {
       const actor = this.actors[walker].root;
@@ -5066,19 +5069,20 @@ export class World {
     if(districtWalk&&walk&&dog.root.visible){
       const f=districtWalk;
       const actor=this.actors[walk.owner];
-      if(!this.paused){
-        dog.poseDistrictWalk(f.phase,f.progress,f.time,f.side);
-        dog.groundDistrictPaws();
-      }
+      if(!this.paused)dog.groundDistrictPaws();
+      const motion=dog.districtWalkEffect();
       const collar=dog.districtCollar(this.districtDogCollar);
       const palm=actor.districtLeashPalm(this.districtDogPalm,collar,f.phase,f.progress);
       const holder=f.phase!=='approach';
       this.districtLeash??=new DistrictLeash();
-      this.districtLeash.update(this.scene,walk.leash,palm,collar,f.attached,holder,
-        f.phase==='scratch'?f.time/1000:-1,f.dog.yaw,f.side);
+      const spray=motion&&motion.sprayTime>=0&&motion.sprayTime<.23
+        ?{age:motion.sprayTime,yaw:f.dog.yaw,side:motion.strikeSide,point:dog.districtPawContact(this.districtDogSprayPoint,motion.strikeSide)}
+        :undefined;
+      this.districtLeash.update(this.scene,walk.leash,palm,collar,f.attached,holder,f.dog.yaw,spray);
       if(this.cameraQA)this.canvas.dataset.districtDogQA=JSON.stringify({
         phase:f.phase,time:f.time,route:walk.route,owner:walk.owner,attached:f.attached,elapsed:this.districtDogElapsed(walk),
-        person:actor.root.position.toArray(),pet:dog.root.position.toArray(),palm:palm.toArray(),collar:collar.toArray()
+        person:actor.root.position.toArray(),pet:dog.root.position.toArray(),palm:palm.toArray(),collar:collar.toArray(),
+        paws:dog.districtPawHeights(),spray:!!spray
       });
     }else{
       if(this.districtLeash?.root.parent)this.districtLeash.root.removeFromParent();

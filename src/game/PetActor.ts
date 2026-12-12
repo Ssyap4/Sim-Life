@@ -1,3 +1,5 @@
+import { districtDogMotion } from './DistrictDogMotion';
+import type { DogWalkPhase } from '../shared/districtDogWalk';
 import * as THREE from 'three';
 import {agilityHeight,type DogAgilityAction} from '../shared/dogAgility';
 import type { SimbaRig } from './SimbaRig';
@@ -319,43 +321,28 @@ export class PetActor {
     this.root.position.y+=THREE.MathUtils.clamp(.012-ground,-.065,.038);
   }
 
+  districtPawHeights():number[] {
+    return this.rig.knees?.map((knee,index)=>{
+      const leg=index%2===0?.225:.268;
+      return knee.localToWorld(this.groundPaw.set(0,-leg*.48,.041)).y;
+    })??[];
+  }
+
   districtCollar(target:THREE.Vector3):THREE.Vector3 {
     return this.body.localToWorld(target.set(0,.715,.182));
   }
 
-  poseDistrictWalk(phase:import('../shared/districtDogWalk').DogWalkPhase,progress:number,time:number,side:number){
-    const ease=Math.min(1,progress*7,(1-progress)*8);
-    const stationary=phase==='sniff'||phase==='notice'||phase==='mark'||phase==='scratch';
-    this.tail.rotation.y+=Math.sin(time*(phase==='scratch'||phase==='clip'?.024:.008))*(phase==='scratch'||phase==='clip'?.47:.19);
-    if(phase==='clip'){
-      this.head.rotation.x-=.19*ease;
-      this.head.rotation.y+=.16*ease*Math.sin(time*.009);
-    }
-    if(!stationary)return;
-    const sniff=(phase==='sniff'?1:phase==='notice'?.31:phase==='mark'?.15:.26)*ease;
-    this.head.position.y-=.40*sniff;
-    this.head.position.z+=.14*sniff;
-    this.head.rotation.x+=.75*sniff+.07*Math.sin(time*.014)*sniff;
-    this.head.rotation.y+=.18*Math.sin(time*.006)*ease;
-    if(phase!=='mark'&&phase!=='scratch')return;
-    const mark=phase==='mark'?ease:0;
-    const scratch=phase==='scratch'?ease:0;
-    this.body.rotation.z+=.095*side*mark+.037*Math.sin(time*.012)*scratch;
-    this.body.rotation.x+=.055*mark+.075*Math.sin(time*.020)*scratch;
-    this.body.position.y+=.025*scratch*Math.abs(Math.sin(time*.020));
-    for(let i=0;i<4;i++){
-      const paw=this.paws[i], knee=this.rig.knees?.[i];
-      const isHind=i%2===1, lifted=i===(side>0?3:1);
-      const kick=isHind?scratch*Math.max(0,Math.sin(time*.015+(i===1?0:Math.PI))):0;
-      paw.position.y+=.12*mark*Number(lifted)+.11*kick;
-      paw.rotation.z+=(lifted?side:0)*.81*mark;
-      paw.rotation.x-=.28*mark*Number(lifted)+.90*kick;
-      if(knee)knee.rotation.x-=.43*mark*Number(lifted)+.44*kick;
-      if(!lifted||!mark){
-        paw.position.y-=this.body.rotation.z*paw.position.x-this.body.rotation.x*paw.position.z;
-        paw.position.y-=.025*scratch*Math.abs(Math.sin(time*.020));
-      }
-    }
+  private districtMotion?:ReturnType<typeof districtDogMotion>;
+
+  setDistrictWalkMotion(phase:DogWalkPhase|undefined,time:number,side:number,owner?:FloorPoint){
+    const yaw=owner?Math.atan2(owner.x-this.root.position.x,owner.z-this.root.position.z)-this.root.rotation.y:0;
+    this.districtMotion=phase?districtDogMotion(phase,time/1000,side,Math.atan2(Math.sin(yaw),Math.cos(yaw))):undefined;
+  }
+
+  districtWalkEffect(){return this.districtMotion;}
+
+  districtPawContact(target:THREE.Vector3,side:number):THREE.Vector3 {
+    return this.rig.knees![side>0?3:1].localToWorld(target.set(0,-.268*.48,.041));
   }
 
   syncGround(x: number, z: number): void {
@@ -707,7 +694,7 @@ export class PetActor {
     this.quietRestPose=THREE.MathUtils.damp(this.quietRestPose,quietRest?1:0,6,dt);
     const canIdle = !quietRest&&!this.groomingHeld&&!descending&&!dogDescending&&!this.bathActive&&!this.bathLift&&!this.parkRollTime&&!this.route.length &&
       (this.routine === null || this.routine === 'wander'||this.routine==='beg'||this.routine==='event') && !this.reaction && pace < .08;
-    if (!canIdle) {this.companionActive=false;
+    if (!canIdle||this.districtMotion) {this.companionActive=false;
       this.idleGesture = null;
       this.idleTime = 0;
       this.idleCooldown = Math.max(this.idleCooldown, 2.0);
@@ -871,7 +858,9 @@ export class PetActor {
     const restPreset=restPoseId?CAT_REST_POSES[restPoseId]:undefined;
     const restWeight=surface?perched:Math.max(catNap,catRolling);
     const toilet = this.routine === 'toilet' ? settled : 0;
-    const dogLift=dog?toilet*THREE.MathUtils.smoothstep(this.settled,.15,1.1):0;
+    const walk=this.districtMotion;
+    const markSide=walk?.markSide??1;
+    const dogLift=dog?(walk?.mark??toilet*THREE.MathUtils.smoothstep(this.settled,.15,1.1)):0;
     const yardRoll=dog&&this.routine==='event'&&this.event==='yardRoll'&&!this.route.length&&!this.reaction&&pace<.08?this.settled:0;
     const rollTime=this.parkRollTime>0?6-this.parkRollTime:yardRoll%9;
     const groundRoll=dogGroundRoll(this.parkRollTime>0?6-this.parkRollTime:rollTime,this.parkRollTime>0);const rollWeight=dog&&(yardRoll>0||this.parkRollTime>0)?groundRoll.weight:0;
@@ -928,10 +917,10 @@ export class PetActor {
       + greeting * .022 * Math.sin(t * 6.5) + happyHop * .075 * Math.sin(this.idleTime*8.2);
 
 
-    this.body.rotation.z+=dogLift*.11;
+    this.body.rotation.z+=walk?walk.hipRoll:dogLift*.11;
     this.body.rotation.x = -.13 * toilet - scratching*.18 + dogNap*.16 + catNap*.08
       + (dog ? -.10 : .11) * stretching
-      + greeting * .085 + playBow * .17 + pounce * -.11 - begging * .49 + curled*.04-sit*.30+lie*.055-bark*.12;
+      + greeting * .085 + playBow * .17 + pounce * -.11 - begging * .49 + curled*.04-sit*.30+lie*.055-bark*.12+(walk?.chestPitch??0);
     this.body.scale.z = 1 + dogNap*.12 - catNap*.14 +
       (dog ? 0.006 * pulse : -0.033 * playful + 0.024 * attention)
       + stretching * (dog ? .055 : .09);
@@ -955,7 +944,7 @@ export class PetActor {
       this.body.scale.x=1-.09*curled;
       this.body.scale.z*=1-.37*curled;
     }else{
-      this.body.position.x=0;
+      this.body.position.x=walk?.hipShift??0;
       this.body.position.z=0;
       this.body.scale.x=1;
     }
@@ -976,34 +965,34 @@ export class PetActor {
       scratching*.08 + attention * (dog ? 0.038 : 0.057) - eating * (dog ? 0.056 : 0.073)
       - sniffing * .065 - grooming * .034 - stretching * .035
       - playBow * .065 + pawWave * .018 + pounce * .06 + begging * .032 + nuzzle*.018
-      - curled*.12-sit*.035-lie*.15 - pickup*.33 - toyPlay*(toy?.kind==='marfa'?.15:.24);
+      - curled*.12-sit*.035-lie*.15 - pickup*.33 - toyPlay*(toy?.kind==='marfa'?.15:.24)-(walk?.headHeight??0);
     this.head.position.z = (dog ? .241 : .405) + dogNap*.11 - catNap*.08 +
       eating * (dog ? 0.027 : 0.053) + nuzzle*.065
-      - curled*.075;
+      - curled*.075+(walk?.headForward??0);
     this.head.rotation.x = THREE.MathUtils.lerp(this.head.rotation.x,
       pulse * 0.018 + dogNap*.20 + eating * ((dog ? 0.61 : 0.49) + Math.sin(mealBeat * (dog ? 8 : 6)) * 0.09)
         - attention * (dog ? 0.13 : 0.26) + (dog ? 0 : 0.22 * playful)
         + sniffing * .43 + grooming * .35 - stretching * .24
-         + toyPlay*(toy?.kind==='ball'?.55:.30)-bark*.28-lie*.10+confused*.10 + pickup*.72 + foodLook * .37 + greeting * -.15 + tiredHungry * .12, smooth);
+         + toyPlay*(toy?.kind==='ball'?.55:.30)-bark*.28-lie*.10+confused*.10 + pickup*.72 + foodLook * .37 + greeting * -.15 + tiredHungry * .12+(walk?.headPitch??0), smooth);
     this.head.rotation.y = THREE.MathUtils.lerp(this.head.rotation.y,
       (dog ? 0.27 : 0.38) * Math.sin(t * (dog ? 0.54 : 0.41)) ** 5 * (1-.90*eating)*(1-.9*sleeping) +
         attention * (dog ? 0.15 : -0.24) + (dog ? 0 : playBeat * 0.15 * playful)
         + watching * .24 + lookout*.28 + foodLook * .16 * Math.sin(t * 2.2) + greeting * .10
         + catInterest * Math.sin(t * 1.25) + nuzzle*.26+confused*.58*Math.sin(this.settled*1.9)-stay*.1*Math.sin(t*.54)
-      + pounce * .19 * Math.sin(this.idleTime*2.1) + curled*.26 + (toy?.kind==='rope'||toy?.kind==='ring'?toyPlay*Math.sin(toyBeat*7)*.38:0)+catToy*Math.sin(toyBeat*3)*.26, smooth);
+      + pounce * .19 * Math.sin(this.idleTime*2.1) + curled*.26 + (toy?.kind==='rope'||toy?.kind==='ring'?toyPlay*Math.sin(toyBeat*7)*.38:0)+catToy*Math.sin(toyBeat*3)*.26+(walk?.headYaw??0), smooth);
     this.head.rotation.z = THREE.MathUtils.lerp(this.head.rotation.z,
       (dog ? 0.035 : 0.021) * Math.sin(t * 0.92) + attention * (dog ? 0.19 : -0.14)
       + greeting * .12 + grooming * -.16 + watching * .07
       + pawWave * .11 + begging * .07 * Math.sin(this.idleTime * 4.1)
-      + nuzzle*.13*Math.sin(this.idleTime*3.0) + curled*.06+confused*.29, smooth);
-    this.rig.jaw.position.y = (dog ? -0.007 * pulse : 0)-bark*.065 - eating * (0.010 + 0.012 * Math.sin(mealBeat * 12))-(toy?.kind==='bone'?toyPlay*.025*(.5+.5*Math.sin(toyBeat*13)):0);
-    const ownerWag = dog && this.ambient.personNearby && this.ambient.satiety >= 25 &&
+      + nuzzle*.13*Math.sin(this.idleTime*3.0) + curled*.06+confused*.29+(walk?.headRoll??0), smooth);
+    this.rig.jaw.position.y = (dog ? -0.007 * pulse : 0)-bark*.065 - eating * (0.010 + 0.012 * Math.sin(mealBeat * 12))-(toy?.kind==='bone'?toyPlay*.025*(.5+.5*Math.sin(toyBeat*13)):0)-(walk?.jaw??0);
+    const ownerWag = dog && !walk && this.ambient.personNearby && this.ambient.satiety >= 25 &&
       this.routine !== 'sleep' && this.routine !== 'eat' && this.routine !== 'toilet' ? .48*(1-sleeping) : 0;
-    this.tailPhase = (this.tailPhase + dt * (dog ? 5.2 + 7.8 * playful + 4 * ownerWag
+    this.tailPhase = (this.tailPhase + dt * (dog ? 5.2 + 7.8 * playful + 4 * ownerWag+(walk?.tailTempo??0)
       : 1.7 + 2.2 * playful)) % (2 * Math.PI);
     const flick = Math.sin(this.tailPhase);
     this.tail.rotation.y = dog
-      ? (0.09 + 0.47 * weight + greeting * .74 + ownerWag) * flick*(1-.88*dogNap)
+      ? (0.09 + 0.47 * weight + greeting * .74 + ownerWag+(walk?.tailWeight??0)) * flick*(1-.88*dogNap)
       : (0.12 + 0.37 * playful + watching * .16 + catInterest) * flick + 0.038 * Math.sin(t * 3.5)
         - attention * 0.13 + grooming * .07 * Math.sin(t * 5) + nuzzle*.14*Math.sin(this.idleTime*3.1)
         + curled*2.50;
@@ -1024,7 +1013,7 @@ export class PetActor {
       const ear = this.rig.ears[i];
       const flick = Math.max(0, Math.sin(t * 1.19 + i * 2)) ** 12;
       ear.rotation.x = flick * (dog ? 0.055 : 0.20) + attention * 0.11
-        + watching * .14 + greeting * .07;
+        + watching * .14 + greeting * .07 + (walk?.ear??0)*(i===0?1:.82);
       ear.rotation.y = (i === 0 ? 1 : -1) * flick * (dog ? 0.06 : 0.24);
     }
     // Blend into a planted gait only during real locomotion/turning. Rest,
@@ -1084,8 +1073,13 @@ export class PetActor {
         }
       }
       if(dog){
-        paw.rotation.z=i===3?dogLift*1.12:0;
-        if(i===3){paw.rotation.x-=dogLift*.24;paw.position.y+=dogLift*.10;if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=-dogLift*.52;}
+        const lifted=i===(markSide>0?3:1);
+        paw.rotation.z=lifted?dogLift*markSide*1.12:0;
+        if(lifted){
+          paw.rotation.x-=dogLift*.24;
+          paw.position.y+=dogLift*(walk ? .17 : .10);
+          if(this.rig.knees?.[i])this.rig.knees[i].rotation.x=-dogLift*.52;
+        }
         if(rollWeight){paw.rotation.x+=rollWeight*(.75+.22*Math.sin(rollTime*7+i));paw.position.y+=rollWeight*.05;paw.rotation.z+=rollWeight*(i<2?.18:-.18);}
       }
       // A lifted paw reaches the cat's face, rather than twitching on the floor.
@@ -1094,7 +1088,25 @@ export class PetActor {
         (!dog && i === 0 ? grooming * .10 : 0) + (dog && front ? .075 * begging + .09*dogNap : 0)+sit*(front?.055:.13)+lie*(front?.24:.12);
       paw.position.x = (i < 2 ? -1 : 1) * (dog ? .16 : front ? .094 : .109) +
         (!dog && i === 0 ? grooming * .04 : 0)
-        - (dog && front ? (i<2?-1:1)*.048*begging : 0)+(dog&&i===3?.105*dogLift:0);
+        - (dog && front ? (i<2?-1:1)*.048*begging : 0)+(dog&&i===(markSide>0?3:1)?markSide*.105*dogLift:0);
+      if(walk){
+        const left=i<2;
+        const lifted=!front&&i===(markSide>0?3:1)&&dogLift>.005;
+        const raking=!front&&walk.sweeping&&(left?walk.strikeSide<0:walk.strikeSide>0);
+        const prance=front?Math.max(0,walk.prance*(left?1:-1)):0;
+        if(prance>.001){paw.position.y+=prance;paw.rotation.x-=3.4*prance;}
+        const knee=this.rig.knees?.[i];
+        if(raking&&knee){
+          const angle=dogLegAngles(-.268+.014+walk.rakeY,walk.rakeZ,.268,false,this.legAngles);
+          const weight=walk.scratch;
+          paw.rotation.x=THREE.MathUtils.lerp(paw.rotation.x,angle.hip,weight);
+          knee.rotation.x=THREE.MathUtils.lerp(knee.rotation.x,angle.knee,weight);
+        }
+        if(!lifted&&!raking){
+          paw.position.x-=walk.hipShift;
+          paw.position.y-=walk.hipRoll*paw.position.x-walk.chestPitch*paw.position.z;
+        }
+      }
     }
     // These are actual joint/body channels, rather than a collection of icons
     // or name-only idle variants. Keep the physics root fixed.

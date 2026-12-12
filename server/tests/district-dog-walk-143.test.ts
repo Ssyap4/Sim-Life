@@ -8,6 +8,9 @@ import WebSocket from 'ws';
 import { initialState, type CharacterId, type ServerPacket } from '../../src/shared/protocol';
 import { DOG_LEASHES } from '../../src/shared/petShop';
 import { DOG_WALK_ROUTES, dogWalkDuration, dogWalkFrame, walkLength } from '../../src/shared/districtDogWalk';
+import { DISTRICT_OFFSET_Z, DISTRICT_PATHS, DISTRICT_PLAZA } from '../../src/shared/district';
+import { RESIDENTIAL_LOTS, RESIDENTIAL_WING } from '../../src/shared/residentialHomes';
+import { PetActor } from '../../src/game/PetActor';
 import { approachFor, floorFor, placeObstacles, stationById } from '../../src/shared/locations';
 import { segmentIsClear } from '../../src/game/navigation';
 import { applyWorld, validWorld } from '../locations';
@@ -68,6 +71,16 @@ test('three distinct 120–180 second circuits use clear continuous routes and t
     const points=legs.filter(leg=>leg.phase==='mark').map(leg=>leg.dog!.from);
     assert.equal(new Set(points.map(p=>JSON.stringify(p))).size,3);
     ends.add(JSON.stringify(points));
+    for(const variation of [0,1]){
+      const plan=districtRouteLegs(route,variation);
+      assert.ok(plan,route+' variation '+variation);
+      for(const stop of plan.filter(leg=>leg.phase==='mark')){
+        const {x,z:worldZ}=stop.dog!.from;
+        const z=worldZ-DISTRICT_OFFSET_Z;
+        assert.ok(![...DISTRICT_PATHS,DISTRICT_PLAZA].some(p=>Math.abs(p.x-x)<p.w/2+.10&&Math.abs(p.z-z)<p.d/2+.10));
+        assert.ok(!RESIDENTIAL_LOTS.some(lot=>Math.abs(lot.bayX-x)<1.17&&Math.abs(z-(RESIDENTIAL_WING.walkZ-.09))<1.8));
+      }
+    }
     const state=geared();
     let called=0;
     const walk=startDistrictDogWalk(state,'vlad',()=>called++===0?0:(index+.15)/3);
@@ -231,5 +244,41 @@ test('both WebSocket clients receive one active walk, respect pause and recover 
     sockets.forEach(socket=>socket.terminate());
     await server.close();
     rmSync(folder,{recursive:true,force:true});
+  }
+});
+
+test('Verdell lowers his muzzle and shifts his weight, alternates hind legs and sprays only after paw contact',async()=>{
+  const {districtDogMotion}=await import('../../src/game/DistrictDogMotion');
+  const sniff=districtDogMotion('sniff',.95,1,0);
+  assert.ok(sniff.headHeight>.30&&sniff.headPitch>.57);
+  assert.equal(districtDogMotion('sniff',2.4,1,0).headHeight,0);
+  const left=districtDogMotion('mark',1.8,-1,0),right=districtDogMotion('mark',1.8,1,0);
+  assert.equal(left.hipShift,-right.hipShift);
+  assert.ok(left.mark>.99&&left.hipRoll>0&&right.hipRoll<0);
+  assert.equal(districtDogMotion('mark',4.45,1,0).mark,0);
+  const first=districtDogMotion('scratch',.40,1,0);
+  const second=districtDogMotion('scratch',.86,1,0);
+  assert.equal(first.strikeSide,1);
+  assert.equal(second.strikeSide,-1);
+  assert.ok(first.sprayTime>=0&&first.sprayTime<.23);
+  assert.ok(districtDogMotion('scratch',.25,1,0).sprayTime<0);
+  assert.ok(districtDogMotion('clip',.64,1,.5).tailWeight>.25);
+  assert.ok(districtDogMotion('resume',.50,1,.5).headYaw>.35);
+});
+
+test('the actual Verdell rig supports his weight on three paws for either marked side',()=>{
+  for(const side of [-1,1]){
+    const dog=new PetActor('verdell');
+    for(let i=0;i<60;i++){
+      dog.root.position.y=0;
+      dog.setDistrictWalkMotion('mark',i*30,side);
+      dog.update(.03);
+      dog.groundDistrictPaws();
+    }
+    const heights=dog.districtPawHeights();
+    assert.equal(heights.length,4);
+    const raised=side>0?3:1;
+    assert.ok(heights[raised]>.14);
+    for(const [i,y] of heights.entries())if(i!==raised)assert.ok(y>=.005&&y<=.035,String(y));
   }
 });

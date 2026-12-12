@@ -1,4 +1,5 @@
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import assert from 'node:assert/strict';
@@ -168,6 +169,55 @@ async function full(){
     console.log('FULL WALK',chosen,Math.round((Date.now()-started)/1000)+'s');
   });
 }
+async function recordScene(page,name,run){
+  if(process.env.DOG_WALK_RECORD!=='1')return run();
+  const folder=mkdtempSync(join(tmpdir(),'dog143-motion-'));
+  const session=await page.context().newCDPSession(page);
+  const frames=[];
+  session.on('Page.screencastFrame',event=>{
+    void session.send('Page.screencastFrameAck',{sessionId:event.sessionId}).catch(()=>{});
+    const stamp=event.metadata.timestamp;
+    if(stamp===undefined)return;
+    const file=frames.length+'.jpg';
+    writeFileSync(join(folder,file),Buffer.from(event.data,'base64'));
+    frames.push({file,stamp});
+  });
+  await session.send('Page.startScreencast',{format:'jpeg',quality:84,everyNthFrame:1,maxWidth:390,maxHeight:844});
+  try{await run();}
+  finally{
+    await session.send('Page.stopScreencast');
+    await session.detach();
+    try{
+      assert.ok(frames.length>4,name+' needs live browser frames');
+      const list=frames.map((frame,i)=>"file '"+frame.file+"'\nduration "+
+        Math.max(.034,((frames[i+1]?.stamp??frame.stamp+.1)-frame.stamp)).toFixed(4)).join('\n');
+      writeFileSync(join(folder,'frames.txt'),list+"\nfile '"+frames.at(-1).file+"'\n");
+      const video=spawnSync('ffmpeg',['-hide_banner','-loglevel','error','-y','-f','concat','-safe','1',
+        '-i','frames.txt','-vf','scale=trunc(iw/2)*2:trunc(ih/2)*2','-r','24','-an','-c:v','libx264','-preset','fast',
+        '-crf','25','-pix_fmt','yuv420p','-movflags','+faststart',resolve(output,name+'.mp4')],{cwd:folder,encoding:'utf8'});
+      assert.equal(video.status,0,video.stderr);
+    }finally{rmSync(folder,{recursive:true,force:true});}
+  }
+}
+
+async function happyReview(){
+  const s=base();
+  giveLeashes(s);
+  const walk=startDistrictDogWalk(s,'vlad',()=>0);
+  assert.ok(typeof walk!=='string');
+  await withGame(s,async joinAs=>{
+    const page=await joinAs('vlad');
+    await page.locator('#game-canvas').evaluate(e=>e.dataset.districtDogView='close');
+    await page.locator('.notice-close').evaluateAll(nodes=>nodes.forEach(node=>node.click()));
+    await recordScene(page,'verdell-ready-to-walk',async()=>{
+      await pose(page,'clip',[650,1550]);
+      await screenshot(page,'joy-verdell');
+      await pose(page,'exit',[1800,6800]);
+      await screenshot(page,'exit-after-joy');
+    });
+  });
+}
+
 async function stopReview(){
   const s=base();
   giveLeashes(s);
@@ -175,14 +225,27 @@ async function stopReview(){
   assert.ok(typeof walk!=='string');
   const stop=walk.legs.findIndex(leg=>leg.phase==='notice');
   const at=walk.legs.slice(0,stop).reduce((sum,leg)=>sum+leg.ms,0);
-  advanceDistrictDogWalk(s,at-6500);
+  advanceDistrictDogWalk(s,at-7500);
   await withGame(s,async joinAs=>{
     const page=await joinAs('vlad');
-    await page.locator('#game-canvas').evaluate(e=>e.dataset.districtDogView='paw');
-    await pose(page,'mark',[1200,3250]);
-    await screenshot(page,'mark-paw-contact');
-    await pose(page,'scratch',[580,1800]);
-    await screenshot(page,'scratch-paw-contact');
+    const canvas=page.locator('#game-canvas');
+    await canvas.evaluate(e=>e.dataset.districtDogView='close');
+    await recordScene(page,'verdell-sniff-mark-scratch',async()=>{
+      await pose(page,'notice',[230,1250]);
+      await screenshot(page,'notice-grass');
+      await pose(page,'sniff',[530,1950]);
+      await screenshot(page,'sniff-grass');
+      await canvas.evaluate(e=>e.dataset.districtDogView='paw');
+      await pose(page,'mark',[1450,3000]);
+      await screenshot(page,'mark-paw-contact');
+      await pose(page,'scratch',[840,1280]);
+      await screenshot(page,'scratch-paw-contact');
+      await canvas.evaluate(e=>e.dataset.districtDogView='close');
+      await pose(page,'resume');
+      await screenshot(page,'regroup-with-vlad');
+      await pose(page,'walk',[350,2900]);
+      await screenshot(page,'walk-after-stop');
+    });
   });
 }
 
@@ -221,6 +284,7 @@ try{
   if(!args.length||args.includes('full'))await full();
   if(!args.length||args.includes('routes'))await routes();
   if(!args.length||args.includes('stop'))await stopReview();
+  if(!args.length||args.includes('happy'))await happyReview();
   assert.deepEqual(errors,[]);
 }finally{
   writeFileSync(join(output,'browser-observations.json'),JSON.stringify(records,null,2));
