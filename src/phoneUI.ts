@@ -5,7 +5,11 @@ import type {AlbumCommand} from './shared/familyAlbum';
 import {createFamilyMessageUI} from './familyMessageUI';
 import {createContactPhone} from './contactPhoneUI';
 import type {ContactCommand} from './shared/contactPhone125';
-import type {IncomingContactCommand} from './shared/contactInbox125';
+import {activeContactInvitations,unreadContacts,type IncomingContactCommand} from './shared/contactInbox125';
+import {readyLifeStoryNews} from './shared/lifeStoryBook138';
+import {planPlace,SOCIAL_PLAN_NAMES} from './shared/socialPlans130';
+import {contactProfile} from './shared/closeContacts125';
+import {meetingGuests} from './shared/socialNotices130';
 import type {GuestVisitCommand} from './shared/guestVisits125';
 import {createWorkMessageUI} from './workMessageUI';
 import {unreadWorkMessages,type WorkMessageCommand} from './shared/workMessages';
@@ -57,7 +61,7 @@ import {FITNESS_PASSES,FITNESS_COACH_PASSES,activeFitnessCoach,fitnessCoachStatu
 
 import {CONSOLES,CONSOLE_GAMES,consoleOwned,consoleInstalled,consoleGames,consoleLibrary,type ConsoleSku,type ConsoleCommand} from './shared/consoleCatalog';
 import {SPA_PASSES,SPA_ACTIVITIES,SPA_PROGRAMS,SPA_MASSAGE_PRICE,spaProgramSteps,spaPairSteps,type SpaProgram,type SpaCommand} from './shared/spa';
-import {apps,createPhoneLauncher,type App} from './phoneLauncher';
+import {apps,createPhoneLauncher,type App,type PhoneHomeCard} from './phoneLauncher';
 const billingApps = new Set<App>(['finance','subscriptions','utilities','internet','mobile']);
 
 type View = {state:GameState;role:CharacterId;online:CharacterId[];time:TimeStatus;clock:GameClock};
@@ -77,7 +81,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       <div><strong data-phone-owner></strong><small data-phone-clock></small></div>
       <button type="button" data-phone-close aria-label="Закрыть телефон">×</button>
     </header>
-    <button type="button" class="phone-social-pending" data-phone-social-pending hidden>💬 Разговор с партнёром · открыть</button>
+    <button type="button" class="phone-social-pending" data-phone-social-pending hidden>💬 Приглашение от партнёра · открыть</button>
     <div class="phone-screen"><div class="phone-grid"></div><div class="phone-info" hidden></div></div>
   </section>`;
   const pendingOffer=root.querySelector<HTMLButtonElement>('[data-phone-social-pending]')!;
@@ -139,7 +143,25 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     const {state,role,online,time}=view;
     root.dataset.owner=role;
     owner.textContent=names[role]+(app?' · '+apps[app][1]:launcher.title()?' · '+launcher.title():'');
-    launcher.setUnread(unreadMessages(state,role).length);launcher.setWorkUnread(unreadWorkMessages(state,role,'sms').length,unreadWorkMessages(state,role,'mail').length);
+    const chatCount=unreadMessages(state,role).length,contactNews=readyLifeStoryNews(state,role),invites=activeContactInvitations(state,role),contactUnread=unreadContacts(state,role);
+    const smsCount=unreadWorkMessages(state,role,'sms').length,mailCount=unreadWorkMessages(state,role,'mail').length;
+    launcher.setUnread(chatCount);launcher.setWorkUnread(smsCount,mailCount);
+    launcher.setContactUnread(new Set([...contactUnread,...invites].map(e=>e.id)).size+contactNews.length);
+    const at=gameMinutes(state.clock),cards:PhoneHomeCard[]=[];
+    if(invites.length)cards.push({app:'contacts',title:'Приглашения · '+invites.length,detail:invites.map(e=>contactProfile(e.contact).name).join(', ')+' · ответить'});
+    const plan=state.pubPlan;
+    if(plan&&at<plan.expiresAt)cards.push({app:'contacts',title:at>=plan.startAt?'Пора на встречу':'Встреча в '+clockLabel(clockAt(plan.startAt)),detail:SOCIAL_PLAN_NAMES[planPlace(plan)]+' · '+plan.contacts.map(id=>contactProfile(id).name).join(', ')});
+    else{const guests=meetingGuests(state,role).filter(g=>g.status!=='leaving');if(guests.length)cards.push({app:'contacts',title:'Текущая встреча',detail:guests.map(g=>contactProfile(g.contact).name).join(', ')+' · '+SOCIAL_PLAN_NAMES[guests[0].place]});}
+    if(chatCount)cards.push({app:'messages',title:'Сообщения от партнёра · '+chatCount,detail:'Открыть переписку'});
+    if(contactUnread.some(e=>!invites.some(i=>i.id===e.id))||contactNews.length)cards.push({app:'contacts',title:'Новости и сообщения друзей',detail:'Открыть контакты'});
+    if(smsCount||mailCount)cards.push({app:smsCount?'workSms':'workMail',title:'Рабочие сообщения · '+(smsCount+mailCount),detail:smsCount+' СМС · '+mailCount+' писем'});
+    const work=state.careers.residents[role],careerId=work.contract?.career;
+    if(work.shift)cards.push({app:'career',title:'Рабочая смена',detail:'До '+clockLabel(clockAt(work.shift.endsAt))});
+    else if(careerId){const next=nextCareerShift(careerId,at,work.lastDay);if(next&&next.start-at<=1440)cards.push({app:'career',title:'Ближайшая смена',detail:CAREERS[careerId].employer+' · '+clockLabel(clockAt(next.start))});}
+    if(state.activeShifts[role])cards.push({app:'jobs',title:'Подработка',detail:'До '+clockLabel(clockAt(state.activeShifts[role]!.endsAt))});
+    const appointment=educationAppointments(state,role)[0];if(appointment&&appointment.at-at<=1440)cards.push({app:'education',title:'Ближайшее занятие',detail:appointment.title+' · '+clockLabel(clockAt(appointment.at))});
+    const occasion=occasionsAhead(state,1).find(o=>!o.celebrated);if(occasion)cards.push({app:'holidays',title:occasion.inDays===0?'Сегодня праздник':'Скоро праздник',detail:OCCASIONS[occasion.id].title});
+    launcher.setHomeCards(cards.slice(0,4));
     if(app==='media')return;
     if(app==='rewards'){const scroll=info.scrollTop;thoughts.renderRewards(info,state,role,role);info.scrollTop=scroll;refreshClock(view.clock);return;}
     if(app==='gameSettings'){
@@ -602,7 +624,7 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
     billing.reset();
     info.scrollTop=0;
     if(next==='audio'){
-      const card=block('🎵 Фоновая музыка','Спокойный саундтрек без других звуков. Композиции сменяются автоматически. Громкость сохраняется на этом устройстве.');
+      const card=block('🎵 Фоновая музыка','Спокойный саундтрек. Композиции сменяются автоматически. Громкость музыки и уведомлений сохраняется на этом устройстве.');
       card.dataset.audioSetting='';card.classList.add('audio-settings');
       const row=document.createElement('label'),name=document.createElement('span'),slider=document.createElement('input'),value=document.createElement('output');
       name.textContent='Громкость музыки';slider.type='range';slider.min='0';slider.max='100';slider.step='5';slider.value=String(Math.round(gameAudio.volume*100));slider.setAttribute('aria-label','Громкость музыки');value.textContent=slider.value+'%';
@@ -611,7 +633,13 @@ export function createPhone(root: HTMLElement, delivery: HTMLElement, jobs: HTML
       const current=document.createElement('small');const updateTrack=()=>{current.textContent='Сейчас: '+(gameAudio.currentTrack?.title??'Нажми для включения музыки');};updateTrack();audioUnsubscribe=gameAudio.subscribe(updateTrack);card.append(current);
       const nextTrack=document.createElement('button');nextTrack.type='button';nextTrack.textContent='Следующая композиция';nextTrack.onclick=()=>{void gameAudio.unlock().then(()=>{gameAudio.next();current.textContent='Сейчас: '+(gameAudio.currentTrack?.title??'Музыка');});};card.append(nextTrack);
       const mute=document.createElement('button');mute.type='button';mute.textContent=gameAudio.volume?'Выключить музыку':'Включить музыку';mute.onclick=()=>{const v=gameAudio.volume>0?0:.28;gameAudio.setVolume(v);slider.value=String(Math.round(v*100));value.textContent=slider.value+'%';mute.textContent=v?'Выключить музыку':'Включить музыку';void gameAudio.unlock();};card.append(mute);
-      info.replaceChildren(card);
+      const notifications=block('🔔 Звук СМС','Короткий сигнал при новых сообщениях от партнёра, друзей и клиентов. Громкость не зависит от музыки.');
+      notifications.classList.add('audio-settings');notifications.dataset.smsSound='';
+      const smsRow=document.createElement('label'),smsName=document.createElement('span'),smsSlider=document.createElement('input'),smsValue=document.createElement('output');
+      smsName.textContent='Громкость уведомлений';smsSlider.type='range';smsSlider.min='0';smsSlider.max='100';smsSlider.step='5';smsSlider.value=String(Math.round(gameAudio.messageVolume*100));smsSlider.setAttribute('aria-label','Громкость уведомлений');smsValue.textContent=smsSlider.value+'%';
+      const preview=document.createElement('button');preview.type='button';preview.textContent='Прослушать сигнал';preview.dataset.smsSoundPreview='';preview.disabled=!gameAudio.messageVolume;preview.onclick=()=>{void gameAudio.previewMessageSound();};
+      const toggle=document.createElement('button');toggle.type='button';toggle.dataset.smsSoundToggle='';const sync=()=>{smsValue.textContent=smsSlider.value+'%';toggle.textContent=gameAudio.messageVolume?'Выключить уведомления':'Включить уведомления';preview.disabled=!gameAudio.messageVolume;};smsSlider.oninput=()=>{gameAudio.setMessageVolume(Number(smsSlider.value)/100);sync();};toggle.onclick=()=>{gameAudio.setMessageVolume(gameAudio.messageVolume?0:.35);smsSlider.value=String(Math.round(gameAudio.messageVolume*100));sync();};sync();smsRow.append(smsName,smsValue,smsSlider);notifications.append(smsRow,preview,toggle);
+      info.replaceChildren(card,notifications);
     }
     if(next==='delivery') openDelivery(view.state);
     if(next==='jobs') openJobs(view.state,view.role);

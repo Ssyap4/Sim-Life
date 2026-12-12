@@ -1542,6 +1542,13 @@ export function createLocationUI(panel: HTMLElement, map: HTMLElement, getWorld:
     openRenovation(){close();closeMap();current={id:'renovation-home',name:'Ремонт · ДомСтрой',center:{x:0,z:0},approach:{x:0,z:0},width:0,depth:0,action:{kind:'renovation-home'}};panel.hidden=false;panel.dataset.station=current.id;draw();},
     cancelRoute() { entrance=null;carIntent=null; },
     visit,
+    openFriendOrder(id:import('./shared/closeContacts125').CloseContactId,table:string){
+      const station=stationById(location,table);if(!station||location!=='pub'&&location!=='coffeehouse')return;
+      visit(station);
+      if(location==='pub'){pubGuestChoice=id;pubChoice=undefined;}
+      else{coffeeGuest=id;coffeeChoice=undefined;}
+      draw();
+    },
     refresh(next: GameState, nextRole: CharacterId) {
       if (location !== next.world.places[nextRole] || role !== nextRole) {
         const onward=role===nextRole&&next.world.places[nextRole]==='district'?entrance?.onward:undefined;

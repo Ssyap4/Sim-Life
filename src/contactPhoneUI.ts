@@ -47,7 +47,7 @@ import {activeContactInvitations,contactInbox,incomingContent,continuationConten
 import {clockAt,clockLabel,timeLabel,gameMinutes} from './shared/life';
 import {guestDogBathReady,guestDogFeedReady,guestAwayFromSeat,guestDogCareReady,guestDogTreatReady,guestDogAtMom,guestDogCalling,guestVisits,guestDrinkChoices,guestDrinking,guestCoffeeChoices,guestMealChoices,guestEating,guestAlcoholChoices,guestCanExtend,guestExtendUntil,guestStation,GUEST_DRINK_LIMIT,type GuestStation,type GuestVisitCommand} from './shared/guestVisits125';
 
-export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:(station:GuestStation)=>void,walkToTownTable?:(station:string)=>void){
+export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|IncomingContactCommand|GuestVisitCommand)=>boolean,sitWithGuest:(station:GuestStation)=>void,walkToTownTable?:(station:string)=>void,localMode=false){
  let selected:CloseContactId|undefined,channel:ContactConversationChannel='sms',state:GameState|undefined,role:CharacterId='vlad',key='',loanConfirm:number|undefined,outingConfirm:{contact:CloseContactId;item:CafeItem}|undefined,venueConfirm:{id:CloseContactId;station:string;group?:true}|undefined;
  const panel=document.createElement('section');panel.className='close-contact-phone';
  const el=<K extends keyof HTMLElementTagNameMap>(tag:K,text:string,cls='')=>{const n=document.createElement(tag);n.textContent=text;n.className=cls;return n;};
@@ -69,6 +69,7 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
   if(!samePage)topicSearch='';
   renderedPage=page;panel.replaceChildren();
   if(!selected){
+   if(localMode){if(panel.parentElement!==root)root.replaceChildren(panel);return;}
    panel.append(el('h3','Контакты'),el('p','Близкие люди · личные сообщения и звонки','contact-subtitle'));
    const at=Math.floor(gameMinutes(s.clock)),plan=s.pubPlan;
    const planner=el('details','','contact-reply-card contact-meeting-planner');planner.dataset.contactFold='meeting-planner';planner.append(el('summary','Запланировать встречу'));if(plan&&at<plan.expiresAt)planner.open=true;
@@ -157,11 +158,12 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    bondCard.append(el('strong','Близость · '+bond.closeness+'%'),meter,el('small','Общение, встречи и совместные занятия укрепляют отношения. За перерывы штрафов нет.','contact-subtitle'));
    const tabs=el('div','','contact-tabs');
    const outing=guestOuting(s),meeting=outingHostSeated(s,role,id);
+   const localHome=s.world.places[role]==='home',localOuting=!!(outing?.contact===id&&outing.place===s.world.places[role]||s.guestVisits?.secondOuting?.contact===id&&s.guestVisits.secondOuting.place===s.world.places[role]);
    const secondary=s.guestVisits?.secondOuting;
-   if(secondary?.contact===id){const card=el('section','','contact-reply-card');card.append(el('strong','Второй участник встречи'),el('small',stationById(secondary.place,secondary.station)!.name+' · '+(secondary.phase==='meeting'?'На месте':secondary.phase==='leaving'?'Уходит':'В пути'),'contact-subtitle'));if(secondary.role===role){const b=button('Провести время с другом',()=>send({type:'guest_outing_switch',contact:id}));b.disabled=!outingCanSwitch(s,role);const extend=button('Побыть ещё '+OUTING_EXTENSION_MINUTES+' мин',()=>send({type:'guest_outing_extend',contact:id}));extend.disabled=!outingCanExtend(s,role,id);card.append(el('small','Встреча до '+timeLabel(clockAt(secondary.endAt)),'contact-subtitle'),b,extend,button('Попрощаться',()=>send({type:'guest_outing_end',contact:id})));}panel.append(card);}
+   if(secondary?.contact===id){const card=el('section','','contact-reply-card');card.dataset.localSecondary='';card.append(el('strong','Второй участник встречи'),el('small',stationById(secondary.place,secondary.station)!.name+' · '+(secondary.phase==='meeting'?'На месте':secondary.phase==='leaving'?'Уходит':'В пути'),'contact-subtitle'));if(secondary.role===role){const b=button('Провести время с другом',()=>send({type:'guest_outing_switch',contact:id}));b.disabled=!outingCanSwitch(s,role);const extend=button('Побыть ещё '+OUTING_EXTENSION_MINUTES+' мин',()=>send({type:'guest_outing_extend',contact:id}));extend.disabled=!outingCanExtend(s,role,id);card.append(el('small','Встреча до '+timeLabel(clockAt(secondary.endAt)),'contact-subtitle'),b,extend,button('Попрощаться',()=>send({type:'guest_outing_end',contact:id})));}panel.append(card);}
    const residentialHere=s.world.places[role]===residentialPlace(id),residentialReady=residentialTalkReady(s,role,id);
    const nearbyStory=storyNearbyReady(s,role,id);
-   const canVisit=residentialReady||guestVisits(s).items.some(v=>v.contact===id&&v.phase==='visiting');
+   const canVisit=residentialReady||(!localMode||localHome)&&guestVisits(s).items.some(v=>v.contact===id&&v.phase==='visiting');
    const modes:readonly (readonly [ContactConversationChannel,string])[]=meeting||canVisit||nearbyStory||residentialHere||channel==='visit'||contactHistory(s,role,id).some(e=>e.channel==='visit')?[['sms','СМС'],['call','Звонок'],['visit','Лично']]:[['sms','СМС'],['call','Звонок']];
    tabs.style.gridTemplateColumns='repeat('+modes.length+',minmax(0,1fr))';
    for(const [mode,label] of modes){const b=button(label,()=>{channel=mode;key='';draw();});b.dataset.contactChannel=mode;b.setAttribute('aria-pressed',String(channel===mode));tabs.append(b);}
@@ -352,8 +354,30 @@ export function createContactPhone(root:HTMLElement,send:(c:ContactCommand|Incom
    const activeLoan=panel.querySelector<HTMLElement>('[data-contact-loan="offered"],[data-contact-loan="active"]');if(activeLoan&&activeLoan.parentElement===panel)panel.insertBefore(activeLoan,profile);
    history.scrollTop=history.scrollHeight;
 
+   if(localMode){
+    header.remove();tabs.remove();profile.remove();activeLoan?.remove();
+    const localTown=!!townGreeting(s,id,role);
+    const localVisit=localHome&&!!visit&&visit.phase==='visiting';
+    if(residentialHere||localTown)panel.insertBefore(presence,panel.firstChild);
+    if(localVisit){
+     outingCard.remove();
+     for(const n of [...meetingFold.querySelectorAll<HTMLElement>('[data-contact-loan],.contact-memory-card')])n.remove();
+    }else{
+     guestCard.remove();
+     if(!localOuting)meetingFold.remove();
+     else{for(const n of [...meetingFold.children])if(n!==outingCard&&n.tagName!=='SUMMARY')n.remove();}
+    }
+    if(!localVisit&&!localOuting&&!residentialHere&&!localTown&&!nearbyStory){
+     panel.replaceChildren(el('p','Друг пока занят или ушёл. Подойди ближе, когда он остановится.','contact-subtitle'));
+    }else{
+     if(meetingFold.isConnected){meetingFold.open=true;panel.insertBefore(meetingFold,panel.firstChild);}
+     if(localVisit||localOuting||residentialReady){panel.insertBefore(topicFold,panel.firstChild);}
+     else if(!nearbyStory){topicFold.remove();share.remove();workTopics.length&&[...panel.querySelectorAll('details')].find(d=>d.querySelector('[data-npc-work-topic]'))?.remove();}
+     for(const n of panel.querySelectorAll('[data-contact-invitation],[data-incoming-contact],[data-contact-loan]'))n.remove();
+    }
+   }
    const personalPlaces=SOCIAL_PLAN_PLACES.filter(place=>socialPlanContact(role,id,place));
-   if(personalPlaces.length){
+   if(personalPlaces.length&&!localMode){
     const quick=el('details','','contact-reply-card contact-meeting-planner');quick.dataset.contactFold='personal-meeting';quick.dataset.personalMeeting=id;
     quick.append(el('summary','Пригласить на встречу'));
     const at=Math.floor(gameMinutes(s.clock)),plan=s.pubPlan;

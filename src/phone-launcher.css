@@ -28,3 +28,14 @@
 #app .phone-launcher .phone-folder .chat-unread{top:3px;right:3px;}
 #app .phone-launcher .phone-folder:has(.chat-unread:not([hidden])) .phone-folder-title{padding-right:12px;}
 #app .phone-launcher .phone-search-row input::-webkit-search-cancel-button{display:none;}
+
+/* Stage 141: live priorities below the everyday apps. */
+#app .phone-today{display:grid;min-width:0;gap:6px;}
+#app .phone-today[hidden]{display:none!important;}
+#app .phone-today-card{display:grid;grid-template-columns:30px minmax(0,1fr);align-items:center;text-align:left;gap:8px;min-height:48px;padding:7px 9px;width:100%;border:1px solid #cbdccc;background:#f4f8f2;}
+#app .phone-today-copy{min-width:0;display:grid;gap:3px;overflow-wrap:anywhere;}
+#app .phone-today-copy strong{font-size:13px;line-height:1.3;}
+#app .phone-today-copy small{font-size:11px;line-height:1.3;color:#526b5e;}
+#app .phone-today-icon{width:28px;height:28px;}
+#app .phone-today-icon .soh-icon{width:23px;height:23px;}
+@media(max-width:350px){#app .phone-launcher .phone-quick-grid .phone-app-tile{min-height:56px;padding:4px 3px;}}

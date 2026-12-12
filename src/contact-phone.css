@@ -84,3 +84,13 @@
 #app .contact-meeting-planner[open]>div{margin-top:7px;}
 #app .contact-meeting-planner button[aria-pressed=true]{background:#d2e4cf;box-shadow:inset 0 0 0 1px #779a74;}
 #app .contact-meeting-planner>summary{cursor:pointer;min-height:36px;font-weight:650;}
+
+/* Direct model interaction uses the game action sheet, not a phone overlay. */
+#app #actions:has(.friend-world-menu){max-height:min(67dvh,560px);width:100%;overflow-y:auto;}
+#app .friend-world-menu{display:grid;min-width:0;gap:7px;overflow-wrap:anywhere;padding:2px;}
+#app .friend-world-menu button{min-height:44px;white-space:normal;overflow-wrap:anywhere;}
+#app .friend-world-menu>.close-contact-phone{padding:0;min-width:0;}
+#app .friend-world-menu .contact-reply-card{min-width:0;}
+#app .friend-world-menu details>summary{cursor:pointer;min-height:36px;font-weight:650;}
+#app .friend-world-menu details[open]>button{display:block;width:100%;margin-top:5px;}
+#app .friend-world-menu>.action-button{width:100%;}

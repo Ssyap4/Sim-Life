@@ -3,6 +3,9 @@ import {SOUNDTRACK} from './Soundtrack';
 
 export const DEFAULT_MUSIC_VOLUME=.28;
 const KEY='simlife.soundtrack.v1';
+const MESSAGE_KEY='simlife.message-volume.v1';
+export const DEFAULT_MESSAGE_VOLUME=.35;
+function initialMessageVolume(){try{const raw=localStorage.getItem(MESSAGE_KEY);return raw===null?DEFAULT_MESSAGE_VOLUME:musicVolume(JSON.parse(raw),DEFAULT_MESSAGE_VOLUME);}catch{return DEFAULT_MESSAGE_VOLUME;}}
 export function musicVolume(raw:unknown,fallback=DEFAULT_MUSIC_VOLUME){return typeof raw==='number'&&Number.isFinite(raw)?Math.max(0,Math.min(1,raw)):fallback;}
 function initialVolume(){try{const raw=localStorage.getItem(KEY);return raw===null?DEFAULT_MUSIC_VOLUME:musicVolume(JSON.parse(raw));}catch{return DEFAULT_MUSIC_VOLUME;}}
 export function shuffleTracks(count:number,previous=-1,random:()=>number=Math.random):number[]{
@@ -32,6 +35,10 @@ export class GameAudio {
  private unlocked=false;
  private primed=false;
  private value=initialVolume();
+ private messageValue=initialMessageVolume();
+ private lastMessageAt=-Infinity;
+ get messageVolume(){return this.messageValue;}
+ setMessageVolume(value:number){this.messageValue=musicVolume(value,DEFAULT_MESSAGE_VOLUME);try{localStorage.setItem(MESSAGE_KEY,JSON.stringify(this.messageValue));}catch{}}
  private queue=new TrackQueue();
  private installed=false;
  private errors=0;
@@ -105,6 +112,18 @@ export class GameAudio {
  setPlaying(value:boolean){if(this.playing===value&&value)return;this.playing=value;this.sync();}
  setPaused(value:boolean){if(this.paused===value)return;this.paused=value;this.sync();}
  setVolume(value:number){this.value=musicVolume(value);try{localStorage.setItem(KEY,JSON.stringify(this.value));}catch{}this.mix();this.changed();}
+ /** Quiet original two-note SMS cue, independent of music gain. Never resume audio from a network event. */
+ playMessageSound(preview=false){
+  const c=this.context;if(!c||c.state!=='running'||!this.playing||this.hidden||(!preview&&this.paused)||!this.messageValue)return false;
+  const now=c.currentTime;if(!preview&&now-this.lastMessageAt<.85)return false;
+  this.lastMessageAt=now;
+  try{for(const [hz,delay] of [[784,0],[1046.5,.105]]){
+   const o=c.createOscillator(),g=c.createGain(),t=now+delay;
+   o.type='sine';o.frequency.setValueAtTime(hz,t);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(Math.max(.0002,.095*this.messageValue),t+.016);g.gain.exponentialRampToValueAtTime(.0001,t+.14);
+   o.connect(g).connect(c.destination);o.onended=()=>{o.disconnect();g.disconnect();};o.start(t);o.stop(t+.15);
+  }return true;}catch{return false;}
+ }
+ async previewMessageSound(){try{if(this.context?.state==='suspended')await this.context.resume();return this.playMessageSound(true);}catch{return false;}}
  private advance(){if(!this.player)return;this.choose();this.sync();}
  next(){if(!this.player)return;this.errors=0;this.advance();}
 }

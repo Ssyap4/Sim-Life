@@ -9,7 +9,7 @@ import {gameMinutes} from '../src/shared/life.ts';
 import {proposeFriendMeeting,invitationText} from '../src/shared/contactInvitations128.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
-import {openPhoneApp} from './qa-phone-navigation.mjs';
+
 const dir=mkdtempSync(join(tmpdir(),'meet141-')),out='/tmp/simourhome-friend-meetings-141';mkdirSync(out,{recursive:true});
 let server,browser;const errors=[];
 try{
@@ -19,7 +19,7 @@ try{
  const files=openServerFiles(dir);files.save(s);
  server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
- async function login(role,width,height){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded'});await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});await p.locator('#phone-btn').tap();await p.locator('[data-phone-search]').fill('контакты');await openPhoneApp(p,'contacts','click');return p;}
+ async function login(role,width,height){const p=await browser.newPage({viewport:{width,height},deviceScaleFactor:1,isMobile:true,hasTouch:true});p.on('pageerror',e=>errors.push(e.message));await p.goto('http://127.0.0.1:'+server.port+'/?gfx=safe',{waitUntil:'domcontentloaded'});await p.locator('.enter-button:enabled').waitFor({timeout:90000});await p.locator('[data-role='+role+']').click();await p.locator('.enter-button').click();await p.locator('#auth').waitFor({state:'hidden',timeout:30000});await p.locator('#phone-btn').tap();await p.locator('.phone-quick-grid [data-phone-app=contacts]').waitFor();if(role==='alina'){assert.ok(await p.locator('[data-phone-today-app=contacts]').first().isVisible());assert.ok(await p.locator('.phone-quick-grid [data-phone-app=contacts] [data-contact-unread]').isVisible());}await p.screenshot({path:join(out,'launcher-'+role+'.jpg'),type:'jpeg',quality:92});await p.locator('.phone-quick-grid [data-phone-app=contacts]').tap();return p;}
  async function shot(p,n){for(let i=0;i<8;i++){const c=p.locator('.notice-close').first();if(!await c.isVisible())break;await c.evaluate(e=>e.click());}assert.ok(await p.locator('.close-contact-phone').evaluate(e=>e.scrollWidth<=e.clientWidth+1));await p.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:92});}
  const v=await login('vlad',390,844);
  assert.ok(await v.locator('[data-meeting-inbox]').isVisible());assert.ok(await v.locator('[data-contact-fold=meeting-planner] summary').isVisible());await shot(v,'01-contacts');

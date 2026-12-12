@@ -8,7 +8,7 @@ import {proposeFriendMeeting,invitationText,validContactInvitation} from '../../
 import {MEETING_REASONS_141} from '../../src/shared/meetingReasons141';
 import {applySocialPlan,socialPlanContact,socialPlanDenial,planPlace} from '../../src/shared/socialPlans130';
 import {clockAt,gameMinutes} from '../../src/shared/life';
-import {applyPub,pubResidentSeat} from '../../src/shared/pubService129';
+import {applyPub,pubResidentSeat,pubFriendTopics} from '../../src/shared/pubService129';
 import {applyCoffeehouse,coffeehouseResidentSeat} from '../../src/shared/coffeehouseService136';
 
 test('all seven friends support personal plans at all three social venues, without spending or teleporting',()=>{
@@ -77,4 +77,20 @@ test('invite here uses actual existing venue guest mechanics and validates owner
   assert.equal(applyIncomingContact(s,'vlad',{...cmd,contact:'alisa'}).ok,false);
   assert.equal(applyIncomingContact(initialState(),'vlad',cmd).ok,false);
  }
+});
+
+test('coffeehouse personal talk targets only the tapped friend and does not create group thread',()=>{
+ let s=initialState();s.clock.minute=900;s.world.places.vlad='coffeehouse';
+ Object.assign(s.characters.vlad,coffeehouseResidentSeat('coffeehouse-company','vlad').approach,{pose:'idle'});
+ const send=(command:Record<string,unknown>)=>{const r=applyCoffeehouse(s,'vlad',{...command,sequence:s.world.sequence.vlad});assert.ok(r.ok,r.ok?'':r.reason);s=r.state;};
+ send({type:'coffeehouse_sit',table:'coffeehouse-company'});
+ for(const contact of ['kuzya','vanya'])send({type:'coffeehouse_invite',contact});
+ s.clock=clockAt(Math.max(...s.coffeehouse!.guests.map(g=>g.arriveAt))+2);
+ const before=structuredClone(s),topic=pubFriendTopics('kuzya')[0];
+ assert.equal(applyCoffeehouse(s,'vlad',{type:'coffeehouse_talk',topic:topic.id,contact:'alisa',sequence:s.world.sequence.vlad}).ok,false);
+ send({type:'coffeehouse_talk',topic:topic.id,contact:'kuzya'});
+ assert.deepEqual(s.coffeehouse!.lastTalk!.replies.map(r=>r.contact),['kuzya']);
+ assert.equal(s.coffeehouse!.lastTalk!.question,topic.question);assert.equal(s.money,before.money);
+ assert.deepEqual(s.closeContacts!.bonds.vanya,before.closeContacts!.bonds.vanya);
+ assert.deepEqual(s.coffeehouse!.guests,before.coffeehouse!.guests);
 });

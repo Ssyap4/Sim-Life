@@ -44,8 +44,8 @@ import { taskAccessError } from './shared/serviceAccess';
 import { isSleepBed,bedCapacity } from './shared/bedSleep';
 import { FURNITURE_ACTIONS, furnitureActionList, availableFurnitureActions, sofaFacesTv, isDesktopHost, readyDrinkSeatDenial,diningLocation, type FurnitureUseAction } from './shared/furnitureUse';
 import { FURNITURE_BY_ID } from './shared/furniture';
-import {pubSeated} from './shared/pubService129';
-import {coffeehouseSeated} from './shared/coffeehouseService136';
+import {pubSeated,pubPresentGuests,pubFriendTopics,pubExtendDenial} from './shared/pubService129';
+import {coffeehouseSeated,coffeehousePresent} from './shared/coffeehouseService136';
 import { PLACES, stationById, cafeSeatAt, type PlaceId } from './shared/locations';
 import { formatRub } from './shared/economy';
 import {deliveryWasAccepted} from './core/deliveryAck';
@@ -101,7 +101,9 @@ import './phone-launcher.css';
 import './contact-phone.css';
 import {readyLifeStoryNews,newLifeStoryNews} from './shared/lifeStoryBook138';
 import {unreadContacts,incomingContent} from './shared/contactInbox125';
-import {contactProfile} from './shared/closeContacts125';
+import {contactProfile,type CloseContactId} from './shared/closeContacts125';
+import {createContactPhone} from './contactPhoneUI';
+import {COFFEEHOUSE_TOPICS} from './shared/coffeehouseTopics136';
 import './mobile-ui-readability.css';
 import './premium-entry-icons.css';
 import './needs-117.css';
@@ -1066,6 +1068,7 @@ function render(reset = false): void {
   if(sick)needsToggleEl.setAttribute('aria-label','Потребности · недомогание');
   // syncHousehold already applies the authoritative scene clock above.
   phone.refresh();
+  refreshFriendMenu();
   skillsPanel.refresh();
   computer.refresh();
   furnishing.refresh();
@@ -1393,6 +1396,7 @@ const net = new LiveConnection({
       const storyIncoming=active?newLifeStoryNews(state??undefined,household,active):[];
       if(state&&active){const current=new Set(readyLifeStoryNews(household,active).map(n=>n.key));for(const n of readyLifeStoryNews(state,active))if(!current.has(n.key))notifications.resolve(n.key);const unreadIds=new Set(unreadContacts(household,active).map(e=>e.id));for(const e of unreadContacts(state,active))if(!unreadIds.has(e.id))notifications.resolve('contact-incoming:'+e.id);}
       const workIncoming=active?unreadWorkMessages(household,active).filter(m=>m.id>=(state?workMailbox(state,active!).nextId:1)):[];
+      if(state&&active&&(incoming.length||contactIncoming.some(e=>e.channel==='sms')||storyIncoming.length||workIncoming.some(m=>m.channel==='sms')))gameAudio.playMessageSound();
       state = household;
       if(active&&household.world.places[active]!=='home')closeCatPlay();
       render();
@@ -1724,6 +1728,54 @@ function showActionMenu(title: string): void {
   actionsEl.replaceChildren(header);
   actionsEl.hidden = false;
   actionsEl.scrollTop = 0;
+}
+
+
+type FriendMenu={id:CloseContactId;role:CharacterId;place:PlaceId;root:HTMLElement;ui?:ReturnType<typeof createContactPhone>;key:string};
+let friendMenu:FriendMenu|undefined;
+function openFriendActions(id:CloseContactId){
+ if(!state||!active||!world)return;
+ phone.close();locationUI.close();locationUI.cancelRoute();showActionMenu(contactProfile(id).name+' · лично');
+ const root=document.createElement('section');root.className='friend-world-menu';root.dataset.friendWorld=id;actionsEl.append(root);
+ const m:FriendMenu={id,role:active,place:state.world.places[active],root,key:''};friendMenu=m;
+ const venueGuest=m.place==='pub'?state.pub?.guests?.some(g=>g.contact===id):m.place==='coffeehouse'?state.coffeehouse?.guests.some(g=>g.contact===id):false;
+ if(!venueGuest){
+  m.ui=createContactPhone(root,c=>{const ok=net.familyMessage(c);if(ok&&['guest_beauty','guest_greet','town_walk','town_chat','guest_kitchen','cook','act','console_play'].includes(c.type))actionsEl.hidden=true;return ok;},station=>{if(net.perform(station==='sofa'?'sofaRest':station==='yardTable'?'yardLounge':'pergolaRest'))actionsEl.hidden=true;},station=>{if(state&&active&&net.world({type:'approach',place:state.world.places[active],station}))actionsEl.hidden=true;},true);
+  m.ui.render(state,active);m.ui.select(id,'visit');
+ }else refreshFriendMenu();
+}
+function refreshFriendMenu(){
+ const m=friendMenu;if(!m)return;
+ if(actionsEl.hidden||!m.root.isConnected||!state||active!==m.role||state.world.places[m.role]!==m.place){friendMenu=undefined;return;}
+ const s=state,r=m.role,id=m.id;
+ if(m.ui){const scroll=actionsEl.scrollTop;m.ui.render(s,r);actionsEl.scrollTop=scroll;return;}
+ const pub=m.place==='pub',guest=pub?s.pub?.guests?.find(g=>g.contact===id):s.coffeehouse?.guests.find(g=>g.contact===id);
+ const seat=pub?pubSeated(s,r):coffeehouseSeated(s,r);
+ const at=gameMinutes(s.clock),present=!!guest&&!!seat&&guest.table===seat.table&&(pub?pubPresentGuests(s,seat.table as import('./shared/pub129').PubTableId):coffeehousePresent(s,seat.table as import('./shared/coffeehouseLayout136').CoffeehouseTableId)).some(g=>g.contact===id);
+ const last=pub?(s.pub?.talks??[]).filter(t=>t.table===seat?.table&&t.replies.some(reply=>reply.contact===id)).at(-1):s.coffeehouse?.lastTalk?.table===seat?.table&&s.coffeehouse?.lastTalk?.replies.some(reply=>reply.contact===id)?s.coffeehouse.lastTalk:undefined;
+ const nextKey=JSON.stringify([guest,seat?.table,present,last,s.world.sequence[r],Math.floor(at/2),s.money,s.contactMailbox?.lifeStories]);
+ if(m.key===nextKey)return;m.key=nextKey;
+ const root=m.root,scroll=actionsEl.scrollTop,open=new Set([...root.querySelectorAll<HTMLDetailsElement>('details[open]')].map(d=>d.dataset.section));root.replaceChildren();
+ const text=(tag:'p'|'strong'|'small',label:string)=>{const n=document.createElement(tag);n.textContent=label;return n;};
+ const btn=(target:HTMLElement,label:string,fn:()=>void,disabled=false)=>{const b=document.createElement('button');b.type='button';b.className='action-button';b.textContent=label;b.disabled=disabled;b.onclick=fn;target.append(b);return b;};
+ const fold=(key:string,label:string)=>{const d=document.createElement('details');d.className='contact-reply-card';d.dataset.section=key;d.open=open.has(key);const summary=document.createElement('summary');summary.textContent=label;d.append(summary);root.append(d);return d;};
+ if(!guest||guest.leaving){root.append(text('p','Друг уже уходит.'));return;}
+ if(!present){root.append(text('p',at<guest.arriveAt?'Друг ещё идёт к столику.':'Сядь за столик рядом с другом.'));const station=stationById(m.place,guest.table);if(station)btn(root,'К столику',()=>{actionsEl.hidden=true;locationUI.visit(station);});return;}
+ root.append(text('small','За одним столом · '+contactProfile(id).name));
+ const sendTopic=(topic:string)=>net.world({type:pub?'pub_talk':'coffeehouse_talk',topic,contact:id,sequence:s.world.sequence[r]});
+ const personal=fold('personal','💬 Поговорить с '+contactProfile(id).name);
+ for(const topic of pubFriendTopics(id)){const b=btn(personal,topic.question,()=>{sendTopic(topic.id);});b.dataset.friendTopic=topic.id;}
+ if(!pub){const coffee=fold('coffee','☕ Разговор за кофе');for(const topic of COFFEEHOUSE_TOPICS){const b=btn(coffee,topic.question,()=>{sendTopic(topic.id);});b.dataset.friendTopic=topic.id;}}
+ if(last){const reply=document.createElement('section');reply.className='contact-reply-card';reply.dataset.friendReply='';reply.append(text('strong',last.question));for(const line of last.replies.filter(x=>x.contact===id))reply.append(text('p',contactProfile(id).name+': '+line.text));root.append(reply);}
+ if(guest.host===r){
+  const extend=btn(root,'Остаться ещё на 30 мин',()=>{net.world({type:pub?'pub_extend':'coffeehouse_extend',contact:id,sequence:s.world.sequence[r]});},pub&&!!pubExtendDenial(s,r,id));extend.dataset.friendExtend='';
+  const hasOrder=!!guest.order||'snack' in guest&&!!guest.snack;
+  btn(root,'Угостить друга',()=>{actionsEl.hidden=true;locationUI.openFriendOrder(id,guest.table);},hasOrder).dataset.friendTreat='';
+  btn(root,'Завершить встречу',()=>{if(net.world({type:pub?'pub_dismiss':'coffeehouse_dismiss',contact:id,sequence:s.world.sequence[r]}))actionsEl.hidden=true;},hasOrder).dataset.friendDismiss='';
+ }
+ btn(root,'Общение всей компанией и меню столика',()=>{const station=stationById(m.place,guest.table);if(station){actionsEl.hidden=true;locationUI.visit(station);}});
+ if(readyLifeStoryNews(s,r).some(n=>n.contact===id))btn(root,'Новости друга · обсудить лично',()=>{m.ui=createContactPhone(root,c=>net.familyMessage(c),()=>{},undefined,true);m.ui.render(s,r);m.ui.select(id,'visit');});
+ actionsEl.scrollTop=scroll;
 }
 
 function appendWorkDrinkShortcut(target:CharacterId):void{
@@ -2423,7 +2475,7 @@ async function initializeWorld(app: HTMLDivElement): Promise<void> {
       diagnostics.frame(now,calls,triangles,scope);
       finishSceneTransition(scope,calls);
     }, {
-      townContact(id){phone.openGuest(id);},
+      townContact(id){openFriendActions(id);},
       onActivityFocus(focused) { app.classList.toggle('activity-focused', focused); },
       station(id) {
         if (!active) return;
