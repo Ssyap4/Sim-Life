@@ -133,7 +133,7 @@ const objects: readonly SocialActivity[] = [
   {id:'petFeed',title:'Наполнить миску вместе',group:'care',lines:['Проверим миску и насыплем корм, если она пустая?'],replies:['Посмотрю, есть ли место в миске.','Я побуду рядом, пока ты насыплешь корм.'],motion:'feed',seconds:6,object:'petFeed',memorable:true},
   {id:'petPet',title:'Уделить питомцу внимание',group:'care',lines:['Подойдём тихо? Пусть питомец сам решит, сколько внимания ему нужно.'],replies:['Я буду рядом и поглажу после тебя.','Можно немного понаблюдать, а потом подойти.'],motion:'pet',seconds:8,object:'petPet',memorable:true},
   {id:'petBrush',title:'Расчесать питомца вместе',group:'home',lines:['Подержишь внимание питомца, пока я возьму щётку?'],replies:['Да, побуду рядом с другой стороны.','Хорошо, поможем ему привыкнуть к щётке.'],motion:'pet',seconds:10,object:'petBrush',memorable:true},
-  {id:'gardenWalk',title:'Прогуляться по садовой аллее',group:'fun',lines:['Пройдём по дорожкам вокруг дома до перголы?'],replies:['Давай прогуляемся.','С удовольствием.'],motion:'stroll',seconds:32,object:'walk',memorable:true},
+  {id:'gardenWalk',title:'Прогуляться по садовой аллее',group:'fun',lines:['Пройдём по дорожкам вокруг дома до тихого садового уголка?'],replies:['Давай прогуляемся.','С удовольствием.'],motion:'stroll',seconds:32,object:'walk',memorable:true},
   {id:'walk',title:'Прогуляться вместе',group:'fun',lines:['Пройдёмся вместе? Выберем такой темп, чтобы было удобно обоим.'],replies:['Давай пройдём по дорожке.','Хочу немного свежего воздуха.'],motion:'stroll',seconds:22,object:'walk',memorable:true},
   {id:'parkSwing',title:'Отдохнуть на качелях вдвоём',group:'fun',lines:['Покачаемся вместе?'],replies:['Давай!','Хорошая идея.'],motion:'sitTalk',seconds:24,object:'parkSwing',memorable:true},
   {id:'parkBadminton',title:'Играть в бадминтон вдвоём',group:'fun',lines:['Поиграем с воланчиком?'],replies:['Хорошо, начинай.','Давай, посмотрим кто выиграет.'],motion:'badminton',seconds:BADMINTON_SECONDS,object:'parkBadminton',memorable:true},
@@ -175,6 +175,8 @@ const objects: readonly SocialActivity[] = [
   {id:'yardTea',title:'Попить чай во дворе',group:'home',lines:['Возьмём чай и посидим на свежем воздухе?'],replies:['Хорошая идея.','Давай выйдем.'],motion:'teaTogether',seconds:40,object:'yardTea',resource:'shared-tea',memorable:true},
   {id:'coffeeTogether',title:'Выпить кофе вместе за столом',group:'home',lines:['Приготовим кофе и посидим за столом?'],replies:['Давай.','С удовольствием.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardCoffee',title:'Выпить кофе вместе на веранде',group:'home',lines:['Давай выпьем кофе за столиком на свежем воздухе и поболтаем?'],replies:['Давай, с удовольствием.','Отличная идея.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
+  {id:'pergolaTea144',title:'Выпить чай вдвоём в перголе',group:'home',lines:['Заварим чай и устроимся под перголой?'],replies:['Давай.','Хочу посидеть рядом.'],motion:'teaTogether',seconds:45,object:'yardTea',resource:'shared-tea',memorable:true},
+  {id:'pergolaCoffee144',title:'Выпить кофе вдвоём в перголе',group:'home',lines:['Возьмём кофе и посидим в саду?'],replies:['С удовольствием.','Давай выпьем по чашке.'],motion:'teaTogether',seconds:45,object:'yardCoffee',resource:'kitchen',memorable:true},
   {id:'yardHookah',title:'Посидеть с кальяном вдвоём',group:'fun',lines:['Посидим вместе на террасе?'],replies:['Давай.','Хорошо.'],motion:'yardHookah',seconds:45,object:'yardHookah'},
   {id:'pergolaTogether',title:'Отдохнуть вдвоём в перголе',group:'fun',lines:['Пойдём в наш тихий уголок сада?','Давай немного посидим вместе на свежем воздухе.'],replies:['Давай, с удовольствием.','Хочется немного тишины.'],motion:'sitTalk',seconds:45,object:'pergolaTogether'},
   {id:'yardRest',title:'Посидеть вместе во дворе',group:'fun',lines:['Давай немного отдохнём за столиком во дворе.'],replies:['Давай.','Хочется немного тишины.'],motion:'sitTalk',seconds:35,object:'yardRest'},
@@ -452,7 +454,7 @@ export function socialRestriction(a:SocialActivity,state:GameState,from:Characte
   const gift=familyGift(a.id);
   if(gift){const last=state.relationship.lastGiftAt?.[from];if(individual||place!=='home')return 'Подарок можно вручить вдвоём дома';if(last!==undefined&&gameMinutes(state.clock)-last<1440)return 'Следующий подарок можно вручить через игровые сутки';if(!isGift(a.id)||giftCount(state,a.id)<1)return 'Сначала купи подарок в супермаркете или закажи его через телефон → Доставка → Подарки';}
   const name=a.object;
-  if(name==='pergolaTogether'&&(individual||place!=='home'))return 'Для отдыха в перголе нужно согласие второго игрока дома';
+  if((name==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144')&&(individual||place!=='home'))return 'Для отдыха в перголе нужно согласие второго игрока дома';
   if(name==='lakeGather')return !individual&&[from,to].every(r=>lakeAccess(state,r)&&state.world.lake?.[r]?.basket)?undefined:'Обоим нужны действующие билеты и корзинки';
   if(name==='seaActivity'){
     const pair=seaPair(a.id);

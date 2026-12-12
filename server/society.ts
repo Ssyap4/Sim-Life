@@ -143,7 +143,7 @@ function twoSpots(state:GameState,place:PlaceId,origins:Record<CharacterId,Point
 
 function walkStops(place:PlaceId,role:CharacterId,garden=false) {
   const lane=role==='vlad'?-.47:.47;
-  if(garden)return [{x:19.1+lane,z:8.25},{x:19.1+lane,z:-10.25-lane},{x:11,z:-10.25-lane},{x:3.15,z:-10.25-lane}];
+  if(garden)return [{x:19.1+lane,z:8.25},{x:19.1+lane,z:-10.25-lane},{x:11,z:-10.25-lane},{x:3.15,z:-10.25-lane},{x:0,z:-10.25-lane}];
   return place==='park'?
     [{x:-2.75+lane,z:3.0},{x:-2.75+lane,z:-2.5},{x:-2.75+lane,z:3.1},{x:2.1+lane,z:3.25}]:
     [{x:.48+lane,z:6.25},{x:.48+lane,z:11.13},{x:.48+lane,z:6.8},{x:.48+lane,z:10.72}];
@@ -328,7 +328,7 @@ export function pairScenes(state:GameState,from:CharacterId,command:SocialIntent
   };
   const origins=state.characters;
   const seated:HomeSeat|undefined=
-    a.object==='pergolaTogether'?'pergola':
+    (a.object==='pergolaTogether'||a.id==='pergolaTea144'||a.id==='pergolaCoffee144')?'pergola':
     ['tv','film','youtube','lesson','sofa','console'].includes(a.object??'')?'sofa':
     a.object==='eat'||a.object==='bring'?isGrillRecipe(p as RecipeId)?'yardTable':'table':
     (a.id==='coffeeTogether'||['takeout','read','table','teaTogether'].includes(a.object??''))?'table':['yardTea','yardRest','yardCoffee','yardHookah'].includes(a.object??'')?'yardTable':undefined;

@@ -267,3 +267,5 @@ Owner approved table settings, yard leisure and everyday animations. Initial per
 Stage 144 second candidate: initial CI 49008061140 TS pass, one obsolete route duration test fixed. Legacy visit migration and first multi-dish table visuals implemented, synthetic disk and real browser checks added. See 144 stage notes. Main/live untouched, visual review pending.
 
 Stage 144 third candidate: 80/80 prior focused tests passed and actual home/pergola images reviewed. Fixed shared plate upper geometry, added place settings and quiet seated variation, refreshed outdated guest phone QA selectors. Latest cloud verification pending. See docs/stages/144-home-life.md. Main/live untouched.
+
+Stage 144 fourth candidate: owner approved front pergola position and requested old path repurpose. Rear quiet nook, garden stroll destination, pergola tea/coffee added; previous 101/101 tests passed, QA dataset typo fixed. New visual/route checks pending. See docs/stages/144-home-life.md. No live changes.

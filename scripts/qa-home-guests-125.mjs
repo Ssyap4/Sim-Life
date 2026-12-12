@@ -50,11 +50,11 @@ try{
  };
  const view=async name=>{await page.evaluate(name=>document.querySelector('#game-canvas').dataset.wallView=name,name);await page.waitForTimeout(900);await cleanShot(name);};
  await shot('01-mobile-default');await page.setViewportSize({width:900,height:700});
- for(const name of ['perimeter-wide','home-dining','living','home-pergola','home-pergola-seat','home-veranda'])await view(name);
+ for(const name of ['perimeter-wide','home-dining','living','home-pergola','home-pergola-seat','home-veranda','home-rear-nook'])await view(name);
  await view('home-dining');
  const spread=await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.tableSpreadQA||'[]'));
  assert.deepEqual(spread.map(x=>x.item),['omelette','toast','salad']);
- assert.equal(await page.locator('#game-canvas').getAttribute('data-table-settings-qa'),'4');
+ assert.equal(await page.locator('#game-canvas').evaluate(el=>el.dataset.tableSettingsQA),'4');
  await cleanShot('144-table-three-real-dishes');
  await page.evaluate(()=>delete document.querySelector('#game-canvas').dataset.wallView);await page.setViewportSize({width:390,height:844});
  send({type:'social_propose',action,item});

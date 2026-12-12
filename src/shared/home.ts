@@ -160,11 +160,16 @@ export const DINING_TOP = .86;
 // Front reserve lawn, west of both car bays, visible from the default camera.
 export const HOME_PERGOLA={x:9.2,z:12.6,width:4.8,depth:3.5} as const;
 export const HOME_PERGOLA_ENTRY={x:5.1,z:HOME_PERGOLA.z};
+// A small garden pocket at the old pergola, outside the through-walking lane.
+export const HOME_REAR_NOOK={x:0,z:-12.25,width:1.9,depth:.64} as const;
+export const HOME_REAR_NOOK_FLOWERS=[{x:-1.85,z:-11.95,width:.78,depth:.66},{x:1.85,z:-11.95,width:.78,depth:.66}] as const;
+export const HOME_REAR_NOOK_APPROACH={x:0,z:-10.25};
 // Garden walk uses the free eastern strip, outside car bays and greenhouse.
 export const HOME_GARDEN_PATHS:readonly FloorRect[]=[
  {minX:18.35,maxX:19.85,minZ:-11,maxZ:9.03},
  {minX:2.4,maxX:19.85,minZ:-11,maxZ:-9.5},
  {minX:-10.8,maxX:2.4,minZ:-11,maxZ:-9.5},
+ {minX:-1.30,maxX:1.30,minZ:-12.76,maxZ:-11},
  {minX:1.42,maxX:HOME_PERGOLA.x-HOME_PERGOLA.width/2,minZ:HOME_PERGOLA.z-.65,maxZ:HOME_PERGOLA.z+.65},
 ];
 export const HOME_REAR_BEDS=[{x:-4.7,z:-8.65,width:2.2,depth:.82},{x:4.7,z:-8.65,width:2.2,depth:.82},{x:9.2,z:-8.65,width:2.2,depth:.82}] as const;
@@ -249,6 +254,8 @@ export const HOME_PERGOLA_OBSTACLES=[
 ];
 export const HOME_STRUCTURE_OBSTACLES = [
   ...HOME_PERGOLA_OBSTACLES,
+  homeFootprint(HOME_REAR_NOOK,-1.19,1.19,-.56,.56),
+  ...HOME_REAR_NOOK_FLOWERS.map(p=>homeFootprint(p,-p.width/2-.26,p.width/2+.26,-p.depth/2-.26,p.depth/2+.26)),
   ...HOME_REAR_BEDS.map(p=>homeFootprint(p,-p.width/2-.26,p.width/2+.26,-p.depth/2-.26,p.depth/2+.26)),
   ...HOME_WALLS.map(wall => ({
     minX: wall.minX - ACTOR_CLEARANCE, maxX: wall.maxX + ACTOR_CLEARANCE,

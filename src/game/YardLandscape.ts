@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {HOUSE,HOUSE_WING,HOME_FLOOR,HOME_YARD,HOUSE_ENTRY,HOME_VERANDA,HOME_PERGOLA,HOME_GARDEN_PATHS,HOME_REAR_BEDS} from '../shared/home';
+import {HOUSE,HOUSE_WING,HOME_FLOOR,HOME_YARD,HOUSE_ENTRY,HOME_VERANDA,HOME_PERGOLA,HOME_GARDEN_PATHS,HOME_REAR_BEDS,HOME_REAR_NOOK_FLOWERS} from '../shared/home';
 import {paintedMap} from './ArtKit';
 import {landscapeRandom} from './LandscapePlants';
 import {seasonalMaterial} from './SeasonalPalette';
@@ -22,7 +22,7 @@ export const YARD_PAVING:readonly Rect[]=[
 ];
 const planter=rect(HOME_YARD.planter.x,HOME_YARD.planter.z,.68,3.9);
 const contains=(r:Rect,x:number,z:number,pad=0)=>x>=r.minX-pad&&x<=r.maxX+pad&&z>=r.minZ-pad&&z<=r.maxZ+pad;
-export const lawnAt=(x:number,z:number)=>contains(YARD_SURFACE,x,z)&&![house,LOUNGE_DECK,rect(HOME_PERGOLA.x,HOME_PERGOLA.z,HOME_PERGOLA.width,HOME_PERGOLA.depth),planter,...HOME_REAR_BEDS.map(p=>rect(p.x,p.z,p.width,p.depth)),...YARD_PAVING].some(r=>contains(r,x,z,.13));
+export const lawnAt=(x:number,z:number)=>contains(YARD_SURFACE,x,z)&&![house,LOUNGE_DECK,rect(HOME_PERGOLA.x,HOME_PERGOLA.z,HOME_PERGOLA.width,HOME_PERGOLA.depth),planter,...[...HOME_REAR_BEDS,...HOME_REAR_NOOK_FLOWERS].map(p=>rect(p.x,p.z,p.width,p.depth)),...YARD_PAVING].some(r=>contains(r,x,z,.13));
 /** Split rectangular union into disjoint quads; shared edges have world-scale UVs. */
 export function pavingCells():Rect[]{
  const xs=[...new Set(YARD_PAVING.flatMap(r=>[r.minX,r.maxX]))].sort((a,b)=>a-b);

@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {freezeLocalTransforms} from './StaticTransforms';
 import { GRILL_RECIPES, type RecipeId } from '../shared/food';
-import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, HOME_VERANDA, HOME_PERGOLA, HOME_REAR_BEDS, furniturePosition } from '../shared/home';
+import { DINING_TOP, HOME_YARD, HOME_FLOOR, HOME_PERIMETER_TREES, HOME_PERIMETER_FENCE_HEIGHT, LOUNGE_HOOKAH_BASE, HOME_VERANDA, HOME_PERGOLA, HOME_REAR_BEDS, HOME_REAR_NOOK, HOME_REAR_NOOK_FLOWERS, furniturePosition } from '../shared/home';
 import { batchRigidParts, colors as C, cube, drum, finish, orb, paintedMap, plane, softCube, type XYZ } from './ArtKit';
 
 import {seasonalMaterial} from './SeasonalPalette';
@@ -415,6 +415,25 @@ export function buildYard(scene: THREE.Scene,volumetricGrass=false) {
   }
   batchRigidParts(rearBeds,true);rearPlants.attach(rearBeds,'Rear garden seasonal flowers');
   rearBeds.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
+  const nook=new THREE.Group();nook.name='Rear garden quiet nook';yard.add(nook);
+  const {x:nx,z:nz}=HOME_REAR_NOOK;
+  // Slatted timber bench, graphite legs and a low planted pair of borders.
+  for(const x of [-.70,.70]){
+    shape(nook,[.08,.46,.53],[nx+x,.23,nz],0x434b48,softCube,false,'metal');
+    shape(nook,[.065,.76,.065],[nx+x,.61,nz-.27],0x434b48,cube,false,'metal');
+    shape(nook,[.075,.07,.46],[nx+x,.72,nz],0x434b48,softCube,false,'metal');
+  }
+  for(let i=0;i<5;i++)shape(nook,[1.90,.055,.098],[nx,.465,nz-.224+i*.112],0xa87e54,softCube,false,'wood');
+  for(let i=0;i<4;i++)shape(nook,[1.90,.085,.055],[nx,.65+i*.105,nz-.305],0xa87e54,softCube,false,'wood');
+  const nookPlants=new PlantBatch();
+  for(const [i,p] of HOME_REAR_NOOK_FLOWERS.entries()){
+    shape(nook,[p.width,.19,p.depth],[p.x,.095,p.z],0x9d8b72,softCube,false,'ceramic');
+    shape(nook,[p.width-.09,.026,p.depth-.09],[p.x,.194,p.z],0x66503c,cube,false,'wood');
+    growShrub(nookPlants,p.x,.21,p.z,.46,.34,.45,i,4141+i);
+    growFlowers(nookPlants,p.x,.22,p.z,.62,.48,i,10,4181+i);
+  }
+  batchRigidParts(nook,true);nookPlants.attach(nook,'Rear nook seasonal blooms');
+  nook.traverse(o=>{o.raycast=()=>{};o.castShadow=false;});
   const gardenPlants=garden(yard);
   fence(yard);
   gardenLampFixtures(yard);

@@ -52,7 +52,7 @@ test('rear garden paths join the pergola and leave the perimeter and flowers cle
  const scene=new THREE.Scene();buildYard(scene);const beds=scene.getObjectByName('Rear garden flower borders');assert.ok(beds);
  let meshes=0;beds.traverse(o=>{if(o instanceof THREE.Mesh)meshes++;assert.equal(o.castShadow,false);assert.ok(!(o instanceof THREE.Light));});assert.ok(meshes<=4);
 });
-test('garden stroll follows both lanes from the eastern path to the pergola',()=>{
+test('garden stroll follows both lanes from the eastern path to the rear quiet nook',()=>{
  for(const installed of [false,true]){
   const s=initialState();if(s.garden)s.garden.installed=installed;
   const scenes=pairScenes(s,'vlad',{type:'together',action:'gardenWalk'});assert.ok(scenes);
@@ -63,7 +63,7 @@ test('garden stroll follows both lanes from the eastern path to the pergola',()=
    let distance=0;
    for(const q of h.pair!.stroll!){assert.ok(segmentIsClear(p,q,obs,HOME_FLOOR));distance+=Math.hypot(q.x-p.x,q.z-p.z);p=q;}
    assert.ok(distance>30&&distance<50);
-   assert.ok(Math.abs(p.x-3.15)<.02&&Math.abs(p.z+10.25)<.5);
+   assert.ok(Math.abs(p.x)<.02&&Math.abs(p.z+10.25)<.5);
   }
   assert.notDeepEqual(scenes.vlad.pair!.stroll!.at(-1),scenes.alina.pair!.stroll!.at(-1));
  }

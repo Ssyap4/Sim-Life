@@ -131,3 +131,47 @@ test('quiet home relaxation is smooth, varied and bounded without altering world
  }
  assert.notDeepEqual(homeRelaxationFrame144(7,'vlad'),homeRelaxationFrame144(7,'alina'));
 });
+
+import {HOME_REAR_NOOK,HOME_REAR_NOOK_FLOWERS,HOME_REAR_NOOK_APPROACH,homeSeat} from '../../src/shared/home';
+import {pairScenes,completeTogether} from '../society';
+import {SOCIAL_BY_ID,activityItems,socialRestriction} from '../../src/shared/socialLife';
+import {buildYard} from '../../src/game/YardArt';
+import {lawnAt} from '../../src/game/YardLandscape';
+
+test('rear quiet nook leaves both existing garden lanes open and contains no new lights',()=>{
+ const scene=new THREE.Scene();buildYard(scene);const nook=scene.getObjectByName('Rear garden quiet nook');assert.ok(nook);
+ let meshes=0;nook.traverse(o=>{assert.ok(!(o instanceof THREE.Light));if(o instanceof THREE.Mesh)meshes++;});assert.ok(meshes<=8);
+ assert.equal(lawnAt(0,-11.5),false);
+ for(const installed of [false,true]){
+  const s=initialState(),obs=placeObstacles('home',s.furnishing,undefined,installed);
+  assert.equal(pointIsClear(HOME_REAR_NOOK,obs,HOME_FLOOR),false);
+  for(const p of HOME_REAR_NOOK_FLOWERS)assert.equal(pointIsClear(p,obs,HOME_FLOOR),false);
+  for(const lane of [-.47,.47]){
+   const a={x:3.15,z:-10.25+lane},b={x:-3.15,z:-10.25+lane};
+   assert.ok(segmentIsClear(a,b,obs,HOME_FLOOR));assert.ok(planWalk(a,HOME_REAR_NOOK_APPROACH,obs,HOME_FLOOR));
+  }
+ }
+});
+
+test('pergola tea and coffee use the new seats and actual household ingredients',()=>{
+ const s=initialState();s.pantry.tea=2;s.pantry.coffeeNescafeGold=2;
+ for(const role of ['vlad','alina'] as const)s.characters[role].energy=50;
+ const tea={type:'together' as const,action:'pergolaTea144'};
+ const scenes=pairScenes(s,'vlad',tea);assert.ok(scenes);
+ for(const role of ['vlad','alina'] as const){
+  assert.equal(scenes[role].pair?.seat,'pergola');
+  assert.deepEqual(scenes[role].route.path.at(-1),homeSeat('pergola',role).approach);
+ }
+ const done=completeTogether(s,'vlad',tea,['vlad','alina'],0,scenes);assert.ok(done.ok);
+ assert.equal(done.state.pantry.tea,0);assert.equal(s.pantry.tea,2);
+ assert.equal(done.state.dirtyDishes.yardTable,s.dirtyDishes.yardTable+2);
+ assert.ok(socialRestriction(SOCIAL_BY_ID.get(tea.action)!,done.state,'vlad'));
+ const coffeeAction=SOCIAL_BY_ID.get('pergolaCoffee144')!;
+ const opts=activityItems(coffeeAction,s,'vlad');assert.ok(opts.length);
+ const coffee={type:'together' as const,action:coffeeAction.id,item:opts[0].id};
+ const coffeeScenes=pairScenes(s,'vlad',coffee);assert.ok(coffeeScenes);
+ assert.equal(coffeeScenes.vlad.pair?.seat,'pergola');
+ const result=completeTogether(s,'vlad',coffee,['vlad','alina'],0,coffeeScenes);assert.ok(result.ok);
+ assert.equal(result.state.pantry.coffeeNescafeGold,0);
+ assert.equal(result.state.money,s.money);
+});
