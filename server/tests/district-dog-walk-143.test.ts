@@ -228,6 +228,14 @@ test('both WebSocket clients receive one active walk, respect pause and recover 
     await vlad.take('error');
     const tick=await vlad.take('district_dog_clock',p=>p.elapsed>500);
     await alina.take('district_dog_clock',p=>p.id===tick.id&&p.elapsed===tick.elapsed);
+    // The other resident is free to prepare their own leash. This must not
+    // change the running walk, its selected product or elapsed time.
+    alina.send({type:'district_dog_select',leash:'hunter-premium'});
+    const selected=await vlad.take('snapshot',p=>p.state.world.dogWalkInventory?.selected.alina==='hunter-premium');
+    assert.equal(selected.state.world.districtDogWalk?.id,walk.id);
+    assert.equal(selected.state.world.districtDogWalk?.leash,walk.leash);
+    assert.ok(selected.state.world.districtDogWalk!.elapsed>=tick.elapsed);
+    await vlad.take('district_dog_clock',p=>p.id===walk.id&&p.elapsed>=tick.elapsed);
     vlad.send({type:'pause_toggle'});
     await alina.take('time_status',p=>!!p.status.pauseRequestedBy);
     alina.send({type:'pause_reply',accept:true});

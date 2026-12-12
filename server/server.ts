@@ -1883,12 +1883,19 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         if(reason){packet(socket,{type:'error',reason});return;}
         next.revision++;
         try{files.save(next);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить прогулку'});return;}
+        const priorWalk=state.world.districtDogWalk;
+        const nextWalk=next.world.districtDogWalk;
+        const planChanged=priorWalk?.id!==nextWalk?.id||priorWalk?.returning!==nextWalk?.returning;
         state=next;
-        lastDistrictWalkTick=pauseTimers.now();
-        dogWalkObstacleSince=0;nextDogWalkDetour=0;
+        // Buying/choosing gear for the other resident must not restart an
+        // active walk's clock or incorrectly unfreeze a blocked passage.
+        if(planChanged){
+          lastDistrictWalkTick=pauseTimers.now();
+          dogWalkObstacleSince=0;nextDogWalkDetour=0;dogWalkWasBlocked=false;
+        }
         stationMenuOpen.delete(role);
         all({type:'snapshot',state});
-        syncDistrictWalk(true);
+        syncDistrictWalk(!dogWalkWasBlocked);
         return;
       }
       if(state.world.districtDogWalk?.owner===role&&
