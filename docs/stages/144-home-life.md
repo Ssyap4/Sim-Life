@@ -50,3 +50,6 @@ Downloaded and inspected actual 425b1e3d artifacts. Greenhouse/bed phone/dinner 
 
 ## Seventeenth candidate — legacy moving-guest recovery
 bb2caa62 typecheck passed; 131/132 focused tests. New legacy walking/departing regression exposed an unreachable nearest clear point in the changed yard; prior visual jobs were skipped. Recovery now first attempts the exact saved position and nearest clear point; if unreachable, selects the nearest reachable clear old route waypoint or existing yard entrance, preserving visit state and validating the new route. This fallback is only for legacy moving guests; no inventory or bond changes. Existing regression kept intact. New focused and visual verification pending.
+
+## Eighteenth candidate — bedside contact measurement
+281f60c4: all 132 tests passed, TypeScript and build passed; greenhouse and dinner real browser passed. Downloaded actual corrected dinner screenshot: both guests' separate servings visible on tabletop. Bed phone browser timed out on the stricter body-height check although server finished the activity. Added dedicated mattress-anchored awake rest visual state, measured body/pitch/phone positions against the actual bedPose, and detailed failure telemetry. Only the test fixture has extended activity duration, not gameplay. No release. Latest bedside screenshot and all new checks still pending.

@@ -4,6 +4,7 @@ import {tmpdir} from 'node:os';
 import {join,resolve} from 'node:path';
 import assert from 'node:assert/strict';
 import {initialState,points} from '../src/shared/protocol.ts';
+import {bedPose} from '../src/shared/bedSleep.ts';
 import {openServerFiles} from '../server/storage.ts';
 import {startServer} from '../server/server.ts';
 const out='/tmp/simourhome-144-bed-phone',dir=mkdtempSync(join(tmpdir(),'bed-phone-144-'));mkdirSync(out,{recursive:true});
@@ -11,7 +12,7 @@ let server,browser,page;const errors=[];
 try{
  const s=initialState();s.clock.minute=750;s.autonomy={vlad:'off',alina:'off'};Object.assign(s.characters.vlad,points.bed,{pose:'idle',fun:25,energy:65});
  const files=openServerFiles(dir);files.save(s);
- server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,lifeClock:{now:()=>0,tickMs:600000}});
+ server=await startServer({port:0,host:'127.0.0.1',dataDir:dir,distDir:resolve('dist'),testNoCodes:true,taskTimeScale:1.5,lifeClock:{now:()=>0,tickMs:600000}});
  browser=await chromium.launch({headless:true,args:['--enable-webgl','--enable-unsafe-swiftshader','--use-gl=angle','--use-angle=swiftshader','--disable-dev-shm-usage']});
  page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true});page.on('pageerror',e=>errors.push(e.message));
  await page.addInitScript(()=>{const Native=window.WebSocket;window.__qaPackets=[];window.WebSocket=class extends Native{constructor(...a){super(...a);if(this.url.includes('/sync')){window.__qaSocket=this;this.addEventListener('message',e=>{try{window.__qaPackets.push(JSON.parse(e.data));}catch{}});}}};});
@@ -21,12 +22,15 @@ try{
  const shot=async n=>{const hide=await page.addStyleTag({content:'#game-canvas ~ * {visibility:hidden!important}'});try{await page.screenshot({path:join(out,n+'.jpg'),type:'jpeg',quality:90});console.log('CAPTURE',n);}finally{await hide.evaluate(el=>el.remove());}};
  await page.setViewportSize({width:900,height:700});await page.evaluate(()=>document.querySelector('#game-canvas').dataset.home118View='bedwide');
  await send({type:'act',actionId:'bedPhone144'});
- await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.activity==='bedPhone144'&&a.pose==='idle'&&a.handheld?.phone&&a.body?.[1]>=1.07;},undefined,{timeout:60000});
- await page.waitForTimeout(1400);await shot('phone-on-bed');
+ await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.activity==='bedPhone144'&&a.pose==='idle'&&a.handheld?.phone&&a.bedPhone?.visible;},undefined,{timeout:60000});
+ const expected=bedPose(s,'vlad','starter');
+ await page.waitForFunction(expected=>{const b=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.bedPhone;return b&&Math.abs(b.pitch+Math.PI/2)<.06&&Math.hypot(b.body[0]-expected.x,b.body[2]-expected.z)<.03&&Math.abs(b.body[1]-(expected.y+.045))<.015;},expected,{timeout:20000});
+ const frame=await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.yardQA).actors.vlad.bedPhone);console.log('BED_PHONE_CONTACT',JSON.stringify(frame));
+ assert.ok(frame.phone[1]>frame.body[1]+.13,'phone must be above the reclining body');await shot('phone-on-bed');
  await page.waitForFunction(()=>window.__qaPackets.some(p=>p.type==='task_ended'&&p.role==='vlad'&&p.outcome==='completed'),undefined,{timeout:65000});
  assert.equal(files.load().characters.vlad.pose,'idle');assert.equal(files.load().characters.vlad.sleepingOn,undefined);assert.ok(files.load().characters.vlad.fun>25);
  await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.activity!=='bedPhone144'&&!a?.handheld?.phone;},undefined,{timeout:15000});
  await send({type:'sleep_start',mode:'full'});await page.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad?.pose==='sleep',undefined,{timeout:45000});
  await send({type:'sleep_stop'});await page.waitForFunction(()=>{const a=JSON.parse(document.querySelector('#game-canvas').dataset.yardQA||'{}').actors?.vlad;return a?.pose==='idle'&&typeof a.wakeStretch144==='number';},undefined,{timeout:20000});
  await page.evaluate(()=>document.querySelector('#game-canvas').dataset.home118View='bed');await shot('wake-stretch');assert.deepEqual(errors,[]);console.log('BED_PHONE_AND_WAKE_REAL_CLIENT_OK');
-}catch(e){if(page)await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});throw e;}finally{await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}
+}catch(e){if(page){console.log('BED_PHONE_FAILURE_QA',await page.locator('#game-canvas').evaluate(el=>JSON.parse(el.dataset.yardQA||'{}').actors?.vlad).catch(()=>null));await page.screenshot({path:join(out,'failure.jpg')}).catch(()=>{});}throw e;}finally{await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

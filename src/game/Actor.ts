@@ -89,6 +89,15 @@ export class Actor {
   suspendBathPrivacy(){this.bathPrivacy.set(false);}
   syncBathPrivacy(){const look=this.root.userData.wornLook;const bath=this.activity==='bath'||this.activity==='shower';this.bathPrivacy.set(bath||look==='sea-swim'||look==='sea-vest',bath?'bath':look==='sea-vest'?'vest':'swim');}
   private readonly figureBase = new THREE.Vector3();
+  private bedPhoneAnchor144?:THREE.Vector3;
+  playBedPhone144(anchor:THREE.Vector3,yaw:number){
+    this.setFurniturePose('idle',anchor,yaw);this.snapFurnitureOffset();
+    this.bedPhoneAnchor144=anchor.clone();this.playDomesticActivity('bedPhone144');
+  }
+  bedPhoneQA144(){
+    if(this.activity!=='bedPhone144'||!this.bedPhoneAnchor144)return null;
+    return {anchor:this.bedPhoneAnchor144.toArray(),body:this.figure.getWorldPosition(new THREE.Vector3()).toArray(),pitch:this.figure.rotation.x,head:this.rig.head.getWorldPosition(new THREE.Vector3()).toArray(),phone:this.props.phone.getWorldPosition(new THREE.Vector3()).toArray(),visible:this.props.phone.visible};
+  }
   private catToyGrip?:THREE.Group;
   private catToyLine?:THREE.Line;
   private readonly catToyPalm=new THREE.Vector3();
@@ -831,6 +840,7 @@ export class Actor {
   private homeWorkStyle:import("../shared/jobs").JobId|undefined;
   setHomeWorkStyle(style:import("../shared/jobs").JobId){this.homeWorkStyle=style;}
   setPose(pose: Pose): void {
+    this.bedPhoneAnchor144=undefined;
     this.wakeStretch144=null;
     this.clearGardenWork();
     this.resortRestDrink=false;
@@ -2564,6 +2574,12 @@ export class Actor {
     this.figure.rotation.x = THREE.MathUtils.lerp(this.figure.rotation.x, this.gladPose?.fallen?-1.40:this.activity==='spaMassage'?Math.PI/2:this.activity==='snowAngel'?Math.PI/2:resting||this.activity==='spaSwim' ? -Math.PI / 2 : 0, alpha);
     this.figure.rotation.y = THREE.MathUtils.lerp(this.figure.rotation.y,rest?.roll??0,alpha);
     if(rest)this.figure.position.y+=rest.lift+.004*breath;
+    if(this.activity==='bedPhone144'&&this.bedPhoneAnchor144){
+      // A reclining resident must remain on the authored mattress anchor,
+      // independent of a late route reconciliation or previous crouch offset.
+      this.figure.position.copy(this.root.worldToLocal(this.target.copy(this.bedPhoneAnchor144)));
+      this.figure.position.y+=.045+.004*breath;
+    }
     if(this.activity==='consolePlay'&&this.activePad){
       const pad=this.activePad,shoulderY=(this.leftArm.position.y+this.rightArm.position.y)/2;
       const fight=this.activeConsoleGame==='ufc6',phase=a+(this.id==='alina'?1.1:0);
