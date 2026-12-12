@@ -68,7 +68,9 @@ test('campfire stays seated through coffee, conversation, and independent depart
   assert.equal(state.world.lake!.vlad!.meals!.coffee,1);assert.ok(packets.some(p=>p.type==='resort_rest_drink'&&p.role==='vlad'&&p.remainingMs===180000));
   h.social('alina',sockets.alina,{type:'resort_rest_drink',taskId:a.taskId,drink:'coffee'});assert.equal(state.world.lake!.vlad!.meals!.coffee,0);
   h.social('vlad',sockets.vlad,{type:'social_propose',action:'nearTalk:day'});const offer=[...packets].reverse().find(p=>p.type==='social_pending');assert.ok(offer?.type==='social_pending');
-  h.social('alina',sockets.alina,{type:'social_reply',inviteId:offer.offer.id,choice:0});assert.ok(packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
+  h.social('alina',sockets.alina,{type:'social_reply',inviteId:offer.offer.id,choice:0});
+  const second=[...packets].reverse().find(p=>p.type==='social_pending');assert.ok(second?.type==='social_pending'&&second.offer.coupleRound===2);
+  h.social('vlad',sockets.vlad,{type:'social_reply',inviteId:second.offer.id,choice:0});assert.ok(packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
   advance(179999);assert.equal(state.characters.vlad.energy,40);assert.ok(h.busy('vlad')&&h.busy('alina'));
   advance(1);assert.equal(state.characters.vlad.energy,58);assert.ok(h.busy('vlad')&&h.busy('alina'));
   state.characters.vlad.hunger=10;state.characters.alina.hunger=10;

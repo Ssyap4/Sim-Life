@@ -255,6 +255,8 @@ test('terrace rest persists beyond the reward timer, serves drinks and permits i
     a.send({type:'social_propose',action:'nearTalk:day'});
     const chat=await v.read('social_pending',p=>p.offer.action==='nearTalk:day');
     v.send({type:'social_reply',inviteId:chat.offer.id,choice:0});
+    const second=await a.read('social_pending',p=>p.offer.action==='nearTalk:day'&&p.offer.coupleRound===2);
+    a.send({type:'social_reply',inviteId:second.offer.id,choice:0});
     await v.read('conversation',p=>p.remainingMs>0);
     await v.read('resort_rest_drink',p=>p.role==='vlad'&&p.remainingMs===0);
     await delay(50);

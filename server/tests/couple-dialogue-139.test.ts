@@ -60,7 +60,7 @@ test('all six branches of every topic have two distinct, valid followups',()=>{
   assert.ok(validRelationship({...initialState().relationship,coupleExchangeMemory:{[a.id]:{from:'alina',first:5,last:1,at:0}}}));
   assert.equal(validRelationship({...initialState().relationship,coupleExchangeMemory:{[a.id]:{from:'alina',first:5,last:2,at:0}}}),false);
  }
- assert.equal(coupleFollowup('nearTalk:day',0),undefined);
+ assert.equal(coupleFollowup('nearTalk:quiet',0),undefined);
 });
 
 test('contextual topics require actual completed events and current food rather than invented details',()=>{
@@ -111,8 +111,8 @@ test('twelve existing conversation topics retain IDs and original replies while 
  assert.equal(SOCIAL_BY_ID.get('riddle')!.replies.length,3);
 });
 
-test('six legacy topics have real choice-specific continuations only for nearby conversations',()=>{
- assert.equal(LEGACY_MULTITURN_TOPICS.length,6);
+test('twelve legacy topics have real choice-specific continuations only for nearby conversations',()=>{
+ assert.equal(LEGACY_MULTITURN_TOPICS.length,12);
  for(const id of LEGACY_MULTITURN_TOPICS){
   const a=SOCIAL_BY_ID.get(id)!;assert.equal(a.replies.length,6);
   const all:string[]=[];

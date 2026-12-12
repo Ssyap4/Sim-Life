@@ -44,11 +44,17 @@ function rig(state=fixture()){
  function advance(ms:number){const end=clock+ms;while(true){const next=[...timers.entries()].filter(([,v])=>v.at<=end).sort((a,b)=>a[1].at-b[1].at)[0];if(!next)break;timers.delete(next[0]);clock=next[1].at;next[1].cb();}clock=end;}
  function propose(){s.social('vlad',sockets.vlad,{type:'social_propose',action:'nearTalk:day'});const p=packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1);assert.ok(p);return p.offer.id;}
  function reply(inviteId:number,choice:number|null){s.social('alina',sockets.alina,{type:'social_reply',inviteId,choice});}
- return {s,sockets,packets,advance,propose,reply,state:()=>state,prepares:()=>prepares};
+ function dayReply(inviteId:number,choice:number|null){
+  reply(inviteId,choice);if(choice===null)return;
+  const second=packets.filter((p):p is Extract<ServerPacket,{type:'social_pending'}>=>p.type==='social_pending').at(-1)?.offer;
+  assert.ok(second?.coupleRound===2&&second.id!==inviteId&&second.from==='alina');
+  s.social('vlad',sockets.vlad,{type:'social_reply',inviteId:second.id,choice:0});
+ }
+ return {s,sockets,packets,advance,propose,reply,dayReply,state:()=>state,prepares:()=>prepares};
 }
 test('accepted talk starts independently, awards only on completion, and never changes poses or inventory',()=>{
  const r=rig();try{
-  const before=structuredClone(r.state());r.reply(r.propose(),0);
+  const before=structuredClone(r.state());r.dayReply(r.propose(),0);
   assert.equal(r.prepares(),0);
   assert.ok(r.packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
   assert.ok(!r.packets.some(p=>p.type==='task_started'));
@@ -63,8 +69,8 @@ test('accepted talk starts independently, awards only on completion, and never c
 });
 test('declined or interrupted conversation never earns relationship effects',()=>{
  const r=rig();try{
-  const before=structuredClone(r.state());r.reply(r.propose(),null);r.advance(1000);
-  assert.deepEqual(r.state(),before);r.reply(r.propose(),0);
+  const before=structuredClone(r.state());r.dayReply(r.propose(),null);r.advance(1000);
+  assert.deepEqual(r.state(),before);r.dayReply(r.propose(),0);
   r.state().characters.alina.x=8;r.s.recheckAccess();r.advance(50_000);
   assert.equal(r.state().relationship.recent.length,0);assert.equal(r.state().characters.vlad.social,before.characters.vlad.social);
   assert.ok(r.packets.some(p=>p.type==='conversation'&&p.remainingMs===0));
@@ -78,7 +84,7 @@ test('a real seated home session stays running when a nearby conversation is acc
   const plan=planTask({type:'act',actionId:'sofaRest'});assert.ok(plan);
   const task=r.s.start(['vlad'],{...plan,durationMs:80_000},r.sockets.vlad);
   assert.ok(task);r.advance(5000);assert.ok(r.s.busy('vlad'));
-  const invite=r.propose();r.reply(invite,0);
+  const invite=r.propose();r.dayReply(invite,0);
   assert.ok(r.packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
   assert.ok(r.s.busy('vlad'));assert.equal(r.prepares(),1);
   r.advance(31_000);assert.ok(r.s.busy('vlad'));
@@ -140,7 +146,7 @@ for(const venue of ['coffeehouse','pub'] as const)test(venue+' nearby talk uses 
  const order=(coffee?s.coffeehouse:s.pub)!.seats.vlad!.orders[0];
  s.clock=clockAt(order.readyAt);send('vlad',{type:venue+'_consume',id:order.id});
  const r=rig(s);try{
- const before=structuredClone(r.state());r.reply(r.propose(),0);
+ const before=structuredClone(r.state());r.dayReply(r.propose(),0);
  assert.equal(r.prepares(),0);assert.ok(r.packets.some(p=>p.type==='conversation'&&p.remainingMs>0));
  assert.deepEqual(r.state(),before);r.advance(31000);
  const after=r.state();assert.equal(after.relationship.recent.at(-1)?.action,'nearTalk:day');

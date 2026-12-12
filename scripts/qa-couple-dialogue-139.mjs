@@ -53,6 +53,9 @@ try{
  await v.screenshot({path:join(out,'00-recommended-390.png')});
  await v.setViewportSize({width:320,height:568});
  assert.ok(await menu.evaluate(e=>e.scrollWidth<=e.clientWidth+1));
+ await v.locator('#actions').evaluate(e=>e.scrollTop=0);
+ const visibleTopics=await menu.locator('[data-near-talk]').evaluateAll(els=>els.filter(e=>{const r=e.getBoundingClientRect(),p=e.closest('#actions').getBoundingClientRect();return r.top>=p.top&&r.bottom<=p.bottom+1&&e.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}).length);
+ assert.ok(visibleTopics>=2,'at least two full topics should be visible before scrolling on 320px');
  const topTopic=menu.locator('[data-near-talk]').first();
  await topTopic.scrollIntoViewIfNeeded();
  assert.ok(await topTopic.evaluate(el=>{const r=el.getBoundingClientRect();return el.contains(document.elementFromPoint(r.left+r.width/2,r.top+r.height/2));}),'recommended topic must remain tappable on small screen');

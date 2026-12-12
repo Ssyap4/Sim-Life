@@ -75,6 +75,8 @@ test('independent float ownership, indefinite rest and talking; swimming cannot 
   r.h.social('vlad',r.sockets.vlad,{type:'social_propose',action:'nearTalk:day'});
   const p=[...r.packets].reverse().find(p=>p.type==='social_pending');assert.ok(p?.type==='social_pending');
   r.h.social('alina',r.sockets.alina,{type:'social_reply',inviteId:p.offer.id,choice:0});
+  const second=[...r.packets].reverse().find(p=>p.type==='social_pending');assert.ok(second?.type==='social_pending'&&second.offer.coupleRound===2);
+  r.h.social('vlad',r.sockets.vlad,{type:'social_reply',inviteId:second.offer.id,choice:0});
   r.advance(600000);
   assert.ok(r.state().relationship.recent.some(e=>e.action==='nearTalk:day'));
   assert.ok(r.h.busy('vlad')&&r.h.busy('alina'));r.finish('vlad');assert.ok(!r.h.busy('vlad')&&r.h.busy('alina'));

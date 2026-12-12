@@ -165,7 +165,7 @@ export function showNearbyTalkMenu(root:HTMLElement,state:GameState,role:Charact
       const b=button(id==='recommended'?'✦ '+title:title+' · '+count,()=>{group=id;query='';search.value='';limit=NEARBY_PAGE_SIZE;render();tabs.scrollIntoView({block:'nearest'});});b.dataset.nearGroup=id;b.setAttribute('aria-current',String(!query&&group===id));tabs.append(b);
     }
     const matching=nearbyMatches(topics,state,role,group,query);
-    info.textContent=query?'Найдено: '+matching.length+' · по всем категориям':group==='recommended'?'Подходящие темы сейчас · всего доступно '+topics.length:'Тем в категории: '+matching.length;
+    info.textContent=query?'Найдено: '+matching.length+' · по всем категориям':group==='recommended'?'Подходящие темы · всего '+topics.length:'Тем в категории: '+matching.length;
     list.replaceChildren();pagination.replaceChildren();
     if(!matching.length)list.append(node('p','Подходящих тем пока нет.','social-list-info'));
     for(const topic of matching.slice(0,limit)){

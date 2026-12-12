@@ -42,8 +42,10 @@ try{
    }
    await v.locator('#venue-table-btn').click({timeout:15000});
    const shortcut=v.locator('[data-table-nearby-talk='+venue+']');await shortcut.waitFor({timeout:15000});await shortcut.evaluate(e=>e.click());
+   await v.getByRole('searchbox',{name:'Найти тему разговора'}).fill('Как прошёл день');
    const topic=v.locator('[data-near-talk="nearTalk:day"]');await topic.waitFor({timeout:15000});await v.screenshot({path:join(out,venue+'-nearby-menu.jpg'),type:'jpeg',quality:92});await topic.evaluate(e=>e.click());
    const answer=a.locator('#social-invite [data-social-reply="0"]');await answer.waitFor({timeout:15000});await answer.evaluate(e=>e.click());
+   const continuation=v.locator('#social-invite [data-social-reply="0"]');await v.locator('#social-invite').getByText('Алина отвечает · твой ход',{exact:true}).waitFor();await continuation.tap();
    for(const p of [v,a])await p.waitForFunction(()=>JSON.parse(document.querySelector('#game-canvas').dataset.nearbyConversationQA??'null')?.from==='vlad',undefined,{timeout:15000});
    const now=files.load();assert.deepEqual(now[venue],s[venue]);assert.equal(now.money,s.money);
    const actors=await v.locator('#game-canvas').evaluate(e=>JSON.parse(e.dataset.yardQA).actors);assert.equal(actors.vlad.pose,'sit');assert.equal(actors.alina.pose,'sit');

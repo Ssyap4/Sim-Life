@@ -1814,4 +1814,8 @@ details.salon-case > .action-button, details.salon-case > .salon-studio-name { m
 #app .phone-social-pending[hidden]{display:none}
 #app:has(:is(#phone-overlay,#computer-overlay,#market-overlay,#jobs-overlay,#furnishing-overlay,#furnishing-placement,#map-panel,#pause-sheet,#skills-overlay,#needs-panel,#notice-history,#manual-table,#manual-pool,#manual-hockey,#manual-bowling,#car-ride):not([hidden])) #social-invite:not([hidden]){visibility:hidden;pointer-events:none}
 #app #actions:has(.nearby-talk-menu){max-height:min(65dvh,520px)}
-#app #actions>.nearby-back{grid-column:1/-1;text-align:left}
+#app #actions:has(.nearby-talk-menu) .actions-head{gap:4px;padding-block:2px;min-height:44px}
+#app #actions:has(.nearby-talk-menu) .actions-head strong{flex:1;min-width:0}
+#app #actions:has(.nearby-talk-menu) .nearby-back{font-size:27px}
+#app .nearby-talk-menu .social-tabs>button{padding-inline:3px;white-space:normal;overflow-wrap:anywhere}
+#app .nearby-talk-menu .social-list-info{padding:2px 3px}

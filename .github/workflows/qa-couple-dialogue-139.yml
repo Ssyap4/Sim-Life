@@ -17,7 +17,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run check
-      - run: node --import tsx --test server/tests/couple-dialogue-139.test.ts server/tests/nearbyTalk038.test.ts server/tests/familyAutonomy038.test.ts server/tests/social.test.ts server/tests/relationship-124.test.ts server/tests/relationships-046.test.ts server/tests/family-events-124.test.ts server/tests/dialogue-memory-138.test.ts
+      - run: node --import tsx --test server/tests/couple-dialogue-139.test.ts server/tests/nearbyTalk038.test.ts server/tests/familyAutonomy038.test.ts server/tests/social.test.ts server/tests/relationship-124.test.ts server/tests/relationships-046.test.ts server/tests/family-events-124.test.ts server/tests/dialogue-memory-138.test.ts server/tests/terrace-free-rest-050.test.ts server/tests/oasis-pool-050.test.ts server/tests/lake-grove-121.test.ts server/tests/sea-breeze.test.ts
       - run: npm run build
 
   visual:
@@ -34,10 +34,13 @@ jobs:
       - run: npm install --no-save playwright@1.58.2
       - run: npx playwright install chromium
       - run: node --import tsx scripts/qa-couple-dialogue-139.mjs
+      - run: node --import tsx scripts/qa-venue-nearby-136.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: couple-dialogue-139-mobile
-          path: /tmp/simourhome-couple-139
+          path: |
+            /tmp/simourhome-couple-139
+            /tmp/simourhome-coffeehouse-136
           if-no-files-found: warn
           retention-days: 7

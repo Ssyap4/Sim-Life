@@ -1755,8 +1755,10 @@ function openNearbyTalk(target:CharacterId,returnTo?:()=>void):boolean{
     if(!state||!active||!canOpenNearbyTalk(target)){notify('Партнёр должен быть в сети, рядом и свободен от работы и сна');return false;}
     locationUI.close();
     const me=active;showActionMenu('💬 Разговор с партнёром');
-    const hint=document.createElement('p');hint.className='food-empty';hint.textContent='Выберите тему. Совместимый отдых продолжится.';actionsEl.append(hint);
-    const back=document.createElement('button');back.type='button';back.className='action-button nearby-back';back.textContent=returnTo?'← Назад к предмету':'← Совместные действия';back.onclick=returnTo??(()=>openSocialActions(target));actionsEl.append(back);
+    const header=actionsEl.querySelector<HTMLElement>('.actions-head')!;
+    const back=document.createElement('button');back.type='button';back.className='close-actions nearby-back';back.textContent='‹';
+    back.setAttribute('aria-label',returnTo?'Назад к предмету':'Назад к совместным действиям');
+    back.onclick=returnTo??(()=>openSocialActions(target));header.prepend(back);
     showNearbyTalkMenu(actionsEl,state,me,command=>net.social(command));return true;
 }
 function appendQuickTalk(target:CharacterId,returnTo?:()=>void){
