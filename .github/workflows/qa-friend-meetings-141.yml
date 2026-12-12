@@ -1,0 +1,42 @@
+
+name: Stage 141 friend meetings QA
+on:
+  push:
+    branches: [feat/friend-meetings-141]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  focused:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: node --import tsx --test server/tests/friend-meetings-141.test.ts server/tests/contact-inbox-125.test.ts server/tests/contact-invitations-128.test.ts server/tests/social-plans-130.test.ts server/tests/guest-outings-125.test.ts server/tests/guest-outing-leisure-128.test.ts server/tests/living-town-137.test.ts server/tests/npc-work-stories-135.test.ts server/tests/home-beauty-140.test.ts
+  visual:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install chromium
+      - run: node --import tsx scripts/qa-friend-meetings-141.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: friend-meetings-141-mobile
+          path: /tmp/simourhome-friend-meetings-141
+          if-no-files-found: warn
+          retention-days: 7

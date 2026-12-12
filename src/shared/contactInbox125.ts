@@ -2,7 +2,7 @@ import {INCOMING_THREADS_138} from './incomingThreads138';
 import {applyLifeStoryAnswer,type LifeStoryCommand} from './lifeStoryBook138';
 import {npcStory,npcWorkStoryTopics,npcStoryContinuation} from './npcWorkStories135';
 import {npcWorkRecall,npcRecallPrefix,validNpcWorkRecall,type NpcWorkRecall} from './npcWorkRecall135';
-import {proposePlannedOuting,proposeContactInvitation,proposeTownInvitation,invitationDenial,acceptContactInvitation,validContactInvitation,type ContactInvitation} from './contactInvitations128';
+import {CONTACT_INVITATIONS,proposePlannedOuting,proposeContactInvitation,proposeTownInvitation,proposeFriendMeeting,invitationDenial,acceptContactInvitation,validContactInvitation,type ContactInvitation,type InvitationPlace} from './contactInvitations128';
 import {offerContactLoan,advanceContactLoans,applyContactLoan,type ContactLoanCommand} from './closeContacts125';
 
 import type {CharacterId,GameState} from './protocol';
@@ -103,7 +103,7 @@ const SCENARIO_CONTINUATIONS:Partial<Record<CloseContactId,Record<number,readonl
 };
 function extraThread(id:CloseContactId,scenario:number){return INCOMING_THREADS_138[id][scenario-INCOMING_CONTACTS[id].length];}
 function scenarioContent(id:CloseContactId,scenario:number){return INCOMING_CONTACTS[id][scenario]??extraThread(id,scenario);}
-export function canContinueIncoming(e:IncomingContact){return e.status==='answered'&&e.choice!==undefined&&e.continuation===undefined&&e.choice!==(e.workStory||!extraThread(e.contact,e.scenario)?2:5)&&e.invitation?.townVisitStart===undefined;}
+export function canContinueIncoming(e:IncomingContact){return e.invitation?.reason===undefined&&e.status==='answered'&&e.choice!==undefined&&e.continuation===undefined&&e.choice!==(e.workStory||!extraThread(e.contact,e.scenario)?2:5)&&e.invitation?.townVisitStart===undefined;}
 export function continuationContent(e:IncomingContact){return (e.workStory?npcStoryContinuation(e.contact,e.workStory):undefined)??(!e.workStory?extraThread(e.contact,e.scenario)?.followups:undefined)??SCENARIO_CONTINUATIONS[e.contact]?.[e.scenario]??CONTACT_CONTINUATIONS[e.contact];}
 export function chooseIncomingScenario(id:CloseContactId,previous:readonly IncomingContact[]){
  const old=INCOMING_CONTACTS[id].length,extra=INCOMING_THREADS_138[id].length;
@@ -116,11 +116,12 @@ export type IncomingContact={workStory?:string;workEventAt?:number;workRecall?:N
 export type ContactInbox={nextId:number;items:Record<CharacterId,IncomingContact[]>;lastAt:Partial<Record<CharacterId,number>>};
 export function initialContactInbox():ContactInbox{return {nextId:1,items:{vlad:[],alina:[]},lastAt:{}};}
 export function contactInbox(s:Pick<GameState,'contactInbox'>){return s.contactInbox??initialContactInbox();}
+export function activeContactInvitations(s:GameState,role:CharacterId){const at=gameMinutes(s.clock);return contactInbox(s).items[role].filter(e=>e.invitation?.status==='offered'&&at<e.invitation.expiresAt).reverse();}
 export function unreadContacts(s:GameState,role:CharacterId){return contactInbox(s).items[role].filter(e=>e.status==='new'||e.status==='missed');}
 export function incomingContent(e:IncomingContact){const story=e.workStory?npcStory(e.contact,e.workStory):undefined;if(!story)return scenarioContent(e.contact,e.scenario);
  const text=e.workEventAt!==undefined&&Math.floor(e.workEventAt/1440)<Math.floor(e.at/1440)?story.text.replace(/Сегодня/g,'В тот день').replace(/сегодня/g,'в тот день'):story.text;
  return {...story,text:npcRecallPrefix(e.contact,e.workRecall)+text};}
-export type IncomingContactCommand=LifeStoryCommand|import('./pairRide130').PairRideCommand|import('./taxi130').TaxiCommand|import('./socialPlans130').SocialPlanCommand|ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
+export type IncomingContactCommand={type:'contact_meet_here';contact:CloseContactId;place:import('./contactInvitations128').InvitationPlace}|LifeStoryCommand|import('./pairRide130').PairRideCommand|import('./taxi130').TaxiCommand|import('./socialPlans130').SocialPlanCommand|ContactLoanCommand|{type:'contact_invitation_answer';id:number;accept:boolean}|{type:'contact_incoming_read'|'contact_incoming_decline';id:number}|{type:'contact_incoming_reply'|'contact_incoming_continue';id:number;choice:number};
 export function validContactInbox(v:unknown):v is ContactInbox{
  if(!v||typeof v!=='object'||Array.isArray(v))return false;
  const s=v as ContactInbox;
@@ -130,7 +131,7 @@ export function validContactInbox(v:unknown):v is ContactInbox{
  if(!e||!Number.isSafeInteger(e.id)||e.id<=prev||e.id>=s.nextId||ids.has(e.id)||!Number.isSafeInteger(e.at)||e.at<0||!isCloseContactId(e.contact)||!['sms','call'].includes(e.channel)||!Number.isInteger(e.scenario)||!scenarioContent(e.contact,e.scenario)||!['new','read','answered','declined','missed'].includes(e.status)||(e.status==='missed'&&e.channel!=='call')||(e.status==='answered'?!(Number.isInteger(e.choice)&&e.choice!>=0&&e.choice!<incomingContent(e).branches.length):e.choice!==undefined))return false;
  if(e.workStory!==undefined&&(!npcStory(e.contact,e.workStory)||e.invitation!==undefined||!Number.isSafeInteger(e.workEventAt)||e.workEventAt!<0||e.workEventAt!>e.at)||e.workStory===undefined&&e.workEventAt!==undefined)return false;
  if(e.workRecall!==undefined&&(e.workEventAt===undefined||!validNpcWorkRecall(e.workRecall,e.contact,e.workEventAt)))return false;
- if(!validContactInvitation(e.invitation,e.contact,e.at,role))return false;
+ if(!validContactInvitation(e.invitation,e.contact,e.at,role)||e.invitation?.reason!==undefined&&(e.status==='answered'||e.channel!=='sms'||e.workStory!==undefined||e.continuation!==undefined))return false;
  if(e.continuation!==undefined&&(!canContinueIncoming({...e,continuation:undefined})||!Number.isInteger(e.continuation)||e.continuation<0||e.continuation>=continuationContent(e).length))return false;
  prev=e.id;ids.add(e.id);return true;
  });});
@@ -143,14 +144,33 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
  const m=s.contactInbox??=initialContactInbox();
  for(const role of online){
   const list=m.items[role];
-  for(const e of list){if(e.channel==='call'&&e.status==='new'&&at-e.at>=12)e.status='missed';if(e.invitation?.status==='offered'&&(at>=e.invitation.expiresAt||e.invitation.townVisitStart!==undefined&&invitationDenial(s,role,e.contact,e.invitation.place,undefined,e.invitation.townVisitStart)==='Друг уже ушёл или встреча закончилась'))e.invitation.status='expired';}
+  for(const e of list){if(e.channel==='call'&&e.status==='new'&&at-e.at>=12)e.status='missed';if(e.invitation?.status==='offered'&&(at>=e.invitation.expiresAt||e.invitation.townVisitStart!==undefined&&invitationDenial(s,role,e.contact,e.invitation.place,undefined,e.invitation.townVisitStart)==='Друг уже ушёл или встреча закончилась')){e.invitation.status='expired';if(e.invitation.reason!==undefined&&e.status==='new')e.status='read';}}
   if(minute<9*60||minute>=21*60||s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role])continue;
+
+  // One extra invitation-only slot in the afternoon/evening. Unanswered routine messages never block it.
+  const dayItems=list.filter(e=>Math.floor(e.at/1440)===day-1);
+  const ownOffers=dayItems.filter(e=>e.invitation);
+  if(minute>=840&&minute<=1140&&(dayItems.length>0||list.filter(e=>e.status==='new'||e.status==='missed').length>=5)
+    &&!dayItems.some(e=>e.invitation?.reason!==undefined)
+    &&!list.some(e=>e.invitation?.status==='offered'&&at<e.invitation.expiresAt)
+    &&(!s.pubPlan||at>=s.pubPlan.expiresAt)
+    &&(m.lastAt[role]===undefined||at-m.lastAt[role]!>=90)){
+   const candidates=CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle===role&&!ownOffers.some(e=>e.contact===id))
+    .sort((a,b)=>(list.filter(e=>e.contact===a&&e.invitation).at(-1)?.at??-1)-(list.filter(e=>e.contact===b&&e.invitation).at(-1)?.at??-1));
+   for(const id of candidates){
+    const previous=list.filter(e=>e.contact===id&&e.invitation).map(e=>e.invitation!);
+    const invitation=proposeFriendMeeting(s,role,id,previous);if(!invitation)continue;
+    list.push({id:m.nextId++,at,contact:id,channel:'sms',scenario:0,status:'new',invitation});
+    m.items[role]=list.slice(-80);m.lastAt[role]=at;break;
+   }
+   if(m.lastAt[role]===at)continue;
+  }
   if(m.lastAt[role]!==undefined&&at-m.lastAt[role]!<180)continue;
-  const today=list.filter(e=>Math.floor(e.at/1440)===day-1);
+  const today=list.filter(e=>Math.floor(e.at/1440)===day-1&&e.invitation?.reason===undefined);
   if(today.length>=3||list.filter(e=>e.status==='new'||e.status==='missed').length>=5)continue;
   if(minute<9*60+(role==='vlad'?20:0)+today.length*180)continue;
   const own=CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle===role),other=CLOSE_CONTACT_IDS.filter(id=>contactProfile(id).circle!==role);
-  const recent=new Set(today.map(e=>e.contact));
+  const recent=new Set(dayItems.map(e=>e.contact));
   const order=[...own,...other];
   const present=new Set(s.guestVisits?.items.filter(v=>v.phase!=='leaving').map(v=>v.contact)??[]);
   for(const id of CLOSE_CONTACT_IDS)if(Object.values(s.world.places).some(p=>p==='residence-'+id))present.add(id);
@@ -159,15 +179,16 @@ export function advanceContactInbox(s:GameState,online:readonly CharacterId[]){
    const score=(id:CloseContactId)=>{const p=contactProfile(id),last=list.filter(e=>e.contact===id).at(-1)?.at??-100000;return (at-last)/180+(p.circle===role?6:0)+(p.initiative==='veryHigh'?3:p.initiative==='high'?1:0)+((day+order.indexOf(id))%7)/10;};
    return score(b)-score(a);
   });
-  const live=!today.some(e=>e.invitation)?ranked.flatMap(id=>{const invitation=proposeTownInvitation(s,role,id);return invitation?[{id,invitation}]:[];})[0]:undefined;
+  const live=!dayItems.some(e=>e.invitation)?ranked.flatMap(id=>{const invitation=proposeTownInvitation(s,role,id);return invitation?[{id,invitation}]:[];})[0]:undefined;
   const id=live?.id??ranked[0];if(!id)continue;
-  const previous=list.filter(e=>e.contact===id),scenario=chooseIncomingScenario(id,previous);
+  const previous=list.filter(e=>e.contact===id&&e.invitation?.reason===undefined),scenario=chooseIncomingScenario(id,previous);
   let workStory=npcWorkStoryTopics(s,id).find(t=>!previous.some(e=>e.workStory===t.id&&(e.workEventAt??e.at)===t.eventAt)&&!s.contactMailbox?.items[role].some(e=>e.contact===id&&e.topic===t.id&&(e.workEventAt??e.at)===t.eventAt));
   const channel:ContactChannel=live||workStory?.id.startsWith('npc135_trip_')?'sms':(day+today.length+order.indexOf(id))%3===0?'call':'sms';
-  const messageId=m.nextId++;const reserveAfternoon=day%2===0&&s.world.places[role]==='home'&&minute<720&&id!=='alinaMom';const invitation=live?.invitation??(!reserveAfternoon&&!today.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?(proposePlannedOuting(s,role,id)??proposeContactInvitation(s,role,id)):undefined);if(invitation)workStory=undefined;const workRecall=workStory?npcWorkRecall(s,role,id,workStory.eventAt):undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(workStory?{workStory:workStory.id,workEventAt:workStory.eventAt}:{}),...(workRecall?{workRecall}:{}),...(invitation?{invitation}:{})});if(!workStory&&!live)offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
+  const messageId=m.nextId++;const reserveAfternoon=day%2===0&&s.world.places[role]==='home'&&minute<720&&id!=='alinaMom';const invitation=live?.invitation??(!reserveAfternoon&&!dayItems.some(e=>e.invitation)&&!((id==='vityok'||id==='sonya')&&scenario===2)?(proposePlannedOuting(s,role,id)??proposeContactInvitation(s,role,id)):undefined);if(invitation)workStory=undefined;const workRecall=workStory?npcWorkRecall(s,role,id,workStory.eventAt):undefined;list.push({id:messageId,at,contact:id,channel,scenario,status:'new',...(workStory?{workStory:workStory.id,workEventAt:workStory.eventAt}:{}),...(workRecall?{workRecall}:{}),...(invitation?{invitation}:{})});if(!workStory&&!live)offerContactLoan(s,id,role,messageId,scenario);m.items[role]=list.slice(-80);m.lastAt[role]=at;
  }
 }
 export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<string,unknown>){
+ if(c.type==='contact_meet_here'){if(!isCloseContactId(c.contact)||typeof c.place!=='string'||!Object.hasOwn(CONTACT_INVITATIONS[c.contact],c.place)||c.place!==source.world.places[role])return {ok:false as const,reason:'Выберите доступное место встречи'};return acceptContactInvitation(source,role,c.contact,c.place as InvitationPlace);}
  if(c.type==='contact_story_answer')return applyLifeStoryAnswer(source,role,c);
  if(c.type==='contact_loan_answer')return applyContactLoan(source,role,c);
  if(c.type==='contact_invitation_answer'){
@@ -180,7 +201,7 @@ export function applyIncomingContact(source:GameState,role:CharacterId,c:Record<
  if(!['contact_incoming_read','contact_incoming_decline','contact_incoming_reply','contact_incoming_continue'].includes(String(c.type))||!Number.isSafeInteger(c.id))return {ok:false as const,reason:'Неизвестный разговор'};
  const old=contactInbox(source).items[role].find(e=>e.id===c.id);
  if(!old)return {ok:false as const,reason:'Разговор недоступен'};
- if(old.invitation?.townVisitStart!==undefined&&(c.type==='contact_incoming_reply'||c.type==='contact_incoming_continue'))return {ok:false as const,reason:'Ответь на приглашение'};
+ if((old.invitation?.townVisitStart!==undefined||old.invitation?.reason!==undefined)&&(c.type==='contact_incoming_reply'||c.type==='contact_incoming_continue'))return {ok:false as const,reason:'Ответь на приглашение'};
  if(c.type==='contact_incoming_continue'){
   if(!canContinueIncoming(old)||typeof c.choice!=='number'||!Number.isInteger(c.choice)||c.choice<0||c.choice>=continuationContent(old).length)return {ok:false as const,reason:'Продолжение недоступно'};
   const s=structuredClone(source);s.contactInbox!.items[role].find(e=>e.id===old.id)!.continuation=c.choice;s.revision++;return {ok:true as const,state:s};

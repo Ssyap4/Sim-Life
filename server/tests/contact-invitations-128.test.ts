@@ -43,7 +43,7 @@ test('incoming invitation scheduling is bounded and passive, ordinary replies do
  const s=initialState();s.clock.minute=600;const before=structuredClone(s);advanceContactInbox(s,['vlad','alina']);
  for(const role of ['vlad','alina'] as const){const e=s.contactInbox!.items[role][0];assert.ok(e.invitation);const r=applyIncomingContact(s,role,{type:'contact_incoming_reply',id:e.id,choice:0});assert.ok(r.ok);assert.equal(r.state.contactInbox!.items[role][0].invitation!.status,'offered');assert.deepEqual(r.state.guestVisits,before.guestVisits);}
  for(const minute of [800,1000,1200]){s.clock.minute=minute;advanceContactInbox(s,['vlad','alina']);}
- for(const role of ['vlad','alina'] as const)assert.equal(s.contactInbox!.items[role].filter(e=>e.invitation).length,1);
+ for(const role of ['vlad','alina'] as const){const offers=s.contactInbox!.items[role].filter(e=>e.invitation);assert.equal(offers.filter(e=>e.invitation?.reason===undefined).length,1);assert.ok(offers.filter(e=>e.invitation?.reason!==undefined).length<=1);}
  assert.deepEqual(s.guestVisits,before.guestVisits);assert.deepEqual(s.closeContacts,before.closeContacts);assert.ok(validContactInbox(s.contactInbox));
 });
 test('old inbox remains valid, invitations persist and malformed proposals are rejected',()=>{

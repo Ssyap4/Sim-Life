@@ -25,7 +25,7 @@ test('online life clock delivers bounded contacts and no offline or sleeping spa
  s=advanceLife(s,1,['alina']);assert.equal(contactInbox(s).items.alina.length,1);assert.equal(contactInbox(s).items.vlad.length,0);
  for(let i=0;i<600;i++)advanceContactInbox(s,['alina']);assert.equal(contactInbox(s).items.alina.length,1);
  for(const minute of [800,1000,1200,1250]){s.clock.minute=minute;advanceContactInbox(s,['alina']);}
- assert.equal(contactInbox(s).items.alina.length,3);assert.equal(new Set(contactInbox(s).items.alina.map(e=>e.contact)).size,3);
+ const routine=contactInbox(s).items.alina.filter(e=>e.invitation?.reason===undefined),initiative=contactInbox(s).items.alina.filter(e=>e.invitation?.reason!==undefined);assert.equal(routine.length,3);assert.equal(new Set(routine.map(e=>e.contact)).size,3);assert.ok(initiative.length<=1);
  assert.deepEqual(s.closeContacts,original);
  s.clock.day++;s.clock.minute=600;s.characters.vlad.pose='sleep';advanceContactInbox(s,['vlad']);assert.equal(contactInbox(s).items.vlad.length,0);
  assert.ok(validContactInbox(s.contactInbox));

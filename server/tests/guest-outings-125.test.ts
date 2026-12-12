@@ -26,9 +26,9 @@ for(const place of ['cafe','park'] as const)test('real '+place+' invitation, arr
  const repeat=applyContactExchange(talk.state,'alina',c,false,true);assert.ok(repeat.ok);assert.equal(repeat.state.characters.alina.social,34);
  const e=applyGuestOuting(talk.state,'alina',{type:'guest_outing_end',contact:'alisa'});assert.ok(e.ok);const b=e.state,out=b.guestVisits!.outing!;assert.equal(out.phase,'leaving');assert.ok(validGuestOuting(out));b.clock=clockAt(out.arriveAt);advanceGuestOuting(b,['alina']);assert.equal(b.guestVisits!.outing,undefined);
 });
-test('invitations obey contact preferences, hours and other occupied seats',()=>{
+test('invitations obey contact ownership, hours and other occupied seats',()=>{
  const s=initialState();s.clock.minute=500;assert.equal(applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'cafe'}).ok,false);
- s.clock.minute=600;assert.equal(applyGuestOuting(s,'vlad',{type:'guest_outing_invite',contact:'kuzya',place:'cafe'}).ok,false);
+ s.clock.minute=600;assert.ok(applyGuestOuting(s,'vlad',{type:'guest_outing_invite',contact:'kuzya',place:'cafe'}).ok);assert.equal(applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'kuzya',place:'cafe'}).ok,false);
  s.world.places.vlad='cafe';Object.assign(s.characters.vlad,approachFor(stationById('cafe','cafe-left')!,'vlad'),{pose:'sit'});
  const r=applyGuestOuting(s,'alina',{type:'guest_outing_invite',contact:'alisa',place:'cafe'});assert.ok(r.ok);assert.notEqual(r.state.guestVisits!.outing!.station,'cafe-left');
  const malformed=structuredClone(r.state.guestVisits!);malformed.outing!.route.path[0]={x:1000,z:1000};assert.equal(validGuestVisits(malformed),false);

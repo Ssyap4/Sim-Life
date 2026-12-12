@@ -52,6 +52,14 @@ export function socialPlanReady(s:GameState,role:CharacterId,p:PubPlan){
  const place=planPlace(p);if(place==='coffeehouse'){const seat=coffeehouseSeated(s,role);return !!seat&&COFFEEHOUSE_TABLES[seat.table].capacity>=p.contacts.length+2;}if(place!=='pub')return outingCanInvite(s,p.contacts[0],place);
  const seat=pubSeated(s,role);return !!seat&&PUB_TABLES[seat.table].capacity===6;
 }
+export function socialPlanDenial(s:GameState,role:CharacterId,contacts:CloseContactId[],delay:number,place:SocialPlanPlace){
+ const at=now(s),startAt=at+delay;
+ if(s.pubPlan&&at<s.pubPlan.expiresAt)return 'Сначала завершите или отмените запланированную встречу';
+ if(s.characters[role].pose==='work'||s.characters[role].pose==='sleep'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Сначала освободитесь от дел';
+ if(!PUB_PLAN_DELAYS.some(d=>d===delay)||!isSocialPlanPlace(place)||!validPubPlan({host:role,contacts,startAt,expiresAt:startAt+PUB_PLAN_GRACE,place}))return 'Проверьте состав компании и время работы заведения';
+ if(!socialPlanTime(place,startAt)||Math.floor(startAt/1440)!==Math.floor(at/1440))return 'В это время заведение не принимает встречи';
+ if(contacts.some(id=>pubPlanBusy(s,id)))return 'Друг занят, в командировке или уже на встрече';
+}
 export function applySocialPlan(source:GameState,role:CharacterId,c:Record<string,unknown>){
  const at=now(source),plan=source.pubPlan;
  if(c.type==='social_pub_plan'){
@@ -61,7 +69,7 @@ export function applySocialPlan(source:GameState,role:CharacterId,c:Record<strin
   if(c.place!==undefined&&!isSocialPlanPlace(c.place))return fail('Неизвестное место встречи');
   const place=(c.place??'pub') as SocialPlanPlace,startAt=at+c.delay,p={host:role,contacts:c.contacts,startAt,expiresAt:startAt+PUB_PLAN_GRACE,...(place==='pub'?{}:{place})};
   if(!validPubPlan(p)||!socialPlanTime(place,startAt)||Math.floor(startAt/1440)!==Math.floor(at/1440))return fail('Проверьте состав компании и время работы заведения');
-  if(p.contacts.some(id=>pubPlanBusy(source,id)))return fail('Кто-то из друзей уже на встрече');
+  const denial=socialPlanDenial(source,role,p.contacts,c.delay,place);if(denial)return fail(denial);
   const s=structuredClone(source);s.pubPlan=p;s.revision++;return {ok:true as const,state:s};
  }
  if(!plan||plan.host!==role||plan.startAt!==c.startAt)return fail('Встреча уже недоступна');

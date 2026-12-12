@@ -1679,9 +1679,9 @@ export async function startServer(options: ServerOptions = {}): Promise<RunningS
         const result=applySocialPlan(state,role,message);if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить план встречи'});return;}state=result.state;all({type:'snapshot',state});return;
       }
-      if(message.type==='contact_story_answer'||message.type==='contact_invitation_answer'||message.type==='contact_loan_answer'||message.type==='contact_incoming_read'||message.type==='contact_incoming_reply'||message.type==='contact_incoming_decline'||message.type==='contact_incoming_continue'){
+      if(message.type==='contact_meet_here'||message.type==='contact_story_answer'||message.type==='contact_invitation_answer'||message.type==='contact_loan_answer'||message.type==='contact_incoming_read'||message.type==='contact_incoming_reply'||message.type==='contact_incoming_decline'||message.type==='contact_incoming_continue'){
         if(message.type==='contact_story_answer'&&isPaused){packet(socket,{type:'error',reason:'Снимите паузу'});return;}
-        if(message.type==='contact_invitation_answer'&&message.accept===true&&(isPaused||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role))){packet(socket,{type:'error',reason:'Сначала закончите текущее действие и снимите паузу'});return;}
+        if((message.type==='contact_meet_here'||message.type==='contact_invitation_answer'&&message.accept===true)&&(isPaused||running.has(role)||homeTasks.busy(role)||sleepers.has(role)||walkingHome.has(role)||leisure.has(role)||activeCarRide(state,role))){packet(socket,{type:'error',reason:'Сначала закончите текущее действие и снимите паузу'});return;}
         const result=applyIncomingContact(state,role,message);
         if(!result.ok){packet(socket,{type:'error',reason:result.reason});return;}
         if(result.state!==state){try{files.save(result.state);}catch{packet(socket,{type:'error',reason:'Не удалось сохранить ответ'});return;}state=result.state;all({type:'snapshot',state});}return;

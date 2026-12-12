@@ -1,4 +1,5 @@
 import type {CharacterId,GameState} from './protocol';
+import {MEETING_REASONS_141,meetingReasonText,meetingReasonValid} from './meetingReasons141';
 import {npcSocialWorkOffer} from './npcWork135';
 import {contactProfile,residentialHomeOccupied,type CloseContactId} from './closeContacts125';
 import {applyGuestVisit,guestVisits} from './guestVisits125';
@@ -9,13 +10,13 @@ import {applyPub,pubInviteDenial} from './pubService129';
 import {applyCoffeehouse,coffeehouseInviteDenial} from './coffeehouseService136';
 export type InvitationPlace='home'|'pub'|'coffeehouse'|OutingPlace;
 import {applySocialPlan,pubPlanBusy,validPubPlan,PUB_PLAN_GRACE,socialPlanTime,socialPlanContact,type SocialPlanPlace} from './socialPlans130';
-export type ContactInvitation={planned?:true;townVisitStart?:number;place:InvitationPlace;expiresAt:number;status:'offered'|'accepted'|'declined'|'expired'};
+export type ContactInvitation={reason?:number;planned?:true;townVisitStart?:number;place:InvitationPlace;expiresAt:number;status:'offered'|'accepted'|'declined'|'expired'};
 export const INVITATION_MINUTES=120;
 type Options=Partial<Record<InvitationPlace,string>>;
 export const CONTACT_INVITATIONS:Record<CloseContactId,Options>={
- kuzya:{coffeehouse:'Брат, давай за чашкой флэт уайта обсудим прототип? В новой кофейне у пруда.',pub:"Брат, раз ты в пабе, могу присоединиться. Обсудим игры и новые идеи?",home:'Брат, могу зайти? Обсудим идеи для игр и спокойно поболтаем.',park:'Я бы тоже выбрался в парк. Посидим у пруда?',venue:'Давай пересечёмся в PLAY ARENA, выберем игру на месте.'},
- yura:{coffeehouse:'Есть часик перед домашними делами. Кофе и поговорим про игры?',pub:"Есть свободное время. Могу подойти в паб, немного поболтаем.",home:'У меня есть свободное время. Могу зайти, поболтаем и устроим реванш, если захочешь.',park:'Есть свободное время, давай встретимся в парке.',venue:'Давай встретимся в PLAY ARENA и выберем, во что сыграть.'},
- vityok:{coffeehouse:'Брат, махнём за кофе со сгущёнкой? Расскажу, как с подработкой вышло.',pub:"Брат, ты в пабе? Подвинь стул, есть пара историй за жизнь!",home:'Брат, можно к вам заскочить? Есть истории, надо нормально посидеть.',park:'Слушай, давай пересечёмся в парке, поболтаем за жизнь.'},
+ kuzya:{cafe:'Брат, давай встретимся в кафе, поговорим про игры и жизнь.',coffeehouse:'Брат, давай за чашкой флэт уайта обсудим прототип? В новой кофейне у пруда.',pub:"Брат, раз ты в пабе, могу присоединиться. Обсудим игры и новые идеи?",home:'Брат, могу зайти? Обсудим идеи для игр и спокойно поболтаем.',park:'Я бы тоже выбрался в парк. Посидим у пруда?',venue:'Давай пересечёмся в PLAY ARENA, выберем игру на месте.'},
+ yura:{cafe:'Есть немного свободного времени, давай посидим в кафе и поболтаем.',coffeehouse:'Есть часик перед домашними делами. Кофе и поговорим про игры?',pub:"Есть свободное время. Могу подойти в паб, немного поболтаем.",home:'У меня есть свободное время. Могу зайти, поболтаем и устроим реванш, если захочешь.',park:'Есть свободное время, давай встретимся в парке.',venue:'Давай встретимся в PLAY ARENA и выберем, во что сыграть.'},
+ vityok:{cafe:'Брат, давай перекусим в кафе, есть о чём поболтать.',coffeehouse:'Брат, махнём за кофе со сгущёнкой? Расскажу, как с подработкой вышло.',pub:"Брат, ты в пабе? Подвинь стул, есть пара историй за жизнь!",home:'Брат, можно к вам заскочить? Есть истории, надо нормально посидеть.',park:'Слушай, давай пересечёмся в парке, поболтаем за жизнь.'},
  vanya:{coffeehouse:'Давай в кофейне у пруда прикинем пару идей по заработку, за капучино.',pub:"Давай пересечёмся в пабе, хочу обсудить пару идей для своего дела.",home:'Брат, могу зайти? Есть пара идей для своего дела, интересно обсудить.',park:'Может, посидим у пруда и обсудим новые идеи?',cafe:'Давай пересечёмся в кафе, поболтаем про жизнь и заработок.',venue:'Давай увидимся в PLAY ARENA, там выберем развлечение.'},
  alisa:{coffeehouse:'Алин, хочу лавандовый раф и наши разговоры! Сходим в кофейню?',pub:"Алин, могу к вам в паб присоединиться? Посидим, поболтаем!",home:'Алин, могу зайти? Поболтаем, выберем фильм или поиграем.',cafe:'Алин, давай встретимся за кофе? Есть что обсудить!',park:'Может, посидим в парке и спокойно поболтаем?',venue:'Давай увидимся в PLAY ARENA, хочется повеселиться.'},
  alinaMom:{coffeehouse:'Алина, давай посидим у прудика за чаем с десертом. Как у вас дела?',home:'Алина, можно приехать? Повидаю вас и Верделла, если будет время — приготовим что-нибудь вместе.'},
@@ -40,6 +41,20 @@ export function proposePlannedOuting(s:GameState,role:CharacterId,id:CloseContac
  const places:SocialPlanPlace[]=s.clock.day%4===0?['coffeehouse','cafe','park','venue','pub']:s.clock.day%4===2?['pub','coffeehouse','cafe','park','venue']:s.clock.day%4===3?['venue','park','coffeehouse','cafe','pub']:['cafe','coffeehouse','park','venue','pub'];
  const place=places.find(p=>!plannedPubDenial(s,role,id,p));
  return place?{place,planned:true,expiresAt:Math.floor(gameMinutes(s.clock))+INVITATION_MINUTES,status:'offered'}:undefined;
+}
+
+/** Additional, invitation-only initiative, independent of the ordinary SMS quota. */
+export function proposeFriendMeeting(s:GameState,role:CharacterId,id:CloseContactId,previous:readonly ContactInvitation[]):ContactInvitation|undefined{
+ const at=Math.floor(gameMinutes(s.clock)),start=at+60;
+ if(contactProfile(id).circle!==role||s.world.places[role]==='home'&&s.characters[role].pose==='sleep')return;
+ if(npcSocialWorkOffer(id,start).kind==='away')return;
+ const places:SocialPlanPlace[]=['coffeehouse','cafe','pub','park','venue'];
+ const eligible=places.filter(p=>!plannedPubDenial(s,role,id,p));
+ if(!eligible.length)return;
+ const last=previous.at(-1),lastIndex=eligible.indexOf(last?.place as SocialPlanPlace);
+ const place=eligible[(lastIndex>=0?lastIndex+1:s.clock.day+id.length)%eligible.length];
+ const reason=(previous.filter(i=>i.reason!==undefined).at(-1)?.reason??-1)+1;
+ return {place,planned:true,reason:reason%MEETING_REASONS_141[id].length,expiresAt:at+INVITATION_MINUTES,status:'offered'};
 }
 export function invitationDenial(s:GameState,role:CharacterId,id:CloseContactId,place:InvitationPlace,planned?:true,townVisitStart?:number){
  if(townVisitStart!==undefined){const meeting=townLiveMeeting(s,id,role);if(!meeting||meeting.place!==place||meeting.start!==townVisitStart)return 'Друг уже ушёл или встреча закончилась';if(s.characters[role].pose==='sleep'||s.characters[role].pose==='work'||s.activeShifts[role]||s.careers.residents[role].shift)return 'Сначала освободитесь от дел';return;}
@@ -68,6 +83,7 @@ export function proposeTownInvitation(s:GameState,role:CharacterId,id:CloseConta
  return {place:meeting.place,townVisitStart:meeting.start,expiresAt:Math.min(at+INVITATION_MINUTES,meeting.until),status:'offered'};
 }
 export function invitationText(id:CloseContactId,i:ContactInvitation){
+ if(i.reason!==undefined&&i.planned&&i.place!=='home'&&meetingReasonValid(id,i.reason))return meetingReasonText(id,i.reason,i.place);
  if(i.townVisitStart!==undefined){
   const venue=i.place==='coffeehouse'?'в кофейне «Зёрна и уют»':'в пабе «Хмель и солод»';
   const prefix=id==='alinaMom'?'Алина, я сейчас ':id==='alisa'||id==='ksyusha'||id==='sonya'?'Алин, я сейчас ':'Привет! Я сейчас ';
@@ -84,6 +100,6 @@ export function acceptContactInvitation(s:GameState,role:CharacterId,id:CloseCon
 }
 export function validContactInvitation(i:ContactInvitation|undefined,id:CloseContactId,at:number,role:CharacterId){
  if(i===undefined)return true;
- return !!i&&typeof i==='object'&&Object.keys(i).every(k=>['place','expiresAt','status','planned','townVisitStart'].includes(k))&&contactProfile(id).circle===role&&typeof i.place==='string'&&Object.hasOwn(CONTACT_INVITATIONS[id],i.place)&&(i.planned===undefined||i.planned===true&&i.place!=='home'&&socialPlanContact(role,id,i.place))&&(i.townVisitStart===undefined?i.expiresAt===at+INVITATION_MINUTES:
+ return !!i&&typeof i==='object'&&Object.keys(i).every(k=>['place','expiresAt','status','planned','townVisitStart','reason'].includes(k))&&(i.reason===undefined||i.planned===true&&i.townVisitStart===undefined&&meetingReasonValid(id,i.reason))&&contactProfile(id).circle===role&&typeof i.place==='string'&&Object.hasOwn(CONTACT_INVITATIONS[id],i.place)&&(i.planned===undefined||i.planned===true&&i.place!=='home'&&socialPlanContact(role,id,i.place))&&(i.townVisitStart===undefined?i.expiresAt===at+INVITATION_MINUTES:
   i.planned===undefined&&(i.place==='coffeehouse'||i.place==='pub')&&Number.isSafeInteger(i.townVisitStart)&&i.townVisitStart>=0&&i.townVisitStart<=at&&Number.isSafeInteger(i.expiresAt)&&i.expiresAt>at&&i.expiresAt<=at+INVITATION_MINUTES)&&['offered','accepted','declined','expired'].includes(i.status);
 }
