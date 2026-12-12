@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../../src/shared/protocol';
+import {EXTENDED_LEGACY_TOPICS} from '../../src/shared/social/legacyDialogue139';
+import {dialogue} from '../../src/shared/social/dialogue';
 import {newCareerProgress} from '../../src/shared/careers';
 import {clockAt,gameMinutes} from '../../src/shared/life';
 import {COUPLE_DIALOGUE_TOPICS,coupleOpening,validCoupleDialogueCursor,coupleFollowup} from '../../src/shared/social/coupleDialogue139';
@@ -88,4 +90,22 @@ test('a later conversation recalls the real saved answer, only for the actual or
  assert.ok(!socialText(a,s,'vlad').includes(a.replies[4]));
  s.relationship.coupleExchangeMemory[a.id].at=now+100;
  assert.ok(!socialText(a,s,'vlad').includes(a.replies[4]));
+});
+
+test('twelve existing conversation topics retain IDs and original replies while gaining six openings and answers',()=>{
+ assert.equal(EXTENDED_LEGACY_TOPICS.length,12);
+ const s=initialState();
+ for(const key of EXTENDED_LEGACY_TOPICS){
+  const base=SOCIAL_BY_ID.get(key)!,near=SOCIAL_BY_ID.get('nearTalk:'+key)!;
+  const old=Object.values(dialogue).flatMap(rows=>rows.trim().split('\n')).find(row=>row.startsWith(key+'|'))!.split('|');
+  for(const a of [base,near,SOCIAL_BY_ID.get('parkTalk:'+key)!]){
+   assert.ok(a);assert.equal(a.lines.length,6);assert.equal(a.replies.length,6);
+   assert.deepEqual(a.lines.slice(0,2),old.slice(2,4));assert.deepEqual(a.replies.slice(0,3),old.slice(4));
+   assert.equal(new Set(a.lines).size,6);assert.equal(new Set(a.replies).size,6);
+  }
+  assert.notEqual(socialText(near,s,'vlad'),socialText(near,s,'alina'));
+  const all=new Set<string>();for(let day=1;day<=6;day++){s.clock.day=day;all.add(socialText(near,s,'vlad'));}
+  assert.equal(all.size,6);
+ }
+ assert.equal(SOCIAL_BY_ID.get('riddle')!.replies.length,3);
 });

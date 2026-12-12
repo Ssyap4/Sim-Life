@@ -10,6 +10,7 @@ import { PICNIC_SECONDS } from './park';
 import { picnicPortions } from './picnic';
 import { cafeSeatAt, CAFE_TALK_SECONDS, stationById, approachFor } from './locations';
 import { dialogue } from './social/dialogue';
+import {extendLegacyDialogue,legacyDialogueIndex} from './social/legacyDialogue139';
 import {COUPLE_DIALOGUE_TOPICS,coupleOpening,coupleTopicAvailable} from './social/coupleDialogue139';
 import { BOOKS, GENRES, HOME_SECONDS, type HomeSeat } from './homeLife';
 import { MEAL_EAT_SECONDS, RECIPES, TAKEOUT, isGrillRecipe, type RecipeId, type TakeoutId } from './food';
@@ -199,9 +200,9 @@ const special = ['favoriteDay','ourTradition','whatILove','smallVictory','comfor
 const exchanges = (Object.keys(dialogue) as (keyof typeof dialogue)[]).flatMap(group=>dialogue[group].trim().split('\n').map((row):SocialActivity=>{
   const [id,title,a,b,...replies]=row.split('|');
   const motion=patterns[id]??'talk';
-  return {id,title,group,lines:[a,b],replies,motion,seconds:motion==='slowDance'||motion==='dance'?13:
+  return extendLegacyDialogue({id,title,group,lines:[a,b],replies,motion,seconds:motion==='slowDance'||motion==='dance'?13:
     motion==='hug'||motion==='closeHug'||motion==='kiss'||motion==='cheek'||motion==='highFive'?5:8,context:contexts[id],
-    memorable:special.includes(id)};
+    memorable:special.includes(id)});
 }));
 export const PARK_TALK_TOPICS=exchanges.filter(a=>['talk','listen','explain','laugh','sitTalk'].includes(a.motion)).map(a=>({...a,id:'parkTalk:'+a.id,object:'parkTalk' as const,motion:'sitTalk' as const,seconds:18}));
 export const LAKE_TALK_TOPICS:SocialActivity[]=[
@@ -353,7 +354,7 @@ export function socialText(a:SocialActivity,state:GameState,from:CharacterId){
     return (partner==='alina'?'Алина устала.':'Влад устал.')+' Необязательно долго готовить: можно выбрать уже готовое блюдо и отдохнуть вдвоём.';
   const personal=coupleOpening(state,a.id,from);if(personal!==undefined)return personal;
   const count=state.relationship.recent.filter(r=>r.action===a.id).length;
-  return a.lines[count%a.lines.length].replace('{memory}',state.relationship.memories.at(-1)?.title??'')
+  return a.lines[legacyDialogueIndex(a,state.clock.day,from,count)].replace('{memory}',state.relationship.memories.at(-1)?.title??'')
     .replace('{lesson}',latestLesson(state,from)?.title??'')
     .replace('{balance}',Math.round(state.money).toLocaleString('ru-RU'))
     .replace('{pet}',state.pets.verdell.satiety <= state.pets.simba.satiety
