@@ -1,0 +1,256 @@
+name: Stage 145 extended quality audit
+
+on:
+  push:
+    branches: [feat/quality-audit-145-extra]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-audit-145-extra-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-145-extra-build
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+
+  mobile-ui:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: phone-ui
+            script: qa-phone-postrelease.mjs
+            output: /tmp/simourhome-phone-ui
+          - name: inner-apps-ui
+            script: qa-inner-apps-postrelease.mjs
+            output: /tmp/simourhome-inner-apps
+          - name: education-ui
+            script: qa-education-postrelease.mjs
+            output: /tmp/simourhome-education-ui
+          - name: mobile-ui-readability
+            script: qa-mobile-ui-readability.mjs
+            output: /tmp/simourhome-mobile-ui-readability
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-145-extra-build
+          path: dist/
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Run 320, 390 and large mobile viewport checks
+        run: node --import tsx "scripts/${{ matrix.script }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-extra-${{ matrix.name }}
+          path: |
+            ${{ matrix.output }}
+            /tmp/simourhome-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  venue-and-services:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        include:
+          - name: health-clinic-and-vet
+            script: qa-042-health.mjs
+            output: /tmp/simlife-042-health
+          - name: fitness-center
+            script: qa-041-fitness.mjs
+            output: /tmp/simlife-041-fitness
+          - name: spa
+            script: qa-048-spa.mjs
+            output: /tmp/simlife-048-spa
+          - name: electronics-and-home-devices
+            script: qa-034-electronics.mjs
+            output: /tmp/simlife-034-electronics
+          - name: pub-and-company-service
+            script: qa-pub-129.mjs
+            output: /tmp/simourhome-pub-129
+          - name: townscape-day-night
+            script: qa-townscape-131.mjs
+            output: /tmp/simourhome-townscape-131
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-145-extra-build
+          path: dist/
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Run full service workflow
+        env:
+          CI: 'true'
+          QA_PLACES: pub,cafe,venue,district
+          QA_NIGHT: '1'
+        run: node --import tsx "scripts/${{ matrix.script }}"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-extra-${{ matrix.name }}
+          path: |
+            ${{ matrix.output }}
+            /tmp/simourhome-*
+            /tmp/simlife-*
+          if-no-files-found: warn
+          retention-days: 14
+
+  media-and-games:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-145-extra-build
+          path: dist/
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node --import tsx scripts/qa-media-games-068.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-extra-media-and-games
+          path: /tmp/simourhome-068-media-games
+          if-no-files-found: warn
+          retention-days: 14
+
+  residential-homes:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        contact: [kuzya, yura, vityok, vanya, alisa, alinaMom, ksyusha, sonya]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-145-extra-build
+          path: dist/
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Visit a real friend home with both players and check transitions
+        env:
+          CI: 'true'
+          RES_CONTACTS: ${{ matrix.contact }}
+          RES_FRAMES: full
+          RES_STREET: '1'
+          RES_PAIR: ${{ matrix.contact == 'kuzya' && '1' || '0' }}
+          QA_OUT: /tmp/residential-134
+        run: node --import tsx scripts/qa-residential-134.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-extra-residence-${{ matrix.contact }}
+          path: /tmp/residential-134
+          if-no-files-found: warn
+          retention-days: 14
+
+  wardrobe:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Render all approved wardrobe sets in real poses
+        shell: bash
+        run: |
+          set -euo pipefail
+          npx vite --host 127.0.0.1 --port 4173 --strictPort >/tmp/wardrobe-vite.log 2>&1 &
+          vite_pid=$!
+          trap 'kill "$vite_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 80); do
+            if curl -fsS http://127.0.0.1:4173/qa-wardrobe-033.html >/dev/null; then break; fi
+            sleep 0.25
+          done
+          node scripts/qa-wardrobe-067.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-extra-wardrobe
+          path: /tmp/simourhome-067-wardrobe
+          if-no-files-found: warn
+          retention-days: 14
+
+  electronics-showroom:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - run: node scripts/qa-impulse-107-scene.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-extra-electronics-showroom
+          path: /tmp/simourhome-impulse-107
+          if-no-files-found: warn
+          retention-days: 14
