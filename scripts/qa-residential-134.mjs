@@ -254,7 +254,8 @@ async function run(contact,n){
     await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
     const countBefore=await page.evaluate(id=>window.__resPackets.filter(p=>p.type==='snapshot').at(-1).state.contactMailbox.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length,contact);
     if(!await topicFold.evaluate(el=>el.open))await topicFold.locator('summary').click();
-    await topicFold.locator('[data-contact-topic]').last().click();
+    const lastTopic=topicFold.locator('[data-contact-topic]').last();
+    await lastTopic.scrollIntoViewIfNeeded();await lastTopic.click();
     await until('seated personal reply recorded',([id,count])=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length>count),[contact,countBefore]);
     await page.screenshot({path:join(out,contact+'-visitor-dialogue.jpg'),type:'jpeg',quality:81});
     await page.locator('[data-phone-close]').click();
