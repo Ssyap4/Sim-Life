@@ -47,3 +47,15 @@ Main deployment only by explicit owner approval. Deep careers remain deferred. U
 ## Snow Valley candidate on `feat/snow-valley-resort`
 
 - Снежная долина has a separate winter stay with individual and agreed joint travel, optional pets, a chalet and scheduled meals, a café and delivered drinks, an outdoor hot tub, a two-lane tubing run, skating, snow play and a lookout. Contextual winter clothes, local weather, wishes and album photos reuse existing systems. Check the branch and [test evidence](qa/snow-valley-report.md) before proposing any of these as new. Production status is independent of this candidate.
+
+## Stage 144 verified additions (released 2026-12-13, SHA d05d7a0)
+- Home pergola relocated to owner-approved visible position near parking; old rear path is a paved garden nook with seasonal planters and a functional bench. Bench has individual anchors, solo/co-op rest, needs accrual, independent exit and conversation.
+- Garden swing is a functional two-seat activity with solo/co-op rest, separate approaches and synchronized motion. Greenhouse gate, beds, watering and routes remain clear (2.72 m measured clearance to greenhouse reservation).
+- Pergola supports prepared meals and hot/cold drinks from existing household stock with real serving/consumption/accounting; grill meals remain veranda dining. Four-place dining, distinct choices for residents and guests, group serving, tabletop plates/cups and guest visit seating are implemented.
+- Bedside phone activity and mattress-anchored pose/IK, awake result and wake stretch. Quiet seated upper-body motion expanded.
+- Do not propose these as missing. Stage 144 evidence: workflows 49022061429 and 49022061440, 2260/2261 full regression, 174/174 focused tests, five browser jobs passed. Details in docs/stages/144-home-life.md.
+
+## Explicit current owner constraints (2026-12-13)
+- Career/work improvements are not wanted for the next stage; leave careers alone.
+- General sound-effect work is rejected/deferred after harsh floor-impact sounds. Do not add generic collision or footstep noise. Only revisit if owner explicitly asks, with subtle contextual Sims-like implementation.
+- Next stage should prioritize original, useful extensions to existing implemented systems. Audit before proposing; do not duplicate systems or rush into large implementation before owner selects direction.

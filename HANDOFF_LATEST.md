@@ -1,6 +1,41 @@
-# Installed release 142+143 — 2026-12-12
+# Current handoff — Stage 144 released — 2026-12-13
 
-Main and live are 7fc7f7398e660afa35bdce5434deddbb12ff3c7b; owner approved; both stages installed. Automatic artifact handoff via GitHub connector and Remote Desktop Commander succeeded without user download. See docs/RELEASE_DELIVERY.md for exact verified procedure and evidence. Release CI 49003882741 green; 29/29 and 6/6, prior full regression one failure fixed via targeted rerun. Preflight/backup and state/access hash equality verified, 210 public files and private media preserved, HTTP checks passed, watchdog resumed. Phone FPS and live gameplay smoke test not measured. This documentation-only follow-up does not alter main/live release SHA.
+Stage 144 (home life and yard) is owner-approved, fully verified, installed in production and pushed to GitHub `main`. Exact installed game/source SHA: `d05d7a00468937af386f309c5f4d0adb2812dad9`.
+
+## Exact repository and live state
+- `D:/Sim-Life` (`main`) and `origin/main`: `d05d7a00468937af386f309c5f4d0adb2812dad9`; clean and synchronized. Fast-forward push `7fc7f739..d05d7a00 main -> main` completed successfully.
+- `D:/SimOurHome-Dev`: branch `feat/home-life-144`, same game SHA, clean before this documentation-only handoff update, tracking `origin/feat/home-life-144`.
+- `D:/Sim-Life-074-admission`: branch `feat/single-code-074`, same SHA; `dist/build-commit.txt` also contains the exact SHA. Its local branch reports 689 commits ahead of its historical tracking branch `origin/feat/single-code-074`; do not push/rebase that production checkout branch as part of routine work.
+- Live URL: `https://keen-heron-3411.a.tuna.free/`. Node loopback 3194, Caddy 3195, scheduled task `SimOurHome-074-SingleCodeServer` Running. Watchdog pause marker absent (watchdog resumed).
+- Main/dev/live source checkouts are clean at release SHA before documentation update; actual live build is at release SHA.
+
+## Stage 144 release evidence
+- Full regression workflow `49022061429`: 2261 tests, 2260 passed, 0 failed, 1 skipped; 6/6 release-bundle checks passed.
+- Final real-browser matrix workflow `49022061440`: focused 174/174 passed and all five browser jobs passed: home, bed-phone/wake, greenhouse, visits, group dinner. All five jobs ran against the final candidate SHA.
+- Sealed public artifact `16637117927`; 210 public files. Inner `public.zip` SHA-256 verified as `f3e4affe4cde36853376ec820b1f128b030ec590b30aa171e5b569c06bc2fdd8`. Existing 12 private music tracks, 6 UFC clips and signed APK preserved.
+- Actual final home and dinner screenshots were downloaded and inspected, including the relocated pergola, rear garden, swing, meals and guest drinks. No generated substitute images.
+- Live HTTP checks: `/`, `/entry-garden.webp`, `/entry-logo.svg` return 200. `/health`, private audio, UFC and APK paths return 401 without auth as expected.
+
+## Stage 144 implementation
+- Home pergola relocated to the owner-approved visible position near parking. The old rear path was repurposed as a paved garden nook with seasonal planters and a functional bench. Bench supports separate seats, solo/co-op rest, needs accrual, independent exit and conversation.
+- Shared outdoor dining expanded beyond tea/coffee: existing prepared food and hot/cold drinks, real serving stock and accounting, carrying props and seated consumption. Existing grill meals remain on the veranda.
+- Four-place table settings, distinct resident meal/drink choices, real guest seating, group food/drink service and tabletop plates/cups for guests.
+- Two-seat garden swing with solo/co-op rest, independent approaches and synchronized motion. Greenhouse access and all tested routes remain clear; measured horizontal clearance from swing to greenhouse reservation is 2.72 m.
+- Bedside phone activity (40 seconds), mattress-anchored contact/IK, awake result and wake stretch. Quiet seated upper-body motion and everyday animation polish.
+- No career/work changes and no audio implementation. The owner rejected the previous noisy floor-impact sound attempt; do not reopen audio work unless explicitly requested. If reopened, it must be subtle, contextual and Sims-like, never generic collision noise.
+
+## Production save and rollback
+- Preflight: `D:/SimOurHome-LocalHost/admission-074/preflight-d05d7a00-20261213-2045`.
+- Rollback: `D:/SimOurHome-LocalHost/admission-074/rollback-7fc7f739-before-d05d7a00-20261213-205019`.
+- Pre-migration household copy `game-data/household.pre-pergola-144.json` matches the pre-deploy `household.json` exactly. The in-progress Alina's mother visit was safely migrated to the new route (`phase=leaving`); the only household-data differences versus that copy were visit/migration-related. All non-visit household sections compared identical. `household.generation`, `access.json` and `trusted-devices.json` hashes remained identical. No reset; money, inventory and household progression were preserved.
+- One initial deployment attempt correctly stopped on a save-hash change during the expected visit migration and active-connection guard. The reviewed deployment then completed successfully after the client disconnected. Do not repeat that one-off deployment script blindly.
+- One-off deployment script: `D:/SimOurHome-LocalHost/admission-074/deploy-approved-d05d7a00.ps1`. It is tied to this exact release; inspect and create a fresh verified procedure for any future release.
+
+## Next chat / next stage
+- Stage 144 is complete. Do not redo it or move the pergola again without a concrete reason and owner approval.
+- Owner does not want career/work improvements now. Do not propose or implement career changes.
+- Do not add general sound effects. Audio is explicitly deferred. If the owner later reopens it, it must be subtle, contextual and Sims-like, never generic collision noise.
+- Next goal: an original, genuinely useful improvement to already implemented systems, not a shallow pile of new features. First audit the current code, UI/server entry points, tests and release notes using `docs/FEATURE_CHECK_BEFORE_PROPOSALS.md`; propose a few grounded options and wait for owner direction before a new large feature.
 
 ---
 # Этап 143 · Прогулки с Верделлом по району

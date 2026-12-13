@@ -65,3 +65,11 @@ bb2caa62 typecheck passed; 131/132 focused tests. New legacy walking/departing r
 
 ## Twenty-first candidate — guest drinks above dining surface
 9b321e1a passed all 174 focused tests, including both failed full-regression cases, and dinner/greenhouse/bed-phone/visits browser jobs; full regression and long home visual still running at inspection. Downloaded exact new guest dinner capture; cups were still below table despite legacy visible flags. Reuse shared cached-per-guest ceramic mug/highball geometry and table-height/sip trajectory, reach toward actual grip, dispose on guest removal, suppress duplicate wrist props, assert measured world height in dinner scenario. No economy, session or save changes; final visual confirmation pending.
+
+## Final acceptance and release — 2026-12-13
+- Owner approved transfer. Final full regression workflow 49022061429: 2260/2261 passed, 0 failures, 1 intentional skip, release bundle 6/6. Final browser matrix 49022061440: 174/174 focused checks and all five real browser jobs passed (home, bed phone/wake, greenhouse, visits, group dinner) on the final candidate SHA.
+- Final actual home and group-dinner captures were downloaded and visually inspected. Corrected guest drinks are visibly above the dining surface; no collision/hidden cup remains in the reviewed capture.
+- Sealed public artifact 16637117927, 210 public files, inner public.zip SHA-256 `f3e4affe4cde36853376ec820b1f128b030ec590b30aa171e5b569c06bc2fdd8`. 12 private music tracks, 6 UFC clips and signed APK preserved.
+- Installed and verified on 2026-12-13 at `d05d7a00468937af386f309c5f4d0adb2812dad9`. GitHub main pushed and matches `D:/Sim-Life`; production source and dist/build-commit.txt also match. Live scheduled task and watchdog healthy. HTTPS entry/assets 200; health/private audio/UFC/APK endpoints return 401 without auth.
+- Save preflight and rollback retained under `D:/SimOurHome-LocalHost/admission-074`. Pre-migration household copy matches the pre-deploy household exactly. Only the in-progress Alina's mother visit was migrated to the relocated-yard route; non-visit household sections, generation, access and trusted-device hashes remained unchanged. No reset.
+- Physical iPhone 11/Android FPS and post-release real-device gameplay session were not measured; do not claim these as tested.
