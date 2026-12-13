@@ -206,8 +206,10 @@ async function run(contact,n){
     await page.locator('[data-contact-channel=visit]').click();
     await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
     assert.equal(await page.locator('[data-guest-sit],[data-guest-invite],[data-guest-outing]').count(),0,'Host home must not expose own-home guest controls');
-    const topic=page.locator('[data-contact-topic]').first();
-    await topic.scrollIntoViewIfNeeded();
+    const topicFold=page.locator('details[data-contact-fold="topics"]');
+    if(!await topicFold.evaluate(el=>el.open))await topicFold.locator('summary').click();
+    const topic=topicFold.locator('[data-contact-topic]').first();
+    await topic.waitFor({state:'visible'});await topic.scrollIntoViewIfNeeded();
     await topic.click();
     await until('personal reply recorded',id=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.some(e=>e.contact===id&&e.channel==='visit')),contact);
     await page.locator('.contact-bubble.theirs').last().scrollIntoViewIfNeeded();
@@ -251,7 +253,8 @@ async function run(contact,n){
     await page.locator('[data-residential-talk]').click();
     await page.locator('[data-residential-talk-hint=ready]').waitFor({state:'visible',timeout:15000});
     const countBefore=await page.evaluate(id=>window.__resPackets.filter(p=>p.type==='snapshot').at(-1).state.contactMailbox.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length,contact);
-    await page.locator('[data-contact-topic]').last().click();
+    if(!await topicFold.evaluate(el=>el.open))await topicFold.locator('summary').click();
+    await topicFold.locator('[data-contact-topic]').last().click();
     await until('seated personal reply recorded',([id,count])=>window.__resPackets.some(p=>p.type==='snapshot'&&p.state.contactMailbox?.items.vlad.filter(e=>e.contact===id&&e.channel==='visit').length>count),[contact,countBefore]);
     await page.screenshot({path:join(out,contact+'-visitor-dialogue.jpg'),type:'jpeg',quality:81});
     await page.locator('[data-phone-close]').click();

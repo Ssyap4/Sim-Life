@@ -108,7 +108,7 @@ async function scene(station,body,{minute=745,pair=false,home=false,width=390,he
       else await page.waitForFunction(([expected,progress,pose,underwater])=>{
         const data=JSON.parse(document.querySelector('#game-canvas').dataset.seaQA||'{}'),row=data.frames?.vlad;
         return row?.action===expected&&row.frame.progress>=progress&&(!pose||row.frame.pose===pose)&&(!underwater||data.underwater);
-      },[expected,progress,pose??null,underwater],{timeout:32000});
+      },[expected,progress,pose??null,underwater],{timeout:Math.max(32000,Math.ceil(task.durationMs*(progress??.3)+12000))});
       return async()=>{
         const n=task.taskId;
         await page.waitForFunction(n=>window.__seaPackets.some(p=>p.type==='task_ended'&&p.taskId===n&&p.role==='vlad'),n,{timeout:80000});

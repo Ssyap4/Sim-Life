@@ -25,11 +25,14 @@ try{
  await page.locator('[data-role=vlad]').first().click();await page.locator('.enter-button').click();await page.locator('#auth').waitFor({state:'hidden',timeout:30000});
  await page.waitForTimeout(2600);await page.screenshot({path:join(out,'club.jpg'),type:'jpeg',quality:90});
  await page.locator('#phone-btn').click();await openPhoneApp(page,'fitness','click');
- const info=page.locator('.phone-info');assert.equal(await info.getByRole('button',{name:/Лёгкое кардио/}).count(),1);
+ const info=page.locator('.phone-info');
+ await info.getByRole('button',{name:'Тренировки'}).click();
+ const cardio=info.getByRole('button',{name:/Лёгкое кардио/});
+ await cardio.waitFor({state:'visible'});assert.equal(await cardio.count(),1);
  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
- assert.ok(await info.getByRole('button',{name:/Лёгкое кардио/}).evaluate(el=>el.getBoundingClientRect().height>=40));
+ assert.ok(await cardio.evaluate(el=>el.getBoundingClientRect().height>=40));
  await page.screenshot({path:join(out,'phone.jpg'),type:'jpeg',quality:90});
- await info.getByRole('button',{name:/Лёгкое кардио/}).click();
+ await cardio.click();
  await page.waitForTimeout(5500);await page.screenshot({path:join(out,'treadmill.jpg'),type:'jpeg',quality:90});
  assert.deepEqual(errors,[]);
 }finally{await page?.close();await browser?.close();await server?.close();rmSync(dir,{recursive:true,force:true});}

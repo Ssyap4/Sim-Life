@@ -11,7 +11,7 @@ try{
   await page.goto('http://127.0.0.1:4180/qa-phone-postrelease.html');await page.locator('body[data-ready=true]').waitFor();
   const shot=async label=>page.screenshot({path:out+'/'+viewport.width+'-'+label+'.png'});
   const search=page.locator('[data-phone-search]'),back=page.locator('#back');
-  assert.equal(await page.locator('[data-phone-app]').count(),6);assert.equal(await page.locator('.phone-folder').count(),6);
+  assert.equal(await page.locator('[data-phone-app]').count(),9);assert.equal(await page.locator('.phone-folder').count(),6);
   assert.equal(await page.locator('[data-chat-unread]').innerText(),'2');await shot('home');
   await page.locator('[data-phone-folder=work]').tap();assert.deepEqual(await page.locator('[data-phone-app]').evaluateAll(els=>els.map(e=>e.dataset.phoneApp)),['workSms','workMail','career','education','jobs']);await shot('work');
   await page.locator('[data-phone-app=education]').tap();assert.equal(await page.evaluate(()=>window.opened.at(-1)),'education');await back.tap();assert.ok(await page.locator('[data-phone-app=jobs]').isVisible());

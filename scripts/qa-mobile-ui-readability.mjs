@@ -36,7 +36,7 @@ try {
     };
     const shot = name => page.screenshot({path:out+'/'+viewport.width+'-'+name+'.png'});
     await open('qa-phone-postrelease');
-    assert.equal(await page.locator('.phone-app-icon svg').count(),6);assert.equal(await page.locator('.phone-folder-icon svg').count(),6);await check('.phone-app-label',13); await check('.phone-folder-hint',12);
+    assert.equal(await page.locator('.phone-app-icon svg').count(),9);assert.equal(await page.locator('.phone-folder-icon svg').count(),6);await check('.phone-app-label',13); await check('.phone-folder-hint',12);
     await check('.phone-folder',12,44); await fit('.phone-grid'); await shot('phone');
     await open('qa-wishes-menus');
     await page.evaluate(()=>window.openRewards('vlad'));

@@ -105,6 +105,30 @@ jobs:
           - name: townscape-day-night
             script: qa-townscape-131.mjs
             output: /tmp/simourhome-townscape-131
+          - name: sea-breeze-full
+            script: qa-sea-breeze.mjs
+            args: ""
+            output: /tmp/simourhome-audit-sea
+          - name: azure-shore-full-water
+            script: qa-resort-water-070.mjs
+            args: ""
+            output: /tmp/simourhome-070-water/vlad
+          - name: azure-shore-night
+            script: qa-resort-water-070.mjs
+            args: "--night"
+            output: /tmp/simourhome-070-water/night
+          - name: azure-shore-pets
+            script: qa-resort-water-070.mjs
+            args: "--pets"
+            output: /tmp/simourhome-070-water/pets
+          - name: azure-shore-pet-toilets
+            script: qa-resort-water-070.mjs
+            args: "--pet-toilets"
+            output: /tmp/simourhome-070-water/pet-toilets
+          - name: azure-shore-small-screen
+            script: qa-resort-water-070.mjs
+            args: "--alina"
+            output: /tmp/simourhome-070-water/alina
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -123,7 +147,8 @@ jobs:
           CI: 'true'
           QA_PLACES: pub,cafe,venue,district
           QA_NIGHT: '1'
-        run: node --import tsx "scripts/${{ matrix.script }}"
+          SEA_CAPTURE_DIR: ${{ matrix.script == 'qa-sea-breeze.mjs' && matrix.output || '' }}
+        run: node --import tsx "scripts/${{ matrix.script }}" ${{ matrix.args }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
