@@ -1,0 +1,210 @@
+name: Stage 145 broad quality audit
+
+on:
+  push:
+    branches: [feat/quality-audit-145]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: quality-audit-145-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  regression:
+    name: Full server regression and production build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm run check
+      - name: Full server regression
+        shell: bash
+        run: |
+          set -o pipefail
+          npm test 2>&1 | tee /tmp/stage145-regression.log
+      - run: node --test scripts/release-bundle.test.mjs
+      - run: npm run build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: stage-145-audit-client-build
+          path: dist/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-audit-regression-log
+          path: /tmp/stage145-regression.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  visual:
+    name: Visual / ${{ matrix.name }}
+    needs: regression
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - name: home-guests-and-yard
+            script: qa-home-guests-125.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-home
+          - name: group-dinner
+            script: qa-group-dinner-144.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-dinner
+          - name: bedside-phone-and-wake
+            script: qa-bed-phone-144.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-bed
+          - name: greenhouse
+            script: qa-greenhouse-polish.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-greenhouse
+          - name: guest-visits
+            script: qa-guest-visits-125.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-visits
+          - name: supermarket-and-carriers
+            script: qa-market-shopping-142.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-market
+          - name: contacts-and-messaging
+            script: qa-contact-phone-125.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-contacts
+          - name: pet-home
+            script: qa-pet-live-133.mjs
+            args: ""
+            env_name: QA_PLACE
+            env_value: home
+          - name: pet-park
+            script: qa-pet-live-133.mjs
+            args: ""
+            env_name: QA_PLACE
+            env_value: park
+          - name: pet-lake
+            script: qa-pet-live-133.mjs
+            args: ""
+            env_name: QA_PLACE
+            env_value: lake
+          - name: pet-resort
+            script: qa-pet-live-133.mjs
+            args: ""
+            env_name: QA_PLACE
+            env_value: resort
+          - name: pet-snow
+            script: qa-pet-live-133.mjs
+            args: ""
+            env_name: QA_PLACE
+            env_value: snow
+          - name: pet-sea
+            script: qa-pet-live-133.mjs
+            args: ""
+            env_name: QA_PLACE
+            env_value: sea
+          - name: town-market-and-cafe
+            script: qa-living-town-137.mjs
+            args: "market-enter market-shop cafe-meal crossing"
+            env_name: TOWN_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-town-market
+          - name: town-friends-and-service
+            script: qa-living-town-137.mjs
+            args: "park-friends coffee-friends pub-friends barista alisa-friends"
+            env_name: TOWN_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-town-friends
+          - name: town-residents-and-walks
+            script: qa-living-town-137.mjs
+            args: "morning evening night depart return mom-walk greeting walk-together live-invite"
+            env_name: TOWN_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-town-life
+          - name: snow-valley-scenes
+            script: qa-snow-valley.mjs
+            args: "--scenes-only"
+            env_name: SNOW_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-snow-scenes
+          - name: snow-valley-sports
+            script: qa-snow-valley.mjs
+            args: "--sports-only"
+            env_name: SNOW_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-snow-sports
+          - name: snow-valley-rest-and-pets
+            script: qa-snow-valley.mjs
+            args: "--rest-only"
+            env_name: SNOW_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-snow-rest
+          - name: sea-breeze-full
+            script: qa-sea-breeze.mjs
+            args: ""
+            env_name: SEA_CAPTURE_DIR
+            env_value: /tmp/simourhome-audit-sea
+          - name: azure-shore
+            script: qa-resort-water-070.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-resort
+          - name: coffeehouse
+            script: qa-coffeehouse-136.mjs
+            args: ""
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-coffeehouse
+          - name: alisa-home-care
+            script: qa-home-beauty-140.mjs
+            args: "alisa style vanity"
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-beauty
+          - name: alinas-mother-home-care
+            script: qa-home-beauty-140.mjs
+            args: "alinaMom style vanity"
+            env_name: QA_OUT
+            env_value: /tmp/simourhome-audit-mother-care
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - uses: actions/download-artifact@v4
+        with:
+          name: stage-145-audit-client-build
+          path: dist/
+      - run: npm install --no-save playwright@1.58.2
+      - run: npx playwright install --with-deps chromium
+      - name: Run real game browser scenario
+        env:
+          CI: 'true'
+          QA_PLACE: ${{ matrix.env_name == 'QA_PLACE' && matrix.env_value || '' }}
+          QA_OUT: ${{ matrix.env_name == 'QA_OUT' && matrix.env_value || '' }}
+          TOWN_CAPTURE_DIR: ${{ matrix.env_name == 'TOWN_CAPTURE_DIR' && matrix.env_value || '' }}
+          SNOW_CAPTURE_DIR: ${{ matrix.env_name == 'SNOW_CAPTURE_DIR' && matrix.env_value || '' }}
+          SEA_CAPTURE_DIR: ${{ matrix.env_name == 'SEA_CAPTURE_DIR' && matrix.env_value || '' }}
+        run: node --import tsx "scripts/${{ matrix.script }}" ${{ matrix.args }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stage-145-audit-${{ matrix.name }}
+          path: |
+            /tmp/simourhome-*
+            /tmp/pet133-live
+          if-no-files-found: warn
+          retention-days: 14
